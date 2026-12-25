@@ -1022,7 +1022,13 @@ local haylen = require('haylen')
 local net = require('haylen.net')
 
 haylen.spawn(function()
-    for _, found in ipairs(net.findLobbiesAsync('my-game.Lobbies', {filter = {mode = 'duel'}}):await()) do
+    local lobbies, problem = net.findLobbiesAsync('my-game.Lobbies', {filter = {mode = 'duel'}}):await()
+    if not lobbies then
+        print(problem)
+        return
+    end
+
+    for _, found in ipairs(lobbies) do
         print(found.lobby)
     end
 end)

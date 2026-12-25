@@ -239,7 +239,12 @@ local storage = require('haylen.storage')
 local tiled = require('haylen.tiled')
 
 async.spawn(function()
-    local bytes = storage.readTextAsync('levels/shared.tmj'):await()
+    local bytes, problem = storage.readTextAsync('levels/shared.tmj'):await()
+    if not bytes then
+        print(problem)
+        return
+    end
+
     local level, message = assets.decodeAsync('levels/shared.tmj', bytes):await()
     print(level and tiled.newMap(level).width or message)
 end)

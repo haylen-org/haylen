@@ -777,7 +777,13 @@ local async = require('async')
 local storage = require('haylen.storage')
 
 async.spawn(function()
-    for _, slot in ipairs(storage.listRemoteSlotsAsync('game-services.saves'):await()) do
+    local slots, problem = storage.listRemoteSlotsAsync('game-services.saves'):await()
+    if not slots then
+        print(problem)
+        return
+    end
+
+    for _, slot in ipairs(slots) do
         storage.pullSlotAsync('game-services.saves', slot):await()
     end
 end)

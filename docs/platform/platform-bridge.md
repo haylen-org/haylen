@@ -184,7 +184,11 @@ local texture = graphics.newTexture(640, 480, {dynamic = true})
 
 async.spawn(function()
     -- The native part answers with a view of the pixels it filled, which the texture uploads in place.
-    local shot = camera:callAsync('capture', {width = 640, height = 480}):await()
+    local shot, problem = camera:callAsync('capture', {width = 640, height = 480}):await()
+    if not shot then
+        print(problem)
+        return
+    end
     texture:update(shot.pixels)
 
     -- The native part reads this view in place and may write into it.

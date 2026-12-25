@@ -172,7 +172,11 @@ local texture = graphics.newTexture(320, 180, {dynamic = true})
 
 async.spawn(function()
     -- The pixels arrive in a view of the memory of native code, which the texture uploads in place.
-    local shot = bridge.callAsync('device-camera.capture', {width = 320, height = 180}):await()
+    local shot, problem = bridge.callAsync('device-camera.capture', {width = 320, height = 180}):await()
+    if not shot then
+        print(problem)
+        return
+    end
     texture:update(shot.pixels)
 
     -- Native code reads this view in place and may write into it.

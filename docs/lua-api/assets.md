@@ -320,7 +320,12 @@ local assets = require('haylen.assets')
 local storage = require('haylen.storage')
 
 async.spawn(function()
-    local bytes = storage.readTextAsync('photos/beach.jpg'):await()
+    local bytes, problem = storage.readTextAsync('photos/beach.jpg'):await()
+    if not bytes then
+        print(problem)
+        return
+    end
+
     local photo, message = assets.decodeAsync('photos/beach.jpg', bytes, nil, {filter = 'linear'}):await()
     if not photo then
         print(message)

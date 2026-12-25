@@ -92,7 +92,12 @@ local gltf = require('haylen.gltf')
 local storage = require('haylen.storage')
 
 async.spawn(function()
-    local bytes = storage.readTextAsync('downloads/ship.glb'):await()
+    local bytes, problem = storage.readTextAsync('downloads/ship.glb'):await()
+    if not bytes then
+        print(problem)
+        return
+    end
+
     local document, failure = gltf.decodeAsync('downloads/ship.glb', bytes, {maxObjects = 100000}):await()
     print(document and #document.nodes or failure)
 end)

@@ -750,7 +750,11 @@ local scanner = bridge.plugin('depth-scanner')
 local texture = graphics.newTexture(256, 192, {dynamic = true})
 
 async.spawn(function()
-    local scan = scanner:callAsync('scan'):await()
+    local scan, problem = scanner:callAsync('scan'):await()
+    if not scan then
+        print(problem)
+        return
+    end
     texture:update(scan.depth)
 end)
 ```
