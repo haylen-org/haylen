@@ -17,5 +17,6 @@ local.properties
 # The signing keys of Android release builds with their passwords, which `haylen app sign --target android` writes into `platform/android/keystore/` of an app.
 **/platform/android/keystore/
 *.profraw
+luac.out
 MISSING.md
 PLAN.md

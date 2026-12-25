@@ -10,7 +10,7 @@ class RepositoryFilesTest:
     FONT_SUFFIXES = (".otf", ".ttf", ".woff", ".woff2")
     PRIVATE = re.compile(
         r"\.(?:cer|crt|der|jks|key|keystore|log|mobileprovision|p12|p8|pem|pfx|provisionprofile)$"
-        r"|(?:^|/)(?:\.env(?:\.[^/]*)?|local\.properties|\.DS_Store|Thumbs\.db)$"
+        r"|(?:^|/)(?:\.env(?:\.[^/]*)?|local\.properties|luac\.out|\.DS_Store|Thumbs\.db)$"
         r"|(?:^|/)(?:build|\.cache|\.gradle|\.tools|\.venv|__pycache__|DerivedData|node_modules|xcuserdata)/"
     )
 
