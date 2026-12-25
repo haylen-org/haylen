@@ -4,6 +4,7 @@
 #include "haylen/3d/gltf/Extensions3DClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::gltf {
 
@@ -19,7 +20,7 @@ void Gltf3DPlugin::define(core::PluginDefinition& definition) {
 }
 
 void Gltf3DPlugin::start(core::Engine& engine) {
-    service->start(engine.getKernel().getLifetimes());
+    service->start(core::Owners(engine.getKernel()));
 }
 
 void Gltf3DPlugin::stop(core::Engine&) {

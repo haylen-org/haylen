@@ -1,14 +1,12 @@
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 #include "core/PluginEntries.hpp"
 #include "haylen/3d/gltf/Extensions3DProvider.hpp"
 #include "haylen/3d/gltf/GltfExtensions3D.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::gltf {
 
@@ -18,8 +16,8 @@ class ExtensionsService3D final : public Extensions3DProvider {
     explicit ExtensionsService3D(GltfExtensions3D& value) noexcept : extensions(value) {}
 
     // Takes the owners of the kernel, which turn the owners of the extensions into their lifetimes, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     // Removes the extensions that plugins added once the plugin stops.
@@ -30,7 +28,7 @@ class ExtensionsService3D final : public Extensions3DProvider {
 
   private:
     GltfExtensions3D& extensions;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::PluginEntries entries;
 };
 

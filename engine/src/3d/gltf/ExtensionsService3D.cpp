@@ -6,18 +6,17 @@
 #include <string>
 
 #include "3d/gltf/ContractExtensionReader3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::gltf {
 
 void ExtensionsService3D::stop() noexcept {
     entries.clear();
-    lifetimes = nullptr;
+    owners.reset();
 }
 
 HaylenHandle ExtensionsService3D::add(std::string_view name, ExtensionReader3DClient reader, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const auto contracted = reader.isPresent() ? std::make_shared<const ContractExtensionReader3D>(reader) : nullptr;
     try {
         return entries.add(extensions.add(std::string(name), lifetime, contracted), contracted ? contracted->getCalls() : nullptr, lifetime);
