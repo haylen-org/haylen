@@ -13563,7 +13563,7 @@ Revisar o sample Car Dashboard contra as imagens fornecidas. Corrigir posicionam
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 3
-- **Progress:** A causa era do modelo da ferramenta, com duas faces no mesmo plano, e a ferramenta de hoje não tem isso. Parada, ela é igual em dez quadros seguidos no WebGPU e no WebGL2. Falta mostrar a ferramenta antiga piscando e conferir a de hoje em Direct3D, Vulkan e OpenGL.
+- **Progress:** A causa está provada: na ferramenta antiga, com duas faces no mesmo plano, a ponta da lâmina some e volta entre um quadro e o seguinte, até 3.040 pixels de cada vez no Metal, e com o cabo 2 mm mais baixo nenhum pixel pula. A ferramenta de hoje fica igual em dez quadros seguidos no WebGPU e no WebGL2. Falta conferir a de hoje em Direct3D, Vulkan e OpenGL.
 
 #### Description
 
@@ -13571,13 +13571,13 @@ Em 2026-12-05 o dono viu no teste G3D-005 (First-person view), com a ferramenta 
 
 #### Acceptance criteria
 
-- [ ] A causa está provada com capturas de quadros seguidos na plataforma em que pisca.
-- [ ] A correção ataca a causa, que está no modelo da cena e não na engine: a ferramenta não tem duas faces visíveis no mesmo plano, e quadros seguidos mostram a ferramenta antiga piscando e a de hoje parada.
+- [x] A causa está provada com capturas de quadros seguidos na plataforma em que pisca.
+- [x] A correção ataca a causa, que está no modelo da cena e não na engine: a ferramenta não tem duas faces visíveis no mesmo plano, e quadros seguidos mostram a ferramenta antiga piscando e a de hoje parada.
 - [ ] As capturas antes e depois do G3D-005 estão conferidas em todas as APIs.
 
 #### Testes pendentes
 
-- [ ] **Mac com GPU, player sem janela que desenha com Metal:** `haylen-headless handoff/streams/platform-web-scratch/kb442`, o app que desenha a ferramenta antiga e a mesma com o cabo 2 mm mais baixo. Esperado: No registro, `one-plane` conta muitos pixels que pulam entre quadros seguidos, e `two-millimeters` conta nenhum ou quase nenhum.
+- [x] **Mac com GPU, player sem janela que desenha com Metal:** `haylen-headless handoff/streams/platform-web-scratch/kb442`, o app que desenha a ferramenta antiga e a mesma com o cabo 2 mm mais baixo. Esperado: No registro, `one-plane` conta muitos pixels que pulam entre quadros seguidos, e `two-millimeters` conta nenhum ou quase nenhum.
 - [ ] **Windows com NVIDIA (Direct3D 11 e 12) e Linux (Vulkan e OpenGL):** `haylen app run samples/tests -- --test G3D-005`, ferramenta `With the world`, dez quadros seguidos parados e um passeio até a parede. Esperado: Os dez quadros são iguais, e nenhuma parte da ferramenta pisca no passeio.
 
 #### Attachments
