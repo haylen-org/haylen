@@ -48,6 +48,8 @@ class DriverIssues final {
         LosesReadFramebuffer,
         // An invalidate of a layer of an array or a volume texture loses every layer of its mip level, so a pass clears such a layer whose contents it does not need and keeps one that it would discard.
         InvalidatesEveryLayer,
+        // A pass of several views that starts after the first layer of an array loses the draws of its first view or of both, so such a pass attaches an array view that starts at its layer.
+        LosesFirstViewOfLaterLayers,
         // The context reports an error once a fence passes a copy of indices into a buffer that the page reads, so a readback of indices copies them into a buffer whose use names a copy.
         RefusesIndexReads,
     };

@@ -58,6 +58,13 @@ std::span<const DriverIssues::Entry> DriverIssues::getEntries() noexcept {
             .reason = "The OpenGL driver of AMD hangs the GPU in the first frames that draw with new programs while its compiler threads still work on shaders it compiled before, so a GPU reset loses the context, which the drivers 25.10 on Linux and 25.1.1 on Windows of the AMD Radeon PRO V620 showed in every run with an empty shader cache, while the same frames finish with the compiling on the thread that asks for it.",
         },
         {
+            .api = Api::OpenGl,
+            .issue = Issue::LosesFirstViewOfLaterLayers,
+            .renderer = "Radeon",
+            .version = "Core Profile Context",
+            .reason = "The OpenGL driver of AMD loses the draws of the first view of a pass of two views that starts at the second layer of an array and of both views of one that starts later, while it clears their layers, which the driver of the AMD Radeon PRO V620 on Windows showed in every run and format, while the passes that start at the first layer keep both views, so such a pass draws into an array view that starts at its layer.",
+        },
+        {
             .api = Api::OpenGlEs,
             .issue = Issue::ClearLayersByDrawing,
             .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)",
