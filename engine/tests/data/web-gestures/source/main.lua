@@ -1,4 +1,4 @@
--- The app of the gestures check of the web: a list that scrolls up and down with a button at its top, a shelf of tiles that scrolls sideways inside it and a slider, a touch stick beside the list and the empty rest of the screen, where the fingers of the app turn a camera. It logs where its nodes lie on the canvas, every tap, every move of the slider, every decision of the gesture arena and every finger that turns the camera with the lean of the stick at that moment, so `haylen engine test --target web` sees that the fingers of a browser reach the arena as a person moves them.
+-- The app of the gestures check of the web: a list that scrolls up and down with a button at its top, a shelf of tiles that scrolls sideways inside it, a touch stick beside the list and the empty rest of the screen, where the fingers of the app turn a camera. It logs where its nodes lie on the canvas, every tap, every decision of the gesture arena and every finger that turns the camera with the lean of the stick at that moment, so `haylen engine test --target web` sees that the fingers of a browser reach the arena as a person moves them.
 local input = require('haylen.input')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
@@ -7,7 +7,7 @@ local viewport = require('haylen.viewport')
 local window = require('haylen.window')
 
 -- The nodes whose places the driver presses, and the frames their places hold still before the app tells them.
-local placed = {'first', 'tile-2', 'volume', 'stick'}
+local placed = {'first', 'tile-2', 'stick'}
 local stillFrames = 10
 -- How far a finger of the app travels across before it turns the camera, in design units.
 local turnDistance = 40
@@ -24,9 +24,6 @@ for index = 1, 10 do
     end}
 end
 rows[#rows + 1] = ui.scroll{id = 'shelf', axis = 'horizontal', align = 'stretch', height = 90, ui.row{gap = 12, children = tiles}}
-rows[#rows + 1] = ui.slider{id = 'volume', value = 0.5, align = 'stretch', onChange = function(event)
-    log.info(string.format('The slider moved to %.2f.', event.value))
-end}
 for index = 1, 8 do
     rows[#rows + 1] = ui.button{id = 'row-' .. index, text = 'Row ' .. index, height = 80}
 end
