@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <bit>
 
-#include "gpu/ImageInfo.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
 namespace haylen::gpu {
@@ -64,7 +63,7 @@ int SparseTiles::change(const Device::TileBinding& binding, int free) {
         throw ContractError(ContractError::Rule::Tiles);
     }
 
-    const std::size_t place = level.first + static_cast<std::size_t>(binding.y) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(binding.x);
+    const std::size_t place = getTile(binding.mipLevel, binding.x, binding.y);
     const int tiles = tail ? layout.tailTiles : 1;
     if (bound[place] == binding.bound || (binding.bound && tiles > free)) {
         throw ContractError(ContractError::Rule::Tiles);
@@ -74,6 +73,16 @@ int SparseTiles::change(const Device::TileBinding& binding, int free) {
     bound[place] = binding.bound;
     boundCount += taken;
     return taken;
+}
+
+std::size_t SparseTiles::getTile(int mipLevel, int x, int y) const noexcept {
+    const Level& level = levels[static_cast<std::size_t>(mipLevel)];
+    return level.first + static_cast<std::size_t>(y) * static_cast<std::size_t>(level.columns) + static_cast<std::size_t>(x);
+}
+
+ImageInfo::Extent SparseTiles::getTileExtent(int mipLevel, int x, int y) const noexcept {
+    const Level& level = levels[static_cast<std::size_t>(mipLevel)];
+    return {.width = std::min(layout.tileWidth, level.width - x * layout.tileWidth), .height = std::min(layout.tileHeight, level.height - y * layout.tileHeight), .depth = 1};
 }
 
 bool SparseTiles::isWhole(int start, int length, int tile, int side) noexcept {

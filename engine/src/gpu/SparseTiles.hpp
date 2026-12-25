@@ -1,8 +1,10 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
+#include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "haylen/gpu/Device.hpp"
 
@@ -28,6 +30,15 @@ class SparseTiles final {
     // Throws `ContractError` of the rule `ImageWrite` for a region that cuts a tile or reaches one without memory. A level of the tail takes its pixels whole.
     void checkWrite(const Device::ImageWrite& write) const;
 
+    // The number of a tile of the image, by its place as `Device::TileBinding` names it, and how many numbers the image has. The tiles of the tail take the last ones.
+    [[nodiscard]] std::size_t getTile(int mipLevel, int x, int y) const noexcept;
+    [[nodiscard]] std::size_t getTileCount() const noexcept {
+        return bound.size() - 1 + static_cast<std::size_t>(layout.tailTiles);
+    }
+
+    // The size of a tile in pixels, which the edge of its level may cut.
+    [[nodiscard]] ImageInfo::Extent getTileExtent(int mipLevel, int x, int y) const noexcept;
+
     // Calls `visit` with the mip level, the column and the row of each tile that holds memory, and of the tail as `Device::TileBinding` names it.
     template <typename Visit> void visitBound(const Visit& visit) const {
         for (std::size_t level = 0; level < levels.size(); ++level) {
@@ -39,6 +50,15 @@ class SparseTiles final {
                 if (bound[tiles.first + static_cast<std::size_t>(place)]) {
                     visit(static_cast<int>(level), place % columns, place / columns);
                 }
+            }
+        }
+    }
+
+    // Calls `visit` with the number of each tile of the pool that the image holds, every one of the tail among them.
+    template <typename Visit> void visitHeld(const Visit& visit) const {
+        for (std::size_t tile = 0; tile < getTileCount(); ++tile) {
+            if (bound[std::min(tile, bound.size() - 1)]) {
+                visit(tile);
             }
         }
     }

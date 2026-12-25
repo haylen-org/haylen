@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <variant>
 
 #include <volk.h>
@@ -8,6 +9,7 @@
 
 #include "gpu/FrameHold.hpp"
 #include "gpu/RetireQueue.hpp"
+#include "gpu/vulkan/TileMemory.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -21,9 +23,11 @@ class Retired final {
         VmaAllocation allocation = VK_NULL_HANDLE;
     };
 
+    // An image with its memory, or a sparse image with the pool that its tiles come from.
     struct Image {
         VkImage image = VK_NULL_HANDLE;
         VmaAllocation allocation = VK_NULL_HANDLE;
+        std::shared_ptr<TileMemory> pool{};
     };
 
     struct ImageView {

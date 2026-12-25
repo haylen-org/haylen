@@ -136,6 +136,10 @@ class Context final {
     }
 
     // Whether programs sample the frames of video in planes of YCbCr through the conversions of Vulkan into colors.
+    // Whether flat images take their memory in the standard tiles of Vulkan, which the queue of the device binds.
+    [[nodiscard]] bool hasSparseImages() const noexcept {
+        return sparseImages;
+    }
     [[nodiscard]] bool hasYcbcrConversions() const noexcept {
         return ycbcrConversions;
     }
@@ -223,6 +227,7 @@ class Context final {
     bool memoryBudget = false;
     bool hardwareBuffers = false;
     bool ycbcrConversions = false;
+    bool sparseImages = false;
     bool namesObjects = false;
     // The text of the last name given to an object, kept so naming never allocates once it holds the longest name.
     mutable std::string nameText;

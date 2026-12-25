@@ -346,6 +346,15 @@ void Context::createDevice(DeviceRequestList& requests) {
     enabledFeatures.textureCompressionASTC_LDR = supported.features.textureCompressionASTC_LDR;
     enabledFeatures.multiDrawIndirect = supported.features.multiDrawIndirect;
     enabledFeatures.drawIndirectFirstInstance = supported.features.drawIndirectFirstInstance;
+
+    std::vector<VkQueueFamilyProperties> families(queueFamily + 1);
+    std::uint32_t familyCount = queueFamily + 1;
+    vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, families.data());
+    timestampBits = families[queueFamily].timestampValidBits;
+    const bool sparseTiles = supported.features.sparseBinding == VK_TRUE && supported.features.sparseResidencyImage2D == VK_TRUE && properties.sparseProperties.residencyStandard2DBlockShape == VK_TRUE;
+    sparseImages = sparseTiles && (families[queueFamily].queueFlags & VK_QUEUE_SPARSE_BINDING_BIT) != 0;
+    enabledFeatures.sparseBinding = sparseImages ? VK_TRUE : VK_FALSE;
+    enabledFeatures.sparseResidencyImage2D = enabledFeatures.sparseBinding;
     VkPhysicalDeviceVulkan12Features enabledVulkan12{};
     enabledVulkan12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
     enabledVulkan12.drawIndirectCount = drawIndirectCount ? VK_TRUE : VK_FALSE;
@@ -420,11 +429,6 @@ void Context::createDevice(DeviceRequestList& requests) {
     check(create(info, requests.findVulkanCreator()), "create its logical device");
     volkLoadDeviceTable(&functions, device);
     functions.vkGetDeviceQueue(device, queueFamily, 0, &queue);
-
-    std::vector<VkQueueFamilyProperties> families(queueFamily + 1);
-    std::uint32_t familyCount = queueFamily + 1;
-    vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, families.data());
-    timestampBits = families[queueFamily].timestampValidBits;
 
     depthStencilFormat = hasFormatFeatures(VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT_S8_UINT;
 }

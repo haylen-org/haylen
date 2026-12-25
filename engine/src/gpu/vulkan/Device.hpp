@@ -33,6 +33,7 @@
 #include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/SparseTiles.hpp"
 #include "gpu/WindowSamples.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
 #include "gpu/vulkan/DescriptorCache.hpp"
@@ -43,8 +44,10 @@
 #include "gpu/vulkan/ReadbackQueue.hpp"
 #include "gpu/vulkan/RenderPassCache.hpp"
 #include "gpu/vulkan/Retired.hpp"
+#include "gpu/vulkan/SparseBinds.hpp"
 #include "gpu/vulkan/StoredPipeline.hpp"
 #include "gpu/vulkan/Swapchain.hpp"
+#include "gpu/vulkan/TileMemory.hpp"
 #include "gpu/vulkan/UploadMemory.hpp"
 #include "gpu/vulkan/WindowFrames.hpp"
 #include "gpu/vulkan/YcbcrConversions.hpp"
@@ -238,6 +241,9 @@ class Device final : public gpu::Device {
         VkQueryPool timestamps = VK_NULL_HANDLE;
         std::uint64_t serial = 0;
         bool submitted = false;
+        // The semaphores between the frames before this one, the tiles that it binds and its commands, on a device with sparse images.
+        VkSemaphore tilesIdle = VK_NULL_HANDLE;
+        VkSemaphore tilesBound = VK_NULL_HANDLE;
         // Whether a trim waits for the frame to finish, so the chunks of its rings that its last use left empty go once it begins again.
         bool trim = false;
     };
@@ -310,6 +316,18 @@ class Device final : public gpu::Device {
 
         // The conversion of the colors of a frame of video in planes of YCbCr, whose sampler the frame slots that sample the frame take as their immutable sampler, or none.
         YcbcrConversions::Conversion conversion{};
+
+        // The tiles of a sparse image, the pool that they come from, the place of each one that holds memory and where the tail lies in the memory of the image.
+        std::optional<SparseTiles> tiles{};
+        std::shared_ptr<TileMemory> pool{};
+        std::vector<std::uint32_t> slots{};
+        VkDeviceSize tailOffset = 0;
+    };
+
+    // How the GPU lays a sparse image out, with where its tail lies in the memory of the image.
+    struct SparseLayout {
+        TileLayout tiles{};
+        VkDeviceSize tailOffset = 0;
     };
 
     // A mip level of a storage image that a dispatch of the compute pass that is open wrote.
@@ -561,6 +579,11 @@ class Device final : public gpu::Device {
     void uploadLevels(const ImageRecord& record, std::span<const std::span<const std::byte>> levels);
     void clearImage(const ImageRecord& record);
     void restImage(const ImageRecord& record);
+    [[nodiscard]] VkImageCreateInfo describeSparse(const ImageDesc& desc) const;
+    [[nodiscard]] std::optional<SparseLayout> readSparseLayout(VkImage image, const ImageDesc& desc) const;
+    [[nodiscard]] bool takesTiles(VkFormat format) const;
+    [[nodiscard]] Image makeSparseImage(const ImageDesc& desc, const ImageRules::Description& description);
+    void bindTile(ImageRecord& record, const TileBinding& binding);
     void uploadBuffer(const BufferRecord& record, std::span<const std::byte> data);
     void writeStream(BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
     void recordBufferCopy(VkBuffer source, VkDeviceSize sourceOffset, BufferRecord& destination, VkDeviceSize destinationOffset, VkDeviceSize size, AccessState::Barrier sourceBarrier);
@@ -662,6 +685,8 @@ class Device final : public gpu::Device {
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
     HandleTable<QuerySetRecord> querySets{"query set"};
+    HandleTable<std::shared_ptr<TileMemory>> tilePools{"tile pool"};
+    SparseBinds sparseBinds;
     Compiles compiles;
 
     std::array<Frame, kFramesInFlight> frames{};

@@ -157,6 +157,12 @@ void Device::createFrames() {
         if (context->getTimestampBits() > 0) {
             Context::check(vk.vkCreateQueryPool(device, &queryInfo, nullptr, &frame.timestamps), "make the timestamp queries of a frame");
         }
+
+        if (context->hasSparseImages()) {
+            const VkSemaphoreCreateInfo semaphoreInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = nullptr, .flags = 0};
+            Context::check(vk.vkCreateSemaphore(device, &semaphoreInfo, nullptr, &frame.tilesIdle), "make a semaphore of the tiles of a frame");
+            Context::check(vk.vkCreateSemaphore(device, &semaphoreInfo, nullptr, &frame.tilesBound), "make a semaphore of the tiles of a frame");
+        }
     }
 }
 
@@ -186,6 +192,7 @@ void Device::fillCapabilities() {
     capabilities.imageViews = true;
     capabilities.multisampledTextures = true;
     capabilities.externalImages = true;
+    capabilities.sparseImages = context->hasSparseImages();
 
     // A device with the extensions of the buffers of the platform samples the video frames of producers in those buffers.
     if (context->hasHardwareBuffers()) {
@@ -253,6 +260,7 @@ void Device::fillCapabilities() {
         support.sampleCounts = support.render ? getSampleCounts(vulkanFormat, depth) : std::uint8_t{0};
         support.render = support.sampleCounts != 0;
         support.sampledCounts = support.render && !depth ? getSampledCounts(vulkanFormat, support.sampleCounts) : std::uint8_t{0};
+        support.sparse = capabilities.sparseImages && !depth && support.sample && takesTiles(vulkanFormat);
     }
 }
 
@@ -372,10 +380,13 @@ void Device::shutdown() noexcept {
     pipelines.clear();
     programs.clear();
     querySets.clear();
+    tilePools.clear();
 
     for (const Frame& frame : frames) {
         vk.vkDestroyQueryPool(device, frame.timestamps, nullptr);
         vk.vkDestroyFence(device, frame.fence, nullptr);
+        vk.vkDestroySemaphore(device, frame.tilesIdle, nullptr);
+        vk.vkDestroySemaphore(device, frame.tilesBound, nullptr);
         vk.vkDestroyCommandPool(device, frame.pool, nullptr);
     }
 
@@ -765,6 +776,20 @@ void Device::commit() {
     stagingMemory.flush(staging);
     uniformMemory.flush(uniforms);
 
+    // The tiles change hands once the frames before this one finished with them and before any command of the frame.
+    if (!sparseBinds.isEmpty()) {
+        const VkResult changed = sparseBinds.submit(*context, frame.tilesIdle, frame.tilesBound);
+        if (changed == VK_ERROR_DEVICE_LOST) {
+            markLost(changed);
+            abandonFrame();
+            return;
+        }
+
+        Context::check(changed, "bind the tiles of sparse images");
+        waitSemaphores.push_back(frame.tilesBound);
+        waitStages.push_back(kFrameWaitStages);
+    }
+
     // The video frames that the frame imported wait for their producers before any command of the frame reads them, a timeline semaphore of a fence of Direct3D for its value, while the values of the binary semaphores are ignored.
     const bool timelines = std::ranges::any_of(frameWaits, [](const HardwareBuffers::Fence& fence) { return fence.timeline; });
     waitValues.assign(waitSemaphores.size(), 0);
@@ -926,6 +951,7 @@ void Device::waitForNextFrame() {
 // The frame of a lost device submits nothing, so it lets go of the images it acquired, and the surfaces go and come back without a frame that holds them.
 void Device::abandonFrame() noexcept {
     frameOpen = false;
+    sparseBinds.clear();
     withWindow = false;
     for (const std::unique_ptr<SurfaceChain>& chain : chains) {
         if (chain == nullptr) {
@@ -1398,6 +1424,10 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     }
 
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
+    if (desc.kind == ImageKind::Sparse) {
+        return makeSparseImage(desc, description);
+    }
+
     const bool shadingRates = desc.kind == ImageKind::ShadingRate;
     const VkFormat format = shadingRates ? VK_FORMAT_R8_UINT : resolveFormat(desc.format);
     const bool depth = ImageInfo::isDepth(desc.format);
@@ -2095,12 +2125,123 @@ void Device::retireConvertedPipelines(PipelineRecord& record) noexcept {
     record.converted.clear();
 }
 
-gpu::Device::TileLayout Device::getTileLayout(const ImageDesc&) const {
-    return {};
+// Vulkan tells the layout only of an image, so the device makes one without memory.
+gpu::Device::TileLayout Device::getTileLayout(const ImageDesc& desc) const {
+    if (isLost() || desc.type != TextureType::Flat || !capabilities.getFormat(desc.format).sparse) {
+        return {};
+    }
+
+    const VkImageCreateInfo info = describeSparse(desc);
+    VkImage image = VK_NULL_HANDLE;
+    Context::check(vk.vkCreateImage(context->getDevice(), &info, nullptr, &image), "lay out a sparse image");
+    const std::optional<SparseLayout> layout = readSparseLayout(image, desc);
+    vk.vkDestroyImage(context->getDevice(), image, nullptr);
+    return layout ? layout->tiles : TileLayout{};
 }
 
-gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc&) {
-    SparseTiles::refuse();
+// Every sparse image of a color format takes the same types of memory, so the ones of any of them serve the pool.
+gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc& desc) {
+    if (isLost()) {
+        return {tilePools.reserve()};
+    }
+
+    SparseTiles::checkPool(desc, capabilities);
+    const VkImageCreateInfo info = describeSparse({.width = 256, .height = 256});
+    VkImage image = VK_NULL_HANDLE;
+    Context::check(vk.vkCreateImage(context->getDevice(), &info, nullptr, &image), "find the memory of sparse images");
+    VkMemoryRequirements requirements{};
+    vk.vkGetImageMemoryRequirements(context->getDevice(), image, &requirements);
+    vk.vkDestroyImage(context->getDevice(), image, nullptr);
+    return {tilePools.add(std::make_shared<TileMemory>(*context, desc.tiles, requirements.memoryTypeBits, desc.label), desc.kept.id)};
+}
+
+// The images of the pool and the frames in flight hold on to its memory.
+void Device::destroy(TilePool pool) noexcept {
+    tilePools.remove(pool.id).reset();
+}
+
+VkImageCreateInfo Device::describeSparse(const ImageDesc& desc) const {
+    return {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = VK_IMAGE_CREATE_SPARSE_BINDING_BIT | VK_IMAGE_CREATE_SPARSE_RESIDENCY_BIT,
+        .imageType = VK_IMAGE_TYPE_2D,
+        .format = resolveFormat(desc.format),
+        .extent = {static_cast<std::uint32_t>(desc.width), static_cast<std::uint32_t>(desc.height), 1U},
+        .mipLevels = static_cast<std::uint32_t>(desc.mipLevels),
+        .arrayLayers = 1,
+        .samples = VK_SAMPLE_COUNT_1_BIT,
+        .tiling = VK_IMAGE_TILING_OPTIMAL,
+        .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .queueFamilyIndexCount = 0,
+        .pQueueFamilyIndices = nullptr,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+    };
+}
+
+// A format takes tiles where the GPU gives it the standard ones and asks for no memory of its own besides them.
+bool Device::takesTiles(VkFormat format) const {
+    constexpr VkImageUsageFlags kUsage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    std::uint32_t count = 0;
+    vkGetPhysicalDeviceSparseImageFormatProperties(context->getPhysicalDevice(), format, VK_IMAGE_TYPE_2D, VK_SAMPLE_COUNT_1_BIT, kUsage, VK_IMAGE_TILING_OPTIMAL, &count, nullptr);
+    std::vector<VkSparseImageFormatProperties> found(count);
+    vkGetPhysicalDeviceSparseImageFormatProperties(context->getPhysicalDevice(), format, VK_IMAGE_TYPE_2D, VK_SAMPLE_COUNT_1_BIT, kUsage, VK_IMAGE_TILING_OPTIMAL, &count, found.data());
+    return count == 1 && found.front().aspectMask == VK_IMAGE_ASPECT_COLOR_BIT && (found.front().flags & VK_SPARSE_IMAGE_FORMAT_NONSTANDARD_BLOCK_SIZE_BIT) == 0;
+}
+
+// The tiles are the standard ones of the format, while the driver places the tail.
+std::optional<Device::SparseLayout> Device::readSparseLayout(VkImage image, const ImageDesc& desc) const {
+    VkMemoryRequirements memory{};
+    vk.vkGetImageMemoryRequirements(context->getDevice(), image, &memory);
+    std::uint32_t count = 1;
+    VkSparseImageMemoryRequirements found{};
+    vk.vkGetImageSparseMemoryRequirements(context->getDevice(), image, &count, &found);
+    if (count != 1 || memory.alignment != kTileBytes) {
+        return std::nullopt;
+    }
+
+    TileLayout tiles = SparseTiles::getStandardLayout(desc);
+    tiles.tailLevel = static_cast<int>(std::min(found.imageMipTailFirstLod, static_cast<std::uint32_t>(desc.mipLevels)));
+    tiles.tailTiles = tiles.tailLevel < desc.mipLevels ? static_cast<int>((found.imageMipTailSize + kTileBytes - 1) / kTileBytes) : 0;
+    return SparseLayout{.tiles = tiles, .tailOffset = found.imageMipTailOffset};
+}
+
+gpu::Device::Image Device::makeSparseImage(const ImageDesc& desc, const ImageRules::Description& description) {
+    const VkImageCreateInfo info = describeSparse(desc);
+    VkImageFormatProperties supported{};
+    if (vkGetPhysicalDeviceImageFormatProperties(context->getPhysicalDevice(), info.format, info.imageType, info.tiling, info.usage, info.flags, &supported) != VK_SUCCESS) {
+        throw std::runtime_error(std::format("The GPU of the Vulkan device cannot make the sparse image \"{}\" in its format.", desc.label));
+    }
+
+    checkImageLimits(desc, info, supported);
+    ImageRecord record{.format = info.format, .description = description, .pool = tilePools.get(desc.tilePool.id)};
+    Retired::Queue::Hold imageRoom = releases.hold();
+    Context::check(vk.vkCreateImage(context->getDevice(), &info, nullptr, &record.image), std::format("make the sparse image \"{}\"", desc.label));
+    imageRoom.keep();
+    context->setName(VK_OBJECT_TYPE_IMAGE, record.image, desc.label);
+
+    try {
+        const std::optional<SparseLayout> layout = readSparseLayout(record.image, desc);
+        if (!layout) {
+            throw std::runtime_error(std::format("The GPU of the Vulkan device lays the sparse image \"{}\" out in other tiles than the standard ones.", desc.label));
+        }
+
+        record.tiles.emplace(description, layout->tiles);
+        record.slots.resize(record.tiles->getTileCount());
+        record.tailOffset = layout->tailOffset;
+        Retired::Queue::Hold viewRoom = releases.hold();
+        record.sampleView = makeSampleView(record, {.type = desc.type, .baseMipLevel = 0, .mipLevels = desc.mipLevels, .baseLayer = 0, .layers = 1, .label = desc.label});
+        viewRoom.keep();
+        if (ensureFrame()) {
+            restImage(record);
+        }
+
+        return {images.add(std::move(record), desc.kept.id)};
+    } catch (...) {
+        releaseImage(record, nextSerial);
+        throw;
+    }
 }
 
 // Each frame in flight runs the queries of a set in a part of the pool of its own, so the answers of a frame stay readable while the next one runs the same queries.
@@ -2126,8 +2267,6 @@ std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) cons
     return querySets.get(queries.id).results.getResult(index);
 }
 
-void Device::destroy(TilePool) noexcept {}
-
 void Device::destroy(QuerySet queries) noexcept {
     if (const std::optional<QuerySetRecord> record = querySets.remove(queries.id)) {
         releases.retire(Retired::QueryPool{.pool = record->pool}, nextSerial);
@@ -2141,11 +2280,12 @@ void Device::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
     programs.continueAfter(losses, slots);
     pipelines.continueAfter(losses, slots);
     querySets.continueAfter(losses, slots);
+    tilePools.continueAfter(losses, slots);
     bundles.continueAfter(losses, slots);
 }
 
 std::size_t Device::getLastSlot() const noexcept {
-    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), bundles.getLastSlot()});
+    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), tilePools.getLastSlot(), bundles.getLastSlot()});
 }
 
 void Device::destroy(Buffer buffer) noexcept {
@@ -2208,7 +2348,12 @@ void Device::releaseImage(ImageRecord& record, std::uint64_t serial) {
     if (record.description.frame) {
         releases.retire(Retired::Frame{.image = record.image, .memory = record.frameMemory, .hold = std::move(record.frameHold)}, serial);
     } else if (!record.description.isView() && !record.description.external) {
-        releases.retire(Retired::Image{.image = record.image, .allocation = record.allocation}, serial);
+        if (record.tiles) {
+            TileSlots& slots = record.pool->getSlots();
+            record.tiles->visitHeld([&](std::size_t tile) { slots.give(record.slots[tile]); });
+        }
+
+        releases.retire(Retired::Image{.image = record.image, .allocation = record.allocation, .pool = std::move(record.pool)}, serial);
     }
 }
 
@@ -2399,8 +2544,52 @@ void Device::recordBufferCopy(VkBuffer source, VkDeviceSize sourceOffset, Buffer
     recordBarrier(destination.access.publish(Accesses::readsOf(destination.description.usage)));
 }
 
-void Device::bindTiles(std::span<const TileBinding>) {
-    SparseTiles::refuse();
+// The binds wait for the end of the frame, which hands them to the queue before its commands. A binding that breaks the contract keeps the ones before it.
+void Device::bindTiles(std::span<const TileBinding> bindings) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.bindTiles();
+    if (bindings.empty() || !ensureFrame()) {
+        return;
+    }
+
+    for (const TileBinding& binding : bindings) {
+        ImageRecord& record = images.get(binding.image.id);
+        if (!record.tiles) {
+            SparseTiles::refuse();
+        }
+
+        static_cast<void>(record.tiles->change(binding, record.pool->getSlots().getFreeCount()));
+        bindTile(record, binding);
+    }
+}
+
+void Device::bindTile(ImageRecord& record, const TileBinding& binding) {
+    const TileLayout& layout = record.tiles->getLayout();
+    const std::size_t first = record.tiles->getTile(binding.mipLevel, binding.x, binding.y);
+    const bool tail = binding.mipLevel == layout.tailLevel;
+    TileSlots& slots = record.pool->getSlots();
+    for (std::size_t index = 0; index < static_cast<std::size_t>(tail ? layout.tailTiles : 1); ++index) {
+        std::uint32_t& slot = record.slots[first + index];
+        if (binding.bound) {
+            slot = slots.take();
+        }
+
+        const VkDeviceMemory memory = binding.bound ? record.pool->getMemory() : VK_NULL_HANDLE;
+        const VkDeviceSize offset = binding.bound ? record.pool->getOffset(slot) : 0;
+        if (tail) {
+            sparseBinds.add(record.image, first + index, VkSparseMemoryBind{.resourceOffset = record.tailOffset + static_cast<VkDeviceSize>(index) * kTileBytes, .size = kTileBytes, .memory = memory, .memoryOffset = offset, .flags = 0});
+        } else {
+            const ImageInfo::Extent extent = record.tiles->getTileExtent(binding.mipLevel, binding.x, binding.y);
+            sparseBinds.add(record.image, first, VkSparseImageMemoryBind{.subresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = static_cast<std::uint32_t>(binding.mipLevel), .arrayLayer = 0}, .offset = {binding.x * layout.tileWidth, binding.y * layout.tileHeight, 0}, .extent = {static_cast<std::uint32_t>(extent.width), static_cast<std::uint32_t>(extent.height), 1U}, .memory = memory, .memoryOffset = offset, .flags = 0});
+        }
+
+        if (!binding.bound) {
+            slots.give(slot);
+        }
+    }
 }
 
 // The pixels of every write go into the staging arena first, and the copies wait for the frames in flight that sample the images. A write keeps the pixels outside its region, so the mip level and the layer it reaches leave their resting layout with their contents, and the writes into slices of one mip level of a volume share the barrier of that level.
@@ -2411,7 +2600,11 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
     rules.writeImages();
     for (const ImageWrite& write : writes) {
-        ImageRules::checkWrite(images.get(write.image.id).description, write);
+        const ImageRecord& record = images.get(write.image.id);
+        ImageRules::checkWrite(record.description, write);
+        if (record.tiles) {
+            record.tiles->checkWrite(write);
+        }
     }
 
     rules.checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return images.get(image.id).description; });
