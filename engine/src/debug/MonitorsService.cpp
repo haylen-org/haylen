@@ -5,10 +5,10 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 
 namespace haylen::debug {
@@ -21,7 +21,7 @@ HaylenHandle MonitorsService::add(std::string_view name, MonitorClient monitor, 
     // clang-format off
     core::Connection connection = plugin.addMonitor(std::string(name), [monitor]() -> std::optional<double> {
         return monitor.sample();
-    }, engine->getKernel().getLifetimes().toLifetime(owner));
+    }, core::Owners(engine->getKernel()).toLifetime(owner));
     // clang-format on
 
     return handles.add(std::move(connection));

@@ -7,12 +7,12 @@
 #include <utility>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/debug/Console.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 
@@ -44,7 +44,7 @@ HaylenHandle ConsoleCommandsService::add(std::string_view name, std::string_view
     // clang-format on
 
     try {
-        return handles.add(plugin.getConsole().addCommand(std::move(added), engine->getKernel().getLifetimes().toLifetime(owner)));
+        return handles.add(plugin.getConsole().addCommand(std::move(added), core::Owners(engine->getKernel()).toLifetime(owner)));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }

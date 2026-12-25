@@ -5,11 +5,11 @@
 #include <stdexcept>
 #include <string>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "debug/ContractInspectorRoot.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 
 namespace haylen::debug {
@@ -17,7 +17,7 @@ namespace haylen::debug {
 HaylenHandle InspectorRootsService::add(std::string_view name, InspectorRootClient root, HaylenOwner owner) {
     try {
         auto adapter = std::make_shared<ContractInspectorRoot>(std::string(name), root);
-        return handles.add(plugin.getInspector().addRoot(std::string(name), std::move(adapter), engine->getKernel().getLifetimes().toLifetime(owner)));
+        return handles.add(plugin.getInspector().addRoot(std::string(name), std::move(adapter), core::Owners(engine->getKernel()).toLifetime(owner)));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }

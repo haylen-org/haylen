@@ -4,10 +4,10 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 
@@ -21,7 +21,7 @@ HaylenHandle DrawingsService::add(std::string_view name, DrawerClient drawer, Ha
     // clang-format off
     core::Connection connection = plugin.addDrawer(std::string(name), [drawer](const DebugDrawClient& target) {
         drawer.draw(target);
-    }, engine->getKernel().getLifetimes().toLifetime(owner));
+    }, core::Owners(engine->getKernel()).toLifetime(owner));
     // clang-format on
 
     return handles.add(std::move(connection));
