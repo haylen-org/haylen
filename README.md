@@ -43,6 +43,11 @@ The engine compiles once for each target, into an SDK. Every app of the machine 
 - 💾 **Storage and content:** Preferences, save slots with backups, protected releases, downloads on demand and updates that apply on the next start.
 - 🔁 **Development:** Hot reload that keeps the state of the app, a Lua debugger for editors, a console, an inspector and an error screen that keeps the app alive.
 
+<p align="center">
+    <img width="49%" src="extras/images/haylen-raft.jpg" alt="Four round animals push each other off a raft in Haylen Raft, a 2D game">
+    <img width="49%" src="extras/images/haylen-bolts.jpg" alt="A yellow van in the streets of a city in Haylen Bolts, a 3D game">
+</p>
+
 ## An app in Lua
 
 The entry point of an app is `source/main.lua`. This one pushes a scene that draws a text in the middle of the screen. An app draws in design units, 1920 by 1080 by default, and Haylen fits them to every screen:
@@ -58,6 +63,12 @@ scene.push({
     end,
 })
 ```
+
+The test project shows every feature this way, with its scene, the Lua that makes it and the controls that change it:
+
+<p align="center">
+    <img src="extras/images/sky-of-a-day.jpg" alt="A bay with a lighthouse in the evening, over the Lua that makes its sky and beside the controls of the hour and the moon">
+</p>
 
 ## The same app in C++
 
@@ -111,6 +122,10 @@ Every part of the engine is a plugin, and your plugins join it in the same way. 
 - Run apps written in another language.
 
 An app lists its plugins in `haylen.json`. It can also leave out the parts of the engine that it does not use, such as 3D or physics, and they never reach its binary.
+
+<p align="center">
+    <img src="extras/images/haylen-music.jpg" alt="Haylen Music playing a song, an app whose interface is made with Haylen">
+</p>
 
 ## Platforms
 
