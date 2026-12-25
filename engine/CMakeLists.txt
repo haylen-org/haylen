@@ -711,6 +711,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/TextureReads.cpp
   src/graphics/TextureSimulation.cpp
   src/graphics/TextureStream.cpp
+  src/graphics/TextureTiles.cpp
   src/graphics/TextureWriter.cpp
   src/graphics/TextureUploads.cpp
   src/graphics/TexturesService.cpp
