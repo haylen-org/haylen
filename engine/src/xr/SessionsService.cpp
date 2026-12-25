@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -37,7 +36,7 @@ namespace haylen::xr {
 void SessionsService::start(Xr& owner, core::Engine& app) noexcept {
     xr = &owner;
     engine = &app;
-    lifetimes = &app.getKernel().getLifetimes();
+    owners.emplace(app.getKernel());
 }
 
 void SessionsService::stop() {
@@ -48,12 +47,12 @@ void SessionsService::stop() {
 
 void SessionsService::getSupport(RuntimeClient::Mode mode, HaylenOwner owner, HaylenCallback answered) {
     // clang-format off
-    callbacks.begin(answered, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answered, *owners, owner, [&](HaylenHandle pending) {
         const auto done = [this, pending](const platform::SystemAnswer& answer) {
             const auto state = core::ContractEnums::convert<RuntimeClient::SupportState>(answer.state, "answer");
             callbacks.answer(pending, RuntimeClient::Support{.state = state, .reason = answer.message});
         };
-        xr->getSupport(core::ContractEnums::check(mode, "mode"), lifetimes->toLifetime(owner), done);
+        xr->getSupport(core::ContractEnums::check(mode, "mode"), owners->toLifetime(owner), done);
     });
     // clang-format on
 }
@@ -61,7 +60,7 @@ void SessionsService::getSupport(RuntimeClient::Mode mode, HaylenOwner owner, Ha
 void SessionsService::open(const SessionsClient::Options& options, HaylenOwner owner, HaylenCallback opened) {
     const auto copy = [](HaylenString feature) { return std::string(core::ContractValues::fromC(feature)); };
     // clang-format off
-    callbacks.begin(opened, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(opened, *owners, owner, [&](HaylenHandle pending) {
         Session::Options wanted{.mode = core::ContractEnums::check(options.mode, "mode")};
         if (options.hasSpace) {
             wanted.space = core::ContractEnums::check(options.space, "space");
@@ -75,7 +74,7 @@ void SessionsService::open(const SessionsClient::Options& options, HaylenOwner o
             const HaylenHandle session = opening.session ? getHandle(opening.session) : 0;
             callbacks.answer(pending, SessionsClient::Opened{.outcome = outcome, .session = session, .message = opening.message});
         };
-        core::ContractError::asInvalidResult([&] { xr->requestSession(std::move(wanted), lifetimes->toLifetime(owner), done); });
+        core::ContractError::asInvalidResult([&] { xr->requestSession(std::move(wanted), owners->toLifetime(owner), done); });
     });
     // clang-format on
 }
@@ -262,7 +261,7 @@ template <typename Call> decltype(auto) SessionsService::answer(const Call& call
 
 std::uint64_t SessionsService::addAnchor(HaylenHandle session, const SessionClient::Pose& pose, HaylenOwner owner) {
     const std::shared_ptr<Session> found = get(session);
-    return answer([&] { return found->addAnchor(pose, lifetimes->toLifetime(owner))->getId(); });
+    return answer([&] { return found->addAnchor(pose, owners->toLifetime(owner))->getId(); });
 }
 
 void SessionsService::removeAnchor(HaylenHandle session, std::uint64_t anchor) {
@@ -284,7 +283,7 @@ void SessionsService::removeAnchor(HaylenHandle session, std::uint64_t anchor) {
 HaylenHandle SessionsService::addHitTest(HaylenHandle session, const SessionClient::HitTest& test, HaylenOwner owner) {
     const std::shared_ptr<Session> found = get(session);
     static_cast<void>(core::ContractEnums::check(test.space, "space"));
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     return hitTests.add(answer([&] { return found->addHitTest(test, lifetime); }), lifetime);
 }
 

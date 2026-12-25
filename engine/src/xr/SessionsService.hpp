@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "core/PendingCallbacks.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/SlotMap.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/xr/HitTest.hpp"
@@ -22,7 +24,6 @@
 
 namespace haylen::core {
 class Engine;
-class LifetimesService;
 } // namespace haylen::core
 
 namespace haylen::xr {
@@ -106,7 +107,7 @@ class SessionsService final : public SessionsProvider {
 
     Xr* xr = nullptr;
     core::Engine* engine = nullptr;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::SlotMap<Entry> handles;
     core::PendingCallbacks callbacks;
 
