@@ -12,9 +12,13 @@ local trail = {length = 16, lifetime = 0.35, widthStart = 10, widthEnd = 0}
 local sparks = particles2d.newEmitter({texture = dot, rate = 14, trail = trail})
 local blade = particles2d.newTrail({lifetime = 0.3, minDistance = 6, widthStart = 36})
 blade:configure({colors = {'#FFFFFFFF', '#C080E0FF', '#002060FF'}, texture = glowLine})
+blade:configure({widthCurve = {points = {1, 0, 1}}, colorTimes = {0, 0.12, 1}})  -- Widest in its middle.
 blade.x, blade.y = cursorX, cursorY
 blade:update(dt)  -- Then blade:draw() in the canvas.]]
 
+-- The curve runs from the width of the start at 0 to that of the end at 1, and the times place the three colors over the life of a point.
+TrailsRibbons.wedge = {widthCurve = 'linear', colorTimes = {}}
+TrailsRibbons.spindle = {widthCurve = {points = {1, 0, 1}}, colorTimes = {0, 0.12, 1}}
 TrailsRibbons.neon = {'#FFFF40C0', '#FF40E0FF', '#FFB0FF40', '#FFFFB030'}
 
 function TrailsRibbons:init(entry)
@@ -47,6 +51,7 @@ function TrailsRibbons:enter()
                 self.lifetime = event.value
                 self.blade:configure({lifetime = event.value})
             end}},
+            ui.toggle{id = 'spindle', text = 'Blade widest in its middle, with a short flash', onChange = function(event) self.blade:configure(event.checked and TrailsRibbons.spindle or TrailsRibbons.wedge) end},
             ui.formField{label = 'Points of each spark ribbon', ui.slider{id = 'length', min = 0, max = 48, step = 1, value = self.length, showValue = true, decimals = 0, onChange = function(event)
                 self.length = math.floor(event.value)
                 self.sparks:configure({trail = {length = self.length, lifetime = 0.35, widthStart = 10, widthEnd = 0, colors = {'#FFFFFFFF', '#00FFFFFF'}}})
