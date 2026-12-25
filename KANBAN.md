@@ -24417,17 +24417,19 @@ O defeito foi achado pela leitura do código e ainda não foi visto rodando.
 - **Priority:** high
 - **Complexity:** 3
 - **Parent:** [KB-431](#kb-431)
+- **Progress:** Escritos e revistos, sem rodar ainda: o menu, a folha e a janela no branch `platform-web-view-covers`, e a dica, o item arrastado e a mensagem no branch `gui-view-covers`, que contém o primeiro. Falta o menu de edição de texto com as alças do cursor, que precisa de um painel próprio.
 
 #### Description
 
 Um menu, uma folha ou uma janela que abre sobre uma vista nativa, como um mapa ou uma página da web, não contava como conteúdo por cima dela quando o botão que o abriu foi desenhado antes da vista. O clique no menu ia para a vista, e nas APIs em que a plataforma põe uma camada sobre a vista o menu ficava escondido debaixo dela.
 
-A leitura do código indica que a dica de um controle, a imagem de um item arrastado e uma mensagem têm o mesmo problema. Isso ainda não foi visto rodando.
+A leitura do código mostra que a dica de um controle, a imagem de um item arrastado e uma mensagem têm o mesmo problema, já que cada um pinta num painel próprio que a vista não conhece. O menu de edição de texto, com recortar, copiar e colar, e as alças do cursor também, porque pintam no painel da própria GUI. Nada disso foi visto rodando.
 
 #### Acceptance criteria
 
 - [ ] Tudo o que a GUI empilha sobre uma vista nativa aparece por cima dela e recebe os seus cliques, não importa qual nó o abriu.
-- [ ] A dica, a imagem de um item arrastado e a mensagem aparecem por cima da vista, ou o card diz por que já apareciam.
+- [ ] A dica, a imagem de um item arrastado e a mensagem aparecem por cima da vista. A mensagem recebe os seus cliques, e a vista fica com os que caem sob a dica e sob o item arrastado.
+- [ ] O menu de edição de texto e as alças do cursor aparecem por cima da vista e recebem os seus cliques.
 - [ ] O `docs/ui/native-views.md` descreve o que fica por cima de uma vista.
 
 #### Testes pendentes
