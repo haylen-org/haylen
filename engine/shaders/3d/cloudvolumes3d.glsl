@@ -264,7 +264,7 @@ void main() {
             float deep = cloud_shade(place, level, texels, toward[body], steep[body], densest);
             float below = max(whole - deep * steep[body], 0.0);
             float spread = (1.0 + kCloudBack * below) / (1.0 + kCloudBack * (deep * steep[body] + below));
-            onward[body] += hides * (phase[body] * exp(-kCloudPass * deep) + steep[body] * 0.318309886 * spread);
+            onward += vec2(body == 0, body == 1) * hides * (phase[body] * exp(-kCloudPass * deep) + steep[body] * 0.318309886 * spread);
         }
         float rise = toward[0].y >= 0.0 ? 1.0 - level : level;
         open += hides * (0.5 + 0.5 / (1.0 + kCloudBack * whole * rise));
@@ -381,7 +381,8 @@ void main() {
         whole += weight;
         closest = clouds.a > 0.01 ? min(closest, meters.r) : closest;
     }
-    around /= whole;
+    // A mean lies within what it is made of, which the rounding of a division may leave, and the sun shows through closed clouds that hide the least bit too little.
+    around = clamp(around / whole, lowest, highest);
     away /= whole;
 
     // The clouds stand where their closest distance puts them, and the eye of the frame before saw that place from where it stood.
@@ -536,6 +537,8 @@ void main() {
     vec4 gathered = vec4(0.0);
     float away = 0.0;
     float whole = 0.0;
+    float least = 1.0;
+    float most = 0.0;
     for (int corner = 0; corner < 4; ++corner) {
         ivec2 beside = ivec2(corner & 1, corner >> 1);
         ivec2 texel = clamp(first + beside, ivec2(0), ivec2(lay_size.xy) - 1);
@@ -544,12 +547,17 @@ void main() {
         vec2 close = mix(1.0 - inner, inner, vec2(beside));
         float weight = (close.x * close.y + 1e-3) / (0.02 + abs(log2(max(meters.g, 0.01) / max(surface, 0.01))));
         float shown = meters.r < surface * 1.001 ? weight : 0.0;
+        float hides = shown > 0.0 ? clouds.a : 0.0;
         gathered += clouds * shown;
         away += meters.r * clouds.a * shown;
+        least = min(least, hides);
+        most = max(most, hides);
         whole += weight;
     }
 
+    // The share that they hide lies within those of the four, which the rounding of the division may leave, so closed clouds let nothing of the sun through.
     vec4 clouds = gathered / whole;
+    clouds.a = clamp(clouds.a, least, most);
     if (clouds.a <= 0.0) {
         discard;
     }
