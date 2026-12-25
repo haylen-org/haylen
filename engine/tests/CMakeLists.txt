@@ -368,6 +368,7 @@ set(HAYLEN_TEST_SOURCES
   animation/StateGraphPlayersServiceTests.cpp
   assets/AssetIdsTests.cpp
   assets/AssetReloadTests.cpp
+  assets/AssetTests.cpp
   assets/ContractAssetsTests.cpp
   assets/ContractConverterTests.cpp
   assets/ContractKindTests.cpp
