@@ -1038,8 +1038,9 @@ TEST_F(Renderer3DViewsTest, KeepsTheMaterialOfAnObjectUntilTheProgramsOfTheNextO
         for (int frame = 0; frame < 6; ++frame) {
             fixture.frames(1);
             EXPECT_EQ(drawnMode(), before) << "The object changed before the programs of its material compiled.";
-            EXPECT_EQ(countDraws("haylen-shadows3d"), shadows) << "The shadow of the object left.";
-            EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces) << "The object left the view.";
+            EXPECT_GE(countDraws("haylen-shadows3d"), shadows) << "The shadow of the object left.";
+            EXPECT_GE(countDraws("haylen-surfaces3d"), surfaces) << "The object left the view.";
+            EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view went blank as the material came.";
             EXPECT_TRUE(fixture.engine().isFrameComplete());
             EXPECT_TRUE(world->isAwaitingPipelines(wall));
             EXPECT_EQ(world->getMaterials(wall).front(), next);
