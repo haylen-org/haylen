@@ -49,7 +49,7 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
 
     const Camera3D& camera = holds ? view.heldCamera : asked;
     const bool onScreen = sight.capture == 0 && !sight.cells && shared.composer.getCurrentDestination() == 0;
-    viewPaths.choosePaths(view, sight);
+    viewPaths.choosePaths(view, sight, camera);
     const bool dynamic = sight.capture == 0 && !camera.renderHeight && !view.traces && camera.dynamicResolution.value_or(onScreen);
     const float scale = ViewImages3D::findScale(camera, sight.height) * (dynamic ? shared.adaptation.resolutionScale : 1.0F);
     const int width = ViewImages3D::scaleSide(sight.width, scale);

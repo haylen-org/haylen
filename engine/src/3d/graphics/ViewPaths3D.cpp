@@ -14,8 +14,7 @@
 namespace haylen::graphics3d {
 
 // The views that the app sees trace the paths of their cameras, while those that answer the engine, such as picks and the faces of reflection probes, draw their surfaces.
-void ViewPaths3D::choosePaths(ViewState3D& view, const ViewSight3D& sight) {
-    const Camera3D& camera = *sight.camera;
+void ViewPaths3D::choosePaths(ViewState3D& view, const ViewSight3D& sight, const Camera3D& camera) {
     const bool asked = camera.pathTracing && view.debugView == DebugView3D::None && !sight.picks && !sight.prepares && !sight.probeFace && !sight.measuresWhole && !sight.cells;
     const ViewEffect3D::Support support = asked ? shared.deviceSupport.getSupport(Degradation3D::Kind::PathTracing) : ViewEffect3D::Support{};
     view.traces = asked && support.state == ViewEffect3D::Support::State::Supported;

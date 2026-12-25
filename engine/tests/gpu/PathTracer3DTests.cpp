@@ -90,9 +90,14 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
         return readTargetLight();
     }
 
+    // Takes the path tracing off the camera that the scene of the paths draws through, and reads the light of its surfaces once the view shows them, since it shows the image of the paths until their programs compiled.
     [[nodiscard]] graphics::Device::TargetLight drawSurfaces() {
         camera.pathTracing.reset();
-        return readLight(3);
+        const Renderer3D& renderer = fixture->engine().getService<Renderer3D>();
+        fixture->frames(1);
+        EXPECT_TRUE(fixture->frameUntil([this, &renderer] { return fixture->engine().isFrameComplete() && !renderer.isCapturing(); }, test::EngineFixture::kCompileTimeout)) << "The view never drew its surfaces.";
+        fixture->frames(2);
+        return readTargetLight();
     }
 
     [[nodiscard]] static math::Vec3 getLight(const graphics::Device::TargetLight& light, int x, int y) {

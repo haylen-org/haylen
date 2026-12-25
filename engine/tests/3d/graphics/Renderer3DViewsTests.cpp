@@ -27,6 +27,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/PathTracing3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -965,6 +966,50 @@ TEST_F(Renderer3DViewsTest, KeepsTheCameraOfAViewUntilTheProgramsOfTheNewOneComp
     group = glowing;
     fixture.frames(1);
     EXPECT_GT(countDraws("bloom"), 0);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A view whose camera starts to trace paths shows its surfaces until the programs of that camera compiled, and one whose camera stops shows the image of the paths until those of its surfaces did, so the picture never leaves the screen. The pass of the surfaces draws the image of the paths over the depth of the surfaces that it shows, so it holds one draw more than theirs.
+TEST_F(Renderer3DViewsTest, KeepsThePictureOfAViewWhileItsCameraStartsAndStopsToTracePaths) {
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.normals.assign(3, {0.0F, 0.0F, 1.0F});
+    data.indices = {0, 1, 2};
+    mesh = Mesh3D::create(fixture.engine().getGraphics(), data, {.dynamic = true});
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.doubleSided = true})));
+    ASSERT_TRUE(showsWorld());
+    const int surfaces = countDraws("haylen-surfaces3d");
+
+    getGpu().holdPipelines(true);
+    group.pathTracing = PathTracing3D{.samples = 2};
+    for (int frame = 0; frame < 6; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view went blank as the paths came.";
+        EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces) << "The surfaces left before the paths came.";
+        EXPECT_TRUE(fixture.engine().isFrameComplete());
+    }
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().findPathTracing(world, group)->state == PathTracing3D::State::Done && !getRenderer().isCapturing(); }));
+    fixture.frames(1);
+    EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces + 1);
+
+    // The logarithmic depth gives the surfaces programs that the view never drew through.
+    getGpu().holdPipelines(true);
+    group.pathTracing.reset();
+    group.logarithmicDepth = true;
+    for (int frame = 0; frame < 6; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view went blank as the surfaces came.";
+        EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces + 1) << "The image of the paths left before the surfaces came.";
+        EXPECT_TRUE(fixture.engine().isFrameComplete());
+    }
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
+    fixture.frames(1);
+    EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

@@ -27,7 +27,8 @@ class ViewPaths3D final {
 
     explicit ViewPaths3D(const Parts& parts) noexcept : shared(parts.shared), binder(parts.binder), viewLights(parts.viewLights), surfaceDrawer(parts.surfaceDrawer) {}
 
-    void choosePaths(ViewState3D& view, const ViewSight3D& sight);
+    // The view traces the paths of the camera that it draws through, which holds the path tracing of its picture until the programs of the camera that the app gives it compiled.
+    void choosePaths(ViewState3D& view, const ViewSight3D& sight, const Camera3D& camera);
     void planPaths(ViewState3D& view, const WorldBuffer3D& buffer);
     void drawPaths(const ViewState3D& view, AppliedState3D& applied);
 
