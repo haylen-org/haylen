@@ -32,6 +32,9 @@ class Constraints final {
     // At most the width, or any width when it is `kUnbounded` or more, and any height, which is the room every container offers a child it measures.
     [[nodiscard]] static Constraints forWidth(float width) noexcept;
 
+    // Exactly the width and any height, as a row asks a child that grows for its height at the width it grows to.
+    [[nodiscard]] static Constraints forExactWidth(float width) noexcept;
+
     // Exactly the size, and at most the size, along both axes.
     [[nodiscard]] static Constraints exactly(math::Vec2 size) noexcept;
     [[nodiscard]] static Constraints atMost(math::Vec2 size) noexcept;

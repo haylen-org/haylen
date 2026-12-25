@@ -13,6 +13,12 @@ Constraints Constraints::forWidth(float width) noexcept {
     return constraints;
 }
 
+Constraints Constraints::forExactWidth(float width) noexcept {
+    Constraints constraints;
+    constraints.width = {.minimum = std::max(0.0F, width), .maximum = std::max(0.0F, width), .mode = Mode::Exactly};
+    return constraints;
+}
+
 Constraints Constraints::exactly(math::Vec2 size) noexcept {
     Constraints constraints;
     constraints.width = {.minimum = std::max(0.0F, size.x), .maximum = std::max(0.0F, size.x), .mode = Mode::Exactly};
