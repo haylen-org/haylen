@@ -774,7 +774,8 @@ TEST_F(BehaviorPlayer3DTest, StopsAGraphThatNeverEnds) {
 
 // An app that goes on sending to a graph that takes no update hears of it, and the graph runs on with the events that wait.
 TEST_F(BehaviorPlayer3DTest, RefusesTheEventsPastItsQueueAndRunsOn) {
-    builder.flow(addReceiver("go"), "out", builder.addMark());
+    const std::size_t receiver = addReceiver("go");
+    builder.flow(receiver, "out", builder.addMark());
     BehaviorPlayer3D player = play();
     for (std::size_t sent = 0; sent < BehaviorPlayer3D::kMaxWaiting; ++sent) {
         emit(player, "go");
