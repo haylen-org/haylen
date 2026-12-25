@@ -43,6 +43,7 @@
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -323,6 +324,21 @@ TEST(Renderer2DTest, CoversTurnedSpritesWithTheBoundsOfABakedBatch) {
     EXPECT_NEAR(bounds.y, -30.0F, 1.0e-3F);
     EXPECT_NEAR(bounds.width, 4.0F, 1.0e-3F);
     EXPECT_NEAR(bounds.height, 100.0F, 1.0e-3F);
+}
+
+// A color that is not finite would spread over an image of high dynamic range, so what keeps one or hands it to a shader as it is refuses it by name.
+TEST(Renderer2DTest, RefusesColorsThatAreNotFinite) {
+    const math::Color broken{std::numeric_limits<float>::quiet_NaN(), 1.0F, 1.0F, 1.0F};
+    test::EngineFixture fixture;
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
+    EXPECT_THROW(renderer.beginScreen({.clear = broken}), std::invalid_argument);
+    EXPECT_THROW(renderer.beginScreen({.ambientLight = broken}), std::invalid_argument);
+    EXPECT_THROW(renderer.beginScreen({.postProcess = PostProcess2D{.tint = broken}}), std::invalid_argument);
+    EXPECT_THROW((lighting2d::Light2D{.color = broken}).validate(), std::invalid_argument);
+    EXPECT_THROW((SpriteEffect2D{.glowColor = broken}).validate(), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(graphics::Gradient({{.offset = 0.0F, .color = broken}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(font.layout("Text", {.outlineColor = broken})), std::invalid_argument);
 }
 
 TEST(Renderer2DTest, RejectsInvalidUse) {

@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "haylen/math/Math.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics {
 
@@ -18,6 +19,10 @@ Gradient::Gradient(std::vector<Stop> gradientStops, Kind gradientKind) : stops(s
     const bool ordered = std::ranges::all_of(stops, [](const Stop& stop) { return stop.offset >= 0.0F && stop.offset <= 1.0F; }) && std::ranges::is_sorted(stops, {}, &Stop::offset);
     if (!ordered) {
         throw std::invalid_argument("The stops of a gradient need offsets from 0 to 1 in increasing order.");
+    }
+
+    for (const Stop& stop : stops) {
+        math::ColorCheck::check(stop.color, "color", "a stop of a gradient");
     }
 }
 

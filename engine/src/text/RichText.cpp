@@ -8,6 +8,7 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/SystemFonts.hpp"
 #include "haylen/text/Typesetter.hpp"
+#include "math/ColorCheck.hpp"
 #include "text/LayoutBuilder.hpp"
 #include "text/MarkupParser.hpp"
 
@@ -38,6 +39,7 @@ void RichText::validate(const RichTextOptions& value) {
     }
 
     validateWidth(value.maxWidth);
+    math::ColorCheck::check(value.color, "color", "rich text");
 
     if (!(value.revealSpeed >= 0.0F)) {
         throw std::invalid_argument("Rich text cannot reveal at a negative speed.");

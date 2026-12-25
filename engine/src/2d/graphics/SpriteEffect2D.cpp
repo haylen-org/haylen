@@ -3,6 +3,8 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::graphics2d {
 
 void SpriteEffect2D::validate() const {
@@ -11,6 +13,10 @@ void SpriteEffect2D::validate() const {
     if (!shares || !sizes) {
         throw std::invalid_argument("A sprite effect needs a dissolve and a dissolve edge from 0 to 1, a dissolve size from 1 to 64 and an outline width and a glow size from 0 to 64.");
     }
+
+    math::ColorCheck::check(dissolveColor, "dissolveColor", "a sprite effect");
+    math::ColorCheck::check(outlineColor, "outlineColor", "a sprite effect");
+    math::ColorCheck::check(glowColor, "glowColor", "a sprite effect");
 }
 
 } // namespace haylen::graphics2d

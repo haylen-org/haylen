@@ -4,6 +4,8 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "math/ColorCheck.hpp"
+
 namespace haylen::text {
 
 Gradient::Gradient(std::span<const Stop> gradientStops, float gradientAngle) {
@@ -18,6 +20,10 @@ Gradient::Gradient(std::span<const Stop> gradientStops, float gradientAngle) {
     const bool ordered = std::ranges::all_of(gradientStops, [](const Stop& stop) { return stop.offset >= 0.0F && stop.offset <= 1.0F; }) && std::ranges::is_sorted(gradientStops, {}, &Stop::offset);
     if (!ordered) {
         throw std::invalid_argument("The stops of a gradient need offsets from 0 to 1 in increasing order.");
+    }
+
+    for (const Stop& stop : gradientStops) {
+        math::ColorCheck::check(stop.color, "color", "a stop of a gradient");
     }
 
     std::ranges::copy(gradientStops, stops.begin());

@@ -44,6 +44,7 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/RichText.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::graphics2d {
 
@@ -89,6 +90,9 @@ void Renderer2D::validateRange(const CanvasOptions& options) const {
     if (!(options.exposure > 0.0F && std::isfinite(options.exposure) && options.whitePoint > 0.0F && std::isfinite(options.whitePoint))) {
         throw std::invalid_argument("The exposure and the white point of a canvas must be positive.");
     }
+
+    math::ColorCheck::check(options.clear.value_or(math::Color::transparent()), "clear", "a canvas");
+    math::ColorCheck::check(options.ambientLight.value_or(math::Color::white()), "ambientLight", "a canvas");
 
     if ((options.highDynamicRange || options.mapsTones()) && !options.ambientLight && !options.postProcess) {
         throw std::invalid_argument("A canvas keeps high dynamic range and maps its tones only with lighting or post-processing, whose images hold them.");
@@ -139,6 +143,9 @@ void Renderer2D::validatePostProcess(const CanvasOptions& options) {
     if (!(post.grain >= 0.0F && post.grain <= 1.0F)) {
         throw std::invalid_argument("The grain of post-processing must be from 0 to 1.");
     }
+
+    math::ColorCheck::check(post.tint, "tint", "post-processing");
+    math::ColorCheck::check(post.fade, "fade", "post-processing");
 }
 
 void Renderer2D::checkBlurMap(const BlurMap2D& map) {
@@ -980,6 +987,11 @@ void Renderer2D::drawDistanceField(const DistanceField2D& field, const DistanceF
     if (!(style.softness > 0.0F && std::isfinite(style.softness))) {
         throw std::invalid_argument("The softness of the shadows of a distance field draw must be positive.");
     }
+
+    math::ColorCheck::check(style.fill, "fill", "a distance field draw");
+    math::ColorCheck::check(style.outlineColor, "outlineColor", "a distance field draw");
+    math::ColorCheck::check(style.glowColor, "glowColor", "a distance field draw");
+    math::ColorCheck::check(style.shadowColor, "shadowColor", "a distance field draw");
 
     const graphics::Texture& texture = field.getTexture();
     if (!texture.isValid()) {

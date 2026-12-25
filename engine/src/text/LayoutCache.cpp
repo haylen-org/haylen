@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "math/ColorCheck.hpp"
 #include "text/Fit.hpp"
 
 namespace haylen::text {
@@ -29,6 +30,10 @@ std::shared_ptr<const Layout> LayoutCache::find(std::string_view text, const Sty
     if (!std::isfinite(style.size) || !std::isfinite(style.maxWidth) || !std::isfinite(style.maxHeight) || !std::isfinite(style.minScale) || !std::isfinite(style.lineSpacing)) {
         throw std::invalid_argument("Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.");
     }
+
+    math::ColorCheck::check(style.color, "color", "a text style");
+    math::ColorCheck::check(style.outlineColor, "outlineColor", "a text style");
+    math::ColorCheck::check(style.shadowColor, "shadowColor", "a text style");
 
     const auto found = index.find(makeKey(text, style));
     if (found == index.end()) {

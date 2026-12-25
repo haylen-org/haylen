@@ -2669,6 +2669,7 @@ These messages come from the functions and methods of the module.
 | `A grid font needs the characters of its cells.` | The `characters` of `graphics.newGridFont` are empty. |
 | `The grid font image holds <cells> cells, fewer than its <count> characters.` | The image of `graphics.newGridFont` has too few cells. |
 | `Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.` | A style of `font:measure`, `font:layout`, `family:measure` or `family:layout` has a value that is not finite. |
+| `The "<property>" of <owner> must be a color of finite numbers.` | A color of a text style or of a stop of a gradient holds a number that is not finite. |
 | `The font has no glyph with index <index>.` | The index of `font:glyphByIndex` is past the glyphs of a TrueType font. |
 | `The glyph is larger than the largest font atlas the device can hold.` | A glyph cannot fit any atlas. |
 | `The font atlas exceeded the maximum texture size.` | The atlas of a TrueType font is full and cannot grow. |

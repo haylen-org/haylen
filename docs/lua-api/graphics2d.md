@@ -5393,6 +5393,7 @@ These messages come from the functions and methods of the module, besides the er
 | `A path flattens within a positive and finite tolerance.` | The tolerance of `path:outlines` is not positive and finite. |
 | `The positions of a mesh come in x and y pairs for the vertices it has, <count>, from the first one given.` | The positions of `mesh:setPositions` or `mesh:readPositions` reach past the vertices. |
 | `Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.` | A value of a text style is not finite. |
+| `The "<property>" of <owner> must be a color of finite numbers.` | A color of a canvas, of post-processing, of a sprite effect, of a distance field draw, of a light, of a text style, of rich text or of a stop of a gradient holds a number that is not finite, such as the result of `0 / 0`. |
 | `The "minScale" of a text style is a share of its size above 0 and at most 1.` | The `minScale` of a text style is out of range. |
 | `Rich text needs a finite maximum width.` | The `maxWidth` of rich text is not finite. |
 | `Rich text needs a positive size, scale and line spacing.` | A size, scale or line spacing of rich text is not positive. |

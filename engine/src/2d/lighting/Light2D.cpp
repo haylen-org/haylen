@@ -8,6 +8,7 @@
 #include "2d/lighting/ShadowMap2D.hpp"
 #include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Math.hpp"
+#include "math/ColorCheck.hpp"
 
 namespace haylen::lighting2d {
 
@@ -62,6 +63,9 @@ void Light2D::validate() const {
     if (!(shadowSmoothness >= 0.0F && std::isfinite(shadowSmoothness))) {
         throw std::invalid_argument("A light shadow smoothness must be zero or positive.");
     }
+
+    math::ColorCheck::check(color, "color", "a light");
+    math::ColorCheck::check(shadowColor, "shadowColor", "a light");
 }
 
 bool Light2D::affects(std::uint8_t lightMask, int layer) const noexcept {

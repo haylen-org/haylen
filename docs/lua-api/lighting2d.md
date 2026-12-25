@@ -182,6 +182,7 @@ The function `graphics2d.drawLight` checks a light before it draws it, and so do
 - `A light height must be zero or positive.`
 - `A light layer range needs "layerMin" at most "layerMax".`
 - `A light shadow smoothness must be zero or positive.`
+- `The "<property>" of a light must be a color of finite numbers.`
 
 ### light:affects(lightMask, layer)
 
