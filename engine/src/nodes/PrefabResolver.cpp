@@ -52,9 +52,13 @@ PrefabNode PrefabResolver::makeNode(const core::Json& description, const std::st
     }
 
     count(1, level, path);
-    PrefabNode node{.keys = description};
-    node.keys.erase("dimension");
-    node.keys.erase("children");
+    PrefabNode node;
+    for (const auto& [key, value] : description.items()) {
+        if (key != "dimension" && key != "children") {
+            node.keys[key] = value;
+        }
+    }
+
     if (const auto children = description.find("children"); children != description.end()) {
         node.children.reserve(children->size());
         for (const core::Json& child : *children) {
