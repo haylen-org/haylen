@@ -177,9 +177,13 @@ class EditorCheck {
         return this.record(name, answer, seconds, "The second tab of the page");
     }
 
+    // The contexts of the page stay from the first output on, so the browser refuses one before any app of the page plays a sound.
+    async refuseAudio() {
+        await this.step("refused an audio output", "const original = window.AudioContext; window.AudioContext = function () { throw new Error('The check refuses the audio context.'); }; await editor.request('clearFiles'); await editor.request('edit', { operations: [{ op: 'write', path: 'haylen.json', content: check.app }, { op: 'write', path: 'source/main.lua', content: EditorCheckPage.kTone }] }); await editor.request('run'); let state = ''; for (let tries = 0; tries < 30 && state !== 'unavailable'; ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); state = (await editor.request('console', { line: \"lua require('haylen.audio').outputState()\" })).output.trim(); } window.AudioContext = original; await editor.request('stop'); return state === 'unavailable' || state;", 20);
+    }
+
     // In the Worker mode a key and a click of the browser reach the app through the page, and the page reaches the worker for audio, gamepads, the mirror of screen readers, plugins and videos.
     async followWorker() {
-        await this.step("refused an audio output", "const original = window.AudioContext; window.AudioContext = function () { throw new Error('The check refuses the audio context.'); }; await editor.request('clearFiles'); await editor.request('edit', { operations: [{ op: 'write', path: 'haylen.json', content: check.app }, { op: 'write', path: 'source/main.lua', content: EditorCheckPage.kTone }] }); await editor.request('run'); let state = ''; for (let tries = 0; tries < 30 && state !== 'unavailable'; ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); state = (await editor.request('console', { line: \"lua require('haylen.audio').outputState()\" })).output.trim(); } window.AudioContext = original; await editor.request('stop'); return state === 'unavailable';", 20);
         // Every request settles: a package without files has no app to run, and an app that stops while it is paused takes no changes, which the next app reads as it starts instead of taking them as changes.
         await this.step("answered what no app takes", "const codeOf = (request) => request.then(() => null, (error) => error.code); await editor.request('clearFiles'); const empty = await codeOf(editor.request('run')); await editor.request('edit', { operations: [{ op: 'write', path: 'haylen.json', content: check.app }, { op: 'write', path: 'source/main.lua', content: check.input }] }); await editor.request('run'); await editor.request('pause'); await editor.request('edit', { operations: [{ op: 'write', path: 'source/main.lua', content: check.input + '\\n' }] }); const overtaken = codeOf(editor.request('applyChanges')); await editor.request('stop'); const reports = []; Module.haylen.onReloaded = (report) => reports.push(report); await editor.request('run'); await new Promise((resolve) => setTimeout(resolve, 300)); Module.haylen.onReloaded = undefined; await editor.request('stop'); return (empty === 'notRunning' && (await overtaken) === 'notRunning' && reports.length === 0) || JSON.stringify({ empty, overtaken: await overtaken, reports });", 30);
         await this.step("prepared input", "await editor.request('clearFiles'); await editor.request('edit', { operations: [{ op: 'write', path: 'haylen.json', content: check.app }, { op: 'write', path: 'source/main.lua', content: check.input }] }); const ran = await editor.request('run'); await new Promise((resolve) => setTimeout(resolve, 300)); return ran.error === null;", 30);
@@ -272,6 +276,10 @@ class EditorCheck {
         await check.navigate();
         const ready = await check.step("ready", EditorCheck.readyScript(check.worker), 40);
         if (ready) {
+            if (check.worker) {
+                await check.refuseAudio();
+            }
+
             await check.step("debugged an error", EditorCheck.kDebugger, 30);
             await check.step("answered a failed start once", EditorCheck.kFailedStart, 30);
         }
