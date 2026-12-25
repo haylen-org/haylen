@@ -138,7 +138,7 @@ A finger edits the text of a field the way the system of the device does it, wit
 - While a handle drags, a loupe over the line shows the text under the finger magnified, with the field as it draws, its selection and its caret. The loupe slides along the edges of the screen and shows under the handles when the line is too close to the top.
 - Typing, a key and the mouse hide the handles, since the keyboard and the mouse took over the editing.
 
-Each handle presses in an area at least as large as a touch target, whatever the size of its knob. The handles draw over the GUIs, under the popups and the messages, so a popup over a field covers its handles as it covers the field.
+Each handle presses in an area at least as large as a touch target, whatever the size of its knob. The area of a drop starts under the line, so a tap on the line reaches the text. The handles draw over the GUIs, under the popups and the messages, so a popup over a field covers its handles as it covers the field.
 
 ```lua
 local ui = require('haylen.ui')

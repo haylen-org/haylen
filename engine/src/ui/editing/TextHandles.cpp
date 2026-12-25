@@ -124,7 +124,8 @@ TextHandles::Shape TextHandles::makeShape(Handle handle, const math::Rect2D& car
     }
 
     const float half = kTouchTarget * 0.5F;
-    shape.area = {shape.center.x - half, shape.center.y - half, kTouchTarget, kTouchTarget};
+    const float top = style == Style::Standard ? caret.getBottom() : shape.center.y - half;
+    shape.area = {shape.center.x - half, top, kTouchTarget, kTouchTarget};
     return shape;
 }
 

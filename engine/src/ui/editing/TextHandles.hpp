@@ -33,7 +33,7 @@ class TextHandles final {
         math::Rect2D clip;
     };
 
-    // A handle as it shows: the line along its end, empty in the standard style, the knob, a circle whose drop in the standard style points at the end from below, and the area that a finger presses, at least a touch target around the knob.
+    // A handle as it shows: the line along its end, empty in the standard style, the knob, a circle whose drop in the standard style points at the end from below, and the area that a finger presses, a touch target around the knob, which starts at the end of the line in the standard style, so a tap on the line reaches the text.
     struct Shape {
         Handle handle = Handle::Caret;
         math::Rect2D stem{};

@@ -36,6 +36,7 @@ TEST_F(TextHandlesTest, ShowsACaretHandleOnlyInTheStandardStyle) {
     EXPECT_FLOAT_EQ(caret.center.x, kStart.getCenter().x);
     EXPECT_GT(caret.center.y, kStart.getBottom());
     EXPECT_GE(caret.area.width, TextHandles::kTouchTarget);
+    EXPECT_GE(caret.area.y, kStart.getBottom()) << "A tap on the line of the caret reaches the text.";
 
     place(Style::Apple, kStart, kStart);
     EXPECT_TRUE(handles.getShapes().empty());
