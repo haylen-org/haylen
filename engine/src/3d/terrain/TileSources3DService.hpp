@@ -1,15 +1,13 @@
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 #include "core/PluginEntries.hpp"
 #include "haylen/3d/terrain/TileSource3DClient.hpp"
 #include "haylen/3d/terrain/TileSources3DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
-
-namespace haylen::core {
-class LifetimesService;
-}
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::terrain3d {
 
@@ -21,8 +19,8 @@ class TileSources3DService final : public TileSources3DProvider {
     explicit TileSources3DService(TileSources3D& known) noexcept : sources(known) {}
 
     // Takes the owners of the kernel once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     // Removes the sources of plugins once the plugin stops.
@@ -35,7 +33,7 @@ class TileSources3DService final : public TileSources3DProvider {
 
   private:
     TileSources3D& sources;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::PluginEntries entries;
 };
 

@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "3d/terrain/ContractTileSource3D.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/terrain/TileSources3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -15,7 +14,7 @@
 namespace haylen::terrain3d {
 
 HaylenHandle TileSources3DService::add(std::string_view name, TileSource3DClient source, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const auto contracted = std::make_shared<ContractTileSource3D>(source);
     core::Connection connection = core::ContractError::asInvalidResult([&] { return sources.add(std::string(name), contracted, lifetime); });
     return entries.add(std::move(connection), contracted->getCalls(), lifetime);

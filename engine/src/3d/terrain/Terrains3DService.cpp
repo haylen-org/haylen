@@ -6,7 +6,6 @@
 #include <optional>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
 #include "haylen/core/ContractEnums.hpp"
@@ -14,6 +13,7 @@
 #include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -174,7 +174,7 @@ void Terrains3DService::release(HaylenHandle terrain) {
 }
 
 HaylenHandle Terrains3DService::add(std::shared_ptr<Terrain3D> terrain, HaylenOwner owner) {
-    return terrains.add(std::move(terrain), engine->getKernel().getLifetimes().toLifetime(owner));
+    return terrains.add(std::move(terrain), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 const std::shared_ptr<Terrain3D>& Terrains3DService::find(HaylenHandle terrain) const {

@@ -6,7 +6,6 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -14,6 +13,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::terrain3d {
@@ -28,7 +28,7 @@ const std::shared_ptr<Tileset3D>& Tilesets3DService::get(HaylenHandle tileset) c
 }
 
 HaylenHandle Tilesets3DService::add(std::shared_ptr<Tileset3D> tileset, HaylenOwner owner) {
-    return tilesets.add(std::move(tileset), engine->getKernel().getLifetimes().toLifetime(owner));
+    return tilesets.add(std::move(tileset), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 Tilesets3DClient::Tile Tilesets3DService::getDefaults() noexcept {

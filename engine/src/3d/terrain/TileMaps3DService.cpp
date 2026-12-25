@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "3d/terrain/Tilesets3DService.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/3d/spatial/Cell3D.hpp"
 #include "haylen/3d/terrain/Terrain3DPlugin.hpp"
 #include "haylen/3d/terrain/TileOrientation3D.hpp"
@@ -18,6 +17,7 @@
 #include "haylen/core/ContractViews.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/DeviceCalls.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -122,7 +122,7 @@ void TileMaps3DService::release(HaylenHandle map) {
 }
 
 HaylenHandle TileMaps3DService::add(std::shared_ptr<TileMap3D> map, HaylenOwner owner) {
-    return maps.add(std::move(map), engine->getKernel().getLifetimes().toLifetime(owner));
+    return maps.add(std::move(map), core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 const std::shared_ptr<TileMap3D>& TileMaps3DService::find(HaylenHandle map) const {

@@ -26,6 +26,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -57,7 +58,7 @@ void Terrain3DPlugin::start(core::Engine& engine) {
     engine.getTypes().add<Tileset3D>();
     engine.getTypes().add<TileMap3D>();
     terrainsService->start(engine, materialsObject);
-    tileSourcesService->start(engine.getKernel().getLifetimes());
+    tileSourcesService->start(core::Owners(engine.getKernel()));
     tilesetsService->start(engine, meshesObject, materialsObject, modelsObject);
     tileMapsService->start(engine);
 
