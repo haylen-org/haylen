@@ -569,6 +569,7 @@ The events of a type of the engine reach the listener with the values of the met
 
 | Type | Events | Values |
 | --- | --- | --- |
+| `agent2d` | `arrive`, `link` | Those of [`navigation2d.agent`](navigation2d.md#navigation2dagentcomponent). |
 | `agent3d` | `arrive`, `link` | Those of [`navigation3d.agent`](navigation3d.md#navigation3dagentcomponent). |
 | `animator2d` | `event`, `complete` | Those of [`animation2d.animator`](animation2d.md#animation2danimatorcomponent). |
 | `animator3d` | `event`, `complete` | Those of [`animation3d.animator`](animation3d.md#animation3danimatorcomponent). |

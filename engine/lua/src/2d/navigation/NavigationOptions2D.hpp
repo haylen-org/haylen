@@ -29,6 +29,7 @@ class NavigationOptions2D final {
     static constexpr std::array<std::string_view, 4> kLinkFields{"radius", "bidirectional", "kind", "area"};
     static constexpr std::array<std::string_view, 6> kObstacleFields{"shape", "position", "radius", "halfExtents", "rotation", "points"};
     static constexpr std::array<std::string_view, 3> kCrowdFields{"maxAgents", "maxAgentRadius", "pathBudget"};
+    static constexpr std::array<std::string_view, 1> kNameField{"name"};
     static constexpr std::array<std::string_view, 1> kPositionField{"position"};
     static constexpr std::array<std::string_view, 14> kAgentFields{"radius", "maxSpeed", "maxAcceleration", "collisionRange", "pathOptimizationRange", "separationWeight", "avoidance", "anticipateTurns", "optimizeVisibility", "optimizeTopology", "separation", "filter", "linkTraversal", "climbSpeed"};
 
@@ -39,7 +40,7 @@ class NavigationOptions2D final {
     [[nodiscard]] static haylen::math::Random& readRandom(lua_State* L, int index, haylen::math::Random& own);
     [[nodiscard]] static haylen::navigation2d::NavLink2D readLink(lua_State* L, int start, int end, int options);
     [[nodiscard]] static haylen::navigation2d::NavObstacle2D readObstacle(lua_State* L, int index);
-    [[nodiscard]] static haylen::navigation2d::Crowd2D::Options readCrowd(lua_State* L, int index);
+    [[nodiscard]] static haylen::navigation2d::Crowd2D::Options readCrowd(lua_State* L, int index, std::span<const std::string_view> extra = {});
 
     static void pushLocation(lua_State* L, const haylen::navigation2d::NavMesh2D& mesh, const std::optional<haylen::navigation2d::NavMesh2D::Location>& location);
     static void pushLink(lua_State* L, const haylen::navigation2d::NavLink2D& link);

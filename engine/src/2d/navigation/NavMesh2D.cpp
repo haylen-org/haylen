@@ -177,38 +177,9 @@ std::optional<NavMesh2D::Location> NavMesh2D::findRandomPointAround(math::Vec2 c
     return backend->findRandomPointAround(center, radius, random, options);
 }
 
-void NavMesh2D::requireObstacle(const NavObstacle2D& obstacle) {
-    if (!obstacle.position.isFinite() || !std::isfinite(obstacle.rotation)) {
-        throw std::invalid_argument("The position and the rotation of an obstacle must be finite numbers.");
-    }
-
-    switch (obstacle.shape) {
-    case NavObstacle2D::Shape::Circle:
-        if (!std::isfinite(obstacle.radius) || obstacle.radius <= 0.0F) {
-            throw std::invalid_argument("The radius of a circle obstacle must be a finite number above zero.");
-        }
-        return;
-    case NavObstacle2D::Shape::Box:
-        if (!obstacle.halfExtents.isFinite() || obstacle.halfExtents.x <= 0.0F || obstacle.halfExtents.y <= 0.0F) {
-            throw std::invalid_argument("The half extents of a box obstacle must be finite numbers above zero.");
-        }
-        return;
-    case NavObstacle2D::Shape::Polygon:
-        if (obstacle.points.size() < 3 || obstacle.points.size() > NavObstacle2D::kMaxPoints) {
-            throw std::invalid_argument("A polygon obstacle needs from 3 to 256 points.");
-        }
-        for (const math::Vec2 point : obstacle.points) {
-            if (!point.isFinite()) {
-                throw std::invalid_argument("The points of a polygon obstacle must be finite numbers.");
-            }
-        }
-        return;
-    }
-}
-
 std::uint32_t NavMesh2D::addObstacle(const NavObstacle2D& obstacle) {
     requireCapability(capabilities.obstacles, NavMesh2DClient::kWithoutObstacles);
-    requireObstacle(obstacle);
+    obstacle.validate();
     const std::size_t limit = backend->getSettings().maxObstacles;
     if (backend->getObstacleCount() >= limit) {
         throw std::invalid_argument("The navigation mesh holds at most " + std::to_string(limit) + " obstacles, the \"maxObstacles\" of its settings.");
@@ -219,7 +190,7 @@ std::uint32_t NavMesh2D::addObstacle(const NavObstacle2D& obstacle) {
 
 void NavMesh2D::setObstacle(std::uint32_t id, const NavObstacle2D& obstacle) {
     requireCapability(capabilities.obstacles, NavMesh2DClient::kWithoutObstacles);
-    requireObstacle(obstacle);
+    obstacle.validate();
     if (!backend->getObstacle(id)) {
         throw std::invalid_argument("The navigation mesh has no obstacle " + std::to_string(id) + ".");
     }

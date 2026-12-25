@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `9c1ac428aac589eb7b8b31719d30fb61b105c5577260c48b385f835d90169866`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `148f1b308434f9bf7bd0060ee03c37010356f92b562b665c8d59ae55701013d7`.
 #pragma once
 
 #include <functional>
@@ -13,15 +13,34 @@ namespace haylen::test {
 class FakeNavigation2DNavMeshes2D final : public haylen::navigation2d::NavMeshes2DProvider {
   public:
     struct Answers {
+        std::function<haylen::navigation2d::NavMesh2DClient(std::uint64_t tree, std::string_view name)> find;
+        std::function<haylen::navigation2d::Crowd2DClient(std::uint64_t tree, std::string_view name)> findCrowd;
         std::function<haylen::navigation2d::NavMesh2DClient(HaylenInstance instance)> fromInstance;
         std::function<haylen::navigation2d::Crowd2DClient(HaylenInstance instance)> crowdFromInstance;
         std::function<HaylenInstance(haylen::navigation2d::NavMesh2DClient mesh)> getInstance;
         std::function<HaylenInstance(haylen::navigation2d::Crowd2DClient crowd)> getCrowdInstance;
         std::function<haylen::navigation2d::NavMesh2DClient(haylen::navigation2d::NavMesh2DClient mesh, const haylen::navigation2d::NavigationCapabilities2D& capabilities)> fromBackend;
+        std::function<void(std::uint64_t tree, std::string_view name, haylen::navigation2d::NavMesh2DClient mesh, const haylen::navigation2d::Crowd2DClient::Options& options)> setMesh;
     };
 
     Answers answers;
     std::vector<std::string_view> calls;
+
+    [[nodiscard]] haylen::navigation2d::NavMesh2DClient find(std::uint64_t tree, std::string_view name) override {
+        calls.emplace_back("find");
+        if (answers.find) {
+            return answers.find(tree, name);
+        }
+        return {};
+    }
+
+    [[nodiscard]] haylen::navigation2d::Crowd2DClient findCrowd(std::uint64_t tree, std::string_view name) override {
+        calls.emplace_back("findCrowd");
+        if (answers.findCrowd) {
+            return answers.findCrowd(tree, name);
+        }
+        return {};
+    }
 
     [[nodiscard]] haylen::navigation2d::NavMesh2DClient fromInstance(HaylenInstance instance) override {
         calls.emplace_back("fromInstance");
@@ -61,6 +80,13 @@ class FakeNavigation2DNavMeshes2D final : public haylen::navigation2d::NavMeshes
             return answers.fromBackend(mesh, capabilities);
         }
         return {};
+    }
+
+    void setMesh(std::uint64_t tree, std::string_view name, haylen::navigation2d::NavMesh2DClient mesh, const haylen::navigation2d::Crowd2DClient::Options& options) override {
+        calls.emplace_back("setMesh");
+        if (answers.setMesh) {
+            answers.setMesh(tree, name, mesh, options);
+        }
     }
 };
 

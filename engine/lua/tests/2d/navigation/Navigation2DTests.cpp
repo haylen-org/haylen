@@ -405,6 +405,36 @@ TEST_F(Navigation2DTest, CrossesLinksAndListsEachEntryOfAStep) {
     EXPECT_EQ(lua("for step = 1, 60 do crowd:step(0.1) end return tostring(crowd:position(waiting).x > 50)"), "true");
 }
 
+// The nodes of a world walk and carve the mesh that a script gave it: a guard goes around a cart that rolls into its way, tells its arrival, and its listener may remove it.
+TEST_F(Navigation2DTest, WalksAroundAnObstacleThatMovesWithComponentsOfNodes) {
+    // clang-format off
+    fixture.runLua(R"(
+        local m = require('haylen.math')
+        world = require('haylen.nodes').newWorld()
+        tree = require('haylen.nodes2d').tree(world)
+        source = navigation2d.newSourceGeometry()
+        source:addBox({0, 0}, {300, 200})
+        mesh = navigation2d.buildNavMesh(source, {tileSize = 160})
+        crowd = navigation2d.setMesh(world, mesh, {maxAgents = 8})
+        cart = tree:add({x = 0, y = -160})
+        cart:addComponent('obstacle2d', {shape = 'box', halfExtents = m.vec2(20, 60)})
+        guard = tree:add({x = -200, y = 0})
+        agent = navigation2d.agent(guard:addComponent('agent2d', {maxSpeed = 200}))
+        agent:on('arrive', function(event) arrival = event guard:destroy() end)
+        sent = agent:walkTo(m.vec2(200, 0))
+        aside = 0
+    )");
+    // clang-format on
+
+    fixture.frames(5);
+    EXPECT_EQ(lua("return tostring(sent) .. ' ' .. tostring(agent.crowd == crowd) .. ' ' .. tostring(agent.mesh == mesh) .. ' ' .. tostring(navigation2d.crowd(world) == crowd) .. ' ' .. agent.state .. ' ' .. agent.target.x"), "true true true true walking 200.0");
+    fixture.runLua("cart.y = 0");
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("if guard.valid then aside = math.max(aside, math.abs(guard.y)) end return arrival ~= nil") == "true"; }, std::chrono::seconds(20)));
+    EXPECT_EQ(lua("return tostring(aside > 60) .. ' ' .. tostring(math.abs(arrival.position.x - 200) < 4) .. ' ' .. tostring(arrival.partial) .. ' ' .. crowd.count"), "true true false 0");
+    EXPECT_NE(lua("navigation2d.agent(cart:component('obstacle2d'))").find("An agent needs a component of the type \"agent2d\"."), std::string::npos);
+    EXPECT_EQ(lua("navigation2d.setMesh(world, nil) return tostring(navigation2d.mesh(world))"), "nil");
+}
+
 TEST_F(Navigation2DTest, MovesAvoidingAgentsWithoutOverlaps) {
     // clang-format off
     fixture.runLua(R"(

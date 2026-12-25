@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 489 of the contract.
+The engine follows version 490 of the contract.
 
 ## The context ai
 
@@ -9939,7 +9939,7 @@ In Lua: Scripts add autoloads with `haylen.autoload`, which the module `haylen` 
 
 ## The context navigation2d
 
-The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes and the crowds of the app that plugins reach.
+The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes, the crowds and the agents of the app that plugins reach.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.navigation2d`.
 
@@ -10032,7 +10032,7 @@ In Lua: Scripts reach the part of a crowd through the methods of the `Crowd2D` t
 | `setTarget(agent: u32, target: vec2)` | `bool` | `frame` | `invalid` | Sends an agent to the point of the mesh near a target and returns whether a triangle is near it. |
 | `setVelocity(agent: u32, velocity: vec2)` | Nothing | `frame` | `invalid` | Moves an agent at a velocity instead of toward its target. |
 | `clearTarget(agent: u32)` | Nothing | `frame` | `invalid` | Stops an agent. |
-| `setPosition(agent: u32, position: vec2)` | `bool` | `frame` | `invalid` | Moves an agent to the point of the mesh closest to a position at once and returns whether a triangle is near it. |
+| `setPosition(agent: u32, position: vec2)` | `bool` | `frame` | `invalid` | Moves an agent to the point of the mesh closest to a position at once and returns whether a triangle is near it. An agent that gets there over the mesh within its `pathOptimizationRange` keeps its velocity and its path, and any other one starts from rest and plans its target again from there. |
 | `completeLink(agent: u32)` | `bool` | `frame` | `invalid` | Lets an agent that waits at the start of a link go on from its end and returns whether it waited there. **Capability `links`.** A backend that names it gives the function, and every other one leaves it out. |
 | `step(deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `failed` | Moves every agent over a step of time, through the jobs of `haylen.core.Jobs` where the crowd spreads its work. |
 | `getAgent(agent: u32)` | `struct<AgentFacts>` | `frame` | `invalid` | Returns where an agent is and what it does. |
@@ -10373,17 +10373,50 @@ In Lua: Backends bake on the workers of the task pool, where Lua never runs, and
 
 ### `haylen.navigation2d.NavMeshes2D`
 
-A singleton service. The 2D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh2d` file is the asset type `navMesh2d`, which `haylen.assets.Assets` loads. The engine rebuilds the tiles that changed at the start of every frame, so a plugin never calls `update`, and whoever made a crowd steps it. The C++ layer calls it through `navigation2d::NavMeshes2DClient` and implements it through `navigation2d::NavMeshes2DProvider`.
+A singleton service. The 2D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh2d` file is the asset type `navMesh2d`, which `haylen.assets.Assets` loads. A world of nodes holds meshes by their names, each with the crowd of its agents. The engine rebuilds the tiles that changed at the start of every frame and steps the crowds of the worlds, so a plugin calls neither `update` on a mesh nor `step` on the crowd of a world. The C++ layer calls it through `navigation2d::NavMeshes2DClient` and implements it through `navigation2d::NavMeshes2DProvider`.
 
 In Lua: Scripts hold the `NavMesh2D` and the `Crowd2D` themselves, which `haylen.navigation2d` makes, loads and returns.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
+| `find(tree: u64, name: string)` | `object<NavMesh2D>` | `frame` | `notFound` | Shares the mesh that a world of nodes holds under a name. |
+| `findCrowd(tree: u64, name: string)` | `object<Crowd2D>` | `frame` | `notFound` | Shares the crowd in which the agents of a world walk the mesh of a name, to which a plugin adds agents of its own that keep clear of the agents of the nodes. The crowd belongs to that mesh and stays behind once the app gives the world another mesh under the name. |
 | `fromInstance(instance: instance)` | `object<NavMesh2D>` | `frame` | `invalid` | Shares a mesh that somebody hands over as an object of the registered type `NavMesh2D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference. |
 | `crowdFromInstance(instance: instance)` | `object<Crowd2D>` | `frame` | `invalid` | Shares a crowd that somebody hands over as an object of the registered type `Crowd2D`, such as an argument that a script passes. The crowd stays until its holder releases it. |
 | `getInstance(mesh: object<NavMesh2D>)` | `instance` | `frame` | `invalid`, `unsupported` | Returns a mesh of the engine as an object of the registered type `NavMesh2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `NavMesh2D` of `haylen.navigation2d`. It is a mesh that this service, `haylen.assets.Assets` or a backend of the engine gave, such as one that the plugin baked, and the engine rebuilds its tiles from then on. The object is valid while the holder shares the mesh, and scripts keep the mesh itself. A mesh that a backend of a plugin made fails with `unsupported`, since `fromBackend` makes one of the engine of it first. |
 | `getCrowdInstance(crowd: object<Crowd2D>)` | `instance` | `frame` | `invalid`, `unsupported` | Returns a crowd of a mesh of the engine as an object of the registered type `Crowd2D`, which reaches scripts as the `Crowd2D` of `haylen.navigation2d`. The object is valid while the holder shares the crowd, and scripts keep the crowd itself. A crowd that a mesh of a backend of a plugin made fails with `unsupported`, since the crowds that `createCrowd` of the mesh of `fromBackend` makes are crowds of the engine. |
 | `fromBackend(mesh: object<NavMesh2D>, capabilities: struct<NavigationCapabilities2D>)` | `object<NavMesh2D>` | `frame` | `invalid`, `unsupported` | Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh and for one whose functions do not match the capabilities. |
+| `setMesh(tree: u64, name: string, mesh: object<NavMesh2D> or none, options: struct<Crowd2D.Options>)` | Nothing | `frame` | `notFound`, `invalid`, `unsupported` | Gives the world of a tree a mesh that its agents walk and its obstacles carve, with a new crowd for the agents, in place of the mesh that the name had. The world shares the mesh, so the holder still releases its own object, and `findCrowd` returns the crowd. It fails with `invalid` for options out of their range and with `unsupported` for a mesh that a backend of a plugin made, which `fromBackend` takes first. |
+
+### `haylen.navigation2d.Agents2D`
+
+A singleton service. The agents of the 2D nodes, the `agent2d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose size, speed and mesh are properties of the component. This service sends them on their way and tells what they do. An agent is named by its tree and its node, and every place is a place of that tree. A node without an agent fails with `notFound`. The C++ layer calls it through `navigation2d::Agents2DClient` and implements it through `navigation2d::Agents2DProvider`.
+
+In Lua: A script holds the agent itself, the `Agent2D` that `navigation2d.agent` of `haylen.navigation2d` returns, which offers the same functions.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `walkTo(tree: u64, node: u64, point: vec2)` | `bool` | `frame` | `notFound`, `stale`, `invalid` | Sends the agent to a point, which snaps to the mesh near it. An agent that has not joined a mesh yet keeps the point and goes once it joins. |
+| `steer(tree: u64, node: u64, velocity: vec2)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the agent at a velocity along the mesh instead of toward a point, such as by the stick of a player, until the next `walkTo` or `stop`. |
+| `stop(tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale` | Ends the walk or the steering, and the agent slows down where it is. |
+| `completeLink(tree: u64, node: u64)` | `bool` | `frame` | `notFound`, `stale` | Lets an agent that waits at the start of a link with `manual` traversal go on from its end. |
+| `getFacts(tree: u64, node: u64)` | `struct<Facts>` | `frame` | `notFound`, `stale` | Returns what the agent does now. |
+| `setFilter(tree: u64, node: u64, filter: struct<AreaCosts2D>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Sets the areas that the agent walks and what they cost it, such as a guard that stays off the grass. The way of the agent follows the new costs from the next step on. |
+| `getFilter(tree: u64, node: u64)` | `struct<AreaCosts2D>` | `frame` | `notFound`, `stale` | Returns the areas that the agent walks and what they cost it. |
+
+#### The struct `Agents2D.Facts` of navigation2d
+
+What an agent does.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `state` | `enum<Crowd2D.AgentState>` | What the agent does in its crowd, `invalid` while it has joined none. |
+| `hasTarget` | `bool` | Whether `walkTo` sent the agent to a point that it has not reached yet. |
+| `target` | `vec2` | That point. |
+| `velocity` | `vec2` | The velocity in units of the world per second. |
+| `partial` | `bool` | Whether the way to the target ends short of it, because the target is cut off from the agent. |
+| `joined` | `bool` | Whether the agent walks in the crowd of its mesh. |
+| `agent` | `u32` | The agent in that crowd, which `NavMeshes2D.findCrowd` returns by the property `mesh` of the component. |
 
 ## The context navigation3d
 

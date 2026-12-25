@@ -1,6 +1,6 @@
 # 📖 `haylen.navigation2d`
 
-The module `haylen.navigation2d` moves characters through the world. Navigation grids plan routes over square, isometric, staggered and hexagonal tile maps with A\*, weighted A\*, jump point search and hierarchical path finding. They also build Dijkstra maps and flow fields, which guide any number of units at once. Waypoint graphs find routes between points that the app places. Navigation meshes cover open levels with triangles in tiles, with areas and filters, links across gaps, obstacles that rebuild only the tiles they touch and files of their own, and find smooth routes for agents of any size. Crowds walk many agents on a mesh together, steering agents move one character smoothly, and an avoidance moves thousands of agents without overlaps where no mesh is needed. Long searches and builds run in the background and return promises. The [navigation guide](../2d/navigation.md) explains how to pick a method, how the parts combine and what each one costs.
+The module `haylen.navigation2d` moves characters through the world. Navigation grids plan routes over square, isometric, staggered and hexagonal tile maps with A\*, weighted A\*, jump point search and hierarchical path finding. They also build Dijkstra maps and flow fields, which guide any number of units at once. Waypoint graphs find routes between points that the app places. Navigation meshes cover open levels with triangles in tiles, with areas and filters, links across gaps, obstacles that rebuild only the tiles they touch and files of their own, and find smooth routes for agents of any size. Crowds walk many agents on a mesh together, two components of 2D nodes walk and carve the mesh of a world by themselves, steering agents move one character smoothly, and an avoidance moves thousands of agents without overlaps where no mesh is needed. Long searches and builds run in the background and return promises. The [navigation guide](../2d/navigation.md) explains how to pick a method, how the parts combine and what each one costs.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
@@ -20,6 +20,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation2d.decodeNavMesh(bytes, name)`](#navigation2ddecodenavmeshbytes-name) | The navigation mesh of the bytes of a `.navmesh2d` file | [NavMesh2D](#navmesh2d) |
 | [`navigation2d.capabilities(backend)`](#navigation2dcapabilitiesbackend) | What a backend offers besides paths | [NavMesh2D](#navmesh2d) |
 | [`navigation2d.newCrowd(mesh, options)`](#navigation2dnewcrowdmesh-options) | A crowd of agents on a mesh | [Crowd2D](#crowd2d) |
+| [`navigation2d.setMesh(world, mesh, options)`](#navigation2dsetmeshworld-mesh-options) | The crowd of the mesh in the world | [Agent2D](#agent2d) |
+| [`navigation2d.mesh(world, name)`](#navigation2dmeshworld-name-and-navigation2dcrowdworld-name) | The mesh of the world with that name, or `nil` | [Agent2D](#agent2d) |
+| [`navigation2d.crowd(world, name)`](#navigation2dmeshworld-name-and-navigation2dcrowdworld-name) | The crowd of that mesh, or `nil` | [Agent2D](#agent2d) |
+| [`navigation2d.agent(component)`](#navigation2dagentcomponent) | The agent of an `agent2d` component | [Agent2D](#agent2d) |
 | [`navigation2d.newAgent(options)`](#navigation2dnewagentoptions) | A steering agent | [SteeringAgent2D](#steeringagent2d) |
 | [`navigation2d.newAvoidance(flocking)`](#navigation2dnewavoidanceflocking) | A group of agents that avoid each other | [Avoidance2D](#avoidance2d) |
 
@@ -1311,7 +1315,7 @@ Sends every agent at once, with two numbers for each agent in the order of [`cro
 
 ### crowd:setPosition(id, point)
 
-Moves an agent to the point of the mesh near `point` at once, such as after a teleport, and plans its target again from there. It returns `false` when no triangle is near the point.
+Moves an agent to the point of the mesh near `point` at once. An agent that gets there over the mesh within its `pathOptimizationRange` keeps its velocity and its path, such as one that follows a character of physics in every frame. Any other one, such as after a teleport, starts from rest and plans its target again from there. It returns `false` when no triangle is near the point.
 
 ### crowd:completeLink(id)
 
@@ -1374,6 +1378,117 @@ end
 ### crowd.agents and crowd.count
 
 The ids of the agents in the order that the bulk reads and writes use, which changes only when an agent is added or removed, and how many agents the crowd holds.
+
+## Agent2D
+
+An `Agent2D` is the agent of an `agent2d` component, which makes a [2D node](nodes.md#component) walk the navigation mesh of the [world](nodes.md#world) of its tree, as the guide of [navigation](../2d/navigation.md#agents-and-obstacles-on-nodes) explains. A world holds its meshes by name, each with a crowd of its own, which the engine steps in every update of the world, so an app never steps it.
+
+### navigation2d.setMesh(world, mesh, options)
+
+Gives a [`World`](nodes.md#world) a [`NavMesh2D`](#navmesh2d) for its `agent2d` and `obstacle2d` components, and returns the [`Crowd2D`](#crowd2d) of its agents. A mesh under a name that the world already has takes the place of the one there, and its agents join the new one. A `mesh` of `nil` takes the mesh of the name out and returns `nil`. The table `options` is optional and takes the options of [`navigation2d.newCrowd`](#navigation2dnewcrowdmesh-options) and one more:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `name` | `''` | The name that the property `mesh` of an `agent2d` component picks the mesh by, such as `'water'` for the mesh of the boats. |
+
+```lua
+local assets = require('haylen.assets')
+local m = require('haylen.math')
+local navigation2d = require('haylen.navigation2d')
+local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        local world = scene.world(self)
+        navigation2d.setMesh(world, assets.load('levels/harbor.navmesh2d'), {maxAgents = 64})
+
+        local guard = nodes2d.tree(world):add({name = 'guard', x = 0, y = 0})
+        local agent = navigation2d.agent(guard:addComponent('agent2d', {maxSpeed = 90}))
+        agent:on('arrive', function(event) print(event.partial and 'Blocked' or 'There') end, {owner = self})
+        agent:walkTo(m.vec2(600, 300))
+    end,
+})
+```
+
+### navigation2d.mesh(world, name) and navigation2d.crowd(world, name)
+
+Return the mesh that a world holds under `name`, `''` by default, and the crowd of its agents, or `nil` when it holds none. The crowd reads and changes its agents like any [`Crowd2D`](#crowd2d), while the engine alone steps it.
+
+### navigation2d.agent(component)
+
+Returns the `Agent2D` of a [`Component`](nodes.md#component) of the type `agent2d`. A component of another type raises `An agent needs a component of the type "agent2d".`.
+
+### The agent component
+
+An `agent2d` component joins the crowd of its mesh in the first update that finds the mesh near its node, and from then on the crowd moves the node. While the node is off, or no mesh is near it, the agent is out of the crowd and keeps its target. A node under a parent that is scaled to nothing has no place to take, so it waits and goes to its agent once the parent grows. An app that moves the node, such as after a cut scene, takes the agent along. With `movesNode` set to `false` the app alone moves and turns the node, and the agent follows it, as [characters](../2d/navigation.md#characters-that-follow-an-agent) do.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mesh` | string | `''` | The name of the mesh of the world that it walks. |
+| `radius` | number | `16` | Its radius, at most the `maxAgentRadius` of the crowd. Its way keeps the radius from every wall, so agents of every size walk one mesh. |
+| `maxSpeed` | number | `120` | Its top speed in units of the world per second. |
+| `maxAcceleration` | number | `600` | How fast its velocity changes, in units of the world per second squared. |
+| `collisionRange` | number | `0` | How far it looks for agents, or 0 for 12 times the radius. |
+| `pathOptimizationRange` | number | `0` | How far ahead it shortens its way when it sees past a corner, or 0 for 30 times the radius. |
+| `separation` | boolean | `false` | Whether it also pushes away from close neighbors. |
+| `separationWeight` | number | `2` | How hard it pushes away. |
+| `avoidance` | string | `'high'` | How carefully it picks a velocity that avoids others: `'none'`, `'low'`, `'medium'` or `'high'`. |
+| `anticipateTurns` | boolean | `true` | Whether it rounds the next corner instead of walking to it. |
+| `optimizeVisibility` | boolean | `true` | Whether it shortens its way to corners it sees. |
+| `optimizeTopology` | boolean | `true` | Whether it looks for a shorter way now and then. |
+| `linkTraversal` | string | `'automatic'` | How it crosses a link: `'automatic'` or `'manual'`, as [`crowd:addAgent`](#crowdaddagentoptions) says. |
+| `climbSpeed` | number | `60` | The speed on a ladder in units of the world per second. |
+| `movesNode` | boolean | `true` | Whether the agent moves and turns its node. With `false` it follows a node that the app moves, and keeps its target and its way. |
+| `turnSpeed` | number | `0` | How fast the node turns its right side toward its way, in radians per second, or 0 for a node that keeps its rotation. |
+| `stoppingDistance` | number | `2` | How close to its target it arrives. |
+
+A node keeps its rotation by default, since a character is mostly painted upright and would lie on its side when it walks down. Such a character [shows its way](../2d/navigation.md#show-the-way-of-a-character) with the velocity of its agent. A tank, a car or a character seen from above sets a `turnSpeed`, such as 8.
+
+### The obstacle component
+
+An `obstacle2d` component carves the meshes of its world around its [2D node](nodes.md#component) while the node is on, so agents walk around it. The shape turns with the node, and the scale of the node does not change its size. The properties take the words of [`mesh:addObstacle`](#meshaddobstacleobstacle-meshsetobstacleid-obstacle-and-meshremoveobstacleid), so a box takes half of its size, while the component [`body2d`](physics2d.md) of physics takes the whole `size` of its box.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | string | `'circle'` | The shape around the node: `'circle'`, `'box'` or `'polygon'`. |
+| `radius` | number | `16` | The radius of the circle. |
+| `halfExtents` | `Vec2` | `(16, 16)` | Half of the size of the box. |
+| `points` | list of `Vec2` | `{}` | The corners of the polygon around the node, from 3 to 256. |
+| `moveThreshold` | number | `4` | How far the node moves or turns before the mesh is carved again, in units of the world, since each carving builds tiles again. |
+
+```lua
+local crate = nodes2d.tree(world):add({name = 'crate', x = 200, y = 0})
+crate:addComponent('obstacle2d', {shape = 'box', halfExtents = m.vec2(32, 16)})
+```
+
+### agent:walkTo(point) and agent:stop()
+
+The method `agent:walkTo` sends the agent to a point of the world, which snaps to the mesh near it. It returns `false`, and the agent goes on with what it does, when no triangle is near the point. An agent that has not joined a mesh yet keeps the point and goes once it joins. The method `agent:stop` ends the walk or the steering, without the event `arrive`.
+
+### agent:steer(velocity)
+
+Moves the agent at a velocity along the mesh instead of toward a target, such as by the stick of a player, until the next `agent:walkTo` or `agent:stop`.
+
+### agent:completeLink()
+
+Lets an agent that waits at the start of a link with `'manual'` traversal go on from its end, and returns whether it waited.
+
+### agent:on(event, listener, options)
+
+Calls `listener` when the agent ends a walk, `'arrive'`, or reaches a link, `'link'`, as [Events](#events) lists, and returns a `Connection`. The table `options` takes the `owner` that ends it.
+
+### agent.target, agent.velocity, agent.state and agent.partial
+
+The point that `agent:walkTo` sent the agent to, or `nil` once it arrived or stopped, its velocity, its state, `'walking'`, `'onLink'` or `'invalid'` while it is out of a crowd, and whether its way ends short of its target.
+
+### agent.filter
+
+The [`NavQueryFilter2D`](#navqueryfilter2d) of the areas that the agent walks, which an app also sets, such as `agent.filter = mesh:newFilter({costs = {mud = 4}})`. The agents of one crowd walk by at most 16 different filters at once.
+
+### agent.component, agent.mesh, agent.crowd and agent.id
+
+The component, the mesh that the agent walks or will join, the crowd that it is in and its id there. The crowd and the id are `nil` while it is in none, and the mesh is `nil` while its world has none of its name.
 
 ## SteeringAgent2D
 
@@ -1843,6 +1958,15 @@ scene.push({
 })
 ```
 
+## Events
+
+An [`Agent2D`](#agent2d) sends these events after the update that causes them. A walk whose way is cut off ends with `partial` set to `true` once the agent stood at its closest point for half a second.
+
+| Event | Sent when | Fields |
+| --- | --- | --- |
+| `arrive` | A walk ended. | `position`, where the agent stands, and `partial`, whether that is short of its target because no way leads there. |
+| `link` | The agent reached a link. | `agent`, its id in its crowd, `link`, `kind`, `start` and `end`, as in [`crowd:linkEntries`](#crowdlinkentries). |
+
 ## Errors
 
 These messages come from the functions and methods of the module. Messages that start with `bad argument` come from Lua, which adds the position and the name of the function.
@@ -1890,6 +2014,14 @@ These messages come from the functions and methods of the module. Messages that 
 | `The radius of a circle obstacle must be a finite number above zero.` | A circle obstacle has no radius. |
 | `The half extents of a box obstacle must be finite numbers above zero.` | A box obstacle is empty. |
 | `A polygon obstacle needs from 3 to 256 points.` | A polygon obstacle has too few or too many points. |
+| `An agent needs a component of the type "agent2d".` | The function `navigation2d.agent` got a component of another type. |
+| `An agent has no event "<event>". Listen to "arrive" or "link".` | The method `agent:on` got the name of another event. |
+| `The agent of the node "<path>" does not join the crowd of its mesh. <reason>` | An `agent2d` component is larger than the `maxAgentRadius` of its crowd, or the crowd is full or has no room for its filter. |
+| `The agent of the node "<path>" does not take its new values. <reason>` | A property of a walking `agent2d` component went out of the range of its crowd. |
+| `The property "turnSpeed" of the "agent2d" component takes a finite number of radians per second of at least zero.` | The `turnSpeed` of an agent is out of range. |
+| `The property "stoppingDistance" of the "agent2d" component takes a finite number above zero.` | The `stoppingDistance` of an agent is out of range. |
+| `The obstacle of the node "<path>" does not carve the navigation. <reason>` | No mesh of the world of an `obstacle2d` component takes obstacles, or a mesh holds all of its obstacles. |
+| `The property "moveThreshold" of the "obstacle2d" component takes a finite number above zero.` | The `moveThreshold` of an obstacle is out of range. |
 | `The points of a polygon obstacle must be finite numbers.` | A point of a polygon obstacle is not finite. |
 | `The position and the rotation of an obstacle must be finite numbers.` | An obstacle stands at a point or a turn that is not finite. |
 | `The area of a rebuild must touch the bounds that the navigation mesh was built for.` | The rectangle of `mesh:rebuildAsync` lies outside the mesh. |
@@ -1908,7 +2040,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `The path budget of a crowd must be at least 1.` | The `pathBudget` of a crowd is 0. |
 | `The crowd is full with its <count> agents, the "maxAgents" it was made with.` | The method `crowd:addAgent` found no free slot. |
 | `The crowd has no agent <id>.` | A method of a crowd got an id that it does not hold. |
-| `The radius, speeds and acceleration of an agent must be finite numbers above zero, and its ranges and separation weight finite numbers of at least zero.` | An option of `crowd:addAgent` is out of range. |
+| `The radius, speeds and acceleration of an agent must be finite numbers above zero, and its ranges and separation weight finite numbers of at least zero.` | An option of `crowd:addAgent` or a property of an agent is out of range. |
 | `The radius of an agent cannot pass the largest radius of the agents of its crowd.` | The `radius` of an agent passes the `maxAgentRadius` of its crowd. |
 | `The position of an agent must be a point of finite numbers.` | The position of an agent of a crowd is not finite. |
 | `The target of an agent must be a point of finite numbers.` | The target of an agent of a crowd is not finite. |

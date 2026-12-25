@@ -1,6 +1,6 @@
 {
   "context": "navigation2d",
-  "documentation": "The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes and the crowds of the app that plugins reach.",
+  "documentation": "The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes, the crowds and the agents of the app that plugins reach.",
   "luaModules": ["haylen.navigation2d"],
   "enums": [
     {
@@ -272,7 +272,7 @@
         },
         {
           "name": "setPosition",
-          "documentation": "Moves an agent to the point of the mesh closest to a position at once and returns whether a triangle is near it.",
+          "documentation": "Moves an agent to the point of the mesh closest to a position at once and returns whether a triangle is near it. An agent that gets there over the mesh within its `pathOptimizationRange` keeps its velocity and its path, and any other one starts from rest and plans its target again from there.",
           "thread": "frame",
           "errors": ["invalid"],
           "parameters": [
@@ -824,9 +824,31 @@
     {
       "name": "NavMeshes2D",
       "kind": "singleton",
-      "documentation": "The 2D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh2d` file is the asset type `navMesh2d`, which `haylen.assets.Assets` loads. The engine rebuilds the tiles that changed at the start of every frame, so a plugin never calls `update`, and whoever made a crowd steps it.",
+      "documentation": "The 2D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh2d` file is the asset type `navMesh2d`, which `haylen.assets.Assets` loads. A world of nodes holds meshes by their names, each with the crowd of its agents. The engine rebuilds the tiles that changed at the start of every frame and steps the crowds of the worlds, so a plugin calls neither `update` on a mesh nor `step` on the crowd of a world.",
       "lua": {"reason": "Scripts hold the `NavMesh2D` and the `Crowd2D` themselves, which `haylen.navigation2d` makes, loads and returns."},
       "functions": [
+        {
+          "name": "find",
+          "documentation": "Shares the mesh that a world of nodes holds under a name.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree of 2D of the world, as `haylen.nodes.Trees` names it."},
+            {"name": "name", "type": "string", "documentation": "The name of the mesh in the world, which is empty for the mesh that the app gave no name."}
+          ],
+          "returns": {"type": "object<NavMesh2D>", "documentation": "The mesh, which its holder releases once."}
+        },
+        {
+          "name": "findCrowd",
+          "documentation": "Shares the crowd in which the agents of a world walk the mesh of a name, to which a plugin adds agents of its own that keep clear of the agents of the nodes. The crowd belongs to that mesh and stays behind once the app gives the world another mesh under the name.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree of 2D of the world, as `haylen.nodes.Trees` names it."},
+            {"name": "name", "type": "string", "documentation": "The name of the mesh in the world, which is empty for the mesh that the app gave no name."}
+          ],
+          "returns": {"type": "object<Crowd2D>", "documentation": "The crowd, which its holder releases once."}
+        },
         {
           "name": "fromInstance",
           "documentation": "Shares a mesh that somebody hands over as an object of the registered type `NavMesh2D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference.",
@@ -877,6 +899,118 @@
             {"name": "capabilities", "type": "struct<NavigationCapabilities2D>", "documentation": "What the mesh offers besides the nearest point and the paths, whose functions its table holds."}
           ],
           "returns": {"type": "object<NavMesh2D>", "documentation": "The mesh of the engine, which its holder releases once."}
+        },
+        {
+          "name": "setMesh",
+          "documentation": "Gives the world of a tree a mesh that its agents walk and its obstacles carve, with a new crowd for the agents, in place of the mesh that the name had. The world shares the mesh, so the holder still releases its own object, and `findCrowd` returns the crowd. It fails with `invalid` for options out of their range and with `unsupported` for a mesh that a backend of a plugin made, which `fromBackend` takes first.",
+          "thread": "frame",
+          "errors": ["notFound", "invalid", "unsupported"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree of 2D of the world, as `haylen.nodes.Trees` names it."},
+            {"name": "name", "type": "string", "documentation": "The name of the mesh in the world, which is empty for the mesh of the agents that name none."},
+            {"name": "mesh", "type": "object<NavMesh2D>", "optional": true, "documentation": "The mesh, or none to take the mesh of the name out of the world, whatever the options are."},
+            {"name": "options", "type": "struct<Crowd2D.Options>", "documentation": "The size of the crowd of the agents."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Agents2D",
+      "kind": "singleton",
+      "documentation": "The agents of the 2D nodes, the `agent2d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose size, speed and mesh are properties of the component. This service sends them on their way and tells what they do. An agent is named by its tree and its node, and every place is a place of that tree. A node without an agent fails with `notFound`.",
+      "lua": {"reason": "A script holds the agent itself, the `Agent2D` that `navigation2d.agent` of `haylen.navigation2d` returns, which offers the same functions."},
+      "structs": [
+        {
+          "name": "Facts",
+          "documentation": "What an agent does.",
+          "fields": [
+            {"name": "state", "type": "enum<Crowd2D.AgentState>", "documentation": "What the agent does in its crowd, `invalid` while it has joined none."},
+            {"name": "hasTarget", "type": "bool", "documentation": "Whether `walkTo` sent the agent to a point that it has not reached yet."},
+            {"name": "target", "type": "vec2", "documentation": "That point."},
+            {"name": "velocity", "type": "vec2", "documentation": "The velocity in units of the world per second."},
+            {"name": "partial", "type": "bool", "documentation": "Whether the way to the target ends short of it, because the target is cut off from the agent."},
+            {"name": "joined", "type": "bool", "documentation": "Whether the agent walks in the crowd of its mesh."},
+            {"name": "agent", "type": "u32", "documentation": "The agent in that crowd, which `NavMeshes2D.findCrowd` returns by the property `mesh` of the component."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "walkTo",
+          "documentation": "Sends the agent to a point, which snaps to the mesh near it. An agent that has not joined a mesh yet keeps the point and goes once it joins.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the agent."},
+            {"name": "point", "type": "vec2", "documentation": "The point."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the agent goes there, which is false, while it keeps what it does, when no triangle of the mesh is near the point."}
+        },
+        {
+          "name": "steer",
+          "documentation": "Moves the agent at a velocity along the mesh instead of toward a point, such as by the stick of a player, until the next `walkTo` or `stop`.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the agent."},
+            {"name": "velocity", "type": "vec2", "documentation": "The velocity in units of the world per second."}
+          ]
+        },
+        {
+          "name": "stop",
+          "documentation": "Ends the walk or the steering, and the agent slows down where it is.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the agent."}
+          ]
+        },
+        {
+          "name": "completeLink",
+          "documentation": "Lets an agent that waits at the start of a link with `manual` traversal go on from its end.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the agent."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the agent waited at a link."}
+        },
+        {
+          "name": "getFacts",
+          "documentation": "Returns what the agent does now.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the agent."}
+          ],
+          "returns": {"type": "struct<Facts>", "documentation": "What the agent does."}
+        },
+        {
+          "name": "setFilter",
+          "documentation": "Sets the areas that the agent walks and what they cost it, such as a guard that stays off the grass. The way of the agent follows the new costs from the next step on.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid", "unsupported"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the agent."},
+            {"name": "filter", "type": "struct<AreaCosts2D>", "documentation": "The costs."}
+          ]
+        },
+        {
+          "name": "getFilter",
+          "documentation": "Returns the areas that the agent walks and what they cost it.",
+          "thread": "frame",
+          "errors": ["notFound", "stale"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the agent."}
+          ],
+          "returns": {"type": "struct<AreaCosts2D>", "documentation": "The costs, which stay valid until the next call of the service."}
         }
       ]
     }

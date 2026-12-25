@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `08456f7388ed4bf282b650f50ff70c944b6dd598d823195638e1de22af4667d4`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `2402c4ba6c8eb23e947eacb2d4dde76928c990e05e48804b92eba210cdca06ab`.
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/2d/navigation/Crowd2DClient.hpp"
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
@@ -13,6 +14,7 @@
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
 
 namespace haylen::navigation2d {
 
@@ -43,16 +45,27 @@ class NavMeshes2DProvider {
         return {};
     }
 
+    [[nodiscard]] virtual NavMesh2DClient find(std::uint64_t tree, std::string_view name) = 0;
+    [[nodiscard]] virtual Crowd2DClient findCrowd(std::uint64_t tree, std::string_view name) = 0;
     [[nodiscard]] virtual NavMesh2DClient fromInstance(HaylenInstance instance) = 0;
     [[nodiscard]] virtual Crowd2DClient crowdFromInstance(HaylenInstance instance) = 0;
     [[nodiscard]] virtual HaylenInstance getInstance(NavMesh2DClient mesh) = 0;
     [[nodiscard]] virtual HaylenInstance getCrowdInstance(Crowd2DClient crowd) = 0;
     [[nodiscard]] virtual NavMesh2DClient fromBackend(NavMesh2DClient mesh, const NavigationCapabilities2D& capabilities) = 0;
+    virtual void setMesh(std::uint64_t tree, std::string_view name, NavMesh2DClient mesh, const Crowd2DClient::Options& options) = 0;
 
   protected:
     NavMeshes2DProvider() = default;
 
   private:
+    static HaylenResult findEntry(void* self, uint64_t tree, HaylenString name, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "find", {}}, [&] { *result = static_cast<NavMeshes2DProvider*>(self)->find(tree, haylen::core::ContractValues::fromC(name)).getObject(); });
+    }
+
+    static HaylenResult findCrowdEntry(void* self, uint64_t tree, HaylenString name, HaylenObject* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "findCrowd", {}}, [&] { *result = static_cast<NavMeshes2DProvider*>(self)->findCrowd(tree, haylen::core::ContractValues::fromC(name)).getObject(); });
+    }
+
     static HaylenResult fromInstanceEntry(void* self, HaylenInstance instance, HaylenObject* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "fromInstance", {}}, [&] { *result = static_cast<NavMeshes2DProvider*>(self)->fromInstance(instance).getObject(); });
     }
@@ -89,8 +102,17 @@ class NavMeshes2DProvider {
         // clang-format on
     }
 
+    static HaylenResult setMeshEntry(void* self, uint64_t tree, HaylenString name, HaylenObject mesh, const HaylenNavigation2DCrowd2DOptions* options, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "setMesh", {{options == nullptr ? nullptr : &options->header, HAYLEN_NAVIGATION2D_CROWD2D_OPTIONS_TYPE, "haylen.navigation2d.Crowd2D.Options"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<NavMeshes2DProvider*>(self)->getKnownChains(), NavMeshes2DClient::kName, "setMesh");
+            static_cast<NavMeshes2DProvider*>(self)->setMesh(tree, haylen::core::ContractValues::fromC(name), NavMesh2DClient(mesh), Crowd2DClient::Options::fromC(*options));
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] static const HaylenNavigation2DNavMeshes2DTable& getTable() noexcept {
-        static constexpr HaylenNavigation2DNavMeshes2DTable table{.fromInstance = &NavMeshes2DProvider::fromInstanceEntry, .crowdFromInstance = &NavMeshes2DProvider::crowdFromInstanceEntry, .getInstance = &NavMeshes2DProvider::getInstanceEntry, .getCrowdInstance = &NavMeshes2DProvider::getCrowdInstanceEntry, .fromBackend = &NavMeshes2DProvider::fromBackendEntry};
+        static constexpr HaylenNavigation2DNavMeshes2DTable table{.find = &NavMeshes2DProvider::findEntry, .findCrowd = &NavMeshes2DProvider::findCrowdEntry, .fromInstance = &NavMeshes2DProvider::fromInstanceEntry, .crowdFromInstance = &NavMeshes2DProvider::crowdFromInstanceEntry, .getInstance = &NavMeshes2DProvider::getInstanceEntry, .getCrowdInstance = &NavMeshes2DProvider::getCrowdInstanceEntry, .fromBackend = &NavMeshes2DProvider::fromBackendEntry, .setMesh = &NavMeshes2DProvider::setMeshEntry};
         return table;
     }
 };

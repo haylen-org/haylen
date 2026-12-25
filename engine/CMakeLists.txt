@@ -1718,6 +1718,8 @@ haylen_add_plugin(haylen.particles2d CLASS haylen::particles2d::Particles2DPlugi
     src/2d/particles/Trail2D.cpp
 )
 haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPlugin HEADER haylen/2d/navigation/Navigation2DPlugin.hpp SOURCES
+    src/2d/navigation/Agent2D.cpp
+    src/2d/navigation/AgentComponent2D.cpp
     src/2d/navigation/Avoidance2D.cpp
     src/2d/navigation/Backend2D.cpp
     src/2d/navigation/BackendRegistry2D.cpp
@@ -1739,14 +1741,19 @@ haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPl
     src/2d/navigation/LentNavMesh2D.cpp
     src/2d/navigation/NavMesh2D.cpp
     src/2d/navigation/NavMeshBackend2D.cpp
+    src/2d/navigation/NavMeshes2DService.cpp
     src/2d/navigation/NavMeshSettings2D.cpp
+    src/2d/navigation/NavObstacle2D.cpp
     src/2d/navigation/NavQueryFilter2D.cpp
     src/2d/navigation/Navigation2DPlugin.cpp
     src/2d/navigation/NavigationDrawing2D.cpp
+    src/2d/navigation/ObstacleComponent2D.cpp
     src/2d/navigation/ProximityGrid2D.cpp
     src/2d/navigation/SourceGeometry2D.cpp
     src/2d/navigation/SteeringAgent2D.cpp
+    src/2d/navigation/TreeMeshes2D.cpp
     src/2d/navigation/Wanderer2D.cpp
+    src/2d/navigation/WorldMeshes2D.cpp
 )
 haylen_add_plugin(haylen.navigation2d.delaunay CLASS haylen::navigation2d::delaunay::Delaunay2DPlugin HEADER haylen/2d/navigation/delaunay/Delaunay2DPlugin.hpp NEEDS haylen.navigation2d SOURCES
     src/2d/navigation/delaunay/Backend2D.cpp
@@ -2463,7 +2470,6 @@ haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugi
 haylen_add_plugin(haylen.navigation3d CLASS haylen::navigation3d::Navigation3DPlugin HEADER haylen/3d/navigation/Navigation3DPlugin.hpp SOURCES
     src/3d/navigation/Agent3D.cpp
     src/3d/navigation/AgentComponent3D.cpp
-    src/3d/navigation/Agents3DService.cpp
     src/3d/navigation/Backend3D.cpp
     src/3d/navigation/BackendRegistry3D.cpp
     src/3d/navigation/Backends3DService.cpp

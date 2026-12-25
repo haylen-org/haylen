@@ -412,6 +412,7 @@ haylen_add_plugin_module(haylen.particles2d PLUGIN haylen.particles2d CLASS hayl
   src/modules/Particles2DModule.cpp
 )
 haylen_add_plugin_module(haylen.navigation2d PLUGIN haylen.navigation2d CLASS haylen::lua::modules::Navigation2DModule HEADER haylen/lua/modules/Navigation2DModule.hpp SOURCES
+  src/2d/navigation/Agent2DBinding.cpp
   src/2d/navigation/SteeringAgent2DBinding.cpp
   src/2d/navigation/Avoidance2DBinding.cpp
   src/2d/navigation/Crowd2DBinding.cpp

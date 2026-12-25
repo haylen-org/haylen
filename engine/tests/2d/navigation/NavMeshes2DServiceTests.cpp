@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "PatrolPlugin.h"
+#include "haylen/2d/navigation/Agents2DClient.hpp"
 #include "haylen/2d/navigation/Backends2DClient.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
 #include "haylen/2d/navigation/Crowd2DClient.hpp"
@@ -14,14 +15,20 @@
 #include "haylen/2d/navigation/NavMesh2DClient.hpp"
 #include "haylen/2d/navigation/NavMeshSettings2D.hpp"
 #include "haylen/2d/navigation/NavMeshes2DClient.hpp"
+#include "haylen/2d/navigation/Navigation2DPlugin.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/NavMeshBackends2D.hpp"
 
@@ -100,6 +107,34 @@ TEST_F(NavMeshes2DServiceTest, HandsOutTheMeshAndTheCrowdThatAPluginMade) {
     EXPECT_EQ(static_cast<const Crowd2D*>(meshes.getCrowdInstance(walkers).pointer)->getAgentCount(), 1U);
     walkers.release();
     baked.release();
+}
+
+// A plugin gives the world of a tree a mesh that it holds, sends the agent of a node over it and takes the mesh away again.
+TEST_F(NavMeshes2DServiceTest, GivesAWorldItsMeshAndSendsTheAgentOfANode) {
+    const std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D guard = tree->add({.position = {-100.0F, 0.0F}});
+    static_cast<void>(guard.addComponent(app.engine().getService<Navigation2DPlugin>().getAgentType()));
+
+    const auto meshes = app.engine().getClient<NavMeshes2DClient>();
+    const NavMesh2DClient shared = meshes.fromInstance(getInstance(mesh.get()));
+    meshes.setMesh(tree->getKey(), "", shared, {.maxAgents = 8, .maxAgentRadius = 16.0F, .pathBudget = 100});
+    shared.release();
+    const auto agents = app.engine().getClient<Agents2DClient>();
+    ASSERT_TRUE(agents.walkTo(tree->getKey(), guard.getKey(), {100.0F, 0.0F}));
+    app.frames(30, 1.0 / 60.0);
+    const Agents2DClient::Facts facts = agents.getFacts(tree->getKey(), guard.getKey());
+    EXPECT_TRUE(facts.joined);
+    EXPECT_TRUE(facts.hasTarget);
+    EXPECT_GT(facts.velocity.x, 0.0F);
+    const Crowd2DClient walkers = meshes.findCrowd(tree->getKey(), "");
+    EXPECT_EQ(meshes.getCrowdInstance(walkers).pointer, app.engine().getService<Navigation2DPlugin>().findCrowd(*world).get());
+    walkers.release();
+
+    meshes.setMesh(tree->getKey(), "", {}, {});
+    app.frames(1);
+    EXPECT_FALSE(agents.getFacts(tree->getKey(), guard.getKey()).joined);
+    EXPECT_THROW(static_cast<void>(meshes.find(tree->getKey(), "")), core::ContractError);
 }
 
 TEST_F(NavMeshes2DServiceTest, RefusesAnObjectOfAnotherType) {

@@ -244,23 +244,26 @@ int Crowd2DBinding::readVelocities(lua_State* L) {
     return 0;
 }
 
+void Crowd2DBinding::pushLinkEntry(lua_State* L, const haylen::navigation2d::Crowd2D::LinkEntry& entry) {
+    lua_createtable(L, 0, 5);
+    lua_pushinteger(L, entry.agent);
+    lua_setfield(L, -2, "agent");
+    lua_pushinteger(L, entry.link);
+    lua_setfield(L, -2, "link");
+    lua::Stack::push(L, entry.kind);
+    lua_setfield(L, -2, "kind");
+    lua::Stack::push(L, entry.start);
+    lua_setfield(L, -2, "start");
+    lua::Stack::push(L, entry.end);
+    lua_setfield(L, -2, "end");
+}
+
 // Lists the agents that reached a link in the last step as `{agent, link, kind, start, end}`.
 int Crowd2DBinding::linkEntries(lua_State* L) {
     const std::vector<haylen::navigation2d::Crowd2D::LinkEntry>& entries = checkSelf(L).crowd->getLinkEntries();
     lua_createtable(L, static_cast<int>(entries.size()), 0);
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        const haylen::navigation2d::Crowd2D::LinkEntry& entry = entries[index];
-        lua_createtable(L, 0, 5);
-        lua_pushinteger(L, entry.agent);
-        lua_setfield(L, -2, "agent");
-        lua_pushinteger(L, entry.link);
-        lua_setfield(L, -2, "link");
-        lua::Stack::push(L, entry.kind);
-        lua_setfield(L, -2, "kind");
-        lua::Stack::push(L, entry.start);
-        lua_setfield(L, -2, "start");
-        lua::Stack::push(L, entry.end);
-        lua_setfield(L, -2, "end");
+        pushLinkEntry(L, entries[index]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 

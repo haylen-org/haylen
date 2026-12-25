@@ -103,7 +103,6 @@ class DimensionVocabularyTest:
                 ),
             },
             three_d_only_types={
-                "Agent": "The components of nodes that walk a mesh and carve it are those of the nodes of 3D, while an app of 2D steps its crowd itself and moves its nodes in one call.",
                 "NavVolume": "A navigation volume fills the open space above the ground of a world of 3D for agents that fly or swim, which a flat world does not have.",
                 "TeleportArc": "A teleport arc throws a parabola under gravity from a hand or a head of XR onto the floor of a world of 3D and its mesh, which a flat world does not have.",
             },
@@ -150,6 +149,7 @@ class DimensionVocabularyTest:
                 ),
                 "A volume of 3D bakes into cells of open space and lists them.": frozenset({"buildVolume", "buildVolumeAsync", "cellCount", "cells"}),
                 "An agent of 3D jumps over a link on an arc as high as its jump, which a flat world does not have.": frozenset({"jumpHeight"}),
+                "The origin of a tree of 3D moves in a large world, so its meshes keep the place that they stand for, while a tree of 2D never moves its own.": frozenset({"meshOrigin", "origin"}),
             },
         ),
         Pair(

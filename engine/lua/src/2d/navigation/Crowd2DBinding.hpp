@@ -28,6 +28,9 @@ class Crowd2DBinding final {
     // Creates a crowd with `newCrowd(mesh[, options])`.
     static int create(lua_State* L);
 
+    // Pushes the table `{agent, link, kind, start, end}` of an agent that reached a link.
+    static void pushLinkEntry(lua_State* L, const haylen::navigation2d::Crowd2D::LinkEntry& entry);
+
   private:
     [[nodiscard]] static ScriptedCrowd2D& checkSelf(lua_State* L);
     [[nodiscard]] static haylen::navigation2d::Crowd2D::AgentId checkAgent(lua_State* L, int index);

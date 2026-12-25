@@ -118,6 +118,9 @@ struct CrowdState2D {
     void requestPath(std::size_t slot);
     [[nodiscard]] std::optional<NavMesh2D::Location> place(const Agent& agent, math::Vec2 point);
 
+    // Whether the straight way between the points stays on the mesh that the agent walks, however close to a wall.
+    [[nodiscard]] bool isOpenWay(const Agent& agent, math::Vec2 from, math::Vec2 to);
+
     [[nodiscard]] std::uint32_t getSlot(const Agent& agent) const noexcept {
         return static_cast<std::uint32_t>(&agent - agents.data());
     }

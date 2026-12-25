@@ -41,6 +41,9 @@ struct NavObstacle2D {
         return {.shape = Shape::Polygon, .position = position, .rotation = rotation, .points = std::move(points)};
     }
 
+    // Throws `std::invalid_argument` for a place that is not finite, for a size of its shape that is no finite number above zero and for a polygon of fewer than 3 or more than `kMaxPoints` points.
+    void validate() const;
+
     friend bool operator==(const NavObstacle2D&, const NavObstacle2D&) = default;
 };
 

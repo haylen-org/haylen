@@ -60,12 +60,14 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/VectorAtlas2DTests.cpp
   2d/lighting/Lighting2DServiceTests.cpp
   2d/lighting/Lighting2DTests.cpp
+  2d/navigation/AgentComponent2DTests.cpp
   2d/navigation/AvoidanceTests.cpp
   2d/navigation/Backends2DTests.cpp
   2d/navigation/CrowdTests.cpp
   2d/navigation/Navigation2DTests.cpp
   2d/navigation/NavMeshTests.cpp
   2d/navigation/NavMeshes2DServiceTests.cpp
+  2d/navigation/ObstacleComponent2DTests.cpp
   2d/navigation/PathfindingTests.cpp
   2d/navigation/SmallNavigationBackend2DTests.cpp
   2d/nodes/NodeTree2DTests.cpp

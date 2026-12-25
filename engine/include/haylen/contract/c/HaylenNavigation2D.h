@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `5633f76692a775c6562e1d1a347925ec789dc9f7b8b967282b26dc2bb2d5adf7`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `7944d2093fc9cdbc08e94cb1cc4b7796148b28136c9de4995f4c7f98ccf83390`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes and the crowds of the app that plugins reach.
+// The 2D navigation of the engine, which the built-in plugin `haylen.navigation2d` provides: the backends that bake the navigation meshes of an app from geometry and read their files, which plugins add and the app chooses by name, the part of each mesh that answers its queries, carves its obstacles and rebuilds its tiles, the part of each crowd that moves its agents over a mesh, and the meshes, the crowds and the agents of the app that plugins reach.
 
 // How an agent crosses a link.
 enum HaylenNavigation2DLinkKind2D { HAYLEN_NAVIGATION2D_LINK_KIND2D_JUMP = 0, HAYLEN_NAVIGATION2D_LINK_KIND2D_LADDER = 1, HAYLEN_NAVIGATION2D_LINK_KIND2D_TELEPORT = 2 };
@@ -343,6 +343,21 @@ typedef struct HaylenNavigation2DNavMesh2DSettled {
 // The id of the type of `HaylenNavigation2DNavMesh2DSettled`, the hash of `haylen.navigation2d.NavMesh2D.Settled`.
 static const uint64_t HAYLEN_NAVIGATION2D_NAV_MESH2D_SETTLED_TYPE = 0x8B32350650616085ULL;
 
+// What an agent does.
+typedef struct HaylenNavigation2DAgents2DFacts {
+    HaylenStruct header;
+    uint32_t state;
+    bool hasTarget;
+    HaylenVec2 target;
+    HaylenVec2 velocity;
+    bool partial;
+    bool joined;
+    uint32_t agent;
+} HaylenNavigation2DAgents2DFacts;
+
+// The id of the type of `HaylenNavigation2DAgents2DFacts`, the hash of `haylen.navigation2d.Agents2D.Facts`.
+static const uint64_t HAYLEN_NAVIGATION2D_AGENTS2D_FACTS_TYPE = 0x73ECE8AF350AFAB1ULL;
+
 // The part of a crowd that the backend of its mesh holds, which moves the agents of the crowd over the mesh. The engine checks every value before it reaches the crowd and calls it on the frame thread, only with agents that the crowd holds and filters that it added, and the crowd keeps what it needs of its mesh alive. A crowd of the engine that a plugin calls checks every value as the crowds of scripts do and fails with `invalid` for one out of its range. Every function that belongs to a capability is there exactly when the backend names the capability in `getCapabilities`.
 typedef struct HaylenNavigation2DCrowd2DTable {
     // Adds a filter after the default filter 0 and returns its index.
@@ -365,7 +380,7 @@ typedef struct HaylenNavigation2DCrowd2DTable {
     HaylenResult (*setVelocity)(void* self, uint32_t agent, HaylenVec2 velocity, HaylenError* error);
     // Stops an agent.
     HaylenResult (*clearTarget)(void* self, uint32_t agent, HaylenError* error);
-    // Moves an agent to the point of the mesh closest to a position at once and returns whether a triangle is near it.
+    // Moves an agent to the point of the mesh closest to a position at once and returns whether a triangle is near it. An agent that gets there over the mesh within its `pathOptimizationRange` keeps its velocity and its path, and any other one starts from rest and plans its target again from there.
     HaylenResult (*setPosition)(void* self, uint32_t agent, HaylenVec2 position, bool* result, HaylenError* error);
     // Lets an agent that waits at the start of a link go on from its end and returns whether it waited there.
     // The pointer is null unless the backend names the capability `links`.
@@ -487,8 +502,12 @@ typedef struct HaylenNavigation2DBackends2DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenNavigation2DNavMeshes2DTable`.
 static const char HAYLEN_NAVIGATION2D_NAV_MESHES2D_SERVICE[] = "haylen.navigation2d.NavMeshes2D";
 
-// The 2D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh2d` file is the asset type `navMesh2d`, which `haylen.assets.Assets` loads. The engine rebuilds the tiles that changed at the start of every frame, so a plugin never calls `update`, and whoever made a crowd steps it.
+// The 2D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh2d` file is the asset type `navMesh2d`, which `haylen.assets.Assets` loads. A world of nodes holds meshes by their names, each with the crowd of its agents. The engine rebuilds the tiles that changed at the start of every frame and steps the crowds of the worlds, so a plugin calls neither `update` on a mesh nor `step` on the crowd of a world.
 typedef struct HaylenNavigation2DNavMeshes2DTable {
+    // Shares the mesh that a world of nodes holds under a name.
+    HaylenResult (*find)(void* self, uint64_t tree, HaylenString name, HaylenObject* result, HaylenError* error);
+    // Shares the crowd in which the agents of a world walk the mesh of a name, to which a plugin adds agents of its own that keep clear of the agents of the nodes. The crowd belongs to that mesh and stays behind once the app gives the world another mesh under the name.
+    HaylenResult (*findCrowd)(void* self, uint64_t tree, HaylenString name, HaylenObject* result, HaylenError* error);
     // Shares a mesh that somebody hands over as an object of the registered type `NavMesh2D`, such as the value of an asset that `haylen.assets.Assets.getValue` returns or an argument that a script passes. The mesh stays until its holder releases it, whatever the app does with its own reference.
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenObject* result, HaylenError* error);
     // Shares a crowd that somebody hands over as an object of the registered type `Crowd2D`, such as an argument that a script passes. The crowd stays until its holder releases it.
@@ -499,7 +518,30 @@ typedef struct HaylenNavigation2DNavMeshes2DTable {
     HaylenResult (*getCrowdInstance)(void* self, HaylenObject crowd, HaylenInstance* result, HaylenError* error);
     // Makes a mesh of the engine of one that a backend of a plugin made itself, as the engine does with every mesh of the backend that the app chose, so the app, its scripts and the other plugins use it like any mesh. A mesh of the engine comes back as it is. It fails with `invalid` without a mesh and for one whose functions do not match the capabilities.
     HaylenResult (*fromBackend)(void* self, HaylenObject mesh, const HaylenNavigation2DNavigationCapabilities2D* capabilities, HaylenObject* result, HaylenError* error);
+    // Gives the world of a tree a mesh that its agents walk and its obstacles carve, with a new crowd for the agents, in place of the mesh that the name had. The world shares the mesh, so the holder still releases its own object, and `findCrowd` returns the crowd. It fails with `invalid` for options out of their range and with `unsupported` for a mesh that a backend of a plugin made, which `fromBackend` takes first.
+    HaylenResult (*setMesh)(void* self, uint64_t tree, HaylenString name, HaylenObject mesh, const HaylenNavigation2DCrowd2DOptions* options, HaylenError* error);
 } HaylenNavigation2DNavMeshes2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenNavigation2DAgents2DTable`.
+static const char HAYLEN_NAVIGATION2D_AGENTS2D_SERVICE[] = "haylen.navigation2d.Agents2D";
+
+// The agents of the 2D nodes, the `agent2d` components that plugins add, change and remove through `haylen.nodes.Trees`, whose size, speed and mesh are properties of the component. This service sends them on their way and tells what they do. An agent is named by its tree and its node, and every place is a place of that tree. A node without an agent fails with `notFound`.
+typedef struct HaylenNavigation2DAgents2DTable {
+    // Sends the agent to a point, which snaps to the mesh near it. An agent that has not joined a mesh yet keeps the point and goes once it joins.
+    HaylenResult (*walkTo)(void* self, uint64_t tree, uint64_t node, HaylenVec2 point, bool* result, HaylenError* error);
+    // Moves the agent at a velocity along the mesh instead of toward a point, such as by the stick of a player, until the next `walkTo` or `stop`.
+    HaylenResult (*steer)(void* self, uint64_t tree, uint64_t node, HaylenVec2 velocity, HaylenError* error);
+    // Ends the walk or the steering, and the agent slows down where it is.
+    HaylenResult (*stop)(void* self, uint64_t tree, uint64_t node, HaylenError* error);
+    // Lets an agent that waits at the start of a link with `manual` traversal go on from its end.
+    HaylenResult (*completeLink)(void* self, uint64_t tree, uint64_t node, bool* result, HaylenError* error);
+    // Returns what the agent does now.
+    HaylenResult (*getFacts)(void* self, uint64_t tree, uint64_t node, HaylenNavigation2DAgents2DFacts* result, HaylenError* error);
+    // Sets the areas that the agent walks and what they cost it, such as a guard that stays off the grass. The way of the agent follows the new costs from the next step on.
+    HaylenResult (*setFilter)(void* self, uint64_t tree, uint64_t node, const HaylenNavigation2DAreaCosts2D* filter, HaylenError* error);
+    // Returns the areas that the agent walks and what they cost it.
+    HaylenResult (*getFilter)(void* self, uint64_t tree, uint64_t node, HaylenNavigation2DAreaCosts2D* result, HaylenError* error);
+} HaylenNavigation2DAgents2DTable;
 
 #ifdef __cplusplus
 }

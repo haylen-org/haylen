@@ -109,13 +109,17 @@ const Crowd2D::AgentOptions& Crowd2D::getAgentOptions(AgentId id) const {
     return agents.at(id);
 }
 
-void Crowd2D::requireOptions(const AgentOptions& value) const {
-    const std::array<float, 5> positive{value.radius, value.maxSpeed, value.maxAcceleration, value.climbSpeed, value.separationWeight + 1.0F};
-    const bool finite = value.position.isFinite() && std::isfinite(value.collisionRange) && std::isfinite(value.pathOptimizationRange) && value.collisionRange >= 0.0F && value.pathOptimizationRange >= 0.0F;
+void Crowd2D::AgentOptions::check() const {
+    const std::array<float, 5> positive{radius, maxSpeed, maxAcceleration, climbSpeed, separationWeight + 1.0F};
+    const bool finite = position.isFinite() && std::isfinite(collisionRange) && std::isfinite(pathOptimizationRange) && collisionRange >= 0.0F && pathOptimizationRange >= 0.0F;
     const bool sized = std::ranges::all_of(positive, [](float number) { return std::isfinite(number) && number > 0.0F; });
-    if (!finite || !sized || value.separationWeight < 0.0F) {
+    if (!finite || !sized || separationWeight < 0.0F) {
         throw std::invalid_argument("The radius, speeds and acceleration of an agent must be finite numbers above zero, and its ranges and separation weight finite numbers of at least zero.");
     }
+}
+
+void Crowd2D::requireOptions(const AgentOptions& value) const {
+    value.check();
     if (value.radius > options.maxAgentRadius) {
         throw std::invalid_argument("The radius of an agent cannot pass the largest radius of the agents of its crowd.");
     }

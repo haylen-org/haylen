@@ -1,6 +1,6 @@
 # 🧭 Navigation
 
-This guide shows how characters find their way and move through the world with the module `haylen.navigation2d`. It covers paths over tile grids, waypoint graphs and navigation meshes, the fields that guide many units at once, steering that makes motion smooth, crowds that walk a mesh together and agents that avoid each other without one. It explains how to pick a method, how the parts combine, how to keep long searches off the frame and what each part costs. Read it before you add enemies that chase, units that obey clicks or crowds that walk a town. The [`haylen.navigation2d` reference](../lua-api/navigation2d.md) lists every function, option and error.
+This guide shows how characters find their way and move through the world with the module `haylen.navigation2d`. It covers paths over tile grids, waypoint graphs and navigation meshes, the fields that guide many units at once, steering that makes motion smooth, crowds that walk a mesh together, nodes that walk and carve the mesh of their world and agents that avoid each other without one. It explains how to pick a method, how the parts combine, how to keep long searches off the frame and what each part costs. Read it before you add enemies that chase, units that obey clicks or crowds that walk a town. The [`haylen.navigation2d` reference](../lua-api/navigation2d.md) lists every function, option and error.
 
 ## Planning and moving
 
@@ -22,6 +22,7 @@ A unit usually does both. It plans a route once, when its goal changes, and it m
 | Monsters that chase or flee the player and weigh several goals | [`grid:dijkstraMap`](../lua-api/navigation2d.md#griddijkstramapsources-options), whose `map:flee` turns a chase into an escape. |
 | Waypoints that a designer places, roads, and doors that open and close | A [`NavGraph2D`](../lua-api/navigation2d.md#navgraph2d). |
 | Open levels without a grid, with paths that hug corners and keep a radius clear, areas that cost more and obstacles that move | A [`NavMesh2D`](../lua-api/navigation2d.md#navmesh2d). |
+| Characters of a level that walk by themselves and go around what stands in their way | The components [`agent2d` and `obstacle2d`](#agents-and-obstacles-on-nodes) of the nodes of the level. |
 | Smooth motion of one character toward a target | A [`SteeringAgent2D`](../lua-api/navigation2d.md#steeringagent2d), with seek, flee, arrive, flocking, obstacle avoidance and wander. |
 | Hundreds or thousands of agents that walk a level together | A [`Crowd2D`](../lua-api/navigation2d.md#crowd2d) on a navigation mesh, which plans the path of every agent and keeps the agents apart. |
 | Hundreds or thousands of agents that must not overlap, guided by targets or a flow field | An [`Avoidance2D`](../lua-api/navigation2d.md#avoidance2d), which picks for every agent in each step a velocity that hits no neighbor. |
@@ -417,7 +418,7 @@ The engine compares the functions with the capabilities: those of the backend as
 
 A plugin asks the meshes of the app for paths too, such as one that marks the way of a unit, and puts agents of its own into a crowd of the app. The service `haylen.navigation2d.NavMeshes2D` turns an object of the registered type `NavMesh2D` or `Crowd2D` into the interface of the same name. The object comes from an asset, as `getValue` of `haylen.assets.Assets` returns it for a `.navmesh2d` file, or from a script that passes its mesh or its crowd to a method of the plugin.
 
-The plugin shares the object until it calls `release`, whatever the app does with its own reference. The engine rebuilds the tiles that changed, so a plugin that adds an obstacle calls nothing more, and whoever made a crowd steps it:
+The plugin shares the object until it calls `release`, whatever the app does with its own reference. The engine rebuilds the tiles that changed, so a plugin that adds an obstacle calls nothing more. Whoever made a crowd steps it, while the engine steps the crowds of the worlds:
 
 ```cpp
 #include "haylen/2d/navigation/NavMeshes2DClient.hpp"
@@ -453,6 +454,15 @@ HaylenInstance RoomsPlugin::makeRoom(const haylen::navigation2d::NavGeometry2D& 
 ```
 
 The object is valid while the plugin holds the mesh, and the script that receives it keeps the mesh itself. A mesh that a backend of the plugin makes itself, without `delaunay` under it, first becomes a mesh of the engine through `fromBackend`, which wraps it the way the engine wraps every mesh of the backend that the app chose and takes the [capabilities](#capabilities-of-a-backend) of the mesh.
+
+The meshes and the agents of a [world of nodes](#agents-and-obstacles-on-nodes) answer by the keys of their tree and node. The functions `setMesh`, `find` and `findCrowd` of the service give a world its mesh and return its mesh and its crowd by name, and `haylen.navigation2d.Agents2D` sends an agent on its way and tells what it does:
+
+```cpp
+// Returns false when no ground lies near the post.
+bool PatrolPlugin::send(std::uint64_t tree, std::uint64_t node, haylen::math::Vec2 post) {
+    return haylen::navigation2d::Agents2DClient(agentsObject).walkTo(tree, node, post);
+}
+```
 
 ## Steering
 
@@ -532,6 +542,94 @@ scene.push({
 ```
 
 A crowd sent to one point piles up around it, since the agents that arrived stand still and the rest walk around them. Give each agent of a group its own target, such as a place in a formation, and leave more than an agent of room between the targets.
+
+## Agents and obstacles on nodes
+
+Most apps never touch a crowd. A [world of nodes](nodes.md) holds its navigation meshes, and two components of its nodes do the rest: the `agent2d` walks its node over a mesh, and the `obstacle2d` carves the meshes around its node. The engine makes the crowd of each mesh and steps it in every update of the world, so agents stop with a paused world and leave with it.
+
+```lua
+local m = require('haylen.math')
+local navigation2d = require('haylen.navigation2d')
+local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        local level = navigation2d.newSourceGeometry()
+        level:addBox({0, 0}, {600, 300})
+
+        local world = scene.world(self)
+        navigation2d.setMesh(world, navigation2d.buildNavMesh(level))
+
+        local tree = nodes2d.tree(world)
+        tree:add({name = 'crate', x = 0, y = 0}):addComponent('obstacle2d', {shape = 'box', halfExtents = m.vec2(40, 80)})
+        local guard = tree:add({name = 'guard', x = -400, y = 0})
+        local agent = navigation2d.agent(guard:addComponent('agent2d', {maxSpeed = 90}))
+        agent:on('arrive', function() agent:walkTo(m.vec2(-guard.worldPosition.x, 0)) end, {owner = self})
+        agent:walkTo(m.vec2(400, 0))
+    end,
+})
+```
+
+An agent tells the end of its walk with `arrive`. When no way leads to the target, the agent walks to the closest point it reaches, stands there for a moment and ends its walk with `partial`, so a script never waits for an arrival that cannot come. The method `agent:steer` moves it at a velocity instead, such as by a stick.
+
+The crowds step in the update of the world before its components run, and the agents place their nodes before the scene updates, so a script reads each node where it is in the frame. The node belongs to the agent while it walks: an app that sets its position moves the agent there. An app that moves the node by itself sets `movesNode` to `false`.
+
+A way keeps the radius of its agent from every wall, so agents of every size walk one mesh. A world holds several meshes under names of their own where the ground itself differs, such as `navigation2d.setMesh(world, sea, {name = 'water'})` for boats, which the property `mesh` of the component picks. An obstacle carves every mesh of its world. An obstacle that moves builds the tiles around it again each time it travelled its `moveThreshold`, so keep crowds for what moves all the time and obstacles for what stands most of the time, such as a parked cart or a closed gate.
+
+### Show the way of a character
+
+A painted character stands upright whichever way it walks, so an agent leaves the rotation of its node alone. The velocity of the agent tells the way: a character seen from the side flips its sprite, and one with a picture for each direction picks it by the angle.
+
+```lua
+function level:update()
+    local velocity = self.agent.velocity
+    if math.abs(velocity.x) > 10 then
+        self.guard:component('sprite2d'):set('flipHorizontal', velocity.x < 0)
+    end
+end
+```
+
+A tank, a car or a character seen from above turns with its way. Paint it with its front to the right and give the component a `turnSpeed` in radians per second, such as 8.
+
+### Characters that follow an agent
+
+A character of [2D physics](physics.md) slides along walls and is pushed, so physics has the last word on where it stands. Its agent only tells it where to go. With `movesNode = false` the agent leaves the node to the app: the script moves the character by the velocity of the agent, puts the node where the character got to, and the agent follows the node. A character that a wall or a crowd holds back keeps its agent beside it, with its target and its way.
+
+```lua
+local function follow(self, seconds)
+    self.hero:move(self.agent.velocity * seconds)
+    self.node.worldPosition = self.hero.position
+end
+
+self.hero = self.physics:addCharacter({position = m.vec2(-400, 0)})
+self.node = nodes2d.tree(world):add({x = -400, y = 0})
+self.agent = navigation2d.agent(self.node:addComponent('agent2d', {movesNode = false}))
+self.agent:walkTo(m.vec2(400, 0))
+```
+
+An agent whose node leaves the mesh leaves the crowd too, and joins it again where the node comes back, still on its way to the target. An agent that crosses a [link](#obstacles-and-links) goes over it by itself, so the script takes the character over it from the event `link`, whose `start` and `end` say where, and sets `linkTraversal` to `'manual'` to say with `agent:completeLink` when it is across.
+
+The reference lists every property of [the agent component](../lua-api/navigation2d.md#the-agent-component) and of [the obstacle component](../lua-api/navigation2d.md#the-obstacle-component). In C++, the class `navigation2d::Agent2D` is the handle of an agent:
+
+```cpp
+#include <memory>
+
+#include "haylen/2d/navigation/Agent2D.hpp"
+#include "haylen/2d/navigation/Navigation2DPlugin.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/nodes/World.hpp"
+
+void Harbor::start(haylen::core::Engine& engine, haylen::nodes::World& world, std::shared_ptr<haylen::navigation2d::NavMesh2D> mesh) {
+    auto& navigation = engine.getService<haylen::navigation2d::Navigation2DPlugin>();
+    navigation.setMesh(world, std::move(mesh));
+
+    const haylen::nodes2d::Node2D guard = world.getTree<haylen::nodes2d::NodeTree2D>()->add({.name = "guard"});
+    const haylen::navigation2d::Agent2D agent(guard.addComponent(navigation.getAgentType()));
+    agent.walkTo({400.0F, 0.0F});
+}
+```
 
 ## Avoidance without a mesh
 
@@ -677,7 +775,7 @@ The search works on a copy, so cells that change after the call do not affect it
 
 The debug drawing `navigation2d` shows what the navigation knows over every canvas of the world, so a person sees at once why an agent takes a path or stops short. The edges of the triangles of every mesh draw in blue, the walls in white and the edges between tiles in a stronger blue. Each link draws an arrow from its start to its end in orange, with a head at every end that it leads to, and each obstacle draws its outline in red. Each agent of a crowd draws as a ring of its radius, green while it walks, orange on a link and red when it is not on the mesh, with a line of its velocity, the corners of its path ahead of it in yellow and a cross at its target, which turns red when the path ends short of it.
 
-The drawing shows the meshes that the app holds, the ones that `navigation2d.buildNavMesh`, `navigation2d.buildNavMeshAsync`, `navigation2d.decodeNavMesh` and the `navMesh2d` assets make, and the crowds of `navigation2d.newCrowd`, for as long as the app keeps them. It turns on like every other drawing of the engine, with the key of the drawings, from the console or through [`debug.setDrawing`](../lua-api/debug.md#drawings).
+The drawing shows the meshes that the app holds, the ones that `navigation2d.buildNavMesh`, `navigation2d.buildNavMeshAsync`, `navigation2d.decodeNavMesh` and the `navMesh2d` assets make, and the crowds of `navigation2d.newCrowd` and of the worlds of nodes, for as long as the app keeps them. It turns on like every other drawing of the engine, with the key of the drawings, from the console or through [`debug.setDrawing`](../lua-api/debug.md#drawings).
 
 ```lua
 local debugging = require('haylen.debug')
@@ -706,7 +804,7 @@ The command `haylen engine bench --suite algorithms` times A\*, weighted A\*, ju
 
 ## C++
 
-The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigation2d`: `NavGrid2D` with `GridSearch2D`, `DijkstraMap2D`, `FlowField2D`, `HierarchicalPathfinder2D`, `Graph2D` with `GraphSearch2D`, `SourceGeometry2D`, `NavMeshSettings2D`, `NavMesh2D` with its queries, obstacles, links, rebuilds and files, the backends `Backend2D`, `NavMeshBackend2D` and `CrowdBackend2D` with their `BackendRegistry2D`, `NavQueryFilter2D`, `NavObstacle2D`, `NavLink2D`, `NavRayHit2D`, `Crowd2D`, `SteeringAgent2D`, `Wanderer2D` and `Avoidance2D`. The plugin `navigation2d::Navigation2DPlugin` keeps the backends, registers the asset type `navMesh2d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
+The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigation2d`: `NavGrid2D` with `GridSearch2D`, `DijkstraMap2D`, `FlowField2D`, `HierarchicalPathfinder2D`, `Graph2D` with `GraphSearch2D`, `SourceGeometry2D`, `NavMeshSettings2D`, `NavMesh2D` with its queries, obstacles, links, rebuilds and files, the backends `Backend2D`, `NavMeshBackend2D` and `CrowdBackend2D` with their `BackendRegistry2D`, `NavQueryFilter2D`, `NavObstacle2D`, `NavLink2D`, `NavRayHit2D`, `Crowd2D`, `Agent2D`, `SteeringAgent2D`, `Wanderer2D` and `Avoidance2D`. The plugin `navigation2d::Navigation2DPlugin` keeps the backends, registers the asset type `navMesh2d` and the component types `agent2d` and `obstacle2d`, steps the crowds of the worlds of nodes and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
 The work that the `Async` functions of Lua run off the frame is C++ too, so a C++ app runs it the same way. `NavGrid2D::getSnapshot` gives the shared copy of the grid that background work reads, and `GridSearch2D::findPathAsync`, `DijkstraMap2D::computeAsync`, `FlowField2D::computeAsync`, `HierarchicalPathfinder2D::buildAsync` and `NavMesh2D::buildAsync` run on the task pool of the job system and call back on the frame thread with a [`core::Result`](../core/architecture.md#results-and-failures), which holds the value or the failure. A callback ends with its owner, so it never runs for an object that is gone.
 

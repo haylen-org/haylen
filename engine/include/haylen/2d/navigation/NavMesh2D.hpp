@@ -187,7 +187,6 @@ class NavMesh2D final : public assets::SharedAsset<NavMesh2D> {
     // Throws `std::invalid_argument` for settings out of their range and geometry without polygons, and `core::ContractError` for what the backend does not offer.
     static void requireBake(const Backend2D& backend, const SourceGeometry2D& source, const NavMeshSettings2D& settings);
     static void requirePoint(math::Vec2 point);
-    static void requireObstacle(const NavObstacle2D& obstacle);
 
     std::unique_ptr<NavMeshBackend2D> backend;
     NavigationCapabilities2D capabilities;

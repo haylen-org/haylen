@@ -85,6 +85,10 @@ std::optional<NavMesh2D::Location> CrowdState2D::place(const Agent& agent, math:
     return query.findNearest(mesh->getGraph(), point, getQuery(agent));
 }
 
+bool CrowdState2D::isOpenWay(const Agent& agent, math::Vec2 from, math::Vec2 to) {
+    return !query.raycast(mesh->getGraph(), from, to, getQuery(agent));
+}
+
 void CrowdState2D::planPaths() {
     // Requests run in the order they came, and the request that passes the budget still finishes.
     const NavGraph2D& graph = mesh->getGraph();

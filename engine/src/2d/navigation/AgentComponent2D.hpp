@@ -1,0 +1,210 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "2d/navigation/TreeMeshes2D.hpp"
+#include "2d/navigation/WorldMeshes2D.hpp"
+#include "haylen/2d/navigation/Agent2D.hpp"
+#include "haylen/2d/navigation/Crowd2D.hpp"
+#include "haylen/2d/navigation/NavQueryFilter2D.hpp"
+#include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Signal.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentEvents.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentType.hpp"
+
+namespace haylen::navigation2d {
+
+// The `agent2d` component type of 2D nodes: an agent in the crowd of a navigation mesh of the world of its tree, which takes its node along. It runs once the crowds stepped, before the scenes update, so a script reads the nodes where they are in the frame and the bodies that follow them move in it.
+class AgentComponent2D final : public nodes::ComponentType {
+  public:
+    // An agent as its properties set it: the name of the mesh it walks, its values in the crowd with the meanings of `Crowd2D::AgentOptions`, whether the agent moves and turns its node, or follows a node that the app moves, how fast the node turns its right side toward its way in radians per second, 0 for a node that keeps its rotation, as a painted character does, and how close to its target it arrives, in units of the world.
+    struct Settings {
+        std::string mesh{};
+        float radius = 16.0F;
+        float maxSpeed = 120.0F;
+        float maxAcceleration = 600.0F;
+        float collisionRange = 0.0F;
+        float pathOptimizationRange = 0.0F;
+        float separationWeight = 2.0F;
+        Crowd2D::Avoidance avoidance = Crowd2D::Avoidance::High;
+        bool anticipateTurns = true;
+        bool optimizeVisibility = true;
+        bool optimizeTopology = true;
+        bool separation = false;
+        Crowd2D::LinkTraversal linkTraversal = Crowd2D::LinkTraversal::Automatic;
+        float climbSpeed = 60.0F;
+        bool movesNode = true;
+        float turnSpeed = 0.0F;
+        float stoppingDistance = 2.0F;
+
+        static void describe(core::TypeBuilder<Settings>& type);
+
+        // The values of the agent in a crowd, without its place and its filter.
+        [[nodiscard]] Crowd2D::AgentOptions toOptions() const noexcept;
+    };
+
+    // One agent, which lives in a shared pointer, so one that its own listener removes ends its event first.
+    struct Agent {
+        nodes2d::Node2D node{};
+        Settings settings{};
+        NavQueryFilter2D filter{};
+
+        // What the app asked of it, which it keeps while it is out of a crowd, with the target as a point of the world.
+        std::optional<math::Vec2> target{};
+        std::optional<math::Vec2> steering{};
+
+        // The mesh it joined with its id in the crowd there, and where it left its node, which another place of the node tells that the app moved it.
+        std::shared_ptr<const WorldMeshes2D::Place> place{};
+        Crowd2D::AgentId id = 0;
+        math::Vec2 placed{};
+
+        // Whether the node took the place of its agent the last time, which a node under a parent scaled to nothing cannot.
+        bool nodePlaced = true;
+
+        // Whether its values changed since the crowd took them, and how long it stands short of a target that no way reaches.
+        bool changed = false;
+        float standing = 0.0F;
+
+        // Whether its component left its node, after which it tells nothing.
+        bool removed = false;
+
+        core::Signal<const Agent2D::Arrival&> arrived{};
+        core::Signal<const Crowd2D::LinkEntry&> linkReached{};
+    };
+
+    class Pool final : public nodes::ComponentPool {
+      public:
+        Pool(const AgentComponent2D& agentType, nodes2d::NodeTree2D& owner);
+        ~Pool() override;
+
+        Pool(const Pool&) = delete;
+        Pool& operator=(const Pool&) = delete;
+
+        [[nodiscard]] std::size_t size() const noexcept override {
+            return agents.size();
+        }
+        void add(const nodes::Node& node) override;
+        void remove(std::size_t index) override;
+        [[nodiscard]] void* getValues(std::size_t index) noexcept override {
+            return &agents[index]->settings;
+        }
+        [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
+            return &agents[index]->settings;
+        }
+
+        // Throws `std::invalid_argument` for values out of their range.
+        void apply(std::size_t index) override;
+
+        // The copy goes where its original goes, with its filter.
+        void copy(std::size_t index, const nodes::Node& node) override;
+        void run(nodes::Phase phase, const Batch& batch) override;
+        [[nodiscard]] bool isAnimating(std::span<const std::uint8_t> active) const override;
+
+        [[nodiscard]] const std::shared_ptr<Agent>& at(std::size_t index) const noexcept {
+            return agents[index];
+        }
+
+        // Finds the mesh that the agent walks, or null.
+        [[nodiscard]] std::shared_ptr<const WorldMeshes2D::Place> findPlace(const Agent& agent) const;
+
+      private:
+        const AgentComponent2D& agentComponent;
+        nodes2d::NodeTree2D& tree;
+        std::vector<std::shared_ptr<Agent>> agents;
+    };
+
+    // One component with the pool that holds it.
+    struct Found {
+        const Pool& pool;
+        std::shared_ptr<Agent> agent;
+    };
+
+    // Registers the values of an agent in the types of the engine.
+    AgentComponent2D(core::TypeRegistry& types, std::shared_ptr<const TreeMeshes2D> worlds);
+
+    // Finds a component of this type. Throws as `nodes::ComponentStore::locate` does.
+    [[nodiscard]] static Found find(const nodes::Component& component);
+
+    // The crowd of an agent that joined one, or null. The crowd lives as long as the agent is in it.
+    [[nodiscard]] static Crowd2D* findCrowd(const Agent& agent) noexcept {
+        return agent.place ? agent.place->crowd.get() : nullptr;
+    }
+
+    // The options of a search of the mesh for an agent, which finds the places that the crowd puts the agent at and looks at its filter.
+    [[nodiscard]] static NavMesh2D::QueryOptions getQuery(const WorldMeshes2D::Place& place, const Agent& agent) noexcept;
+
+    [[nodiscard]] std::string_view getName() const noexcept override {
+        return "agent2d";
+    }
+    [[nodiscard]] std::span<const nodes::Phase> getPhases() const noexcept override {
+        return kPhases;
+    }
+    [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
+        return kDimensions;
+    }
+    [[nodiscard]] std::span<const std::string> getEvents() const noexcept override {
+        return nodes::ComponentEvents::getNames<Agent2D::Event>();
+    }
+    core::Connection listen(const nodes::Component& component, std::string_view event, nodes::ComponentEvents::Slot slot, nodes::ComponentEvents::Options options) const override;
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
+
+    // Tells the listeners what the agents of every tree did in the phase, once the pools ran, since a listener may change their components. A failure of a listener reaches the caller once every listener heard.
+    void finishPhase(nodes::Phase phase, float seconds) const override;
+
+  private:
+    static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::Update};
+    static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
+
+    // How long an agent stands short of a target that no way reaches before its walk ends, in seconds, so a crowd that opens a way in between goes on.
+    static constexpr float kStandingTime = 0.5F;
+
+    // A node that lies farther than this from where its agent left it, in units of the world, was moved by the app.
+    static constexpr float kMovedDistance = 1e-2F;
+
+    // An agent turns its node only while it walks at least this share of its top speed, so one that is pushed around where it stands keeps its direction.
+    static constexpr float kTurningSpeed = 0.1F;
+
+    // What an agent did in a phase, an arrival or a link that it reached.
+    struct Notice {
+        std::shared_ptr<Agent> agent{};
+        std::optional<Agent2D::Arrival> arrival{};
+        Crowd2D::LinkEntry link{};
+    };
+
+    static void leaveCrowd(Agent& agent);
+
+    // Puts the agent into the crowd at its node, when the mesh is near.
+    void join(const std::shared_ptr<Agent>& agent, const std::shared_ptr<const WorldMeshes2D::Place>& place) const;
+
+    // Gives the crowd what the app changed since the last run, the place of its node among it. Returns whether the agent is still in it.
+    [[nodiscard]] static bool update(Agent& agent);
+
+    // Takes the node where the agent is, turned toward its way. A node under a parent scaled to nothing stays as it is until the parent has room for it again.
+    static void placeNode(Agent& agent, float deltaSeconds);
+
+    // Ends the walk of an agent that reached its target, or that stands short of it for a while.
+    void checkArrival(const std::shared_ptr<Agent>& agent, float deltaSeconds) const;
+    void endWalk(const std::shared_ptr<Agent>& agent, bool partial) const;
+
+    std::shared_ptr<const TreeMeshes2D> meshes;
+
+    // The notices of the pools of one phase, whose storage the next one reuses. The pools run on the frame thread alone.
+    std::unique_ptr<std::vector<Notice>> notices;
+};
+
+} // namespace haylen::navigation2d
