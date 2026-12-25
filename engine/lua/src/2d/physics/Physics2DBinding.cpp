@@ -21,6 +21,7 @@
 #include "2d/physics/Joint2DBinding.hpp"
 #include "2d/physics/PhysicsWorld2DBinding.hpp"
 #include "2d/physics/PhysicsWorldQuery2DBinding.hpp"
+#include "2d/physics/RigidCharacter2DBinding.hpp"
 #include "2d/physics/Senses2DBinding.hpp"
 #include "2d/physics/SoundOcclusion2DBinding.hpp"
 #include "2d/physics/TileCollision2DBinding.hpp"
@@ -218,6 +219,7 @@ void Physics2DBinding::install(lua_State* L) {
     Assembly2DBinding::install(L);
     Vehicle2DBinding::install(L);
     Character2DBinding::install(L);
+    RigidCharacter2DBinding::install(L);
     Grabber2DBinding::install(L);
     ForceField2DBinding::install(L);
     Destruction2DBinding::install(L);

@@ -29,6 +29,7 @@
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Ragdoll2D.hpp"
 #include "haylen/2d/physics/Ragdolls2DClient.hpp"
+#include "haylen/2d/physics/RigidCharacter2D.hpp"
 #include "haylen/2d/physics/Shapes2DClient.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/2d/physics/TopDownVehicle2D.hpp"
@@ -108,6 +109,7 @@ void Physics2DPlugin::start(core::Engine& engine) {
     engine.getTypes().add<Body2D>();
     engine.getTypes().add<Joint2D>();
     engine.getTypes().add<Character2D>();
+    engine.getTypes().add<RigidCharacter2D>();
     engine.getTypes().add<Vehicle2D>();
     engine.getTypes().add<TopDownVehicle2D>();
     engine.getTypes().add<Ragdoll2D>();

@@ -423,6 +423,7 @@ haylen_add_plugin_module(haylen.physics2d PLUGIN haylen.physics2d CLASS haylen::
   src/2d/physics/Vehicle2DBinding.cpp
   src/2d/physics/PhysicsWorld2DBinding.cpp
   src/2d/physics/PhysicsWorldQuery2DBinding.cpp
+  src/2d/physics/RigidCharacter2DBinding.cpp
   src/modules/Physics2DModule.cpp
 )
 haylen_add_plugin_module(haylen.particles2d PLUGIN haylen.particles2d CLASS haylen::lua::modules::Particles2DModule HEADER haylen/lua/modules/Particles2DModule.hpp SOURCES

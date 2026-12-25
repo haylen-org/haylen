@@ -1713,6 +1713,7 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/Ragdoll2D.cpp
     src/2d/physics/RayBatch2D.cpp
     src/2d/physics/RayDebugDraw2D.cpp
+    src/2d/physics/RigidCharacter2D.cpp
     src/2d/physics/Rope2D.cpp
     src/2d/physics/Senses2D.cpp
     src/2d/physics/Ragdolls2DService.cpp

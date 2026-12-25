@@ -3088,6 +3088,80 @@ hero.maxSlopeAngle = math.rad(40)
 print(hero.x, hero.y, hero.radius, hero.height, hero.stepHeight, hero.onWall, hero:ground().body)
 ```
 
+## RigidCharacter2D
+
+A `RigidCharacter2D`, named `haylen.RigidCharacter2D` in messages, is a character that is a dynamic body of its world with its rotation locked, so the solver moves it: gravity pulls it, bodies push it and it pushes them by its mass. It tells the ground it stands on as a [`Character2D`](#character2d) does. It neither climbs steps nor sticks to the floor, which a `Character2D` does. The [guide](../2d/physics.md#characters-on-slopes-and-steps) explains which one suits what. Its world keeps it until it is destroyed or the world ends. Two values of the same character compare equal with `==`. Every member but `valid` and `destroy` raises `The 2D rigid character was destroyed.` once it is gone.
+
+### world:addRigidCharacter(options)
+
+Makes a rigid character of the world. The table `options` needs `shape`, and an unknown key raises `Unknown option "<key>".`. Without a shape it raises `A 2D rigid character needs the option "shape", such as "physics2d.newCapsule({0, -12}, {0, 12}, 12)".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | CollisionShape2D | required | The shape, which needs an area. A capsule that stands above the origin of its body puts the feet of the character at its position. |
+| `position` | Vec2 | `{0, 0}` | Where the character starts. |
+| `maxSlopeAngle` | number | `0.87` | The steepest slope in radians that the character stands on, about 50 degrees. |
+| `mass`, `friction`, `gravityScale` | number | `70`, `0.2`, `1` | The mass in kilograms, the friction and the gravity scale of its body. A low friction lets it slide down a wall that it pushes against. |
+| `category`, `mask`, `group` | integer | `1`, all bits, `0` | The collision filter of its body, as [collision filtering](#collision-filtering) describes. |
+
+- A segment or a chain raises `A 2D rigid character needs a shape with an area, such as a capsule.`.
+- A mass of zero or less, or a friction or gravity scale that is negative, raises `The mass of a 2D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.`.
+- A slope out of range raises `A character needs a slope of zero or more and below half pi radians.`.
+
+```lua
+local input = require('haylen.input')
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+local standing = physics2d.newCapsule({0, -44}, {0, -12}, 12)
+local crouched = physics2d.newCapsule({0, -16}, {0, -12}, 12)
+local world, hero
+
+scene.push({
+    enter = function(self)
+        world = physics2d.world(scene.world(self))
+        world:addBody({type = 'static', position = {0, 300}, shape = physics2d.newBox({1600, 40})})
+        world:addBody({position = {200, 260}, shape = physics2d.newBox({40, 40}), density = 5})
+        hero = world:addRigidCharacter({shape = standing, position = {0, 280}, mass = 80})
+    end,
+    fixedUpdate = function(self, step)
+        local direction = (input.keyDown('right') and 1 or 0) - (input.keyDown('left') and 1 or 0)
+        local fall = hero.velocity.y
+        if hero.onGround and input.keyDown('space') then
+            fall = hero:ground().velocity.y - 480
+        end
+        hero.velocity = {direction * 220, fall}
+        hero:switchShape(input.keyDown('down') and crouched or standing)
+        world:step(step)
+    end,
+})
+```
+
+### rigidCharacter:switchShape(shape)
+
+Switches to another shape unless the new shape overlaps the geometry around the character, and returns whether it switched, so a character that crouched under a low ceiling stays crouched until it walks out. The mass stays.
+
+### rigidCharacter:ground()
+
+Returns where the character stands, the table of [`character:ground`](#characterground), as the last step left it. So a character that was just made stands in the air until the world steps.
+
+### rigidCharacter:destroy()
+
+Takes the body of the character out of the world at once. Destroying a destroyed character does nothing.
+
+### RigidCharacter2D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `velocity` | Vec2 | read and write | The velocity of its body, which gravity and contacts change in every step, so an app that walks it keeps the vertical part that gravity gave it. |
+| `position` | Vec2 | read and write | Where the character stands. Writing teleports it. |
+| `x`, `y` | number | read | The position as numbers. |
+| `onGround` | boolean | read | Whether the character stands on ground it can climb. |
+| `shape` | CollisionShape2D | read | The shape, which `switchShape` changes. |
+| `body` | Body2D | read | Its dynamic body, whose mass, friction, gravity scale, filter, events and data change through it. The character ends with its body. |
+| `maxSlopeAngle` | number | read and write | The option of the same name. |
+| `valid` | boolean | read | Whether the character and its world live. |
+
 ## Rope2D
 
 A `Rope2D`, named `haylen.Rope2D` in messages, is a chain of segments joined by hinges. The functions `world:addRope` and `world:addBridge` make one.
@@ -4928,6 +5002,10 @@ Invalid input raises Lua errors with these messages.
 | `An exclusion of a force field moves with a live body of its own world.` | The `body` of an exclusion was destroyed or belongs to another world. |
 | `The app has no audio, so no sound occlusion can follow its voices. Keep the plugin "haylen.audio" in the "engine" section of "haylen.json".` | A sound occlusion is added to an app that removed the audio. |
 | `A 2D sound occlusion ignores only live bodies of its world.` | A body that a sound occlusion ignores is destroyed or of another world. |
+| `A 2D rigid character needs the option "shape", such as "physics2d.newCapsule({0, -12}, {0, 12}, 12)".` | Raised by `world:addRigidCharacter`, as its section explains. |
+| `A 2D rigid character needs a shape with an area, such as a capsule.` | Raised by `world:addRigidCharacter` and `rigidCharacter:switchShape`, as their sections explain. |
+| `The mass of a 2D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.` | Raised by `world:addRigidCharacter`, as its section explains. |
+| `The 2D rigid character was destroyed.` | A rigid character is used after `destroy` or after its body or its world ended. |
 | `The 2D sound occlusion was destroyed.` | A sound occlusion is used after `destroy` or after its world ended. |
 | `The force field was destroyed.` | A destroyed force field was used. |
 | `The terrain was destroyed.` | A destroyed terrain was used. |

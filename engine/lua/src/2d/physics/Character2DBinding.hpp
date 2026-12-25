@@ -7,7 +7,8 @@ struct lua_State;
 
 namespace haylen::physics2d {
 class Character2D;
-}
+struct CharacterGround2D;
+} // namespace haylen::physics2d
 
 namespace haylen::lua::physics2d {
 // Installs the `Character2D` class of `haylen.physics2d`, a kinematic character that slides, climbs steps and rides platforms, which owns the body that follows it.
@@ -17,6 +18,9 @@ class Character2DBinding final {
 
     // The method `addCharacter` of a world.
     static int addCharacter(lua_State* L);
+
+    // Pushes `{state, position, normal, velocity, body}`, where `body` is `nil` without a body under the character, whose handle belongs to the world object at the index.
+    static void pushGround(lua_State* L, int worldIndex, const haylen::physics2d::CharacterGround2D& standing);
 
   private:
     static constexpr std::array<std::string_view, 10> kFields{"position", "radius", "height", "maxSlopeAngle", "stepHeight", "floorDistance", "strength", "category", "mask", "group"};

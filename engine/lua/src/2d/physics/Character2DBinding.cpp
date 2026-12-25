@@ -99,9 +99,15 @@ int Character2DBinding::isOnGround(lua_State* L) {
     return 1;
 }
 
-// Returns `{state, position, normal, velocity, body}`, where `body` is `nil` without a body under the character.
 int Character2DBinding::ground(lua_State* L) {
     const haylen::physics2d::CharacterGround2D standing = check(L).getGround();
+    lua_getiuservalue(L, 1, 1);
+    pushGround(L, -1, standing);
+    return 1;
+}
+
+void Character2DBinding::pushGround(lua_State* L, int worldIndex, const haylen::physics2d::CharacterGround2D& standing) {
+    const int world = lua_absindex(L, worldIndex);
     lua_createtable(L, 0, 5);
     lua::Stack::push(L, standing.state);
     lua_setfield(L, -2, "state");
@@ -112,13 +118,9 @@ int Character2DBinding::ground(lua_State* L) {
     lua::Stack::push(L, standing.velocity);
     lua_setfield(L, -2, "velocity");
     if (standing.body) {
-        lua_getiuservalue(L, 1, 1);
-        Physics2DBinding::push(L, -1, *standing.body);
-        lua_remove(L, -2);
+        Physics2DBinding::push(L, world, *standing.body);
         lua_setfield(L, -2, "body");
     }
-
-    return 1;
 }
 
 int Character2DBinding::isOnWall(lua_State* L) {

@@ -464,4 +464,19 @@ TEST_F(PhysicsFeatures2DTest, PushesBodiesWithFieldsAndDrivesTopDownCars) {
     EXPECT_NE(lua("space:addTopDownVehicle({grip = 0})").find("A top-down vehicle needs"), std::string::npos);
 }
 
+TEST_F(PhysicsFeatures2DTest, WalksARigidCharacterThatTheSolverMoves) {
+    // clang-format off
+    fixture.runLua(R"(
+        floor = world:addBody({type = 'static', position = {0, 110}, shape = physics2d.newBox({2000, 20})})
+        hero = world:addRigidCharacter({shape = physics2d.newCapsule({0, -44}, {0, -12}, 12), position = {0, 90}, mass = 80})
+        first = hero.onGround
+        run(1)
+        hero.velocity = {120, hero.velocity.y}
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("local ground = hero:ground() return tostring(first) .. ' ' .. tostring(hero.onGround) .. ' ' .. ground.state .. ' ' .. tostring(ground.body == floor) .. ' ' .. math.floor(hero.body.mass + 0.5) .. ' ' .. math.floor(hero.velocity.x + 0.5)"), "false true onGround true 80 120");
+    EXPECT_EQ(lua("local stood = hero:switchShape(physics2d.newCapsule({0, -16}, {0, -12}, 12)) hero:destroy() return tostring(stood) .. ' ' .. tostring(hero.valid)"), "true false");
+    EXPECT_NE(lua("world:addRigidCharacter({})").find("A 2D rigid character needs the option \"shape\""), std::string::npos);
+}
+
 } // namespace haylen::lua::physics2d

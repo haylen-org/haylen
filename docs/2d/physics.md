@@ -653,6 +653,7 @@ The engine builds common game objects on top of bodies and joints. Each helper r
 | [`world:addVehicle`](../lua-api/physics2d.md#worldaddvehicleoptions) | A car seen from the side, on two wheels with springy suspension. | `PHY-008` |
 | [`world:addTopDownVehicle`](../lua-api/physics2d.md#worldaddtopdownvehicleoptions) | A car seen from above, which grips, drifts and skids. | `PHY-028` |
 | [`world:addCharacter`](../lua-api/physics2d.md#worldaddcharacteroptions) | A character that walks on slopes, steps up stairs and rides platforms. | `PHY-021` |
+| [`world:addRigidCharacter`](../lua-api/physics2d.md#worldaddrigidcharacteroptions) | A character that is a dynamic body, which explosions and crates throw around. | None |
 | [`world:addGrabber`](../lua-api/physics2d.md#worldaddgrabberoptions) | A hand that drags bodies with a mouse or a finger. | `PHY-027` |
 | [`world:addForceField`](../lua-api/physics2d.md#worldaddforcefieldoptions) | An area with wind, a magnet, a planet or water. | `PHY-048` to `PHY-051` |
 | [`world:addSoundOcclusion`](../lua-api/physics2d.md#worldaddsoundocclusionoptions) | Rays that muffle the voices that walls hide from the listener, as [occlusion from physics](../audio/spatial.md#occlusion-from-physics) shows. | None |
@@ -780,6 +781,21 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local hero = world:addCharacter({radius = 14, height = 56, maxSlopeAngle = math.rad(45), stepHeight = 20, floorDistance = 10})
+```
+
+A hero that the world should throw around, such as one that an explosion lifts, a crate pushes or a current carries, is a [`RigidCharacter2D`](../lua-api/physics2d.md#rigidcharacter2d) of `world:addRigidCharacter` instead. It is a dynamic body that never turns over. The app sets its velocity, the solver does the rest, and it tells the ground under it with the same words. It climbs no steps and leaves the floor over a crest, so a hero of a platformer usually stays a `Character2D`.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.world(nodes.newWorld())
+local floor = world:addBody({type = 'static', position = {0, 100}, shape = physics2d.newBox({800, 40})})
+local hero = world:addRigidCharacter({shape = physics2d.newCapsule({0, -44}, {0, -12}, 12), position = {0, 70}})
+for _ = 1, 30 do
+    world:step(1 / 60)
+end
+print(hero.onGround, hero:ground().body == floor) -- true true
 ```
 
 ### Moving platforms that drop their loads

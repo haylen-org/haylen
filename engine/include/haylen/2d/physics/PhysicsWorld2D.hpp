@@ -50,6 +50,7 @@ class DebugDrawClient;
 namespace haylen::physics2d {
 
 class Character2D;
+class RigidCharacter2D;
 class TopDownVehicle2D;
 class Vehicle2D;
 class WorldQueries2D;
@@ -308,6 +309,7 @@ class PhysicsWorld2D final {
     friend class Joint2D;
     friend class Ragdoll2D;
     friend class Ragdolls2DService;
+    friend class RigidCharacter2D;
     friend class Rope2D;
     friend class TopDownVehicle2D;
     friend class Vehicle2D;
@@ -447,6 +449,7 @@ class PhysicsWorld2D final {
     std::vector<Vehicle2D*> vehicles;
     std::vector<TopDownVehicle2D*> topDownVehicles;
     std::vector<Character2D*> characters;
+    std::vector<RigidCharacter2D*> rigidCharacters;
     std::vector<Ragdoll2D> ragdolls;
 
     // The batches of rays that the workers cast in the background, which every change finishes first, or nothing without a job system.
