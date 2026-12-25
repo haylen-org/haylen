@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -18,12 +20,16 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Peer.hpp"
+#include "haylen/net/UdpSocket.hpp"
 #include "haylen/net/WebTransport.hpp"
 #include "haylen/net/WebTransportServer.hpp"
 #include "haylen/net/WebTransportSession.hpp"
 #include "haylen/platform/WebTransportsClient.hpp"
+#include "net/NetworkAddress.hpp"
 #include "net/PeerBacklog.hpp"
 #include "net/PeerContractTest.hpp"
+#include "net/quic/QuicConnection.hpp"
+#include "net/quic/QuicTls.hpp"
 #include "net/quic/QuicWebTransports.hpp"
 
 namespace haylen::net {
@@ -92,6 +98,10 @@ class WebTransportServerTest : public ::testing::Test {
             return *server;
         }
 
+        [[nodiscard]] core::JobSystem& getJobs() noexcept {
+            return jobs;
+        }
+
         [[nodiscard]] platform::WebTransportsClient getTransports() noexcept {
             return transports.getClient();
         }
@@ -123,6 +133,18 @@ class WebTransportServerTest : public ::testing::Test {
     }
 
   protected:
+    // A client that sends its first datagram and hears nothing after.
+    class SilentListener final : public QuicConnection::Listener {
+      public:
+        void opened() override {}
+        void streamData(std::int64_t, std::span<const std::byte>, bool) override {}
+        void streamReset(std::int64_t, std::uint64_t) override {}
+        void streamStopped(std::int64_t, std::uint64_t) override {}
+        void streamClosed(std::int64_t) override {}
+        void datagramReceived(std::span<const std::byte>) override {}
+        void closed(std::string_view) override {}
+    };
+
     // The events that the session handed the app.
     [[nodiscard]] static std::vector<std::pair<WebTransportSession::EventKind, std::string>> readEvents(WebTransportSession& session) {
         std::vector<std::pair<WebTransportSession::EventKind, std::string>> events;
@@ -215,6 +237,40 @@ TEST_F(WebTransportServerTest, LetsAClientBeyondItsConnectionsGo) {
 
     EXPECT_TRUE(Harness::isJoined(peers.front(), 2));
     EXPECT_FALSE(Harness::isJoined(peers.front(), 3));
+}
+
+// First datagrams from strangers who never answer fill no more than half of the places of the server, so a player still joins, who confirms its address first.
+TEST_F(WebTransportServerTest, LetsAPlayerJoinThroughAFloodOfFirstDatagrams) {
+    static constexpr std::uint32_t kPlaces = 4;
+    static constexpr int kStrangers = 12;
+    double time = 0.0;
+    Harness flooded(kPlaces, [&time] { return time; });
+    const Peer server = flooded.getServer().addPeer();
+    flooded.stepUntil([&flooded] { return flooded.getServer().getPort() != 0; });
+
+    const std::optional<NetworkAddress> loopback = NetworkAddress::parse("127.0.0.1");
+    ASSERT_TRUE(loopback.has_value());
+    const std::vector<std::string> hashes{flooded.getServer().getCertificateHash()};
+    const std::unique_ptr<QuicTls> tls = QuicTls::makeClient(hashes);
+    UdpSocket socket(flooded.getJobs(), {.host = "127.0.0.1", .port = 0});
+    // clang-format off
+    flooded.stepUntil([&socket] {
+        socket.pump();
+        return socket.getState() == UdpSocket::State::Open;
+    });
+    for (int index = 0; index < kStrangers; ++index) {
+        SilentListener listener;
+        const std::unique_ptr<QuicConnection> stranger = QuicConnection::connect(*tls, "localhost", *loopback, flooded.getServer().getPort(), listener);
+        stranger->flush([&socket](std::string_view host, int port, std::span<const std::byte> packet) {
+            socket.send(host, port, std::span(reinterpret_cast<const std::uint8_t*>(packet.data()), packet.size()));
+        });
+        flooded.step();
+    }
+    // clang-format on
+
+    const Peer client = flooded.connect()->addPeer(2);
+    flooded.stepUntil([&server] { return Harness::isJoined(server, 2); });
+    socket.close();
 }
 
 // A stranger who opens a session and says nothing more holds the only place of the server until its time to join ran out.

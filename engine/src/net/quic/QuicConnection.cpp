@@ -132,7 +132,7 @@ std::unique_ptr<QuicConnection> QuicConnection::connect(const QuicTls& tls, std:
     return quic;
 }
 
-std::unique_ptr<QuicConnection> QuicConnection::accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, Routes& routes) {
+std::unique_ptr<QuicConnection> QuicConnection::accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, Routes& routes, const ngtcp2_cid* confirmed) {
     ngtcp2_pkt_hd header{};
     if (ngtcp2_accept(&header, reinterpret_cast<const std::uint8_t*>(datagram.data()), datagram.size()) != 0) {
         return nullptr;
@@ -148,8 +148,17 @@ std::unique_ptr<QuicConnection> QuicConnection::accept(const QuicTls& tls, const
     ngtcp2_transport_params parameters{};
     writeSettings(settings);
     writeParameters(parameters);
-    parameters.original_dcid = header.dcid;
+    parameters.original_dcid = confirmed != nullptr ? *confirmed : header.dcid;
     parameters.original_dcid_present = 1;
+    if (confirmed != nullptr) {
+        parameters.retry_scid = header.dcid;
+        parameters.retry_scid_present = 1;
+        settings.token = header.token;
+        settings.tokenlen = header.tokenlen;
+        settings.token_type = NGTCP2_TOKEN_TYPE_RETRY;
+        quic->addressConfirmed = true;
+    }
+
     parameters.stateless_reset_token_present = 1;
     fillRandom(parameters.stateless_reset_token);
 
@@ -580,6 +589,7 @@ int QuicConnection::handshakeCompleted(ngtcp2_conn*, void* user) {
     return platform::BoundaryGuard::run(__func__, NGTCP2_ERR_CALLBACK_FAILURE, [&] {
         auto* self = static_cast<QuicConnection*>(user);
         self->state = State::Open;
+        self->addressConfirmed = true;
         self->listener.opened();
         return 0;
     });

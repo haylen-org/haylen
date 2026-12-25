@@ -73,14 +73,22 @@ class QuicConnection final {
     // The packets that one flush writes at most, so a connection with much to send leaves the rest to the next frame.
     static constexpr int kMaxPacketsPerFlush = 256;
 
+    // The length of the connection IDs that a server issues, which it reads the destination of a short header with.
+    static constexpr std::size_t kServerIdSize = 18;
+
     // Opens a connection to the server at the address and the port, whose certificate names the server name. Throws `std::runtime_error` when the TLS or QUIC cannot start.
     [[nodiscard]] static std::unique_ptr<QuicConnection> connect(const QuicTls& tls, std::string_view serverName, const NetworkAddress& address, int port, Listener& listener);
 
-    // Accepts the connection that the first datagram of a client starts, and answers none for a datagram that starts no connection. Throws `std::runtime_error` when the TLS or QUIC cannot start.
-    [[nodiscard]] static std::unique_ptr<QuicConnection> accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, Routes& routes);
+    // Accepts the connection that the first datagram of a client starts, and answers none for a datagram that starts no connection. A client that confirmed its address through a Retry packet comes with the connection ID that it picked at first, which the token of the packet kept. Throws `std::runtime_error` when the TLS or QUIC cannot start.
+    [[nodiscard]] static std::unique_ptr<QuicConnection> accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, Routes& routes, const ngtcp2_cid* confirmed = nullptr);
 
     // Reads the version and the destination connection ID of a datagram, which a server routes it by, and answers whether the datagram holds them.
     [[nodiscard]] static bool readDestination(std::span<const std::byte> datagram, std::span<const std::uint8_t>& id);
+
+    // The steady clock, an address and random bytes in the form that ngtcp2 takes, which the Retry packets of a server need too. The random bytes throw `std::runtime_error` when the system hands out none.
+    [[nodiscard]] static ngtcp2_tstamp now() noexcept;
+    static void writeAddress(const NetworkAddress& address, int port, ngtcp2_sockaddr_union& storage, ngtcp2_addr& target);
+    static void fillRandom(std::span<std::uint8_t> bytes);
 
     QuicConnection(const QuicConnection&) = delete;
     QuicConnection& operator=(const QuicConnection&) = delete;
@@ -118,6 +126,11 @@ class QuicConnection final {
 
     [[nodiscard]] bool isClosed() const noexcept {
         return state == State::Closed;
+    }
+
+    // Whether the client is known to receive at its address, since it came back with the token of a Retry packet or completed the handshake.
+    [[nodiscard]] bool hasConfirmedAddress() const noexcept {
+        return addressConfirmed;
     }
 
     // The numeric address that the packets go to.
@@ -165,21 +178,15 @@ class QuicConnection final {
         Stopped,
     };
 
-    // The length of the connection IDs that a server issues, which it reads the destination of a short header with.
-    static constexpr std::size_t kServerIdSize = 18;
-
     // The type and the length of a DATAGRAM frame, and what a packet adds around it: a short header with the longest connection ID and packet number, and the tag of its encryption.
     static constexpr std::uint64_t kDatagramFrameOverhead = 3;
     static constexpr std::uint64_t kPacketOverhead = 1 + NGTCP2_MAX_CIDLEN + 4 + 16 + kDatagramFrameOverhead;
 
     QuicConnection(Listener& value, Routes* serverRoutes);
 
-    [[nodiscard]] static ngtcp2_tstamp now() noexcept;
     [[nodiscard]] static ngtcp2_callbacks makeCallbacks(bool client);
-    static void writeAddress(const NetworkAddress& address, int port, ngtcp2_sockaddr_union& storage, ngtcp2_addr& target);
     static void writeParameters(ngtcp2_transport_params& parameters);
     static void writeSettings(ngtcp2_settings& settings);
-    static void fillRandom(std::span<std::uint8_t> bytes);
 
     void setPath(const NetworkAddress& address, int port);
     void start(const QuicTls& tls, std::string_view serverName, ngtcp2_conn* value);
@@ -209,6 +216,7 @@ class QuicConnection final {
 
     Listener& listener;
     Routes* routes = nullptr;
+    bool addressConfirmed = false;
     std::unique_ptr<ngtcp2_conn, decltype(&ngtcp2_conn_del)> connection{nullptr, &ngtcp2_conn_del};
     ngtcp2_crypto_conn_ref reference{};
     QuicTls::Session session{nullptr, nullptr};

@@ -20,9 +20,9 @@ std::unique_ptr<Http3Connection> Http3Connection::connect(const QuicTls& tls, st
     return http;
 }
 
-std::unique_ptr<Http3Connection> Http3Connection::accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, QuicConnection::Routes& routes) {
+std::unique_ptr<Http3Connection> Http3Connection::accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, QuicConnection::Routes& routes, const ngtcp2_cid* confirmed) {
     std::unique_ptr<Http3Connection> http(new Http3Connection(Role::Server, listener));
-    http->quic = QuicConnection::accept(tls, address, port, datagram, *http, routes);
+    http->quic = QuicConnection::accept(tls, address, port, datagram, *http, routes, confirmed);
     if (!http->quic) {
         return nullptr;
     }

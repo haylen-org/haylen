@@ -14,6 +14,7 @@
 #include "net/NetworkAddress.hpp"
 #include "net/quic/Http3Connection.hpp"
 #include "net/quic/QuicConnection.hpp"
+#include "net/quic/QuicRetry.hpp"
 #include "net/quic/QuicTls.hpp"
 
 namespace haylen::net {
@@ -46,7 +47,7 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
         std::vector<std::byte> early;
     };
 
-    Connections(WebTransportServer& value, std::unique_ptr<QuicTls> serverTls, std::size_t limit, float silence, WebTransportServer::Clock time) noexcept : server(value), tls(std::move(serverTls)), maxConnections(limit), keepAlive(silence), clock(std::move(time)) {}
+    Connections(WebTransportServer& value, std::unique_ptr<QuicTls> serverTls, std::size_t limit, float silence, WebTransportServer::Clock time) : server(value), tls(std::move(serverTls)), maxConnections(limit), keepAlive(silence), clock(std::move(time)) {}
 
     // The connections end before the routes that they remove.
     ~Connections() override {
@@ -66,7 +67,11 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
     void removeClosed();
     [[nodiscard]] Session* find(std::uint32_t player) const noexcept;
 
+    // Whether the server asks a new client to confirm its address before it takes a place.
+    [[nodiscard]] bool isCrowded() const noexcept;
+
     WebTransportServer& server;
+    QuicRetry retry;
     std::unique_ptr<QuicTls> tls;
     std::size_t maxConnections = 0;
     float keepAlive = 0.0F;
@@ -212,17 +217,34 @@ void WebTransportListener::Connections::receive(std::span<const std::uint8_t> da
         return;
     }
 
-    // Beyond the connections of the options the server lets the first datagrams of new clients go, so a flood of them takes a bounded memory.
+    // Beyond the connections of the options the server lets the first datagrams of new clients go, so its memory stays bounded.
     if (sessions.size() >= maxConnections) {
         return;
     }
 
+    const std::optional<QuicRetry::Reading> reading = retry.read(*sender, port, bytes);
+    if (!reading || reading->token == QuicRetry::Reading::Token::Refused) {
+        return;
+    }
+
+    const bool confirmed = reading->token == QuicRetry::Reading::Token::Confirmed;
+    if (!confirmed && isCrowded()) {
+        send(host, port, retry.write(*sender, port, bytes));
+        return;
+    }
+
     auto session = std::make_unique<Session>(*this, clock());
-    session->http = Http3Connection::accept(*tls, *sender, port, bytes, *session, *this);
+    session->http = Http3Connection::accept(*tls, *sender, port, bytes, *session, *this, confirmed ? &reading->original : nullptr);
     if (session->http) {
         session->http->getQuic().setKeepAlive(keepAlive);
         sessions.push_back(std::move(session));
     }
+}
+
+// Clients whose addresses nobody confirmed yet take at most half of the places that the others leave, so first datagrams from false addresses never keep the players out, who then confirm their address first at the price of one round trip.
+bool WebTransportListener::Connections::isCrowded() const noexcept {
+    const auto unconfirmed = static_cast<std::size_t>(std::ranges::count_if(sessions, [](const std::unique_ptr<Session>& session) { return !session->http->getQuic().hasConfirmedAddress(); }));
+    return 2 * unconfirmed + 1 >= maxConnections - (sessions.size() - unconfirmed);
 }
 
 void WebTransportListener::Connections::send(std::string_view host, int port, std::span<const std::byte> packet) {

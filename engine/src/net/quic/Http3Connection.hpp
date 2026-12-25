@@ -66,7 +66,7 @@ class Http3Connection final : public QuicConnection::Listener {
     [[nodiscard]] static std::unique_ptr<Http3Connection> connect(const QuicTls& tls, std::string_view serverName, const NetworkAddress& address, int port, Request request, Listener& listener);
 
     // Accepts the connection that the first datagram of a client starts, and answers none for a datagram that starts no connection. Throws `std::runtime_error` when the TLS or QUIC cannot start.
-    [[nodiscard]] static std::unique_ptr<Http3Connection> accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, QuicConnection::Routes& routes);
+    [[nodiscard]] static std::unique_ptr<Http3Connection> accept(const QuicTls& tls, const NetworkAddress& address, int port, std::span<const std::byte> datagram, Listener& listener, QuicConnection::Routes& routes, const ngtcp2_cid* confirmed = nullptr);
 
     Http3Connection(const Http3Connection&) = delete;
     Http3Connection& operator=(const Http3Connection&) = delete;

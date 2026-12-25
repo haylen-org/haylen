@@ -1534,7 +1534,7 @@ endif()
 
 # The WebTransport clients and servers run on QUIC where Varn builds its TLS on OpenSSL, whose API of QUIC ngtcp2 needs, while a build without it, such as the page of a browser, has neither.
 if(VARN_ENABLE_TLS)
-  list(APPEND HAYLEN_ENGINE_SOURCES src/net/quic/Http3Connection.cpp src/net/quic/QuicConnection.cpp src/net/quic/Quic.cpp src/net/quic/QuicPlugin.cpp src/net/quic/QuicTls.cpp src/net/quic/QuicWebTransports.cpp src/net/quic/WebTransportListener.cpp)
+  list(APPEND HAYLEN_ENGINE_SOURCES src/net/quic/Http3Connection.cpp src/net/quic/QuicConnection.cpp src/net/quic/Quic.cpp src/net/quic/QuicPlugin.cpp src/net/quic/QuicRetry.cpp src/net/quic/QuicTls.cpp src/net/quic/QuicWebTransports.cpp src/net/quic/WebTransportListener.cpp)
   set(HAYLEN_QUIC ON)
 else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/net/unavailable/Quic.cpp src/net/unavailable/WebTransportListener.cpp)
