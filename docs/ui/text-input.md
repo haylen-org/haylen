@@ -132,7 +132,7 @@ ui.mount(ui.form{
 
 A finger edits the text of a field the way the system of the device does it, with handles and a loupe that the engine draws:
 
-- A tap of a finger starts editing the field and places the caret under the finger. A finger held still on the field selects the word under it, which also starts editing a field that did not edit. Two quick taps select the word too, and three select the line.
+- A tap of a finger starts editing the field and places the caret under the finger. A finger held still on the field selects the word under it, which also starts editing a field that did not edit. Two quick taps select the word too, and three select the line. Each tap acts as the finger lifts, so a finger that drags right after a tap scrolls and leaves the caret and the selection where they were.
 - The ends of a selection have handles. On Apple platforms each end is a line with a round knob, above the start and below the end. Elsewhere each end hangs a drop under its line, and the caret has a drop of its own after a tap.
 - A finger that presses a handle drags the end it holds, from where it pressed, so the end never jumps to the finger. The area around the field never scrolls under a handle, and a tap on a handle never ends the editing.
 - While a handle drags, a loupe over the line shows the text under the finger magnified, with the field as it draws, its selection and its caret. The loupe slides along the edges of the screen and shows under the handles when the line is too close to the top.

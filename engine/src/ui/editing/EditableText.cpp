@@ -179,6 +179,16 @@ std::optional<EditableText::EditingPress> EditableText::findEditingPress(const C
     return EditingPress{.position = found.position, .clicks = clicks, .finger = touch, .word = word, .startTime = found.startTime};
 }
 
+std::optional<EditableText::EditingPress> EditableText::findFingerPress(const Context& context, ItemStack::Id id, double wordPress) {
+    std::optional<EditingPress> found = findEditingPress(context, id);
+    if (!found || !found->finger || (found->word && found->startTime == wordPress)) {
+        return std::nullopt;
+    }
+
+    found->clicks = std::max(1, context.getBackend().getPointer().getButton().series);
+    return found;
+}
+
 // The bar keeps inside the frame of the field, and the text leaves its lane. A field of many lines keeps the padding of a control above its first line, and a field of one line centers its line.
 EditableText::Geometry EditableText::place(Context& context, const math::Rect2D& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown) {
     Geometry geometry;
@@ -321,7 +331,7 @@ void EditableText::note(Context& context, const text::Editing::Result& result) {
     }
 }
 
-// A right click opens the edit menu of the field, which keeps a selection it lands inside and places the caret elsewhere. A handle that a finger drags moves the end it holds, or the caret. A press puts the caret under the pointer, or extends the selection to it with shift, two clicks select the word there and three its line, a finger held still selects the word and opens the edit menu, and a drag of the mouse extends the selection by the unit of its press. A finger shows the handles of touch editing, and the mouse hides them.
+// A right click opens the edit menu of the field, which keeps a selection it lands inside and places the caret elsewhere. A handle that a finger drags moves the end it holds, or the caret. A press puts the caret under the pointer, or extends the selection to it with shift, two clicks select the word there and three its line, a finger held still selects the word and opens the edit menu, and a drag of the mouse extends the selection by the unit of its press. The mouse presses as its button goes down, and a finger once it lifts from a tap, so a drag of a finger scrolls and moves nothing. A finger shows the handles of touch editing, and the mouse hides them.
 void EditableText::press(Context& context, const math::Rect2D& bounds, const std::optional<EditingPress>& pressed, std::optional<math::Vec2> menuPoint, bool menuStarts) {
     TextSession& session = context.getBackend().getTextSession();
     TextHandles& handles = session.getHandles();
@@ -351,10 +361,13 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
 
     const PointerFrame::Button& button = frame.getButton();
     const std::optional<math::Vec2> pointer = frame.getPosition();
-    const bool framePressed = button.began && pointer && bounds.contains(*pointer);
-    if (pressed || framePressed) {
+    const bool began = button.began && pointer && bounds.contains(*pointer);
+    if (began || pressed) {
         session.notePress();
-        const bool finger = pressed ? pressed->finger : frame.isFingerLike();
+    }
+
+    if (pressed || (began && !frame.isFingerLike())) {
+        const bool finger = pressed && pressed->finger;
         if (finger) {
             handles.show();
         } else {
@@ -686,7 +699,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
         }
     }
 
-    std::optional<EditingPress> pressed = findEditingPress(context, id);
+    const std::optional<EditingPress> pressed = editingNow ? findFingerPress(context, id, wordPress) : findEditingPress(context, id);
     bool menuStarts = false;
     if (!editingNow && enabled) {
         const bool activated = context.getFocus().takeActivation(id, true).pressed;
@@ -696,8 +709,6 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
         } else if (session.takeFocus(id) || options.focus || activated) {
             begin(context, id, bounds, value, false);
         }
-    } else if (!pressed || !pressed->word || pressed->startTime == wordPress) {
-        pressed.reset();
     }
 
     if (const std::optional<std::pair<std::uint32_t, std::uint32_t>> characters = session.takeSelection(id); characters && enabled) {

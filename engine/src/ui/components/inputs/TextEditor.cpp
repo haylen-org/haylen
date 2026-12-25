@@ -489,7 +489,7 @@ void TextEditor::refresh(Context& context) {
     viewStale = false;
 }
 
-// A right click or a finger held still opens the edit menu of the editor. A press puts the caret under the pointer, or extends the selection to it with shift, two clicks select the word there and three its line, and a drag of the mouse extends the selection by the unit of its press. The Option key of Apple platforms and the Alt key of the others add a caret where the mouse presses instead, and with Shift too the drag selects the rectangle between the press and the pointer. A finger shows the handles of touch editing, and the mouse hides them.
+// A right click or a finger held still opens the edit menu of the editor. A press puts the caret under the pointer, or extends the selection to it with shift, two clicks select the word there and three its line, and a drag of the mouse extends the selection by the unit of its press. The mouse presses as its button goes down, and a finger once it lifts from a tap, so a drag of a finger scrolls and moves nothing, besides the lanes at the sides, which every pointer holds from its press. The Option key of Apple platforms and the Alt key of the others add a caret where the mouse presses instead, and with Shift too the drag selects the rectangle between the press and the pointer. A finger shows the handles of touch editing, and the mouse hides them.
 void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::optional<EditableText::EditingPress>& pressed, std::optional<math::Vec2> menuPoint) {
     TextSession& session = context.getBackend().getTextSession();
     const PointerFrame& frame = context.getBackend().getPointer();
@@ -524,10 +524,18 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     }
 
     const std::optional<math::Vec2> pointer = frame.getPosition();
-    const bool framePressed = button.began && pointer && bounds.contains(*pointer);
-    if (pressed || framePressed) {
+    const bool began = button.began && pointer && bounds.contains(*pointer);
+    if (began || pressed) {
         session.notePress();
-        const bool finger = pressed ? pressed->finger : frame.isFingerLike();
+        const math::Vec2 place = pressed ? pressed->position : *pointer;
+        laneHeld = startArea.contains(place) ? std::optional(Lane::Start) : endArea.contains(place) ? std::optional(Lane::End) : std::nullopt;
+        if (laneHeld == Lane::End) {
+            scrollToLane(context, place);
+        }
+    }
+
+    if (pressed || (began && !frame.isFingerLike())) {
+        const bool finger = pressed && pressed->finger;
         if (finger && !readOnly) {
             handles.show();
         } else {
@@ -536,12 +544,7 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
 
         const bool word = pressed && pressed->word;
         const math::Vec2 point = pressed ? pressed->position : frame.getLastPosition();
-        laneHeld = startArea.contains(point) ? std::optional(Lane::Start) : endArea.contains(point) ? std::optional(Lane::End) : std::nullopt;
         if (laneHeld) {
-            if (*laneHeld == Lane::End) {
-                scrollToLane(context, point);
-            }
-
             return;
         }
 
@@ -775,7 +778,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         end(context);
     }
 
-    std::optional<EditableText::EditingPress> pressed = EditableText::findEditingPress(context, editorId);
+    const std::optional<EditableText::EditingPress> pressed = editingNow ? EditableText::findFingerPress(context, editorId, wordPress) : EditableText::findEditingPress(context, editorId);
     if (!editingNow && enabled) {
         const bool activated = context.getFocus().takeActivation(editorId, true).pressed;
         if (pressed || menuPoint) {
@@ -783,8 +786,6 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         } else if (session.takeFocus(editorId) || takeFocusRequest() || activated) {
             begin(context, editorId, bounds, false);
         }
-    } else if (!pressed || !pressed->word || pressed->startTime == wordPress) {
-        pressed.reset();
     }
 
     if (pressed && pressed->word) {

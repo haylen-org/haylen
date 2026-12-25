@@ -176,6 +176,9 @@ class EditableText final : public LoupeSource {
     // Where the press of a field asks it to edit or moves its caret: a mouse where it went down, a finger where it tapped or where it held still long enough, or nothing.
     [[nodiscard]] static std::optional<EditingPress> findEditingPress(const Context& context, ItemStack::Id id);
 
+    // Where a finger presses a field that edits already: where it tapped, with the taps of its series, so a finger that scrolls leaves the caret and the selection as they are, or the word it held still on, once for the press that started at another moment than `wordPress`. The presses of the mouse act as they go down and come from the pointer of the frame.
+    [[nodiscard]] static std::optional<EditingPress> findFingerPress(const Context& context, ItemStack::Id id, double wordPress);
+
     // Whether a caret that last moved at `moved` shows at `now`: it shows through a short pause after every change, then for a part of every cycle of its blink, the way the caret of every system blinks.
     [[nodiscard]] static bool isCaretShown(double now, double moved) noexcept;
 

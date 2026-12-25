@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "haylen/input/MouseButton.hpp"
@@ -121,6 +122,51 @@ TEST_F(TextHandlesViewTest, OpensTheEditMenuOfTheSystemOverTheWordAFingerHolds) 
     ui.frames(2);
     EXPECT_EQ(getInput().getPublished().back().selectionStart, 0);
     EXPECT_EQ(getInput().getPublished().back().selectionEnd, 5);
+}
+
+// A finger that taps a text area and right after it drags from the same place scrolls, which leaves the caret where the tap placed it, so the next letters replace nothing. A second tap selects the word as the finger lifts, and a third the paragraph.
+TEST_F(TextHandlesViewTest, ScrollsWithAFingerThatDragsRightAfterATap) {
+    ui.getFixture().device().setNativeTextInput(false);
+    std::string lines = "Harbor light";
+    for (int line = 0; line < 30; ++line) {
+        lines += "\\nHarbor light";
+    }
+
+    auto page = ui.mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "textArea", "id": "notes", "width": 400, "rows": 6, "value": ")" + lines + R"("}]})");
+    ui.frames(2);
+    const math::Vec2 word = ui.getBounds(*page, "notes").getMin() + math::Vec2{30.0F, 24.0F};
+    tap(word);
+    ASSERT_TRUE(getInput().isEditing());
+    const platform::TextInput::Field placed = getInput().getPublished().back();
+
+    ui.touch(platform::Event::Type::TouchBegan, 1, word);
+    ui.frames(1);
+    for (int step = 1; step <= 4; ++step) {
+        ui.touch(platform::Event::Type::TouchMoved, 1, word - math::Vec2{0.0F, 10.0F * static_cast<float>(step)});
+        ui.frames(1);
+    }
+
+    ui.touch(platform::Event::Type::TouchEnded, 1, word - math::Vec2{0.0F, 40.0F});
+    ui.frames(60);
+    EXPECT_EQ(getInput().getPublished().back().selectionStart, placed.selectionStart);
+    EXPECT_EQ(getInput().getPublished().back().selectionEnd, placed.selectionStart);
+
+    ui.type(U"sal");
+    ui.frames(60);
+    EXPECT_EQ(getInput().getPublished().back().text.size(), placed.text.size() + 3);
+
+    // Typing hid the handle of the caret and brought the caret into view, so the taps land on the text.
+    const math::Vec2 lower = word + math::Vec2{0.0F, 60.0F};
+    tap(lower);
+    ui.touch(platform::Event::Type::TouchBegan, 1, lower);
+    ui.frames(1);
+    EXPECT_EQ(getInput().getPublished().back().selectionStart, getInput().getPublished().back().selectionEnd) << "The word waits for the finger to lift.";
+    ui.touch(platform::Event::Type::TouchEnded, 1, lower);
+    ui.frames(3);
+    EXPECT_EQ(getInput().getPublished().back().selectionEnd - getInput().getPublished().back().selectionStart, 6);
+
+    tap(lower);
+    EXPECT_EQ(getInput().getPublished().back().selectionEnd - getInput().getPublished().back().selectionStart, 12);
 }
 
 // A finger on a handle belongs to the handle, so a tap on it neither ends the editing nor moves the caret.
