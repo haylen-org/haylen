@@ -52,9 +52,10 @@ TEST_F(Gizmo3DTest, PressesAndDragsThroughTheCameraWithPointsAndRays) {
     EXPECT_EQ(lua("gizmo:drag(camera, camera:ray(960, 500)) gizmo:release() return tostring(gizmo.position.y > 0)"), "true");
 }
 
-// A point that the pointer did not report since the window changed leaves the target where it is, and the drag goes on from the next one that it reports.
+// A point that the pointer did not report since the window changed leaves the target where it is, and the drag goes on from the next one that it reports. The handle of an axis moves the target as far as the pointer goes in every part of the view.
 TEST_F(Gizmo3DTest, HoldsTheTargetUntilThePointerReportsItsPlace) {
-    getFixture().runLua("gizmo = graphics3d.newGizmo({world = world}) gizmo:press(camera, 960, 540) gizmo:drag(camera, 1000, 540) kept = gizmo.position.x");
+    getFixture().runLua("gizmo = graphics3d.newGizmo({world = world}) gizmo:press(camera, 1010, 540) gizmo:drag(camera, 1050, 540) kept = gizmo.position.x");
+    ASSERT_EQ(lua("return gizmo.held .. ' ' .. tostring(kept > 0)"), "moveX true");
     EXPECT_EQ(lua("local moved = gizmo:drag(camera, 300, 540, {reported = false}) return tostring(moved) .. ' ' .. tostring(gizmo.position.x == kept)"), "false true");
     EXPECT_EQ(lua("local moved = gizmo:drag(camera, 700, 540, {reported = true}) return tostring(moved) .. ' ' .. tostring(gizmo.position.x == kept)"), "false true");
     EXPECT_EQ(lua("local moved = gizmo:drag(camera, 740, 540) return tostring(moved) .. ' ' .. tostring(math.abs(gizmo.position.x - 2 * kept) < 1e-3)"), "true true");
