@@ -8899,10 +8899,10 @@ TEST_P(GpuRenderer3DTest, KeepsTheFoamOfTheSeaAsTheCameraMovesAway) {
 
     // One level of the 8 bits of the image is 0.0015 at the light of this water, so foam that adds less than that level over the tolerance would pass or fail by rounding alone.
     near /= static_cast<float>(kViews * kViews);
-    constexpr float kTolerance = 0.2F;
+    constexpr float kRelativeTolerance = 0.2F;
     constexpr float kLevel = 0.0015F;
-    ASSERT_GT(near, kLevel / kTolerance);
-    EXPECT_NEAR(readFoam({}, kFar) / near, 1.0F, kTolerance);
+    ASSERT_GT(near, kLevel / kRelativeTolerance);
+    EXPECT_NEAR(readFoam({}, kFar) / near, 1.0F, kRelativeTolerance);
 }
 
 // The water never shows inside a box that keeps it out, such as the dry hold of a boat, so the floor under the box shows through the water around it, and soft water fades by the depth of the water over what lies under it, so a shallow bed shows through it while the deep water keeps its color.
