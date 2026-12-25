@@ -461,6 +461,21 @@ class ProjectResolverTest:
         with pytest.raises(InvalidContributionError, match=re.escape('The contribution "fake.packs" comes from one owner of an app')):
             fixture.resolve(app)
 
+    def test_refuses_two_plugins_for_one_role_of_the_system(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"push-kit": {}, "center-kit": {}, "cloud-push": {}}})
+        for identifier, role in (("push-kit", "pushNotifications"), ("center-kit", "notificationCenter"), ("cloud-push", "pushNotifications")):
+            fixture.plugin(app, identifier, {"platforms": ["fake"], "contributions": [{"type": "systemRole", "platforms": ["fake"], "role": role}]})
+
+        with pytest.raises(InvalidContributionError) as caught:
+            fixture.resolve(app)
+        message = str(caught.value)
+        assert 'The contribution "systemRole" with "role" "pushNotifications" comes from one owner of an app, and both "push-kit" at ' in message
+        assert ' and "cloud-push" at ' in message
+        assert 'Remove one of the two from "plugins" of "haylen.json".' in message
+        assert "notificationCenter" not in message
+
     def test_settles_the_oldest_system_version(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk(minimum="2.0")

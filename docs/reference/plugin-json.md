@@ -153,7 +153,7 @@ A condition that reads several parameters joins their conditions in `all`, which
 
 ### Types of the core
 
-The core names these types. It reads `assetFormat`, `languageRuntime`, `minimumSystemVersion`, `packageFormats` and `toolExtension` itself on every platform, every backend that runs apps applies `developmentEnvironment` to its Debug runs, and every backend that registers links with its system applies `urlScheme`: the Apple backend joins it to `CFBundleURLTypes` of the `Info.plist`, the Android backend adds an intent filter of the scheme to `dev.haylen.HaylenLinkActivity` of the `haylen-links` library in the manifest of the app, and the projects of Windows and Linux register it, as the [distribution guide](../tools/distribution.md) describes. Each link reaches the app as the event [`linkOpened`](../lua-api/events.md#app-and-plugins), so the Lua API of a plugin hears links without a native part. A page is the link that opened it, so no backend of the web applies `urlScheme`, and the web module of a plugin reads the links of its scheme from the address of the page, such as from its hash, and hands each one to the app with `context.openLink(url)`, which the app hears as `linkOpened` too.
+The core names these types. It reads `assetFormat`, `languageRuntime`, `minimumSystemVersion`, `packageFormats`, `systemRole` and `toolExtension` itself on every platform, every backend that runs apps applies `developmentEnvironment` to its Debug runs, and every backend that registers links with its system applies `urlScheme`: the Apple backend joins it to `CFBundleURLTypes` of the `Info.plist`, the Android backend adds an intent filter of the scheme to `dev.haylen.HaylenLinkActivity` of the `haylen-links` library in the manifest of the app, and the projects of Windows and Linux register it, as the [distribution guide](../tools/distribution.md) describes. Each link reaches the app as the event [`linkOpened`](../lua-api/events.md#app-and-plugins), so the Lua API of a plugin hears links without a native part. A page is the link that opened it, so no backend of the web applies `urlScheme`, and the web module of a plugin reads the links of its scheme from the address of the page, such as from its hash, and hands each one to the app with `context.openLink(url)`, which the app hears as `linkOpened` too.
 
 Every backend of the platforms that open files with an app applies `fileType`: the Apple backend joins it to `CFBundleDocumentTypes` of the `Info.plist` of iOS, iPadOS, Mac Catalyst, visionOS and macOS, with the type in `UTExportedTypeDeclarations` when the app owns it and in `UTImportedTypeDeclarations` otherwise, the Android backend adds an intent filter of its MIME types to `dev.haylen.HaylenLinkActivity`, the Windows installer and the MSIX package associate its extensions with the app, the Linux desktop entry lists its MIME types, with a package of shared MIME info for a type that the app owns, and the web backend adds it to the `file_handlers` of the manifest of the installed web app. A file that opens the app reaches it as the event [`fileOpened`](../lua-api/events.md#app-and-plugins) with the path of a copy that the app reads, as the [distribution guide](../tools/distribution.md#files-that-open-the-app) describes.
 
@@ -167,6 +167,7 @@ Every backend of the platforms that open files with an app applies `fileType`: t
 | `languageRuntime` | `kind`, `folder`, `extensions`, `entry`, `modes`, `compiler` and `code` together | `unique` by `kind` | The language runtime of the plugin, which runs the apps whose `kind` names its kind: the folder of the package with their sources, the suffixes of the sources, the entry that the runtime starts, its modes, `aheadOfTime`, `interpreted` and `justInTime`, and the `toolExtension` of the plugin that compiles the sources with the suffix of the code it writes, such as `.tinyc`, as the [guide of language runtimes](../core/languages.md) describes. |
 | `minimumSystemVersion` | `version` | `accumulate` | The oldest version of the system of its platforms that the plugin runs on. An app that sets no `minimumSystemVersion` for the platform takes the newest one that its plugins need, and an app that sets an older one than a plugin needs stops with both named. |
 | `packageFormats` | `formats` | `accumulate` | The package formats that the plugin works in, so `haylen app package` stops on any other format with both names. |
+| `systemRole` | `role` | `exclusive` by `role` | A part of the system that one plugin of an app serves on a platform, as [Roles of the system](#roles-of-the-system) lists, such as `pushNotifications`. |
 | `toolchainRequirement` | `tool`, `version` | `accumulate` | The oldest version of a tool of the build that the plugin needs, which the preparation checks, as [Toolchain requirements](#toolchain-requirements) lists. |
 | `toolExtension` | `name`, `kinds`, `python` or `executables`, `files`, `commands`, `formats`, `seconds` | `unique` by `name` | A program of the plugin that the tooling runs for the tasks of its kinds, as the [guide of tool extensions](../tools/extensions.md) describes. |
 | `urlScheme` | `scheme` | `unique` by `scheme` | The scheme of the links that open the app, such as `camera-scanner`, or a string parameter that holds one, such as `${scheme}`. |
@@ -225,6 +226,21 @@ The [distribution guide](../tools/distribution.md#app-clips) describes the produ
 
 ```json
 {"type": "appVariant", "platforms": ["ios"], "content": ["order", "fonts"], "invocations": ["digital"], "minimumSystemVersion": "17.0", "entitlements": {"com.apple.developer.associated-domains": ["appclips:cafe.example.com"]}}
+```
+
+### Roles of the system
+
+Some parts of the system take one owner in an app, and a second one replaces the first while the app runs, so one of the two plugins stops working without an error. A plugin that owns such a part names it with a `systemRole`, and two plugins of an app that name one role on a platform stop the preparation with both named, so the person removes one of them.
+
+| Role | The plugin that names it |
+| --- | --- |
+| `notificationCenter` | Sets the delegate of the notification center on Apple platforms, as [notifications](../platform/plugins.md#notifications) describe. |
+| `pushNotifications` | Receives the push messages of the app: the device token of Apple platforms, the messaging service of Android, the push subscription of the page or the notification channel of Windows. |
+
+A plugin gives a part of the system that this table lacks a name in camelCase with its id in front, such as `camera-scanner.scanner`, and another plugin that serves the same part names the same role. A plugin that builds on the owner of a role, such as one that hears the notifications through it, lists the owner in `dependencies` and names no role.
+
+```json
+{"type": "systemRole", "platforms": ["ios", "android"], "role": "pushNotifications"}
 ```
 
 ### Toolchain requirements

@@ -7,7 +7,7 @@ from haylen.model.merge_mode import MergeMode
 
 
 class CoreContributions:
-    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which the minimum of the target follows unless the app sets one of its own, the URL scheme of the links that open the app and the types of the files that open it, which each backend that declares them registers with its system, the app of a watch that comes with the app and the second product that runs the engine with part of the content of the app, such as an App Clip, which each backend that declares them builds next to the app, the language runtime of a plugin, which the tooling reads itself on every platform, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats, files of assets loaded at run time and development environment of a plugin, which the tooling reads itself on every platform."""
+    """The contribution types that the core names, apart from the types of the backends, which take the name of their backend in front: the oldest system version that a plugin needs, which the core reads itself on every platform and which the minimum of the target follows unless the app sets one of its own, the URL scheme of the links that open the app and the types of the files that open it, which each backend that declares them registers with its system, the app of a watch that comes with the app and the second product that runs the engine with part of the content of the app, such as an App Clip, which each backend that declares them builds next to the app, the language runtime of a plugin, which the tooling reads itself on every platform, the binaries and files that a plugin puts into the product, which each backend that declares them places where its platform finds them, the oldest version of a tool of the build that a plugin needs, which each backend checks against the tools that build its apps, and the tool extensions, package formats, files of assets loaded at run time, roles of the system and development environment of a plugin, which the tooling reads itself on every platform."""
 
     MINIMUM_SYSTEM_VERSION = "minimumSystemVersion"
     URL_SCHEME = "urlScheme"
@@ -25,6 +25,7 @@ class CoreContributions:
     DEVELOPMENT_ENVIRONMENT = "developmentEnvironment"
     LANGUAGE_RUNTIME = "languageRuntime"
     ASSET_FORMAT = "assetFormat"
+    SYSTEM_ROLE = "systemRole"
     NAMES = frozenset(
         {
             MINIMUM_SYSTEM_VERSION,
@@ -43,8 +44,11 @@ class CoreContributions:
             DEVELOPMENT_ENVIRONMENT,
             LANGUAGE_RUNTIME,
             ASSET_FORMAT,
+            SYSTEM_ROLE,
         }
     )
+    # The roles of the system that every plugin names alike. A plugin names another one with the id of a plugin in front, such as "camera-scanner.scanner".
+    SYSTEM_ROLES = ("notificationCenter", "pushNotifications")
     # How a language runtime runs the code of an app: compiled before the app ships, read as it runs, or compiled into machine code as it runs, which needs the capability `executableMemory`.
     LANGUAGE_MODES = ("aheadOfTime", "interpreted", "justInTime")
     # The machines that run the prebuilt executable of a tool extension, by system and architecture as `Host` names them.
@@ -353,6 +357,25 @@ class CoreContributions:
             identity=(),
             merge=MergeMode.ACCUMULATE,
             description="The files of assets that the plugin loads at run time, which reach the package as they are.",
+        )
+
+    @staticmethod
+    def system_role(platforms: frozenset[str]) -> ContributionType:
+        """A part of the system that one plugin of an app serves, such as the delegate of the notification center or the push messages, so two plugins that take the same one stop the preparation instead of replacing each other while the app runs."""
+        named = "|".join(CoreContributions.SYSTEM_ROLES)
+        role = {
+            "type": "string",
+            "pattern": f"^({named}|[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*\\.[a-z][A-Za-z0-9]*)$",
+            "description": f'The role: {", ".join(CoreContributions.SYSTEM_ROLES)}, or a name in camelCase with the id of a plugin in front, such as "camera-scanner.scanner".',
+        }
+        schema = {"type": "object", "additionalProperties": False, "required": ["role"], "properties": {"role": role}}
+        return ContributionType(
+            name=CoreContributions.SYSTEM_ROLE,
+            platforms=platforms,
+            schema=MappingProxyType(schema),
+            identity=("role",),
+            merge=MergeMode.EXCLUSIVE,
+            description="A part of the system that one plugin of an app serves.",
         )
 
     @staticmethod

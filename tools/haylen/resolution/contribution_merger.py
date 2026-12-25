@@ -29,7 +29,9 @@ class ContributionMerger:
 
             if kind.merge is MergeMode.EXCLUSIVE and contribution.owner not in previous.owners:
                 subject = f'The contribution "{contribution.type}"{ContributionMerger.described(kind, contribution)}'
-                conflicts.append(f"{subject} comes from one owner of an app, and both {ContributionMerger.owners(previous, contribution)} give it.")
+                conflicts.append(
+                    f'{subject} comes from one owner of an app, and both {ContributionMerger.owners(previous, contribution)} give it. Remove one of the two from "plugins" of "haylen.json".'
+                )
                 continue
             if kind.merge is MergeMode.DICTIONARY:
                 fields = ContributionMerger.join(previous.fields, contribution.fields, contribution.type, previous, contribution, conflicts)

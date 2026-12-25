@@ -26,6 +26,7 @@
     },
     "contributions": [
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "UserNotifications.framework"},
+        {"type": "systemRole", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "role": "notificationCenter"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "AVFoundation.framework"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "CoreLocation.framework"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "MapKit.framework"},

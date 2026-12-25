@@ -74,7 +74,7 @@ A plugin of game services brings achievements, leaderboards, the saves of each p
 
 ### Notifications
 
-A notification plugin posts local notifications and receives push messages. On Apple platforms it links UserNotifications, becomes the delegate of the notification center while the app launches and declares `aps-environment` through `apple.entitlements` for push messages. On Android 13 and later it owns the permission `POST_NOTIFICATIONS`, and its taps open the app through the link activity of `haylen-links`. On the web it needs the service worker of the site, which a `web.serviceWorker` contribution joins, and Safari on iOS and iPadOS shows push messages only for a site that the person added to the home screen. The native side of a notification plugin is in [Notifications](plugins.md#notifications).
+A notification plugin posts local notifications and receives push messages. On Apple platforms it links UserNotifications, becomes the delegate of the notification center while the app launches and declares `aps-environment` through `apple.entitlements` for push messages. It names what it owns, `notificationCenter` and `pushNotifications`, in [`systemRole`](../reference/plugin-json.md#roles-of-the-system) contributions, so no other plugin of the app replaces it. On Android 13 and later it owns the permission `POST_NOTIFICATIONS`, and its taps open the app through the link activity of `haylen-links`. On the web it needs the service worker of the site, which a `web.serviceWorker` contribution joins, and Safari on iOS and iPadOS shows push messages only for a site that the person added to the home screen. The native side of a notification plugin is in [Notifications](plugins.md#notifications).
 
 ## Kinds that reach the device
 
