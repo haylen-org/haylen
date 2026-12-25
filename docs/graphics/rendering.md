@@ -662,7 +662,7 @@ A large texture, such as the ground of a level, shows sharp in one place and sma
 
 - A texture loads by parts when its KTX2 file is flat, in a format that the GPU samples as it is, and holds 64 tiles or more in its first level, which are 4 MB. The [profiles of textures](#encoding-textures) write such files in frames that hand out their parts. Any other texture, and every texture on a GPU without sparse images, takes the call as `requestLevels`.
 - `TextureResource::getTiles` gives the sparse image once its small levels are there, with the table of the finest level that is there for each place. The program raises the level of its lookup to the one in the table, so a tile on its way shows softer and never empty.
-- The tiles of all textures share one pool of half of the streaming budget, which counts as `pageBytes` of `graphics.streaming()`. A full pool first takes back the tiles that no frame asked for the longest. When the frames show more than the pool holds, the smaller levels stay and the nearest surfaces draw softer, and the log says so once.
+- The tiles of all textures share one pool of half of the streaming budget, which counts as `pageBytes` of [`graphics.streaming()`](../lua-api/graphics.md#graphicsstreaming). A full pool first takes back the tiles that no frame asked for the longest. When the frames show more than the pool holds, the smaller levels stay and the nearest surfaces draw softer, and the log says so once.
 
 ## Render targets
 
