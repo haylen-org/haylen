@@ -5516,7 +5516,7 @@ A float buffer holds 3 numbers for each point, 4 for each color and 1 for each w
 - `The positions of the lines of 3D must be finite.`
 - `The "colors" of the lines of 3D must be colors of finite numbers.`
 - `The widths of the lines of 3D must be finite numbers of 0 or more.`
-- `The lines of 3D hold <count> positions and <count> <list>. Give one for each point, or none.`
+- `The <list> of the lines of 3D are <count> for <count> positions. Give one for each point, or none.`
 - `The "starts" of the lines of 3D count the points from 1.`
 - `The "starts" of the lines of 3D must begin at the first point and rise from line to line within the points.`
 - `The lines of 3D with "segments" join their points in pairs, so they take an even count of points and neither "closed" nor "starts".`
@@ -5585,7 +5585,7 @@ A float buffer holds 3 numbers for each point, 4 for each color and 1 for each s
 - `The "colors" of the points of 3D must be colors of finite numbers.`
 - `The sizes of the points of 3D must be finite numbers of 0 or more.`
 - `The rotations of the points of 3D must be finite numbers.`
-- `The points of 3D hold <count> positions and <count> <list>. Give one for each point, or none.`
+- `The <list> of the points of 3D are <count> for <count> positions. Give one for each point, or none.`
 - The two sentences about `count` and float buffers of [`lines:setData`](#linessetdatadata).
 
 ```lua
@@ -5890,8 +5890,8 @@ An unknown key raises `Unknown option "<key>".`, and points that make no cloud r
 - `The points of a point cloud must be finite numbers.`
 - `The points of this cloud split into more than <count> parts, the most that one point cloud holds. Split the cloud into several clouds with fewer points.`
 - `The "colors" of the point clouds of 3D must be colors of finite numbers.`
-- `The point clouds of 3D hold <count> positions and <count> colors. Give one for each point, or none.`
-- `The point clouds of 3D hold <count> positions and <count> normals. Give one for each point, or none.`
+- `The colors of the point clouds of 3D are <count> for <count> positions. Give one for each point, or none.`
+- `The normals of the point clouds of 3D are <count> for <count> positions. Give one for each point, or none.`
 
 ```lua
 local data = graphics3d.newPointCloudData({points = {m.vec3(0, 0, 0), m.vec3(0, 1, 0)}})
@@ -8480,7 +8480,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The positions of the lines of 3D must be finite.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The "colors" of the lines of 3D must be colors of finite numbers.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The widths of the lines of 3D must be finite numbers of 0 or more.` | Raised by [Lines3D](#lines3d), as its section explains. |
-| `The lines of 3D hold <count> positions and <count> <list>. Give one for each point, or none.` | Raised by [Lines3D](#lines3d), as its section explains. |
+| `The <list> of the lines of 3D are <count> for <count> positions. Give one for each point, or none.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The "starts" of the lines of 3D count the points from 1.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The "starts" of the lines of 3D must begin at the first point and rise from line to line within the points.` | Raised by [Lines3D](#lines3d), as its section explains. |
 | `The lines of 3D with "segments" join their points in pairs, so they take an even count of points and neither "closed" nor "starts".` | Raised by [Lines3D](#lines3d), as its section explains. |
@@ -8494,7 +8494,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The "colors" of the points of 3D must be colors of finite numbers.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The sizes of the points of 3D must be finite numbers of 0 or more.` | Raised by [Points3D](#points3d), as its section explains. |
 | `The rotations of the points of 3D must be finite numbers.` | Raised by [Points3D](#points3d), as its section explains. |
-| `The points of 3D hold <count> positions and <count> <list>. Give one for each point, or none.` | Raised by [Points3D](#points3d), as its section explains. |
+| `The <list> of the points of 3D are <count> for <count> positions. Give one for each point, or none.` | Raised by [Points3D](#points3d), as its section explains. |
 | `Lines with "data" share everything about the points of others, so they take no "<option>" of their own.` | Raised by `world:addLines`, as its section explains. |
 | `Points with "data" share everything about the points of others, so they take no "<option>" of their own.` | Raised by `world:addPoints`, as its section explains. |
 | `The lines of a node need a component of the type "lines3d".` | Raised by `graphics3d.setLineData`, as its section explains. |
@@ -8535,8 +8535,8 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The points of a point cloud must be finite numbers.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
 | `The points of this cloud split into more than <count> parts, the most that one point cloud holds. Split the cloud into several clouds with fewer points.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
 | `The "colors" of the point clouds of 3D must be colors of finite numbers.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
-| `The point clouds of 3D hold <count> positions and <count> colors. Give one for each point, or none.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
-| `The point clouds of 3D hold <count> positions and <count> normals. Give one for each point, or none.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
+| `The colors of the point clouds of 3D are <count> for <count> positions. Give one for each point, or none.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
+| `The normals of the point clouds of 3D are <count> for <count> positions. Give one for each point, or none.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
 | `The strength of the eye-dome lighting must be a number from 0 to 10.` | Raised by [EyeDome3D](#eyedome3d), as its section explains. |
 | `The radius of the eye-dome lighting must be above 0 and at most 16 points.` | Raised by [EyeDome3D](#eyedome3d), as its section explains. |
 | `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addGuiPanel`, as its section explains. |

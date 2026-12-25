@@ -969,7 +969,7 @@ void NullDevice::popDebugGroup() {
     groupStarts.pop_back();
 }
 
-// A copy into a record that exists keeps its storage, and the records that a shorter frame leaves wait for the next longer one, so frames that repeat allocate nothing, even when their lengths alternate.
+// A copy into a record that exists keeps its storage, and the records that a shorter frame leaves wait for the next longer one, so frames that repeat allocate nothing, even when their lengths alternate. The spare list has room for as many records as the kept one, so a record that moves to it allocates nothing either.
 template <typename Record> void NullDevice::keepRecords(std::span<const Record> recorded, std::vector<Record>& kept, std::vector<Record>& spare) {
     while (kept.size() > recorded.size()) {
         spare.push_back(std::move(kept.back()));
@@ -982,6 +982,7 @@ template <typename Record> void NullDevice::keepRecords(std::span<const Record> 
     }
 
     kept.resize(recorded.size());
+    spare.reserve(kept.capacity());
     std::ranges::copy(recorded, kept.begin());
 }
 

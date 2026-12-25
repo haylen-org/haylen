@@ -1,8 +1,6 @@
 #include "haylen/3d/graphics/PointCloudData3D.hpp"
 
 #include <cstdint>
-#include <format>
-#include <stdexcept>
 #include <utility>
 
 #include "3d/graphics/MemoryPointSource3D.hpp"
@@ -19,10 +17,8 @@ PointCloudData3D::PointCloudData3D(std::unique_ptr<const PointCloudSource3D> poi
 PointCloudData3D::~PointCloudData3D() = default;
 
 std::shared_ptr<const PointCloudData3D> PointCloudData3D::create(const Points& cloud) {
-    PointListCheck3D::checkColors("point clouds", cloud.colors, cloud.points.size());
-    if (!cloud.normals.empty() && cloud.normals.size() != cloud.points.size()) {
-        throw std::invalid_argument(std::format("The point clouds of 3D hold {} positions and {} normals. Give one for each point, or none.", cloud.points.size(), cloud.normals.size()));
-    }
+    PointListCheck3D::checkColors("the point clouds of 3D", cloud.colors, cloud.points.size());
+    PointListCheck3D::checkCount("the point clouds of 3D", "normals", cloud.normals.size(), cloud.points.size());
 
     PointOctree3D::Build build = PointOctree3D::build(cloud.points);
     std::vector<std::uint8_t> packed(build.order.size() * PointPacker3D::kPointBytes);

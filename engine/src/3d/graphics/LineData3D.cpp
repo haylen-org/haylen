@@ -7,9 +7,9 @@
 namespace haylen::graphics3d {
 
 void LineData3D::validate() const {
-    PointListCheck3D::checkPoints("lines", points);
-    PointListCheck3D::checkColors("lines", colors, points.size());
-    PointListCheck3D::checkNumbers("lines", "widths", widths, points.size(), true);
+    PointListCheck3D::checkPoints("the lines of 3D", points);
+    PointListCheck3D::checkColors("the lines of 3D", colors, points.size());
+    PointListCheck3D::checkNumbers("the lines of 3D", "widths", widths, points.size(), true);
     if (segments) {
         if (closed || !starts.empty() || points.size() % 2 != 0) {
             throw std::invalid_argument("The lines of 3D with \"segments\" join their points in pairs, so they take an even count of points and neither \"closed\" nor \"starts\".");

@@ -5,10 +5,10 @@
 namespace haylen::graphics3d {
 
 void PointData3D::validate() const {
-    PointListCheck3D::checkPoints("points", points);
-    PointListCheck3D::checkColors("points", colors, points.size());
-    PointListCheck3D::checkNumbers("points", "sizes", sizes, points.size(), true);
-    PointListCheck3D::checkNumbers("points", "rotations", rotations, points.size(), false);
+    PointListCheck3D::checkPoints("the points of 3D", points);
+    PointListCheck3D::checkColors("the points of 3D", colors, points.size());
+    PointListCheck3D::checkNumbers("the points of 3D", "sizes", sizes, points.size(), true);
+    PointListCheck3D::checkNumbers("the points of 3D", "rotations", rotations, points.size(), false);
 }
 
 } // namespace haylen::graphics3d
