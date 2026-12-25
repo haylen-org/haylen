@@ -1098,7 +1098,7 @@ void Component::draw(Context& context) {
 
     // The node enters the display list of its GUI before what it draws, so the nodes inside it lie in it and over it. A node that the pointer drags leaves the pointer to the targets under it.
     DisplayList* displayList = context.getDisplayList();
-    const bool ignoresPointer = common.pointer == Pointer::None || lifted.has_value();
+    const bool ignoresPointer = common.pointer == Pointer::None || lifted.has_value() || leaving;
     if (displayList != nullptr) {
         displayList->enter({.handle = handle, .rect = bounds, .pane = context.getPointerPane(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = enabled, .polygon = getPolygon(), .clipsContent = getStyle().getNode().clip == Effects::Clip::Shape});
     }
