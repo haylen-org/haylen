@@ -1,32 +1,14 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cstdint>
 #include <map>
-#include <memory>
-#include <set>
-#include <stdexcept>
 #include <string>
-#include <string_view>
 #include <vector>
 
-#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/assets/Manager.hpp"
-#include "haylen/core/AppConfig.hpp"
-#include "haylen/core/Engine.hpp"
-#include "haylen/core/Json.hpp"
-#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
-#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
-#include "haylen/debug/DrawingDestination.hpp"
-#include "haylen/graphics/Device.hpp"
-#include "haylen/graphics/Image.hpp"
-#include "haylen/graphics/Texture.hpp"
-#include "haylen/platform/Event.hpp"
-#include "support/DrawingScene.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -44,34 +26,6 @@ class DebugDrawingTest : public ::testing::Test {
         return names;
     }
 
-    [[nodiscard]] bool isNamed(std::string_view drawing) {
-        const std::vector<std::string> names = readDrawingNames();
-        return std::ranges::find(names, drawing) != names.end();
-    }
-
-    void press(haylen::input::Key key) {
-        haylen::platform::Event event;
-        event.type = haylen::platform::Event::Type::KeyDown;
-        event.key = key;
-        fixture.engine().handleEvent(event);
-        fixture.frames(1);
-    }
-
-    // Draws a texture in a world canvas and another in a screen canvas every frame, and returns the number of quads the last frame drew.
-    std::size_t drawFrame(const haylen::graphics::Texture& texture) {
-        // clang-format off
-        fixture.engine().getService<haylen::core::SceneManager>().replace(std::make_shared<test::DrawingScene>([texture](haylen::core::Engine& engine) {
-            haylen::graphics2d::Camera2D camera;
-            engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
-            engine.getService<haylen::graphics2d::Renderer2D>().draw({.texture = texture, .position = {10.0F, 10.0F}});
-            engine.getService<haylen::graphics2d::Renderer2D>().beginScreen();
-            engine.getService<haylen::graphics2d::Renderer2D>().draw({.texture = texture, .position = {40.0F, 40.0F}});
-        }));
-        // clang-format on
-        fixture.frames(1);
-        return fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().sprites;
-    }
-
     [[nodiscard]] static std::map<std::string, std::string> files() {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(8, 8, 0xFFFFFFFFU);
         return {{"content/units/hero.png", std::string(image.begin(), image.end())}};
@@ -79,78 +33,6 @@ class DebugDrawingTest : public ::testing::Test {
 
     test::LuaFixture fixture{files()};
 };
-
-TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
-    haylen::debug::DebugPlugin& plugin = getPlugin();
-    std::vector<haylen::debug::DrawingDestination> kinds;
-    haylen::core::Connection drawer = plugin.addDrawer("marks", [&kinds](const haylen::debug::DebugDrawClient& target) { kinds.push_back(target.getDestination()); });
-    const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
-
-    static_cast<void>(drawFrame(texture));
-    EXPECT_TRUE(kinds.empty());
-    EXPECT_TRUE(isNamed("marks"));
-
-    plugin.setDrawing("marks", true);
-    static_cast<void>(drawFrame(texture));
-    EXPECT_EQ(std::set(kinds.begin(), kinds.end()), (std::set{haylen::debug::DrawingDestination::World, haylen::debug::DrawingDestination::Screen}));
-    EXPECT_EQ(plugin.getDrawings(), (std::vector<std::string>{"marks"}));
-
-    // The key turns every drawing off while any is on, and then every drawing the engine and the app know.
-    press(haylen::input::Key::F4);
-    EXPECT_TRUE(plugin.getDrawings().empty());
-    press(haylen::input::Key::F4);
-    EXPECT_EQ(plugin.getDrawings(), readDrawingNames());
-    plugin.setDrawKey(std::nullopt);
-    press(haylen::input::Key::F4);
-    EXPECT_EQ(plugin.getDrawings(), readDrawingNames());
-
-    kinds.clear();
-    drawer.disconnect();
-    static_cast<void>(drawFrame(texture));
-    EXPECT_TRUE(kinds.empty());
-    EXPECT_FALSE(isNamed("marks"));
-}
-
-// A drawer whose owner ended draws no more and leaves after the next canvas, while a drawer without an owner stays until its connection ends.
-TEST_F(DebugDrawingTest, ADrawerWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) {
-    haylen::debug::DebugPlugin& plugin = getPlugin();
-    haylen::core::LifetimeSource owner;
-    int owned = 0;
-    int unowned = 0;
-    const haylen::core::Connection ownedDrawer = plugin.addDrawer("marks", [&owned](const haylen::debug::DebugDrawClient&) { ++owned; }, owner.getLifetime());
-    haylen::core::Connection unownedDrawer = plugin.addDrawer("marks", [&unowned](const haylen::debug::DebugDrawClient&) { ++unowned; });
-    const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
-    const haylen::core::Connection routes = plugin.addDrawer("routes", [](const haylen::debug::DebugDrawClient&) {}, owner.getLifetime());
-    plugin.setDrawing("marks", true);
-    static_cast<void>(drawFrame(texture));
-    EXPECT_GT(owned, 0);
-    EXPECT_GT(unowned, 0);
-
-    owner.end();
-    EXPECT_FALSE(isNamed("routes"));
-    const int ownedBefore = owned;
-    const int unownedBefore = unowned;
-    static_cast<void>(drawFrame(texture));
-    EXPECT_EQ(owned, ownedBefore);
-    EXPECT_GT(unowned, unownedBefore);
-    EXPECT_FALSE(ownedDrawer.isConnected());
-    EXPECT_TRUE(unownedDrawer.isConnected());
-
-    unownedDrawer.disconnect();
-    EXPECT_FALSE(isNamed("marks"));
-}
-
-// The bounds outline every textured quad and name each sprite after the path of the texture the assets loaded it from.
-TEST_F(DebugDrawingTest, OutlinesSpritesWithTheNamesOfTheirTextures) {
-    const haylen::graphics::Texture texture = fixture.engine().getAssets().load<haylen::graphics::Texture>("texture", "units/hero.png");
-    const std::size_t plain = drawFrame(texture);
-    EXPECT_EQ(plain, 2U);
-
-    getPlugin().setDrawing("bounds2d", true);
-    const std::size_t outlined = drawFrame(texture);
-    EXPECT_GT(outlined, plain + 2U * 4U + 2U * std::string("units/hero.png").size() / 2U);
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
-}
 
 // Physics worlds made from Lua draw in world canvases, whose units are theirs, and never in screen canvases.
 TEST_F(DebugDrawingTest, DrawsThePhysicsWorldsOfLuaInWorldCanvases) {
@@ -278,12 +160,6 @@ TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
     EXPECT_EQ(fixture.lua("connection:disconnect() return tostring(table.concat(debugging.drawingNames(), ' '):find('%f[%w]paths%f[%W]'))"), "nil");
     EXPECT_NE(fixture.lua("debugging.addDrawer('', function() end)").find("a drawing needs a name"), std::string::npos);
     EXPECT_NE(fixture.lua("debugging.addDrawer('x', function() end, {after = 1})").find("Unknown option \"after\""), std::string::npos);
-}
-
-TEST(DebugDrawingConfigTest, StartsWithTheDrawingsOfTheHaylenJson) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Drawings", "identifier": "com.haylen.app.drawings", "debug": {"drawings": ["physics2d", "bounds2d"]}})"}});
-    EXPECT_EQ(fixture.engine().getService<haylen::debug::DebugPlugin>().getDrawings(), (std::vector<std::string>{"bounds2d", "physics2d"}));
-    EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"drawings": [""]}})"))), std::invalid_argument);
 }
 
 // The overlay names every scene of the stack after its class, or after its own name, or calls it a scene.

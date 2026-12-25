@@ -21,11 +21,8 @@
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
-#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
-#include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
-#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/MemoryClient.hpp"
 #include "haylen/core/Names.hpp"
@@ -36,8 +33,6 @@
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/debug/Stats.hpp"
-#include "haylen/debug/TrackedCount.hpp"
-#include "haylen/debug/TrackedObject.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -48,11 +43,11 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/LuaUiFixture.hpp"
+#include "support/MonitorReader.hpp"
 #include "support/RecordingScene.hpp"
 
 namespace haylen::lua::debug {
@@ -76,56 +71,6 @@ class ObjectCounterTest : public ::testing::Test {
         throw std::runtime_error("The device has no pool \"" + std::string(name) + "\".");
     }
 };
-
-TEST_F(ObjectCounterTest, CountsTrackedObjectsAndTheirMemory) {
-    haylen::debug::ObjectCounter counter("StatsTests.Thing", haylen::debug::ObjectCounter::Kind::Native);
-    {
-        haylen::debug::TrackedObject first(counter);
-        first.setBytes(100);
-        const haylen::debug::TrackedObject copy(first);
-        haylen::debug::TrackedObject assigned(counter);
-        assigned = first;
-        EXPECT_EQ(counted("StatsTests.Thing").alive, 3U);
-        EXPECT_EQ(counted("StatsTests.Thing").bytes, 100);
-        first.setBytes(40);
-        EXPECT_EQ(counted("StatsTests.Thing").bytes, 40);
-    }
-
-    const haylen::debug::ObjectCounter::Snapshot after = counted("StatsTests.Thing");
-    EXPECT_EQ(after.created, 3U);
-    EXPECT_EQ(after.destroyed, 3U);
-    EXPECT_EQ(after.alive, 0U);
-    EXPECT_EQ(after.bytes, 0);
-
-    {
-        haylen::debug::TrackedCount held(counter);
-        held.set(10);
-        held.set(4);
-        const haylen::debug::TrackedCount copy(held);
-        EXPECT_EQ(counted("StatsTests.Thing").alive, 8U);
-    }
-
-    EXPECT_EQ(counted("StatsTests.Thing").created, 17U);
-    EXPECT_EQ(counted("StatsTests.Thing").alive, 0U);
-    EXPECT_FALSE(haylen::debug::ObjectCounter::find("StatsTests.Missing").has_value());
-
-    std::vector<std::string> seen;
-    // clang-format off
-    haylen::core::Connection observer = haylen::debug::ObjectCounter::addObserver([&seen](std::string_view name, bool created, std::size_t count) {
-        if (name == "StatsTests.Thing") {
-            seen.push_back((created ? "+" : "-") + std::to_string(count));
-        }
-    });
-    // clang-format on
-    // An observer that leaves, such as the one of an embedded app that ended, takes no other along.
-    haylen::debug::ObjectCounter::addObserver([](std::string_view, bool, std::size_t) {}).disconnect();
-    EXPECT_TRUE(haylen::debug::ObjectCounter::isObserved());
-    { const haylen::debug::TrackedObject observed(counter); }
-    observer.disconnect();
-    EXPECT_FALSE(haylen::debug::ObjectCounter::isObserved());
-    { const haylen::debug::TrackedObject unobserved(counter); }
-    EXPECT_EQ(seen, (std::vector<std::string>{"+1", "-1"}));
-}
 
 TEST_F(ObjectCounterTest, CountsLuaUserdataUntilTheyAreCollected) {
     test::LuaFixture fixture;
@@ -286,34 +231,18 @@ TEST(StatsTest, ReportsTheGpuMemoryOfBatches) {
     EXPECT_EQ(plugin.captureStats(fixture.engine()).memory.batches, before);
 }
 
-// Reads the monitors of the plugin and the history of a monitor into fresh vectors, the way a test compares them.
-class MonitorReader final {
-  public:
-    [[nodiscard]] static std::vector<std::shared_ptr<haylen::debug::Monitor>> list(const haylen::debug::DebugPlugin& plugin) {
-        std::vector<std::shared_ptr<haylen::debug::Monitor>> registered;
-        plugin.readMonitors(registered);
-        return registered;
-    }
-
-    [[nodiscard]] static std::vector<float> history(const haylen::debug::Monitor& monitor) {
-        std::vector<float> values;
-        monitor.readHistory(values);
-        return values;
-    }
-};
-
 TEST(StatsTest, SamplesMonitorsEveryFrame) {
     test::LuaFixture fixture;
     haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     int calls = 0;
     plugin.addMonitor("enemies", [&calls] { return ++calls * 2.0; });
     fixture.frames(3);
-    ASSERT_EQ(MonitorReader::list(plugin).size(), 1U);
-    EXPECT_EQ(MonitorReader::list(plugin)[0]->getValue(), 6.0);
-    EXPECT_EQ(MonitorReader::history(*MonitorReader::list(plugin)[0]), (std::vector<float>{2.0F, 4.0F, 6.0F}));
+    ASSERT_EQ(test::MonitorReader::list(plugin).size(), 1U);
+    EXPECT_EQ(test::MonitorReader::list(plugin)[0]->getValue(), 6.0);
+    EXPECT_EQ(test::MonitorReader::history(*test::MonitorReader::list(plugin)[0]), (std::vector<float>{2.0F, 4.0F, 6.0F}));
 
     plugin.addMonitor("enemies", [] { return 1.0; });
-    EXPECT_EQ(MonitorReader::list(plugin).size(), 1U);
+    EXPECT_EQ(test::MonitorReader::list(plugin).size(), 1U);
     EXPECT_TRUE(plugin.removeMonitor("enemies"));
     EXPECT_FALSE(plugin.removeMonitor("enemies"));
     EXPECT_THROW(plugin.addMonitor("", [] { return 1.0; }), std::invalid_argument);
@@ -337,35 +266,6 @@ TEST(StatsTest, SamplesMonitorsEveryFrame) {
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string(fixture.engine().getError()->what()).find("A debug monitor function returns a number."), std::string::npos);
-}
-
-TEST(StatsTest, MonitorConnectionsRemoveAndHoldMonitors) {
-    test::LuaFixture fixture;
-    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
-    int calls = 0;
-    haylen::core::Connection connection = plugin.addMonitor("enemies", [&calls] { return ++calls; });
-    fixture.frames(1);
-    connection.setBlocked(true);
-    fixture.frames(2);
-    EXPECT_TRUE(connection.isBlocked());
-    connection.setBlocked(false);
-    fixture.frames(1);
-    EXPECT_EQ(MonitorReader::history(*MonitorReader::list(plugin)[0]), (std::vector<float>{1.0F, 2.0F}));
-
-    // A replaced monitor ends its connection, so disconnecting it leaves the replacement alone.
-    haylen::core::Connection replacement = plugin.addMonitor("enemies", [] { return 5.0; });
-    EXPECT_FALSE(connection.isConnected());
-    connection.disconnect();
-    ASSERT_EQ(MonitorReader::list(plugin).size(), 1U);
-    replacement.disconnect();
-    EXPECT_TRUE(MonitorReader::list(plugin).empty());
-    EXPECT_FALSE(replacement.isConnected());
-
-    // A sampler that returns nothing skips the frame and keeps the last value.
-    plugin.addMonitor("even", [&calls]() -> std::optional<double> { return ++calls % 2 == 0 ? std::optional<double>(calls) : std::nullopt; });
-    fixture.frames(4);
-    EXPECT_EQ(MonitorReader::history(*MonitorReader::list(plugin)[0]).size(), 2U);
-    EXPECT_EQ(MonitorReader::list(plugin)[0]->getValue(), 6.0);
 }
 
 TEST(StatsTest, EndsMonitorsWithTheirOwner) {
@@ -515,26 +415,6 @@ TEST(StatsTest, PublishesObjectEventsWhenAsked) {
     EXPECT_FALSE(haylen::debug::ObjectCounter::isObserved());
 }
 
-TEST(StatsTest, StartsWithTheModeOfHaylenJson) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Stats", "debug": {"stats": "compact", "objectEvents": true}})"}});
-    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
-    EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Compact);
-    EXPECT_TRUE(plugin.hasObjectEvents());
-    EXPECT_EQ(fixture.engine().getConfig().toJson()["debug"]["stats"], "compact");
-    EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"stats": "loud"}})"))), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"graphs": true}})"))), std::invalid_argument);
-    EXPECT_EQ(plugin.getStatsDisplay().getItems(), haylen::debug::StatsDisplay::getDefaultItems());
-}
-
-// The items of the compact display come from the list of the app, which also writes back.
-TEST(StatsTest, StartsWithTheItemsOfHaylenJson) {
-    test::LuaFixture picked({{"haylen.json", R"({"name": "Stats", "debug": {"statsItems": ["physics3d", "frameRate", "Enemies"]}})"}});
-    haylen::debug::StatsDisplay& display = picked.engine().getService<haylen::debug::DebugPlugin>().getStatsDisplay();
-    EXPECT_EQ(display.getItems(), (std::vector<std::string>{"physics3d", "frameRate", "Enemies"}));
-    EXPECT_EQ(picked.engine().getConfig().toJson()["debug"]["statsItems"], haylen::core::Json::parse(R"(["physics3d", "frameRate", "Enemies"])"));
-    EXPECT_THROW(static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"statsItems": [""]}})"))), std::invalid_argument);
-}
-
 // The compact display draws a line for each item it shows, so the player picks how much it covers, and nothing at all without items.
 TEST(StatsTest, DrawsALineForEveryItemItShows) {
     test::LuaFixture fixture;
@@ -566,46 +446,6 @@ TEST(StatsTest, DrawsALineForEveryItemItShows) {
 
     fixture.runLua("debugging = require('haylen.debug')");
     EXPECT_EQ(fixture.lua("debugging.setStatsItem('physics2d', true) debugging.setStatsItem('audio', true) debugging.setStatsItem('Enemies', true) return table.concat(debugging.statsItems(), ' ') .. ' ' .. tostring(debugging.statsItem('memory'))"), "physics2d audio Enemies false");
-}
-
-// The compact display draws with the renderer on top of everything, and the full overlay draws the window with every section open.
-TEST(StatsTest, DrawsTheCompactDisplayAboveTheErrorScreen) {
-    test::LuaFixture fixture;
-    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
-    fixture.engine().reportError("broken on purpose");
-    fixture.frames(2);
-    const std::size_t failed = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances;
-    plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Compact);
-    fixture.frames(2);
-    EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances, failed);
-}
-
-// The compact display keeps its lines while the numbers stay, and the monitors and drawings walk copies they keep, so those frames allocate no more than frames without them.
-TEST(StatsTest, DrawsTheCompactDisplayWithoutAllocating) {
-    test::LuaFixture fixture;
-    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
-    // clang-format off
-    const auto measure = [&fixture] {
-        fixture.frames(5, 1.0 / 240.0);
-        const test::AllocationTracker tracker;
-        fixture.frames(10, 1.0 / 240.0);
-        return tracker.getTotal();
-    };
-    // clang-format on
-    const std::size_t quiet = measure();
-
-    const haylen::core::Connection monitor = plugin.addMonitor("frames", [] { return std::optional(1.0); });
-    const haylen::core::Connection drawer = plugin.addDrawer("marks", [](const haylen::debug::DebugDrawClient& target) { target.drawLine({0.0F, 0.0F, 0.0F}, {4.0F, 4.0F, 0.0F}, 1.0F, haylen::math::Color::white()); });
-    plugin.setDrawing("marks", true);
-    plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Compact);
-    for (const auto& [name, item] : haylen::core::EnumNames<haylen::debug::StatsDisplay::Item>::kNames) {
-        plugin.getStatsDisplay().setShowing(name, true);
-    }
-
-    plugin.getStatsDisplay().setShowing("frames", true);
-
-    EXPECT_EQ(measure(), quiet);
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 class StatsWindowTest : public ::testing::Test {
@@ -693,34 +533,6 @@ TEST_F(StatsWindowTest, DrawsTheOverlayWithoutAllocating) {
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
 }
 
-// The switch of a drawing turns it on as the API does, and follows the drawing when the API turns it off, also for a drawing named like a section of the window.
-TEST_F(StatsWindowTest, TurnsTheDrawingsFromTheirSwitches) {
-    test::LuaUiFixture fixture;
-    haylen::debug::DebugPlugin& plugin = fixture.getEngine().getService<haylen::debug::DebugPlugin>();
-    const haylen::core::Connection drawer = plugin.addDrawer("Scenes", [](const haylen::debug::DebugDrawClient&) {});
-    plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
-    fixture.frames(2);
-
-    const std::shared_ptr<haylen::ui::Gui> gui = plugin.findWindow(haylen::debug::StatsWindow::kTitle);
-    ASSERT_NE(gui, nullptr);
-    gui->set("sections", {{"expanded", haylen::core::Json::array({"drawings"})}});
-    fixture.frames(2);
-
-    std::vector<std::string> names;
-    plugin.readDrawingNames(names);
-    const auto found = std::ranges::find(names, "Scenes");
-    ASSERT_NE(found, names.end());
-    const std::string id = std::string(haylen::debug::StatsWindow::kDrawingPrefix) + std::to_string(found - names.begin());
-    fixture.click(*gui, id);
-    EXPECT_TRUE(plugin.isDrawing("Scenes"));
-
-    plugin.setDrawing("Scenes", false);
-    fixture.frames(2);
-    const std::optional<haylen::core::Json> toggle = gui->getProperties(id);
-    ASSERT_TRUE(toggle.has_value());
-    EXPECT_EQ(toggle->at("checked"), false);
-}
-
 // A monitor whose value stays keeps its text when another monitor comes and the window builds the charts again.
 TEST_F(StatsWindowTest, KeepsTheTextOfAMonitorWhenAnotherOneComes) {
     test::LuaUiFixture fixture;
@@ -765,32 +577,6 @@ TEST_F(StatsWindowTest, DrawsTheDebugWindowsInTheDebugThemeWhateverTheThemeOfThe
     EXPECT_TRUE(std::ranges::any_of(drawn.shapes, [&raised](const haylen::graphics2d::Shape2D& shape) { return shape.color == raised; }));
     EXPECT_TRUE(written(text));
     EXPECT_FALSE(written(lightText));
-}
-
-// A monitor whose owner ended samples no more and leaves after the next frame, while a monitor without an owner stays until its connection ends.
-TEST(StatsTest, AMonitorWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) {
-    test::LuaFixture fixture;
-    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
-    haylen::core::LifetimeSource owner;
-    int samples = 0;
-    int unownedSamples = 0;
-    const haylen::core::Connection monitor = plugin.addMonitor("owned", [&samples] { return ++samples * 1.0; }, owner.getLifetime());
-    haylen::core::Connection unowned = plugin.addMonitor("unowned", [&unownedSamples] { return ++unownedSamples * 1.0; });
-    fixture.frames(2);
-    EXPECT_EQ(samples, 2);
-    EXPECT_EQ(unownedSamples, 2);
-
-    owner.end();
-    fixture.frames(2);
-    EXPECT_EQ(samples, 2);
-    EXPECT_EQ(unownedSamples, 4);
-    ASSERT_EQ(MonitorReader::list(plugin).size(), 1U);
-    EXPECT_EQ(MonitorReader::list(plugin)[0]->getName(), "unowned");
-    EXPECT_FALSE(monitor.isConnected());
-    EXPECT_TRUE(unowned.isConnected());
-
-    unowned.disconnect();
-    EXPECT_TRUE(MonitorReader::list(plugin).empty());
 }
 
 } // namespace haylen::lua::debug

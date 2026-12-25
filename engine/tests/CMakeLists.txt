@@ -476,11 +476,17 @@ set(HAYLEN_TEST_SOURCES
   core/XmlTests.cpp
   debug/ConsoleTests.cpp
   debug/CountersTests.cpp
+  debug/DebugPluginTests.cpp
   debug/DebugServicesTests.cpp
+  debug/DrawingTests.cpp
+  debug/GpuCaptureTests.cpp
   debug/GuiCommandsTests.cpp
   debug/ObjectAccountTests.cpp
+  debug/ObjectCounterTests.cpp
   debug/PickingTests.cpp
   debug/ProfilerTests.cpp
+  debug/StatsTests.cpp
+  debug/StatsWindowTests.cpp
   debug/TraceRecorderTests.cpp
   debug/TypeInspectorTests.cpp
   gpu/CodeStoreTests.cpp

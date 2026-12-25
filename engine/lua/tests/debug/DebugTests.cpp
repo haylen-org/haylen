@@ -1,63 +1,14 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <condition_variable>
-#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
-#include <vector>
 
-#include "haylen/core/Log.hpp"
-#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Profiler.hpp"
-#include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::debug {
-
-TEST(DebugPluginTest, CyclesTheStatisticsAndKeepsRecentLines) {
-    test::LuaFixture fixture;
-    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
-    haylen::core::Log::warning("wolves nearby");
-    std::vector<haylen::debug::LogLine> recent;
-    plugin.readRecentLog(recent);
-    ASSERT_FALSE(recent.empty());
-    EXPECT_EQ(recent.back().level, haylen::core::Log::Level::Warning);
-    EXPECT_NE(recent.back().text.find("wolves nearby"), std::string::npos);
-
-    // clang-format off
-    const auto press = [&](haylen::input::Key key) {
-        haylen::platform::Event event;
-        event.type = haylen::platform::Event::Type::KeyDown;
-        event.key = key;
-        fixture.engine().handleEvent(event);
-        fixture.frames(1);
-    };
-    // clang-format on
-    EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Off);
-    press(haylen::input::Key::F3);
-    EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Compact);
-    press(haylen::input::Key::F3);
-    EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
-
-    plugin.setToggleKey(haylen::input::Key::F4);
-    press(haylen::input::Key::F3);
-    EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Full);
-    press(haylen::input::Key::F4);
-    EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Off);
-    plugin.setToggleKey(std::nullopt);
-    press(haylen::input::Key::F4);
-    EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Off);
-    EXPECT_EQ(plugin.getToggleKey(), std::nullopt);
-
-    for (std::size_t line = 0; line < haylen::debug::DebugPlugin::kLogLines + 20; ++line) {
-        haylen::core::Log::info("line {}", line);
-    }
-
-    plugin.readRecentLog(recent);
-    EXPECT_EQ(recent.size(), haylen::debug::DebugPlugin::kLogLines);
-}
 
 TEST(DebugPluginTest, ProfilesFromLua) {
     test::LuaFixture fixture;
