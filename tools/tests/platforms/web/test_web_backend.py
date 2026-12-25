@@ -9,7 +9,9 @@ import pytest
 
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
+from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.platforms.web.web_addresses import WebAddresses
 from haylen.platforms.web.web_backend import WebBackend
@@ -190,6 +192,30 @@ class WebBackendTest:
         assert sorted(minified) == ["loader.js", "plugins/banner/banner.js"]
         assert "--module" in minified["plugins/banner/banner.js"]
         assert "--module" not in minified["loader.js"]
+
+    def test_a_site_takes_the_runtime_of_the_web_player_only_for_an_app_whose_runtime_holds_nothing_of_its_own(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(WebRuntime, "link", lambda runtime, prepared: pytest.fail("The site linked a runtime."))
+        backend = WebBackend(fixture.context)
+
+        def build(app: Path) -> BuildProduct:
+            resolved = fixture.resolve(app, "web")
+            product = dataclasses.replace(resolved, request=dataclasses.replace(resolved.request, player_runtime=True))
+            return backend.build(backend.prepare(product, DesktopFixture.folders(product)))
+
+        built = build(self.app(fixture))
+        assert (built.path / "haylen.wasm").read_bytes() == (built.prepared.product.primary.sdk.file("player") / "haylen.wasm").read_bytes()
+        assert backend.verify(built).passed
+
+        kit = fixture.app({"plugins": {"camera-kit": {}}}, "camera")
+        fixture.plugin(kit, "camera-kit", ["web"], [], {"engine/CMakeLists.txt": ""}, None, {"engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}})
+        cases = (
+            (fixture.cpp_app(), "code of its own"),
+            (kit, "the engine parts of its plugins"),
+            (fixture.app({"engine": {"remove": ["haylen.gltf"]}}, "small"), "the plugins of the engine that it chooses"),
+        )
+        for app, own in cases:
+            with pytest.raises(UnsupportedTargetError, match=f"its own runtime holds {own}"):
+                build(app)
 
     def test_the_site_carries_the_policy_the_scripts_and_the_methods_that_need_an_activation(self, fixture: DesktopFixture):
         app = self.app(fixture, {"platforms": {"web": {"policy": {"permissionsPolicy": {"camera": ["self"]}}}}})

@@ -43,7 +43,7 @@ from haylen.toolchains.build_tools import BuildTools
 
 
 class WebBackend(PlatformBackend):
-    """The backend of the target `web`, which makes the site of an app that a browser runs through WebGPU or WebGL2. Every build links a runtime of the app against the web SDK with Emscripten, a Debug build with the zipped package of the app and a Release build with the protected release of the app, whose content streams by range from `app/` of the site, and its bootstrap. The run serves the site, in development with the development server on the same port."""
+    """The backend of the target `web`, which makes the site of an app that a browser runs through WebGPU or WebGL2. Every build of an app links a runtime of its own against the web SDK with Emscripten, a Debug build with the zipped package of the app and a Release build with the protected release of the app, whose content streams by range from `app/` of the site, and its bootstrap. The run serves the site, in development with the development server on the same port."""
 
     NAME = "web"
     VERSION = Repository.engine_version()
@@ -102,13 +102,13 @@ class WebBackend(PlatformBackend):
         return preparation.finish(tree, folders.project)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
-        """Makes the site in the products of the product with the runtime that Emscripten links from the CMake project of the site."""
+        """Makes the site in the products of the product with the runtime that Emscripten links from the CMake project of the site, or with that of the web player for a request that asks for it."""
         resolved = prepared.product
         folders = prepared.folders
         runtime = WebRuntime(self.context)
         release = None
         release_files: tuple[str, ...] = ()
-        page_runtime = runtime.link(prepared)
+        page_runtime = runtime.files(prepared)
         if resolved.configuration is Configuration.RELEASE:
             releases = ReleaseTool.of(self.context, resolved)
             source = ReleasePackage.of(resolved)

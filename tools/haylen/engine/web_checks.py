@@ -33,7 +33,7 @@ from haylen.toolchains.emscripten import Emscripten
 
 
 class WebChecks:
-    """The checks of the web: apps of `engine/tests/data` that the web backend builds in Release, whose pages a headless browser opens while a driver of `engine/tests/web` follows the steps that each page reports. The error screen check runs on WebGPU and on WebGL2, or on the API that `api` names, and the others draw through the first API that starts, or through the one that `api` names."""
+    """The checks of the web: apps of `engine/tests/data` whose sites the web backend builds, with the runtime of the web player or in Release with a runtime of their own, whose pages a headless browser opens while a driver of `engine/tests/web` follows the steps that each page reports. The error screen check runs on WebGPU and on WebGL2, or on the API that `api` names, and the others draw through the first API that starts, or through the one that `api` names."""
 
     TARGET = "web"
     # The whole log of every page whose check failed, which the error of the check names and continuous integration keeps with the failed job, and the lines of it that the error shows.
@@ -415,8 +415,14 @@ class WebChecks:
         return selector.select(target, Configuration.RELEASE, None, ()).file("player")
 
     def site(self, app: Path) -> Path:
-        """Builds the site of a check app with the web backend in Release and verifies it."""
-        request = ProductRequest(app, WebChecks.TARGET, Configuration.RELEASE, Configuration.RELEASE, None)
+        """Builds the site of a check app with the web backend in Debug, with the zipped package that the runtime of the web player of the SDK plays, and verifies it, so the checks that look at the page, the browser and the engine link no runtime."""
+        return self.build(ProductRequest(app, WebChecks.TARGET, Configuration.DEBUG, Configuration.RELEASE, None, player_runtime=True))
+
+    def release_site(self, app: Path) -> Path:
+        """Builds the site of a check app with the web backend in Release, with a runtime of its own that holds the bootstrap of its protected release, and verifies it, for the checks whose subject is that release."""
+        return self.build(ProductRequest(app, WebChecks.TARGET, Configuration.RELEASE, Configuration.RELEASE, None))
+
+    def build(self, request: ProductRequest) -> Path:
         product = self.pipeline.build(self.pipeline.prepare(self.pipeline.resolve(request, build_sdk=True)))
         ReportPrinter.verification(self.pipeline.verify(product), self.context.terminal, f"`{Repository.shown(product.path)}`")
         return product.path
@@ -512,7 +518,7 @@ class WebChecks:
         """Opens the page of the template, a page without a logo and the default shell of the web player in browsers that draw through SwiftShader, as the start check of an app does, on the API that `api` names or on WebGPU. Every page shows the splash of the engine with its variables, and the console of the page of the template names each step of its start."""
         each = api or GraphicsApi.WEB[0]
         for app, splash in WebChecks.LOADING_APPS.items():
-            site = self.site(WebChecks.DATA / app)
+            site = self.release_site(WebChecks.DATA / app) if app == WebChecks.START_STEPS_APP else self.site(WebChecks.DATA / app)
             config = json.loads((site / WebSiteFiles.CONFIG).read_text(encoding="utf-8"))
             page = f'The page of the loading check {splash} on "{each}"'
             with ServedSite(site) as served:
@@ -595,7 +601,7 @@ class WebChecks:
         for name in WebChecks.UPDATE_FILES:
             path = folder / name
             path.write_text(re.sub(rf"\b{WebChecks.UPDATE_BUILDS[0]}\b", build, path.read_text(encoding="utf-8")), encoding="utf-8")
-        shutil.copytree(self.site(folder), site)
+        shutil.copytree(self.release_site(folder), site)
         return site
 
     @staticmethod
@@ -852,7 +858,7 @@ class WebChecks:
             with (large / name).open("wb") as file:
                 for _ in range(size // 1024**2):
                     file.write(os.urandom(1024**2))
-        site = self.site(folder)
+        site = self.release_site(folder)
 
         reports = {}
         with ServedSite(site) as served:

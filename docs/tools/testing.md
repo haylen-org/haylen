@@ -410,6 +410,20 @@ The option `--port` of `haylen engine test` checks the mechanism of [ports](../p
 
 The app fails the run with the status `1` when `haylen.platform` is not `'test-port'`, when the operating system of `haylen.system` is not `'port'`, when `haylen.graphicsApi` is not `'port'`, when `io.popen` starts a program or `ffi.cast` makes a callback of a Lua function, which the test port refuses, since it allows neither `processes` nor `executableMemory`, or when the module `process` does not run on the external driver of the test port. It also fails when a trace shows its jobs on the lane of the frames instead of a worker of the pools, and when its audio output reports another latency than the one of the output of the port. The runtime fails it too when the app does not quit within 600 frames, such as an app stuck on the error screen, and when it played no sound through the output of the port. Otherwise the app draws its frames of shapes, sprites and text until its sound plays, and quits with the status `0`. The tooling side of the same proof is [the proof of the extension points](#the-proof-of-the-extension-points).
 
+## The sites of the checks of the web
+
+The web backend builds the site of each check as `haylen app build` does, with the page of the template, the web modules of its plugins and its policy, and verifies it. The link of a runtime takes minutes and the pages of a check take seconds, so most checks share one runtime. The editor check and the plugin library check open pages of their own beside a player of the web SDK and build no site. The other sites build in `Debug`, with the zipped package of the app, and take `haylen.js`, `haylen.wasm` and the files next to them from the web player of the web SDK that the app builds against. Nothing else sets them apart from the `Debug` site of an app. These checks look at the page, the browser and the engine.
+
+Three checks build in `Release` and link a runtime for each site, since their subject is the protected release, whose bootstrap only a runtime of its own holds:
+
+| Check | Sites | What the release shows there |
+| --- | --- | --- |
+| [Loading](#the-loading-check-of-the-web) | `web-loading` | The manifests and the app domain of a release download before the app starts, in order after the logo, through page scripts that the build made smaller. |
+| [Memory](#the-memory-check-of-the-web) | `web-memory` | The content of a release streams by range and stays out of memory. |
+| [Update](#the-update-check-of-the-web) | `web-update`, twice | The addresses of the files of a release change with their content, so a browser mixes no two builds. |
+
+An app whose runtime holds something of its own cannot take the one of the web player, such as a C++ app, one whose plugins bring an engine part or a library, or one whose `engine.add` or `engine.remove` chooses the plugins of the engine. The build of such a site stops and says what it holds.
+
 ## The error screen check of the web
 
 ```sh
@@ -419,7 +433,7 @@ haylen engine test --target web --graphics-api webGl2
 
 A web page writes the clipboard only through the asynchronous clipboard API of the browser, which may refuse it, and a restart from the error screen creates a new GPU device, which WebGPU hands over only in a later turn of the event loop of the page. So `haylen engine test --target web` first runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-error-screen` through the web backend, which clears the canvas to magenta, stops with an error when the key E is pressed or a link opens it and reads a texture back from the GPU when the key G is pressed, and serves it.
+1. It builds the site of the app `engine/tests/data/web-error-screen` through the web backend, which clears the canvas to magenta, stops with an error when the key E is pressed or a link opens it and reads a texture back from the GPU when the key G is pressed, and serves it.
 2. The driver `engine/tests/web/error-screen-check.mjs` opens the page in a headless Chrome that lets the page write the clipboard. Like the [GPU tests of the web](#the-gpu-tests), every browser of the check draws WebGPU and WebGL2 through SwiftShader, so both start on a machine without a GPU. The driver decodes its screenshots itself, so they never touch the GPU of the page.
 3. The page decodes a screenshot of itself through an `OffscreenCanvas` once, as a page that embeds an app and draws into a canvas of its own does, and the app must draw on with the device it started with. The app then reads a texture back from the GPU, whose answer comes after everything that the GPU did before. The check fails when the page logs a lost GPU device at any moment from its start until that answer.
 4. The driver stops the app and presses C on the error screen. The clipboard must then hold the report of the error.
@@ -434,7 +448,7 @@ A page whose check fails, in any of the checks of the web, writes its whole log 
 
 A web page keeps the screen on through the Screen Wake Lock API of the browser, which releases the lock whenever the page hides. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-wake-lock`, whose `haylen.json` keeps the screen on from the start and whose script lets the screen sleep when the space key is pressed, and serves it.
+1. It builds the site of the app `engine/tests/data/web-wake-lock`, whose `haylen.json` keeps the screen on from the start and whose script lets the screen sleep when the space key is pressed, and serves it.
 2. The driver `engine/tests/web/wake-lock-check.mjs` opens the page in a headless Chrome and watches the locks that the browser grants and releases through a script that it adds to the page.
 3. The page must take the lock, give it up when another tab hides it, take it again when it shows and release it once the app lets the screen sleep.
 4. Then a browser that refuses every request and one without the API open the page, which must only warn in its log while the app runs on, without an error.
@@ -443,7 +457,7 @@ A web page keeps the screen on through the Screen Wake Lock API of the browser, 
 
 A web page goes fullscreen through the Fullscreen API of the browser, which allows it only shortly after an input of the person and settles each change later. The page puts the element that holds the canvas in fullscreen, which SDL does not follow, so the page itself tells the engine whether the app is fullscreen. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-fullscreen`, whose keys F, L and R cover the screen, leave fullscreen and ask for both at once, and serves it.
+1. It builds the site of the app `engine/tests/data/web-fullscreen`, whose keys F, L and R cover the screen, leave fullscreen and ask for both at once, and serves it.
 2. The driver `engine/tests/web/fullscreen-check.mjs` opens the page in a headless Chrome and presses the keys through the debugging protocol, which the browser counts as inputs of the person.
 3. After F, the promise must settle with `window.fullscreen()` already `true`, and the event `windowFullscreenChanged` must arrive. After L, the promise must settle with `window.fullscreen()` already `false`.
 4. After R, the promise of the change to fullscreen must fail with the code `denied`, since the change that leaves fullscreen replaced it, which must settle with `window.fullscreen()` `false`, and the page must end out of fullscreen.
@@ -452,7 +466,7 @@ A web page goes fullscreen through the Fullscreen API of the browser, which allo
 
 A phone or a tablet turns the screen for a native app, but a browser locks the orientation only where the Screen Orientation API allows it, which usually means a fullscreen page. So a page held in an orientation that the app does not take shows the turn screen of the page shell, which only a browser shows. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-orientation`, whose `haylen.json` takes landscape and whose keys P and A lock portrait and let the screen turn freely, and serves it.
+1. It builds the site of the app `engine/tests/data/web-orientation`, whose `haylen.json` takes landscape and whose keys P and A lock portrait and let the screen turn freely, and serves it.
 2. The driver `engine/tests/web/orientation-check.mjs` opens the page in a headless Chrome that emulates a phone with a touch screen held in portrait.
 3. The turn screen `#turn` must show and ask for landscape, while the app logs that it goes on drawing frames under it.
 4. Once the phone turns to landscape, the screen must go away.
@@ -479,7 +493,7 @@ The context that the web module of a plugin receives answers what the page offer
 
 A browser runs the sessions of a headset through WebXR, which no headless browser has. So `haylen engine test --target web` then runs this check in a browser whose WebXR it replaces before the page loads with the headset of `engine/tests/web/support/fake-headset.mjs`:
 
-1. It builds the release site of the app `engine/tests/data/web-xr`, whose `xr.modes` names `immersiveVr`, and serves it.
+1. It builds the site of the app `engine/tests/data/web-xr`, whose `xr.modes` names `immersiveVr`, and serves it.
 2. The driver `engine/tests/web/xr-check.mjs` opens the page on WebGL2. The app must hear `prompt` for `immersiveVr` and `unsupported` for `immersiveAr`, which the headset does not run.
 3. The session that the app asks for at its start must fail with the code `denied`, and the one that it asks for at the key V must open in the space `localFloor`.
 4. The app must take the views of both eyes and draw its green room into both, which the driver reads from the framebuffer of the session.
@@ -560,7 +574,7 @@ Then it opens the page again in a browser whose page finds no private file syste
 
 A web page sees the screens other than its own through the Window Management API of the browser, which shows them only once the person allows the permission `window-management`, and only shortly after an input of the person. So `haylen engine test --target web` runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-screens`, which calls `display.requestEveryScreenAsync()` when the space key is pressed and logs the answer, and serves it.
+1. It builds the site of the app `engine/tests/data/web-screens`, which calls `display.requestEveryScreenAsync()` when the space key is pressed and logs the answer, and serves it.
 2. The driver `engine/tests/web/screens-check.mjs` opens the page in a headless Chrome, sets the permission through the debugging protocol and presses the key, which the browser counts as an input of the person.
 3. A browser that grants the permission must let the app see every screen, and one that denies it must fail the request with the code `denied`.
 4. A browser without the Window Management API must fail the request with the code `unsupported`.
@@ -569,7 +583,7 @@ A web page sees the screens other than its own through the Window Management API
 
 The canvas of a page fills the page at every density and follows it, which only a browser shows. SDL measures the CSS size of the canvas when its window opens, and the window of a graphics API that could not start closes before the window of the next API opens on the same canvas. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-canvas`, whose window in `haylen.json` is smaller than the page and not resizable, and which logs the size of its framebuffer whenever it changes, and serves it. The page decides the size of the canvas, so a window that the player may not resize on a desktop follows the page like any other.
+1. It builds the site of the app `engine/tests/data/web-canvas`, whose window in `haylen.json` is smaller than the page and not resizable, and which logs the size of its framebuffer whenever it changes, and serves it. The page decides the size of the canvas, so a window that the player may not resize on a desktop follows the page like any other.
 2. The driver `engine/tests/web/canvas-check.mjs` opens the page in a headless Chrome that emulates a desktop window of 1440 by 900 points at density 2, on the API of `--graphics-api` or on the first API that starts. Before the page loads, it keeps the media queries of the resolution that the page makes.
 3. The canvas must cover the whole page with a drawable of every pixel of the page, and the app must log that framebuffer. The same must hold after the page shrinks to 1200 by 760 points, and after it moves to a screen of density 1. The debugging protocol changes the density without the change of the resolution that a browser reports when a window moves to another screen, so the driver sends that change to the media queries that it kept.
 4. Then a browser that offers no WebGPU adapter opens the page without a graphics API in its address. The page must fall back to WebGL2 and pass the same steps.
@@ -580,7 +594,7 @@ The canvas of a page fills the page at every density and follows it, which only 
 
 A tap or a click on a field of the UI focuses the hidden element of the page for that field at once, inside the gesture, while the engine starts to edit the field a few frames later. A test tool, a pen or a remote desktop presses and releases at once, and the person types right after. A field that the app focuses on its own edits outside a gesture, and a phone opens its keyboard for the element that takes the focus, so on a phone the page gives its element the focus outside a tap on the field only while the keyboard is already open for a field, and never under the turn screen. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-text-input`, an app of landscape, which presents a sheet with two text fields, which the page edits through one element of its own, a secret field and a text area whose paragraph is taller than its two rows, apart from each other, whose surface takes the presses between them, focuses the first text field on its own as the sheet opens, has a button right of the first field that focuses the second one, and logs what the fields hold and how long the text area is whenever one changes, and serves it.
+1. It builds the site of the app `engine/tests/data/web-text-input`, an app of landscape, which presents a sheet with two text fields, which the page edits through one element of its own, a secret field and a text area whose paragraph is taller than its two rows, apart from each other, whose surface takes the presses between them, focuses the first text field on its own as the sheet opens, has a button right of the first field that focuses the second one, and logs what the fields hold and how long the text area is whenever one changes, and serves it.
 2. The driver `engine/tests/web/text-input-check.mjs` opens the page in a headless Chrome that emulates a phone with a touch screen held in portrait. Once the engine edits the field that the app focused, the turn screen must show and no element of the page for a field may have the focus.
 3. The phone turns to landscape. Once the turn screen went away, the element still may not have the focus, since nobody tapped the field. Then the driver taps the button right of the first field, which focuses the second field, and the element may still not have the focus, since a tap on something else opens no keyboard for a field that the app focuses.
 4. The driver taps the first field with a touch that starts and ends at once and types `ana` right after, then taps the second text field the same way while the first one edits through the same element and types `isle`, then taps the secret field while the second one edits and types `pw`.
@@ -592,7 +606,7 @@ A tap or a click on a field of the UI focuses the hidden element of the page for
 
 The fingers of a touch screen reach the [gesture arena](../ui/pointer.md#the-gesture-arena) of the UI through the pointer events of the browser, which only a browser shows. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-gestures` and serves it. The app holds a list that scrolls up and down, with a button at its top, a shelf of tiles that scrolls sideways and a slider inside it, and a touch stick beside the list. The empty rest of the screen turns a camera with the fingers of the app. The app logs where its nodes lie on the canvas, every tap, every move of the slider and every decision of the arena. It also logs every finger that turns the camera, with the lean of the stick and the count of the fingers of the app at that moment.
+1. It builds the site of the app `engine/tests/data/web-gestures` and serves it. The app holds a list that scrolls up and down, with a button at its top, a shelf of tiles that scrolls sideways and a slider inside it, and a touch stick beside the list. The empty rest of the screen turns a camera with the fingers of the app. The app logs where its nodes lie on the canvas, every tap, every move of the slider and every decision of the arena. It also logs every finger that turns the camera, with the lean of the stick and the count of the fingers of the app at that moment.
 2. The driver `engine/tests/web/gestures-check.mjs` opens the page in a headless Chrome that emulates a tablet with a touch screen in landscape and draws through SwiftShader, and moves fingers with the touch events of the debugging protocol.
 3. A tap on the button must press it. A drag that starts on a tile must scroll the shelf, and no tile may take a tap. A drag across and down from the slider must move the slider while the list stays.
 4. A drag that starts on the button at the top of the list must scroll the list, and the button may not take a tap.
@@ -604,7 +618,7 @@ The fingers of a touch screen reach the [gesture arena](../ui/pointer.md#the-ges
 
 A browser lets a page write the clipboard only during an input of the person. Chrome and Firefox take a write while the input is still active, and Safari starts a write only inside the handler of the input. The engine runs the action of a button of the UI in a later frame and, in the Worker mode, in the worker. So at each lift of a pointer and each key, the page starts a write whose text is a promise, the reservation of that input. The first write of the app while the input is still active resolves it, and a reservation that no write uses ends with nothing written. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-clipboard` and serves it. The app holds a copy button, whose action writes the clipboard through [`system.writeClipboardAsync`](../lua-api/system.md#systemwriteclipboardasynctext-options), a line that shows how the last write settled and a button that stops the app with an error. Once the copy button holds still, the app logs where it lies on the canvas, writes the clipboard once on its own and logs and shows how each write settles.
+1. It builds the site of the app `engine/tests/data/web-clipboard` and serves it. The app holds a copy button, whose action writes the clipboard through [`system.writeClipboardAsync`](../lua-api/system.md#systemwriteclipboardasynctext-options), a line that shows how the last write settled and a button that stops the app with an error. Once the copy button holds still, the app logs where it lies on the canvas, writes the clipboard once on its own and logs and shows how each write settles.
 2. The driver `engine/tests/web/clipboard-check.mjs` opens the page in a headless Chrome whose clipboard starts a write only inside the handler of an input of the person, as Safari does.
 3. The write that the app asks for on its own must fail with the code `denied` and leave the clipboard alone.
 4. A finger taps the button in a browser that emulates a tablet with a touch screen, and the mouse clicks it in a browser of a desktop. The write must reach the clipboard each time.
@@ -619,7 +633,7 @@ The option `--browser safari` runs the check in Safari of an iOS simulator on a 
 
 A browser lists its gamepads through the Gamepad API by their index and tells the page when one connects or disconnects, and the engine gives every gamepad the slot it takes when it connects and keeps it there while it stays connected. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-gamepads`, which logs what the first two gamepad slots hold whenever that changes, a free slot or the face button that the gamepad in it holds down, and serves it.
+1. It builds the site of the app `engine/tests/data/web-gamepads`, which logs what the first two gamepad slots hold whenever that changes, a free slot or the face button that the gamepad in it holds down, and serves it.
 2. The driver `engine/tests/web/gamepads-check.mjs` opens the page in a headless Chrome whose Gamepad API it replaces before the page loads, so the driver connects and disconnects gamepads the way a browser reports them.
 3. It connects two gamepads, which the app must see in two slots, and then the first one presses the south button and the second one the east button, and the app must see each one in its own slot.
 4. It disconnects the first gamepad, and the app must see its slot free while the second one keeps its slot. Then it connects the first one again and presses its south button, and the app must see it back in its slot.
@@ -629,7 +643,7 @@ A browser lists its gamepads through the Gamepad API by their index and tells th
 
 A page connects through the WebRTC and the WebTransport of the browser, and a native app through the plugins `haylen.net.webrtc` and `haylen.net.quic` of the engine. So only a match between the two shows that they speak one protocol. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-match` and serves it. The app plays both sides of a match, and its folder `source/links` holds one module for each way that connects them. Over WebRTC the host opens a WebSocket server that carries the signals of the two. Over WebTransport the host is the server, with a certificate for development whose hash the page trusts.
+1. It builds the site of the app `engine/tests/data/web-match` and serves it. The app plays both sides of a match, and its folder `source/links` holds one module for each way that connects them. Over WebRTC the host opens a WebSocket server that carries the signals of the two. Over WebTransport the host is the server, with a certificate for development whose hash the page trusts.
 2. The driver `engine/tests/web/match-check.mjs` starts the headless player of the desktop SDK of this machine with the folder of the app as the host, reads the address of the match from its log and opens the page in a headless Chrome as the guest.
 3. Each side sends the other one a hundred messages on each channel, the ordered one, the unordered one and the one that may lose messages, and then the largest message that a channel carries. Each side must take the ordered messages in their order, every unordered message, the largest message unchanged and some of the messages that may be lost. It must also measure the round trip, besides the page over WebTransport, since Chrome measures none there.
 4. The page leaves once both sides took everything, and the headless player must hear it leave and quit with the status 0.
@@ -639,7 +653,7 @@ A page connects through the WebRTC and the WebTransport of the browser, and a na
 
 The page of an app shows its splash while it downloads, and a page that loads out of order still starts, so only a browser shows that the splash told the truth. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release sites of the apps `engine/tests/data/web-loading`, whose page is the page of the template with its logo, and `engine/tests/data/web-loading-bar`, whose `platforms.web.files` give it an `index.html` without `#splash-logo`. It also serves the web player of the web SDK with the zipped package of `web-loading` next to it and opens its default shell of `haylen_add_app`, `haylen.html?package=app.zip`, as the page of a CMake project.
+1. It builds the release site of the app `engine/tests/data/web-loading`, whose page is the page of the template with its logo, and the site of the app `engine/tests/data/web-loading-bar`, whose `platforms.web.files` give it an `index.html` without `#splash-logo`. It also serves the web player of the web SDK with the zipped package of `web-loading` next to it and opens its default shell of `haylen_add_app`, `haylen.html?package=app.zip`, as the page of a CMake project.
 2. The driver of [the start check of an app on the web](#the-start-check-of-an-app-on-the-web), `engine/tests/web/app-start-check.mjs`, opens each page in a headless Chrome on the API of `--graphics-api`, or on WebGPU. Before any script of the page runs, it adds a script that records every state of the splash as it changes, and once the app started it reads when each file of the page downloaded from the resource timing of the page and which style sheet declares each variable of the splash.
 3. The page must start the app as the start check demands, and its percentage must only grow and read 100% when the splash ends, while a splash that knows no size yet shows no percentage.
 4. The page with its logo must show its splash with the logo from its first paint, and its logo must arrive before `haylen.wasm` and the files of the release start to download.
@@ -659,7 +673,7 @@ A visitor who comes back after an update holds the files of the earlier build in
 
 A browser keeps one WebGL2 context for each canvas and restores a lost one only for a page that prevented the default of its loss, which only a browser shows. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-context-loss`, which clears to magenta, shows a green circle that it draws into a render target once, fills a corner with a blue texture that it makes from pixels and draws a red box of 3D under a sun in another corner, so its textures, render targets and programs of 2D and 3D all draw, and serves it. The box is red only in the light of the sun.
+1. It builds the site of the app `engine/tests/data/web-context-loss`, which clears to magenta, shows a green circle that it draws into a render target once, fills a corner with a blue texture that it makes from pixels and draws a red box of 3D under a sun in another corner, so its textures, render targets and programs of 2D and 3D all draw, and serves it. The box is red only in the light of the sun.
 2. The driver `engine/tests/web/context-loss-check.mjs` opens the page on WebGL2 in a headless Chrome that draws through SwiftShader, like the [GPU tests of the web](#the-gpu-tests), and makes the browser lose the context of the canvas through the extension `WEBGL_lose_context`.
 3. The app must log that it waits for the browser and must hear of no new device while the context stays lost. Then the driver restores the context, which the browser allows only because the page prevented the default of the loss, and the app must go on without a new start, hear `graphicsRestored`, which names its render target and not its texture, and draw its three colors and its lit box.
 4. The same steps run in the Worker mode, whose dedicated worker holds the context of its `OffscreenCanvas`.
@@ -673,7 +687,7 @@ The check loses and restores a WebGL2 context, so a run with `--graphics-api web
 
 A native view of a plugin is an element of the page that the page lays over the canvas, so only a browser shows that it lies on its node, takes the pointer only where the GUI leaves it, passes the focus of the keyboard in the order of the GUI and reaches screen readers in the place of its node. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-native-views` and serves it. The app shows a menu button, a button that changes the parameters of the view and a button over a list that scrolls, which holds a focusable `nativeView` node of the layered mode and a button after it. Its plugin `view-kit` adds the view, a panel with two buttons of the page that tell the app which of them a click pressed and which of them took the focus. The app turns the tree for screen readers on, so the page keeps the mirror of the UI, and logs every press, every pick of the menu, every focus of a button and every event of the view.
+1. It builds the site of the app `engine/tests/data/web-native-views` and serves it. The app shows a menu button, a button that changes the parameters of the view and a button over a list that scrolls, which holds a focusable `nativeView` node of the layered mode and a button after it. Its plugin `view-kit` adds the view, a panel with two buttons of the page that tell the app which of them a click pressed and which of them took the focus. The app turns the tree for screen readers on, so the page keeps the mirror of the UI, and logs every press, every pick of the menu, every focus of a button and every event of the view.
 2. The driver `engine/tests/web/native-views-check.mjs` opens the page in a headless Chrome that draws through SwiftShader, finds the nodes of the app through the mirror of the UI and clicks, tabs and scrolls with the mouse and key events of the debugging protocol.
 3. The element of the node of the view in the mirror must own the wrapper of the view and lie between the buttons before and after it, and the wrapper must lie on the box of that element.
 4. A click on a button of the view must reach the view, and a click on the item of the menu that opens over the view must pick the item without reaching the view.
@@ -687,7 +701,7 @@ The steps run on WebGPU, whose views stack under overlays of their own, and on W
 
 A page learns its speakers from the destination of its audio context, which exists only once the app opened its output, so only a browser shows that the mix of an app takes the speakers of the page. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-audio-route` and serves it. The app keeps the layout of its mix following the output, as the default `auto` of `audio.channels` does, and logs the layout of its mix whenever it changes and every `audioRouteChanged`, `audioInterrupted` and `audioResumed` that it hears. The space key asks for the session of a music player.
+1. It builds the site of the app `engine/tests/data/web-audio-route` and serves it. The app keeps the layout of its mix following the output, as the default `auto` of `audio.channels` does, and logs the layout of its mix whenever it changes and every `audioRouteChanged`, `audioInterrupted` and `audioResumed` that it hears. The space key asks for the session of a music player.
 2. The driver `engine/tests/web/audio-route-check.mjs` opens the page in a headless Chrome whose audio contexts have a destination with the speakers that the driver names, six at first, since the fake audio device of the browser has two channels.
 3. The mix must take the layout `surround51`, and the page must hand the destination of its context the six channels of the output. The app may hear no route change for them, since these are the first speakers that the page learns, so the change of the next step must be the first one that it hears.
 4. The driver gives the page eight speakers and tells it that the devices changed, as a browser does when the person plugs in speakers, and the app must hear a route change and the mix must take the layout `surround71`.
@@ -703,7 +717,7 @@ The steps run on the page and in the Worker mode, whose page keeps the audio con
 
 A page writes numbers, dates and lists through the `Intl` of its browser, and the day that starts the weeks of a language comes from the week of `Intl.Locale`, which some browsers do not tell, such as Firefox before 153. The engine then takes that day from the data of the CLDR, so the date pickers start their weeks on the same day in every browser. The names of the months and the days of a language come from that data too, since `Intl` writes them only inside a date. So `haylen engine test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-calendar`, which logs the first day of the week and the clock of German, American English and the Arabic of Egypt, a few numbers in Spanish and English and the Greek name of March, and serves it.
+1. It builds the site of the app `engine/tests/data/web-calendar`, which logs the first day of the week and the clock of German, American English and the Arabic of Egypt, a few numbers in Spanish and English and the Greek name of March, and serves it.
 2. The driver `engine/tests/web/calendar-check.mjs` opens the page in a headless Chrome, which tells the week of a language, and the page must read Monday, Sunday and Saturday with the clocks `h23`, `h12` and `h12`. It must write 1234 without a group and 12345 with one in Spanish, a number that rounds to zero without a sign and a compact number with its digits, and name March `Μάρτιος`, as a calendar does.
 3. Then the driver opens the page with a script that takes the week of `Intl.Locale` away before any script of the page runs, and the page must read the same first day of the week for the three languages.
 
