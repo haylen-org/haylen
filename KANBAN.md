@@ -19061,7 +19061,7 @@ No notebook Windows do dono, o MSVC em português escreve a linha das dependênc
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** A causa está achada e a correção está na `main` (`7dc2fd4df8`): um passe que limpava uma fatia dizia ao Vulkan que o conteúdo do nível inteiro podia sair, e numa imagem 3D isso alcança as outras fatias. O teste do card já falha com o defeito na MX110, então é ele que prova a cura. Falta rodar nela com a correção.
+- **Progress:** A causa está achada e a correção está na `main` (`7dc2fd4df8`): um passe que limpava uma fatia dizia ao Vulkan que o conteúdo do nível inteiro podia sair, e numa imagem 3D isso alcança as outras fatias. O teste do card falha na MX110 sem a correção e passa com ela, em quatro rodadas de quatro. Falta só ver as camadas de validação num Linux.
 
 #### Description
 
@@ -19069,13 +19069,13 @@ No notebook Windows do dono, o teste `GpuTextureTest.ReadsTheFirstSliceOfAVolume
 
 #### Acceptance criteria
 
-- [ ] O teste passa no Vulkan da MX110 sem mudar o teste nem a sua tolerância.
+- [x] O teste passa no Vulkan da MX110 sem mudar o teste nem a sua tolerância.
 - [ ] As camadas de validação do Vulkan não acusam nada no teste.
-- [ ] Um teste de regressão falha sem a correção, ou a entrada da tabela de problemas de drivers tem a prova e a versão do driver.
+- [x] Um teste de regressão falha sem a correção, ou a entrada da tabela de problemas de drivers tem a prova e a versão do driver.
 
 #### Testes pendentes
 
-- [ ] **Notebook Windows com a GeForce MX110, Vulkan:** `haylen engine test --gpu --graphics-api vulkan`, teste `GpuTextureTest.ReadsTheFirstSliceOfAVolumeRenderTarget`. Esperado: A primeira fatia volta com a cor que o teste espera, `#FFFF0000`.
+- [x] **Notebook Windows com a GeForce MX110, Vulkan:** `haylen engine test --gpu --graphics-api vulkan`, teste `GpuTextureTest.ReadsTheFirstSliceOfAVolumeRenderTarget`. Esperado: A primeira fatia volta com a cor que o teste espera, `#FFFF0000`.
 - [ ] **Linux com as camadas de validação do Vulkan:** O mesmo teste, com as camadas ligadas. Esperado: O teste passa e as camadas não acusam nada.
 
 #### Attachments
@@ -24334,7 +24334,7 @@ O `haylen sdk build` de Windows em Release para no erro LNK1248, porque `haylen-
 - **Priority:** high
 - **Complexity:** 6
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Escrito e lido em uma branch: uma superfície que nenhum efeito do mundo alcança desenha por um programa com 1.048 linhas, contra 3.033 do maior, e uma luz nunca se apaga enquanto o programa maior compila. No Windows, com os alvos do Direct3D 11 e do SPIR-V, o pacote tem 39,6 MB, contra 37,1 da `main`, todas as variantes compilam, e o tempo de processador é de 3.107 segundos, contra 3.543. Falta a mesma medição no Linux e comparar as imagens de referência em todas as APIs.
+- **Progress:** Escrito e lido em uma branch: uma superfície que nenhum efeito do mundo alcança desenha por um programa com 1.048 linhas, contra 3.033 do maior, e uma luz nunca se apaga enquanto o programa maior compila. Numa máquina Linux de 32 núcleos, parada e sem cache, o pacote compila em 183 segundos com 48,7 MB, contra 147 segundos e 44,3 MB da `main`. No Windows, com os alvos do Direct3D 11 e do SPIR-V, o pacote tem 39,6 MB, contra 37,1, e gasta 3.107 segundos de processador, contra 3.543. Falta comparar as imagens de referência em todas as APIs e medir o ganho numa placa modesta.
 
 #### Description
 
