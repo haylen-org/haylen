@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `701a957e182afd4d2923ff43b44c2fbfc9b973005e04983ab239e8e2a99bffec`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `80724dd9bc9df1b71103933f2ffc4374b55568495cc5f1b1276af64b7ce31e9c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -290,6 +290,8 @@ static const char HAYLEN_ANIMATION2D_ANIMATORS2D_SERVICE[] = "haylen.animation2d
 typedef struct HaylenAnimation2DAnimators2DTable {
     // Gives the animator a skeleton, such as one of `Skeletons2D`, with a new pose at its rest, or takes the skeleton away. Its clip and the clips of its layers start again, and its modifiers bind to the new skeleton. Fails with `notFound` for a skeleton whose clips key a track that no plugin added and with `invalid` for one that lacks a bone that the mask of a layer names.
     HaylenResult (*setSkeleton)(void* self, uint64_t tree, uint64_t node, HaylenHandle skeleton, HaylenError* error);
+    // Moves the speed of the animator evenly over the seconds of the updates, or at once for 0 seconds, so a walk slows to a stop or turns to play backward without a jump. The clips that start while it changes take it on, and setting the property `speed` ends the change.
+    HaylenResult (*fadeSpeed)(void* self, uint64_t tree, uint64_t node, float speed, float seconds, HaylenError* error);
     // Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the skeleton of its own from its start. Fails with `invalid` for a name that a layer holds already, a clip or a bone of the mask that the skeleton lacks, and a weight outside 0 to 1.
     HaylenResult (*addLayer)(void* self, uint64_t tree, uint64_t node, HaylenString name, const HaylenAnimationAnimatorLayer* layer, HaylenError* error);
     // Removes a layer, or does nothing without one of the name. Fails with `invalid` for a layer that the blend of the animator names.

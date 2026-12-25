@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 496 of the contract.
+The engine follows version 497 of the contract.
 
 ## The context ai
 
@@ -742,6 +742,7 @@ In Lua: A script holds the animator itself, the `Animator2D` that `animation2d.a
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `setSkeleton(tree: u64, node: u64, skeleton: handle<Skeleton2D>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed`, `unsupported` | Gives the animator a skeleton, such as one of `Skeletons2D`, with a new pose at its rest, or takes the skeleton away. Its clip and the clips of its layers start again, and its modifiers bind to the new skeleton. Fails with `notFound` for a skeleton whose clips key a track that no plugin added and with `invalid` for one that lacks a bone that the mask of a layer names. |
+| `fadeSpeed(tree: u64, node: u64, speed: f32, seconds: f32)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the speed of the animator evenly over the seconds of the updates, or at once for 0 seconds, so a walk slows to a stop or turns to play backward without a jump. The clips that start while it changes take it on, and setting the property `speed` ends the change. |
 | `addLayer(tree: u64, node: u64, name: string, layer: struct<animation.AnimatorLayer>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the skeleton of its own from its start. Fails with `invalid` for a name that a layer holds already, a clip or a bone of the mask that the skeleton lacks, and a weight outside 0 to 1. |
 | `removeLayer(tree: u64, node: u64, name: string)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Removes a layer, or does nothing without one of the name. Fails with `invalid` for a layer that the blend of the animator names. |
 | `fadeLayer(tree: u64, node: u64, name: string, weight: f32, seconds: f32)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves the weight of a layer evenly over the seconds of the updates, or at once for 0 seconds. |

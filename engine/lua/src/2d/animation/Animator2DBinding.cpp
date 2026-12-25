@@ -40,7 +40,7 @@ using haylen::animation2d::Animator2D;
 
 void Animator2DBinding::install(lua_State* L) {
     lua::nodes::ComponentEvents::add(L, "animator2d", &lua::Binding::native<&create>);
-    lua::ClassBuilder<Animator2D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("holding", &lua::Binding::native<&getHolding>, &lua::Binding::native<&setHolding>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("elapsed", &lua::Binding::native<&elapsed>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("pose", &lua::Binding::native<&pose>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).property("blend", &lua::Binding::native<&getBlend>, &lua::Binding::native<&setBlend>).property("blendParameter", &lua::Binding::native<&getBlendParameter>, &lua::Binding::native<&setBlendParameter>).function("addModifier", &lua::Binding::native<&addModifier>).function("removeModifier", &lua::Binding::native<&removeModifier>).function("modifier", &lua::Binding::native<&modifier>).property("modifiers", &lua::Binding::native<&modifiers>).function("modifierWeight", &lua::Binding::native<&modifierWeight>).function("fadeModifier", &lua::Binding::native<&fadeModifier>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Animator2D>>).install();
+    lua::ClassBuilder<Animator2D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("holding", &lua::Binding::native<&getHolding>, &lua::Binding::native<&setHolding>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("elapsed", &lua::Binding::native<&elapsed>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("pose", &lua::Binding::native<&pose>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeSpeed", &lua::Binding::native<&fadeSpeed>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).property("blend", &lua::Binding::native<&getBlend>, &lua::Binding::native<&setBlend>).property("blendParameter", &lua::Binding::native<&getBlendParameter>, &lua::Binding::native<&setBlendParameter>).function("addModifier", &lua::Binding::native<&addModifier>).function("removeModifier", &lua::Binding::native<&removeModifier>).function("modifier", &lua::Binding::native<&modifier>).property("modifiers", &lua::Binding::native<&modifiers>).function("modifierWeight", &lua::Binding::native<&modifierWeight>).function("fadeModifier", &lua::Binding::native<&fadeModifier>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Animator2D>>).install();
     lua::animation::StateGraphBinding::addTarget(L, lua::Type<Animator2D>::kName, &makeTarget);
     lua::SnapshotSubjects::add<Animator2D>(L);
 }
@@ -262,6 +262,15 @@ int Animator2DBinding::setBlendParameter(lua_State* L) {
 int Animator2DBinding::layerWeight(lua_State* L) {
     lua::Stack::push(L, check(L).getLayerWeight(lua::Stack::read<std::string_view>(L, 2)));
     return 1;
+}
+
+// Moves the speed with `fadeSpeed(speed[, seconds])`, at once without seconds.
+int Animator2DBinding::fadeSpeed(lua_State* L) {
+    Animator2D& animator = check(L);
+    const float speed = lua::Stack::read<float>(L, 2);
+    const float seconds = lua_isnoneornil(L, 3) ? 0.0F : lua::Stack::read<float>(L, 3);
+    animator.fadeSpeed(speed, seconds);
+    return 0;
 }
 
 // Moves the weight of a layer with `fadeLayer(name, weight[, seconds])`, at once without seconds.

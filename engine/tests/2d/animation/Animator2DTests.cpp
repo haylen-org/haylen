@@ -497,6 +497,41 @@ TEST_F(Animator2DTest, UpdatesItsCrossfadesAndLayersWithoutAllocating) {
 }
 
 // A simulation that rolls back takes the clip, its crossfade and the layers back to a step through the part of the animator, which poses the pose at it, and the steps after it reach the same state as the first time, while the part allocates nothing once it kept a state of every step.
+// The speed moves evenly toward the speed of the change, a paused animator holds it, a clip that starts meanwhile takes it on, and setting the speed ends the change.
+TEST_F(Animator2DTest, SlowsToAStopOverTheSecondsOfAChangeOfSpeed) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "wave"}});
+    animator.setSkeleton(hero());
+    // clang-format off
+    const auto run = [&tree](int updates) {
+        for (int update = 0; update < updates; ++update) {
+            tree->getComponents().run(nodes::Phase::Update, 0.05F);
+        }
+    };
+    // clang-format on
+
+    animator.fadeSpeed(0.0F, 0.5F);
+    run(5);
+    EXPECT_NEAR(animator.getSpeed(), 0.5F, 1e-3F);
+    animator.setPaused(true);
+    run(5);
+    EXPECT_NEAR(animator.getSpeed(), 0.5F, 1e-3F);
+    animator.setPaused(false);
+
+    animator.setClip("lift");
+    run(6);
+    EXPECT_EQ(animator.getSpeed(), 0.0F);
+    const float rest = animator.getTime();
+    run(3);
+    EXPECT_EQ(animator.getTime(), rest);
+
+    animator.fadeSpeed(2.0F, 1.0F);
+    animator.setSpeed(1.0F);
+    run(3);
+    EXPECT_EQ(animator.getSpeed(), 1.0F);
+    EXPECT_THROW(animator.fadeSpeed(0.5F, -1.0F), std::invalid_argument);
+}
+
 TEST_F(Animator2DTest, RollsBackItsClipCrossfadeAndLayersThroughAPartOfTheSnapshots) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "wave"}});
@@ -511,6 +546,7 @@ TEST_F(Animator2DTest, RollsBackItsClipCrossfadeAndLayersThroughAPartOfTheSnapsh
         if (index == 3) {
             target.play("lift", 0.0F, {.seconds = 0.4F});
             animator.fadeLayer("flap", 1.0F, 0.3F);
+            animator.fadeSpeed(-1.0F, 0.4F);
         }
 
         tree->getComponents().run(nodes::Phase::Update, 0.1F);

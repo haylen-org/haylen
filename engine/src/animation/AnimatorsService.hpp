@@ -77,6 +77,11 @@ template <typename Types> class AnimatorsService : public Types::Provider {
         core::ContractError::asInvalidResult([&] { animator.removeLayer(name); });
     }
 
+    void fadeSpeed(std::uint64_t tree, std::uint64_t node, float speed, float seconds) override {
+        Animator animator = find(tree, node);
+        core::ContractError::asInvalidResult([&] { animator.fadeSpeed(speed, seconds); });
+    }
+
     void fadeLayer(std::uint64_t tree, std::uint64_t node, std::string_view name, float weight, float seconds) override {
         Animator animator = find(tree, node);
         core::ContractError::asInvalidResult([&] { animator.fadeLayer(name, weight, seconds); });

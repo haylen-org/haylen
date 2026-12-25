@@ -852,7 +852,7 @@ An `Animator2D` is the handle of the `animator2d` component of a 2D node, which 
 | `clip` | string or nil | read and write | The name of the clip that plays, or nil for none. Setting another one plays that clip from its start, the one that plays already goes on, so `time = 0` starts it over, and nil stops. An animator without a skeleton raises `The animator of "<path>" has no skeleton, so it has no clip "<name>" to play. Give it a skeleton first.`, and a name of no clip of the skeleton raises `The skeleton of the animator of "<path>" holds no clip named "<name>".`. |
 | `playing` | boolean | read | Whether a clip plays, which needs the skeleton and the clip that `clip` names. |
 | `time` | number | read and write | The time in the clip, as `ClipPlayer2D` has it, or the time the next clip starts at while none plays. A time outside the clip raises `The time <time> lies outside the clip "<name>", which lasts <seconds> seconds.`, and a time below zero while none plays raises `The time of an animator is a finite number of seconds from zero, while it was given <value>.`. |
-| `speed` | number | read and write | How fast it plays, negative to play backward. |
+| `speed` | number | read and write | How fast it plays, negative to play backward. Setting it ends a change that [`animator:fadeSpeed`](#animatorfadespeedspeed-seconds) started. |
 | `paused` | boolean | read and write | Whether the time stands still, for the clip, the clips of the layers and their fades. |
 | `holding` | boolean | read and write | Whether a clip of `'once'` holds its last pose once it ends, `true` by default, or lets go of the pose there, so the parts it moved go back to the rest pose under the layers. |
 | `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. |
@@ -881,6 +881,15 @@ local knight = tree:add({name = 'knight', components = {skeleton2d = {}}})
 local animator = animation2d.animator(knight:addComponent('animator2d', {clip = 'walk', speed = 1.5}))
 animator.skeleton = assets.load('characters/knight.skeleton')
 animator.pose.skin = 'blue'
+```
+
+### animator:fadeSpeed(speed, seconds)
+
+Moves the `speed` to `speed` evenly over `seconds` of updates, or at once without `seconds`, so a walk slows to a stop or turns to play backward without a jump. The clips that start while the speed changes take it on, and a paused animator or one that plays no clip holds it. A speed that is not finite raises `The speed of the animator of "<path>" is a finite number, while it was given <speed>.`, and seconds below zero raise `The speed of the animator of "<path>" changes over a finite number of seconds from zero, while it was given <seconds>.`.
+
+```lua
+-- The windmill runs down once the wind stops.
+animator:fadeSpeed(0, 1.5)
 ```
 
 ### animator:addLayer(name, options)
@@ -1580,6 +1589,8 @@ scene.push({
 | `A layer of an animator plays a clip, so its option "clip" names a clip of the skeleton of the animator.` | Raised by `animator:addLayer`, as its section explains. |
 | `A layer of the animator of "<path>" needs a name, which the animator finds it by.` | Raised by `animator:addLayer`, as its section explains. |
 | `The animator of "<path>" holds a layer named "<name>" already.` | Raised by `animator:addLayer`, as its section explains. |
+| `The speed of the animator of "<path>" is a finite number, while it was given <speed>.` | Raised by `animator:fadeSpeed`, as its section explains. |
+| `The speed of the animator of "<path>" changes over a finite number of seconds from zero, while it was given <seconds>.` | Raised by `animator:fadeSpeed`, as its section explains. |
 | `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.` | Raised by `animator:addLayer` and `animator:fadeLayer`, as their sections explain. |
 | `The speed of the layer "<name>" must be a finite number.` | Raised by `animator:addLayer`, as its section explains. |
 | `The animator of "<path>" has no skeleton, so it has no clip "<clip>" for the layer "<name>". Give it a skeleton first.` | Raised by `animator:addLayer`, as its section explains. |

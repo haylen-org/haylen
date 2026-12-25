@@ -271,6 +271,8 @@ void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
     entry->clip = source.clip;
     entry->options = source.options;
     entry->holding = source.holding;
+    entry->speedTarget = source.speedTarget;
+    entry->speedRate = source.speedRate;
     if (source.playback.player) {
         const ClipPlayer2D& played = *source.playback.player;
         entry->options = {.loop = played.getLoop(), .speed = played.getSpeed(), .paused = played.isPaused()};
@@ -355,7 +357,7 @@ bool AnimatorComponent2D::Pool::isAnimating(std::span<const std::uint8_t> active
         if (entry.isHeld()) {
             continue;
         }
-        if (entry.playback.fading) {
+        if (entry.playback.fading || entry.isChangingSpeed()) {
             return true;
         }
         if (std::ranges::any_of(entry.treeLeaves, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->shows && leaf->player->isMoving(); })) {
@@ -425,13 +427,14 @@ float AnimatorComponent2D::Entry::getSpeed() const noexcept {
 void AnimatorComponent2D::Entry::setSpeed(float value) {
     if (playback.player) {
         playback.player->setSpeed(value);
-        return;
-    }
-    if (!std::isfinite(value)) {
+    } else if (!std::isfinite(value)) {
         throw std::invalid_argument("The speed of an animator is a finite number.");
+    } else {
+        options.speed = value;
     }
 
-    options.speed = value;
+    speedTarget = value;
+    speedRate = 0.0F;
 }
 
 animation::Loop AnimatorComponent2D::Entry::getLoop() const noexcept {
@@ -696,8 +699,23 @@ bool AnimatorComponent2D::Entry::isHeld() const noexcept {
     return playback.player ? playback.player->isPaused() : options.paused;
 }
 
+bool AnimatorComponent2D::Entry::isChangingSpeed() const noexcept {
+    return playback.player && speedRate != 0.0F && playback.player->getSpeed() != speedTarget;
+}
+
+void AnimatorComponent2D::Entry::advanceSpeed(float step) {
+    if (!isChangingSpeed()) {
+        return;
+    }
+
+    const float speed = playback.player->getSpeed();
+    const float change = speedRate * step;
+    playback.player->setSpeed(speed < speedTarget ? std::min(speedTarget, speed + change) : std::max(speedTarget, speed - change));
+}
+
 void AnimatorComponent2D::Entry::advance(float deltaSeconds) {
     const float step = isHeld() ? 0.0F : deltaSeconds;
+    advanceSpeed(step);
     advancePlayback(playback, step, nullptr);
     advanceTree(step);
     for (Layer& layer : layers) {
@@ -954,6 +972,8 @@ void AnimatorComponent2D::Entry::save(Animator2D::State& state) const {
     state.clip = clip;
     state.options = options;
     state.holding = holding;
+    state.speedTarget = speedTarget;
+    state.speedRate = speedRate;
     state.blendParameter = blendParameter;
     playback.save(state.playback);
     state.layers.resize(layers.size());
@@ -1011,6 +1031,8 @@ void AnimatorComponent2D::Entry::restore(const Animator2D::State& state) {
     }
     options = state.options;
     holding = state.holding;
+    speedTarget = state.speedTarget;
+    speedRate = state.speedRate;
     blendParameter = state.blendParameter;
     playback.restore(state.playback, skeleton);
 
@@ -1077,6 +1099,8 @@ std::uint64_t AnimatorComponent2D::Entry::computeStateHash() const noexcept {
     hash.mix(options.time ? 1U : 0U);
     hash.mix(std::bit_cast<std::uint32_t>(options.time.value_or(0.0F)));
     hash.mix(holding ? 1U : 0U);
+    hash.mix(std::bit_cast<std::uint32_t>(speedTarget));
+    hash.mix(std::bit_cast<std::uint32_t>(speedRate));
     hash.mix(std::bit_cast<std::uint32_t>(blendParameter.x));
     hash.mix(std::bit_cast<std::uint32_t>(blendParameter.y));
     playback.mix(hash);

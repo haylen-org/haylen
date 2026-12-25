@@ -292,6 +292,13 @@ scene.push({
 })
 ```
 
+The method `animator:fadeSpeed(speed, seconds)` moves the speed evenly over the seconds, so a windmill runs down, a walk slows to a stop and a clip turns to play backward without a jump. The clips that start while it changes take it on:
+
+```lua
+animator.clip = 'walk'
+animator:fadeSpeed(0, 0.4)
+```
+
 ### Layers of an animator
 
 A layer plays one more clip of the skeleton over the clip of the animator, with its own time, loop and weight: `animator:addLayer(name, {clip, weight, loop, speed})`. Later layers mix over earlier ones, so a walk as the clip and a wave as a layer mix into a walking wave. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer of an aim moves the arm and leaves the legs to the walk.

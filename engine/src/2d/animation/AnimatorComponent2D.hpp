@@ -155,6 +155,10 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         std::string clip{};
         ClipPlayer2D::Options options{};
         bool holding = true;
+
+        // The speed that a change of speed moves to, at a rate of speed per second, which is zero while the speed holds.
+        float speedTarget = 1.0F;
+        float speedRate = 0.0F;
         Playback playback{};
         std::shared_ptr<const Skeleton2D> skeleton{};
         std::shared_ptr<Pose2D> pose{};
@@ -259,6 +263,8 @@ class AnimatorComponent2D final : public nodes::ComponentType {
 
         // Whether the time of the animator stands still, for its clip, the clips of its layers and the fades.
         [[nodiscard]] bool isHeld() const noexcept;
+        [[nodiscard]] bool isChangingSpeed() const noexcept;
+        void advanceSpeed(float step);
 
         // Moves the clips, their crossfades and the weights of the layers by the time, and queues the events that the playing clips passed.
         void advance(float deltaSeconds);

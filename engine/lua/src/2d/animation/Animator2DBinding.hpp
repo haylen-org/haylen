@@ -60,6 +60,7 @@ class Animator2DBinding final {
     static int removeLayer(lua_State* L);
     static int layers(lua_State* L);
     static int layerWeight(lua_State* L);
+    static int fadeSpeed(lua_State* L);
     static int fadeLayer(lua_State* L);
     static int getBlend(lua_State* L);
     static int setBlend(lua_State* L);

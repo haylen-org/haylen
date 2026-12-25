@@ -162,6 +162,23 @@ float Animator2D::getLayerWeight(std::string_view name) const {
     return AnimatorComponent2D::find(component).entry.getLayer(name).settings.weight;
 }
 
+void Animator2D::fadeSpeed(float speed, float seconds) {
+    AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
+    if (!std::isfinite(speed)) {
+        throw std::invalid_argument(std::format("The speed of the animator of \"{}\" is a finite number, while it was given {}.", entry.node.getPath(), speed));
+    }
+    if (!std::isfinite(seconds) || seconds < 0.0F) {
+        throw std::invalid_argument(std::format("The speed of the animator of \"{}\" changes over a finite number of seconds from zero, while it was given {}.", entry.node.getPath(), seconds));
+    }
+    if (seconds == 0.0F) {
+        entry.setSpeed(speed);
+        return;
+    }
+
+    entry.speedTarget = speed;
+    entry.speedRate = std::abs(speed - entry.getSpeed()) / seconds;
+}
+
 void Animator2D::fadeLayer(std::string_view name, float weight, float seconds) {
     AnimatorComponent2D::Layer& layer = AnimatorComponent2D::find(component).entry.getLayer(name);
     if (!(weight >= 0.0F && weight <= 1.0F)) {

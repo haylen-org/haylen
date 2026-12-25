@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `95ab9ac38eec45def665d582e7b550bf4747fde54aa46b46b9bad8f2721b1009`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `d214761d1e6c68b0f7c7227e2eea70eb7696869d4aea06b5e8638142431d4198`.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,7 @@ class Animators2DProvider {
     }
 
     virtual void setSkeleton(std::uint64_t tree, std::uint64_t node, HaylenHandle skeleton) = 0;
+    virtual void fadeSpeed(std::uint64_t tree, std::uint64_t node, float speed, float seconds) = 0;
     virtual void addLayer(std::uint64_t tree, std::uint64_t node, std::string_view name, const haylen::animation::AnimatorLayer& layer) = 0;
     virtual void removeLayer(std::uint64_t tree, std::uint64_t node, std::string_view name) = 0;
     virtual void fadeLayer(std::uint64_t tree, std::uint64_t node, std::string_view name, float weight, float seconds) = 0;
@@ -67,6 +68,10 @@ class Animators2DProvider {
   private:
     static HaylenResult setSkeletonEntry(void* self, uint64_t tree, uint64_t node, HaylenHandle skeleton, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators2DClient::kName, "setSkeleton", {}}, [&] { static_cast<Animators2DProvider*>(self)->setSkeleton(tree, node, skeleton); });
+    }
+
+    static HaylenResult fadeSpeedEntry(void* self, uint64_t tree, uint64_t node, float speed, float seconds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators2DClient::kName, "fadeSpeed", {}}, [&] { static_cast<Animators2DProvider*>(self)->fadeSpeed(tree, node, speed, seconds); });
     }
 
     static HaylenResult addLayerEntry(void* self, uint64_t tree, uint64_t node, HaylenString name, const HaylenAnimationAnimatorLayer* layer, HaylenError* error) noexcept {
@@ -136,7 +141,7 @@ class Animators2DProvider {
     }
 
     [[nodiscard]] static const HaylenAnimation2DAnimators2DTable& getTable() noexcept {
-        static constexpr HaylenAnimation2DAnimators2DTable table{.setSkeleton = &Animators2DProvider::setSkeletonEntry, .addLayer = &Animators2DProvider::addLayerEntry, .removeLayer = &Animators2DProvider::removeLayerEntry, .fadeLayer = &Animators2DProvider::fadeLayerEntry, .getLayerWeight = &Animators2DProvider::getLayerWeightEntry, .setBlend = &Animators2DProvider::setBlendEntry, .setBlendParameter = &Animators2DProvider::setBlendParameterEntry, .addModifier = &Animators2DProvider::addModifierEntry, .removeModifier = &Animators2DProvider::removeModifierEntry, .fadeModifier = &Animators2DProvider::fadeModifierEntry, .getModifierWeight = &Animators2DProvider::getModifierWeightEntry, .getBones = &Animators2DProvider::getBonesEntry, .readPose = &Animators2DProvider::readPoseEntry, .makeStateGraphPlayer = &Animators2DProvider::makeStateGraphPlayerEntry, .makeSnapshotPart = &Animators2DProvider::makeSnapshotPartEntry};
+        static constexpr HaylenAnimation2DAnimators2DTable table{.setSkeleton = &Animators2DProvider::setSkeletonEntry, .fadeSpeed = &Animators2DProvider::fadeSpeedEntry, .addLayer = &Animators2DProvider::addLayerEntry, .removeLayer = &Animators2DProvider::removeLayerEntry, .fadeLayer = &Animators2DProvider::fadeLayerEntry, .getLayerWeight = &Animators2DProvider::getLayerWeightEntry, .setBlend = &Animators2DProvider::setBlendEntry, .setBlendParameter = &Animators2DProvider::setBlendParameterEntry, .addModifier = &Animators2DProvider::addModifierEntry, .removeModifier = &Animators2DProvider::removeModifierEntry, .fadeModifier = &Animators2DProvider::fadeModifierEntry, .getModifierWeight = &Animators2DProvider::getModifierWeightEntry, .getBones = &Animators2DProvider::getBonesEntry, .readPose = &Animators2DProvider::readPoseEntry, .makeStateGraphPlayer = &Animators2DProvider::makeStateGraphPlayerEntry, .makeSnapshotPart = &Animators2DProvider::makeSnapshotPartEntry};
         return table;
     }
 };

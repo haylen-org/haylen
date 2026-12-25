@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `b6a7140c539b7fe0d8a5bce1f5d6b8976d0d1faa7316499f52917beaa7cd57f1`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `0ce077559fe52d05b95c9c973825f72f9748e135b4d7b687177d193f519d992b`.
 #pragma once
 
 #include <functional>
@@ -14,6 +14,7 @@ class FakeAnimation2DAnimators2D final : public haylen::animation2d::Animators2D
   public:
     struct Answers {
         std::function<void(std::uint64_t tree, std::uint64_t node, HaylenHandle skeleton)> setSkeleton;
+        std::function<void(std::uint64_t tree, std::uint64_t node, float speed, float seconds)> fadeSpeed;
         std::function<void(std::uint64_t tree, std::uint64_t node, std::string_view name, const haylen::animation::AnimatorLayer& layer)> addLayer;
         std::function<void(std::uint64_t tree, std::uint64_t node, std::string_view name)> removeLayer;
         std::function<void(std::uint64_t tree, std::uint64_t node, std::string_view name, float weight, float seconds)> fadeLayer;
@@ -37,6 +38,13 @@ class FakeAnimation2DAnimators2D final : public haylen::animation2d::Animators2D
         calls.emplace_back("setSkeleton");
         if (answers.setSkeleton) {
             answers.setSkeleton(tree, node, skeleton);
+        }
+    }
+
+    void fadeSpeed(std::uint64_t tree, std::uint64_t node, float speed, float seconds) override {
+        calls.emplace_back("fadeSpeed");
+        if (answers.fadeSpeed) {
+            answers.fadeSpeed(tree, node, speed, seconds);
         }
     }
 

@@ -303,7 +303,12 @@
           ]
         }
       ],
-      "together": [["save", "restore"]],
+      "together": [
+        [
+          "save",
+          "restore"
+        ]
+      ],
       "functions": [
         {
           "name": "create",
@@ -328,7 +333,9 @@
         },
         {
           "name": "bind",
-          "optional": {"answers": null},
+          "optional": {
+            "answers": null
+          },
           "documentation": "Finds the bones that a modifier moves in the skeleton of its animator, before its first update and again whenever the animator takes another skeleton. Fails with `invalid` and a sentence that names the bone for a skeleton that lacks it.",
           "thread": "frame",
           "errors": [
@@ -371,7 +378,10 @@
         },
         {
           "name": "isMoving",
-          "optional": {"answers": false, "documentation": "The pose counts as still once its clips and its target rest, so an app that draws only what changed stops drawing it."},
+          "optional": {
+            "answers": false,
+            "documentation": "The pose counts as still once its clips and its target rest, so an app that draws only what changed stops drawing it."
+          },
           "documentation": "Tells whether a modifier goes on moving the pose while neither the clips nor its target move, as a cape that swings on, so an app that draws only what changed draws its next frame.",
           "thread": "frame",
           "errors": [],
@@ -389,7 +399,9 @@
         },
         {
           "name": "reset",
-          "optional": {"answers": null},
+          "optional": {
+            "answers": null
+          },
           "documentation": "Forgets what a modifier kept from the updates before, so its next update starts from the pose as it is, as after a character jumps to another place.",
           "thread": "frame",
           "errors": [
@@ -405,7 +417,9 @@
         },
         {
           "name": "save",
-          "optional": {"answers": null},
+          "optional": {
+            "answers": null
+          },
           "documentation": "Writes the values that a modifier keeps between updates, which the saved states of the animator hold, such as those that a game with rollback goes back to. A modifier that keeps nothing writes none.",
           "thread": "frame",
           "errors": [
@@ -426,7 +440,9 @@
         },
         {
           "name": "restore",
-          "optional": {"answers": null},
+          "optional": {
+            "answers": null
+          },
           "documentation": "Takes back the values that `save` wrote. Fails with `invalid` for values that a modifier of other bones wrote.",
           "thread": "frame",
           "errors": [
@@ -448,7 +464,9 @@
         },
         {
           "name": "destroy",
-          "optional": {"answers": null},
+          "optional": {
+            "answers": null
+          },
           "documentation": "Lets go of a modifier that no animator and no script holds anymore. The kind lets go of the modifiers that are left itself once it was removed.",
           "thread": "frame",
           "errors": [],
@@ -593,6 +611,38 @@
               "name": "skeleton",
               "type": "handle<Skeleton2D>",
               "documentation": "The skeleton, or 0 to take the skeleton away."
+            }
+          ]
+        },
+        {
+          "name": "fadeSpeed",
+          "documentation": "Moves the speed of the animator evenly over the seconds of the updates, or at once for 0 seconds, so a walk slows to a stop or turns to play backward without a jump. The clips that start while it changes take it on, and setting the property `speed` ends the change.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "stale",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "tree",
+              "type": "u64",
+              "documentation": "The key of the tree, as `haylen.nodes.Trees` names it."
+            },
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The key of the node of the animator."
+            },
+            {
+              "name": "speed",
+              "type": "f32",
+              "documentation": "The speed that the animator ends at, negative to play backward."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The seconds of the change, from 0."
             }
           ]
         },

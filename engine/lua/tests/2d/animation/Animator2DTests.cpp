@@ -119,6 +119,7 @@ TEST_F(Animator2DTest, MixesLayersOverItsClip) {
     fixture.runLua("animator.skeleton = skeleton animator.loop = 'loop' animator:addLayer('lift', {clip = 'lift', weight = 0.5, loop = 'once'})");
     fixture.frames(70);
     EXPECT_EQ(lua("return string.format('%.1f %s', animator.pose:bone('body').y, table.concat(animator.layers, ','))"), "-37.0 lift");
+    EXPECT_EQ(fixture.lua("local before = animator.speed animator:fadeSpeed(3) local now = animator.speed animator:fadeSpeed(before, 0) return now .. ' ' .. tostring(animator.speed == before)"), "3.0 true");
     fixture.runLua("animator:fadeLayer('lift', 0, 0.5)");
     fixture.frames(15);
     EXPECT_EQ(lua("return string.format('%.2f', animator:layerWeight('lift'))"), "0.25");
