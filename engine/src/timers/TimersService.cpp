@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "core/ParentMode.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/HeldCallback.hpp"
@@ -76,7 +75,7 @@ std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle 
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A timer needs a finite number of seconds.");
     }
 
-    const auto callback = std::make_shared<core::HeldCallback>(lifetimes->toLifetime(owner), std::move(held));
+    const auto callback = std::make_shared<core::HeldCallback>(owners->toLifetime(owner), std::move(held));
 
     // clang-format off
     return [callback, id] {
@@ -87,7 +86,7 @@ std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle 
 }
 
 core::TimerScheduler::Options TimersService::toScheduled(const TimersClient::Options& options, std::function<core::ProcessMode()> parentMode) const {
-    return {.processMode = options.processMode, .parentMode = std::move(parentMode), .unscaled = options.unscaled, .owner = lifetimes->toLifetime(options.owner)};
+    return {.processMode = options.processMode, .parentMode = std::move(parentMode), .unscaled = options.unscaled, .owner = owners->toLifetime(options.owner)};
 }
 
 HaylenHandle TimersService::keep(core::Connection connection) {

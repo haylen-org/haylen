@@ -1,9 +1,9 @@
 #include "timers/TimersPlugin.hpp"
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/timers/TimersClient.hpp"
 
@@ -19,7 +19,7 @@ void TimersPlugin::define(core::PluginDefinition& definition) {
 }
 
 void TimersPlugin::start(core::Engine& engine) {
-    service.start(engine.getKernel().getLifetimes());
+    service.start(core::Owners(engine.getKernel()));
 }
 
 void TimersPlugin::stop(core::Engine&) {

@@ -2,17 +2,15 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <unordered_map>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/timers/TimersClient.hpp"
 #include "haylen/timers/TimersProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::timers {
 
@@ -22,8 +20,8 @@ class TimersService final : public TimersProvider {
     explicit TimersService(core::TimerScheduler& scheduler) noexcept : timers(scheduler) {}
 
     // Takes the owners of the kernel, which turn the owners of the timers into their lifetimes, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     [[nodiscard]] HaylenHandle after(double seconds, HaylenCallback fired, const TimersClient::Options& options) override;
@@ -45,7 +43,7 @@ class TimersService final : public TimersProvider {
     [[nodiscard]] core::Connection& find(HaylenHandle timer);
 
     core::TimerScheduler& timers;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     std::unordered_map<HaylenHandle, core::Connection> started;
     HaylenHandle next = 1;
 };
