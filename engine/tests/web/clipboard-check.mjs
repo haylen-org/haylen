@@ -1,4 +1,4 @@
-// Opens the page of the clipboard check in a headless Chrome that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, then presses the copy button of the app and prints what happened as JSON. The app writes the clipboard once on its own as it starts, which the browser must refuse, and once more when its button of the UI takes the press, which must reach the clipboard. The page reserves a write at each input, which the write of the app resolves. The page address may name the Worker mode with `hosting=worker`, whose page resolves the reservation once the worker asks. With "touch" the browser emulates a tablet with a touch screen and a finger taps the button, and with "mouse" a desktop window whose mouse clicks it.
+// Opens the page of the clipboard check in a headless Chrome that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, then presses the copy button of the app and the one of the error screen and prints what happened as JSON. The app writes the clipboard once on its own as it starts, which the browser must refuse, and once more when its button of the UI takes the press, which must reach the clipboard. Last, a button stops the app with an error, and the report of its error screen must reach the clipboard once the press of its copy button ends and not before, since a browser counts the lift of a finger as an input of the person and never its touch. The page reserves a write at each input, which the write of the app resolves. The page address may name the Worker mode with `hosting=worker`, whose page resolves the reservation once the worker asks. With "touch" the browser emulates a tablet with a touch screen and a finger taps the button, and with "mouse" a desktop window whose mouse clicks it.
 // Run it with Node: `node clipboard-check.mjs <debugging port> <page address> <touch|mouse>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
@@ -20,9 +20,14 @@ class ClipboardCheck {
                 return window.event?.isTrusted ? writeText.call(this, text) : refuse();
             };
         }`;
-    // How long the browser takes at most to report a promise that nothing heard.
+    // How long the browser takes at most to report a promise that nothing heard, or to write what a press that still lasts wrongly asked for.
     static kReportMilliseconds = 500;
     static kCopied = "Copied by the button of the app.";
+    // The error that the button "Stop the app" raises, which the report of the error screen holds.
+    static kStopped = "The clipboard check stops the app.";
+    // How long the check looks for a button of the error screen, or for its report on the clipboard, at most.
+    static kSettleMilliseconds = 10000;
+    static kPollMilliseconds = 100;
     // The pause between the press and the release of a tap or a click, longer than a frame.
     static kPressMilliseconds = 60;
 
@@ -47,18 +52,74 @@ class ClipboardCheck {
         return { x: canvas.left + Number(match[1]) * canvas.width, y: canvas.top + Number(match[2]) * canvas.height };
     }
 
-    async press(point) {
+    // The middle of the button of the label in the mirror of the UI for screen readers, which places an element over each button of the app and of its error screen, or null when none came within the bound.
+    async findMirrored(label) {
+        const find = `(() => { const button = [...document.querySelectorAll("#haylen-accessibility [role='button']")].find((each) => each.getAttribute("aria-label") === "${label}"); if (button === undefined) { return null; } const box = button.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; })()`;
+        const deadline = Date.now() + ClipboardCheck.kSettleMilliseconds;
+        let point = await this.session.evaluate(find);
+        while (!point && Date.now() < deadline) {
+            await DevtoolsSession.pause(ClipboardCheck.kPollMilliseconds);
+            point = await this.session.evaluate(find);
+        }
+
+        return point ?? null;
+    }
+
+    async pressDown(point) {
         if (this.touch) {
             await this.session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: point.x, y: point.y, id: 1 }] });
-            await DevtoolsSession.pause(ClipboardCheck.kPressMilliseconds);
-            await this.session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
             return;
         }
 
         await this.session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y, button: "none" });
         await this.session.send("Input.dispatchMouseEvent", { type: "mousePressed", x: point.x, y: point.y, button: "left", clickCount: 1 });
-        await DevtoolsSession.pause(ClipboardCheck.kPressMilliseconds);
+    }
+
+    async lift(point) {
+        if (this.touch) {
+            await this.session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+            return;
+        }
+
         await this.session.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: point.x, y: point.y, button: "left", clickCount: 1 });
+    }
+
+    async press(point) {
+        await this.pressDown(point);
+        await DevtoolsSession.pause(ClipboardCheck.kPressMilliseconds);
+        await this.lift(point);
+    }
+
+    // A read of the clipboard that the browser refuses answers nothing, which holds no report.
+    async holdsReport() {
+        return ((await this.clipboard()) ?? "").includes(ClipboardCheck.kStopped);
+    }
+
+    // The error that stops the app is the one error of the log that this part expects.
+    async followErrorScreen() {
+        const session = this.session;
+        session.failsOn = (entry) => (entry.type === "error" && !entry.text.includes(ClipboardCheck.kStopped) ? entry.text : null);
+        await session.evaluate("window.clipboardRefused = false");
+        const stop = await this.findMirrored("Stop the app");
+        if (stop !== null) {
+            await this.press(stop);
+        }
+
+        const copy = stop === null ? null : await this.findMirrored("Copy report");
+        if (!session.step("stopped", copy !== null)) {
+            return;
+        }
+
+        await this.pressDown(copy);
+        await DevtoolsSession.pause(ClipboardCheck.kReportMilliseconds);
+        session.step("kept the report off until the press ends", !(await this.holdsReport()));
+        await this.lift(copy);
+        const deadline = Date.now() + ClipboardCheck.kSettleMilliseconds;
+        while (!(await this.holdsReport()) && Date.now() < deadline) {
+            await DevtoolsSession.pause(ClipboardCheck.kPollMilliseconds);
+        }
+
+        session.step(this.touch ? "copied the report by a tap" : "copied the report by a click", await this.holdsReport());
     }
 
     async follow() {
@@ -94,6 +155,7 @@ class ClipboardCheck {
 
         await DevtoolsSession.pause(ClipboardCheck.kReportMilliseconds);
         session.step("pressed keys while the browser refuses", session.failure === null && (await this.clipboard()) === ClipboardCheck.kCopied);
+        await this.followErrorScreen();
     }
 
     static async run([port, url, mode]) {
