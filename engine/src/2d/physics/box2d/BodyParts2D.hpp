@@ -3,8 +3,10 @@
 #include <box2d/box2d.h>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
+#include <variant>
 #include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
@@ -33,6 +35,12 @@ class BodyParts2D final {
     // Destroys the parts of one child.
     void destroy(std::uint32_t child);
 
+    // Gives the one part of the body the geometry of another shape and returns whether it could, which needs a body of one part and a shape that is a circle, a box, a capsule or one convex polygon. The part stays the same one, so a state saved before the change restores after it, and a part that has the geometry already stays untouched.
+    [[nodiscard]] bool reshape(const CollisionShape2D& shape);
+
+    // Takes the shape of a body from its part where a restored state gave the part another geometry.
+    void readShape();
+
     // Moves the parts of the children after a removed one down by one index.
     void renumber(std::uint32_t removed);
 
@@ -42,10 +50,22 @@ class BodyParts2D final {
     [[nodiscard]] static std::vector<Body2D::Outline> getOutlines(std::uint64_t body, float scale);
 
   private:
+    // The geometry of a shape that one part of Box2D holds.
+    using Geometry = std::variant<b2Circle, b2Capsule, b2Polygon>;
+
     // Round outlines take one step for every two world units of radius, within these bounds for a whole turn.
     static constexpr int kMinimumTurnSteps = 16;
     static constexpr int kMaximumTurnSteps = 96;
 
+    // Returns the geometry of a circle, a box, a capsule or a polygon of one convex piece placed in the space of the body, or nothing for any other shape. A capsule whose ends meet is a circle, since Box2D has no such capsule.
+    [[nodiscard]] static std::optional<Geometry> makeGeometry(const CollisionShape2D& shape, math::Vec2 position, float rotation, float scale);
+    [[nodiscard]] static std::optional<b2Polygon> makePolygon(std::span<const math::Vec2> piece, math::Vec2 position, float rotation, float scale);
+    [[nodiscard]] static b2ShapeId create(b2BodyId body, const b2ShapeDef& def, const Geometry& geometry);
+    [[nodiscard]] static bool holds(b2ShapeId part, const Geometry& geometry);
+    [[nodiscard]] static std::shared_ptr<const CollisionShape2D> toShape(b2ShapeId part, float scale);
+
+    // Returns the part of a body of one part that no child of a compound made.
+    [[nodiscard]] std::optional<b2ShapeId> findOnlyPart() const;
     void buildParts();
     void destroyParts(std::span<const b2ShapeId> parts);
     void buildPart(const CollisionShape2D& shape, math::Vec2 position, float rotation, const PhysicsMaterial2D& material, const CollisionFilter2D& filter, bool sensor, std::optional<std::uint32_t> child);

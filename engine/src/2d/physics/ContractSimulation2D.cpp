@@ -12,6 +12,7 @@
 #include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Fnv1a.hpp"
 
 namespace haylen::physics2d {
 
@@ -156,7 +157,9 @@ bool ContractSimulation2D::restoreState(std::span<const std::byte> bytes) {
 
 std::uint64_t ContractSimulation2D::computeLayoutHash() const {
     require(capabilities.snapshots, Simulation2DClient::kWithoutSnapshots);
-    return client.computeLayoutHash();
+    core::Fnv1a<std::uint64_t> hash(client.computeLayoutHash());
+    hash.mix(shapeChanges);
+    return hash.getValue();
 }
 
 // The shape stays lent while the body has it, and a body that the plugin refuses lends nothing.
@@ -317,6 +320,7 @@ void ContractSimulation2D::setBodyShape(BodyId id, const BodyShape& value) {
         client.setBodyShape(id, crossing);
     });
     // clang-format on
+    shapeChanges += bodies.at(id).shape.shape != value.shape ? 1U : 0U;
     bodies.at(id).shape = value;
 }
 

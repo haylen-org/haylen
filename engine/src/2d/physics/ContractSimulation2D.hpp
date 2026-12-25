@@ -153,6 +153,9 @@ class ContractSimulation2D final : public Simulation2D {
     std::string backend;
     std::unordered_map<BodyId, LentBody> bodies;
     std::vector<Break> breaks;
+
+    // The shapes that bodies changed, which no state of the plugin brings back here, so a state from before a change belongs to another layout.
+    std::uint64_t shapeChanges = 0;
     std::unique_ptr<LentContactFilter2D> contactFilter;
 };
 

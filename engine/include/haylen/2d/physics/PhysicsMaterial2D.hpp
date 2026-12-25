@@ -15,6 +15,8 @@ struct PhysicsMaterial2D {
     float tangentSpeed = 0.0F;
     std::optional<math::Vec2> oneWay{};
 
+    [[nodiscard]] friend bool operator==(const PhysicsMaterial2D&, const PhysicsMaterial2D&) noexcept = default;
+
     // Throws `std::invalid_argument` for a density, friction, restitution or rolling resistance that is negative or not finite, a tangent speed that is not finite and a one-way direction that is zero or not finite.
     void validate() const;
 };

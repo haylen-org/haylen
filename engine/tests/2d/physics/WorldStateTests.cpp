@@ -16,6 +16,7 @@
 #include "haylen/2d/physics/ForceField2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/RigidCharacter2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameQueue.hpp"
@@ -134,6 +135,46 @@ TEST_F(PhysicsWorldState2DTest, ReplaysALateCommandFromTheSnapshotsToTheHashesOf
 
     snapshots.discard(kLastStep);
     EXPECT_FALSE(snapshots.hasStep(kCommandStep));
+}
+
+TEST_F(PhysicsWorldState2DTest, GoesBackOverTheShapesThatARigidCharacterSwitched) {
+    const auto upright = CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, -44.0F}, .second = {0.0F, -12.0F}, .radius = 12.0F});
+    const auto crouched = CollisionShape2D::make(CollisionShape2D::Polygon{{{-12.0F, -24.0F}, {12.0F, -24.0F}, {12.0F, 0.0F}, {-12.0F, 0.0F}}});
+    Scene scene(backend);
+    Scene other(backend);
+    RigidCharacter2D hero(scene.world, {.shape = upright, .position = {-120.0F, 398.0F}});
+    RigidCharacter2D twin(other.world, {.shape = upright, .position = {-120.0F, 398.0F}});
+    scene.run(5);
+    PhysicsWorld2D::State standing;
+    scene.world.save(standing);
+
+    // The hero stays low as it runs into the pile, and the state of that moment holds the low shape for this world and for another one.
+    // clang-format off
+    const auto play = [](RigidCharacter2D& character, Scene& world, int steps) {
+        for (int step = 0; step < steps; ++step) {
+            character.setVelocity({200.0F, character.getVelocity().y});
+            world.run(1);
+        }
+    };
+    // clang-format on
+    ASSERT_TRUE(hero.setShape(crouched));
+    play(hero, scene, 20);
+    PhysicsWorld2D::State low;
+    scene.world.save(low);
+    play(hero, scene, 40);
+    const std::uint64_t ahead = scene.world.computeStateHash();
+
+    scene.world.restore(standing);
+    EXPECT_EQ(hero.getShape()->getKind(), CollisionShape2D::Kind::Capsule);
+    EXPECT_EQ(hero.getBody().getMass(), 70.0F);
+    ASSERT_TRUE(hero.setShape(crouched));
+    play(hero, scene, 60);
+    EXPECT_EQ(scene.world.computeStateHash(), ahead);
+
+    other.world.restore(low);
+    EXPECT_EQ(twin.getShape()->getKind(), CollisionShape2D::Kind::Polygon);
+    play(twin, other, 40);
+    EXPECT_EQ(other.world.computeStateHash(), ahead);
 }
 
 TEST_F(PhysicsWorldState2DTest, RestoresIntoAnotherWorldBuiltInTheSameOrder) {

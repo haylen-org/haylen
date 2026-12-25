@@ -136,6 +136,7 @@ void Simulation2D::unfollowEvents(BodyId id) {
     followEvents(id, {}, false);
     std::erase(wokenBodies, id);
     std::erase(sleepingBodies, id);
+    std::erase(reshapedBodies, id);
 }
 
 void Simulation2D::collectSleepChanges() {
@@ -381,7 +382,7 @@ void Simulation2D::readOwnJoints(b2BodyId body) const {
     std::erase_if(hashedJoints, [body](b2JointId joint) { return !B2_ID_EQUALS(b2Joint_GetBodyB(joint), body); });
 }
 
-// The image of Box2D comes first, after its size, with every body, part, contact, joint, island and tree of the broad phase, and the simulation adds its settings, the length of the last step, the time left of the bodies that drop through one-way platforms, the velocities of the bodies that are not enabled and whether the bodies that report their sleep were awake.
+// The image of Box2D comes first, after its size, with every body, part, contact, joint, island and tree of the broad phase, and the simulation adds its settings, the length of the last step, the time left of the bodies that drop through one-way platforms, the velocities of the bodies that are not enabled, whether the bodies that report their sleep were awake and the bodies whose shape changed while their part stayed.
 void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
     const std::size_t start = bytes.size() + sizeof(std::int32_t);
     const std::int32_t size = writeImage(bytes, start);
@@ -406,6 +407,11 @@ void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
     for (const SleepWatch& watch : sleepWatches) {
         StateBytes2D::write(bytes, toLocalId(watch.body));
         StateBytes2D::write(bytes, watch.awake);
+    }
+
+    StateBytes2D::write(bytes, static_cast<std::uint64_t>(reshapedBodies.size()));
+    for (const BodyId body : reshapedBodies) {
+        StateBytes2D::write(bytes, toLocalId(body));
     }
 }
 
@@ -451,7 +457,7 @@ bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
     breaks.clear();
     wokenBodies.clear();
     sleepingBodies.clear();
-    return readDroppingBodies(bytes) && readHeldVelocities(bytes) && readSleepWatches(bytes) && bytes.empty();
+    return readDroppingBodies(bytes) && readHeldVelocities(bytes) && readSleepWatches(bytes) && readReshapedBodies(bytes) && bytes.empty();
 }
 
 void Simulation2D::keepParts() {
@@ -532,6 +538,31 @@ bool Simulation2D::readSleepWatches(std::span<const std::byte>& bytes) {
 
         watch.body = toWorldId(watch.body);
         sleepWatches.push_back(watch);
+    }
+
+    return true;
+}
+
+// The parts came back with the geometry that they had, so the bodies whose shape changed before the save or after it take their shapes from them.
+bool Simulation2D::readReshapedBodies(std::span<const std::byte>& bytes) {
+    std::uint64_t count = 0;
+    if (!StateBytes2D::read(bytes, count)) {
+        return false;
+    }
+
+    for (const BodyId body : reshapedBodies) {
+        BodyParts2D(*this, body).readShape();
+    }
+
+    reshapedBodies.clear();
+    for (std::uint64_t index = 0; index < count; ++index) {
+        std::uint64_t body = 0;
+        if (!StateBytes2D::read(bytes, body)) {
+            return false;
+        }
+
+        reshapedBodies.push_back(toWorldId(body));
+        BodyParts2D(*this, reshapedBodies.back()).readShape();
     }
 
     return true;
@@ -918,6 +949,14 @@ void Simulation2D::setBodyShape(BodyId id, const BodyShape& value) {
         return;
     }
 
+    // A change of the shape alone keeps the part of a body of one part, so a state saved before the change restores after it.
+    const bool alone = record.shape && record.material == previous.material && record.filter == previous.filter && record.sensor == previous.sensor && record.events == previous.events;
+    if (alone && BodyParts2D(*this, id).reshape(*record.shape)) {
+        b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
+        followShape(id);
+        return;
+    }
+
     try {
         BodyParts2D(*this, id).build();
     } catch (...) {
@@ -1209,35 +1248,17 @@ void Simulation2D::setJointLimits(JointId id, float lower, float upper) {
 }
 
 void Simulation2D::setCharacterShape(BodyId id, std::shared_ptr<const CollisionShape2D> shape) {
-    const auto& capsule = std::get<CollisionShape2D::Capsule>(shape->getGeometry());
-    const float scale = getScale();
-    const b2Capsule made{.center1 = Converter2D::toMeters(capsule.first, scale), .center2 = Converter2D::toMeters(capsule.second, scale), .radius = capsule.radius / scale};
-    bodyShapes.at(id).shape = std::move(shape);
-
-    // Box2D takes a capsule whose ends meet as a circle around their middle.
-    const b2ShapeId part = BodyParts2D::read(id).front();
-    if (b2Distance(made.center1, made.center2) <= Converter2D::kLinearSlop) {
-        const b2Circle round{.center = b2Lerp(made.center1, made.center2, 0.5F), .radius = made.radius};
-        const bool same = b2Shape_GetType(part) == b2_circleShape && isSame(b2Shape_GetCircle(part), round);
-        if (!same) {
-            b2Shape_SetCircle(part, &round);
-        }
-
-        return;
-    }
-
-    if (b2Shape_GetType(part) != b2_capsuleShape || !isSame(b2Shape_GetCapsule(part), made)) {
-        b2Shape_SetCapsule(part, &made);
-    }
+    BodyShape& record = bodyShapes.at(id);
+    record.shape = std::move(shape);
+    static_cast<void>(BodyParts2D(*this, id).reshape(*record.shape));
+    followShape(id);
 }
 
-bool Simulation2D::isSame(const b2Circle& first, const b2Circle& second) noexcept {
-    return first.center.x == second.center.x && first.center.y == second.center.y && first.radius == second.radius;
-}
-
-bool Simulation2D::isSame(const b2Capsule& first, const b2Capsule& second) noexcept {
-    const bool ends = first.center1.x == second.center1.x && first.center1.y == second.center1.y && first.center2.x == second.center2.x && first.center2.y == second.center2.y;
-    return ends && first.radius == second.radius;
+void Simulation2D::followShape(BodyId id) {
+    const auto place = std::ranges::lower_bound(reshapedBodies, id);
+    if (place == reshapedBodies.end() || *place != id) {
+        reshapedBodies.insert(place, id);
+    }
 }
 
 std::unique_ptr<physics2d::CharacterMotion2D> Simulation2D::createCharacter(BodyId body, const Character2D::Options& options) {

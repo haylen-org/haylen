@@ -230,6 +230,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     [[nodiscard]] bool readDroppingBodies(std::span<const std::byte>& bytes);
     [[nodiscard]] bool readHeldVelocities(std::span<const std::byte>& bytes);
     [[nodiscard]] bool readSleepWatches(std::span<const std::byte>& bytes);
+    [[nodiscard]] bool readReshapedBodies(std::span<const std::byte>& bytes);
 
     // The velocities of a body, whether it is enabled or not.
     [[nodiscard]] HeldVelocity getVelocity(BodyId id) const;
@@ -253,6 +254,9 @@ class Simulation2D final : public physics2d::Simulation2D {
     void followEvents(BodyId id, const Body2D::Events& events, bool awake);
     void unfollowEvents(BodyId id);
 
+    // Lists a body whose shape changed while its part stayed.
+    void followShape(BodyId id);
+
     // Lists the bodies whose sleep changed since the end of the step before.
     void collectSleepChanges();
     void readPersists(std::vector<Contact>& contacts) const;
@@ -266,8 +270,6 @@ class Simulation2D final : public physics2d::Simulation2D {
     };
 
     static bool addPart(b2ShapeId shape, void* context);
-    [[nodiscard]] static bool isSame(const b2Circle& first, const b2Circle& second) noexcept;
-    [[nodiscard]] static bool isSame(const b2Capsule& first, const b2Capsule& second) noexcept;
 
     b2WorldId world{};
     b2BodyId ground{};
@@ -286,6 +288,9 @@ class Simulation2D final : public physics2d::Simulation2D {
     std::vector<SleepWatch> sleepWatches;
     std::vector<BodyId> wokenBodies;
     std::vector<BodyId> sleepingBodies;
+
+    // The bodies whose shape changed while their part stayed, in the order of their ids, whose shapes a restore reads from their parts.
+    std::vector<BodyId> reshapedBodies;
 
     // The hashes read the bodies in the order of their ids and the parts and joints of each body into these, on the thread that steps the world.
     mutable std::vector<std::uint64_t> hashedBodies;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <stdexcept>
+#include <variant>
 
 #include "2d/physics/box2d/Converter2D.hpp"
 #include "2d/physics/box2d/Simulation2D.hpp"
@@ -120,25 +121,11 @@ void BodyParts2D::buildPart(const CollisionShape2D& shape, math::Vec2 position, 
 
     std::vector<b2ShapeId> parts;
     switch (shape.getKind()) {
-    case CollisionShape2D::Kind::Circle: {
-        const b2Circle circle{.center = Converter2D::toMeters(position, scale), .radius = std::get<CollisionShape2D::Circle>(shape.getGeometry()).radius / scale};
-        parts.push_back(b2CreateCircleShape(body, &def, &circle));
+    case CollisionShape2D::Kind::Circle:
+    case CollisionShape2D::Kind::Box:
+    case CollisionShape2D::Kind::Capsule:
+        parts.push_back(create(body, def, *makeGeometry(shape, position, rotation, scale)));
         break;
-    }
-    case CollisionShape2D::Kind::Box: {
-        const math::Vec2 size = std::get<CollisionShape2D::Box>(shape.getGeometry()).size;
-        const b2Polygon box = b2MakeOffsetBox(size.x * 0.5F / scale, size.y * 0.5F / scale, Converter2D::toMeters(position, scale), b2MakeRot(rotation));
-        parts.push_back(b2CreatePolygonShape(body, &def, &box));
-        break;
-    }
-    case CollisionShape2D::Kind::Capsule: {
-        const auto& capsule = std::get<CollisionShape2D::Capsule>(shape.getGeometry());
-        const std::array<math::Vec2, 2> centers{capsule.first, capsule.second};
-        const std::vector<b2Vec2> points = Converter2D::toLocalPoints(centers, position, rotation, scale);
-        const b2Capsule made{.center1 = points[0], .center2 = points[1], .radius = capsule.radius / scale};
-        parts.push_back(b2CreateCapsuleShape(body, &def, &made));
-        break;
-    }
     case CollisionShape2D::Kind::Segment: {
         const auto& segment = std::get<CollisionShape2D::Segment>(shape.getGeometry());
         const std::array<math::Vec2, 2> ends{segment.first, segment.second};
@@ -178,19 +165,158 @@ void BodyParts2D::applyOneWay(b2ShapeId part, const PhysicsMaterial2D& material,
     b2Shape_EnablePreSolveEvents(part, simulation.needsPreSolve(material.oneWay.has_value()));
 }
 
-// Pieces thinner than the collision margin of Box2D add nothing to the collision.
+std::optional<BodyParts2D::Geometry> BodyParts2D::makeGeometry(const CollisionShape2D& shape, math::Vec2 position, float rotation, float scale) {
+    if (const auto* circle = std::get_if<CollisionShape2D::Circle>(&shape.getGeometry())) {
+        return b2Circle{.center = Converter2D::toMeters(position, scale), .radius = circle->radius / scale};
+    }
+
+    if (const auto* box = std::get_if<CollisionShape2D::Box>(&shape.getGeometry())) {
+        return b2MakeOffsetBox(box->size.x * 0.5F / scale, box->size.y * 0.5F / scale, Converter2D::toMeters(position, scale), b2MakeRot(rotation));
+    }
+
+    if (const auto* capsule = std::get_if<CollisionShape2D::Capsule>(&shape.getGeometry())) {
+        const std::array<math::Vec2, 2> centers{capsule->first, capsule->second};
+        const std::vector<b2Vec2> points = Converter2D::toLocalPoints(centers, position, rotation, scale);
+        const float radius = capsule->radius / scale;
+        if (b2Distance(points[0], points[1]) <= Converter2D::kLinearSlop) {
+            return b2Circle{.center = b2Lerp(points[0], points[1], 0.5F), .radius = radius};
+        }
+
+        return b2Capsule{.center1 = points[0], .center2 = points[1], .radius = radius};
+    }
+
+    if (shape.getKind() != CollisionShape2D::Kind::Polygon || shape.getPieces().size() != 1) {
+        return std::nullopt;
+    }
+
+    return makePolygon(shape.getPieces().front(), position, rotation, scale);
+}
+
+// A piece thinner than the collision margin of Box2D gives no polygon.
+std::optional<b2Polygon> BodyParts2D::makePolygon(std::span<const math::Vec2> piece, math::Vec2 position, float rotation, float scale) {
+    const std::vector<b2Vec2> corners = Converter2D::toLocalPoints(piece, position, rotation, scale);
+    const b2Hull hull = b2ComputeHull(corners.data(), static_cast<int>(corners.size()));
+    if (hull.count == 0) {
+        return std::nullopt;
+    }
+
+    return b2MakePolygon(&hull, 0.0F);
+}
+
+b2ShapeId BodyParts2D::create(b2BodyId body, const b2ShapeDef& def, const Geometry& geometry) {
+    if (const auto* circle = std::get_if<b2Circle>(&geometry)) {
+        return b2CreateCircleShape(body, &def, circle);
+    }
+
+    if (const auto* capsule = std::get_if<b2Capsule>(&geometry)) {
+        return b2CreateCapsuleShape(body, &def, capsule);
+    }
+
+    return b2CreatePolygonShape(body, &def, &std::get<b2Polygon>(geometry));
+}
+
+bool BodyParts2D::holds(b2ShapeId part, const Geometry& geometry) {
+    const auto meets = [](b2Vec2 first, b2Vec2 second) { return first.x == second.x && first.y == second.y; };
+    const b2ShapeType type = b2Shape_GetType(part);
+    if (const auto* circle = std::get_if<b2Circle>(&geometry)) {
+        const b2Circle held = type == b2_circleShape ? b2Shape_GetCircle(part) : b2Circle{};
+        return type == b2_circleShape && meets(held.center, circle->center) && held.radius == circle->radius;
+    }
+
+    if (const auto* capsule = std::get_if<b2Capsule>(&geometry)) {
+        const b2Capsule held = type == b2_capsuleShape ? b2Shape_GetCapsule(part) : b2Capsule{};
+        return type == b2_capsuleShape && meets(held.center1, capsule->center1) && meets(held.center2, capsule->center2) && held.radius == capsule->radius;
+    }
+
+    if (type != b2_polygonShape) {
+        return false;
+    }
+
+    const auto& polygon = std::get<b2Polygon>(geometry);
+    const b2Polygon held = b2Shape_GetPolygon(part);
+    return std::ranges::equal(std::span(held.vertices, static_cast<std::size_t>(held.count)), std::span(polygon.vertices, static_cast<std::size_t>(polygon.count)), meets);
+}
+
+// A box keeps its kind, whose corners Box2D lists from the one of the lowest coordinates on.
+std::shared_ptr<const CollisionShape2D> BodyParts2D::toShape(b2ShapeId part, float scale) {
+    if (b2Shape_GetType(part) == b2_circleShape) {
+        const b2Circle circle = b2Shape_GetCircle(part);
+        const math::Vec2 center = Converter2D::toPixels(circle.center, scale);
+        if (center == math::Vec2{}) {
+            return CollisionShape2D::make(CollisionShape2D::Circle{.radius = circle.radius * scale});
+        }
+
+        return CollisionShape2D::make(CollisionShape2D::Capsule{.first = center, .second = center, .radius = circle.radius * scale});
+    }
+
+    if (b2Shape_GetType(part) == b2_capsuleShape) {
+        const b2Capsule capsule = b2Shape_GetCapsule(part);
+        return CollisionShape2D::make(CollisionShape2D::Capsule{.first = Converter2D::toPixels(capsule.center1, scale), .second = Converter2D::toPixels(capsule.center2, scale), .radius = capsule.radius * scale});
+    }
+
+    const b2Polygon polygon = b2Shape_GetPolygon(part);
+    const b2Vec2 corner = polygon.vertices[2];
+    if (polygon.count == 4 && corner.x > 0.0F && corner.y > 0.0F && holds(part, b2MakeOffsetBox(corner.x, corner.y, b2Vec2_zero, b2Rot_identity))) {
+        return CollisionShape2D::make(CollisionShape2D::Box{.size = {corner.x * 2.0F * scale, corner.y * 2.0F * scale}});
+    }
+
+    CollisionShape2D::Polygon outline;
+    for (const b2Vec2 point : std::span(polygon.vertices, static_cast<std::size_t>(polygon.count))) {
+        outline.points.push_back(Converter2D::toPixels(point, scale));
+    }
+
+    return CollisionShape2D::make(std::move(outline));
+}
+
+std::optional<b2ShapeId> BodyParts2D::findOnlyPart() const {
+    const std::vector<b2ShapeId> parts = read(id);
+    if (parts.size() != 1 || Converter2D::toChild(parts.front())) {
+        return std::nullopt;
+    }
+
+    const b2ShapeType type = b2Shape_GetType(parts.front());
+    const bool solid = type == b2_circleShape || type == b2_capsuleShape || type == b2_polygonShape;
+    return solid ? std::optional(parts.front()) : std::nullopt;
+}
+
+bool BodyParts2D::reshape(const CollisionShape2D& shape) {
+    const std::optional<b2ShapeId> part = findOnlyPart();
+    const std::optional<Geometry> geometry = part ? makeGeometry(shape, {}, 0.0F, simulation.getScale()) : std::nullopt;
+    if (!geometry) {
+        return false;
+    }
+
+    if (holds(*part, *geometry)) {
+        return true;
+    }
+
+    if (const auto* circle = std::get_if<b2Circle>(&*geometry)) {
+        b2Shape_SetCircle(*part, circle);
+    } else if (const auto* capsule = std::get_if<b2Capsule>(&*geometry)) {
+        b2Shape_SetCapsule(*part, capsule);
+    } else {
+        b2Shape_SetPolygon(*part, &std::get<b2Polygon>(*geometry));
+    }
+
+    return true;
+}
+
+void BodyParts2D::readShape() {
+    std::shared_ptr<const CollisionShape2D>& shape = simulation.bodyShapes.at(id).shape;
+    const std::optional<b2ShapeId> part = findOnlyPart();
+    const std::optional<Geometry> geometry = part && shape ? makeGeometry(*shape, {}, 0.0F, simulation.getScale()) : std::nullopt;
+    if (geometry && !holds(*part, *geometry)) {
+        shape = toShape(*part, simulation.getScale());
+    }
+}
+
 void BodyParts2D::buildPolygon(const CollisionShape2D& shape, math::Vec2 position, float rotation, const b2ShapeDef& def, std::vector<b2ShapeId>& parts) {
     const float scale = simulation.getScale();
     const std::size_t first = parts.size();
     for (const std::vector<math::Vec2>& piece : shape.getPieces()) {
-        const std::vector<b2Vec2> corners = Converter2D::toLocalPoints(piece, position, rotation, scale);
-        const b2Hull hull = b2ComputeHull(corners.data(), static_cast<int>(corners.size()));
-        if (hull.count == 0) {
-            continue;
+        if (const std::optional<b2Polygon> polygon = makePolygon(piece, position, rotation, scale)) {
+            parts.push_back(b2CreatePolygonShape(b2LoadBodyId(id), &def, &*polygon));
         }
-
-        const b2Polygon polygon = b2MakePolygon(&hull, 0.0F);
-        parts.push_back(b2CreatePolygonShape(b2LoadBodyId(id), &def, &polygon));
     }
 
     if (parts.size() == first) {
