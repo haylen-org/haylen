@@ -13,8 +13,8 @@ namespace haylen::gpu::opengl {
 // A buffer that a copy of the GPU fills behind a fence, which the readbacks of render targets and of buffers copy into. Mapping reads the status of the fence without blocking, which WebGL2 allows on the main thread, and hands the bytes over once the GPU passed it, by mapping the buffer on OpenGL ES, which reads buffers back only that way, and with `glGetBufferSubData` on OpenGL and WebGL2. A lost context may never signal the fence, so a copy fails once its device found the context lost.
 class Staging final : public MappedReadback::Staging {
   public:
-    // Makes the buffer of the size on the target, where it stays bound for the copy that fills it, whose rows lie `pitch` bytes apart.
-    Staging(const std::shared_ptr<Context>& owner, Gl::Enum bufferTarget, std::size_t bytes, std::size_t pitch);
+    // Takes over the buffer of the name and gives it the size on the target, where it stays bound for the copy that fills it, whose rows lie `pitch` bytes apart.
+    Staging(const std::shared_ptr<Context>& owner, Gl::Uint name, Gl::Enum bufferTarget, std::size_t bytes, std::size_t pitch);
     ~Staging() override;
 
     [[nodiscard]] Gl::Uint getName() const noexcept {

@@ -5,8 +5,7 @@
 
 namespace haylen::gpu::opengl {
 
-Staging::Staging(const std::shared_ptr<Context>& owner, Gl::Enum bufferTarget, std::size_t bytes, std::size_t pitch) : context(owner), target(bufferTarget), size(bytes), rowPitch(pitch) {
-    owner->gl.genBuffers(1, &buffer);
+Staging::Staging(const std::shared_ptr<Context>& owner, Gl::Uint name, Gl::Enum bufferTarget, std::size_t bytes, std::size_t pitch) : context(owner), target(bufferTarget), buffer(name), size(bytes), rowPitch(pitch) {
     owner->state.bindBuffer(target, buffer);
     owner->gl.bufferData(target, static_cast<Gl::SizeiPtr>(size), nullptr, Gl::kStreamRead);
 }

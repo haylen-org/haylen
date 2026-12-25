@@ -156,6 +156,16 @@ TEST_P(GpuBufferTest, CopiesRangesBetweenBuffersAndReadsThemBack) {
     EXPECT_EQ(readBytes(from, 0, sizeof(source)), toBytes(std::as_bytes(std::span(source))));
 }
 
+// The wires of a debug view and the traces of a mesh read its triangles back, whose buffer some graphics APIs keep apart from those of other data.
+TEST_P(GpuBufferTest, ReadsABufferOfIndicesBack) {
+    const std::array<std::uint32_t, 6> indices{0, 1, 2, 2, 1, 3};
+    const Device::Buffer buffer = makeBuffer({.data = std::as_bytes(std::span(indices)), .usage = {.index = true, .copySource = true}, .label = "haylen-test-indices"});
+    device().commit();
+
+    EXPECT_EQ(readBytes(buffer, 0, sizeof(indices)), toBytes(std::as_bytes(std::span(indices))));
+    EXPECT_EQ(readBytes(buffer, 12, 8), toBytes(std::as_bytes(std::span(indices).subspan(3, 2))));
+}
+
 // Small buffers share memory on some graphics APIs, so a frame that reads one back while it uploads into others gives each one its own bytes.
 TEST_P(GpuBufferTest, ReadsASmallBufferBackWhileTheFrameUploadsIntoItsNeighbors) {
     const std::array<std::uint32_t, 16> older{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
