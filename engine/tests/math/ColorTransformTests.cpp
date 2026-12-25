@@ -29,6 +29,7 @@ TEST(ColorTest, PackingAndHelpers) {
     EXPECT_EQ(Color::black().toRgba8(), 0xFF000000U);
     EXPECT_EQ(Color::transparent().toRgba8(), 0x00000000U);
     EXPECT_EQ((Color{2.0F, -1.0F, 0.0F, 1.0F}).toRgba8(), 0xFF0000FFU);
+    EXPECT_EQ((Color{1.0F, std::numeric_limits<float>::quiet_NaN(), 0.0F, 1.0F}).toRgba8(), 0xFF0000FFU);
     EXPECT_EQ(Color::fromHex(0x11223344U), Color::fromRgba8(0x11, 0x22, 0x33, 0x44));
     EXPECT_EQ(Color::white().withAlpha(0.5F).a, 0.5F);
     EXPECT_EQ((Color{1.0F, 0.5F, 0.2F, 0.5F}.getPremultiplied()), (Color{0.5F, 0.25F, 0.1F, 0.5F}));

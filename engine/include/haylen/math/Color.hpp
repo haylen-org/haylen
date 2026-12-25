@@ -108,8 +108,9 @@ struct Color {
     [[nodiscard]] std::string toHex() const;
 
   private:
+    // A channel that is not a number has no byte of its own, so it packs as 0.
     [[nodiscard]] static constexpr std::uint32_t toByte(float component) noexcept {
-        return static_cast<std::uint32_t>(std::clamp(component, 0.0F, 1.0F) * 255.0F + 0.5F);
+        return component > 0.0F ? static_cast<std::uint32_t>(std::min(component, 1.0F) * 255.0F + 0.5F) : 0U;
     }
 };
 
