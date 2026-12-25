@@ -5,7 +5,6 @@
 #include <stdexcept>
 #include <string>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -15,7 +14,7 @@
 namespace haylen::text {
 
 HaylenHandle FontFamiliesService::add(std::string_view name, const FontFamiliesClient::Family& family, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const std::string label = "The font family \"" + std::string(name) + "\"";
     FontFamilyFile file{
         .regular = std::string(family.regular),

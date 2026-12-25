@@ -1,4 +1,5 @@
 #include "haylen/text/TextPlugin.hpp"
+#include "haylen/core/Owners.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -142,15 +143,15 @@ void TextPlugin::start(core::Engine& engine) {
     });
     // clang-format on
 
-    core::LifetimesService& lifetimes = engine.getKernel().getLifetimes();
-    familiesService->start(lifetimes, manager);
-    formatsService->start(lifetimes);
-    segmentersService->start(lifetimes);
-    shapersService->start(lifetimes);
+    const core::Owners owners(engine.getKernel());
+    familiesService->start(owners, manager);
+    formatsService->start(owners);
+    segmentersService->start(owners);
+    shapersService->start(owners);
     systemFontsService = platform::SystemFontsClient(systemFontsObject);
     running.restart();
     registry = std::make_shared<RichTextRegistry>();
-    effectsService->start(lifetimes, *registry);
+    effectsService->start(owners, *registry);
     iconsService->start(engine, *registry);
 
     // clang-format off

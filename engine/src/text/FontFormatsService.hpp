@@ -1,13 +1,12 @@
 #pragma once
 
+#include <optional>
+
 #include "core/PluginEntries.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Owners.hpp"
 #include "haylen/text/FontFormatClient.hpp"
 #include "haylen/text/FontFormatsProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::text {
 
@@ -19,8 +18,8 @@ class FontFormatsService final : public FontFormatsProvider {
     explicit FontFormatsService(FontLibrary& fonts) noexcept : library(fonts) {}
 
     // Takes the owners of the kernel, which turn the owners of the font formats into their lifetimes, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     HaylenHandle add(FontFormatClient format, HaylenOwner owner) override;
@@ -28,7 +27,7 @@ class FontFormatsService final : public FontFormatsProvider {
 
   private:
     FontLibrary& library;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::PluginEntries entries;
 };
 

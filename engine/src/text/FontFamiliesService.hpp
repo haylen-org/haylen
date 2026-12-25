@@ -1,18 +1,16 @@
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 #include "core/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Owners.hpp"
 #include "haylen/text/FontFamiliesClient.hpp"
 #include "haylen/text/FontFamiliesProvider.hpp"
 
 namespace haylen::assets {
 class Manager;
-}
-
-namespace haylen::core {
-class LifetimesService;
 }
 
 namespace haylen::text {
@@ -25,8 +23,8 @@ class FontFamiliesService final : public FontFamiliesProvider {
     explicit FontFamiliesService(FontLibrary& fonts) noexcept : library(fonts) {}
 
     // Takes the owners of the kernel, which turn the owners of the families into their lifetimes, and the assets that load the fonts, once the engine starts the plugin.
-    void start(core::LifetimesService& owners, assets::Manager& manager) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value, assets::Manager& manager) noexcept {
+        owners = value;
         assets = &manager;
     }
 
@@ -35,7 +33,7 @@ class FontFamiliesService final : public FontFamiliesProvider {
 
   private:
     FontLibrary& library;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     assets::Manager* assets = nullptr;
     core::ConnectionHandles handles;
 };

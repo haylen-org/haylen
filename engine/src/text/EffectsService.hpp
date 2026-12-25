@@ -1,15 +1,13 @@
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 #include "core/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Owners.hpp"
 #include "haylen/text/EffectClient.hpp"
 #include "haylen/text/EffectsProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::text {
 
@@ -19,8 +17,8 @@ class RichTextRegistry;
 class EffectsService final : public EffectsProvider {
   public:
     // Takes the owners of the kernel, which turn the owners of the effects into their lifetimes, and the registry that keeps the effects, once the engine starts the plugin.
-    void start(core::LifetimesService& owners, RichTextRegistry& effects) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value, RichTextRegistry& effects) noexcept {
+        owners = value;
         registry = &effects;
     }
 
@@ -28,7 +26,7 @@ class EffectsService final : public EffectsProvider {
     void remove(HaylenHandle effect) override;
 
   private:
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     RichTextRegistry* registry = nullptr;
     core::ConnectionHandles handles;
 };

@@ -1,13 +1,12 @@
 #pragma once
 
+#include <optional>
+
 #include "core/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Owners.hpp"
 #include "haylen/text/LanguageSegmenterClient.hpp"
 #include "haylen/text/LanguageSegmentersProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::text {
 
@@ -19,8 +18,8 @@ class LanguageSegmentersService final : public LanguageSegmentersProvider {
     explicit LanguageSegmentersService(FontLibrary& fonts) noexcept : library(fonts) {}
 
     // Takes the owners of the kernel, which turn the owners of the language segmenters into their lifetimes, once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     HaylenHandle add(LanguageSegmenterClient segmenter, HaylenOwner owner) override;
@@ -28,7 +27,7 @@ class LanguageSegmentersService final : public LanguageSegmentersProvider {
 
   private:
     FontLibrary& library;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::ConnectionHandles handles;
 };
 
