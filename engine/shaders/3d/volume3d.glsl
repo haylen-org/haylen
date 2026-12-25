@@ -133,7 +133,7 @@ const float kVolumeLightShare = 1.0 / 64.0;
 // The light through the volume below which the rest of the ray no longer shows.
 const float kVolumeOpaque = 0.002;
 
-// The part of the ray inside the volume in meters from the point of the face, and the pieces that clip planes cut out of it. The normal of the face where the ray enters is that of a side of the crop or of a clip plane, and zero where the ray starts inside the volume.
+// The part of the ray inside the volume in meters from the point of the face, and the count of the pieces that clip planes cut out of it. The normal of the face where the ray enters is that of a side of the crop or of a clip plane, and zero where the ray starts inside the volume.
 struct VolumeRay {
     vec3 direction;
     vec3 box_direction;
@@ -141,9 +141,11 @@ struct VolumeRay {
     float end;
     vec3 face;
     int gaps;
-    vec2 gap[kVolumeGaps];
-    vec3 gap_face[kVolumeGaps];
 };
+
+// The pieces that clip planes cut out of the middle of the ray, each with the normal of the face where the ray goes on. They stand outside the ray, since HLSL writes an array of a structure only at an index that its compiler knows.
+vec2 volume_gaps[kVolumeGaps];
+vec3 volume_gap_faces[kVolumeGaps];
 
 // A value in the window with the transfer at it and the integral of the transfer up to it.
 struct VolumeSample {
@@ -198,8 +200,8 @@ void volume_clip(inout VolumeRay ray) {
             } else if (cut.y >= ray.end) {
                 ray.end = min(ray.end, cut.x);
             } else if (ray.gaps < kVolumeGaps) {
-                ray.gap[ray.gaps] = cut;
-                ray.gap_face[ray.gaps] = face;
+                volume_gaps[ray.gaps] = cut;
+                volume_gap_faces[ray.gaps] = face;
                 ++ray.gaps;
             }
         }
@@ -216,10 +218,6 @@ VolumeRay volume_ray() {
     ray.end = 1e20;
     ray.face = vec3(0.0);
     ray.gaps = 0;
-    for (int index = 0; index < kVolumeGaps; ++index) {
-        ray.gap[index] = vec2(0.0);
-        ray.gap_face[index] = vec3(0.0);
-    }
 
     mat3 sides = mat3(normalize(volume_row_x), normalize(volume_row_y), normalize(volume_row_z));
     for (int axis = 0; axis < 3; ++axis) {
@@ -316,16 +314,16 @@ vec3 volume_normal = vec3(0.0, 1.0, 0.0);
 float volume_back = 0.0;
 float volume_slope = 0.0;
 
+// How much the values in the window change from a place to the next value along an offset.
+float volume_change(vec3 place, vec3 offset) {
+    float ahead = textureLod(sampler3D(volume3d_values, volume3d_values_sampler), place + offset, 0.0).r;
+    float behind = textureLod(sampler3D(volume3d_values, volume3d_values_sampler), place - offset, 0.0).r;
+    return (ahead - behind) * 0.5 * volume_window.x;
+}
+
 void volume_find_normal(vec3 place, vec3 direction) {
     vec3 texel = 1.0 / volume_counts.xyz;
-    vec3 change;
-    for (int axis = 0; axis < 3; ++axis) {
-        vec3 offset = vec3(0.0);
-        offset[axis] = texel[axis];
-        float ahead = textureLod(sampler3D(volume3d_values, volume3d_values_sampler), place + offset, 0.0).r;
-        float behind = textureLod(sampler3D(volume3d_values, volume3d_values_sampler), place - offset, 0.0).r;
-        change[axis] = (ahead - behind) * 0.5 * volume_window.x;
-    }
+    vec3 change = vec3(volume_change(place, vec3(texel.x, 0.0, 0.0)), volume_change(place, vec3(0.0, texel.y, 0.0)), volume_change(place, vec3(0.0, 0.0, texel.z)));
 
     vec3 rise = change * volume_counts.xyz;
     vec3 turned = volume_row_x * rise.x + volume_row_y * rise.y + volume_row_z * rise.z;
@@ -471,10 +469,10 @@ vec4 volume_gather(VolumeRay ray, out float shown, out float centered) {
         float limit = ray.end;
         bool cut = false;
         for (int index = 0; index < ray.gaps; ++index) {
-            vec2 gap = ray.gap[index];
+            vec2 gap = volume_gaps[index];
             if (along >= gap.x && along < gap.y) {
                 along = gap.y;
-                face = ray.gap_face[index];
+                face = volume_gap_faces[index];
                 face_at = gap.y;
                 cut = true;
             } else if (along < gap.x) {

@@ -440,11 +440,11 @@ void main() {
     }
     barrier();
 
-    // The distances change with the place of things alone, so they take the slow share.
+    // The distances change with the place of things alone, so they take the slow share. Each turn takes the first one and adds the new one at the end.
     uvec4 distances = probe_state[first + kProbeSeen + part];
     for (int cell = 0; cell < 4; ++cell) {
         vec2 seen = sums[cell] / max(weights[cell], 1e-12);
-        distances[cell] = packHalf2x16(mix(unpackHalf2x16(distances[cell]), seen, seen_share));
+        distances = uvec4(distances.yzw, packHalf2x16(mix(unpackHalf2x16(distances.x), seen, seen_share)));
     }
     probe_state[first + kProbeSeen + part] = distances;
     if (part > 0) {
@@ -650,7 +650,7 @@ void main() {
             ivec2 corner = min(ivec2(haylen_probe_place(move_to_old(move_to_world(way))) * 8.0), ivec2(7));
             int seen = corner.y * 8 + corner.x;
             vec2 kept = unpackHalf2x16(move_read(nearest + kMoveSeen + seen / 4)[seen % 4]);
-            distances[entry] = packHalf2x16(min(kept * vec2(scale, scale * scale), vec2(1.0)));
+            distances = uvec4(distances.yzw, packHalf2x16(min(kept * vec2(scale, scale * scale), vec2(1.0))));
         }
         probe_moved[first + kMoveSeen + part] = distances;
     }
