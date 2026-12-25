@@ -174,7 +174,7 @@ class WebChecks:
     # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
     CLIPBOARD_STEPS: ClassVar[dict[str, list[str]]] = {
         "touch": ["ready", "refused without an input of the person", "found the button", "copied by a tap", "pressed keys while the browser refuses"],
-        "mouse": ["ready", "refused without an input of the person", "found the button", "copied by a click", "pressed keys while the browser refuses"],
+        "mouse": ["ready", "refused without an input of the person", "found the button", "took the dropped files", "copied by a click", "pressed keys while the browser refuses"],
     }
     CLIPBOARD_BROWSERS: ClassVar[dict[str, str]] = {"touch": "emulates a tablet with a touch screen", "mouse": "clicks with the mouse of a desktop"}
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.
@@ -732,7 +732,7 @@ class WebChecks:
                     report = self.drive("clipboard-check.mjs", (), "the clipboard check of the web", served.page(query), mode)
                     WebChecks.check_steps(report, WebChecks.CLIPBOARD_STEPS[mode], f"The page of the clipboard check{place} in a browser that {browser}")
         self.context.terminal.success(
-            "A browser that starts a write of the clipboard only inside the handler of an input of the person refused the write that the app asked for on its own and took the one that a tap of a finger and a click of the mouse on a button of the app asked for, on the page and in the Worker mode."
+            "A browser that starts a write of the clipboard only inside the handler of an input of the person refused the write that the app asked for on its own and took the one that a tap of a finger and a click of the mouse on a button of the app asked for, and the app read the files that fell on the canvas, on the page and in the Worker mode."
         )
 
     def gamepads(self, api: str | None) -> None:

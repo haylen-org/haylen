@@ -1008,6 +1008,10 @@ On Wayland, a compositor moves a window only with the request `xdg_toplevel.move
 
 In the main-thread mode of the web, SDL hands the app the pointer events of the canvas with the moment it reads them, and only the last sample of a move, while the browser holds every sample of the screen since the last move with the time stamp of each. The speed of a finger, which the UI takes from the times of the samples, then follows the moments that the page delivers the moves, which the browser bundles into the frames of the page. The patch stamps every pointer event with the time stamp that the page gave it, by its age in the clock of the page as its handler runs, and hands SDL every sample that `getCoalescedEvents` coalesced into a move. The page reads the wheels and trackpads of the canvas itself, with their time stamps.
 
+#### sdl-web-drops.patch
+
+SDL listens for every drop on the canvas of a page and copies the files into the memory of the page, also while the app turns the events of drops off with `SDL_SetEventEnabled`. It reports the end of the drop before the browser read the files, so no file has the point where it fell. The patch adds these listeners only while the events of drops are on. The runtime turns them off on the web, and its page side takes the files of a drop the same way on the page and in the Worker mode.
+
 #### box2d-material-contacts.patch
 
 Box2D recycles a contact between two shapes that moved less than about 5 centimeters or 11 degrees against each other since its last update. A recycled contact keeps its points and also the friction, restitution, rolling resistance and tangent speed it mixed from the shapes then. So a crate at rest on a belt that starts to run, or on a ramp that turns to ice, never feels the new material. The patch makes `b2Shape_SetFriction`, `b2Shape_SetRestitution` and `b2Shape_SetSurfaceMaterial` clear the recycling of every contact of the shape, so the next step updates those contacts with the new material.

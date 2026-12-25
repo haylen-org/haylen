@@ -1,0 +1,27 @@
+Listens for the drops on the canvas only while the events of drops are on, so a page that takes the files dropped on it itself turns those events off, and SDL copies no file of a drop into the memory of the page.
+
+--- a/src/video/emscripten/SDL_emscriptenevents.c
++++ b/src/video/emscripten/SDL_emscriptenevents.c
+@@ -1389,7 +1389,10 @@
+     Emscripten_set_pointer_event_callbacks(data);
+ 
+     // !!! FIXME: currently Emscripten doesn't have a Drop Events functions like emscripten_set_*_callback, but we should use those when they do:
+-    Emscripten_set_drag_event_callbacks(data);
++    // The page takes the files dropped on the canvas itself while the app turns the events of drops off.
++    if (SDL_EventEnabled(SDL_EVENT_DROP_FILE)) {
++        Emscripten_set_drag_event_callbacks(data);
++    }
+ }
+ 
+ void Emscripten_UnregisterEventHandlers(SDL_WindowData *data)
+@@ -1397,7 +1400,9 @@
+     const char *keyElement;
+ 
+     // !!! FIXME: currently Emscripten doesn't have a Drop Events functions like emscripten_set_*_callback, but we should use those when they do:
+-    Emscripten_unset_drag_event_callbacks(data);
++    if (SDL_EventEnabled(SDL_EVENT_DROP_FILE)) {
++        Emscripten_unset_drag_event_callbacks(data);
++    }
+ 
+     // !!! FIXME: currently Emscripten doesn't have a Pointer Events functions like emscripten_set_*_callback, but we should use those when they do:
+     // !!! FIXME:  https://github.com/emscripten-core/emscripten/issues/7278#issuecomment-2280024621

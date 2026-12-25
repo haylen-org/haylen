@@ -1,5 +1,7 @@
--- The app of the clipboard check of the web: a button of the UI that writes the clipboard when the person presses it, as a copy button of an app does, a line that shows how the last write settled and a button that stops the app with an error, whose error screen copies its report. Once its button holds still, the app tells where the button lies, writes the clipboard once without an input of the person and logs and shows how each write settles, so `haylen engine test --target web` sees in Chrome, Firefox and Safari that a browser refuses a write without an input of the person and takes the one that a tap or a click on a button asks for. Firefox and Safari read the line and press the buttons through the mirror of the UI for screen readers, which names each of them.
+-- The app of the clipboard check of the web: a button of the UI that writes the clipboard when the person presses it, as a copy button of an app does, a line that shows how the last write settled and a button that stops the app with an error, whose error screen copies its report. Once its button holds still, the app tells where the button lies, writes the clipboard once without an input of the person and logs and shows how each write settles, so `haylen engine test --target web` sees in Chrome, Firefox and Safari that a browser refuses a write without an input of the person and takes the one that a tap or a click on a button asks for. Firefox and Safari read the line and press the buttons through the mirror of the UI for screen readers, which names each of them. It also tells the files that fall on it, each with its name and its size, and the point of the drop.
 local async = require('async')
+local events = require('haylen.events')
+local fs = require('fs')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
 local system = require('haylen.system')
@@ -47,10 +49,25 @@ function ClipboardCheck.findPlace()
         return nil
     end
 
-    local x, y = viewport.toFramebuffer(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+    return ClipboardCheck.describePlace(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+end
+
+-- A point of the design as shares of the width and height of the canvas.
+function ClipboardCheck.describePlace(designX, designY)
+    local x, y = viewport.toFramebuffer(designX, designY)
     local width, height = window.framebufferSize()
     return string.format('%.4f and %.4f', x / width, y / height)
 end
+
+events.on('filesDropped', function(drop)
+    async.spawn(function()
+        local files = {}
+        for index, file in ipairs(drop.files) do
+            files[index] = string.format('"%s" of %d bytes', file.name, fs.stat(file.path):await().size)
+        end
+        log.info(string.format('The drop of %s fell at %s of the canvas.', table.concat(files, ' and '), ClipboardCheck.describePlace(drop.x, drop.y)))
+    end)
+end)
 
 -- Tells the place of the button once it held still for a few frames, so the GUI laid out and the canvas took its size, and then writes the clipboard without an input of the person.
 function ClipboardCheck.tellPlace()

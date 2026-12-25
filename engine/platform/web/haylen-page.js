@@ -1360,6 +1360,83 @@ class HaylenOpenedFiles {
     }
 }
 
+// The files that the person drops on the canvas, which the engine hands the app together as `filesDropped`. The browser opens a file dropped on a page in the place of the page, so the page takes every file that no element of it takes for itself, such as the drop area of a plugin or of the site around the app, and refuses the ones that fall beside the canvas.
+class HaylenDroppedFiles {
+    constructor(page) {
+        this.page = page;
+    }
+
+    follow() {
+        this.page.listen(window, "dragover", (event) => this.cover(event));
+        this.page.listen(window, "drop", (event) => this.take(event));
+    }
+
+    static holdsFiles(event) {
+        return event.dataTransfer !== null && event.dataTransfer.types.includes("Files");
+    }
+
+    // The place of the pointer in framebuffer pixels of the engine, or nothing beside the canvas.
+    findPoint(event) {
+        const box = Module.canvas.getBoundingClientRect();
+        const x = event.clientX - box.left;
+        const y = event.clientY - box.top;
+        if (x < 0 || y < 0 || x >= box.width || y >= box.height) {
+            return null;
+        }
+
+        const scale = this.page.layout.drawableWidth / box.width;
+        return { x: x * scale, y: y * scale };
+    }
+
+    // A drag of a link or a text over the canvas is refused too, which the browser would open in the place of the page.
+    cover(event) {
+        const files = HaylenDroppedFiles.holdsFiles(event);
+        if (event.defaultPrevented || (!files && event.target !== Module.canvas)) {
+            return;
+        }
+
+        event.preventDefault();
+        event.dataTransfer.dropEffect = files && this.findPoint(event) !== null ? "copy" : "none";
+    }
+
+    take(event) {
+        if (event.defaultPrevented || !HaylenDroppedFiles.holdsFiles(event)) {
+            return;
+        }
+
+        event.preventDefault();
+        const point = this.findPoint(event);
+        if (point === null) {
+            return;
+        }
+
+        // The browser empties the drop once the event ends, so the page takes its files at once.
+        const files = [];
+        for (const item of event.dataTransfer.items) {
+            if (item.kind !== "file") {
+                continue;
+            }
+
+            const entry = item.webkitGetAsEntry();
+            if (entry !== null && entry.isDirectory) {
+                console.warn("The app does not receive the folder \"" + entry.name + "\", since a page hands it only files. Drop the files of the folder instead.");
+            } else {
+                files.push(item.getAsFile());
+            }
+        }
+
+        if (files.length > 0) {
+            this.hand(files, point).catch((error) => this.page.reportFailure("runtime", "lifecycle", "The files dropped on the app could not be read: " + error.message));
+        }
+    }
+
+    async hand(files, point) {
+        const contents = await Promise.all(files.map(async (file) => new Uint8Array(await file.arrayBuffer())));
+        const names = JSON.stringify(files.map((file) => file.name));
+        this.page.whenReady(() => this.page.callEngine("haylen_web_drop_files", ["string", "buffers", "number", "number"], [names, contents, point.x, point.y]));
+    }
+}
+
 // The one service worker of the site, which imports the scripts that plugins add to it for push messages, clicks on notifications, background sync and caches. The page registers it as it starts, and a web module reaches its registration through `context.serviceWorker()`, which settles once the worker is active.
 class HaylenServiceWorker {
     constructor(page) {
@@ -7189,6 +7266,7 @@ class HaylenPage {
         this.editorExtensions = new HaylenEditorExtensions(this);
         this.serviceWorker = new HaylenServiceWorker(this);
         this.openedFiles = new HaylenOpenedFiles(this);
+        this.droppedFiles = new HaylenDroppedFiles(this);
         this.overlays = new HaylenOverlays(this);
         this.accessibility = new HaylenAccessibilityMirror(this, { window, canvas: () => Module.canvas, drawableWidth: () => this.layout.drawableWidth });
         this.streams = new HaylenPageStreams(this);
@@ -7223,6 +7301,7 @@ class HaylenPage {
         this.wakeLock.follow();
         this.screenOrientation.follow();
         this.openedFiles.follow();
+        this.droppedFiles.follow();
 
         if (options.serviceWorker !== undefined) {
             this.serviceWorker.register(options.serviceWorker);

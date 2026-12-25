@@ -26,9 +26,9 @@
 #include "runtime/web/NativeListeners.hpp"
 #include "runtime/web/NativeViews.hpp"
 #include "runtime/web/Network.hpp"
-#include "runtime/web/OpenedFiles.hpp"
 #include "runtime/web/Outputs.hpp"
 #include "runtime/web/Page.hpp"
+#include "runtime/web/PageFiles.hpp"
 #include "runtime/web/PeerConnections.hpp"
 #include "runtime/web/StoreFiles.hpp"
 #include "runtime/web/Streams.hpp"
@@ -134,7 +134,11 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_open_link(const char* url) {
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_open_file(const char* name, const std::uint32_t* buffers, int count) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::OpenedFiles::open(name, buffers, count); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::PageFiles::open(name, buffers, count); });
+}
+
+EMSCRIPTEN_KEEPALIVE void haylen_web_drop_files(const char* names, const std::uint32_t* buffers, int count, float x, float y) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::PageFiles::drop(names, buffers, count, {x, y}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_accessibility_action(double element, int action, int selectionStart, int selectionEnd, const char* text) {
