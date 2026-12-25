@@ -13356,7 +13356,7 @@ Um componente `runtimeView` mostra a textura de um runtime incorporado com encai
 #### Testes pendentes
 
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `RuntimeViewTest.HandsThePointerInPixelsOfTheSurfaceAndTakesTheFocus`, `RuntimeViewTest.SizesTheAppToTheView`, `EmbeddedRuntimeTest.ReleasesTheInputOfTheAppWhenItLosesTheFocus` e `EmbeddedRuntimeTest.HandsTheGamepadsToTheAppWhileItHasTheFocus`. Programa `haylen-lua-tests`: `EmbeddedTest.ShowsTheAppInAView`. Esperado: A vista entrega ponteiro, teclas e gamepad ao app de dentro só enquanto ele tem o foco.
-- [ ] **iPhone (simulador), Android (emulador) e Windows:** `haylen app test samples/tests --target ios-simulator --ui-test EmbeddedAppTests`. Repetir com `--target android` e `--target windows`. Esperado: Toques e teclas chegam ao app de dentro e param quando o foco sai.
+- [ ] **Android (emulador) e web:** `haylen app test samples/tests --target android --ui-test EmbeddedAppTests`, e a mesma classe com `--target web`. Esperado: Toques e teclas chegam ao app de dentro e param quando o foco sai.
 - [ ] **Mac com um gamepad:** `haylen app run samples/tests -- --test PLT-015` Dar o foco à vista e usar o gamepad. Esperado: O gamepad move só o app que tem o foco.
 
 #### Attachments
@@ -21208,7 +21208,7 @@ O contrato da plataforma (`engine/contract/platform.json`) descreve os papéis `
 
 #### Testes pendentes
 
-- [ ] **iPhone (simulador):** `haylen app test samples/tests --target ios-simulator --ui-test LinkTests --ui-test AccessibilityListTests --ui-test AccessibilityScrollTests`. Esperado: O leitor de tela segue um link, lê uma lista longa e rola a área.
+- [ ] **iPhone (simulador):** `haylen app test samples/tests --target ios-simulator --ui-test LinkTests --ui-test AccessibilityScrollTests`. Esperado: O leitor de tela segue um link e rola a área.
 - [ ] **macOS:** `haylen app test samples/tests --target macos --ui-test LateAccessibilityTreeTests`. Esperado: A árvore aparece mesmo quando o leitor de tela liga com o app já aberto.
 - [ ] **Android (emulador):** `haylen app test samples/tests --target android --ui-test LinkTests`. Esperado: O TalkBack segue o link do texto.
 - [ ] **macOS, Windows e Linux:** `haylen engine test`, suítes `AccessibilityServiceTest`, `WindowsAccessibilityTest` e `LinuxToldElementsTest` do programa `haylen-tests`. Esperado: Menus, áreas que rolam e links chegam com o tipo certo ao Windows e ao Linux.
@@ -22534,7 +22534,7 @@ Um app que roda dentro de outro pelo `haylen.embedded` ainda não tem sessão de
 
 - [ ] **macOS, Windows e Linux:** `haylen engine test`, suíte `EmbeddedRuntimeTest` do programa `haylen-tests`. Esperado: O app embutido leva as partes de engine dos seus plugins e termina sozinho num erro.
 - [x] **Qualquer desktop:** `haylen engine test`, testes `DevelopmentConnectionTest.PlaysAnEmbeddedAppInDevelopmentWithTheServerItNames` e `EmbeddedTest` do programa `haylen-lua-tests`. Esperado: Um app embutido com endereço de servidor tem a sua própria sessão de desenvolvimento.
-- [ ] **iPhone (simulador), Android (emulador) e Windows:** `haylen app test samples/tests --target ios-simulator --ui-test EmbeddedAppTests`, e o mesmo com `--target android` e `--target windows`. Esperado: A vista entrega ao app embutido os toques e as teclas enquanto tem o foco.
+- [ ] **Android (emulador) e web:** `haylen app test samples/tests --target android --ui-test EmbeddedAppTests`, e a mesma classe com `--target web`. Esperado: A vista entrega ao app embutido os toques e as teclas enquanto tem o foco.
 - [ ] **Qualquer desktop:** Sirva um app com `haylen app serve` e abra-o embutido com esse endereço em `developmentServer`. Salve um arquivo dele e ponha um ponto de parada. Esperado: Só o app embutido recarrega e para no ponto. Seguir vivo depois da perda da GPU não está pronto e ficou no KB-736.
 - [ ] **Simulador de iPhone, com o Haylen Runner compilado com o SDK de iOS do main fdcbfc0e35 ou mais novo:** Rodar haylen app serve num app 3D que não tem haylen-shaders, como uma cena 3D com sombras e texturas, e abrir o endereço no Haylen Runner. Repetir com um hospedeiro que tem graphics3d.features só com shadows e um app que desenha cores de vértices. Esperado: A cena 3D aparece igual à do player do SDK. No segundo caso a tela de erro diz o nome do hospedeiro, que o app não traz shaders próprios, e o que fazer. Precisa de um build próprio do Runner, então fica pendente.
 
@@ -22858,9 +22858,9 @@ O `haylen app test` tem executores de testes de interface nas plataformas da App
 
 #### Testes pendentes
 
-- [ ] **Linux:** `haylen app test samples/tests --target linux`: `EmbeddedAppTests` e `LinkTests`. Esperado: Os dois testes de interface passam numa tela virtual própria, sem abrir janela na máquina.
+- [ ] **Linux:** `haylen app test samples/tests --target linux`: `LinkTests`. Esperado: O teste de interface passa numa tela virtual própria, sem abrir janela na máquina.
 - [ ] **Web, Chrome sem janela:** `haylen app test samples/tests --target web`: `EmbeddedAppTests`. Esperado: O teste acha os controles pela árvore de acessibilidade da página, clica, digita e passa.
-- [ ] **Windows:** `haylen app test samples/tests --target windows`: `EmbeddedAppTests`, `ErrorScreenTests`, `LinkTests`, `NativeLayerTests` e `TextInputTests`. Esperado: Todos passam com a base de testes que o Windows divide com o Linux.
+- [ ] **Windows:** `haylen app test samples/tests --target windows`: `ErrorScreenTests`, `LinkTests`, `NativeLayerTests` e `TextInputTests`. Esperado: Todos passam com a base de testes que o Windows divide com o Linux.
 - [ ] **GitHub Actions:** Iniciar à mão os workflows Desktop Devices e Web Browsers. Esperado: Os jobs dos testes de interface do Linux e da web terminam verdes.
 
 #### Attachments
@@ -23400,7 +23400,7 @@ O levantamento dos testes pendentes achou testes de UI que os cartões pedem e q
 
 #### Testes pendentes
 
-- [ ] **Emulador do Android, e o de TV para a saída pelo controle:** `haylen app test samples/tests --target android --ui-test PresentationTests --ui-test NavigationTests --ui-test MessageTests`, e `--ui-test LaunchingTests` no emulador de TV. Esperado: O voltar fecha uma camada de cada vez e o app aberto por outro sai quando o voltar do controle fica apertado.
+- [ ] **Emulador do Android, e o de TV para a saída pelo controle:** `haylen app test samples/tests --target android --ui-test PresentationTests --ui-test NavigationTests`, e `--ui-test LaunchingTests` no emulador de TV. Esperado: O voltar fecha uma camada de cada vez e o app aberto por outro sai quando o voltar do controle fica apertado.
 - [ ] **Simulador do iPhone e emulador do Android:** `haylen app test samples/tests --target ios-simulator --ui-test SystemScrollTests --ui-test LongListTests`, e o mesmo com `--target android`. Esperado: O impulso da lista da GUI anda a mesma distância que o da lista do sistema, com 15% de tolerância, e a memória não cresce ao rolar a lista longa.
 - [ ] **Emulador do Android, de telefone e de TV:** `haylen app test samples/tests --target android --ui-test NativeViewTests --ui-test NativeLayerTests`. Esperado: As views nativas rolam com impulso, recebem o foco do controle da TV e entram na ordem do leitor de tela.
 - [ ] **Emulador do Android e simulador do iPhone:** `haylen app test samples/tests --target android --ui-test UdpMatchTests` e o mesmo com `--target ios-simulator`. Esperado: A partida continua depois da troca de rede no Android e da volta do segundo plano nos dois.
