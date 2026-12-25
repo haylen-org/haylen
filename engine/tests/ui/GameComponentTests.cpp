@@ -1324,6 +1324,7 @@ TEST_F(GameComponentTest, ShowsTheHoverOfAChip) {
     const std::optional<math::Color> hovered = fillOf();
     ASSERT_TRUE(hovered.has_value());
     EXPECT_NE(*hovered, *resting);
+    EXPECT_GE(hovered->a, resting->a) << "The hover never lets the chip fade.";
 }
 
 // Segments whose labels fit with less than the tab padding start on whole units, and the unit a segment may lose to that comes out of the padding, so no label loses a letter wherever the control lands.
