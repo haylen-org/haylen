@@ -1,14 +1,17 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -25,6 +28,7 @@
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/RecordingScreen.hpp"
 #include "support/UiFixture.hpp"
 
@@ -423,6 +427,59 @@ TEST_F(GuiLayerTest, TheMouseEntersAndLeavesNodesFromTheirCommonAncestor) {
     frames();
     EXPECT_EQ(getProbe(*gui, "outer").heard, "el");
     EXPECT_EQ(getProbe(*gui, "right").heard, "el");
+}
+
+// The mouse at rest hovers what the content brings under it once it rests there, as after a scroll or a change of the GUI, and lets go of what left it at once. What passes under it hears nothing, a person who went on with the keys starts no hover, and a press keeps the hover as it is.
+TEST_F(GuiLayerTest, AMouseAtRestHoversWhatComesToLieUnderIt) {
+    struct Case {
+        std::string name;
+        std::function<void(Gui&)> act;
+        std::string left;
+        std::string passed;
+        std::string reached;
+    };
+    getUi().getComponents().add<HoverProbe>("hoverProbe");
+    // clang-format off
+    const auto scroll = [this](Gui& gui, int offset) {
+        gui.command(getUi().getContext(), "area", "scrollTo", {{"offset", offset}, {"animated", false}});
+        frames();
+    };
+    const std::vector<Case> cases{
+        {"A scroll", [&](Gui& gui) { scroll(gui, 200); }, "el", "", "e"},
+        {"A scroll that passes a row", [&](Gui& gui) { scroll(gui, 100); scroll(gui, 200); }, "el", "", "e"},
+        {"A change of the GUI", [&](Gui& gui) { gui.replaceChildren("rows", core::Json::parse(R"([{"kind": "hoverProbe", "id": "third", "width": 300, "height": 100}])")); }, "", "", "e"},
+        {"A scroll with the keys", [&](Gui& gui) { key(input::Key::LeftShift); scroll(gui, 200); }, "el", "", ""},
+        {"A scroll during a press", [&](Gui& gui) { pointer(platform::Event::Type::MouseDown, getBounds(gui, "first").getCenter()); scroll(gui, 200); }, "e", "", ""}
+    };
+    for (const Case& entry : cases) {
+        auto gui = mount(R"({"kind": "scroll", "id": "area", "width": 300, "height": 300, "children": [{"kind": "column", "id": "rows", "gap": 0, "children": [
+            {"kind": "hoverProbe", "id": "first", "width": 300, "height": 100}, {"kind": "hoverProbe", "id": "second", "width": 300, "height": 100},
+            {"kind": "hoverProbe", "id": "third", "width": 300, "height": 100}, {"kind": "spacer", "height": 900}
+        ]}]})");
+        // clang-format on
+        const math::Vec2 place = getBounds(*gui, "first").getCenter();
+        pointer(platform::Event::Type::MouseMove, place);
+        frames(2);
+        ASSERT_EQ(getProbe(*gui, "first").heard, "e") << entry.name;
+
+        entry.act(*gui);
+        frames(2);
+        EXPECT_EQ(getProbe(*gui, "third").heard, "") << entry.name;
+        frames(9);
+        for (const auto& [id, heard] : {std::pair{"first", entry.left}, std::pair{"second", entry.passed}, std::pair{"third", entry.reached}}) {
+            if (gui->find(id) != nullptr) {
+                EXPECT_EQ(getProbe(*gui, id).heard, heard) << entry.name << " at " << id;
+            }
+        }
+
+        const test::AllocationTracker tracker;
+        frames(5);
+        EXPECT_EQ(tracker.getTotal(), 0U) << entry.name;
+        pointer(platform::Event::Type::MouseUp, place);
+        frames(2);
+        getUi().unmount(*gui);
+        frames();
+    }
 }
 
 } // namespace haylen::ui

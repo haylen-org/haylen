@@ -109,6 +109,7 @@ bool GuiLayer::isShown(const Target& target, std::uint64_t frame) const {
 }
 
 void GuiLayer::advance(double seconds) {
+    clock = seconds;
     arena.advance(seconds);
     collectDecisions(seconds);
 }
@@ -128,6 +129,67 @@ void GuiLayer::trackPointer(const std::optional<math::Vec2>& position, bool touc
     for (std::size_t index = 0; index < trackedCount; ++index) {
         setOver(tracked[index], true);
     }
+
+    hoverAgain(position);
+}
+
+std::size_t GuiLayer::countShared(const Hover& record, std::span<const Target> under) noexcept {
+    std::size_t shared = 0;
+    while (shared < under.size() && shared < record.depth && under[under.size() - 1 - shared].isSame(record.path[record.depth - 1 - shared])) {
+        ++shared;
+    }
+
+    return shared;
+}
+
+// A press keeps the hover as it is until it ends. A finger that touched last leaves the mouse where it was, so the layer looks under that place itself.
+void GuiLayer::hoverAgain(const std::optional<math::Vec2>& position) {
+    const auto latest = std::ranges::max_element(hovers, {}, [](const Hover& record) { return record.active ? record.last.time : -1.0; });
+    if (!latest->active || std::ranges::any_of(presses, &Press::active)) {
+        awaitedCount = 0;
+        return;
+    }
+
+    const bool resting = position && !trackedTouch && !backend.isSettling();
+    if (resting) {
+        latest->last.position = *position;
+    }
+
+    PointerEvent event = latest->last;
+    event.time = clock;
+    const std::span<const Target> under = resting ? std::span<const Target>(tracked).first(trackedCount) : std::span<const Target>(path).first(findPath(event.position, path));
+    const std::size_t shared = countShared(*latest, under);
+    const bool left = shared < latest->depth || (latest->depth > 0 && latest->path[0].part != 0);
+    const bool reached = shared < under.size() || (!under.empty() && under[0].part != 0);
+    const bool same = shared == latest->depth && shared == under.size() && (under.empty() || under[0].part == latest->path[0].part);
+    if (same) {
+        awaitedCount = 0;
+        return;
+    }
+
+    if (!pointing || !reached) {
+        awaitedCount = 0;
+    } else if (!isAwaited(under)) {
+        std::ranges::copy(under, awaited.begin());
+        awaitedCount = under.size();
+        awaitedSince = clock;
+    } else if (clock - awaitedSince >= kHoverRest) {
+        awaitedCount = 0;
+        std::ranges::copy(under, path.begin());
+        hover(event, under.size(), keepsPointer(under));
+        return;
+    }
+
+    if (left) {
+        std::ranges::copy(under.last(shared), path.begin());
+        path[0].part = 0;
+        hover(event, shared, keepsPointer(std::span(path).first(shared)));
+    }
+}
+
+bool GuiLayer::isAwaited(std::span<const Target> under) const noexcept {
+    const std::span<const Target> before = std::span<const Target>(awaited).first(awaitedCount);
+    return !under.empty() && under[0].part == awaited[0].part && std::ranges::equal(under, before, [](const Target& first, const Target& second) { return first.isSame(second); });
 }
 
 // The mouse that hovers what the GUIs drew is the UI's unless it lies on a play area, and so is the mouse whose press a node holds, while a press on a surface that no node holds leaves the mouse to the game once it moves off the GUIs.
@@ -176,7 +238,7 @@ bool GuiLayer::isUsingKeyboard(bool held) const {
 }
 
 bool GuiLayer::isAnimating() const {
-    return arena.isWaiting() || backend.isSettling();
+    return arena.isWaiting() || awaitedCount > 0 || backend.isSettling();
 }
 
 void GuiLayer::reset() noexcept {
@@ -189,6 +251,8 @@ void GuiLayer::reset() noexcept {
     heldKeys.reset();
     tracked.fill(Target{});
     trackedCount = 0;
+    awaitedCount = 0;
+    pointing = false;
     decisions.clear();
 }
 
@@ -220,6 +284,7 @@ GuiLayer::Focused GuiLayer::findListening() const {
 }
 
 bool GuiLayer::handleKey(const KeyEvent& event) {
+    pointing = pointing && !event.down;
     const auto index = static_cast<std::size_t>(event.key);
     if (index >= keyHolders.size()) {
         return false;
@@ -263,6 +328,7 @@ bool GuiLayer::hearText(const Focused& focused, const TextEvent& event) {
 }
 
 bool GuiLayer::handleAction(const ActionEvent& event) {
+    pointing = pointing && !event.down;
     const auto take = [&event](Component& node, InputContext& input) { return node.handleAction(input, event) || node.takeNamedAction(input, event); };
     if (route(actionHolders[static_cast<std::size_t>(event.action)], event.down, !event.down, take)) {
         return true;
@@ -308,6 +374,7 @@ bool GuiLayer::route(Target& holder, bool press, bool release, core::FunctionRef
 }
 
 bool GuiLayer::handlePointer(const PointerEvent& event) {
+    pointing = event.device != PointerEvent::Device::Touch;
     switch (event.kind) {
     case PointerEvent::Kind::Down:
         return press(event);
@@ -824,11 +891,8 @@ void GuiLayer::hover(const PointerEvent& event, std::size_t depth, bool taken) {
     }
 
     record->taken = taken;
-    std::size_t shared = 0;
-    while (shared < depth && shared < record->depth && path[depth - 1 - shared].isSame(record->path[record->depth - 1 - shared])) {
-        ++shared;
-    }
-
+    record->last = event;
+    const std::size_t shared = countShared(*record, std::span<const Target>(path).first(depth));
     PointerEvent notice = event;
     notice.kind = PointerEvent::Kind::Leave;
     for (std::size_t index = 0; index + shared < record->depth; ++index) {

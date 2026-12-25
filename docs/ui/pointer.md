@@ -144,6 +144,8 @@ The keyboard, gamepads and TV remotes press the control that has the focus throu
 
 The mouse and a pen that hover tell the nodes under them that they enter and leave. The nodes that the pointer was over and the nodes it is over share their outer nodes, which hear nothing. So the nodes it left hear it leave from the innermost out, and the nodes it reached hear it enter from the outermost in.
 
+A mouse or a pen that rests hovers what comes to lie under it as well, such as the next row of a list that the wheel scrolls, or the page that a press opens. The node that leaves from under it hears the leave at once. The node that comes hears the enter once it lies there for a tenth of a second, so the rows of a list that scrolls fast do not flash. Nothing hears a move, since the pointer did not move. The hover stays as it is while a press is down. It never begins while the person goes on with the keys or a gamepad, so a mouse that somebody left on a list does not light up a second row beside the focus. The next move or turn of the wheel brings it back. A finger never hovers.
+
 A node whose kind hands the pointer to something else, such as a `runtimeView` that hands it to an embedded app or the picture of a `nativeView`, also hears every move of the mouse or a pen that hovers it and the wheel over it, which then scrolls no area around it. The kind says so with the method `takesHoverAndWheel` of `ui::Component`, while every other node hears only the enter and the leave and leaves the wheel to the areas that scroll.
 
 ## Gestures of a kind in C++

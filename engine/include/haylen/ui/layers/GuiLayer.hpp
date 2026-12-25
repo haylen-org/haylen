@@ -179,6 +179,7 @@ class GuiLayer final : public Layer {
         std::array<Target, Gui::kMaxDepth> path{};
         std::size_t depth = 0;
         bool taken = false;
+        PointerEvent last{};
     };
 
     // A GUI or a region as it was shown, from the bottom.
@@ -192,6 +193,9 @@ class GuiLayer final : public Layer {
     };
 
     static constexpr std::size_t kMaxHovers = 4;
+
+    // How long the pointer lies over the same targets, in seconds, before content that came to lie under it at rest is hovered, so the rows of a list that scrolls fast do not flash.
+    static constexpr double kHoverRest = 0.1;
 
     // The node with the focus, or no node while a control edits.
     [[nodiscard]] Focused findListening() const;
@@ -259,6 +263,15 @@ class GuiLayer final : public Layer {
     void hover(const PointerEvent& event, std::size_t depth, bool taken);
     void leaveHover(Hover& record, const PointerEvent& event);
 
+    // Returns how many outer targets the targets that a pointer hovers share with others, the innermost first in both.
+    [[nodiscard]] static std::size_t countShared(const Hover& record, std::span<const Target> under) noexcept;
+
+    // Looks again at what lies under the mouse or a pen at rest, whose content scrolled, laid out again or changed: what left it is no longer hovered, and what came to lie there is hovered once it rests, unless the person went on with the keys or a gamepad meanwhile.
+    void hoverAgain(const std::optional<math::Vec2>& position);
+
+    // Whether the layer already waits for the same targets to rest under the pointer.
+    [[nodiscard]] bool isAwaited(std::span<const Target> under) const noexcept;
+
     // Adds the gestures that a target wants to the members of an arena from a count of members, and returns the new count.
     std::size_t addMembers(const GestureInterest& interest, const Target& target, std::size_t count);
 
@@ -282,6 +295,11 @@ class GuiLayer final : public Layer {
     std::array<Target, Gui::kMaxDepth> path{};
     std::array<Target, Gui::kMaxDepth> tracked{};
     std::size_t trackedCount = 0;
+    std::array<Target, Gui::kMaxDepth> awaited{};
+    std::size_t awaitedCount = 0;
+    double awaitedSince = 0.0;
+    double clock = 0.0;
+    bool pointing = false;
     bool trackedTouch = false;
     bool playAreasOpen = false;
     std::array<Target, input::Controls::kKeyCount> keyHolders{};
