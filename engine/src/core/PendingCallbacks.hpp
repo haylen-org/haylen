@@ -5,7 +5,6 @@
 #include <string_view>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -25,9 +24,9 @@ class PendingCallbacks final {
     }
 
     // Keeps the callback of a call under an owner and starts the work of the call with its handle. A call that fails to start releases its callback, and so does an owner that ended, which throws `ContractError` with `HAYLEN_RESULT_STALE`.
-    template <typename Start> void begin(HaylenCallback callback, const LifetimesService& lifetimes, HaylenOwner owner, const Start& start) {
+    template <typename Source, typename Start> void begin(HaylenCallback callback, const Source& owners, HaylenOwner owner, const Start& start) {
         auto held = std::make_shared<ContractCallback>(callback);
-        const Lifetime lifetime = lifetimes.toLifetime(owner);
+        const Lifetime lifetime = owners.toLifetime(owner);
         const HaylenHandle handle = entries.add(std::move(held), lifetime);
         try {
             start(handle);

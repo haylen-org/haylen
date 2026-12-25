@@ -5,12 +5,12 @@
 #include <string_view>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::core {
@@ -32,7 +32,7 @@ template <typename T> class SharedEntries final {
     }
 
     [[nodiscard]] HaylenHandle add(std::shared_ptr<T> object, HaylenOwner owner) {
-        return entries.add(std::move(object), engine->getKernel().getLifetimes().toLifetime(owner));
+        return entries.add(std::move(object), Owners(engine->getKernel()).toLifetime(owner));
     }
 
     // Returns the object of a handle, which the pointer keeps while a call runs that may release the handle. Throws `ContractError` with `HAYLEN_RESULT_STALE` for a handle that was released or whose owner ended.
