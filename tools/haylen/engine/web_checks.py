@@ -41,21 +41,17 @@ class WebChecks:
     SHOWN_LOG_LINES = 20
     DATA = Repository.ENGINE / "tests" / "data"
     DRIVERS = Repository.ENGINE / "tests" / "web"
-    # The error screen check: an app that stops with an error at a key, whose page opens in a browser that lets the page write the clipboard, one that refuses it, one that treats the page as no secure context and one that starts a write only inside the handler of an input of the person, as Safari does, on each graphics API, since a restart makes a new GPU device.
+    # The error screen check: an app that stops with an error at a key, whose page opens in a browser that lets the page write the clipboard, one that refuses it and one that treats the page as no secure context, on each graphics API, since a restart makes a new GPU device.
     ERROR_SCREEN_STEPS: ClassVar[dict[str, list[str]]] = {
         "granted": ["ready", "drew on after a canvas of the page", "stopped", "copied", "restarted by the key", "stopped again", "restarted by a click"],
         "refused": ["ready", "stopped", "refused"],
         "insecure": ["ready", "stopped", "refused"],
-        "tapped": ["ready", "stopped", "found the copy button", "kept off until the finger lifts", "copied by a tap"],
     }
     ERROR_SCREEN_BROWSERS: ClassVar[dict[str, str]] = {
         "granted": "lets the page write the clipboard",
         "refused": "refuses the clipboard",
         "insecure": "treats the page as no secure context",
-        "tapped": "starts a write of the clipboard only inside the handler of an input of the person",
     }
-    # The pages of each mode: the module on the page, and for the tap also in the dedicated worker of the Worker mode, whose page writes the clipboard once the worker asks.
-    ERROR_SCREEN_HOSTINGS: ClassVar[dict[str, tuple[str, ...]]] = {"granted": ("page",), "refused": ("page",), "insecure": ("page",), "tapped": ("page", "worker")}
     # The mode that opens on every graphics API, since its restarts make new GPU devices, while the clipboard of the other modes works the same whatever draws the page.
     ERROR_SCREEN_EVERY_API = "granted"
     # A page that names a graphics API that the engine does not know shows the reason instead of waiting for an app that never starts.
@@ -173,10 +169,12 @@ class WebChecks:
         "hears another interruption",
         "ends an interruption that the browser never ends at a key",
     ]
-    # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
+    # The steps of the clipboard check on the error screen before its report reaches the clipboard.
+    ERROR_REPORT_STEPS: ClassVar[tuple[str, ...]] = ("stopped", "kept the report off until the press ends")
+    # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, and then the report of the error screen once the press of its copy button ends and not before, on the page and in the Worker mode.
     CLIPBOARD_STEPS: ClassVar[dict[str, list[str]]] = {
-        "touch": ["ready", "refused without an input of the person", "found the button", "copied by a tap", "pressed keys while the browser refuses"],
-        "mouse": ["ready", "refused without an input of the person", "found the button", "copied by a click", "pressed keys while the browser refuses"],
+        "touch": ["ready", "refused without an input of the person", "found the button", "copied by a tap", "pressed keys while the browser refuses", *ERROR_REPORT_STEPS, "copied the report by a tap"],
+        "mouse": ["ready", "refused without an input of the person", "found the button", "copied by a click", "pressed keys while the browser refuses", *ERROR_REPORT_STEPS, "copied the report by a click"],
     }
     CLIPBOARD_BROWSERS: ClassVar[dict[str, str]] = {"touch": "emulates a tablet with a touch screen", "mouse": "clicks with the mouse of a desktop"}
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.
@@ -472,12 +470,9 @@ class WebChecks:
                 modes = WebChecks.ERROR_SCREEN_STEPS if place == 0 else (WebChecks.ERROR_SCREEN_EVERY_API,)
                 for mode in modes:
                     browser = WebChecks.ERROR_SCREEN_BROWSERS[mode]
-                    for hosting in WebChecks.ERROR_SCREEN_HOSTINGS[mode]:
-                        hosted = " in the Worker mode" if hosting == "worker" else ""
-                        query = WebChecks.query(each, "hosting=worker") if hosting == "worker" else WebChecks.query(each)
-                        self.context.terminal.step(f'Running the error screen check of the web on "{each}"{hosted} in a headless browser that {browser}')
-                        report = self.drive("error-screen-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(query), mode)
-                        WebChecks.check_steps(report, WebChecks.ERROR_SCREEN_STEPS[mode], f'The page of the error screen check on "{each}"{hosted} in a browser that {browser}')
+                    self.context.terminal.step(f'Running the error screen check of the web on "{each}" in a headless browser that {browser}')
+                    report = self.drive("error-screen-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query(each)), mode)
+                    WebChecks.check_steps(report, WebChecks.ERROR_SCREEN_STEPS[mode], f'The page of the error screen check on "{each}" in a browser that {browser}')
             # A page that names an unknown graphics API draws its error screen through the first API that starts, so it opens with the checks of that API.
             if api in (None, GraphicsApi.WEB[0]):
                 self.context.terminal.step('Running the error screen check of the web with the unknown graphics API "bogus" in a headless browser')
@@ -485,7 +480,7 @@ class WebChecks:
                 WebChecks.check_steps(report, WebChecks.UNKNOWN_API_STEPS, 'The page of the error screen check with the unknown graphics API "bogus"')
         unknown = "" if api == GraphicsApi.WEB[1] else " A page that named an unknown graphics API showed the reason."
         self.context.terminal.success(
-            f"The error screen put its report on the clipboard where the browser allowed it and once a finger lifted from its button, warned where the browser refused it or keeps it from pages served over plain http, and restarted the app from the key R and from its button, which drew again.{unknown}"
+            f"The error screen put its report on the clipboard where the browser allowed it, warned where the browser refused it or keeps it from pages served over plain http, and restarted the app from the key R and from its button, which drew again.{unknown}"
         )
 
     def wake_lock(self, api: str | None) -> None:
@@ -724,7 +719,7 @@ class WebChecks:
                     report = self.drive("clipboard-check.mjs", (), "the clipboard check of the web", served.page(query), mode)
                     WebChecks.check_steps(report, WebChecks.CLIPBOARD_STEPS[mode], f"The page of the clipboard check{place} in a browser that {browser}")
         self.context.terminal.success(
-            "A browser that starts a write of the clipboard only inside the handler of an input of the person refused the write that the app asked for on its own and took the one that a tap of a finger and a click of the mouse on a button of the app asked for, on the page and in the Worker mode."
+            "A browser that starts a write of the clipboard only inside the handler of an input of the person refused the write that the app asked for on its own and took the one that a tap of a finger and a click of the mouse on a button of the app asked for, and the report of the error screen once the press of its copy button ended, on the page and in the Worker mode."
         )
 
     def gamepads(self, api: str | None) -> None:
