@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f429f8d1a25744949629ebae597ef8cef7d91d1f774bd24e6890cd0498f5ebe1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fe53ce51dca80aa61c18117a3802d8eda101589ea621129e6e835688f0e7fc54`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityClient.hpp"
 
 namespace haylen::platform {
@@ -113,6 +114,30 @@ class SystemStateClient final {
         [[nodiscard]] static Languages fromC(const HaylenPlatformSystemStateLanguages& value) noexcept {
             Languages result;
             result.tags = value.tagsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.tags, value.tagsCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The files that the person dragged over the window of the app and dropped together.
+    struct FileDrop {
+        std::span<const HaylenString> paths{};
+        haylen::math::Vec2 position{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformSystemStateFileDrop toC(const FileDrop& value) noexcept {
+            HaylenPlatformSystemStateFileDrop result{};
+            result.header.type = HAYLEN_PLATFORM_SYSTEM_STATE_FILE_DROP_TYPE;
+            result.header.next = value.next;
+            result.paths = value.paths.data();
+            result.pathsCount = value.paths.size();
+            result.position = haylen::core::ContractValues::toC(value.position);
+            return result;
+        }
+        [[nodiscard]] static FileDrop fromC(const HaylenPlatformSystemStateFileDrop& value) noexcept {
+            FileDrop result;
+            result.paths = value.pathsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.paths, value.pathsCount);
+            result.position = haylen::core::ContractValues::fromC(value.position);
             result.next = value.header.next;
             return result;
         }
@@ -252,6 +277,13 @@ class SystemStateClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->receiveLink(self, haylen::core::ContractValues::toC(url), failure.getError());
         failure.check(code, kName, "receiveLink");
+    }
+
+    void receiveFileDrop(const SystemStateClient::FileDrop& drop) const {
+        const HaylenPlatformSystemStateFileDrop dropValue = SystemStateClient::FileDrop::toC(drop);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->receiveFileDrop(self, &dropValue, failure.getError());
+        failure.check(code, kName, "receiveFileDrop");
     }
 
     void performAccessibility(const SystemStateClient::AccessibilityAction& action) const {

@@ -24,6 +24,7 @@ class CoreBinding final {
     static void pushErrorRecord(lua_State* L, const haylen::core::AppError& error, std::string_view phase);
     template <typename Report> static void pushErrorEvent(lua_State* L, const Report& event);
     static void pushPackageChanged(lua_State* L, const haylen::core::Engine::PackageChanged& event);
+    static void pushFilesDropped(lua_State* L, const haylen::core::Engine::FilesDropped& event);
 
     // What an app package says about itself, which `haylen.packageInfoAsync` reads on the I/O pool.
     struct PackageInfo {

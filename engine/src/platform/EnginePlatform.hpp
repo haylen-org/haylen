@@ -159,6 +159,7 @@ class EnginePlatform final {
     void applyCover();
     void publishKeyboard(const math::Rect2D& value);
     void publishLinks();
+    bool publishFileDrops();
     [[nodiscard]] bool publishBackgroundTasks();
     void setAppState(core::Engine::AppState value);
     void refreshForegroundState();

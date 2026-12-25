@@ -1041,6 +1041,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/SafeAreaSimulation.cpp
   src/platform/ScreenRelay.cpp
   src/platform/Screens.cpp
+  src/platform/FileDropRelay.cpp
   src/platform/FileUrl.cpp
   src/platform/LaunchOptions.cpp
   src/platform/LinkRelay.cpp

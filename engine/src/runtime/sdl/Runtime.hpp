@@ -74,6 +74,8 @@ class Runtime final {
         std::function<bool()> isTextFieldFocused{};
         // Whether the scrolls of the wheel that SDL reads reach the app, where the platform does not read the scrolls on its own, as macOS and the page do.
         bool readsWheel = true;
+        // Whether the files that SDL reports as dropped on the window reach the app, where the platform does not take them on its own, as the page does in both of its modes.
+        bool readsDrops = true;
         // Whether the text that SDL reads reaches the app, where the app does not take it from a native field alone, as UIKit apps do.
         bool readsText = true;
         // Whether the frames of a window that shows follow the animation frames of a browser.

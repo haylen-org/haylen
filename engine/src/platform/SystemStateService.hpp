@@ -16,12 +16,13 @@
 #include "haylen/platform/Theme.hpp"
 #include "haylen/platform/ThermalState.hpp"
 #include "platform/AccessibilityRelay.hpp"
+#include "platform/FileDropRelay.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/MemoryWarning.hpp"
 
 namespace haylen::platform {
 
-// Provides `haylen.platform.SystemState`, which keeps the last report of the theme, the battery, the power saving mode, the thermal state, the time zone, the languages and the accessibility settings and hands the memory warnings, the links and the actions of the screen reader to the engine. The runtimes of the engine report through the methods that take the types of the engine, from any thread, and a port reports through the contract. The process keeps the one instance, and every engine that it runs takes the memory warnings, the links and the actions from it.
+// Provides `haylen.platform.SystemState`, which keeps the last report of the theme, the battery, the power saving mode, the thermal state, the time zone, the languages and the accessibility settings and hands the memory warnings, the links, the dropped files and the actions of the screen reader to the engine. The runtimes of the engine report through the methods that take the types of the engine, from any thread, and a port reports through the contract. The process keeps the one instance, and every engine that it runs takes the memory warnings, the links and the actions from it.
 class SystemStateService final : public SystemStateProvider {
   public:
     void reportTheme(Theme value);
@@ -35,6 +36,7 @@ class SystemStateService final : public SystemStateProvider {
     void reportAccessibilitySettings(const AccessibilitySettings& value);
     void reportMemoryWarning(Event::MemoryLevel level) noexcept;
     void reportLink(std::string url);
+    void reportFileDrop(FileDropRelay::Drop drop);
     void reportAccessibilityAction(const Accessibility::Request& request);
 
     [[nodiscard]] MemoryWarning& getMemoryWarning() noexcept {
@@ -43,6 +45,10 @@ class SystemStateService final : public SystemStateProvider {
 
     [[nodiscard]] LinkRelay& getLinks() noexcept {
         return links;
+    }
+
+    [[nodiscard]] FileDropRelay& getFileDrops() noexcept {
+        return fileDrops;
     }
 
     [[nodiscard]] AccessibilityRelay& getAccessibilityRelay() noexcept {
@@ -58,6 +64,7 @@ class SystemStateService final : public SystemStateProvider {
     void setAccessibilitySettings(const SystemStateClient::AccessibilitySettings& settings) override;
     void raiseMemoryWarning(SystemStateClient::MemoryLevel level) noexcept override;
     void receiveLink(std::string_view url) override;
+    void receiveFileDrop(const SystemStateClient::FileDrop& drop) override;
     void performAccessibility(const SystemStateClient::AccessibilityAction& action) override;
 
     [[nodiscard]] std::uint64_t getRevision() noexcept override;
@@ -91,6 +98,7 @@ class SystemStateService final : public SystemStateProvider {
     AccessibilitySettings accessibility;
     MemoryWarning memoryWarning;
     LinkRelay links;
+    FileDropRelay fileDrops;
     AccessibilityRelay accessibilityRelay;
 
     // What the last read on the frame thread handed out, which stays valid until the next read.

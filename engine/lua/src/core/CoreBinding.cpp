@@ -418,10 +418,30 @@ void CoreBinding::pushPackageChanged(lua_State* L, const haylen::core::Engine::P
     lua_setfield(L, -2, "paths");
 }
 
+void CoreBinding::pushFilesDropped(lua_State* L, const haylen::core::Engine::FilesDropped& event) {
+    lua_createtable(L, 0, 3);
+    lua_createtable(L, static_cast<int>(event.files.size()), 0);
+    for (std::size_t index = 0; index < event.files.size(); ++index) {
+        lua_createtable(L, 0, 2);
+        lua::Stack::push(L, event.files[index].path);
+        lua_setfield(L, -2, "path");
+        lua::Stack::push(L, event.files[index].name);
+        lua_setfield(L, -2, "name");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    lua_setfield(L, -2, "files");
+    lua::Stack::push(L, event.x);
+    lua_setfield(L, -2, "x");
+    lua::Stack::push(L, event.y);
+    lua_setfield(L, -2, "y");
+}
+
 void CoreBinding::install(lua_State* L) {
     EventsBinding::addPayload<haylen::core::Engine::AppErrorRaised>(&pushErrorEvent<haylen::core::Engine::AppErrorRaised>);
     EventsBinding::addPayload<haylen::core::Engine::AppRecovered>(&pushErrorEvent<haylen::core::Engine::AppRecovered>);
     EventsBinding::addPayload<haylen::core::Engine::PackageChanged>(&pushPackageChanged);
+    EventsBinding::addPayload<haylen::core::Engine::FilesDropped>(&pushFilesDropped);
     CancellationBinding::install(L);
     TaskBinding::install(L);
     lua::Binding::preload(L, "haylen", &lua::Binding::native<&openRoot>);

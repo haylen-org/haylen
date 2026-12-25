@@ -104,6 +104,7 @@ The engine names every moment of the system, of the app and of its screen with o
 | The app starts again after the system ended it in the background. | `appStarted` | [`storage.resumeState()`](../lua-api/storage.md#resume-state) |
 | Another app of the process launched it. | `appStarted` | [`haylen.launched()`](../lua-api/haylen.md#haylenlaunched) |
 | A file of a type that its plugins declare opened the app. | `fileOpened` | The path of a copy that the app reads comes as `path`, with the name of the file as `name`. |
+| The person drops files of the system on the window. | `filesDropped` | The files come as `files`, each with its `path` and its `name`, and the point where they fell as `x` and `y`. |
 | A link opened the app, such as one of a URL scheme that its plugins declare. | `linkOpened` | The link comes as `url`. |
 | The system is short of memory. | `appLowMemory` with `'warning'` or `'critical'` | [`assets`](../lua-api/assets.md) holds only what something holds. |
 | The light or dark colors of the system change. | `systemThemeChanged` | [`system.theme()`](../lua-api/system.md#systemtheme) |
@@ -245,6 +246,27 @@ events.on('keyboardShown', function(frame)
     print('The keyboard covers the screen from y = ' .. frame.y .. '.')
 end)
 ```
+
+### Files dropped on the window
+
+A person who drags files from the system and drops them on the window of the app expects the app to take them. The event `filesDropped` brings the files of one drop together, with the point where they fell, so a level editor opens the level and a photo app places each picture under the pointer:
+
+```lua
+local events = require('haylen.events')
+local fs = require('fs')
+local haylen = require('haylen')
+
+events.on('filesDropped', function(drop)
+    haylen.spawn(function()
+        for _, file in ipairs(drop.files) do
+            local text, reason = fs.readFile(file.path):await()
+            print(file.name, text or reason, drop.x, drop.y)
+        end
+    end, {owner = self})
+end, {owner = self})
+```
+
+An app that does not listen to the event changes nothing, and a page keeps running, because the engine never lets the browser open the dropped file. Only the window of the app takes files, not the window of an output. The app receives files of every type, so check what a file is before you use it. In C++ the event is `core::Engine::FilesDropped`, and the runtime of a port hands a drop over with `receiveFileDrop` of `haylen.platform.SystemState`. An element of the page of a site or of a plugin that takes a drop for itself keeps it, once it calls `preventDefault` on the events `dragover` and `drop` of the browser. The test `PLT-018` of the test project shows the files with their size and their point.
 
 ### Covered by native UI
 
@@ -388,6 +410,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory pressure of the system, which a dispatch source follows, at the warning and at the critical level, as `'warning'` and `'critical'`. |
 | `appQuitRequested` | The close button of the window, Quit in the menu, Command+Q, the Dock and logging out, as the [desktop guide](../platform/desktop.md#menus-and-quitting) describes. |
 | `fileOpened` | The files of the types of `CFBundleDocumentTypes`, which the application delegate receives, for an app bundle. |
+| `filesDropped` | The files and folders that a person drags from the Finder or another app and drops on the window of the app. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes`, which the application delegate receives, for an app bundle. The desktop player has no bundle, so no scheme opens it. |
 | `windowResized`, `windowFocusGained`, `windowFocusLost`, `windowFullscreenChanged` | The window, resized by the player or the app, its key state and its full screen mode. |
 | `windowOrientationChanged`, `windowFoldChanged` | Never from the device, because a desktop window counts as landscape and no Mac folds. |
@@ -414,6 +437,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory resource notification of the system, once each time the available memory falls below its low threshold, as `'warning'`, since Windows tells no critical level. |
 | `appQuitRequested` | The close button of the window and Alt+F4. |
 | `fileOpened` | The files of the types that the installer or `run` registers, whose path a new process of the app hands to the one that runs, as it hands a link. |
+| `filesDropped` | The files and folders that a person drags from the Explorer or another app and drops on the window of the app. |
 | `linkOpened` | The links of the schemes that the installer or `run` registers, which a new process of the app hands to the one that runs through its named pipe, as the [distribution guide](../tools/distribution.md) describes. |
 | `windowResized`, `windowFocusGained`, `windowFocusLost`, `windowFullscreenChanged` | The window, resized by the player or the app, its focus and its full screen mode. |
 | `windowOrientationChanged`, `windowFoldChanged` | Never from the device, because a desktop window counts as landscape and Windows offers desktop apps no API for the fold of a device. |
@@ -440,6 +464,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory monitor of GIO, from GLib 2.64 on, whose low and medium levels arrive as `'warning'` and whose critical level as `'critical'`. |
 | `appQuitRequested` | The close button of the window and the close shortcut of the window manager, usually Alt+F4. |
 | `fileOpened` | The files of the MIME types of the desktop entry, which a new process of the app hands to the one that runs, as it hands a link. |
+| `filesDropped` | The files and folders that a person drags from the file manager or another app and drops on the window of the app, on X11 and on Wayland. |
 | `linkOpened` | The links of the schemes of the desktop entry, which a new process of the app hands to the one that runs through the session bus, as the [distribution guide](../tools/distribution.md) describes. |
 | `windowResized`, `windowFocusGained`, `windowFocusLost`, `windowFullscreenChanged` | The window, resized by the player or the app, its focus and its full screen mode. |
 | `windowOrientationChanged`, `windowFoldChanged` | Never from the device, because a desktop window counts as landscape and Linux desktops report no folds to windows. |
@@ -495,6 +520,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appBackground` | The scene in the background, such as after the TV button or another app. |
 | `appLowMemory` | The memory warnings of UIKit. |
 | `appQuitRequested` | Never from the system, because tvOS apps never quit on request. |
+| `filesDropped` | Never, because an Apple TV shows people no files. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes`, which the scene of the app receives. |
 | `windowResized` | The view of the app. |
 | `windowFocusGained`, `windowFocusLost` | The scene becoming and resigning active. |
@@ -612,6 +638,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | Never, because browsers tell pages nothing about memory pressure. |
 | `appQuitRequested` | Never from the browser, because a page that closes cannot wait for the app. |
 | `fileOpened` | The copies of the files of the `file_handlers` of the manifest, which the page receives from the Launch Handler API of an installed web app. |
+| `filesDropped` | The files that a person drops on the canvas, which the page copies into its memory. The page takes them in both of its modes, and a file that falls beside the canvas is refused, so the browser never opens it in the place of the app. A folder reaches no app, and the console names it. |
 | `linkOpened` | The links that the page or the web module of a plugin hands over with `openLink` of the [runtime API](../tools/build.md#runtime-api), such as a link of the scheme of a plugin that the hash of the page address stands in for, since a page is the link that opened it. |
 | `windowResized` | The size of the canvas, which a `ResizeObserver` follows. |
 | `windowFocusGained`, `windowFocusLost` | The window of the page gaining and losing the focus. |

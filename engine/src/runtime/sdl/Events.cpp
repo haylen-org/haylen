@@ -155,9 +155,32 @@ SDL_WindowID Events::getWindowId(const SDL_Event& source) noexcept {
         return source.pbutton.windowID;
     case SDL_EVENT_PEN_AXIS:
         return source.paxis.windowID;
+    case SDL_EVENT_DROP_BEGIN:
+    case SDL_EVENT_DROP_FILE:
+    case SDL_EVENT_DROP_TEXT:
+    case SDL_EVENT_DROP_POSITION:
+    case SDL_EVENT_DROP_COMPLETE:
+        return source.drop.windowID;
     default:
         return 0;
     }
+}
+
+std::optional<FileDropRelay::Drop> Events::takeDrop(const SDL_DropEvent& source, float density) {
+    if (source.windowID == 0) {
+        return std::nullopt;
+    }
+
+    if (source.type == SDL_EVENT_DROP_FILE) {
+        dropped.emplace_back(source.data);
+        return std::nullopt;
+    }
+
+    if (source.type != SDL_EVENT_DROP_COMPLETE || dropped.empty()) {
+        return std::nullopt;
+    }
+
+    return FileDropRelay::Drop{.paths = std::exchange(dropped, {}), .position = {source.x * density, source.y * density}};
 }
 
 bool Events::isOfClosedWindow(const SDL_Event& source) noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a6b390ca3f9001e509e65ddf8ac0f7fbf65994b54333fa61a48b6125bfb3b1f3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b39a5cf4cd3e87ffe9d0e8282e030d27672b54d98ac9cfa134bf6011d1fcd435`.
 #pragma once
 
 #include <array>
@@ -23,8 +23,8 @@ class SystemStateClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 19> methods{{
-            {"setTheme", &setTheme}, {"setBattery", &setBattery}, {"setPowerSaving", &setPowerSaving}, {"setThermalState", &setThermalState}, {"setTimeZone", &setTimeZone}, {"setLanguages", &setLanguages}, {"setAccessibilitySettings", &setAccessibilitySettings}, {"raiseMemoryWarning", &raiseMemoryWarning}, {"receiveLink", &receiveLink}, {"performAccessibility", &performAccessibility}, {"getRevision", &getRevision}, {"getTheme", &getTheme}, {"getBattery", &getBattery}, {"getPowerSaving", &getPowerSaving}, {"getThermalState", &getThermalState}, {"getTimeZone", &getTimeZone}, {"getLanguages", &getLanguages}, {"getAccessibilitySettings", &getAccessibilitySettings}, {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 20> methods{{
+            {"setTheme", &setTheme}, {"setBattery", &setBattery}, {"setPowerSaving", &setPowerSaving}, {"setThermalState", &setThermalState}, {"setTimeZone", &setTimeZone}, {"setLanguages", &setLanguages}, {"setAccessibilitySettings", &setAccessibilitySettings}, {"raiseMemoryWarning", &raiseMemoryWarning}, {"receiveLink", &receiveLink}, {"receiveFileDrop", &receiveFileDrop}, {"performAccessibility", &performAccessibility}, {"getRevision", &getRevision}, {"getTheme", &getTheme}, {"getBattery", &getBattery}, {"getPowerSaving", &getPowerSaving}, {"getThermalState", &getThermalState}, {"getTimeZone", &getTimeZone}, {"getLanguages", &getLanguages}, {"getAccessibilitySettings", &getAccessibilitySettings}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -128,6 +128,18 @@ class SystemStateClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             client.receiveLink(url);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int receiveFileDrop(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::SystemStateClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto drop = readPlatformSystemStateFileDrop(L, 2, storage);
+            client.receiveFileDrop(drop);
             return 0;
         });
         // clang-format on
@@ -352,6 +364,15 @@ class SystemStateClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "charging", [&] { result.charging = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "hasLevel", [&] { result.hasLevel = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "level", [&] { result.level = haylen::lua::Stack::read<float>(L, -1); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::platform::SystemStateClient::FileDrop readPlatformSystemStateFileDrop(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::SystemStateClient::FileDrop result;
+        haylen::lua::ContractValues::readField(L, table, "paths", [&] { result.paths = readStringList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         return result;
     }
 

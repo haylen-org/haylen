@@ -266,6 +266,21 @@ class Engine final {
             type.name("FileOpened").category(TypeDescriptor::Category::Event).field<&FileOpened::path>("path").field<&FileOpened::name>("name");
         }
     };
+    // The files and folders that the person dropped on the window of the app together, with the paths that the app reads, and where they fell in design units.
+    struct FilesDropped {
+        struct File {
+            std::string_view path;
+            std::string_view name;
+        };
+
+        std::span<const File> files;
+        float x = 0.0F;
+        float y = 0.0F;
+
+        static void describe(TypeBuilder<FilesDropped>& type) {
+            type.name("FilesDropped").category(TypeDescriptor::Category::Event).field<&FilesDropped::x>("x").field<&FilesDropped::y>("y");
+        }
+    };
     struct LinkOpened {
         std::string_view url;
 

@@ -549,6 +549,22 @@ TEST_F(EngineTest, PublishesTheFilesThatOpenTheAppApartFromTheLinks) {
     EXPECT_EQ(fixture.lua("return table.concat(opened, ', ')"), "/levels/My Level.level My Level.level, island://open?map=cave");
 }
 
+// The files of one drop reach the app that plays together, with the point where they fell in design units, also an app that another app launched.
+TEST_F(EngineTest, PublishesTheFilesDroppedOnTheWindowTogether) {
+    const std::string main = "drops = {} require('haylen.events').on('filesDropped', function(drop) drops[#drops + 1] = drop end)";
+    test::LuaFixture fixture({{"source/main.lua", main}});
+    fixture.launch({{"haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})"}, {"source/main.lua", main}});
+    fixture.frames(1);
+
+    const haylen::graphics::Viewport& viewport = fixture.engine().getService<haylen::graphics::Viewport>();
+    haylen::platform::Process::getCurrent().getSystemState().reportFileDrop({.paths = {"/levels/My Level.level", "/levels/art"}, .position = viewport.toFramebuffer({40.0F, 30.0F})});
+    fixture.frames(1);
+    EXPECT_TRUE(fixture.engine().isLaunched());
+    EXPECT_EQ(fixture.lua("return #drops"), "1");
+    EXPECT_EQ(fixture.lua("local files = drops[1].files return table.concat({#files, files[1].path, files[1].name, files[2].name}, ', ')"), "2, /levels/My Level.level, My Level.level, art");
+    EXPECT_EQ(fixture.lua("return string.format('%.0f %.0f', drops[1].x, drops[1].y)"), "40 30");
+}
+
 // The schemes of the links belong to the app that the process installed, so a link ends a launched app and waits for the app that launched it.
 TEST_F(EngineTest, EndsALaunchedAppForTheLinksOfTheAppThatLaunchedIt) {
     const std::string main = "links = {} require('haylen.events').on('linkOpened', function(event) links[#links + 1] = event.url end)";

@@ -297,6 +297,9 @@ SDL_AppResult Runtime::initialize(int argc, char** argv) {
     transparent = config.window.transparent;
     raisesForLinks = getLayer().parts.raiseWindow && config.window.raiseOnLink;
     Hints::apply(config, getLayer().parts.canvasSelector);
+    for (const SDL_EventType drop : {SDL_EVENT_DROP_BEGIN, SDL_EVENT_DROP_FILE, SDL_EVENT_DROP_TEXT, SDL_EVENT_DROP_POSITION, SDL_EVENT_DROP_COMPLETE}) {
+        SDL_SetEventEnabled(drop, getLayer().parts.readsDrops);
+    }
 
     if (!SDL_Init(kSubsystems)) {
         return failStart("The window system of this machine could not start, so the app cannot open its window.");
@@ -539,6 +542,17 @@ SDL_AppResult Runtime::handle(const SDL_Event& event) {
 
     // The events that SDL still holds for a window that is gone belong to no window of the app.
     if (Events::isOfClosedWindow(event)) {
+        return SDL_APP_CONTINUE;
+    }
+
+    // Files dropped on the window of an output reach nothing, since their point lies in no design of the app.
+    if (event.type >= SDL_EVENT_DROP_FILE && event.type <= SDL_EVENT_DROP_POSITION) {
+        if (event.drop.windowID == SDL_GetWindowID(window.get())) {
+            if (std::optional<FileDropRelay::Drop> drop = events.takeDrop(event.drop, getContext().density)) {
+                Process::getCurrent().getSystemState().reportFileDrop(std::move(*drop));
+            }
+        }
+
         return SDL_APP_CONTINUE;
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4919eb29c725196985c4fe4d71bb4d6412c28289dd05fec72c8ed25668699776`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `39c4972b7b1b656a0e4703a830f30c4e4c2da10424970705085cc59ceb1bb827`.
 #pragma once
 
 #include <functional>
@@ -22,6 +22,7 @@ class FakePlatformSystemState final : public haylen::platform::SystemStateProvid
         std::function<void(const haylen::platform::SystemStateClient::AccessibilitySettings& settings)> setAccessibilitySettings;
         std::function<void(haylen::platform::SystemStateClient::MemoryLevel level)> raiseMemoryWarning;
         std::function<void(std::string_view url)> receiveLink;
+        std::function<void(const haylen::platform::SystemStateClient::FileDrop& drop)> receiveFileDrop;
         std::function<void(const haylen::platform::SystemStateClient::AccessibilityAction& action)> performAccessibility;
         std::function<std::uint64_t()> getRevision;
         std::function<haylen::platform::SystemStateClient::Theme()> getTheme;
@@ -96,6 +97,13 @@ class FakePlatformSystemState final : public haylen::platform::SystemStateProvid
         calls.emplace_back("receiveLink");
         if (answers.receiveLink) {
             answers.receiveLink(url);
+        }
+    }
+
+    void receiveFileDrop(const haylen::platform::SystemStateClient::FileDrop& drop) override {
+        calls.emplace_back("receiveFileDrop");
+        if (answers.receiveFileDrop) {
+            answers.receiveFileDrop(drop);
         }
     }
 

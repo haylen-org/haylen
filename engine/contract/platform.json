@@ -2028,6 +2028,14 @@
           ]
         },
         {
+          "name": "FileDrop",
+          "documentation": "The files that the person dragged over the window of the app and dropped together.",
+          "fields": [
+            {"name": "paths", "type": "list<string>", "documentation": "The absolute paths of the files and folders in the order the system lists them, each one that the app can read, so a platform that hands over contents instead of a file hands the path of a copy."},
+            {"name": "position", "type": "vec2", "documentation": "Where they fell, in framebuffer pixels from the top left of the window."}
+          ]
+        },
+        {
           "name": "AccessibilitySettings",
           "documentation": "The accessibility settings of the system, where a platform that has no such setting reports its default.",
           "fields": [
@@ -2133,6 +2141,15 @@
           "errors": ["failed"],
           "parameters": [
             {"name": "url", "type": "string", "documentation": "The link."}
+          ]
+        },
+        {
+          "name": "receiveFileDrop",
+          "documentation": "Hands over the files that the person dropped on the window of the app, which the app that plays hears together as one `filesDropped`.",
+          "thread": "any",
+          "errors": ["invalid", "failed", "unsupported"],
+          "parameters": [
+            {"name": "drop", "type": "struct<FileDrop>", "documentation": "The files with the place where they fell, which fails with `invalid` without a path."}
           ]
         },
         {

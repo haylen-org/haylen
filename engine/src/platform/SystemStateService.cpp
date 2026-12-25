@@ -72,6 +72,10 @@ void SystemStateService::reportLink(std::string url) {
     links.receive(std::move(url));
 }
 
+void SystemStateService::reportFileDrop(FileDropRelay::Drop drop) {
+    fileDrops.receive(std::move(drop));
+}
+
 void SystemStateService::reportAccessibilityAction(const Accessibility::Request& request) {
     accessibilityRelay.perform(request);
 }
@@ -117,6 +121,20 @@ void SystemStateService::raiseMemoryWarning(SystemStateClient::MemoryLevel level
 
 void SystemStateService::receiveLink(std::string_view url) {
     reportLink(std::string(url));
+}
+
+void SystemStateService::receiveFileDrop(const SystemStateClient::FileDrop& drop) {
+    if (drop.paths.empty()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A drop of files needs the path of at least one file.");
+    }
+
+    std::vector<std::string> paths;
+    paths.reserve(drop.paths.size());
+    for (const HaylenString path : drop.paths) {
+        paths.emplace_back(core::ContractValues::fromC(path));
+    }
+
+    reportFileDrop({.paths = std::move(paths), .position = drop.position});
 }
 
 // The interface of the engine takes the actions that focus, activate, increment and decrement an element and that select or replace the text of a field, as the screen readers of the engine hand over.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4c28e0c81e40a34a4263162087d7786abeb984f2e4bf8dbcbf9c6809ef7132a0`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8bf023cfa42f69744b76bab043ba2a4871c1a83d1cbdb1079c8c1d51971d3fdd`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -627,6 +627,17 @@ typedef struct HaylenPlatformSystemStateLanguages {
 
 // The id of the type of `HaylenPlatformSystemStateLanguages`, the hash of `haylen.platform.SystemState.Languages`.
 static const uint64_t HAYLEN_PLATFORM_SYSTEM_STATE_LANGUAGES_TYPE = 0x52E0F9525A771380ULL;
+
+// The files that the person dragged over the window of the app and dropped together.
+typedef struct HaylenPlatformSystemStateFileDrop {
+    HaylenStruct header;
+    const HaylenString* paths;
+    size_t pathsCount;
+    HaylenVec2 position;
+} HaylenPlatformSystemStateFileDrop;
+
+// The id of the type of `HaylenPlatformSystemStateFileDrop`, the hash of `haylen.platform.SystemState.FileDrop`.
+static const uint64_t HAYLEN_PLATFORM_SYSTEM_STATE_FILE_DROP_TYPE = 0xC6ED128CE36D4D02ULL;
 
 // The accessibility settings of the system, where a platform that has no such setting reports its default.
 typedef struct HaylenPlatformSystemStateAccessibilitySettings {
@@ -1892,6 +1903,8 @@ typedef struct HaylenPlatformSystemStateTable {
     void (*raiseMemoryWarning)(void* self, uint32_t level);
     // Hands over a link that opened the app or reached it while it runs, which the app hears as `linkOpened`.
     HaylenResult (*receiveLink)(void* self, HaylenString url, HaylenError* error);
+    // Hands over the files that the person dropped on the window of the app, which the app that plays hears together as one `filesDropped`.
+    HaylenResult (*receiveFileDrop)(void* self, const HaylenPlatformSystemStateFileDrop* drop, HaylenError* error);
     // Hands over an action of the screen reader, which the interface of the app takes at its next frame.
     HaylenResult (*performAccessibility)(void* self, const HaylenPlatformSystemStateAccessibilityAction* action, HaylenError* error);
     // Answers a number that grows with every report that changes the theme, the battery, the power saving mode, the thermal state, the time zone, the languages or the accessibility settings, so the engine reads them again only when it grew.

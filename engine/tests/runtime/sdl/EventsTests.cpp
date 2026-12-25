@@ -356,7 +356,36 @@ TEST_F(EventsTest, TranslatesTheWindowAndTheApp) {
     }
 
     EXPECT_TRUE(translate(makeEvent(SDL_EVENT_WINDOW_MOVED)).empty());
-    EXPECT_TRUE(translate(makeEvent(SDL_EVENT_DROP_FILE)).empty());
+}
+
+// SDL reports a file of a drop at a time and ends every drag, also one that left the window or that carried text, and reports the links and files that open the app as files without a window.
+TEST_F(EventsTest, GathersTheFilesOfADropOnTheWindow) {
+    Events events;
+    // clang-format off
+    const auto report = [&events](SDL_EventType type, SDL_WindowID window, const char* data = nullptr) {
+        SDL_DropEvent drop{};
+        drop.type = type;
+        drop.windowID = window;
+        drop.x = 30.0F;
+        drop.y = 20.0F;
+        drop.data = data;
+        return events.takeDrop(drop, 2.0F);
+    };
+    // clang-format on
+
+    EXPECT_FALSE(report(SDL_EVENT_DROP_POSITION, 7).has_value());
+    EXPECT_FALSE(report(SDL_EVENT_DROP_COMPLETE, 7).has_value());
+    EXPECT_FALSE(report(SDL_EVENT_DROP_TEXT, 7, "Harbor").has_value());
+    EXPECT_FALSE(report(SDL_EVENT_DROP_COMPLETE, 7).has_value());
+    EXPECT_FALSE(report(SDL_EVENT_DROP_FILE, 0, "/levels/opened.level").has_value());
+
+    EXPECT_FALSE(report(SDL_EVENT_DROP_FILE, 7, "/levels/a.level").has_value());
+    EXPECT_FALSE(report(SDL_EVENT_DROP_FILE, 7, "/levels/b.level").has_value());
+    const std::optional<FileDropRelay::Drop> drop = report(SDL_EVENT_DROP_COMPLETE, 7);
+    ASSERT_TRUE(drop.has_value());
+    EXPECT_EQ(drop->paths, (std::vector<std::string>{"/levels/a.level", "/levels/b.level"}));
+    EXPECT_EQ(drop->position, math::Vec2(60.0F, 40.0F));
+    EXPECT_FALSE(report(SDL_EVENT_DROP_COMPLETE, 7).has_value());
 }
 
 TEST_F(EventsTest, ReportsEachStateOfTheAppOnce) {

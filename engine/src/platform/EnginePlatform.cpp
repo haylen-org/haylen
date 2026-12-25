@@ -214,11 +214,12 @@ bool EnginePlatform::pump() {
     const bool replied = bridge->pump();
     const bool answered = system->pump();
     publishLinks();
+    const bool dropped = publishFileDrops();
     const bool tasks = publishBackgroundTasks();
     const bool accessed = accessibility->pump();
     const bool ended = screens->pump();
     applyCover();
-    return refused || replied || answered || tasks || accessed || ended;
+    return refused || replied || answered || dropped || tasks || accessed || ended;
 }
 
 void EnginePlatform::receive(const Event& event) {
@@ -468,6 +469,27 @@ void EnginePlatform::publishLinks() {
         const std::string name = path->substr(path->find_last_of('/') + 1);
         state.events.emit(core::Engine::FileOpened{.path = *path, .name = name});
     }
+}
+
+// The files belong to the app that plays, also one that another app launched, and wait until it started.
+bool EnginePlatform::publishFileDrops() {
+    if (state.applicationPending) {
+        return false;
+    }
+
+    const std::vector<FileDropRelay::Drop> drops = state.systemState.getFileDrops().take();
+    for (const FileDropRelay::Drop& drop : drops) {
+        std::vector<core::Engine::FilesDropped::File> files;
+        files.reserve(drop.paths.size());
+        for (const std::string& path : drop.paths) {
+            files.push_back({.path = path, .name = std::string_view(path).substr(path.find_last_of('/') + 1)});
+        }
+
+        const math::Vec2 point = engine.getService<graphics::Viewport>().toDesign(drop.position);
+        state.events.emit(core::Engine::FilesDropped{.files = files, .x = point.x, .y = point.y});
+    }
+
+    return !drops.empty();
 }
 
 // A task that ran past its seconds ends in the frame that finds it, whether or not the app started. The app hears the tasks that started and ended once it started, so the listeners of its first script hear the task that started it, and an engine that starts while tasks last hears each of them start.

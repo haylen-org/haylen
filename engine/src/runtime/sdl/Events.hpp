@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include <SDL3/SDL_events.h>
@@ -12,6 +13,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Pen.hpp"
+#include "platform/FileDropRelay.hpp"
 #include "platform/Touches.hpp"
 
 #if defined(__APPLE__)
@@ -51,6 +53,9 @@ class Events final {
     [[nodiscard]] bool isHeld(SDL_Scancode key) const noexcept {
         return key < SDL_SCANCODE_COUNT && held.test(static_cast<std::size_t>(key));
     }
+
+    // Takes an event of a drop of files on a window and returns the files with where they fell, in framebuffer pixels, once the drop ended, or nothing for the other events and for a drop without a file, such as one of text. The files that SDL reports without a window are links and files that open the app, which reach it another way.
+    [[nodiscard]] std::optional<FileDropRelay::Drop> takeDrop(const SDL_DropEvent& source, float density);
 
   private:
     // The Apple TV remote reports its touch surface as touches, which the gamepad of the remote stands for instead. Apps of UIKit hear the states of the app, while desktop windows minimize.
@@ -92,6 +97,9 @@ class Events final {
     SDL_PenID touchingPen = 0;
     bool minimized = false;
     std::bitset<SDL_SCANCODE_COUNT> held;
+
+    // The paths of the files of the drop that SDL reports, one event for each file until the drop ends.
+    std::vector<std::string> dropped;
 
     // Whether the app has the focus, as the app heard it last, which it has not heard yet before the first change of the focus.
     std::optional<bool> focused;
