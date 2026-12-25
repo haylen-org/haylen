@@ -785,8 +785,9 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     // The frames that a view draws before a test reads the effects whose history gathers samples over the frames.
     static constexpr int kSettleFrames = 24;
 
-    // The least share of the light of still spots that they keep while the view moves, far above what a history that stays in its pixel leaves of them.
-    static constexpr float kSharpShare = 0.4F;
+    // The least share of the light of still spots that they keep while the view moves.
+    // It lies halfway in the ratio between 0.395, the least that these tests keep at any offset of the jitter, and 0.065, the most that a history that stays in its pixel leaves.
+    static constexpr float kSharpShare = 0.16F;
 
     static void expectSharp(float moving, float still) {
         std::cout << "The moving view keeps " << moving / still << " of the light of the still one.\n";
