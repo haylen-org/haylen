@@ -131,9 +131,9 @@ The run creates a project of Device Farm and runs the benchmark once for each gr
 
 ## What a frame may cost
 
-A budget is the most time that a row may take. An app that draws 60 frames in a second has 16.7 milliseconds for each one. On the Mac these budgets leave half of that for the app itself, and on a modest phone the scenes of the suites may fill it:
+A budget is the most time that a row may take. An app that draws 60 frames in a second has 16.7 milliseconds for each one. On the Mac these budgets leave half of that for the app itself, and on a modest phone and the Apple TV 4K of the first generation the scenes of the suites may fill it:
 
-| Rows | A Mac with an M4 | A modest phone, such as one with an Adreno 610 |
+| Rows | A Mac with an M4 | A modest phone, such as one with an Adreno 610, and the Apple TV 4K of the first generation |
 | --- | --- | --- |
 | A whole frame of `render2d` or `render3d` | 8 ms on the CPU and 8 ms on the GPU | 16 ms on the CPU and 16 ms on the GPU |
 | A simulation: the steps of `physics2d`, `physics3d`, `navigation3d`, `particles2d`, `particles3d`, `nodes2d`, `nodes3d`, `animation2d`, `animation3d` and `terrain3d` | 2 ms | 4 ms |
