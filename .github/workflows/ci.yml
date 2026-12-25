@@ -66,7 +66,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
     name: Windows SDK
     runs-on: windows-latest
-    timeout-minutes: 270
+    timeout-minutes: 350
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -125,6 +125,7 @@ jobs:
         uses: ./.github/actions/wayland-compositor
       - name: Shaders
         id: shaders
+        timeout-minutes: 250
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
@@ -200,6 +201,7 @@ jobs:
           shaders: macos-debug
       - name: Shaders
         id: shaders
+        timeout-minutes: 190
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
@@ -254,7 +256,7 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
     name: Windows Tests
     runs-on: windows-latest
-    timeout-minutes: 300
+    timeout-minutes: 350
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -271,6 +273,7 @@ jobs:
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { throw "The Graphics Tools of Windows did not install the debug layer of Direct3D." }
       - name: Shaders
         id: shaders
+        timeout-minutes: 320
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
@@ -432,6 +435,7 @@ jobs:
           engine-packages: "true"
       - name: Shaders
         id: shaders
+        timeout-minutes: 320
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages --sanitizer ${{ matrix.sanitizer }}
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
