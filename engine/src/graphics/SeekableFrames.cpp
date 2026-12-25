@@ -52,18 +52,27 @@ bool SeekableFrames::decompress(std::span<std::byte> plain, std::span<const std:
     return ZSTD_isError(written) == 0 && written == plain.size();
 }
 
-// A frame that readers skip names no content. An unknown size counts as damage, as an error does, since both lie past every length that a caller asks for.
-bool SeekableFrames::holds(std::span<const std::uint8_t> compressed, std::uint64_t plainLength) noexcept {
+// A frame that readers skip names no content. An unknown size counts as damage, as an error does, since both lie past every length that a caller asks for. A table that names other frames than the ones before it is damage too, which a reader of a part would only meet later.
+bool SeekableFrames::holds(std::span<const std::uint8_t> compressed, std::uint64_t plainLength) {
+    std::vector<Frame> frames;
+    std::uint64_t offset = 0;
     std::uint64_t found = 0;
-    while (!compressed.empty()) {
-        const std::uint64_t content = ZSTD_getFrameContentSize(compressed.data(), compressed.size());
-        const std::size_t length = ZSTD_findFrameCompressedSize(compressed.data(), compressed.size());
+    while (offset < compressed.size()) {
+        const std::span<const std::uint8_t> rest = compressed.subspan(static_cast<std::size_t>(offset));
+        const std::uint64_t content = ZSTD_getFrameContentSize(rest.data(), rest.size());
+        const std::size_t length = ZSTD_findFrameCompressedSize(rest.data(), rest.size());
         if (ZSTD_isError(length) != 0 || length == 0 || content > plainLength - found) {
             return false;
         }
 
+        const std::span<const std::uint8_t> frame = rest.first(length);
+        if (length >= kHeaderBytes + kFooterBytes && (readWord(frame, 0) & kSkippedMask) == (kSkippedFrame & kSkippedMask) && getTableBytes(frame.last(kFooterBytes)) != 0) {
+            return length == rest.size() && readTable(frame, compressed.size(), plainLength) == frames;
+        }
+
+        frames.push_back({.offset = offset, .plainOffset = found, .length = length, .plainLength = content});
+        offset += length;
         found += content;
-        compressed = compressed.subspan(length);
     }
 
     return found == plainLength;

@@ -124,7 +124,8 @@ bool KtxLevels::openRows() {
     const gpu::Device::ImageDesc shape{.width = width, .height = height, .layers = 1, .format = *format};
     for (int index = 0; index < getCount(); ++index) {
         Level& level = levels[static_cast<std::size_t>(index)];
-        if (level.plainLength != gpu::ImageInfo::getLevelBytes(shape, index) || (plain && level.length != level.plainLength)) {
+        const bool inside = level.offset <= size && level.length <= size - level.offset;
+        if (!inside || level.plainLength != gpu::ImageInfo::getLevelBytes(shape, index) || (plain && level.length != level.plainLength)) {
             throw describeDamage();
         }
 

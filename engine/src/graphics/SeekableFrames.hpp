@@ -17,6 +17,8 @@ class SeekableFrames final {
         std::uint64_t plainOffset = 0;
         std::uint64_t length = 0;
         std::uint64_t plainLength = 0;
+
+        friend bool operator==(const Frame&, const Frame&) = default;
     };
 
     // The bytes at the end of the compressed data that tell how long the table is.
@@ -28,8 +30,8 @@ class SeekableFrames final {
     // Decompresses every frame into exactly the bytes, and returns false for data that is damaged or holds another count of bytes.
     [[nodiscard]] static bool decompress(std::span<std::byte> plain, std::span<const std::uint8_t> compressed);
 
-    // Whether the frames name exactly the size, which a reader checks before it makes room for the bytes.
-    [[nodiscard]] static bool holds(std::span<const std::uint8_t> compressed, std::uint64_t plainLength) noexcept;
+    // Whether the frames name exactly the size, and the table after them, if there is one, exactly the frames, which a reader checks before it makes room for the bytes.
+    [[nodiscard]] static bool holds(std::span<const std::uint8_t> compressed, std::uint64_t plainLength);
 
     // The length of the table that the last bytes of the compressed data tell, or 0 for data without one.
     [[nodiscard]] static std::uint64_t getTableBytes(std::span<const std::uint8_t> footer) noexcept;
@@ -38,8 +40,9 @@ class SeekableFrames final {
     [[nodiscard]] static std::vector<Frame> readTable(std::span<const std::uint8_t> table, std::uint64_t length, std::uint64_t plainLength);
 
   private:
-    // The numbers that start a frame that readers skip and that end a table, the length of what comes before the entries, and of an entry, which holds the two lengths of a frame, with a checksum of 4 bytes more where the footer says so.
+    // The numbers that start the frame of a table and that end it, the bits that every frame that readers skip shares with the first one, the length of what comes before the entries, and of an entry, which holds the two lengths of a frame, with a checksum of 4 bytes more where the footer says so.
     static constexpr std::uint32_t kSkippedFrame = 0x184D2A5E;
+    static constexpr std::uint32_t kSkippedMask = 0xFFFFFFF0;
     static constexpr std::uint32_t kSeekable = 0x8F92EAB1;
     static constexpr std::size_t kHeaderBytes = 8;
     static constexpr std::size_t kEntryBytes = 8;
