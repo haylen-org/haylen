@@ -6525,6 +6525,40 @@ TEST_P(GpuRenderer3DTest, MirrorsAGlowingBoxInAPolishedFloorWithTheReflectionsOf
     EXPECT_LT(lamp.g, 0.05F);
 }
 
+// A polished floor under a bright sky shows the whole of a box that stands on it. A ray that meets the floor it starts from would find nothing and let its share of the sky through the box.
+TEST_P(GpuRenderer3DTest, HidesTheSkyBehindWhatAPolishedFloorMirrors) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    const graphics3d::ViewEffect3D::Support support = graphics3d::ScreenReflections3D(graphics).getSupport(renderer.getTier(), graphics.getGpu().getCapabilities());
+    if (support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        GTEST_SKIP() << support.reason;
+    }
+
+    constexpr int kSide = 128;
+    target = graphics.createRenderTarget(kSide, kSide);
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .color = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}, .resolution = 16}));
+    const graphics3d::Material3D mirror = graphics3d::Material3D::create({.baseColor = math::Color::white(), .metallic = 1.0F, .roughness = 0.0F});
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {mirror}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {glow}, .transform = math::Mat4::compose({0.0F, 0.5F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.position = {0.0F, 1.0F, 2.0F};
+    camera.lookAt({0.0F, 0.0F, -1.0F});
+    camera.samples = 1;
+    const math::Vec3 mirrored = camera.project({0.0F, -0.4F, -1.6F}, {0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)});
+    const int x = static_cast<int>(mirrored.x);
+    const int y = static_cast<int>(mirrored.y);
+    EXPECT_GT(readScene().getPixel(x, y).getLinear().b, 0.9F);
+
+    camera.effects = {"screenReflections"};
+    const math::Color seen = readScene({}, kSettleFrames).getPixel(x, y).getLinear();
+    EXPECT_GT(seen.r, 0.98F);
+    EXPECT_LT(seen.b, 0.02F);
+}
+
 // A rough white floor beside a glowing red wall takes red light that the wall bounces onto it with the global illumination of the screen, strongest near the wall, while the floor without it stays dark, and stays as dark on a device where the effect falls back to the light of the sky.
 TEST_P(GpuRenderer3DTest, BouncesTheLightOfAGlowingWallOntoTheFloorWithTheGlobalIlluminationOfTheScreen) {
     constexpr int kSide = 128;

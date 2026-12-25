@@ -214,7 +214,7 @@ vec4 light_at(vec3 origin, vec3 direction, float far, vec2 landing) {
     return vec4(textureLod(haylen_layer_sampler(previous_light, previous_sampler), haylen_layer_point(kept), 0.0).rgb, 1.0) * fade;
 }
 
-// Marches the ray in steps of one size on the screen, from the surface to where it reaches its length, comes close to the camera or leaves the view, passing behind surfaces deeper than the thickness, and returns the light of the frame before at the surface it meets in its color with 1 in its alpha, or 0 where it leaves the view, meets the back of a surface or reaches its end. The depth of each step follows the perspective, through the w of clip space, which is linear in the space of the camera and whose reciprocal is linear on the screen. Where the ray meets a surface, it halves its last step to find the place.
+// Marches the ray in steps of one size on the screen, from the surface to where it reaches its length, comes close to the camera or leaves the view, passing behind surfaces deeper than the thickness, and returns the light of the frame before at the surface it meets in its color with 1 in its alpha, or 0 where it leaves the view, meets the back of a surface or reaches its end. The first step lies a pixel away from the start: the depth of a pixel is that of its middle, half a pixel from where the ray lands at most, so a ray that has not yet crossed a pixel may seem to lie behind the very surface it leaves. The depth of each step follows the perspective, through the w of clip space, which is linear in the space of the camera and whose reciprocal is linear on the screen. Where the ray meets a surface, it halves its last step to find the place.
 vec4 trace(vec3 origin, vec3 direction, float start) {
     float reach = settings.x;
     float w_start = view_offsets.z * origin.z + view_offsets.w;
@@ -238,6 +238,8 @@ vec4 trace(vec3 origin, vec3 direction, float start) {
         }
     }
 
+    float leaving = min(1.0, 1.0 / max(length(delta) * inside, 1e-4));
+
     // The march ends through its condition once a step leaves the view or meets a surface, between the last step in front of a surface and the step that meets it.
     float w_end = w_start + w_slope * reach;
     float near = 0.0;
@@ -246,7 +248,7 @@ vec4 trace(vec3 origin, vec3 direction, float start) {
     bool marching = true;
     bool met = false;
     for (int index = 0; index < kSteps && marching; ++index) {
-        float share = inside * (float(index) + start) / float(kSteps);
+        float share = inside * mix(leaving, 1.0, (float(index) + start) / float(kSteps));
         float w = 1.0 / mix(1.0 / w_start, 1.0 / w_end, share);
         float travel = abs(w_slope) > 1e-6 ? (w - w_start) / w_slope : reach * share;
         vec2 step_landing;
