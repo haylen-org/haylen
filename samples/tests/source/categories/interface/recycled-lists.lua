@@ -60,7 +60,7 @@ function RecycledLists:buildTiles()
     local tiles = {}
     for index = 1, RecycledLists.tiles do
         if index % 25 == 1 then
-            tiles[#tiles + 1] = {id = 'group-' .. index, type = 'header', title = 'Crates ' .. index .. ' to ' .. (index + 23)}
+            tiles[#tiles + 1] = {id = 'group-' .. index, type = 'header', title = 'Crates ' .. index .. ' to ' .. math.min(index + 24, RecycledLists.tiles)}
         end
         local notes = RecycledLists.notes[index * 7 % #RecycledLists.notes + 1]
         tiles[#tiles + 1] = {id = 'crate-' .. index, type = 'tile', title = 'Crate ' .. index, weight = (index * 13 % 40 + 5) .. ' kg', notes = notes}

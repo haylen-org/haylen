@@ -103,7 +103,7 @@ function TiledCaptures:capture()
         for _, change in ipairs(shot.changes) do
             self:log('Change: %s', change)
         end
-        self:status(string.format('Captured %d by %d pixels in %d tiles, %d changes', shot.image.width, shot.image.height, shot.tiles, #shot.changes))
+        self:status(string.format('Captured %d by %d pixels in %d %s, %d changes', shot.image.width, shot.image.height, shot.tiles, shot.tiles == 1 and 'tile' or 'tiles', #shot.changes))
     end, {owner = self})
 end
 
