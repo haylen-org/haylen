@@ -130,7 +130,7 @@ std::vector<std::string> EngineFixture::getCommandLine(const Options& options) {
 core::Engine& EngineFixture::engine() {
     core::Engine* playing = platform::Player::getEngine();
     if (playing == nullptr) {
-        throw std::logic_error("The player of the fixture plays no app, since its app could not start.");
+        throw std::logic_error("The player of the fixture plays no app, since its app could not start or ended, such as after its graphics device was lost twice.");
     }
 
     return *playing;
@@ -188,6 +188,8 @@ bool EngineFixture::frameUntil(const std::function<bool()>& condition, std::chro
             play(1.0 / 60.0);
         }
 
+        // The condition may read the engine that it holds, so a frame that ended the app throws before the condition runs again.
+        static_cast<void>(engine());
         EventLoop::yield();
     }
 
