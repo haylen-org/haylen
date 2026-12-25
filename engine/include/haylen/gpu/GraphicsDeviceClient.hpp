@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `e126f8d6d9e457b20fddbf7237858127ee8973d87a93ebd4eff14854e823f090`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `da6de436800a1191610a5ab9ef3d172d5c2ffc33efffb251ae47304d8dccbba8`.
 #pragma once
 
 #include <array>
@@ -75,6 +75,7 @@ class GraphicsDeviceClient final {
         bool storage{};
         bool mipmaps{};
         bool blockCopies{};
+        bool sparse{};
         bool compareFilter{};
         std::uint32_t sampleCounts{};
         std::uint32_t sampledCounts{};
@@ -91,6 +92,7 @@ class GraphicsDeviceClient final {
             result.storage = value.storage;
             result.mipmaps = value.mipmaps;
             result.blockCopies = value.blockCopies;
+            result.sparse = value.sparse;
             result.compareFilter = value.compareFilter;
             result.sampleCounts = value.sampleCounts;
             result.sampledCounts = value.sampledCounts;
@@ -105,6 +107,7 @@ class GraphicsDeviceClient final {
             result.storage = value.storage;
             result.mipmaps = value.mipmaps;
             result.blockCopies = value.blockCopies;
+            result.sparse = value.sparse;
             result.compareFilter = value.compareFilter;
             result.sampleCounts = value.sampleCounts;
             result.sampledCounts = value.sampledCounts;
@@ -276,6 +279,7 @@ class GraphicsDeviceClient final {
         PixelFormat format{};
         ImageKind kind{};
         bool transient{};
+        HaylenHandle tilePool{};
         std::span<const HaylenBytes> levels{};
         std::string_view label{};
         HaylenHandle kept{};
@@ -294,6 +298,7 @@ class GraphicsDeviceClient final {
             result.format = static_cast<std::uint32_t>(value.format);
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.transient = value.transient;
+            result.tilePool = value.tilePool;
             result.levels = value.levels.data();
             result.levelsCount = value.levels.size();
             result.label = haylen::core::ContractValues::toC(value.label);
@@ -311,6 +316,7 @@ class GraphicsDeviceClient final {
             result.format = static_cast<PixelFormat>(value.format);
             result.kind = static_cast<ImageKind>(value.kind);
             result.transient = value.transient;
+            result.tilePool = value.tilePool;
             result.levels = value.levelsCount == 0 ? std::span<const HaylenBytes>() : std::span<const HaylenBytes>(value.levels, value.levelsCount);
             result.label = haylen::core::ContractValues::fromC(value.label);
             result.kept = value.kept;
@@ -1470,6 +1476,93 @@ class GraphicsDeviceClient final {
         }
     };
 
+    // The memory that sparse images share, made whole.
+    struct TilePoolOptions {
+        std::int32_t tiles{};
+        std::string_view label{};
+        HaylenHandle kept{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGpuGraphicsDeviceTilePoolOptions toC(const TilePoolOptions& value) noexcept {
+            HaylenGpuGraphicsDeviceTilePoolOptions result{};
+            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_TILE_POOL_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.tiles = value.tiles;
+            result.label = haylen::core::ContractValues::toC(value.label);
+            result.kept = value.kept;
+            return result;
+        }
+        [[nodiscard]] static TilePoolOptions fromC(const HaylenGpuGraphicsDeviceTilePoolOptions& value) noexcept {
+            TilePoolOptions result;
+            result.tiles = value.tiles;
+            result.label = haylen::core::ContractValues::fromC(value.label);
+            result.kept = value.kept;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How the device lays a sparse image out in tiles.
+    struct TileLayout {
+        std::int32_t tileWidth{};
+        std::int32_t tileHeight{};
+        std::int32_t tailLevel{};
+        std::int32_t tailTiles{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGpuGraphicsDeviceTileLayout toC(const TileLayout& value) noexcept {
+            HaylenGpuGraphicsDeviceTileLayout result{};
+            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_TILE_LAYOUT_TYPE;
+            result.header.next = value.next;
+            result.tileWidth = value.tileWidth;
+            result.tileHeight = value.tileHeight;
+            result.tailLevel = value.tailLevel;
+            result.tailTiles = value.tailTiles;
+            return result;
+        }
+        [[nodiscard]] static TileLayout fromC(const HaylenGpuGraphicsDeviceTileLayout& value) noexcept {
+            TileLayout result;
+            result.tileWidth = value.tileWidth;
+            result.tileHeight = value.tileHeight;
+            result.tailLevel = value.tailLevel;
+            result.tailTiles = value.tailTiles;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A tile of a sparse image that takes memory of the pool of the image or gives it back.
+    struct TileBinding {
+        HaylenHandle image{};
+        std::int32_t mipLevel{};
+        std::int32_t x{};
+        std::int32_t y{};
+        bool bound{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGpuGraphicsDeviceTileBinding toC(const TileBinding& value) noexcept {
+            HaylenGpuGraphicsDeviceTileBinding result{};
+            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_TILE_BINDING_TYPE;
+            result.header.next = value.next;
+            result.image = value.image;
+            result.mipLevel = value.mipLevel;
+            result.x = value.x;
+            result.y = value.y;
+            result.bound = value.bound;
+            return result;
+        }
+        [[nodiscard]] static TileBinding fromC(const HaylenGpuGraphicsDeviceTileBinding& value) noexcept {
+            TileBinding result;
+            result.image = value.image;
+            result.mipLevel = value.mipLevel;
+            result.x = value.x;
+            result.y = value.y;
+            result.bound = value.bound;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // A set of occlusion queries to make.
     struct QuerySetOptions {
         std::int32_t count{};
@@ -1496,7 +1589,7 @@ class GraphicsDeviceClient final {
         }
     };
 
-    // New pixels for a region of a dynamic image.
+    // New pixels for a region of a dynamic image or for whole tiles of a sparse one, whose region ends at the edge of the level or of a tile.
     struct ImageWrite {
         HaylenHandle image{};
         std::int32_t mipLevel{};
@@ -1814,6 +1907,12 @@ class GraphicsDeviceClient final {
         if (table->keepPipelines == nullptr) {
             return "the function \"keepPipelines\"";
         }
+        if (table->getTileLayout == nullptr) {
+            return "the function \"getTileLayout\"";
+        }
+        if (table->makeTilePool == nullptr) {
+            return "the function \"makeTilePool\"";
+        }
         if (table->makeQuerySet == nullptr) {
             return "the function \"makeQuerySet\"";
         }
@@ -1847,6 +1946,9 @@ class GraphicsDeviceClient final {
         if (table->destroyQuerySet == nullptr) {
             return "the function \"destroyQuerySet\"";
         }
+        if (table->destroyTilePool == nullptr) {
+            return "the function \"destroyTilePool\"";
+        }
         if (table->writeBuffer == nullptr) {
             return "the function \"writeBuffer\"";
         }
@@ -1855,6 +1957,9 @@ class GraphicsDeviceClient final {
         }
         if (table->copyBlocks == nullptr) {
             return "the function \"copyBlocks\"";
+        }
+        if (table->bindTiles == nullptr) {
+            return "the function \"bindTiles\"";
         }
         if (table->writeImages == nullptr) {
             return "the function \"writeImages\"";
@@ -2208,6 +2313,24 @@ class GraphicsDeviceClient final {
         failure.check(code, kName, "keepPipelines");
     }
 
+    [[nodiscard]] GraphicsDeviceClient::TileLayout getTileLayout(const GraphicsDeviceClient::ImageOptions& options) const {
+        const HaylenGpuGraphicsDeviceImageOptions optionsValue = GraphicsDeviceClient::ImageOptions::toC(options);
+        HaylenGpuGraphicsDeviceTileLayout result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getTileLayout(self, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "getTileLayout");
+        return GraphicsDeviceClient::TileLayout::fromC(result);
+    }
+
+    [[nodiscard]] HaylenHandle makeTilePool(const GraphicsDeviceClient::TilePoolOptions& options) const {
+        const HaylenGpuGraphicsDeviceTilePoolOptions optionsValue = GraphicsDeviceClient::TilePoolOptions::toC(options);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->makeTilePool(self, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "makeTilePool");
+        return result;
+    }
+
     [[nodiscard]] HaylenHandle makeQuerySet(const GraphicsDeviceClient::QuerySetOptions& options) const {
         const HaylenGpuGraphicsDeviceQuerySetOptions optionsValue = GraphicsDeviceClient::QuerySetOptions::toC(options);
         HaylenHandle result{};
@@ -2261,6 +2384,10 @@ class GraphicsDeviceClient final {
         table->destroyQuerySet(self, queries);
     }
 
+    void destroyTilePool(HaylenHandle pool) const noexcept {
+        table->destroyTilePool(self, pool);
+    }
+
     void writeBuffer(HaylenHandle buffer, std::uint64_t offset, std::span<const std::byte> data) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->writeBuffer(self, buffer, offset, haylen::core::ContractValues::toC(data), failure.getError());
@@ -2277,6 +2404,12 @@ class GraphicsDeviceClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->copyBlocks(self, source, offset, destination, mipLevel, layer, failure.getError());
         failure.check(code, kName, "copyBlocks");
+    }
+
+    void bindTiles(std::span<const HaylenGpuGraphicsDeviceTileBinding> bindings) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->bindTiles(self, bindings.data(), bindings.size(), failure.getError());
+        failure.check(code, kName, "bindTiles");
     }
 
     void writeImages(std::span<const HaylenGpuGraphicsDeviceImageWrite> writes) const {

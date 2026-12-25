@@ -139,6 +139,14 @@ Device::PipelineCounts EmbeddedDevice::getPipelineCounts() const noexcept {
 // The app around the embedded one keeps the pipelines of the device that both draw with.
 void EmbeddedDevice::keepPipelines(core::SerialQueue&) {}
 
+Device::TileLayout EmbeddedDevice::getTileLayout(const ImageDesc& desc) const {
+    return host->getTileLayout(desc);
+}
+
+Device::TilePool EmbeddedDevice::makeTilePool(const TilePoolDesc& desc) {
+    return count(Census::Kind::TilePool, host->makeTilePool(desc), desc.kept);
+}
+
 Device::QuerySet EmbeddedDevice::makeQuerySet(const QuerySetDesc& desc) {
     return count(Census::Kind::QuerySet, host->makeQuerySet(desc), desc.kept);
 }
@@ -206,6 +214,11 @@ void EmbeddedDevice::destroy(QuerySet queries) noexcept {
     host->destroy(queries);
 }
 
+void EmbeddedDevice::destroy(TilePool pool) noexcept {
+    discount(Census::Kind::TilePool, pool);
+    host->destroy(pool);
+}
+
 void EmbeddedDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     host->writeBuffer(buffer, offset, data);
 }
@@ -216,6 +229,10 @@ void EmbeddedDevice::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer 
 
 void EmbeddedDevice::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
     host->copyBlocks(source, offset, destination, mipLevel, layer);
+}
+
+void EmbeddedDevice::bindTiles(std::span<const TileBinding> bindings) {
+    host->bindTiles(bindings);
 }
 
 void EmbeddedDevice::writeImages(std::span<const ImageWrite> writes) {

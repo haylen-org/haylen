@@ -30,6 +30,7 @@
 #include "gpu/QueryResults.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/SparseTiles.hpp"
 #include "gpu/WindowSamples.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -75,6 +76,7 @@ class NullDevice final : public Device {
     static constexpr int kPipelinePoolSize = 2048;
     static constexpr int kBundlePoolSize = 1024;
     static constexpr int kQuerySetPoolSize = 64;
+    static constexpr int kTilePoolSize = 16;
 
     // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the views it drew and the format of the first one, the write masks of the first color of the pipelines it applied, the stencil references it applied in their order, its draws with the instances they drew, the indirect draws among them, the bundles it ran, whose draws count among its draws, and the debug groups open as it began, from the outermost, joined with slashes, whether an image of shading rates came with it and how many of its draws took those rates.
     struct PassRecord {
@@ -127,6 +129,7 @@ class NullDevice final : public Device {
         int bufferWrites = 0;
         int bufferCopies = 0;
         int blockCopies = 0;
+        int tileBindings = 0;
         int mipmapGenerations = 0;
 
         // Whether the frame asked to present in one transaction with the changes of the window.
@@ -190,6 +193,8 @@ class NullDevice final : public Device {
     [[nodiscard]] PipelineState getPipelineState(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
+    [[nodiscard]] TileLayout getTileLayout(const ImageDesc& desc) const override;
+    [[nodiscard]] TilePool makeTilePool(const TilePoolDesc& desc) override;
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
     [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
 
@@ -202,10 +207,12 @@ class NullDevice final : public Device {
     void destroy(Pipeline pipeline) noexcept override;
     void destroy(Bundle bundle) noexcept override;
     void destroy(QuerySet queries) noexcept override;
+    void destroy(TilePool pool) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
     void copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) override;
+    void bindTiles(std::span<const TileBinding> bindings) override;
     void writeImages(std::span<const ImageWrite> writes) override;
     void generateMipmaps(Image image) override;
 
@@ -388,6 +395,9 @@ class NullDevice final : public Device {
         return frame - 1;
     }
 
+    // How many tiles of a pool its images hold.
+    [[nodiscard]] int getBoundTiles(TilePool pool) const;
+
     [[nodiscard]] int getPreparedPrograms() const noexcept {
         return preparedPrograms;
     }
@@ -491,12 +501,20 @@ class NullDevice final : public Device {
         SamplerRules::Description description{};
     };
 
+    // The tiles of a pool, which its images hold on to once the pool itself is destroyed.
+    struct PoolState {
+        int tiles = 0;
+        int bound = 0;
+    };
+
     // An image with the ids of its views, which go with it, and the state of the accesses of each mip level of a storage image.
     struct ImageState {
         ImageRules::Description description{};
         std::vector<std::uint64_t> views;
         FrameHold hold{};
         std::vector<AccessState> levels;
+        std::optional<SparseTiles> tiles{};
+        std::shared_ptr<PoolState> pool{};
     };
 
     // A set of occlusion queries, and which of them found a draw to show in the frame that records.
@@ -559,6 +577,7 @@ class NullDevice final : public Device {
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
     HandleTable<QuerySetState> querySets{"query set"};
+    HandleTable<std::shared_ptr<PoolState>> tilePools{"tile pool"};
     RecordedBundles bundles;
     Language language = Language::None;
     Api api = Api::None;

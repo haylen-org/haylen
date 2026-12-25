@@ -19,6 +19,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/SparseTiles.hpp"
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/d3d12/Staging.hpp"
 #include "gpu/d3d12/StateDescriptions.hpp"
@@ -1294,6 +1295,14 @@ void Device::rebuildSwapchainPipelines() {
     bound.state = nullptr;
 }
 
+gpu::Device::TileLayout Device::getTileLayout(const ImageDesc&) const {
+    return {};
+}
+
+gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc&) {
+    SparseTiles::refuse();
+}
+
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) try {
     if (isLost()) {
         return {querySets.reserve()};
@@ -1324,6 +1333,8 @@ std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) cons
 
     return querySets.get(queries.id).results.getResult(index);
 }
+
+void Device::destroy(TilePool) noexcept {}
 
 void Device::destroy(QuerySet queries) noexcept {
     if (std::optional<QuerySetRecord> record = querySets.remove(queries.id)) {
@@ -1542,6 +1553,10 @@ void Device::copyIntoBuffer(BufferRecord& record, std::size_t offset, ID3D12Reso
     const D3D12_RESOURCE_BARRIER toRead = makeTransition(record.resource.Get(), D3D12_RESOURCE_STATE_COPY_DEST, record.readState);
     commands->ResourceBarrier(1, &toRead);
     setListState(record, record.readState);
+}
+
+void Device::bindTiles(std::span<const TileBinding>) {
+    SparseTiles::refuse();
 }
 
 void Device::writeImages(std::span<const ImageWrite> writes) try {

@@ -352,6 +352,9 @@ class FrameRules final {
     // Throws `ContractError` of the rule `ImageWrite` inside a pass or a compute pass. The copy is recorded between the passes around it.
     void copyBlocks();
 
+    // Throws `ContractError` of the rule `Tiles` for a binding of tiles after a pass, a write of images or mipmaps of the frame.
+    void bindTiles() const;
+
     // Throws `ContractError` of the rule `ImageWrite` for a write of images after a pass of the frame, after mipmaps of the frame or a second time in a frame.
     void writeImages();
 

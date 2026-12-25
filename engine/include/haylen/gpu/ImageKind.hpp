@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `44dbc264b8ff89c043def1cc876660c490f839be233124d02bf1e6ee07998051`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3295a1e82b6e39e95980aad120027f42ebf2c26ed290ea9473120a8bbe662e77`.
 #pragma once
 
 #include <array>
@@ -15,6 +15,7 @@ enum class ImageKind : std::uint32_t {
     DepthStencil,
     Storage,
     ShadingRate,
+    Sparse,
 };
 
 } // namespace haylen::gpu
@@ -22,7 +23,7 @@ enum class ImageKind : std::uint32_t {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::gpu::ImageKind> : EnumTable<haylen::gpu::ImageKind> {
-    static constexpr std::array<Entry, 6> kNames{{{"texture", Value::Texture}, {"dynamic", Value::Dynamic}, {"renderTarget", Value::RenderTarget}, {"depthStencil", Value::DepthStencil}, {"storage", Value::Storage}, {"shadingRate", Value::ShadingRate}}};
+    static constexpr std::array<Entry, 7> kNames{{{"texture", Value::Texture}, {"dynamic", Value::Dynamic}, {"renderTarget", Value::RenderTarget}, {"depthStencil", Value::DepthStencil}, {"storage", Value::Storage}, {"shadingRate", Value::ShadingRate}, {"sparse", Value::Sparse}}};
 };
 
 } // namespace haylen::core

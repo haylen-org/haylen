@@ -62,6 +62,8 @@ std::string_view LentCalls::describe(ContractError::Rule rule) noexcept {
         return "The native scope breaks the rules of the GPU device. A scope begins between passes or inside a pass, outside a bundle, a compute pass and another scope, names each image or buffer once and none inside a pass, and ends once with each of its uses.";
     case Rule::Query:
         return "The occlusion query is out of order. Begin it in a pass that names its queries, run each query of the set once in a frame, and end it before the pass ends and before the next one begins.";
+    case Rule::Tiles:
+        return "The tiles do not fit the sparse image or its pool. Check \"sparseImages\" of \"getCapabilities\", ask \"getTileLayout\" for the tiles of the image, bind each one once and before the writes and the passes of the frame, and bind no more than the pool holds.";
     case Rule::KeptHandle:
         return "The handle to keep belongs to an object that still exists. Keep only the handles of a device that was lost, each for one object.";
     }

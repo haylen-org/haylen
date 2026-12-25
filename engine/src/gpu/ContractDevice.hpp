@@ -59,6 +59,8 @@ class ContractDevice final : public Device {
     [[nodiscard]] PipelineState getPipelineState(Pipeline pipeline) const override;
     [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
     void keepPipelines(core::SerialQueue& queue) override;
+    [[nodiscard]] TileLayout getTileLayout(const ImageDesc& desc) const override;
+    [[nodiscard]] TilePool makeTilePool(const TilePoolDesc& desc) override;
     [[nodiscard]] QuerySet makeQuerySet(const QuerySetDesc& desc) override;
     [[nodiscard]] std::optional<bool> getOcclusionResult(QuerySet queries, int index) const override;
     void continueHandles(std::uint32_t losses, std::size_t slots) noexcept override;
@@ -70,10 +72,12 @@ class ContractDevice final : public Device {
     void destroy(Pipeline pipeline) noexcept override;
     void destroy(Bundle bundle) noexcept override;
     void destroy(QuerySet queries) noexcept override;
+    void destroy(TilePool pool) noexcept override;
 
     void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) override;
     void copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) override;
     void copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) override;
+    void bindTiles(std::span<const TileBinding> bindings) override;
     void writeImages(std::span<const ImageWrite> writes) override;
     void generateMipmaps(Image image) override;
 

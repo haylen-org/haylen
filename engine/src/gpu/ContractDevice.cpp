@@ -228,6 +228,15 @@ void ContractDevice::keepPipelines(core::SerialQueue& queue) {
     client.keepPipelines(lent.getClient());
 }
 
+Device::TileLayout ContractDevice::getTileLayout(const ImageDesc& desc) const {
+    const GraphicsDeviceClient::TileLayout layout = client.getTileLayout(DescriptionWriter().write(desc));
+    return {.tileWidth = layout.tileWidth, .tileHeight = layout.tileHeight, .tailLevel = layout.tailLevel, .tailTiles = layout.tailTiles};
+}
+
+Device::TilePool ContractDevice::makeTilePool(const TilePoolDesc& desc) {
+    return {client.makeTilePool({.tiles = desc.tiles, .label = desc.label, .kept = desc.kept.id})};
+}
+
 Device::QuerySet ContractDevice::makeQuerySet(const QuerySetDesc& desc) {
     return {client.makeQuerySet({.count = desc.count, .label = desc.label, .kept = desc.kept.id})};
 }
@@ -274,6 +283,10 @@ void ContractDevice::destroy(QuerySet queries) noexcept {
     client.destroyQuerySet(queries.id);
 }
 
+void ContractDevice::destroy(TilePool pool) noexcept {
+    client.destroyTilePool(pool.id);
+}
+
 void ContractDevice::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
     client.writeBuffer(buffer.id, offset, data);
 }
@@ -284,6 +297,10 @@ void ContractDevice::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer 
 
 void ContractDevice::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
     client.copyBlocks(source.id, offset, destination.id, mipLevel, layer);
+}
+
+void ContractDevice::bindTiles(std::span<const TileBinding> bindings) {
+    client.bindTiles(writer.write(bindings));
 }
 
 void ContractDevice::writeImages(std::span<const ImageWrite> writes) {

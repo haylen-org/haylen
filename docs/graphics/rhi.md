@@ -513,6 +513,38 @@ An image of a compressed format is dynamic only where `FormatSupport::blockCopie
 | WebGL2 | None, since WebGL2 has no compute programs that write the blocks. | None. |
 | WebGPU | `copyBufferToTexture` of the command encoder. | Every format that the adapter samples, with storage buffers in compute programs. |
 
+### Sparse images
+
+A sparse image takes its memory tile by tile, so a very large texture holds only the parts that a frame shows. A BC7 texture of 8192 by 8192 pixels takes 85 MB with its mip levels, while a screen of 3840 by 2160 pixels shows at most 247 of its tiles at one texel for each pixel, which take 15.4 MB.
+
+The memory comes from a tile pool, whose count of tiles is fixed, and every tile takes `Device::kTileBytes`, 65536 bytes. The device lays the image out and tells the size of a tile in pixels, which follows from the format. The small mip levels share their tiles in a tail, which the first of them binds as a whole:
+
+```cpp
+const gpu::Device::TilePool pool = device.makeTilePool({.tiles = 1024, .label = "ground"});
+const gpu::Device::ImageDesc desc{.width = 8192, .height = 8192, .mipLevels = 14, .format = gpu::PixelFormat::Bc7, .kind = gpu::ImageKind::Sparse, .tilePool = pool, .label = "ground"};
+const gpu::Device::TileLayout layout = device.getTileLayout(desc);
+const gpu::Device::Image image = device.makeImage(desc);
+
+const std::array<gpu::Device::TileBinding, 2> bindings{{{.image = image, .mipLevel = layout.tailLevel}, {.image = image, .mipLevel = 0, .x = 3, .y = 5}}};
+device.bindTiles(bindings);
+const gpu::Device::Region region{.x = 3 * layout.tileWidth, .y = 5 * layout.tileHeight, .width = layout.tileWidth, .height = layout.tileHeight};
+const gpu::Device::ImageWrite write{.image = image, .mipLevel = 0, .region = region, .pixels = blocks};
+device.writeImages({&write, 1});
+```
+
+- `bindTiles` takes a batch of tiles that take memory or give it back with `bound = false`, in the order of the list. It comes before the `writeImages` and the first pass of the frame. The frames before it read the tiles that they were recorded with, so nothing waits for the GPU.
+- A tile that takes memory holds no pixels until `writeImages` brings them. A write takes whole tiles, up to the edge of the level, and a level of the tail whole, in any format of the image, the compressed ones too.
+- What a draw reads from a tile without memory differs between the graphics APIs, so a renderer keeps its lookups from such tiles.
+- A sparse image is flat, has one sample and no views, and names the pool that its tiles come from.
+- A pool holds until its last image is destroyed, even once the pool itself is.
+
+| Device | Sparse images |
+| --- | --- |
+| Vulkan | `vkQueueBindSparse` on a GPU with sparse residency of flat images in the standard tiles, whose graphics queue binds them. |
+| Direct3D 12 | `UpdateTileMappings` on a GPU of the second tier of tiled resources. |
+| Metal | A sparse heap on a GPU from the family Apple 6 on. |
+| Direct3D 11, OpenGL, OpenGL ES, WebGL2 and WebGPU | None. |
+
 ## Views and mip levels
 
 A view shows a range of the mip levels and layers of an image as an image of its own, which bindings take in a texture slot in the place of an image. `makeView(ViewDesc)` names the image, the type of the view, its first mip level with `baseMipLevel` and `mipLevels`, and its first layer with `baseLayer` and `layers`, which count faces as the image does. A view needs `Capabilities::imageViews`. Every graphics API with views makes them for these types, so the contract keeps to them:
@@ -1027,6 +1059,7 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `frameImports` | The bits of the kinds of `FrameKind` whose buffers `importFrame` takes, which `hasFrameImport(kind)` reads, as the section [frames of buffers of the platform](#frames-of-buffers-of-the-platform) lists for each device. |
 | `frameFormats` | The bits of the formats of `FrameFormat` that `importFrame` takes, which `hasFrameFormat(format)` reads. |
 | `shadingRateTile` | The side in pixels of the square tiles of the [shading rates of a pass](#shading-rates-of-a-pass), or 0 on a device without them. |
+| `sparseImages` | Images take their memory tile by tile from a [tile pool](#sparse-images). |
 | `foveatedImages` | Whether `importImage` takes the foveation of the owner of a texture in `foveation` of `ExternalImage`, which Metal has on a GPU whose rasterization rate maps take one layer, and Vulkan on a GPU with `VK_EXT_fragment_density_map` and its feature of images that are not subsampled, since a pass that a map shades draws into the depth images of the device too. Every other device refuses a foveation with `gpu::ContractError`. |
 | `multiview` | Whether a pass draws two views in one draw, whose vertex stage reads the view index, which programs that `@requires multiview` need, as the section [passes of two views](#passes-of-two-views) describes. Vulkan has it with the feature `multiview`, Metal on the Apple5 and Mac2 families, OpenGL and OpenGL ES with `GL_OVR_multiview2`, WebGL2 with `OVR_multiview2`, Direct3D 12 with shader model 6.1 and view instancing, and Direct3D 11 and WebGPU lack it. |
 | `maxUniformBlockSize` | The most bytes of one uniform block of a program, whether a uniform buffer feeds it or `applyUniforms` takes it. |
@@ -1043,6 +1076,7 @@ A `FormatSupport` holds ten values:
 | `storage` | Compute programs write the color format as a storage image. |
 | `mipmaps` | The dynamic images and render targets of the format generate their smaller mip levels on the GPU with `generateMipmaps`. |
 | `blockCopies` | The dynamic images of the block compressed format take blocks from a buffer with [`copyBlocks`](#blocks-from-a-buffer). |
+| `sparse` | The format takes [sparse images](#sparse-images), on a device with `sparseImages`. |
 | `compareFilter` | A sampler with a compare function and linear filters blends the comparisons of the four nearest texels of the depth format, as the soft edges of shadow maps need. Metal, WebGPU, OpenGL, OpenGL ES and WebGL2 blend every depth format they sample, Direct3D the formats that report the comparison of samples, and Vulkan the formats whose optimal tiling filters linearly. A depth format without it compares through nearest filters alone. |
 | `sampleCounts` | The sample counts that render targets and depth stencil images of the format take, as bits whose values are the counts, so `5` holds one sample and four. A color format that takes more samples than one also resolves into an image of one sample. |
 | `sampledCounts` | The counts above one of the multisampled render targets of the color format that programs read sample by sample, as bits like `sampleCounts`, on a device with `multisampledTextures`, and none elsewhere. |
@@ -1132,7 +1166,7 @@ The [dedicated server](../network/dedicated-server.md) and the headless player r
 
 A block compressed image follows rules that hold on every graphics API:
 
-- It is a texture, or a dynamic image that takes its blocks [from a buffer](#blocks-from-a-buffer) where `FormatSupport::blockCopies` holds, and never a render target, a depth stencil image or a storage image.
+- It is a texture, a [sparse image](#sparse-images), or a dynamic image that takes its blocks [from a buffer](#blocks-from-a-buffer) where `FormatSupport::blockCopies` holds, and never a render target, a depth stencil image or a storage image.
 - It is flat, an array or a cube, never a volume, since most APIs have no compressed volumes.
 - Its width and height hold whole blocks, as Direct3D and WebGPU require. Its smaller mip levels round up to whole blocks.
 - Its format is one that the device samples. A device that lacks the format of an image refuses it, and the engine never decodes blocks on the CPU in its place. An app ships the formats of each target, as the [texture guide](rendering.md#compressed-textures) explains.
@@ -1209,12 +1243,13 @@ A frame capture records every command of the device during some frames into a fi
 
 ## The rules of the null device
 
-`gpu::NullDevice` in `engine/src/gpu/NullDevice.hpp` is the device of the headless platform. It draws nothing, and it throws `gpu::ContractError` of `haylen/gpu/ContractError.hpp` on every call that breaks the contract, in every build, so the engine tests fail on a renderer that a real device would reject. Every device of the engine throws the same error for a call that breaks the contract, since the rules live once in `engine/src/gpu/` and every device calls them first in each entry: `FrameRules` keeps the order of the calls of a frame, `ObjectRules` refuses a call that names an object that does not exist, `BufferRules`, `ImageRules`, `PassRules`, `PipelineRules`, `ProgramSlots` and `SamplerRules` check the objects that the calls make and bind, and `SurfaceRules` checks the window and the surfaces that the device draws into. `ProgramSlots` also checks that the code of a program comes in the form of the language of the device and gives each device the check of the binding numbers and the sets that its graphics API takes. Only these classes throw `gpu::ContractError`, and only the table of `gpu::Api` names the graphics APIs. A GPU device reaches the platform only through `haylen/platform/BoundaryGuard.hpp`, which the tests `GpuContractTest` of `tools/tests/repository/test_gpu_contract.py` check. Only a bug of the engine or of a port makes such a call, so the message of the error says `Haylen hit an internal error in its graphics device. Report it with the steps that led to it.`, and the rule that the call breaks, such as `Rule::PassOrder` or `Rule::MissingObject`, is a value of the error that tests check with `getRule`, never part of its message. In short, the null device checks that:
+`gpu::NullDevice` in `engine/src/gpu/NullDevice.hpp` is the device of the headless platform. It draws nothing, and it throws `gpu::ContractError` of `haylen/gpu/ContractError.hpp` on every call that breaks the contract, in every build, so the engine tests fail on a renderer that a real device would reject. Every device of the engine throws the same error for a call that breaks the contract, since the rules live once in `engine/src/gpu/` and every device calls them first in each entry: `FrameRules` keeps the order of the calls of a frame, `ObjectRules` refuses a call that names an object that does not exist, `BufferRules`, `ImageRules`, `PassRules`, `PipelineRules`, `ProgramSlots`, `SamplerRules` and `SparseTiles` check the objects that the calls make and bind, and `SurfaceRules` checks the window and the surfaces that the device draws into. `ProgramSlots` also checks that the code of a program comes in the form of the language of the device and gives each device the check of the binding numbers and the sets that its graphics API takes. Only these classes throw `gpu::ContractError`, and only the table of `gpu::Api` names the graphics APIs. A GPU device reaches the platform only through `haylen/platform/BoundaryGuard.hpp`, which the tests `GpuContractTest` of `tools/tests/repository/test_gpu_contract.py` check. Only a bug of the engine or of a port makes such a call, so the message of the error says `Haylen hit an internal error in its graphics device. Report it with the steps that led to it.`, and the rule that the call breaks, such as `Rule::PassOrder` or `Rule::MissingObject`, is a value of the error that tests check with `getRule`, never part of its message. In short, the null device checks that:
 
 - Objects exist when they are used, and images fit their type, size, layers, mip levels, sample count, format and kind, with cube arrays only on a device that has them and no depth volume.
 - A view takes a type that its image has a view of and a range of mip levels and layers that the image holds, on a device with views, and goes with its image.
 - An image of a block compressed format is a texture, or a dynamic image where the device copies blocks, of whole blocks that is no volume, in a format that the device samples, as the [pixel formats](#pixel-formats) say.
 - A copy of blocks reads whole rows of blocks inside a storage buffer that is a copy source, at an aligned offset, and fills a mip level and a layer that a dynamic image of the format holds, outside a pass.
+- A sparse image is flat and names a pool, a tile of it takes memory once and gives it back once, no more tiles take memory than the pool holds, and a write reaches only tiles with memory, as [sparse images](#sparse-images) describes.
 - A sampler follows the [rules of samplers](#samplers): anisotropy within the device and with linear filters, levels of detail in order, a bias within the device and border colors only where the device has them.
 - Passes open and close in turn, with attachments of one size and sample count, and a pipeline draws only in a pass whose attachments match it.
 - A pipeline of a queue draws only once it compiled, and the swapchain takes none. The null device compiles every pipeline at once, and `holdPipelines` keeps the pipelines of its queues compiling until a test lets them finish, `holdComputePipelines` those of compute programs alone, while `refusePipelines` makes every pipeline fail as one that does not compile.
@@ -1311,6 +1346,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Range of depth | 0 to 1 | 0 to 1 | 0 to 1 | 0 to 1 with `glClipControl` of OpenGL 4.5 or `GL_ARB_clip_control`, -1 to 1 without | 0 to 1 with `GL_EXT_clip_control`, -1 to 1 without | 0 to 1 with `EXT_clip_control`, -1 to 1 without | 0 to 1 |
 | Passes of two views | The Apple5 and Mac2 families, through layered rendering | On Direct3D 12 with shader model 6.1 and view instancing | With the feature `multiview` | With `GL_OVR_multiview2` | With `GL_OVR_multiview2` | With `OVR_multiview2` | No |
 | Shading rates by an image | No | On the second tier of variable rate shading | With `VK_KHR_fragment_shading_rate` | No | No | No | No |
+| Sparse images | From the family Apple 6 | On the second tier of tiled resources | From the GPU | No | No | No | No |
 | Images of other owners | Textures, with the foveation of their owner | Textures | Textures, with the foveation of their owner where the GPU has maps of density | Textures and framebuffers | Textures and framebuffers | Textures and framebuffers | Textures |
 | [Frames of buffers of the platform](#frames-of-buffers-of-the-platform) | `PixelBuffer` and `IoSurface`, in every format | `SharedHandle` in `Rgba8` and `Bgra8`, and in `Nv12` and `P010` where the GPU samples them | `HardwareBuffer` on Android, `SharedHandle` on Windows and `DmaBuf` on Linux, where the driver has their extensions | No | `HardwareBuffer` in `Rgba8`, where EGL imports it | `VideoFrame` in `Rgba8`, in a browser that has it | `VideoFrame` in `Rgba8`, in a browser that has it |
 | Frame capture | The frame capture of Metal in the Debug runs of `haylen app run` | PIX or RenderDoc on Direct3D 12, RenderDoc on Direct3D 11, when one launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | RenderDoc when it launched the app | No | No |

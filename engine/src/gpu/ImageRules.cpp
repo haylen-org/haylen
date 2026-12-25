@@ -109,7 +109,7 @@ ImageRules::Description ImageRules::checkFrame(const Device::ExternalFrame& fram
 }
 
 ImageRules::Description ImageRules::checkView(const Description& image, const Device::ViewDesc& desc, const Device::Capabilities& capabilities) {
-    if (!capabilities.imageViews || image.isView() || image.kind == Device::ImageKind::ShadingRate || image.sampleCount != 1 || image.transient || image.external || image.frame) {
+    if (!capabilities.imageViews || image.isView() || image.kind == Device::ImageKind::ShadingRate || image.kind == Device::ImageKind::Sparse || image.sampleCount != 1 || image.transient || image.external || image.frame) {
         throw ContractError(ContractError::Rule::View);
     }
 
@@ -156,7 +156,8 @@ void ImageRules::checkViewLayers(const Description& image, const Device::ViewDes
 }
 
 void ImageRules::checkWrite(const Description& image, const Device::ImageWrite& write) {
-    if (image.isView() || image.kind != Device::ImageKind::Dynamic || ImageInfo::isCompressed(image.format) || write.mipLevel < 0 || write.mipLevel >= image.mipLevels) {
+    const bool taken = image.kind == Device::ImageKind::Sparse || (image.kind == Device::ImageKind::Dynamic && !ImageInfo::isCompressed(image.format));
+    if (image.isView() || !taken || write.mipLevel < 0 || write.mipLevel >= image.mipLevels) {
         throw ContractError(ContractError::Rule::ImageWrite);
     }
 
@@ -286,7 +287,7 @@ void ImageRules::checkKind(const Device::ImageDesc& desc, const Device::Capabili
 
     if (ImageInfo::isCompressed(desc.format)) {
         const ImageInfo::Block block = ImageInfo::getBlock(desc.format);
-        const bool taken = desc.kind == Device::ImageKind::Texture || (desc.kind == Device::ImageKind::Dynamic && capabilities.getFormat(desc.format).blockCopies);
+        const bool taken = desc.kind == Device::ImageKind::Texture || desc.kind == Device::ImageKind::Sparse || (desc.kind == Device::ImageKind::Dynamic && capabilities.getFormat(desc.format).blockCopies);
         if (!taken || desc.type == Device::TextureType::Volume || desc.width % block.width != 0 || desc.height % block.height != 0) {
             throw ContractError(ContractError::Rule::Image);
         }
@@ -303,6 +304,12 @@ void ImageRules::checkKind(const Device::ImageDesc& desc, const Device::Capabili
     // The bytes of the shading rates are one flat level of one sample, whatever tile the device has.
     const bool rates = capabilities.shadingRateTile > 0 && desc.type == Device::TextureType::Flat && desc.mipLevels == 1 && desc.sampleCount == 1 && desc.format == Device::PixelFormat::R8;
     if (desc.kind == Device::ImageKind::ShadingRate && !rates) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
+    // The packed tails of the layers of an array lie apart on every graphics API, and Direct3D 12 has none for them, so a sparse image is flat.
+    const bool sparse = capabilities.sparseImages && desc.type == Device::TextureType::Flat && desc.sampleCount == 1 && desc.tilePool.isValid() && capabilities.getFormat(desc.format).sparse;
+    if ((desc.kind == Device::ImageKind::Sparse && !sparse) || (desc.kind != Device::ImageKind::Sparse && desc.tilePool.isValid())) {
         throw ContractError(ContractError::Rule::Image);
     }
 

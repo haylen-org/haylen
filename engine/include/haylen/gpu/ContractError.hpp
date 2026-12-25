@@ -37,6 +37,7 @@ class ContractError final : public std::logic_error {
         Context,
         NativeScope,
         Query,
+        Tiles,
         KeptHandle,
     };
 

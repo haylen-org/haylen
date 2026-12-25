@@ -622,6 +622,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/gpu/LentReadback.cpp
   src/gpu/LentWindowTransactions.cpp
   src/gpu/PlatformFrames.cpp
+  src/gpu/SparseTiles.cpp
   src/gpu/SurfaceTurn.cpp
   src/graphics/Buffer.cpp
   src/graphics/BufferResource.cpp

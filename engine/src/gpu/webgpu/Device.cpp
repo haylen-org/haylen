@@ -16,6 +16,7 @@
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
 #include "gpu/ObjectRules.hpp"
+#include "gpu/SparseTiles.hpp"
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/webgpu/Conversions.hpp"
 #include "gpu/webgpu/Staging.hpp"
@@ -1031,6 +1032,14 @@ void Device::releaseImage(ImageRecord& image) noexcept {
     retire(Retired::Kind::Texture, image.texture);
 }
 
+gpu::Device::TileLayout Device::getTileLayout(const ImageDesc&) const {
+    return {};
+}
+
+gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc&) {
+    SparseTiles::refuse();
+}
+
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
         return {querySets.reserve()};
@@ -1048,6 +1057,8 @@ std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) cons
 
     return querySets.get(queries.id)->getResults().getResult(index);
 }
+
+void Device::destroy(TilePool) noexcept {}
 
 // WebGPU refuses to submit commands that name a destroyed set, so a set goes once the commands of the frame that is open are submitted.
 void Device::destroy(QuerySet queries) noexcept {
@@ -1265,6 +1276,10 @@ void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, in
 
     openEncoder();
     wgpuCommandEncoderCopyBufferToTexture(encoder, &blocks, &target, &extent);
+}
+
+void Device::bindTiles(std::span<const TileBinding>) {
+    SparseTiles::refuse();
 }
 
 // Every write is checked before the first one reaches the queue, and each writes its region into its mip level at the layer of an array or a cube, or the slice of a volume, that its origin names.

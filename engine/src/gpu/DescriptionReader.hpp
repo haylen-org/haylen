@@ -47,6 +47,7 @@ class DescriptionReader final {
     [[nodiscard]] Device::PassDesc read(const GraphicsDeviceClient::PassOptions& options);
     [[nodiscard]] Device::BundleDesc read(const GraphicsDeviceClient::BundleOptions& options);
     [[nodiscard]] std::span<const Device::ImageWrite> read(std::span<const HaylenGpuGraphicsDeviceImageWrite> values);
+    [[nodiscard]] std::span<const Device::TileBinding> read(std::span<const HaylenGpuGraphicsDeviceTileBinding> values);
     [[nodiscard]] std::span<const Device::NativeUse> read(std::span<const HaylenGpuNativeInteropUse> values);
 
   private:
@@ -64,6 +65,7 @@ class DescriptionReader final {
     [[nodiscard]] static Device::ColorTarget readItem(const HaylenGpuGraphicsDeviceColorTarget& item);
     [[nodiscard]] static Device::ColorAttachment readItem(const HaylenGpuGraphicsDeviceColorAttachment& item);
     [[nodiscard]] static Device::ImageWrite readItem(const HaylenGpuGraphicsDeviceImageWrite& item) noexcept;
+    [[nodiscard]] static Device::TileBinding readItem(const HaylenGpuGraphicsDeviceTileBinding& item) noexcept;
     [[nodiscard]] static Device::NativeUse readItem(const HaylenGpuNativeInteropUse& item) noexcept;
     [[nodiscard]] static PixelFormat readItem(std::uint32_t format);
 
@@ -98,6 +100,7 @@ class DescriptionReader final {
     std::vector<Device::ColorTarget> targets;
     std::vector<Device::ColorAttachment> attachments;
     std::vector<Device::ImageWrite> writes;
+    std::vector<Device::TileBinding> tiles;
     std::vector<Device::NativeUse> uses;
     std::vector<PixelFormat> formats;
 };

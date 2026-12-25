@@ -413,7 +413,8 @@
         {"name": "renderTarget", "documentation": "A color attachment of offscreen passes, which draws sample later."},
         {"name": "depthStencil", "documentation": "The depth and stencil attachment of offscreen passes."},
         {"name": "storage", "documentation": "An image that compute programs write and that draws and compute programs sample later."},
-        {"name": "shadingRate", "documentation": "An image of the shading rates of passes, a byte for each tile of `shadingRateTile` pixels."}
+        {"name": "shadingRate", "documentation": "An image of the shading rates of passes, a byte for each tile of `shadingRateTile` pixels."},
+        {"name": "sparse", "documentation": "A flat image whose memory comes tile by tile from a tile pool, which draws sample where its tiles are bound."}
       ]
     },
     {
@@ -516,6 +517,7 @@
         {"name": "subgroups", "type": "bool", "documentation": "Whether programs whose fragment stages require subgroups run."},
         {"name": "multiview", "type": "bool", "documentation": "Whether programs whose vertex stages require multiview run."},
         {"name": "shadingRateTile", "type": "i32", "documentation": "The side in pixels of the tiles whose shading rate a pass reads from an image, 0 without variable rate shading by an image."},
+        {"name": "sparseImages", "type": "bool", "documentation": "Whether images take their memory tile by tile from a tile pool, as `ImageKind` describes the kind `sparse`."},
         {"name": "externalImages", "type": "bool", "documentation": "Whether the device draws into images that an owner outside it made."},
         {"name": "externalFramebuffers", "type": "bool", "documentation": "Whether the device draws into framebuffers of OpenGL, OpenGL ES or WebGL2 that an owner outside it made."},
         {"name": "foveatedImages", "type": "bool", "documentation": "Whether the device draws into images outside it that carry the foveation of an XR runtime."},
@@ -860,6 +862,7 @@
             {"name": "storage", "type": "bool", "documentation": "Whether compute programs write it as a storage image."},
             {"name": "mipmaps", "type": "bool", "documentation": "Whether `generateMipmaps` fills its smaller mip levels."},
             {"name": "blockCopies", "type": "bool", "documentation": "Whether its dynamic images take the blocks that compute programs encode through `copyBlocks`."},
+            {"name": "sparse", "type": "bool", "documentation": "Whether its images are made as sparse images, on a device with `sparseImages`."},
             {"name": "compareFilter", "type": "bool", "documentation": "Whether samplers with a comparison filter it linearly, as the soft edges of shadow maps need."},
             {"name": "sampleCounts", "type": "u32", "documentation": "The sample counts that its attachments take, as bits whose values are the counts, so 5 holds one sample and four."},
             {"name": "sampledCounts", "type": "u32", "documentation": "The sample counts above one that programs read sample by sample, as bits whose values are the counts."}
@@ -930,6 +933,7 @@
             {"name": "format", "type": "enum<PixelFormat>", "documentation": "The pixel format."},
             {"name": "kind", "type": "enum<ImageKind>", "documentation": "What it serves as."},
             {"name": "transient", "type": "bool", "documentation": "Whether its contents never leave the pass that draws into it, which takes no memory on a device with `memorylessAttachments`."},
+            {"name": "tilePool", "type": "handle<TilePool>", "documentation": "The pool whose tiles a sparse image takes, and 0 for the other kinds."},
             {"name": "levels", "type": "list<bytes>", "documentation": "The pixels of a texture, the bytes of one mip level each from the largest, with every layer of the level, and none for the other kinds."},
             {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
             {"name": "kept", "type": "handle<Image>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
@@ -1322,6 +1326,36 @@
           ]
         },
         {
+          "name": "TilePoolOptions",
+          "documentation": "The memory that sparse images share, made whole.",
+          "fields": [
+            {"name": "tiles", "type": "i32", "documentation": "How many tiles of 65536 bytes it holds, 1 or more."},
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "kept", "type": "handle<TilePool>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+          ]
+        },
+        {
+          "name": "TileLayout",
+          "documentation": "How the device lays a sparse image out in tiles.",
+          "fields": [
+            {"name": "tileWidth", "type": "i32", "documentation": "The width of a tile in pixels, or 0 for an image that the device does not make sparse."},
+            {"name": "tileHeight", "type": "i32", "documentation": "The height of a tile in pixels."},
+            {"name": "tailLevel", "type": "i32", "documentation": "The first mip level of the tail, whose levels share their tiles and are bound together, or the count of mip levels for an image without one."},
+            {"name": "tailTiles", "type": "i32", "documentation": "The tiles that the tail takes."}
+          ]
+        },
+        {
+          "name": "TileBinding",
+          "documentation": "A tile of a sparse image that takes memory of the pool of the image or gives it back.",
+          "fields": [
+            {"name": "image", "type": "handle<Image>", "documentation": "The image."},
+            {"name": "mipLevel", "type": "i32", "documentation": "The mip level, or the first level of the tail for the whole tail."},
+            {"name": "x", "type": "i32", "documentation": "The column of the tile, counted in tiles, and 0 for the tail."},
+            {"name": "y", "type": "i32", "documentation": "The row of the tile, counted in tiles, and 0 for the tail."},
+            {"name": "bound", "type": "bool", "documentation": "Whether the tile takes memory rather than gives it back."}
+          ]
+        },
+        {
           "name": "QuerySetOptions",
           "documentation": "A set of occlusion queries to make.",
           "fields": [
@@ -1332,7 +1366,7 @@
         },
         {
           "name": "ImageWrite",
-          "documentation": "New pixels for a region of a dynamic image.",
+          "documentation": "New pixels for a region of a dynamic image or for whole tiles of a sparse one, whose region ends at the edge of the level or of a tile.",
           "fields": [
             {"name": "image", "type": "handle<Image>", "documentation": "The image."},
             {"name": "mipLevel", "type": "i32", "documentation": "The mip level."},
@@ -1568,7 +1602,7 @@
           "name": "makeImage",
           "documentation": "Makes an image.",
           "thread": "frame",
-          "errors": ["failed", "invalid", "unsupported"],
+          "errors": ["failed", "invalid", "stale", "unsupported"],
           "parameters": [
             {"name": "options", "type": "struct<ImageOptions>", "documentation": "The image."}
           ],
@@ -1683,6 +1717,26 @@
           ]
         },
         {
+          "name": "getTileLayout",
+          "documentation": "Returns how the device would lay out a sparse image of the options, whose pool counts for nothing.",
+          "thread": "frame",
+          "errors": ["failed", "invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<ImageOptions>", "documentation": "The image."}
+          ],
+          "returns": {"type": "struct<TileLayout>", "documentation": "The layout, whose `tileWidth` is 0 for an image that the device does not make sparse."}
+        },
+        {
+          "name": "makeTilePool",
+          "documentation": "Makes the memory that sparse images share, on a device with `sparseImages`.",
+          "thread": "frame",
+          "errors": ["failed", "invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<TilePoolOptions>", "documentation": "The pool."}
+          ],
+          "returns": {"type": "handle<TilePool>", "documentation": "The pool."}
+        },
+        {
           "name": "makeQuerySet",
           "documentation": "Makes a set of occlusion queries, on a device with `occlusionQueries`.",
           "thread": "frame",
@@ -1785,6 +1839,15 @@
           ]
         },
         {
+          "name": "destroyTilePool",
+          "documentation": "Lets go of a tile pool, whose memory stays until the last image that takes tiles of it is destroyed.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "pool", "type": "handle<TilePool>", "documentation": "The object, or 0 for nothing."}
+          ]
+        },
+        {
           "name": "writeBuffer",
           "documentation": "Writes data into a buffer that is not immutable, outside a pass.",
           "thread": "frame",
@@ -1822,8 +1885,17 @@
           ]
         },
         {
+          "name": "bindTiles",
+          "documentation": "Gives tiles of sparse images memory of their pools and takes it back, in the order of the list, before the `writeImages` and the first pass of the frame. The frames before it read the tiles that they were recorded with. A tile that takes memory holds no pixels until they are written, and a draw that samples a tile without memory reads values that no graphics API agrees on.",
+          "thread": "frame",
+          "errors": ["failed", "invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "bindings", "type": "list<struct<TileBinding>>", "documentation": "The tiles."}
+          ]
+        },
+        {
           "name": "writeImages",
-          "documentation": "Replaces the pixels of regions of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order. On the device of the app, every write waits for that call of the engine: a plugin writes into the dynamic images that it made at any moment until the frame wrote its images, as often as it likes, the later write keeps the pixels where two reach the same ones, and from then to the end of the frame the call fails with `invalid`.",
+          "documentation": "Replaces the pixels of regions of dynamic images and of bound tiles of sparse images, whole tiles at a time, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order. On the device of the app, every write waits for that call of the engine: a plugin writes into the dynamic images that it made at any moment until the frame wrote its images, as often as it likes, the later write keeps the pixels where two reach the same ones, and from then to the end of the frame the call fails with `invalid`.",
           "thread": "frame",
           "errors": ["failed", "invalid", "stale", "unsupported"],
           "parameters": [

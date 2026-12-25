@@ -90,6 +90,7 @@ Device::Capabilities DescriptionReader::read(const DeviceCapabilities& capabilit
         .frameFormats = readByte(capabilities.frameFormats),
         .foveatedImages = capabilities.foveatedImages,
         .shadingRateTile = capabilities.shadingRateTile,
+        .sparseImages = capabilities.sparseImages,
         .maxUniformBlockSize = readSize(capabilities.maxUniformBlockSize),
     };
 }
@@ -104,6 +105,7 @@ Device::FormatSupport DescriptionReader::read(const GraphicsDeviceClient::Format
         .mipmaps = support.mipmaps,
         .blockCopies = support.blockCopies,
         .compareFilter = support.compareFilter,
+        .sparse = support.sparse,
         .sampleCounts = readByte(support.sampleCounts),
         .sampledCounts = readByte(support.sampledCounts),
     };
@@ -215,6 +217,7 @@ Device::ImageDesc DescriptionReader::read(const GraphicsDeviceClient::ImageOptio
         .format = core::ContractEnums::check(options.format, "pixel format"),
         .kind = core::ContractEnums::check(options.kind, "kind of an image"),
         .transient = options.transient,
+        .tilePool = {options.tilePool},
         .levels = readAll(options.levels, levels),
         .label = options.label,
         .kept = {options.kept},
@@ -345,6 +348,10 @@ std::span<const Device::ImageWrite> DescriptionReader::read(std::span<const Hayl
     return readAll(values, writes);
 }
 
+std::span<const Device::TileBinding> DescriptionReader::read(std::span<const HaylenGpuGraphicsDeviceTileBinding> values) {
+    return readAll(values, tiles);
+}
+
 std::span<const Device::NativeUse> DescriptionReader::read(std::span<const HaylenGpuNativeInteropUse> values) {
     return readAll(values, uses);
 }
@@ -446,6 +453,11 @@ Device::ColorAttachment DescriptionReader::readItem(const HaylenGpuGraphicsDevic
 Device::ImageWrite DescriptionReader::readItem(const HaylenGpuGraphicsDeviceImageWrite& item) noexcept {
     const GraphicsDeviceClient::ImageWrite write = GraphicsDeviceClient::ImageWrite::fromC(item);
     return {.image = {write.image}, .mipLevel = write.mipLevel, .layer = write.layer, .region = {.x = write.x, .y = write.y, .width = write.width, .height = write.height}, .pixels = write.pixels};
+}
+
+Device::TileBinding DescriptionReader::readItem(const HaylenGpuGraphicsDeviceTileBinding& item) noexcept {
+    const GraphicsDeviceClient::TileBinding binding = GraphicsDeviceClient::TileBinding::fromC(item);
+    return {.image = {binding.image}, .mipLevel = binding.mipLevel, .x = binding.x, .y = binding.y, .bound = binding.bound};
 }
 
 Device::NativeUse DescriptionReader::readItem(const HaylenGpuNativeInteropUse& item) noexcept {

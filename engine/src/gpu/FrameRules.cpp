@@ -562,6 +562,12 @@ void FrameRules::copyBlocks() {
     interrupted = true;
 }
 
+void FrameRules::bindTiles() const {
+    if (isInsidePass() || passes > 0 || mipmapsGenerated || imagesWritten) {
+        throw ContractError(ContractError::Rule::Tiles);
+    }
+}
+
 void FrameRules::writeImages() {
     if (isInsidePass() || passes > 0 || mipmapsGenerated || imagesWritten) {
         throw ContractError(ContractError::Rule::ImageWrite);

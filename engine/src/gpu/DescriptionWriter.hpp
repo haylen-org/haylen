@@ -38,6 +38,7 @@ class DescriptionWriter final {
     [[nodiscard]] GraphicsDeviceClient::Bindings write(const Device::Bindings& bindings) noexcept;
     [[nodiscard]] GraphicsDeviceClient::Bindings write(const Device::ComputeBindings& bindings) noexcept;
     [[nodiscard]] std::span<const HaylenGpuGraphicsDeviceImageWrite> write(std::span<const Device::ImageWrite> values);
+    [[nodiscard]] std::span<const HaylenGpuGraphicsDeviceTileBinding> write(std::span<const Device::TileBinding> values);
     [[nodiscard]] std::span<const HaylenGpuNativeInteropUse> write(std::span<const Device::NativeUse> values);
 
   private:
@@ -55,6 +56,7 @@ class DescriptionWriter final {
     [[nodiscard]] static HaylenGpuGraphicsDeviceColorTarget writeItem(const Device::ColorTarget& target) noexcept;
     [[nodiscard]] static HaylenGpuGraphicsDeviceColorAttachment writeItem(const Device::ColorAttachment& attachment) noexcept;
     [[nodiscard]] static HaylenGpuGraphicsDeviceImageWrite writeItem(const Device::ImageWrite& write) noexcept;
+    [[nodiscard]] static HaylenGpuGraphicsDeviceTileBinding writeItem(const Device::TileBinding& binding) noexcept;
     [[nodiscard]] static HaylenGpuNativeInteropUse writeItem(const Device::NativeUse& use) noexcept;
     [[nodiscard]] static std::uint32_t writeItem(PixelFormat format) noexcept;
 
@@ -84,6 +86,7 @@ class DescriptionWriter final {
     std::vector<HaylenGpuGraphicsDeviceColorTarget> targets;
     std::vector<HaylenGpuGraphicsDeviceColorAttachment> attachments;
     std::vector<HaylenGpuGraphicsDeviceImageWrite> writes;
+    std::vector<HaylenGpuGraphicsDeviceTileBinding> tiles;
     std::vector<HaylenGpuNativeInteropUse> uses;
     std::vector<std::uint32_t> formats;
     std::array<HaylenHandle, Device::kMaxVertexBuffers> vertexBuffers{};

@@ -1214,6 +1214,80 @@ TEST_F(NullDeviceTest, CopiesBlocksIntoWholeLevelsOfDynamicCompressedImages) {
     EXPECT_EQ(device.getLastFrame().blockCopies, 2);
 }
 
+// A sparse image holds memory only for the tiles that a batch bound, within its pool, and takes pixels only there, whole tiles at a time.
+TEST_F(NullDeviceTest, GivesASparseImageTheTilesOfItsPoolThatABatchBinds) {
+    using Rule = gpu::ContractError::Rule;
+    NullDevice device;
+    const Device::TilePool pool = device.makeTilePool({.tiles = 3, .label = "tiles"});
+    const Device::ImageDesc desc{.width = 1024, .height = 512, .mipLevels = 11, .format = Device::PixelFormat::Bc7, .kind = Device::ImageKind::Sparse, .tilePool = pool, .label = "ground"};
+    EXPECT_EQ(device.getTileLayout(desc), (Device::TileLayout{.tileWidth = 256, .tileHeight = 256, .tailLevel = 2, .tailTiles = 1}));
+
+    const Device::Image image = device.makeImage(desc);
+    const Device::Image flat = device.makeImage({.width = 256, .height = 256, .kind = Device::ImageKind::Dynamic, .label = "flat"});
+    // clang-format off
+    const auto bind = [&device](Device::TileBinding binding) {
+        return test::ContractRule::of([&] { device.bindTiles({&binding, 1}); });
+    };
+    const auto write = [&device, image](int mipLevel, Device::Region region) {
+        const std::vector<std::byte> pixels(static_cast<std::size_t>(region.width) * static_cast<std::size_t>(region.height));
+        const Device::ImageWrite tile{.image = image, .mipLevel = mipLevel, .region = region, .pixels = pixels};
+        return test::ContractRule::of([&] { device.writeImages({&tile, 1}); });
+    };
+    // clang-format on
+
+    // The level 0 has four columns and two rows of tiles, and the levels from 2 on lie in the tail, which its first level binds.
+    EXPECT_EQ(bind({.image = image, .mipLevel = 2}), std::nullopt);
+    EXPECT_EQ(bind({.image = image, .x = 3, .y = 1}), std::nullopt);
+    EXPECT_EQ(bind({.image = image, .mipLevel = 1, .x = 1}), std::nullopt);
+    EXPECT_EQ(device.getBoundTiles(pool), 3);
+    EXPECT_EQ(bind({.image = image}), Rule::Tiles) << "The pool has no tile left.";
+    EXPECT_EQ(bind({.image = image, .mipLevel = 1, .x = 1, .bound = false}), std::nullopt);
+    EXPECT_EQ(bind({.image = image, .mipLevel = 1, .x = 1, .bound = false}), Rule::Tiles) << "The tile holds no memory.";
+    for (const Device::TileBinding wrong : std::array<Device::TileBinding, 6>{{{.image = image, .x = 3, .y = 1}, {.image = image, .x = 4}, {.image = image, .y = -1}, {.image = image, .mipLevel = 3}, {.image = image, .mipLevel = 2, .x = 1}, {.image = flat}}}) {
+        EXPECT_EQ(bind(wrong), Rule::Tiles) << wrong.mipLevel << ", " << wrong.x << ", " << wrong.y;
+    }
+
+    EXPECT_EQ(write(0, {.x = 768, .y = 256, .width = 128, .height = 256}), Rule::ImageWrite) << "The region cuts a tile.";
+    device.commit();
+    EXPECT_EQ(write(0, {.x = 512, .y = 256, .width = 512, .height = 256}), Rule::ImageWrite) << "One of the tiles holds no memory.";
+    device.commit();
+    EXPECT_EQ(write(0, {.x = 768, .y = 256, .width = 256, .height = 256}), std::nullopt);
+    EXPECT_EQ(bind({.image = image}), Rule::Tiles) << "The frame wrote its images.";
+    device.commit();
+    EXPECT_EQ(write(4, {.width = 64, .height = 32}), std::nullopt);
+    device.commit();
+
+    // The pool gets the tiles back with the image, and an image keeps its pool after the pool itself is destroyed.
+    EXPECT_EQ(device.getBoundTiles(pool), 2);
+    device.destroy(image);
+    EXPECT_EQ(device.getBoundTiles(pool), 0);
+    const Device::Image last = device.makeImage(desc);
+    device.destroy(pool);
+    EXPECT_EQ(bind({.image = last}), std::nullopt);
+}
+
+// Every kind of image but a sparse one refuses a pool, and a sparse one is flat, of a format that takes tiles, and has a pool, on a device that has sparse images at all.
+TEST_F(NullDeviceTest, MakesSparseImagesOnlyFlatAndWithAPool) {
+    using Rule = gpu::ContractError::Rule;
+    NullDevice device;
+    const Device::TilePool pool = device.makeTilePool({.tiles = 1, .label = "tiles"});
+    // clang-format off
+    const auto make = [](NullDevice& maker, const Device::ImageDesc& desc) {
+        return test::ContractRule::of([&] { static_cast<void>(maker.makeImage(desc)); });
+    };
+    // clang-format on
+    EXPECT_EQ(make(device, {.width = 256, .height = 256, .kind = Device::ImageKind::Sparse}), Rule::Image);
+    EXPECT_EQ(make(device, {.width = 256, .height = 256, .kind = Device::ImageKind::Dynamic, .tilePool = pool}), Rule::Image);
+    EXPECT_EQ(make(device, {.type = Device::TextureType::Array, .width = 256, .height = 256, .layers = 2, .kind = Device::ImageKind::Sparse, .tilePool = pool}), Rule::Image);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makeTilePool({})); }), Rule::Tiles);
+
+    Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
+    capabilities.sparseImages = false;
+    NullDevice plain(Language::None, capabilities);
+    EXPECT_FALSE(plain.getTileLayout({.width = 256, .height = 256, .kind = Device::ImageKind::Sparse}).isValid());
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(plain.makeTilePool({.tiles = 1})); }), Rule::Tiles);
+}
+
 // A uniform block reads a uniform buffer at an aligned offset with room for the block, or bytes of its size at its slot, never both since the pipeline was applied.
 TEST_F(NullDeviceTest, FeedsEachUniformBlockFromABufferOrFromItsUniforms) {
     NullDevice device;

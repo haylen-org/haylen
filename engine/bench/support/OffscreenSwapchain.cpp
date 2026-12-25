@@ -126,6 +126,14 @@ void OffscreenSwapchain::keepPipelines(core::SerialQueue& queue) {
     device->keepPipelines(queue);
 }
 
+gpu::Device::TileLayout OffscreenSwapchain::getTileLayout(const ImageDesc& desc) const {
+    return device->getTileLayout(desc);
+}
+
+gpu::Device::TilePool OffscreenSwapchain::makeTilePool(const TilePoolDesc& desc) {
+    return device->makeTilePool(desc);
+}
+
 gpu::Device::QuerySet OffscreenSwapchain::makeQuerySet(const QuerySetDesc& desc) {
     return device->makeQuerySet(desc);
 }
@@ -166,6 +174,10 @@ void OffscreenSwapchain::destroy(Bundle bundle) noexcept {
     device->destroy(bundle);
 }
 
+void OffscreenSwapchain::destroy(TilePool pool) noexcept {
+    device->destroy(pool);
+}
+
 void OffscreenSwapchain::destroy(QuerySet queries) noexcept {
     device->destroy(queries);
 }
@@ -192,6 +204,10 @@ void OffscreenSwapchain::copyBuffer(Buffer source, std::size_t sourceOffset, Buf
 
 void OffscreenSwapchain::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
     device->copyBlocks(source, offset, destination, mipLevel, layer);
+}
+
+void OffscreenSwapchain::bindTiles(std::span<const TileBinding> bindings) {
+    device->bindTiles(bindings);
 }
 
 void OffscreenSwapchain::writeImages(std::span<const ImageWrite> writes) {

@@ -19,6 +19,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/SparseTiles.hpp"
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/opengl/GlxConfig.hpp"
 #include "gpu/opengl/Staging.hpp"
@@ -1071,6 +1072,14 @@ Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) tr
     return {pipelines.reserve()};
 }
 
+gpu::Device::TileLayout Device::getTileLayout(const ImageDesc&) const {
+    return {};
+}
+
+gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc&) {
+    SparseTiles::refuse();
+}
+
 // Each frame in flight runs the queries of a set in names of its own, so the answers of a frame stay readable while the next one runs the same queries.
 Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
@@ -1109,6 +1118,8 @@ void Device::collectQueries(std::size_t slot) {
     });
     // clang-format on
 }
+
+void Device::destroy(TilePool) noexcept {}
 
 void Device::destroy(QuerySet queries) noexcept {
     const std::optional<QuerySetRecord> record = querySets.remove(queries.id);
@@ -1423,6 +1434,10 @@ void Device::uploadImagesThroughRing(std::span<const ImageWrite> writes, std::si
     }
 
     state.bindBuffer(Gl::kPixelUnpackBuffer, 0);
+}
+
+void Device::bindTiles(std::span<const TileBinding>) {
+    SparseTiles::refuse();
 }
 
 // The pixels of every image go into the upload ring in one mapping, and the mip levels and layers of the textures copy them from it as a pixel unpack buffer. WebGL2 takes them from memory, which the browser stages itself.

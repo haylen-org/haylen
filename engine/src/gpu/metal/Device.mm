@@ -40,6 +40,7 @@
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/SparseTiles.hpp"
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/WindowSamples.hpp"
 #include "gpu/metal/Capturer.hpp"
@@ -1495,6 +1496,14 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
     return {view};
 }
 
+gpu::Device::TileLayout Device::getTileLayout(const ImageDesc&) const {
+    return {};
+}
+
+gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc&) {
+    SparseTiles::refuse();
+}
+
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
         return {native->querySets.reserve()};
@@ -1855,6 +1864,8 @@ void Device::destroy(Sampler sampler) noexcept {
     }
 }
 
+void Device::destroy(TilePool) noexcept {}
+
 void Device::destroy(QuerySet queries) noexcept {
     if (std::optional<Native::QuerySetEntry> entry = native->querySets.remove(queries.id)) {
         for (const id<MTLBuffer>& answers : entry->answers) {
@@ -1954,6 +1965,10 @@ void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, in
         [blit copyFromBuffer:from.buffer sourceOffset:offset sourceBytesPerRow:rowBytes sourceBytesPerImage:levelBytes sourceSize:size toTexture:image.texture destinationSlice:static_cast<NSUInteger>(layer) destinationLevel:static_cast<NSUInteger>(mipLevel) destinationOrigin:MTLOriginMake(0, 0, 0)];
         [blit endEncoding];
     }
+}
+
+void Device::bindTiles(std::span<const TileBinding>) {
+    SparseTiles::refuse();
 }
 
 // Every image goes into the upload arena of the frame before the blit copies any of them, and the blit runs before the first pass and the first mip generation of the frame. A layer of a volume is a slice of Metal at the depth of its origin, and every other layer a slice of the texture.

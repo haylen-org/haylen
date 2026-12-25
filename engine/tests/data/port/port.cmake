@@ -7,7 +7,7 @@ else()
 endif()
 
 haylen_port(
-  CONTRACT 76
+  CONTRACT 77
   PLATFORM test-port
   SYSTEM_API ${test_port_system_api}
   CAPABILITIES dynamicLibraries

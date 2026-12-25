@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 492 of the contract.
+The engine follows version 494 of the contract.
 
 ## The context ai
 
@@ -4499,6 +4499,7 @@ What an image serves as.
 | `depthStencil` | The depth and stencil attachment of offscreen passes. |
 | `storage` | An image that compute programs write and that draws and compute programs sample later. |
 | `shadingRate` | An image of the shading rates of passes, a byte for each tile of `shadingRateTile` pixels. |
+| `sparse` | A flat image whose memory comes tile by tile from a tile pool, which draws sample where its tiles are bound. |
 
 #### The enum `ExternalImageKind` of gpu
 
@@ -4606,6 +4607,7 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `subgroups` | `bool` | Whether programs whose fragment stages require subgroups run. |
 | `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
 | `shadingRateTile` | `i32` | The side in pixels of the tiles whose shading rate a pass reads from an image, 0 without variable rate shading by an image. |
+| `sparseImages` | `bool` | Whether images take their memory tile by tile from a tile pool, as `ImageKind` describes the kind `sparse`. |
 | `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |
 | `externalFramebuffers` | `bool` | Whether the device draws into framebuffers of OpenGL, OpenGL ES or WebGL2 that an owner outside it made. |
 | `foveatedImages` | `bool` | Whether the device draws into images outside it that carry the foveation of an XR runtime. |
@@ -4772,7 +4774,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `getSpareBytes()` | `u64` | `frame` | None | Returns the bytes of memory that the device holds for later beyond what its objects take, which `trim` gives back. A device whose allocator cannot tell them apart may count the free room of memory blocks that hold objects too, which stays after a trim. |
 | `isLost()` | `bool` | `frame` | None | Whether the device stopped working, such as after a reset of the GPU, after which the platform makes a new one that takes over its objects. A lost device records nothing, a read answers a copy that fails as it is polled, every pipeline reads as `ready`, and each object that it is asked to make takes a handle of its own, under which the new device makes it. |
 | `makeBuffer(options: struct<BufferOptions>)` | `handle<Buffer>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a buffer. |
-| `makeImage(options: struct<ImageOptions>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `unsupported` | Makes an image. |
+| `makeImage(options: struct<ImageOptions>)` | `handle<Image>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Makes an image. |
 | `makeSampler(options: struct<SamplerOptions>)` | `handle<Sampler>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a sampler. |
 | `makeProgram(options: struct<ProgramOptions>)` | `handle<Program>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a program. |
 | `makePipeline(options: struct<PipelineOptions>)` | `handle<Pipeline>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Makes a pipeline of draws. |
@@ -4784,6 +4786,8 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `getPipelineState(pipeline: handle<Pipeline>)` | `enum<PipelineState>` | `frame` | `failed`, `invalid`, `stale` | Returns how far the device came with a pipeline, which a pass applies only once it is `ready`. |
 | `getPipelineCounts()` | `struct<PipelineCounts>` | `frame` | None | Returns how many pipelines the device made since it started. |
 | `keepPipelines(queue: object<GraphicsQueue>)` | Nothing | `frame` | `failed`, `invalid` | Writes what the driver compiled since the last call into the files that the options of the device name, on the queue, from which the next run of the app takes it. |
+| `getTileLayout(options: struct<ImageOptions>)` | `struct<TileLayout>` | `frame` | `failed`, `invalid`, `unsupported` | Returns how the device would lay out a sparse image of the options, whose pool counts for nothing. |
+| `makeTilePool(options: struct<TilePoolOptions>)` | `handle<TilePool>` | `frame` | `failed`, `invalid`, `unsupported` | Makes the memory that sparse images share, on a device with `sparseImages`. |
 | `makeQuerySet(options: struct<QuerySetOptions>)` | `handle<QuerySet>` | `frame` | `failed`, `invalid`, `unsupported` | Makes a set of occlusion queries, on a device with `occlusionQueries`. |
 | `getOcclusion(queries: handle<QuerySet>, index: i32)` | `enum<Occlusion>` | `frame` | `failed`, `invalid`, `stale` | Returns whether any sample of the draws of a query passed the depth and stencil tests in the last frame that ran it and that the GPU finished, without waiting. |
 | `continueHandles(losses: u32, slots: u64)` | Nothing | `frame` | None | Starts the handles of a device that replaces a lost one past those of the devices lost before it, before it makes any object, so a handle that anything still keeps from them names nothing here, while an object made with the `kept` of its options takes that handle again. |
@@ -4795,10 +4799,12 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `destroyPipeline(pipeline: handle<Pipeline>)` | Nothing | `frame` | None | Destroys a pipeline once the frames in flight that use it finished on the GPU. |
 | `destroyBundle(bundle: handle<Bundle>)` | Nothing | `frame` | None | Destroys a bundle once the frames in flight that use it finished on the GPU. |
 | `destroyQuerySet(queries: handle<QuerySet>)` | Nothing | `frame` | None | Destroys a set of queries once the frames in flight that use it finished on the GPU. |
+| `destroyTilePool(pool: handle<TilePool>)` | Nothing | `frame` | None | Lets go of a tile pool, whose memory stays until the last image that takes tiles of it is destroyed. |
 | `writeBuffer(buffer: handle<Buffer>, offset: u64, data: bytes)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Writes data into a buffer that is not immutable, outside a pass. |
 | `copyBuffer(source: handle<Buffer>, sourceOffset: u64, destination: handle<Buffer>, destinationOffset: u64, size: u64)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Copies bytes from a copy source into a copy destination, outside a pass. |
 | `copyBlocks(source: handle<Buffer>, offset: u64, destination: handle<Image>, mipLevel: i32, layer: i32)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `blockCopies` or into a shading rate image, outside a pass, at any moment on the device of the app too. Every row takes the bytes of its blocks rounded up to a multiple of 256. |
-| `writeImages(writes: list<struct<ImageWrite>>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Replaces the pixels of regions of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order. On the device of the app, every write waits for that call of the engine: a plugin writes into the dynamic images that it made at any moment until the frame wrote its images, as often as it likes, the later write keeps the pixels where two reach the same ones, and from then to the end of the frame the call fails with `invalid`. |
+| `bindTiles(bindings: list<struct<TileBinding>>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Gives tiles of sparse images memory of their pools and takes it back, in the order of the list, before the `writeImages` and the first pass of the frame. The frames before it read the tiles that they were recorded with. A tile that takes memory holds no pixels until they are written, and a draw that samples a tile without memory reads values that no graphics API agrees on. |
+| `writeImages(writes: list<struct<ImageWrite>>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Replaces the pixels of regions of dynamic images and of bound tiles of sparse images, whole tiles at a time, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order. On the device of the app, every write waits for that call of the engine: a plugin writes into the dynamic images that it made at any moment until the frame wrote its images, as often as it likes, the later write keeps the pixels where two reach the same ones, and from then to the end of the frame the call fails with `invalid`. |
 | `generateMipmaps(image: handle<Image>)` | Nothing | `frame` | `failed`, `invalid`, `stale` | Fills every smaller mip level of an image from its first level, outside a pass. On the device of the app, only once the frame wrote its images, as `beginPass`. |
 | `beginPass(options: struct<PassOptions>)` | Nothing | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Begins a pass, with a viewport and a scissor over its attachments, a stencil reference of 0 and a transparent blend color. On the device of the app, passes begin only once the frame wrote its images, in an entry of a frame source, a step of the render graph, a pass or an effect, and before that the call fails with `invalid`. |
 | `getPassTurns()` | `i32` | `frame` | None | Returns the quarter turns by which the draws of the pass turn their positions in clip space, which only a swapchain pass on a turned display has, while the device turns their viewports and scissors itself. |
@@ -4869,6 +4875,7 @@ What the device does with one pixel format.
 | `storage` | `bool` | Whether compute programs write it as a storage image. |
 | `mipmaps` | `bool` | Whether `generateMipmaps` fills its smaller mip levels. |
 | `blockCopies` | `bool` | Whether its dynamic images take the blocks that compute programs encode through `copyBlocks`. |
+| `sparse` | `bool` | Whether its images are made as sparse images, on a device with `sparseImages`. |
 | `compareFilter` | `bool` | Whether samplers with a comparison filter it linearly, as the soft edges of shadow maps need. |
 | `sampleCounts` | `u32` | The sample counts that its attachments take, as bits whose values are the counts, so 5 holds one sample and four. |
 | `sampledCounts` | `u32` | The sample counts above one that programs read sample by sample, as bits whose values are the counts. |
@@ -4944,6 +4951,7 @@ An image to make.
 | `format` | `enum<PixelFormat>` | The pixel format. |
 | `kind` | `enum<ImageKind>` | What it serves as. |
 | `transient` | `bool` | Whether its contents never leave the pass that draws into it, which takes no memory on a device with `memorylessAttachments`. |
+| `tilePool` | `handle<TilePool>` | The pool whose tiles a sparse image takes, and 0 for the other kinds. |
 | `levels` | `list<bytes>` | The pixels of a texture, the bytes of one mip level each from the largest, with every layer of the level, and none for the other kinds. |
 | `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
 | `kept` | `handle<Image>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
@@ -5363,6 +5371,39 @@ The attachments of the passes that a bundle runs in.
 | `swapchain` | `bool` | Whether the passes draw into the swapchain, whatever formats the bundle names. |
 | `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
 
+#### The struct `GraphicsDevice.TilePoolOptions` of gpu
+
+The memory that sparse images share, made whole.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tiles` | `i32` | How many tiles of 65536 bytes it holds, 1 or more. |
+| `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `kept` | `handle<TilePool>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+
+#### The struct `GraphicsDevice.TileLayout` of gpu
+
+How the device lays a sparse image out in tiles.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tileWidth` | `i32` | The width of a tile in pixels, or 0 for an image that the device does not make sparse. |
+| `tileHeight` | `i32` | The height of a tile in pixels. |
+| `tailLevel` | `i32` | The first mip level of the tail, whose levels share their tiles and are bound together, or the count of mip levels for an image without one. |
+| `tailTiles` | `i32` | The tiles that the tail takes. |
+
+#### The struct `GraphicsDevice.TileBinding` of gpu
+
+A tile of a sparse image that takes memory of the pool of the image or gives it back.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `image` | `handle<Image>` | The image. |
+| `mipLevel` | `i32` | The mip level, or the first level of the tail for the whole tail. |
+| `x` | `i32` | The column of the tile, counted in tiles, and 0 for the tail. |
+| `y` | `i32` | The row of the tile, counted in tiles, and 0 for the tail. |
+| `bound` | `bool` | Whether the tile takes memory rather than gives it back. |
+
 #### The struct `GraphicsDevice.QuerySetOptions` of gpu
 
 A set of occlusion queries to make.
@@ -5375,7 +5416,7 @@ A set of occlusion queries to make.
 
 #### The struct `GraphicsDevice.ImageWrite` of gpu
 
-New pixels for a region of a dynamic image.
+New pixels for a region of a dynamic image or for whole tiles of a sparse one, whose region ends at the edge of the level or of a tile.
 
 | Field | Type | Description |
 | --- | --- | --- |

@@ -16,6 +16,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/SparseTiles.hpp"
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/d3d11/Staging.hpp"
 #include "gpu/d3d11/StateObjects.hpp"
@@ -929,6 +930,14 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     return {pipelines.add(std::move(record), desc.kept.id)};
 }
 
+gpu::Device::TileLayout Device::getTileLayout(const ImageDesc&) const {
+    return {};
+}
+
+gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc&) {
+    SparseTiles::refuse();
+}
+
 // Each frame in flight runs the queries of a set in objects of its own, so the answers of a frame stay readable while the next one runs the same queries.
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) try {
     if (isLost()) {
@@ -955,6 +964,8 @@ std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) cons
 
     return querySets.get(queries.id).results.getResult(index);
 }
+
+void Device::destroy(TilePool) noexcept {}
 
 void Device::destroy(QuerySet queries) noexcept {
     querySets.remove(queries.id);
@@ -1125,6 +1136,10 @@ void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, in
     blockCopier->copy(*context.Get(), *from.storageView.Get(), region, *image.resource.Get(), getSubresource(image.description, mipLevel, layer));
 } catch (const CallFailure& failure) {
     takeFailure(failure);
+}
+
+void Device::bindTiles(std::span<const TileBinding>) {
+    SparseTiles::refuse();
 }
 
 // Direct3D 11 copies no buffer into a texture, so the driver stages the pixels of the box in the subresource of the mip level and layer, or in the slice of a volume, and a write of the whole of an image of one subresource lets it hand the GPU a fresh copy instead of waiting for the frames that read the old one.

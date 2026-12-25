@@ -174,6 +174,15 @@ void LentDevice::keepPipelines(GraphicsQueueClient queue) {
     LentCalls::run([&]() { getDevice().keepPipelines(writes); });
 }
 
+GraphicsDeviceClient::TileLayout LentDevice::getTileLayout(const GraphicsDeviceClient::ImageOptions& options) {
+    const Device::TileLayout layout = LentCalls::run([&]() { return getDevice().getTileLayout(reader.read(options)); });
+    return {.tileWidth = layout.tileWidth, .tileHeight = layout.tileHeight, .tailLevel = layout.tailLevel, .tailTiles = layout.tailTiles};
+}
+
+HaylenHandle LentDevice::makeTilePool(const GraphicsDeviceClient::TilePoolOptions& options) {
+    return LentCalls::run([&]() { return getDevice().makeTilePool({.tiles = options.tiles, .label = options.label, .kept = {options.kept}}).id; });
+}
+
 HaylenHandle LentDevice::makeQuerySet(const GraphicsDeviceClient::QuerySetOptions& options) {
     return LentCalls::run([&]() { return getDevice().makeQuerySet({.count = options.count, .label = options.label, .kept = {options.kept}}).id; });
 }
@@ -224,6 +233,10 @@ void LentDevice::destroyQuerySet(HaylenHandle queries) noexcept {
     getDevice().destroy(Device::QuerySet{queries});
 }
 
+void LentDevice::destroyTilePool(HaylenHandle pool) noexcept {
+    getDevice().destroy(Device::TilePool{pool});
+}
+
 void LentDevice::writeBuffer(HaylenHandle buffer, std::uint64_t offset, std::span<const std::byte> data) {
     LentCalls::run([&]() { getDevice().writeBuffer({buffer}, DescriptionReader::readSize(offset), data); });
 }
@@ -234,6 +247,10 @@ void LentDevice::copyBuffer(HaylenHandle source, std::uint64_t sourceOffset, Hay
 
 void LentDevice::copyBlocks(HaylenHandle source, std::uint64_t offset, HaylenHandle destination, std::int32_t mipLevel, std::int32_t layer) {
     LentCalls::run([&]() { getDevice().copyBlocks({source}, DescriptionReader::readSize(offset), {destination}, mipLevel, layer); });
+}
+
+void LentDevice::bindTiles(std::span<const HaylenGpuGraphicsDeviceTileBinding> bindings) {
+    LentCalls::run([&]() { getDevice().bindTiles(reader.read(bindings)); });
 }
 
 void LentDevice::writeImages(std::span<const HaylenGpuGraphicsDeviceImageWrite> writes) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `f60d674e785caf08cdb8e172449f0e2d2176a47c47875c4d129a450045fa36fd`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `179317b8ce66ec3573414205d5832470995a6bffe2c62e4f57e39be979aa7340`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -94,7 +94,7 @@ enum HaylenGpuSamplerType { HAYLEN_GPU_SAMPLER_TYPE_FILTERING = 0, HAYLEN_GPU_SA
 enum HaylenGpuBufferUpdate { HAYLEN_GPU_BUFFER_UPDATE_IMMUTABLE = 0, HAYLEN_GPU_BUFFER_UPDATE_DYNAMIC = 1, HAYLEN_GPU_BUFFER_UPDATE_STREAM = 2 };
 
 // What an image serves as.
-enum HaylenGpuImageKind { HAYLEN_GPU_IMAGE_KIND_TEXTURE = 0, HAYLEN_GPU_IMAGE_KIND_DYNAMIC = 1, HAYLEN_GPU_IMAGE_KIND_RENDER_TARGET = 2, HAYLEN_GPU_IMAGE_KIND_DEPTH_STENCIL = 3, HAYLEN_GPU_IMAGE_KIND_STORAGE = 4, HAYLEN_GPU_IMAGE_KIND_SHADING_RATE = 5 };
+enum HaylenGpuImageKind { HAYLEN_GPU_IMAGE_KIND_TEXTURE = 0, HAYLEN_GPU_IMAGE_KIND_DYNAMIC = 1, HAYLEN_GPU_IMAGE_KIND_RENDER_TARGET = 2, HAYLEN_GPU_IMAGE_KIND_DEPTH_STENCIL = 3, HAYLEN_GPU_IMAGE_KIND_STORAGE = 4, HAYLEN_GPU_IMAGE_KIND_SHADING_RATE = 5, HAYLEN_GPU_IMAGE_KIND_SPARSE = 6 };
 
 // What the handle of an image that something outside the device owns names.
 enum HaylenGpuExternalImageKind { HAYLEN_GPU_EXTERNAL_IMAGE_KIND_TEXTURE = 0, HAYLEN_GPU_EXTERNAL_IMAGE_KIND_CUBE = 1, HAYLEN_GPU_EXTERNAL_IMAGE_KIND_FRAMEBUFFER = 2 };
@@ -159,6 +159,7 @@ typedef struct HaylenGpuDeviceCapabilities {
     bool subgroups;
     bool multiview;
     int32_t shadingRateTile;
+    bool sparseImages;
     bool externalImages;
     bool externalFramebuffers;
     bool foveatedImages;
@@ -291,6 +292,7 @@ typedef struct HaylenGpuGraphicsDeviceFormatSupport {
     bool storage;
     bool mipmaps;
     bool blockCopies;
+    bool sparse;
     bool compareFilter;
     uint32_t sampleCounts;
     uint32_t sampledCounts;
@@ -371,6 +373,7 @@ typedef struct HaylenGpuGraphicsDeviceImageOptions {
     uint32_t format;
     uint32_t kind;
     bool transient;
+    HaylenHandle tilePool;
     const HaylenBytes* levels;
     size_t levelsCount;
     HaylenString label;
@@ -846,6 +849,42 @@ typedef struct HaylenGpuGraphicsDeviceBundleOptions {
 // The id of the type of `HaylenGpuGraphicsDeviceBundleOptions`, the hash of `haylen.gpu.GraphicsDevice.BundleOptions`.
 static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_BUNDLE_OPTIONS_TYPE = 0x429EDDD4BEF0C9C9ULL;
 
+// The memory that sparse images share, made whole.
+typedef struct HaylenGpuGraphicsDeviceTilePoolOptions {
+    HaylenStruct header;
+    int32_t tiles;
+    HaylenString label;
+    HaylenHandle kept;
+} HaylenGpuGraphicsDeviceTilePoolOptions;
+
+// The id of the type of `HaylenGpuGraphicsDeviceTilePoolOptions`, the hash of `haylen.gpu.GraphicsDevice.TilePoolOptions`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_TILE_POOL_OPTIONS_TYPE = 0x07FE26F7A04A4697ULL;
+
+// How the device lays a sparse image out in tiles.
+typedef struct HaylenGpuGraphicsDeviceTileLayout {
+    HaylenStruct header;
+    int32_t tileWidth;
+    int32_t tileHeight;
+    int32_t tailLevel;
+    int32_t tailTiles;
+} HaylenGpuGraphicsDeviceTileLayout;
+
+// The id of the type of `HaylenGpuGraphicsDeviceTileLayout`, the hash of `haylen.gpu.GraphicsDevice.TileLayout`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_TILE_LAYOUT_TYPE = 0xC9430672E411D3BFULL;
+
+// A tile of a sparse image that takes memory of the pool of the image or gives it back.
+typedef struct HaylenGpuGraphicsDeviceTileBinding {
+    HaylenStruct header;
+    HaylenHandle image;
+    int32_t mipLevel;
+    int32_t x;
+    int32_t y;
+    bool bound;
+} HaylenGpuGraphicsDeviceTileBinding;
+
+// The id of the type of `HaylenGpuGraphicsDeviceTileBinding`, the hash of `haylen.gpu.GraphicsDevice.TileBinding`.
+static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_TILE_BINDING_TYPE = 0xBA70AF940DDA1C82ULL;
+
 // A set of occlusion queries to make.
 typedef struct HaylenGpuGraphicsDeviceQuerySetOptions {
     HaylenStruct header;
@@ -857,7 +896,7 @@ typedef struct HaylenGpuGraphicsDeviceQuerySetOptions {
 // The id of the type of `HaylenGpuGraphicsDeviceQuerySetOptions`, the hash of `haylen.gpu.GraphicsDevice.QuerySetOptions`.
 static const uint64_t HAYLEN_GPU_GRAPHICS_DEVICE_QUERY_SET_OPTIONS_TYPE = 0x8A9037CC485940B5ULL;
 
-// New pixels for a region of a dynamic image.
+// New pixels for a region of a dynamic image or for whole tiles of a sparse one, whose region ends at the edge of the level or of a tile.
 typedef struct HaylenGpuGraphicsDeviceImageWrite {
     HaylenStruct header;
     HaylenHandle image;
@@ -1147,6 +1186,10 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     void (*getPipelineCounts)(void* self, HaylenGpuGraphicsDevicePipelineCounts* result);
     // Writes what the driver compiled since the last call into the files that the options of the device name, on the queue, from which the next run of the app takes it.
     HaylenResult (*keepPipelines)(void* self, HaylenObject queue, HaylenError* error);
+    // Returns how the device would lay out a sparse image of the options, whose pool counts for nothing.
+    HaylenResult (*getTileLayout)(void* self, const HaylenGpuGraphicsDeviceImageOptions* options, HaylenGpuGraphicsDeviceTileLayout* result, HaylenError* error);
+    // Makes the memory that sparse images share, on a device with `sparseImages`.
+    HaylenResult (*makeTilePool)(void* self, const HaylenGpuGraphicsDeviceTilePoolOptions* options, HaylenHandle* result, HaylenError* error);
     // Makes a set of occlusion queries, on a device with `occlusionQueries`.
     HaylenResult (*makeQuerySet)(void* self, const HaylenGpuGraphicsDeviceQuerySetOptions* options, HaylenHandle* result, HaylenError* error);
     // Returns whether any sample of the draws of a query passed the depth and stencil tests in the last frame that ran it and that the GPU finished, without waiting.
@@ -1169,13 +1212,17 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     void (*destroyBundle)(void* self, HaylenHandle bundle);
     // Destroys a set of queries once the frames in flight that use it finished on the GPU.
     void (*destroyQuerySet)(void* self, HaylenHandle queries);
+    // Lets go of a tile pool, whose memory stays until the last image that takes tiles of it is destroyed.
+    void (*destroyTilePool)(void* self, HaylenHandle pool);
     // Writes data into a buffer that is not immutable, outside a pass.
     HaylenResult (*writeBuffer)(void* self, HaylenHandle buffer, uint64_t offset, HaylenBytes data, HaylenError* error);
     // Copies bytes from a copy source into a copy destination, outside a pass.
     HaylenResult (*copyBuffer)(void* self, HaylenHandle source, uint64_t sourceOffset, HaylenHandle destination, uint64_t destinationOffset, uint64_t size, HaylenError* error);
     // Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `blockCopies` or into a shading rate image, outside a pass, at any moment on the device of the app too. Every row takes the bytes of its blocks rounded up to a multiple of 256.
     HaylenResult (*copyBlocks)(void* self, HaylenHandle source, uint64_t offset, HaylenHandle destination, int32_t mipLevel, int32_t layer, HaylenError* error);
-    // Replaces the pixels of regions of dynamic images, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order. On the device of the app, every write waits for that call of the engine: a plugin writes into the dynamic images that it made at any moment until the frame wrote its images, as often as it likes, the later write keeps the pixels where two reach the same ones, and from then to the end of the frame the call fails with `invalid`.
+    // Gives tiles of sparse images memory of their pools and takes it back, in the order of the list, before the `writeImages` and the first pass of the frame. The frames before it read the tiles that they were recorded with. A tile that takes memory holds no pixels until they are written, and a draw that samples a tile without memory reads values that no graphics API agrees on.
+    HaylenResult (*bindTiles)(void* self, const HaylenGpuGraphicsDeviceTileBinding* bindings, size_t bindingsCount, HaylenError* error);
+    // Replaces the pixels of regions of dynamic images and of bound tiles of sparse images, whole tiles at a time, every image of a frame in one call before its first pass and its first `generateMipmaps`. No two writes reach the same pixel, so they run in any order. On the device of the app, every write waits for that call of the engine: a plugin writes into the dynamic images that it made at any moment until the frame wrote its images, as often as it likes, the later write keeps the pixels where two reach the same ones, and from then to the end of the frame the call fails with `invalid`.
     HaylenResult (*writeImages)(void* self, const HaylenGpuGraphicsDeviceImageWrite* writes, size_t writesCount, HaylenError* error);
     // Fills every smaller mip level of an image from its first level, outside a pass. On the device of the app, only once the frame wrote its images, as `beginPass`.
     HaylenResult (*generateMipmaps)(void* self, HaylenHandle image, HaylenError* error);

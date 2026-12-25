@@ -21,6 +21,7 @@
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
 #include "gpu/ObjectRules.hpp"
+#include "gpu/SparseTiles.hpp"
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/vulkan/ComputeBuild.hpp"
 #include "gpu/vulkan/Context.hpp"
@@ -2094,6 +2095,14 @@ void Device::retireConvertedPipelines(PipelineRecord& record) noexcept {
     record.converted.clear();
 }
 
+gpu::Device::TileLayout Device::getTileLayout(const ImageDesc&) const {
+    return {};
+}
+
+gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc&) {
+    SparseTiles::refuse();
+}
+
 // Each frame in flight runs the queries of a set in a part of the pool of its own, so the answers of a frame stay readable while the next one runs the same queries.
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) {
     if (isLost()) {
@@ -2116,6 +2125,8 @@ std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) cons
 
     return querySets.get(queries.id).results.getResult(index);
 }
+
+void Device::destroy(TilePool) noexcept {}
 
 void Device::destroy(QuerySet queries) noexcept {
     if (const std::optional<QuerySetRecord> record = querySets.remove(queries.id)) {
@@ -2386,6 +2397,10 @@ void Device::recordBufferCopy(VkBuffer source, VkDeviceSize sourceOffset, Buffer
     const VkBufferCopy region{.srcOffset = sourceOffset, .dstOffset = destinationOffset, .size = size};
     vk.vkCmdCopyBuffer(frames[frameIndex].graphics, source, destination.buffer, 1, &region);
     recordBarrier(destination.access.publish(Accesses::readsOf(destination.description.usage)));
+}
+
+void Device::bindTiles(std::span<const TileBinding>) {
+    SparseTiles::refuse();
 }
 
 // The pixels of every write go into the staging arena first, and the copies wait for the frames in flight that sample the images. A write keeps the pixels outside its region, so the mip level and the layer it reaches leave their resting layout with their contents, and the writes into slices of one mip level of a volume share the barrier of that level.

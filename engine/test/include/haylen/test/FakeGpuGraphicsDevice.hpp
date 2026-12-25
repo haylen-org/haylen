@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `787433c1f3c3d64d16c88392d1cf11d312126e2b66f9a47b64eafd853830027d`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `ba3231a3c70874a8c2b84cea8d3f81a86a7e2cc82cec62a03b172e2cede63549`.
 #pragma once
 
 #include <functional>
@@ -43,6 +43,8 @@ class FakeGpuGraphicsDevice final : public haylen::gpu::GraphicsDeviceProvider {
         std::function<haylen::gpu::PipelineState(HaylenHandle pipeline)> getPipelineState;
         std::function<haylen::gpu::GraphicsDeviceClient::PipelineCounts()> getPipelineCounts;
         std::function<void(haylen::gpu::GraphicsQueueClient queue)> keepPipelines;
+        std::function<haylen::gpu::GraphicsDeviceClient::TileLayout(const haylen::gpu::GraphicsDeviceClient::ImageOptions& options)> getTileLayout;
+        std::function<HaylenHandle(const haylen::gpu::GraphicsDeviceClient::TilePoolOptions& options)> makeTilePool;
         std::function<HaylenHandle(const haylen::gpu::GraphicsDeviceClient::QuerySetOptions& options)> makeQuerySet;
         std::function<haylen::gpu::GraphicsDeviceClient::Occlusion(HaylenHandle queries, std::int32_t index)> getOcclusion;
         std::function<void(std::uint32_t losses, std::uint64_t slots)> continueHandles;
@@ -54,9 +56,11 @@ class FakeGpuGraphicsDevice final : public haylen::gpu::GraphicsDeviceProvider {
         std::function<void(HaylenHandle pipeline)> destroyPipeline;
         std::function<void(HaylenHandle bundle)> destroyBundle;
         std::function<void(HaylenHandle queries)> destroyQuerySet;
+        std::function<void(HaylenHandle pool)> destroyTilePool;
         std::function<void(HaylenHandle buffer, std::uint64_t offset, std::span<const std::byte> data)> writeBuffer;
         std::function<void(HaylenHandle source, std::uint64_t sourceOffset, HaylenHandle destination, std::uint64_t destinationOffset, std::uint64_t size)> copyBuffer;
         std::function<void(HaylenHandle source, std::uint64_t offset, HaylenHandle destination, std::int32_t mipLevel, std::int32_t layer)> copyBlocks;
+        std::function<void(std::span<const HaylenGpuGraphicsDeviceTileBinding> bindings)> bindTiles;
         std::function<void(std::span<const HaylenGpuGraphicsDeviceImageWrite> writes)> writeImages;
         std::function<void(HaylenHandle image)> generateMipmaps;
         std::function<void(const haylen::gpu::GraphicsDeviceClient::PassOptions& options)> beginPass;
@@ -344,6 +348,22 @@ class FakeGpuGraphicsDevice final : public haylen::gpu::GraphicsDeviceProvider {
         }
     }
 
+    [[nodiscard]] haylen::gpu::GraphicsDeviceClient::TileLayout getTileLayout(const haylen::gpu::GraphicsDeviceClient::ImageOptions& options) override {
+        calls.emplace_back("getTileLayout");
+        if (answers.getTileLayout) {
+            return answers.getTileLayout(options);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenHandle makeTilePool(const haylen::gpu::GraphicsDeviceClient::TilePoolOptions& options) override {
+        calls.emplace_back("makeTilePool");
+        if (answers.makeTilePool) {
+            return answers.makeTilePool(options);
+        }
+        return {};
+    }
+
     [[nodiscard]] HaylenHandle makeQuerySet(const haylen::gpu::GraphicsDeviceClient::QuerySetOptions& options) override {
         calls.emplace_back("makeQuerySet");
         if (answers.makeQuerySet) {
@@ -424,6 +444,13 @@ class FakeGpuGraphicsDevice final : public haylen::gpu::GraphicsDeviceProvider {
         }
     }
 
+    void destroyTilePool(HaylenHandle pool) noexcept override {
+        calls.emplace_back("destroyTilePool");
+        if (answers.destroyTilePool) {
+            answers.destroyTilePool(pool);
+        }
+    }
+
     void writeBuffer(HaylenHandle buffer, std::uint64_t offset, std::span<const std::byte> data) override {
         calls.emplace_back("writeBuffer");
         if (answers.writeBuffer) {
@@ -442,6 +469,13 @@ class FakeGpuGraphicsDevice final : public haylen::gpu::GraphicsDeviceProvider {
         calls.emplace_back("copyBlocks");
         if (answers.copyBlocks) {
             answers.copyBlocks(source, offset, destination, mipLevel, layer);
+        }
+    }
+
+    void bindTiles(std::span<const HaylenGpuGraphicsDeviceTileBinding> bindings) override {
+        calls.emplace_back("bindTiles");
+        if (answers.bindTiles) {
+            answers.bindTiles(bindings);
         }
     }
 

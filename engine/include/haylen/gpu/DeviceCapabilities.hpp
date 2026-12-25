@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `01ea998df639a2bc80aea4cc472cb11142e8dfed409bf0b7296e79374a0d35be`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `208ba2cb85f3d0650ffcc9d93147bfca2bcf04983d7b55ed3b4bd71115af92ad`.
 #pragma once
 
 #include <cstdint>
@@ -52,6 +52,7 @@ struct DeviceCapabilities {
     bool subgroups{};
     bool multiview{};
     std::int32_t shadingRateTile{};
+    bool sparseImages{};
     bool externalImages{};
     bool externalFramebuffers{};
     bool foveatedImages{};
@@ -106,6 +107,7 @@ struct DeviceCapabilities {
         result.subgroups = value.subgroups;
         result.multiview = value.multiview;
         result.shadingRateTile = value.shadingRateTile;
+        result.sparseImages = value.sparseImages;
         result.externalImages = value.externalImages;
         result.externalFramebuffers = value.externalFramebuffers;
         result.foveatedImages = value.foveatedImages;
@@ -158,6 +160,7 @@ struct DeviceCapabilities {
         result.subgroups = value.subgroups;
         result.multiview = value.multiview;
         result.shadingRateTile = value.shadingRateTile;
+        result.sparseImages = value.sparseImages;
         result.externalImages = value.externalImages;
         result.externalFramebuffers = value.externalFramebuffers;
         result.foveatedImages = value.foveatedImages;

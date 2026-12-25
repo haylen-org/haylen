@@ -52,6 +52,8 @@ class LentDevice : public GraphicsDeviceProvider {
     [[nodiscard]] PipelineState getPipelineState(HaylenHandle pipeline) override;
     [[nodiscard]] GraphicsDeviceClient::PipelineCounts getPipelineCounts() noexcept override;
     void keepPipelines(GraphicsQueueClient queue) override;
+    [[nodiscard]] GraphicsDeviceClient::TileLayout getTileLayout(const GraphicsDeviceClient::ImageOptions& options) override;
+    [[nodiscard]] HaylenHandle makeTilePool(const GraphicsDeviceClient::TilePoolOptions& options) override;
     [[nodiscard]] HaylenHandle makeQuerySet(const GraphicsDeviceClient::QuerySetOptions& options) override;
     [[nodiscard]] GraphicsDeviceClient::Occlusion getOcclusion(HaylenHandle queries, std::int32_t index) override;
     void continueHandles(std::uint32_t losses, std::uint64_t slots) noexcept override;
@@ -63,10 +65,12 @@ class LentDevice : public GraphicsDeviceProvider {
     void destroyPipeline(HaylenHandle pipeline) noexcept override;
     void destroyBundle(HaylenHandle bundle) noexcept override;
     void destroyQuerySet(HaylenHandle queries) noexcept override;
+    void destroyTilePool(HaylenHandle pool) noexcept override;
 
     void writeBuffer(HaylenHandle buffer, std::uint64_t offset, std::span<const std::byte> data) override;
     void copyBuffer(HaylenHandle source, std::uint64_t sourceOffset, HaylenHandle destination, std::uint64_t destinationOffset, std::uint64_t size) override;
     void copyBlocks(HaylenHandle source, std::uint64_t offset, HaylenHandle destination, std::int32_t mipLevel, std::int32_t layer) override;
+    void bindTiles(std::span<const HaylenGpuGraphicsDeviceTileBinding> bindings) override;
     void writeImages(std::span<const HaylenGpuGraphicsDeviceImageWrite> writes) override;
     void generateMipmaps(HaylenHandle image) override;
 

@@ -196,6 +196,16 @@ static HaylenResult deviceKeepPipelines(void* self, HaylenObject queue, HaylenEr
     return getUnder(device)->keepPipelines(device->under.self, queue, error);
 }
 
+static HaylenResult deviceGetTileLayout(void* self, const HaylenGpuGraphicsDeviceImageOptions* options, HaylenGpuGraphicsDeviceTileLayout* result, HaylenError* error) {
+    const TallyDevice* device = (const TallyDevice*)self;
+    return getUnder(device)->getTileLayout(device->under.self, options, result, error);
+}
+
+static HaylenResult deviceMakeTilePool(void* self, const HaylenGpuGraphicsDeviceTilePoolOptions* options, HaylenHandle* result, HaylenError* error) {
+    const TallyDevice* device = (const TallyDevice*)self;
+    return getUnder(device)->makeTilePool(device->under.self, options, result, error);
+}
+
 static HaylenResult deviceMakeQuerySet(void* self, const HaylenGpuGraphicsDeviceQuerySetOptions* options, HaylenHandle* result, HaylenError* error) {
     const TallyDevice* device = (const TallyDevice*)self;
     return getUnder(device)->makeQuerySet(device->under.self, options, result, error);
@@ -251,6 +261,11 @@ static void deviceDestroyQuerySet(void* self, HaylenHandle queries) {
     getUnder(device)->destroyQuerySet(device->under.self, queries);
 }
 
+static void deviceDestroyTilePool(void* self, HaylenHandle pool) {
+    const TallyDevice* device = (const TallyDevice*)self;
+    getUnder(device)->destroyTilePool(device->under.self, pool);
+}
+
 static HaylenResult deviceWriteBuffer(void* self, HaylenHandle buffer, uint64_t offset, HaylenBytes data, HaylenError* error) {
     const TallyDevice* device = (const TallyDevice*)self;
     return getUnder(device)->writeBuffer(device->under.self, buffer, offset, data, error);
@@ -264,6 +279,11 @@ static HaylenResult deviceCopyBuffer(void* self, HaylenHandle source, uint64_t s
 static HaylenResult deviceCopyBlocks(void* self, HaylenHandle source, uint64_t offset, HaylenHandle destination, int32_t mipLevel, int32_t layer, HaylenError* error) {
     const TallyDevice* device = (const TallyDevice*)self;
     return getUnder(device)->copyBlocks(device->under.self, source, offset, destination, mipLevel, layer, error);
+}
+
+static HaylenResult deviceBindTiles(void* self, const HaylenGpuGraphicsDeviceTileBinding* bindings, size_t bindingsCount, HaylenError* error) {
+    const TallyDevice* device = (const TallyDevice*)self;
+    return getUnder(device)->bindTiles(device->under.self, bindings, bindingsCount, error);
 }
 
 static HaylenResult deviceWriteImages(void* self, const HaylenGpuGraphicsDeviceImageWrite* writes, size_t writesCount, HaylenError* error) {
@@ -513,7 +533,7 @@ static HaylenResult factoryPrepare(void* self, const HaylenGpuDeviceFactoryOptio
 }
 
 static HaylenResult factoryCreate(void* self, const HaylenGpuGraphicsDeviceSurface* surface, const HaylenGpuDeviceFactoryOptions* options, HaylenObject* result, HaylenError* error) {
-    static const HaylenGpuGraphicsDeviceTable table = {deviceGetApi, deviceGetLanguage, deviceGetCapabilities, deviceGetFormatSupport, deviceGetNativeHandles, deviceGetNativeImage, deviceGetNativeBuffer, deviceBeginNativeScope, deviceEndNativeScope, deviceGetAdapterName, deviceGetFrameTime, deviceSetPassTiming, deviceReadPassTimes, deviceGetInputAge, deviceReadPools, deviceGetSpareBytes, deviceIsLost, deviceMakeBuffer, deviceMakeImage, deviceMakeSampler, deviceMakeProgram, deviceMakePipeline, deviceMakeComputePipeline, deviceMakeView, deviceImportImage, deviceImportFrame, devicePrepareProgram, deviceGetPipelineState, deviceGetPipelineCounts, deviceKeepPipelines, deviceMakeQuerySet, deviceGetOcclusion, deviceContinueHandles, deviceGetLastSlot, deviceDestroyBuffer, deviceDestroyImage, deviceDestroySampler, deviceDestroyProgram, deviceDestroyPipeline, deviceDestroyBundle, deviceDestroyQuerySet, deviceWriteBuffer, deviceCopyBuffer, deviceCopyBlocks, deviceWriteImages, deviceGenerateMipmaps, deviceBeginPass, deviceGetPassTurns, deviceApplyViewport, deviceApplyScissor, deviceApplyPipeline, deviceApplyBindings, deviceApplyUniforms, deviceApplyStencilReference, deviceApplyBlendColor, deviceDraw, deviceDrawIndirect, deviceEndPass, deviceBeginOcclusionQuery, deviceEndOcclusionQuery, deviceBeginBundle, deviceEndBundle, deviceRunBundle, deviceBeginComputePass, deviceApplyComputePipeline, deviceApplyComputeBindings, deviceDispatch, deviceDispatchIndirect, deviceEndComputePass, devicePushDebugGroup, devicePopDebugGroup, deviceCommit, devicePresentWithWindow, deviceWaitForDisplay, deviceCanTakeFrame, devicePaceWindow, deviceTrim, deviceResizeSurface, deviceSetVsync, deviceDetachSurface, deviceAttachSurface, deviceAddSurface, deviceRemoveSurface, deviceReadImage, deviceReadBuffer, deviceGetCaptureSupport, deviceGetDynamicRange, deviceGetGamut, deviceBeginCapture, deviceEndCapture, deviceRelease};
+    static const HaylenGpuGraphicsDeviceTable table = {deviceGetApi, deviceGetLanguage, deviceGetCapabilities, deviceGetFormatSupport, deviceGetNativeHandles, deviceGetNativeImage, deviceGetNativeBuffer, deviceBeginNativeScope, deviceEndNativeScope, deviceGetAdapterName, deviceGetFrameTime, deviceSetPassTiming, deviceReadPassTimes, deviceGetInputAge, deviceReadPools, deviceGetSpareBytes, deviceIsLost, deviceMakeBuffer, deviceMakeImage, deviceMakeSampler, deviceMakeProgram, deviceMakePipeline, deviceMakeComputePipeline, deviceMakeView, deviceImportImage, deviceImportFrame, devicePrepareProgram, deviceGetPipelineState, deviceGetPipelineCounts, deviceKeepPipelines, deviceGetTileLayout, deviceMakeTilePool, deviceMakeQuerySet, deviceGetOcclusion, deviceContinueHandles, deviceGetLastSlot, deviceDestroyBuffer, deviceDestroyImage, deviceDestroySampler, deviceDestroyProgram, deviceDestroyPipeline, deviceDestroyBundle, deviceDestroyQuerySet, deviceDestroyTilePool, deviceWriteBuffer, deviceCopyBuffer, deviceCopyBlocks, deviceBindTiles, deviceWriteImages, deviceGenerateMipmaps, deviceBeginPass, deviceGetPassTurns, deviceApplyViewport, deviceApplyScissor, deviceApplyPipeline, deviceApplyBindings, deviceApplyUniforms, deviceApplyStencilReference, deviceApplyBlendColor, deviceDraw, deviceDrawIndirect, deviceEndPass, deviceBeginOcclusionQuery, deviceEndOcclusionQuery, deviceBeginBundle, deviceEndBundle, deviceRunBundle, deviceBeginComputePass, deviceApplyComputePipeline, deviceApplyComputeBindings, deviceDispatch, deviceDispatchIndirect, deviceEndComputePass, devicePushDebugGroup, devicePopDebugGroup, deviceCommit, devicePresentWithWindow, deviceWaitForDisplay, deviceCanTakeFrame, devicePaceWindow, deviceTrim, deviceResizeSurface, deviceSetVsync, deviceDetachSurface, deviceAttachSurface, deviceAddSurface, deviceRemoveSurface, deviceReadImage, deviceReadBuffer, deviceGetCaptureSupport, deviceGetDynamicRange, deviceGetGamut, deviceBeginCapture, deviceEndCapture, deviceRelease};
     const TallyFactory* factory = (const TallyFactory*)self;
     TallyState* state = factory->state;
     const HaylenGpuDevicesTable* devices = (const HaylenGpuDevicesTable*)state->devices.table;

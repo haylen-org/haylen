@@ -61,6 +61,7 @@ DeviceCapabilities DescriptionWriter::write(const Device::Capabilities& capabili
         .subgroups = capabilities.subgroups,
         .multiview = capabilities.multiview,
         .shadingRateTile = capabilities.shadingRateTile,
+        .sparseImages = capabilities.sparseImages,
         .externalImages = capabilities.externalImages,
         .externalFramebuffers = capabilities.externalFramebuffers,
         .foveatedImages = capabilities.foveatedImages,
@@ -79,6 +80,7 @@ GraphicsDeviceClient::FormatSupport DescriptionWriter::write(const Device::Forma
         .storage = support.storage,
         .mipmaps = support.mipmaps,
         .blockCopies = support.blockCopies,
+        .sparse = support.sparse,
         .compareFilter = support.compareFilter,
         .sampleCounts = support.sampleCounts,
         .sampledCounts = support.sampledCounts,
@@ -188,6 +190,7 @@ GraphicsDeviceClient::ImageOptions DescriptionWriter::write(const Device::ImageD
         .format = desc.format,
         .kind = desc.kind,
         .transient = desc.transient,
+        .tilePool = desc.tilePool.id,
         .levels = writeAll(desc.levels, levels),
         .label = desc.label,
         .kept = desc.kept.id,
@@ -318,6 +321,10 @@ std::span<const HaylenGpuGraphicsDeviceImageWrite> DescriptionWriter::write(std:
     return writeAll(values, writes);
 }
 
+std::span<const HaylenGpuGraphicsDeviceTileBinding> DescriptionWriter::write(std::span<const Device::TileBinding> values) {
+    return writeAll(values, tiles);
+}
+
 std::span<const HaylenGpuNativeInteropUse> DescriptionWriter::write(std::span<const Device::NativeUse> values) {
     return writeAll(values, uses);
 }
@@ -392,6 +399,10 @@ HaylenGpuGraphicsDeviceColorAttachment DescriptionWriter::writeItem(const Device
         .resolveMipLevel = attachment.resolveMipLevel,
         .resolveLayer = attachment.resolveLayer,
     });
+}
+
+HaylenGpuGraphicsDeviceTileBinding DescriptionWriter::writeItem(const Device::TileBinding& binding) noexcept {
+    return GraphicsDeviceClient::TileBinding::toC({.image = binding.image.id, .mipLevel = binding.mipLevel, .x = binding.x, .y = binding.y, .bound = binding.bound});
 }
 
 HaylenGpuGraphicsDeviceImageWrite DescriptionWriter::writeItem(const Device::ImageWrite& write) noexcept {

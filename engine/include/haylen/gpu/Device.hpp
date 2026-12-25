@@ -247,6 +247,15 @@ class Device {
         friend bool operator==(QuerySet, QuerySet) = default;
     };
 
+    // The memory that sparse images share, from which `bindTiles` gives them their tiles.
+    struct TilePool {
+        std::uint64_t id = 0;
+        [[nodiscard]] bool isValid() const noexcept {
+            return id != 0;
+        }
+        friend bool operator==(TilePool, TilePool) = default;
+    };
+
     static constexpr std::size_t kMaxVertexBuffers = 4;
     static constexpr std::size_t kMaxColorTargets = 4;
     static constexpr std::size_t kMaxBlocks = 8;
@@ -272,6 +281,9 @@ class Device {
     static constexpr std::size_t kBlockRowAlignment = 256;
     static constexpr std::size_t kBlockOffsetAlignment = 512;
 
+    // The bytes of a tile of a sparse image and of a tile pool.
+    static constexpr std::size_t kTileBytes = 65536;
+
     // The bytes of a record of the arguments of an indirect draw, without indices and with them.
     static constexpr std::size_t kDrawArgumentsSize = 16;
     static constexpr std::size_t kIndexedDrawArgumentsSize = 20;
@@ -286,6 +298,7 @@ class Device {
         bool mipmaps = false;
         bool blockCopies = false;
         bool compareFilter = false;
+        bool sparse = false;
         std::uint8_t sampleCounts = 0;
         std::uint8_t sampledCounts = 0;
 
@@ -428,6 +441,9 @@ class Device {
         // The side in pixels of the square tiles whose shading rates an image of `ImageKind::ShadingRate` holds, a power of two, or 0 on a device without variable rate shading by an image, which only Direct3D 12 of the second tier of it and Vulkan with `VK_KHR_fragment_shading_rate` have.
         int shadingRateTile = 0;
 
+        // Whether images of `ImageKind::Sparse` take their memory tile by tile from a tile pool, which Vulkan with sparse residency on its graphics queue, Direct3D 12 from the second tier of tiled resources on and Metal from the family Apple 6 on do. The formats that take it are the ones with `FormatSupport::sparse`.
+        bool sparseImages = false;
+
         // The most bytes of one uniform block of a program, which a uniform buffer feeds or `applyUniforms` takes.
         std::size_t maxUniformBlockSize = 0;
 
@@ -483,6 +499,7 @@ class Device {
         PixelFormat format = PixelFormat::Rgba8;
         ImageKind kind = ImageKind::Texture;
         bool transient = false;
+        TilePool tilePool{};
         std::span<const std::span<const std::byte>> levels{};
         std::string_view label{};
         Image kept{};
@@ -799,6 +816,35 @@ class Device {
         Image shadingRates{};
     };
 
+    // The memory that sparse images share, made whole with the count of tiles. It holds until the last image that takes tiles of it is destroyed, even once the pool itself is.
+    struct TilePoolDesc {
+        int tiles = 0;
+        std::string_view label{};
+        TilePool kept{};
+    };
+
+    // How a device lays a sparse image out: the size of a tile in pixels, 0 for an image that it does not make sparse, the first mip level of the tail, whose levels share their tiles and are bound together, or the count of mip levels for an image without a tail, and the tiles that the tail takes.
+    struct TileLayout {
+        int tileWidth = 0;
+        int tileHeight = 0;
+        int tailLevel = 0;
+        int tailTiles = 0;
+
+        [[nodiscard]] constexpr bool isValid() const noexcept {
+            return tileWidth > 0;
+        }
+        friend bool operator==(const TileLayout&, const TileLayout&) = default;
+    };
+
+    // A tile of a sparse image that takes memory of its pool or gives it back, by its column and its row among the tiles of its mip level. The first level of the tail names the whole tail, at the column and the row 0.
+    struct TileBinding {
+        Image image{};
+        int mipLevel = 0;
+        int x = 0;
+        int y = 0;
+        bool bound = true;
+    };
+
     // A set of occlusion queries, from 1 to `kMaxQueries` of them.
     struct QuerySetDesc {
         int count = 1;
@@ -1060,6 +1106,12 @@ class Device {
     // Writes what the driver compiled since the last call into the file of `DeviceOptions::pipelineCache` on the queue, from which the next run of the app takes it. A device does nothing without a file, once nothing new compiled, or where the system keeps the pipelines of an app itself, as Metal and browsers do. The engine calls it on the frame thread between frames, some time after the last pipeline compiled and as the app goes to the background.
     virtual void keepPipelines(core::SerialQueue& queue) = 0;
 
+    // The layout that a sparse image of the description takes on the device, whatever pool it names, and an empty one for an image that the device does not make sparse.
+    [[nodiscard]] virtual TileLayout getTileLayout(const ImageDesc& desc) const = 0;
+
+    // Makes a tile pool on a device with `sparseImages`.
+    [[nodiscard]] virtual TilePool makeTilePool(const TilePoolDesc& desc) = 0;
+
     // Makes a set of occlusion queries on a device with `Capabilities::occlusionQueries`.
     [[nodiscard]] virtual QuerySet makeQuerySet(const QuerySetDesc& desc) = 0;
 
@@ -1084,6 +1136,7 @@ class Device {
     virtual void destroy(Pipeline pipeline) noexcept = 0;
     virtual void destroy(Bundle bundle) noexcept = 0;
     virtual void destroy(QuerySet queries) noexcept = 0;
+    virtual void destroy(TilePool pool) noexcept = 0;
 
     // Writes data into a buffer that is not immutable at an offset that is a multiple of 4, outside a pass. A stream buffer takes the write before the passes of the frame that read it, and a frame may write several parts of one stream buffer, each at most once. A dynamic buffer takes writes of whole words at any point between passes, which the passes and copies after them read.
     virtual void writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) = 0;
@@ -1093,6 +1146,9 @@ class Device {
 
     // Copies the blocks of a whole mip level and layer from a storage buffer that is a copy source into a dynamic image of a block compressed format with `FormatSupport::blockCopies` or into a shading rate image, whose blocks are its bytes, at any point between passes, which the passes after it read. The buffer holds the rows of blocks of the level from the offset on, the top row first, each block in the bytes of its format. The offset is a multiple of `kBlockOffsetAlignment`, every row takes the bytes of its blocks rounded up to a multiple of `kBlockRowAlignment`, the last one too, and a level smaller than a block holds one whole block on each side it lacks, so a compute program writes one layout for every graphics API.
     virtual void copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) = 0;
+
+    // Gives tiles of sparse images memory of their pools or takes it back, in the order of the list, outside a pass and before the `writeImages` and the first pass of the frame. The frames before it read the tiles that they were recorded with, so nothing waits for the GPU. A tile that takes memory holds no pixels until `writeImages` brings them, and what a draw reads from a tile without memory differs between the graphics APIs, so a renderer keeps its lookups from such tiles.
+    virtual void bindTiles(std::span<const TileBinding> bindings) = 0;
 
     // Replaces the pixels of regions of mip levels and layers of dynamic images, none of them in a block compressed format, every image of a frame in one call before its first pass and its first `generateMipmaps`, so a device stages them all before it copies any of them. The region of each write lies inside its mip level and layer, and no two writes of the call reach the same pixel, so a device copies only the pixels that changed, in any order, and no copy of the call waits for another.
     virtual void writeImages(std::span<const ImageWrite> writes) = 0;

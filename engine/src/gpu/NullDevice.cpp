@@ -39,6 +39,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.externalFramebuffers = true;
     capabilities.foveatedImages = true;
     capabilities.shadingRateTile = kShadingRateTile;
+    capabilities.sparseImages = true;
     capabilities.multiview = true;
     capabilities.occlusionQueries = true;
     capabilities.compute = true;
@@ -69,6 +70,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
         support.mipmaps = color && support.filter;
         support.blockCopies = compressed;
         support.compareFilter = depth;
+        support.sparse = !depth;
         support.sampleCounts = compressed ? std::uint8_t{0} : kSampleCounts;
         support.sampledCounts = color ? static_cast<std::uint8_t>(kSampleCounts & ~1U) : std::uint8_t{0};
     }
@@ -186,8 +188,15 @@ Device::Image NullDevice::makeImage(const ImageDesc& desc) {
     const ImageRules::Description description = ImageRules::check(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     std::vector<AccessState> levels(desc.kind == ImageKind::Storage ? static_cast<std::size_t>(desc.mipLevels) : 0);
-    spare -= std::min(spare, getImageBytes(description));
-    return {images.add(ImageState{.description = description, .views = {}, .levels = std::move(levels)}, desc.kept.id)};
+    ImageState made{.description = description, .views = {}, .levels = std::move(levels)};
+    if (desc.kind == ImageKind::Sparse) {
+        made.pool = tilePools.get(desc.tilePool.id);
+        made.tiles.emplace(description, SparseTiles::getStandardLayout(desc));
+    } else {
+        spare -= std::min(spare, getImageBytes(description));
+    }
+
+    return {images.add(std::move(made), desc.kept.id)};
 }
 
 // An image of an owner outside the device is a handle that the null device only checks and keeps, since it draws nothing.
@@ -344,11 +353,12 @@ void NullDevice::continueHandles(std::uint32_t losses, std::size_t slots) noexce
     programs.continueAfter(losses, slots);
     pipelines.continueAfter(losses, slots);
     querySets.continueAfter(losses, slots);
+    tilePools.continueAfter(losses, slots);
     bundles.continueAfter(losses, slots);
 }
 
 std::size_t NullDevice::getLastSlot() const noexcept {
-    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), bundles.getLastSlot()});
+    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), tilePools.getLastSlot(), bundles.getLastSlot()});
 }
 
 void NullDevice::destroy(Buffer buffer) noexcept {
@@ -387,6 +397,11 @@ void NullDevice::destroy(Image image) noexcept {
         return;
     }
 
+    if (removed->tiles) {
+        removed->pool->bound -= removed->tiles->getBoundCount();
+        return;
+    }
+
     spare += getImageBytes(desc);
     for (const std::uint64_t view : removed->views) {
         images.remove(view).reset();
@@ -412,6 +427,46 @@ void NullDevice::destroy(Bundle bundle) noexcept {
 
 void NullDevice::destroy(QuerySet queries) noexcept {
     querySets.remove(queries.id).reset();
+}
+
+Device::TileLayout NullDevice::getTileLayout(const ImageDesc& desc) const {
+    return features.sparseImages && desc.type == TextureType::Flat && features.getFormat(desc.format).sparse ? SparseTiles::getStandardLayout(desc) : TileLayout{};
+}
+
+Device::TilePool NullDevice::makeTilePool(const TilePoolDesc& desc) {
+    if (isLost()) {
+        return {tilePools.reserve()};
+    }
+
+    SparseTiles::checkPool(desc, features);
+    requireRoom(tilePools.size(), kTilePoolSize, "The graphics device has no room for another tile pool. At most {} pools can exist at once.");
+    return {tilePools.add(std::make_shared<PoolState>(PoolState{.tiles = desc.tiles}), desc.kept.id)};
+}
+
+void NullDevice::destroy(TilePool pool) noexcept {
+    tilePools.remove(pool.id).reset();
+}
+
+int NullDevice::getBoundTiles(TilePool pool) const {
+    return tilePools.get(pool.id)->bound;
+}
+
+void NullDevice::bindTiles(std::span<const TileBinding> bindings) {
+    if (isLost()) {
+        return;
+    }
+
+    rules.bindTiles();
+    for (const TileBinding& binding : bindings) {
+        ImageState& image = images.get(binding.image.id);
+        if (!image.tiles) {
+            SparseTiles::refuse();
+        }
+
+        PoolState& pool = *image.pool;
+        pool.bound += image.tiles->change(binding, pool.tiles - pool.bound);
+        ++currentFrame.tileBindings;
+    }
 }
 
 Device::QuerySet NullDevice::makeQuerySet(const QuerySetDesc& desc) {
@@ -574,6 +629,10 @@ void NullDevice::writeImages(std::span<const ImageWrite> writes) {
     std::size_t bytes = 0;
     for (const ImageWrite& write : writes) {
         ImageRules::checkWrite(getImage(write.image), write);
+        if (const std::optional<SparseTiles>& tiles = images.get(write.image.id).tiles) {
+            tiles->checkWrite(write);
+        }
+
         ++currentFrame.imageWrites;
         currentFrame.imageWriteBytes += write.pixels.size();
         bytes += write.pixels.size();
