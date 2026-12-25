@@ -286,6 +286,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] bool isStorage(PixelFormat format) const noexcept;
     [[nodiscard]] std::uint8_t getSampleCounts(const Conversions::Pixel& pixel) const;
     [[nodiscard]] std::uint8_t getSampledCounts(const Conversions::Pixel& pixel) const;
+    // Makes the name of a buffer that holds indices or other data.
+    [[nodiscard]] Gl::Uint makeBufferName(bool indices);
     [[nodiscard]] Gl::Uint makeRenderbuffer(const ImageDesc& desc, const Conversions::Pixel& pixel);
     [[nodiscard]] Gl::Uint makeMultisampledTexture(const ImageDesc& desc, const Conversions::Pixel& pixel);
     [[nodiscard]] Image importPageFrame(const ExternalFrame& desc, const ImageRules::Description& description);

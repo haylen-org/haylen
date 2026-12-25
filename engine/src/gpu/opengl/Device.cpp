@@ -593,29 +593,28 @@ bool Device::isLost() const noexcept {
     return context->isLost();
 }
 
-// A buffer of indices takes its data while the vertex array of uploads is bound, since the element array binding belongs to a vertex array, and WebGL2 fixes a buffer to indices by the first target it is bound to, after which only the targets of copies take it. The other buffers take their data through the target of copy destinations, which fixes no kind of buffer on WebGL2.
+// WebGL2 fixes a buffer to indices by the first target it is bound to and to other data by any other one, after which only the targets of copies take both kinds, and it copies between buffers of one kind alone. The element array binding belongs to a vertex array, so a buffer of indices binds to the one of uploads.
+Gl::Uint Device::makeBufferName(bool indices) {
+    Gl::Uint name = 0;
+    gl.genBuffers(1, &name);
+    if (indices) {
+        state.bindVertexArray(uploadVertexArray);
+        gl.bindBuffer(Gl::kElementArrayBuffer, name);
+        gl.bindBuffer(Gl::kElementArrayBuffer, 0);
+    }
+
+    return name;
+}
+
 Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
         return {buffers.reserve()};
     }
 
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
-
-    Gl::Uint name = 0;
-    gl.genBuffers(1, &name);
-    const auto size = static_cast<Gl::SizeiPtr>(description.size);
-    const void* data = desc.data.empty() ? nullptr : desc.data.data();
-    const Gl::Enum usage = Conversions::toBufferUsage(description.update);
-    if (description.usage.index) {
-        state.bindVertexArray(uploadVertexArray);
-        gl.bindBuffer(Gl::kElementArrayBuffer, name);
-        gl.bufferData(Gl::kElementArrayBuffer, size, data, usage);
-        gl.bindBuffer(Gl::kElementArrayBuffer, 0);
-    } else {
-        state.bindBuffer(Gl::kCopyWriteBuffer, name);
-        gl.bufferData(Gl::kCopyWriteBuffer, size, data, usage);
-    }
-
+    const Gl::Uint name = makeBufferName(description.usage.index);
+    state.bindBuffer(Gl::kCopyWriteBuffer, name);
+    gl.bufferData(Gl::kCopyWriteBuffer, static_cast<Gl::SizeiPtr>(description.size), desc.data.empty() ? nullptr : desc.data.data(), Conversions::toBufferUsage(description.update));
     debug.label(Gl::kBuffer, name, desc.label);
     return {buffers.add(BufferRecord{.name = name, .description = description}, desc.kept.id)};
 }
@@ -1325,7 +1324,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     takeFailure();
 }
 
-// The targets of copies take a buffer of any kind, even a buffer of indices on WebGL2, and OpenGL orders the copy with the draws around it.
+// OpenGL orders the copy with the draws around it.
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
     if (isLost()) {
         return;
@@ -2581,7 +2580,7 @@ std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int 
     const bool floats = record.pixel.floating || record.pixel.halfFloating || record.pixel.packedFloating;
     const PixelFormat readFormat = floats ? PixelFormat::Rgba32Float : PixelFormat::Rgba8;
     const std::size_t rowBytes = ImageInfo::getRowBytes(readFormat, width);
-    auto copy = std::make_unique<Staging>(context, Gl::kPixelPackBuffer, rowBytes * static_cast<std::size_t>(height), rowBytes);
+    auto copy = std::make_unique<Staging>(context, makeBufferName(false), Gl::kPixelPackBuffer, rowBytes * static_cast<std::size_t>(height), rowBytes);
     context->state.bindReadFramebuffer(framebuffer);
     gl.readPixels(0, 0, width, height, Gl::kRgba, floats ? Gl::kFloat : Gl::kUnsignedByte, nullptr);
     context->state.bindBuffer(Gl::kPixelPackBuffer, 0);
@@ -2602,8 +2601,7 @@ std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t 
     rules.readBuffer(buffer, record.description);
     BufferRules::checkRead(record.description, offset, size);
 
-    // The targets of copies take a buffer of any kind, even a buffer of indices on WebGL2, so the copy reads the source through them.
-    auto copy = std::make_unique<Staging>(context, Gl::kCopyWriteBuffer, size, size);
+    auto copy = std::make_unique<Staging>(context, makeBufferName(record.description.usage.index), Gl::kCopyWriteBuffer, size, size);
     context->state.bindBuffer(Gl::kCopyReadBuffer, record.name);
     gl.copyBufferSubData(Gl::kCopyReadBuffer, Gl::kCopyWriteBuffer, static_cast<Gl::IntPtr>(offset), 0, static_cast<Gl::SizeiPtr>(size));
     copy->fence(*context);
