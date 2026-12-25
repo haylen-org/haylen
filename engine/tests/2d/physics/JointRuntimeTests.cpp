@@ -288,4 +288,45 @@ TEST_F(JointRuntime2DTest, HingesTakeTheShortWayToAnyAngle) {
     EXPECT_NEAR(hinge.getAngle(), 10.0F - 2.0F * math::Math::kTau, 0.01F);
 }
 
+// A joint that is off lets its body fall without a load or a break, and one that holds again starts without the load it had. The switch goes with a saved state.
+TEST_F(JointRuntime2DTest, AJointLetsGoAndHoldsAgain) {
+    const Body2D crate = box({0.0F, 40.0F});
+    Joint2D hook = world.addJoint(Joint2D::Type::Distance, crate, std::nullopt, {.point = {0.0F, 40.0F}, .secondPoint = math::Vec2{0.0F, 0.0F}});
+    Joint2D spare = world.addJoint(Joint2D::Type::Hinge, crate, std::nullopt, {.point = {0.0F, 40.0F}, .enabled = false, .breakForce = 0.0F});
+    simulate(1.0F);
+    EXPECT_NEAR(crate.getPosition().y, 40.0F, 0.5F);
+    EXPECT_GT(hook.getLoad().force, 0.0F);
+    ASSERT_TRUE(spare.isValid());
+    EXPECT_FALSE(spare.isEnabled());
+
+    PhysicsWorld2D::State hanging;
+    world.save(hanging);
+    hook.setEnabled(false);
+    EXPECT_EQ(hook.getLoad().force, 0.0F);
+    simulate(0.5F);
+    EXPECT_GT(crate.getPosition().y, 100.0F);
+    EXPECT_FALSE(hook.isEnabled());
+
+    world.restore(hanging);
+    EXPECT_TRUE(hook.isEnabled());
+    hook.setEnabled(false);
+    world.step(1.0F / 60.0F);
+    hook.setEnabled(true);
+    simulate(1.0F);
+    EXPECT_NEAR(crate.getPosition().y, 40.0F, 0.5F);
+}
+
+// A filter joint keeps two bodies from colliding only while it is on.
+TEST_F(JointRuntime2DTest, AFilterJointThatIsOffLetsItsBodiesCollide) {
+    const Body2D floor = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 20.0F}}), .position = {0.0F, 60.0F}});
+    const Body2D crate = box({0.0F, 0.0F});
+    Joint2D apart = world.addJoint(Joint2D::Type::Filter, crate, floor, {.enabled = false});
+    simulate(1.0F);
+    EXPECT_NEAR(crate.getPosition().y, 40.0F, 1.0F);
+
+    apart.setEnabled(true);
+    simulate(1.0F);
+    EXPECT_GT(crate.getPosition().y, 100.0F);
+}
+
 } // namespace haylen::physics2d

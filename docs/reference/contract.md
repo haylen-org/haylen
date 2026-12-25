@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 494 of the contract.
+The engine follows version 495 of the contract.
 
 ## The context ai
 
@@ -12716,6 +12716,9 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `isJointValid(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint lives. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getJointType(joint: handle<Joint>)` | `enum<JointType>` | `any` | None | Returns what a joint keeps. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getJointBodies(joint: handle<Joint>)` | `struct<JointBodies>` | `any` | None | Returns the bodies of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `isJointEnabled(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint holds its bodies. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `enableJoint(joint: handle<Joint>)` | Nothing | `any` | None | Lets a joint hold its bodies. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `disableJoint(joint: handle<Joint>)` | Nothing | `any` | None | Lets a joint free its bodies. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `collectBodyJoints(body: handle<Body>, joints: sink<JointEntry>)` | Nothing | `any` | None | Writes the joints of a body into the sink. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getJointValue(joint: handle<Joint>, which: enum<JointValue>)` | `f32` | `any` | None | Returns a number of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `setJointValue(joint: handle<Joint>, which: enum<JointValue>, value: f32)` | Nothing | `any` | None | Sets a number of a joint and wakes its bodies. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
@@ -13201,6 +13204,7 @@ A new joint between two bodies, or between a body and the world, whose chain car
 | `spring` | `struct<Spring>` | The spring. |
 | `restLength` | `f32` | The length that a distance joint keeps. |
 | `collideConnected` | `bool` | Whether the bodies of the joint touch each other. |
+| `enabled` | `bool` | Whether it holds them. |
 | `breakForce` | `f32` | The force that breaks the joint, or infinity for none. |
 | `breakTorque` | `f32` | The torque that breaks the joint, or infinity for none. |
 
@@ -13463,6 +13467,9 @@ In Lua: Scripts add joints with `world:addJoint` and reach them through the `Joi
 | `listJoints(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>, joints: sink<Simulation2D.JointEntry>)` | Nothing | `frame` | `invalid`, `stale` | Writes the joints of a body into the sink, whoever added them. |
 | `getType(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `enum<Simulation2D.JointType>` | `frame` | `invalid`, `stale` | Returns what a joint keeps. |
 | `getBodies(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<Simulation2D.JointBodies>` | `frame` | `invalid`, `stale` | Returns the bodies of a joint. |
+| `isEnabled(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `bool` | `frame` | `invalid`, `stale` | Tells whether a joint holds its bodies. |
+| `enable(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | Nothing | `frame` | `invalid`, `stale` | Lets a joint hold its bodies again. |
+| `disable(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | Nothing | `frame` | `invalid`, `stale` | Lets a joint free its bodies until `enable`. |
 | `getLoad(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<Simulation2D.Load>` | `frame` | `invalid`, `stale` | Returns the force and the torque that a joint held its bodies with in the last step. |
 | `getBreakLimits(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>)` | `struct<BreakLimits>` | `frame` | `invalid`, `stale` | Returns what breaks a joint. |
 | `setBreakLimits(world: handle<Worlds2D.World>, joint: handle<Simulation2D.Joint>, limits: struct<BreakLimits>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes what breaks a joint. |
@@ -13501,6 +13508,7 @@ A new joint, in which every field but the type and the first body may stay zero.
 | `spring` | `struct<Simulation2D.Spring>` | The spring of the joint, whose zeros keep a fixed joint rigid and give a target and a motor joint their own spring. |
 | `restLength` | `f32` | The length that a distance joint keeps, or 0 for the distance between its points. |
 | `collideConnected` | `bool` | Whether the bodies of the joint still touch each other. |
+| `disabled` | `bool` | Whether the joint holds nothing until `enable`. |
 | `breakForce` | `f32` | The force that breaks the joint, or 0 for a joint that no force breaks. |
 | `breakTorque` | `f32` | The torque that breaks the joint, or 0 for a joint that no torque breaks. |
 

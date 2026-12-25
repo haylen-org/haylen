@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `1ec5658b03d1c824b8d80f5dcffe0587848d845ae3f0e6eee408d30cb263a192`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `324ee9ac5ff9725d36fbedb77f98c5f17485c2fe3f36f7a2d0347b3ec613fdb2`.
 #pragma once
 
 #include <functional>
@@ -18,6 +18,9 @@ class FakePhysics2DJoints2D final : public haylen::physics2d::Joints2DProvider {
         std::function<void(HaylenHandle world, HaylenHandle body, HaylenSink joints)> listJoints;
         std::function<haylen::physics2d::Simulation2DClient::JointType(HaylenHandle world, HaylenHandle joint)> getType;
         std::function<haylen::physics2d::Simulation2DClient::JointBodies(HaylenHandle world, HaylenHandle joint)> getBodies;
+        std::function<bool(HaylenHandle world, HaylenHandle joint)> isEnabled;
+        std::function<void(HaylenHandle world, HaylenHandle joint)> enable;
+        std::function<void(HaylenHandle world, HaylenHandle joint)> disable;
         std::function<haylen::physics2d::Simulation2DClient::Load(HaylenHandle world, HaylenHandle joint)> getLoad;
         std::function<haylen::physics2d::Joints2DClient::BreakLimits(HaylenHandle world, HaylenHandle joint)> getBreakLimits;
         std::function<void(HaylenHandle world, HaylenHandle joint, const haylen::physics2d::Joints2DClient::BreakLimits& limits)> setBreakLimits;
@@ -75,6 +78,28 @@ class FakePhysics2DJoints2D final : public haylen::physics2d::Joints2DProvider {
             return answers.getBodies(world, joint);
         }
         return {};
+    }
+
+    [[nodiscard]] bool isEnabled(HaylenHandle world, HaylenHandle joint) override {
+        calls.emplace_back("isEnabled");
+        if (answers.isEnabled) {
+            return answers.isEnabled(world, joint);
+        }
+        return {};
+    }
+
+    void enable(HaylenHandle world, HaylenHandle joint) override {
+        calls.emplace_back("enable");
+        if (answers.enable) {
+            answers.enable(world, joint);
+        }
+    }
+
+    void disable(HaylenHandle world, HaylenHandle joint) override {
+        calls.emplace_back("disable");
+        if (answers.disable) {
+            answers.disable(world, joint);
+        }
     }
 
     [[nodiscard]] haylen::physics2d::Simulation2DClient::Load getLoad(HaylenHandle world, HaylenHandle joint) override {

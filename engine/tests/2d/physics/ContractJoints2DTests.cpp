@@ -96,7 +96,7 @@ TEST_F(ContractJoints2DTest, APluginHangsTheBodyOfANodeUntilItsOwnerEnds) {
     EXPECT_GT(crate.getWorldPosition().y, 300.0F);
 }
 
-// The motor of a hinge turns the crate at the speed that the plugin sets while it runs, and a number that the type of the joint lacks fails.
+// The motor of a hinge turns the crate at the speed that the plugin sets while it runs, a hinge that is disabled lets the crate fall, and a number that the type of the joint lacks fails.
 TEST_F(ContractJoints2DTest, APluginDrivesTheMotorOfAJoint) {
     const HaylenHandle hinge = joints.add(asked, owner, {.type = Simulation2DClient::JointType::Hinge, .first = body, .point = {0.0F, 200.0F}});
     joints.setMotor(asked, hinge, {.state = Simulation2DClient::MotorState::Velocity, .targetVelocity = 2.0F, .maxTorque = 1.0e9F});
@@ -106,6 +106,14 @@ TEST_F(ContractJoints2DTest, APluginDrivesTheMotorOfAJoint) {
 
     EXPECT_EQ(getFailure([&] { static_cast<void>(joints.getValue(asked, hinge, JointValue::Length)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(getFailure([&] { joints.setValue(asked, hinge, JointValue::Angle, 0.0F); }), HAYLEN_RESULT_INVALID);
+
+    joints.disable(asked, hinge);
+    EXPECT_FALSE(joints.isEnabled(asked, hinge));
+    const float held = Body2D(world.get(), body).getPosition().y;
+    run(30);
+    EXPECT_GT(Body2D(world.get(), body).getPosition().y, held + 50.0F);
+    joints.enable(asked, hinge);
+    EXPECT_TRUE(joints.isEnabled(asked, hinge));
 }
 
 // The step in which a joint breaks tells it with the load in the list of its events, and the handle of the joint is gone by then.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `862caf1bdb639f240dd54db356a1fcab3f1c3752847d5d6e75efe1aa5c367463`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `354c0fd1e85dad3e5bbd95da3003aaa944a40b1d2e9a55655d523032cdfb55ec`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -484,6 +484,7 @@ typedef struct HaylenPhysics2DSimulation2DJointOptions {
     HaylenPhysics2DSimulation2DSpring spring;
     float restLength;
     bool collideConnected;
+    bool enabled;
     float breakForce;
     float breakTorque;
 } HaylenPhysics2DSimulation2DJointOptions;
@@ -670,6 +671,7 @@ typedef struct HaylenPhysics2DJoints2DOptions {
     HaylenPhysics2DSimulation2DSpring spring;
     float restLength;
     bool collideConnected;
+    bool disabled;
     float breakForce;
     float breakTorque;
 } HaylenPhysics2DJoints2DOptions;
@@ -1190,6 +1192,15 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     // Returns the bodies of a joint.
     // The pointer is null unless the backend names the capability `joints`.
     void (*getJointBodies)(void* self, HaylenHandle joint, HaylenPhysics2DSimulation2DJointBodies* result);
+    // Tells whether a joint holds its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
+    bool (*isJointEnabled)(void* self, HaylenHandle joint);
+    // Lets a joint hold its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
+    void (*enableJoint)(void* self, HaylenHandle joint);
+    // Lets a joint free its bodies.
+    // The pointer is null unless the backend names the capability `joints`.
+    void (*disableJoint)(void* self, HaylenHandle joint);
     // Writes the joints of a body into the sink.
     // The pointer is null unless the backend names the capability `joints`.
     void (*collectBodyJoints)(void* self, HaylenHandle body, HaylenSink joints);
@@ -1412,6 +1423,12 @@ typedef struct HaylenPhysics2DJoints2DTable {
     HaylenResult (*getType)(void* self, HaylenHandle world, HaylenHandle joint, uint32_t* result, HaylenError* error);
     // Returns the bodies of a joint.
     HaylenResult (*getBodies)(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics2DSimulation2DJointBodies* result, HaylenError* error);
+    // Tells whether a joint holds its bodies.
+    HaylenResult (*isEnabled)(void* self, HaylenHandle world, HaylenHandle joint, bool* result, HaylenError* error);
+    // Lets a joint hold its bodies again.
+    HaylenResult (*enable)(void* self, HaylenHandle world, HaylenHandle joint, HaylenError* error);
+    // Lets a joint free its bodies until `enable`.
+    HaylenResult (*disable)(void* self, HaylenHandle world, HaylenHandle joint, HaylenError* error);
     // Returns the force and the torque that a joint held its bodies with in the last step.
     HaylenResult (*getLoad)(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics2DSimulation2DLoad* result, HaylenError* error);
     // Returns what breaks a joint.

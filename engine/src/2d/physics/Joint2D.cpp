@@ -23,6 +23,7 @@ void Joint2D::describe(core::TypeBuilder<Joint2D>& type) {
     type.name("Joint2D");
     type.validity<&Joint2D::isValid>();
     type.property<&Joint2D::getType>("type", {.flags = shown});
+    type.property<&Joint2D::isEnabled, &Joint2D::setEnabled>("enabled", {.flags = kept});
     type.property<&Joint2D::getPoint>("point", {.flags = shown});
     type.property<&Joint2D::getSecondPoint>("secondPoint", {.flags = shown});
     type.property<&Joint2D::getLinearSeparation>("linearSeparation", {.flags = shown});
@@ -98,6 +99,14 @@ math::Vec2 Joint2D::getPoint() const {
 
 math::Vec2 Joint2D::getSecondPoint() const {
     return checkedWorld().getSimulation().getJointVector(id, Simulation2D::JointVector::SecondPoint);
+}
+
+bool Joint2D::isEnabled() const {
+    return checkedWorld().getSimulation().isJointEnabled(id);
+}
+
+void Joint2D::setEnabled(bool value) {
+    checkedWorld().changeSimulation().setJointEnabled(id, value);
 }
 
 Joint2D::Load Joint2D::getLoad() const {

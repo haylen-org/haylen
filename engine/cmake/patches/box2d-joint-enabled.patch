@@ -1,0 +1,196 @@
+--- a/include/box2d/box2d.h
++++ b/include/box2d/box2d.h
+@@ -1011,6 +1011,13 @@
+ /// Wake the bodies connected to this joint
+ B2_API void b2Joint_WakeBodies( b2JointId jointId );
+ 
++/// Let a joint hold its bodies or let them go. A joint that is not enabled applies no force and reports no event, and it keeps
++/// its settings. Its bodies still share an island and collide as before.
++B2_API void b2Joint_SetEnabled( b2JointId jointId, bool enabled );
++
++/// Is this joint enabled?
++B2_API bool b2Joint_IsEnabled( b2JointId jointId );
++
+ /// Get the current constraint force for this joint. Usually in Newtons.
+ B2_API b2Vec2 b2Joint_GetConstraintForce( b2JointId jointId );
+ 
+--- a/src/joint.h
++++ b/src/joint.h
+@@ -286,6 +286,8 @@
+ 
+ 	float forceThreshold;
+ 	float torqueThreshold;
++
++	bool enabled;
+ 
+ 	union
+ 	{
+--- a/src/joint.c
++++ b/src/joint.c
+@@ -383,6 +383,7 @@
+ 
+ 	jointSim->forceThreshold = def->forceThreshold;
+ 	jointSim->torqueThreshold = def->torqueThreshold;
++	jointSim->enabled = true;
+ 
+ 	B2_ASSERT( jointSim->jointId == jointId );
+ 	B2_ASSERT( jointSim->bodyIdA == bodyIdA );
+@@ -1490,9 +1491,101 @@
+ 	b2JointSim* base = b2GetJointSim( world, joint );
+ 	return base->torqueThreshold;
+ }
++
++// The load of a joint that lets go is gone, and a joint that holds again starts without it.
++static void b2ClearJointImpulses( b2JointSim* joint )
++{
++	switch ( joint->type )
++	{
++		case b2_distanceJoint:
++			joint->distanceJoint.impulse = 0.0f;
++			joint->distanceJoint.lowerImpulse = 0.0f;
++			joint->distanceJoint.upperImpulse = 0.0f;
++			joint->distanceJoint.motorImpulse = 0.0f;
++			break;
++
++		case b2_motorJoint:
++			joint->motorJoint.linearVelocityImpulse = b2Vec2_zero;
++			joint->motorJoint.angularVelocityImpulse = 0.0f;
++			joint->motorJoint.linearSpringImpulse = b2Vec2_zero;
++			joint->motorJoint.angularSpringImpulse = 0.0f;
++			break;
++
++		case b2_moverJoint:
++			joint->moverJoint.linearVelocityImpulse = b2Vec2_zero;
++			break;
++
++		case b2_pogoJoint:
++			joint->pogoJoint.impulse = 0.0f;
++			break;
+ 
++		case b2_prismaticJoint:
++			joint->prismaticJoint.impulse = b2Vec2_zero;
++			joint->prismaticJoint.springImpulse = 0.0f;
++			joint->prismaticJoint.motorImpulse = 0.0f;
++			joint->prismaticJoint.lowerImpulse = 0.0f;
++			joint->prismaticJoint.upperImpulse = 0.0f;
++			break;
++
++		case b2_revoluteJoint:
++			joint->revoluteJoint.linearImpulse = b2Vec2_zero;
++			joint->revoluteJoint.springImpulse = 0.0f;
++			joint->revoluteJoint.motorImpulse = 0.0f;
++			joint->revoluteJoint.lowerImpulse = 0.0f;
++			joint->revoluteJoint.upperImpulse = 0.0f;
++			break;
++
++		case b2_weldJoint:
++			joint->weldJoint.linearImpulse = b2Vec2_zero;
++			joint->weldJoint.angularImpulse = 0.0f;
++			break;
++
++		case b2_wheelJoint:
++			joint->wheelJoint.perpImpulse = 0.0f;
++			joint->wheelJoint.motorImpulse = 0.0f;
++			joint->wheelJoint.springImpulse = 0.0f;
++			joint->wheelJoint.lowerImpulse = 0.0f;
++			joint->wheelJoint.upperImpulse = 0.0f;
++			break;
++
++		default:
++			break;
++	}
++}
++
++void b2Joint_SetEnabled( b2JointId jointId, bool enabled )
++{
++	b2World* world = b2GetWorldLocked( jointId.world0 );
++	if ( world == NULL )
++	{
++		return;
++	}
++
++	B2_REC( world, JointSetEnabled, jointId, enabled );
++	b2Joint* joint = b2GetJointFullId( world, jointId );
++	b2JointSim* base = b2GetJointSim( world, joint );
++	base->enabled = enabled;
++	if ( enabled == false )
++	{
++		b2ClearJointImpulses( base );
++	}
++}
++
++bool b2Joint_IsEnabled( b2JointId jointId )
++{
++	b2World* world = b2GetWorld( jointId.world0 );
++	b2Joint* joint = b2GetJointFullId( world, jointId );
++	b2JointSim* base = b2GetJointSim( world, joint );
++	return base->enabled;
++}
++
+ void b2PrepareJoint( b2JointSim* joint, b2StepContext* context )
+ {
++	if ( joint->enabled == false )
++	{
++		return;
++	}
++
+ 	// Clamp joint hertz based on the time step to reduce jitter.
+ 	float hertz = b2MinFloat( joint->constraintHertz, 0.25f * context->inv_h );
+ 	joint->constraintSoftness = b2MakeSoft( hertz, joint->constraintDampingRatio, context->h );
+@@ -1541,6 +1634,11 @@
+ 
+ void b2WarmStartJoint( b2JointSim* joint, b2StepContext* context )
+ {
++	if ( joint->enabled == false )
++	{
++		return;
++	}
++
+ 	switch ( joint->type )
+ 	{
+ 		case b2_distanceJoint:
+@@ -1585,6 +1683,11 @@
+ 
+ void b2SolveJoint( b2JointSim* joint, b2StepContext* context, bool useBias )
+ {
++	if ( joint->enabled == false )
++	{
++		return;
++	}
++
+ 	switch ( joint->type )
+ 	{
+ 		case b2_distanceJoint:
+@@ -1748,7 +1851,7 @@
+ 		b2JointSim* joint = joints + i;
+ 		b2SolveJoint( joint, context, useBias );
+ 
+-		if ( useBias && ( joint->forceThreshold < FLT_MAX || joint->torqueThreshold < FLT_MAX ) &&
++		if ( joint->enabled && useBias && ( joint->forceThreshold < FLT_MAX || joint->torqueThreshold < FLT_MAX ) &&
+ 			 b2GetBit( jointStateBitSet, joint->jointId ) == false )
+ 		{
+ 			float force, torque;
+--- a/src/recording_ops.inl
++++ b/src/recording_ops.inl
+@@ -119,6 +119,7 @@
+ B2_REC_OP( 0x95, JointSetConstraintTuning, RET_NONE, ARG( JOINTID, joint ) ARG( F32, hertz ) ARG( F32, dampingRatio ) )
+ B2_REC_OP( 0x96, JointSetForceThreshold, RET_NONE, ARG( JOINTID, joint ) ARG( F32, threshold ) )
+ B2_REC_OP( 0x97, JointSetTorqueThreshold, RET_NONE, ARG( JOINTID, joint ) ARG( F32, threshold ) )
++B2_REC_OP( 0xD8, JointSetEnabled, RET_NONE, ARG( JOINTID, joint ) ARG( BOOL, enabled ) )
+ 
+ // Distance joint
+ B2_REC_OP( 0x98, CreateDistanceJoint, RET_JOINTID, ARG( WORLDID, world ) ARG( DISTANCEJOINTDEF, def ) )
+--- a/src/replay.c
++++ b/src/replay.c
+@@ -1336,6 +1336,11 @@
+ 	b2Joint_SetTorqueThreshold( b2RecMakeJointId( rdr, a->joint ), a->threshold );
+ }
+ 
++static void b2RecDispatch_JointSetEnabled( const b2RecArgs_JointSetEnabled* a, b2RecReader* rdr )
++{
++	b2Joint_SetEnabled( b2RecMakeJointId( rdr, a->joint ), a->enabled );
++}
++
+ // Distance joint
+ 
+ static void b2RecDispatch_DistanceJointSetRestLength( const b2RecArgs_DistanceJointSetRestLength* a, b2RecReader* rdr )

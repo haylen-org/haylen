@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `4b9843a1952960cd8449b5704b245859133b00ceb52f7df43ac4f1ed3c2443f9`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `3e7fe581193f5711348c024ca71be70ee8871108c02ec5f3d81159002051fb48`.
 #pragma once
 
 #include <cstdint>
@@ -47,6 +47,9 @@ class Joints2DProvider {
     virtual void listJoints(HaylenHandle world, HaylenHandle body, HaylenSink joints) = 0;
     [[nodiscard]] virtual Simulation2DClient::JointType getType(HaylenHandle world, HaylenHandle joint) = 0;
     [[nodiscard]] virtual Simulation2DClient::JointBodies getBodies(HaylenHandle world, HaylenHandle joint) = 0;
+    [[nodiscard]] virtual bool isEnabled(HaylenHandle world, HaylenHandle joint) = 0;
+    virtual void enable(HaylenHandle world, HaylenHandle joint) = 0;
+    virtual void disable(HaylenHandle world, HaylenHandle joint) = 0;
     [[nodiscard]] virtual Simulation2DClient::Load getLoad(HaylenHandle world, HaylenHandle joint) = 0;
     [[nodiscard]] virtual Joints2DClient::BreakLimits getBreakLimits(HaylenHandle world, HaylenHandle joint) = 0;
     virtual void setBreakLimits(HaylenHandle world, HaylenHandle joint, const Joints2DClient::BreakLimits& limits) = 0;
@@ -91,6 +94,18 @@ class Joints2DProvider {
 
     static HaylenResult getBodiesEntry(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics2DSimulation2DJointBodies* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Joints2DClient::kName, "getBodies", {}}, [&] { *result = Simulation2DClient::JointBodies::toC(static_cast<Joints2DProvider*>(self)->getBodies(world, joint)); });
+    }
+
+    static HaylenResult isEnabledEntry(void* self, HaylenHandle world, HaylenHandle joint, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Joints2DClient::kName, "isEnabled", {}}, [&] { *result = static_cast<Joints2DProvider*>(self)->isEnabled(world, joint); });
+    }
+
+    static HaylenResult enableEntry(void* self, HaylenHandle world, HaylenHandle joint, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Joints2DClient::kName, "enable", {}}, [&] { static_cast<Joints2DProvider*>(self)->enable(world, joint); });
+    }
+
+    static HaylenResult disableEntry(void* self, HaylenHandle world, HaylenHandle joint, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Joints2DClient::kName, "disable", {}}, [&] { static_cast<Joints2DProvider*>(self)->disable(world, joint); });
     }
 
     static HaylenResult getLoadEntry(void* self, HaylenHandle world, HaylenHandle joint, HaylenPhysics2DSimulation2DLoad* result, HaylenError* error) noexcept {
@@ -178,7 +193,7 @@ class Joints2DProvider {
     }
 
     [[nodiscard]] static const HaylenPhysics2DJoints2DTable& getTable() noexcept {
-        static constexpr HaylenPhysics2DJoints2DTable table{.add = &Joints2DProvider::addEntry, .remove = &Joints2DProvider::removeEntry, .listJoints = &Joints2DProvider::listJointsEntry, .getType = &Joints2DProvider::getTypeEntry, .getBodies = &Joints2DProvider::getBodiesEntry, .getLoad = &Joints2DProvider::getLoadEntry, .getBreakLimits = &Joints2DProvider::getBreakLimitsEntry, .setBreakLimits = &Joints2DProvider::setBreakLimitsEntry, .getValue = &Joints2DProvider::getValueEntry, .setValue = &Joints2DProvider::setValueEntry, .getVector = &Joints2DProvider::getVectorEntry, .setVector = &Joints2DProvider::setVectorEntry, .setLimits = &Joints2DProvider::setLimitsEntry, .getMotor = &Joints2DProvider::getMotorEntry, .setMotor = &Joints2DProvider::setMotorEntry, .getSpring = &Joints2DProvider::getSpringEntry, .setSpring = &Joints2DProvider::setSpringEntry, .getConstraintSpring = &Joints2DProvider::getConstraintSpringEntry, .setConstraintSpring = &Joints2DProvider::setConstraintSpringEntry, .getInstance = &Joints2DProvider::getInstanceEntry, .fromInstance = &Joints2DProvider::fromInstanceEntry};
+        static constexpr HaylenPhysics2DJoints2DTable table{.add = &Joints2DProvider::addEntry, .remove = &Joints2DProvider::removeEntry, .listJoints = &Joints2DProvider::listJointsEntry, .getType = &Joints2DProvider::getTypeEntry, .getBodies = &Joints2DProvider::getBodiesEntry, .isEnabled = &Joints2DProvider::isEnabledEntry, .enable = &Joints2DProvider::enableEntry, .disable = &Joints2DProvider::disableEntry, .getLoad = &Joints2DProvider::getLoadEntry, .getBreakLimits = &Joints2DProvider::getBreakLimitsEntry, .setBreakLimits = &Joints2DProvider::setBreakLimitsEntry, .getValue = &Joints2DProvider::getValueEntry, .setValue = &Joints2DProvider::setValueEntry, .getVector = &Joints2DProvider::getVectorEntry, .setVector = &Joints2DProvider::setVectorEntry, .setLimits = &Joints2DProvider::setLimitsEntry, .getMotor = &Joints2DProvider::getMotorEntry, .setMotor = &Joints2DProvider::setMotorEntry, .getSpring = &Joints2DProvider::getSpringEntry, .setSpring = &Joints2DProvider::setSpringEntry, .getConstraintSpring = &Joints2DProvider::getConstraintSpringEntry, .setConstraintSpring = &Joints2DProvider::setConstraintSpringEntry, .getInstance = &Joints2DProvider::getInstanceEntry, .fromInstance = &Joints2DProvider::fromInstanceEntry};
         return table;
     }
 };

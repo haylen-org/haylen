@@ -821,6 +821,7 @@ A chain of many bodies stretches under a heavy load, because the solver cannot h
 - Keep the masses of joined bodies within about ten to one of each other. Then the solver stays accurate. So a heavy lamp hangs from a few strong links rather than many light ones.
 - A rope made with [`world:addRope`](../lua-api/physics2d.md#worldaddropeoptions) adds a slack distance joint between its two ends, unless `limitLength` is `false`. It holds a load a hundred times heavier than a segment at the length of the rope. The limit holds only while the rope is whole. In the next step after a link is cut, breaks or loses its segment, the limit goes too, and the pieces fall apart.
 - Each joint holds itself together with its `constraintSpring`, 60 hertz with a damping of 2 by default. Lower values make a joint soft on purpose, like rubber.
+- A joint that lets go and holds again, such as the hook of a crane or a rope that a hero lets go of, sets `enabled` instead of being made again, as [letting go and holding again](../lua-api/physics2d.md#letting-go-and-holding-again) shows.
 - A joint that should give way under a load breaks at `breakForce` or `breakTorque`, instead of tearing its bodies apart. The event `jointBreak` of the world reports it, as [breaking joints](../lua-api/physics2d.md#breaking-joints) shows.
 
 Joints explode when they fight each other or fight the contacts. Two joints that pin a body at different points do this, and so do bodies held inside each other. So let joined bodies keep their own space, or keep `collideConnected` off, which is the default.
@@ -1396,6 +1397,7 @@ The service `haylen.physics2d.Joints2D` joins the bodies of the app. The functio
 | --- | --- |
 | Add and remove a joint | `add` and `remove` |
 | Find the joints of a body, whoever added them | `listJoints` |
+| Let a joint go and hold again | `disable`, `enable` and `isEnabled` |
 | Read what a joint does | `getType`, `getBodies`, `getLoad`, `getValue` and `getVector`, such as the angle of a hinge or the two ends of a rope |
 | Drive a joint | `setMotor`, `setLimits`, `setSpring`, and `setVector` for the target of a target joint |
 | Choose when a joint breaks | `setBreakLimits`, where 0 is no limit |

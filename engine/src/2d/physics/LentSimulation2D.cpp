@@ -318,6 +318,18 @@ Simulation2DClient::JointBodies LentSimulation2D::getJointBodies(HaylenHandle jo
     return {.first = first, .second = second.value_or(0)};
 }
 
+bool LentSimulation2D::isJointEnabled(HaylenHandle joint) noexcept {
+    return simulation->isJointEnabled(joint);
+}
+
+void LentSimulation2D::enableJoint(HaylenHandle joint) noexcept {
+    simulation->setJointEnabled(joint, true);
+}
+
+void LentSimulation2D::disableJoint(HaylenHandle joint) noexcept {
+    simulation->setJointEnabled(joint, false);
+}
+
 void LentSimulation2D::collectBodyJoints(HaylenHandle body, HaylenSink sink) noexcept {
     simulation->collectBodyJoints(body, joints);
     core::SinkList::write(joints, [sink](Simulation2D::JointId joint) { ContractTypes2D::write(sink, Simulation2DClient::JointEntry{.joint = joint}); });

@@ -116,6 +116,8 @@ class Simulation2D final : public physics2d::Simulation2D {
     [[nodiscard]] bool isJointValid(JointId id) const noexcept override;
     [[nodiscard]] Joint2D::Type getJointType(JointId id) const override;
     [[nodiscard]] std::pair<BodyId, std::optional<BodyId>> getJointBodies(JointId id) const override;
+    [[nodiscard]] bool isJointEnabled(JointId id) const override;
+    void setJointEnabled(JointId id, bool value) override;
     void collectBodyJoints(BodyId id, std::vector<JointId>& joints) const override;
     [[nodiscard]] float getJointValue(JointId id, JointValue which) const override;
     void setJointValue(JointId id, JointValue which, float value) override;

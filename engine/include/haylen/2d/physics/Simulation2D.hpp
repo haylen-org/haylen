@@ -352,11 +352,13 @@ class Simulation2D {
     [[nodiscard]] virtual Joint2D::Type getJointType(JointId id) const = 0;
     // The first body of the joint and its second one, which a joint to the world lacks.
     [[nodiscard]] virtual std::pair<BodyId, std::optional<BodyId>> getJointBodies(JointId id) const = 0;
+    [[nodiscard]] virtual bool isJointEnabled(JointId id) const = 0;
 
     // Fills `joints` with the joints of a body, after clearing it.
     virtual void collectBodyJoints(BodyId id, std::vector<JointId>& joints) const = 0;
 
     // Every setter wakes the bodies of the joint.
+    virtual void setJointEnabled(JointId id, bool value) = 0;
     [[nodiscard]] virtual float getJointValue(JointId id, JointValue which) const = 0;
     virtual void setJointValue(JointId id, JointValue which, float value) = 0;
     [[nodiscard]] virtual math::Vec2 getJointVector(JointId id, JointVector which) const = 0;

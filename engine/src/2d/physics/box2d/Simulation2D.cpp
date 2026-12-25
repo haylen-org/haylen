@@ -356,6 +356,7 @@ std::uint64_t Simulation2D::computeStateHash() const {
         for (const b2JointId joint : hashedJoints) {
             const b2Vec2 force = b2Joint_GetConstraintForce(joint);
             hash.mix(toLocalId(b2StoreJointId(joint)));
+            hash.mix(b2Joint_IsEnabled(joint) ? 1U : 0U);
             for (const float value : {force.x, force.y, b2Joint_GetConstraintTorque(joint)}) {
                 hash.mix(std::bit_cast<std::uint32_t>(value));
             }
@@ -1093,7 +1094,12 @@ math::Vec2 Simulation2D::toWorldVector(BodyId id, math::Vec2 local) const {
 }
 
 Simulation2D::JointId Simulation2D::addJoint(Joint2D::Type type, BodyId first, std::optional<BodyId> second, const Joint2D::Options& options) {
-    return Joints2D::add(*this, type, first, second, options);
+    const JointId id = Joints2D::add(*this, type, first, second, options);
+    if (!options.enabled) {
+        setJointEnabled(id, false);
+    }
+
+    return id;
 }
 
 void Simulation2D::destroyJoint(JointId id) {
@@ -1123,6 +1129,21 @@ std::pair<Simulation2D::BodyId, std::optional<Simulation2D::BodyId>> Simulation2
     }
 
     return {b2StoreBodyId(a), b2StoreBodyId(b)};
+}
+
+bool Simulation2D::isJointEnabled(JointId id) const {
+    return b2Joint_IsEnabled(b2LoadJointId(id));
+}
+
+// A filter joint holds nothing but its bodies apart from colliding, so they collide while it is off.
+void Simulation2D::setJointEnabled(JointId id, bool value) {
+    const b2JointId joint = b2LoadJointId(id);
+    b2Joint_SetEnabled(joint, value);
+    if (b2Joint_GetType(joint) == b2_filterJoint) {
+        b2Joint_SetCollideConnected(joint, !value);
+    }
+
+    b2Joint_WakeBodies(joint);
 }
 
 void Simulation2D::collectBodyJoints(BodyId id, std::vector<JointId>& joints) const {

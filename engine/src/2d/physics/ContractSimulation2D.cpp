@@ -451,6 +451,19 @@ std::pair<Simulation2D::BodyId, std::optional<Simulation2D::BodyId>> ContractSim
     return {joined.first, joined.second};
 }
 
+bool ContractSimulation2D::isJointEnabled(JointId id) const {
+    return client.isJointEnabled(id);
+}
+
+void ContractSimulation2D::setJointEnabled(JointId id, bool value) {
+    if (value) {
+        client.enableJoint(id);
+        return;
+    }
+
+    client.disableJoint(id);
+}
+
 void ContractSimulation2D::collectBodyJoints(BodyId id, std::vector<JointId>& joints) const {
     joints.clear();
     client.collectBodyJoints(id, ContractTypes2D::appendTo<Simulation2DClient::JointEntry>(joints));

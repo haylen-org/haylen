@@ -2507,6 +2507,7 @@ Makes a joint of the type between the bodies `first` and `second` of this world,
 | `spring` | table | rigid | The spring of a fixed joint, a distance joint, a wheel, a target joint or a motor joint, as [Springs](#springs) describes. |
 | `restLength` | number | `0` | The rest length of a distance joint, which is not negative. Zero keeps the distance between its anchors. |
 | `collideConnected` | boolean | `false` | Lets the two bodies keep colliding with each other. |
+| `enabled` | boolean | `true` | Whether the joint holds its bodies, as [Letting go and holding again](#letting-go-and-holding-again) describes. |
 | `breakForce`, `breakTorque` | number | none | The force or the torque in world units that breaks the joint, as [Breaking joints](#breaking-joints) describes. |
 
 A target joint pulls with a spring of 4 hertz and a damping of 1 when its spring is left at 0, and with a pull that accelerates its body at up to `1000 * pixelsPerMeter` units per second squared when its motor names no `maxForce`. It also keeps its body from spinning around the point it holds, with a torque of a hundredth of its pull at the radius of gyration of the body, the distance from its center of mass at which its whole mass would turn the same way. A motor joint drives its offset and its angle with a spring of 10 hertz and a damping of 1 when its spring is left at 0, which closes most of the gap within a frame, with at most the `maxForce` and the `maxTorque` of its motor.
@@ -2577,6 +2578,24 @@ These errors can happen:
 suspension.motor = {state = 'velocity', targetVelocity = 12, maxTorque = 4000}
 ```
 
+### Letting go and holding again
+
+A joint whose `enabled` is `false` holds nothing, so its bodies fall, turn and drift freely, and its `force` and `torque` read 0. It keeps its settings and its handle, and it measures from the pose that the bodies had when the joint was made. Set `enabled` to `true` and it holds again. If the bodies moved apart meanwhile, the joint pulls them back together, so bring them close first when they should not jump. The bodies still pass through each other unless `collideConnected` is `true`. A joint of the type `'filter'` lets its bodies collide while it is off.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.world(nodes.newWorld())
+local crane = world:addBody({type = 'kinematic', position = {0, 0}, shape = physics2d.newBox({40, 10})})
+local crate = world:addBody({position = {0, 40}, shape = physics2d.newBox({30, 30})})
+local hook = world:addJoint('distance', crane, crate, {point = {0, 5}, secondPoint = {0, 25}})
+
+-- The crane drops the crate, and picks it up again once its hook is over it.
+hook.enabled = false
+print(hook.enabled, hook.valid) -- false true
+```
+
 ### Breaking joints
 
 A joint with a `breakForce` breaks once the force it applies to hold its bodies reaches that value. A joint with a `breakTorque` breaks once its torque reaches that value. Both are in world units, and a negative one raises `A joint needs a break force and a break torque of zero or more.`. The backend `box2d` checks the load in every sub-step, so a short jolt within a step breaks the joint too. The step that loads the joint to its limit destroys it after the simulation advances the bodies, and the world reports the event [`jointBreak`](#jointbreakjoint-info) of `world:on` once for it, in the order of the joints. Without a listener the joint breaks all the same.
@@ -2635,6 +2654,7 @@ print(link.valid)
 | `valid` | boolean | read | Whether the joint, its bodies and its world live. |
 | `type` | string | read | The type of the joint, such as `'hinge'`. |
 | `first`, `second` | Body2D | read | The bodies of the joint, `second` `nil` for a joint to the world. |
+| `enabled` | boolean | read and write | Whether the joint holds its bodies, as [Letting go and holding again](#letting-go-and-holding-again) describes. |
 | `point`, `secondPoint` | Vec2 | read | Where the joint holds its first body and its second body, or the world, now, in world units. Draw a rope or a spring between them. |
 | `force`, `torque` | number | read | The size of the force and of the torque that held the joint in the last step, in world units. |
 | `linearSeparation`, `angularSeparation` | number | read | How far the anchors drifted apart in world units and the angle from what the joint holds in radians, which grow while a joint stretches. |

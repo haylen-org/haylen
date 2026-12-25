@@ -69,6 +69,18 @@ template <typename Types> class JointsService : public Types::JointsProvider {
         return {.first = asked.getFirst().getId(), .second = second ? second->getId() : 0};
     }
 
+    [[nodiscard]] bool isEnabled(HaylenHandle world, HaylenHandle joint) override {
+        return require(world, joint).isEnabled();
+    }
+
+    void enable(HaylenHandle world, HaylenHandle joint) override {
+        change(world, joint, [](Joint& changed) { changed.setEnabled(true); });
+    }
+
+    void disable(HaylenHandle world, HaylenHandle joint) override {
+        change(world, joint, [](Joint& changed) { changed.setEnabled(false); });
+    }
+
     [[nodiscard]] typename SimulationClient::Load getLoad(HaylenHandle world, HaylenHandle joint) override {
         return Convert::toContract(require(world, joint).getLoad());
     }

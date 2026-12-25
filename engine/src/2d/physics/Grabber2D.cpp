@@ -71,7 +71,7 @@ float Grabber2D::getConnectedMass(const Body2D& body) const {
 
         for (const Simulation2D::JointId link : joints) {
             const auto [first, second] = simulation.getJointBodies(link);
-            if (!second) {
+            if (!second || !simulation.isJointEnabled(link)) {
                 continue;
             }
 

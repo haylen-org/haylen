@@ -87,6 +87,10 @@ class Joint2D final {
     [[nodiscard]] math::Vec2 getPoint() const;
     [[nodiscard]] math::Vec2 getSecondPoint() const;
 
+    // A joint that is not enabled holds nothing until it is enabled again, and keeps its settings and the pose that it measures from. Its bodies still pass through each other unless `collideConnected` lets them collide.
+    [[nodiscard]] bool isEnabled() const;
+    void setEnabled(bool value);
+
     [[nodiscard]] Load getLoad() const;
 
     // How far the points and the angles of the joint drifted apart, in world units and radians.
@@ -174,6 +178,7 @@ struct Joint2D::Options {
     Spring spring{};
     float restLength = 0.0F;
     bool collideConnected = false;
+    bool enabled = true;
     std::optional<float> breakForce{};
     std::optional<float> breakTorque{};
 };

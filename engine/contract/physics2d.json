@@ -1621,6 +1621,11 @@
               "documentation": "Whether the bodies of the joint touch each other."
             },
             {
+              "name": "enabled",
+              "type": "bool",
+              "documentation": "Whether it holds them."
+            },
+            {
               "name": "breakForce",
               "type": "f32",
               "documentation": "The force that breaks the joint, or infinity for none."
@@ -3078,6 +3083,52 @@
             "type": "struct<JointBodies>",
             "documentation": "The bodies."
           }
+        },
+        {
+          "name": "isJointEnabled",
+          "documentation": "Tells whether a joint holds its bodies.",
+          "capability": "joints",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "joint",
+              "type": "handle<Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether it holds them."
+          }
+        },
+        {
+          "name": "enableJoint",
+          "documentation": "Lets a joint hold its bodies.",
+          "capability": "joints",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "joint",
+              "type": "handle<Joint>",
+              "documentation": "The joint."
+            }
+          ]
+        },
+        {
+          "name": "disableJoint",
+          "documentation": "Lets a joint free its bodies.",
+          "capability": "joints",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "joint",
+              "type": "handle<Joint>",
+              "documentation": "The joint."
+            }
+          ]
         },
         {
           "name": "collectBodyJoints",
@@ -4969,6 +5020,11 @@
               "documentation": "Whether the bodies of the joint still touch each other."
             },
             {
+              "name": "disabled",
+              "type": "bool",
+              "documentation": "Whether the joint holds nothing until `enable`."
+            },
+            {
               "name": "breakForce",
               "type": "f32",
               "documentation": "The force that breaks the joint, or 0 for a joint that no force breaks."
@@ -5142,6 +5198,73 @@
             "type": "struct<Simulation2D.JointBodies>",
             "documentation": "The bodies."
           }
+        },
+        {
+          "name": "isEnabled",
+          "documentation": "Tells whether a joint holds its bodies.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether it holds them."
+          }
+        },
+        {
+          "name": "enable",
+          "documentation": "Lets a joint hold its bodies again.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ]
+        },
+        {
+          "name": "disable",
+          "documentation": "Lets a joint free its bodies until `enable`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "joint",
+              "type": "handle<Simulation2D.Joint>",
+              "documentation": "The joint."
+            }
+          ]
         },
         {
           "name": "getLoad",

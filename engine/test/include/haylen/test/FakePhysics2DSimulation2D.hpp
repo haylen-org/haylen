@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `2eda9b93ba96b91708e98d4c6000bdbf2945a58a6477ce07418bc4fecdfe475f`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `2f40e8cce78da73fb4c870a66b81a424b77d90fcb38de4e56b2d7b90e52fb60b`.
 #pragma once
 
 #include <functional>
@@ -76,6 +76,9 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         std::function<bool(HaylenHandle joint)> isJointValid;
         std::function<haylen::physics2d::Simulation2DClient::JointType(HaylenHandle joint)> getJointType;
         std::function<haylen::physics2d::Simulation2DClient::JointBodies(HaylenHandle joint)> getJointBodies;
+        std::function<bool(HaylenHandle joint)> isJointEnabled;
+        std::function<void(HaylenHandle joint)> enableJoint;
+        std::function<void(HaylenHandle joint)> disableJoint;
         std::function<void(HaylenHandle body, HaylenSink joints)> collectBodyJoints;
         std::function<float(HaylenHandle joint, haylen::physics2d::Simulation2DClient::JointValue which)> getJointValue;
         std::function<void(HaylenHandle joint, haylen::physics2d::Simulation2DClient::JointValue which, float value)> setJointValue;
@@ -615,6 +618,32 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
             return answers.getJointBodies(joint);
         }
         return haylen::physics2d::Simulation2DProvider::getJointBodies(joint);
+    }
+
+    [[nodiscard]] bool isJointEnabled(HaylenHandle joint) noexcept override {
+        calls.emplace_back("isJointEnabled");
+        if (answers.isJointEnabled) {
+            return answers.isJointEnabled(joint);
+        }
+        return haylen::physics2d::Simulation2DProvider::isJointEnabled(joint);
+    }
+
+    void enableJoint(HaylenHandle joint) noexcept override {
+        calls.emplace_back("enableJoint");
+        if (answers.enableJoint) {
+            answers.enableJoint(joint);
+            return;
+        }
+        haylen::physics2d::Simulation2DProvider::enableJoint(joint);
+    }
+
+    void disableJoint(HaylenHandle joint) noexcept override {
+        calls.emplace_back("disableJoint");
+        if (answers.disableJoint) {
+            answers.disableJoint(joint);
+            return;
+        }
+        haylen::physics2d::Simulation2DProvider::disableJoint(joint);
     }
 
     void collectBodyJoints(HaylenHandle body, HaylenSink joints) noexcept override {

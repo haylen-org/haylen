@@ -33,18 +33,6 @@ bool Joints3DService::holds(const Simulation3D& simulation, Simulation3D::JointI
     return first == body || second == body;
 }
 
-bool Joints3DService::isEnabled(HaylenHandle world, HaylenHandle joint) {
-    return require(world, joint).isEnabled();
-}
-
-void Joints3DService::enable(HaylenHandle world, HaylenHandle joint) {
-    change(world, joint, [](Joint& changed) { changed.setEnabled(true); });
-}
-
-void Joints3DService::disable(HaylenHandle world, HaylenHandle joint) {
-    change(world, joint, [](Joint& changed) { changed.setEnabled(false); });
-}
-
 std::int32_t Joints3DService::getPriority(HaylenHandle world, HaylenHandle joint) {
     return require(world, joint).getPriority();
 }

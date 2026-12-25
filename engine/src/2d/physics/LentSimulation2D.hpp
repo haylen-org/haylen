@@ -93,6 +93,9 @@ class LentSimulation2D final : public Simulation2DProvider {
     [[nodiscard]] bool isJointValid(HaylenHandle joint) noexcept override;
     [[nodiscard]] Simulation2DClient::JointType getJointType(HaylenHandle joint) noexcept override;
     [[nodiscard]] Simulation2DClient::JointBodies getJointBodies(HaylenHandle joint) noexcept override;
+    [[nodiscard]] bool isJointEnabled(HaylenHandle joint) noexcept override;
+    void enableJoint(HaylenHandle joint) noexcept override;
+    void disableJoint(HaylenHandle joint) noexcept override;
     void collectBodyJoints(HaylenHandle body, HaylenSink sink) noexcept override;
     [[nodiscard]] float getJointValue(HaylenHandle joint, Simulation2DClient::JointValue which) noexcept override;
     void setJointValue(HaylenHandle joint, Simulation2DClient::JointValue which, float value) noexcept override;

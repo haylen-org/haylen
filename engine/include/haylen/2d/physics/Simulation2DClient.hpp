@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ab6d95bdb096bd42482e49b1e714caec3e416a5fc7d6216139b7bbcbc324eca6`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `1616e7f2fec98f539960a6f57f9b5b5b5a07981db426527cb2e0f2e13055c315`.
 #pragma once
 
 #include <array>
@@ -918,6 +918,7 @@ class Simulation2DClient final {
         Simulation2DClient::Spring spring{};
         float restLength{};
         bool collideConnected{};
+        bool enabled{};
         float breakForce{};
         float breakTorque{};
         const HaylenStruct* next = nullptr;
@@ -939,6 +940,7 @@ class Simulation2DClient final {
             result.spring = Simulation2DClient::Spring::toC(value.spring);
             result.restLength = value.restLength;
             result.collideConnected = value.collideConnected;
+            result.enabled = value.enabled;
             result.breakForce = value.breakForce;
             result.breakTorque = value.breakTorque;
             return result;
@@ -958,6 +960,7 @@ class Simulation2DClient final {
             result.spring = Simulation2DClient::Spring::fromC(value.spring);
             result.restLength = value.restLength;
             result.collideConnected = value.collideConnected;
+            result.enabled = value.enabled;
             result.breakForce = value.breakForce;
             result.breakTorque = value.breakTorque;
             result.next = value.header.next;
@@ -1351,7 +1354,7 @@ class Simulation2DClient final {
 
     // Finds the first function that the table lacks for a capability that the backend names, or gives for one that it does not name.
     [[nodiscard]] std::optional<haylen::core::ContractCapabilities::Mismatch> findMismatch(const PhysicsCapabilities2D& capabilities) const noexcept {
-        if (const auto found = haylen::core::ContractCapabilities::find("joints", capabilities.joints, {{"readJointBreaks", table->readJointBreaks != nullptr}, {"addJoint", table->addJoint != nullptr}, {"destroyJoint", table->destroyJoint != nullptr}, {"isJointValid", table->isJointValid != nullptr}, {"getJointType", table->getJointType != nullptr}, {"getJointBodies", table->getJointBodies != nullptr}, {"collectBodyJoints", table->collectBodyJoints != nullptr}, {"getJointValue", table->getJointValue != nullptr}, {"setJointValue", table->setJointValue != nullptr}, {"getJointVector", table->getJointVector != nullptr}, {"setJointVector", table->setJointVector != nullptr}, {"getJointLoad", table->getJointLoad != nullptr}, {"getConstraintSpring", table->getConstraintSpring != nullptr}, {"setConstraintSpring", table->setConstraintSpring != nullptr}, {"getJointSpring", table->getJointSpring != nullptr}, {"setJointSpring", table->setJointSpring != nullptr}, {"getJointMotor", table->getJointMotor != nullptr}, {"setJointMotor", table->setJointMotor != nullptr}, {"setJointLimits", table->setJointLimits != nullptr}})) {
+        if (const auto found = haylen::core::ContractCapabilities::find("joints", capabilities.joints, {{"readJointBreaks", table->readJointBreaks != nullptr}, {"addJoint", table->addJoint != nullptr}, {"destroyJoint", table->destroyJoint != nullptr}, {"isJointValid", table->isJointValid != nullptr}, {"getJointType", table->getJointType != nullptr}, {"getJointBodies", table->getJointBodies != nullptr}, {"isJointEnabled", table->isJointEnabled != nullptr}, {"enableJoint", table->enableJoint != nullptr}, {"disableJoint", table->disableJoint != nullptr}, {"collectBodyJoints", table->collectBodyJoints != nullptr}, {"getJointValue", table->getJointValue != nullptr}, {"setJointValue", table->setJointValue != nullptr}, {"getJointVector", table->getJointVector != nullptr}, {"setJointVector", table->setJointVector != nullptr}, {"getJointLoad", table->getJointLoad != nullptr}, {"getConstraintSpring", table->getConstraintSpring != nullptr}, {"setConstraintSpring", table->setConstraintSpring != nullptr}, {"getJointSpring", table->getJointSpring != nullptr}, {"setJointSpring", table->setJointSpring != nullptr}, {"getJointMotor", table->getJointMotor != nullptr}, {"setJointMotor", table->setJointMotor != nullptr}, {"setJointLimits", table->setJointLimits != nullptr}})) {
             return found;
         }
         if (const auto found = haylen::core::ContractCapabilities::find("contactFilter", capabilities.contactFilter, {{"setContactFilter", table->setContactFilter != nullptr}})) {
@@ -1874,6 +1877,27 @@ class Simulation2DClient final {
         HaylenPhysics2DSimulation2DJointBodies result{};
         table->getJointBodies(self, joint, &result);
         return Simulation2DClient::JointBodies::fromC(result);
+    }
+
+    [[nodiscard]] bool isJointEnabled(HaylenHandle joint) const noexcept {
+        if (table->isJointEnabled == nullptr) {
+            return false;
+        }
+        return table->isJointEnabled(self, joint);
+    }
+
+    void enableJoint(HaylenHandle joint) const noexcept {
+        if (table->enableJoint == nullptr) {
+            return;
+        }
+        table->enableJoint(self, joint);
+    }
+
+    void disableJoint(HaylenHandle joint) const noexcept {
+        if (table->disableJoint == nullptr) {
+            return;
+        }
+        table->disableJoint(self, joint);
     }
 
     void collectBodyJoints(HaylenHandle body, HaylenSink joints) const noexcept {

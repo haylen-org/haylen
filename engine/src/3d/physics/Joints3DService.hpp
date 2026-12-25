@@ -24,9 +24,6 @@ class Joints3DService final : public physics::JointsService<ServiceTypes3D> {
     Joints3DService(Worlds3DService& worldsService, Bodies3DService& bodiesService) noexcept;
 
     void listJoints(HaylenHandle world, HaylenHandle body, HaylenSink joints) override;
-    [[nodiscard]] bool isEnabled(HaylenHandle world, HaylenHandle joint) override;
-    void enable(HaylenHandle world, HaylenHandle joint) override;
-    void disable(HaylenHandle world, HaylenHandle joint) override;
     [[nodiscard]] std::int32_t getPriority(HaylenHandle world, HaylenHandle joint) override;
     void setPriority(HaylenHandle world, HaylenHandle joint, std::int32_t priority) override;
     [[nodiscard]] float getValue(HaylenHandle world, HaylenHandle joint, Simulation3DClient::JointValue which) override;

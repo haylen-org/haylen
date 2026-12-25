@@ -347,9 +347,10 @@ TEST_F(PhysicsFeatures2DTest, ChangesBodiesAndJointsWhileRunning) {
         hinge = world:addJoint('hinge', ground, box, {point = {0, 70}, motor = {state = 'position', targetPosition = 0.2, spring = {frequency = 3, damping = 1}}})
         rope = world:addJoint('distance', ground, box, {point = {0, 0}, secondPoint = {0, 70}, lower = 10, upper = 100})
         slider = world:addJoint('slider', ground, box, {point = {0, 70}, axis = {0, 1}, motor = {state = 'position', targetPosition = 5, spring = {frequency = 2, damping = 1}}, breakForce = 1000000})
-        puppet = world:addJoint('motor', ground, box, {motor = {maxForce = 100, maxTorque = 100}})
+        puppet = world:addJoint('motor', ground, box, {enabled = false, motor = {maxForce = 100, maxTorque = 100}})
     )");
     // clang-format on
+    EXPECT_EQ(lua("local before = puppet.enabled puppet.enabled = true return tostring(before) .. ' ' .. tostring(puppet.enabled) .. ' ' .. tostring(rope.enabled)"), "false true true");
     EXPECT_EQ(lua("return hinge.type .. ' ' .. tostring(hinge.first == ground) .. ' ' .. tostring(hinge.second == box) .. ' ' .. hinge.motor.state .. ' ' .. tostring(math.abs(hinge.motor.targetPosition - 0.2) < 1e-6) .. ' ' .. hinge.motor.spring.frequency"), "hinge true true position true 3.0");
     EXPECT_EQ(lua("hinge:setLimits(-0.5, 0.5) hinge.motor = {state = 'velocity', targetVelocity = 1, maxTorque = 50} return hinge.lower .. ' ' .. hinge.upper .. ' ' .. hinge.motor.state .. ' ' .. math.floor(hinge.motor.maxTorque + 0.5) .. ' ' .. hinge.motor.targetVelocity .. ' ' .. tostring(hinge.motorTorque ~= nil)"), "-0.5 0.5 velocity 50 1.0 true");
     EXPECT_EQ(lua("rope.restLength = 60 rope:setLimits(10, 90) return math.floor(rope.restLength + 0.5) .. ' ' .. math.floor(rope.lower + 0.5) .. ' ' .. math.floor(rope.upper + 0.5) .. ' ' .. tostring(rope.length > 0)"), "60 10 90 true");

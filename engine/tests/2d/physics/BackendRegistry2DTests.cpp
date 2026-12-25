@@ -267,6 +267,12 @@ class BackendRegistry2DTest : public ::testing::Test {
             [[nodiscard]] std::pair<BodyId, std::optional<BodyId>> getJointBodies(JointId) const override {
                 throw std::logic_error(kUnused);
             }
+            [[nodiscard]] bool isJointEnabled(JointId) const override {
+                throw std::logic_error(kUnused);
+            }
+            void setJointEnabled(JointId, bool) override {
+                throw std::logic_error(kUnused);
+            }
             void collectBodyJoints(BodyId, std::vector<JointId>& joints) const override {
                 joints.clear();
             }

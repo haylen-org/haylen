@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `9208f6f81e9f3ae7ceeac2ed0a6f95761b03596120e6d76a2b089040b3a1d169`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `88f168c42aee1edf652f44353d5504fc454c87450b789fe86baac40298cc1454`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,7 @@ class Joints2DClient final {
         Simulation2DClient::Spring spring{};
         float restLength{};
         bool collideConnected{};
+        bool disabled{};
         float breakForce{};
         float breakTorque{};
         const HaylenStruct* next = nullptr;
@@ -56,6 +57,7 @@ class Joints2DClient final {
             result.spring = Simulation2DClient::Spring::toC(value.spring);
             result.restLength = value.restLength;
             result.collideConnected = value.collideConnected;
+            result.disabled = value.disabled;
             result.breakForce = value.breakForce;
             result.breakTorque = value.breakTorque;
             return result;
@@ -77,6 +79,7 @@ class Joints2DClient final {
             result.spring = Simulation2DClient::Spring::fromC(value.spring);
             result.restLength = value.restLength;
             result.collideConnected = value.collideConnected;
+            result.disabled = value.disabled;
             result.breakForce = value.breakForce;
             result.breakTorque = value.breakTorque;
             result.next = value.header.next;
@@ -177,6 +180,26 @@ class Joints2DClient final {
         const HaylenResult code = table->getBodies(self, world, joint, &result, failure.getError());
         failure.check(code, kName, "getBodies");
         return Simulation2DClient::JointBodies::fromC(result);
+    }
+
+    [[nodiscard]] bool isEnabled(HaylenHandle world, HaylenHandle joint) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->isEnabled(self, world, joint, &result, failure.getError());
+        failure.check(code, kName, "isEnabled");
+        return result;
+    }
+
+    void enable(HaylenHandle world, HaylenHandle joint) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->enable(self, world, joint, failure.getError());
+        failure.check(code, kName, "enable");
+    }
+
+    void disable(HaylenHandle world, HaylenHandle joint) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->disable(self, world, joint, failure.getError());
+        failure.check(code, kName, "disable");
     }
 
     [[nodiscard]] Simulation2DClient::Load getLoad(HaylenHandle world, HaylenHandle joint) const {

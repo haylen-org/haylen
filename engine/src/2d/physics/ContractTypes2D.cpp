@@ -376,6 +376,7 @@ Simulation2DClient::JointOptions ContractTypes2D::toContract(Joint2D::Type type,
         .spring = toContract(value.spring),
         .restLength = value.restLength,
         .collideConnected = value.collideConnected,
+        .enabled = value.enabled,
         .breakForce = value.breakForce.value_or(kInfinity),
         .breakTorque = value.breakTorque.value_or(kInfinity),
     };
@@ -401,6 +402,7 @@ Joint2D::Options ContractTypes2D::fromContract(const Simulation2DClient::JointOp
     options.spring = fromContract(value.spring);
     options.restLength = value.restLength;
     options.collideConnected = value.collideConnected;
+    options.enabled = value.enabled;
     if (value.breakForce != kInfinity) {
         options.breakForce = value.breakForce;
     }

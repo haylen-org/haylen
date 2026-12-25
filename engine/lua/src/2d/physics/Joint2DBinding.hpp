@@ -13,11 +13,11 @@ class Joint2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Reads `{point, secondPoint, axis, lower, upper, motor, spring, restLength, collideConnected, breakForce, breakTorque}`, where `nil` gives the defaults.
+    // Reads `{point, secondPoint, axis, lower, upper, motor, spring, restLength, collideConnected, enabled, breakForce, breakTorque}`, where `nil` gives the defaults.
     [[nodiscard]] static haylen::physics2d::Joint2D::Options readOptions(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 11> kOptionFields{"point", "secondPoint", "axis", "lower", "upper", "motor", "spring", "restLength", "collideConnected", "breakForce", "breakTorque"};
+    static constexpr std::array<std::string_view, 12> kOptionFields{"point", "secondPoint", "axis", "lower", "upper", "motor", "spring", "restLength", "collideConnected", "enabled", "breakForce", "breakTorque"};
     static constexpr std::array<std::string_view, 2> kSpringFields{"frequency", "damping"};
     static constexpr std::array<std::string_view, 6> kMotorFields{"state", "targetVelocity", "targetPosition", "maxForce", "maxTorque", "spring"};
 
@@ -31,6 +31,8 @@ class Joint2DBinding final {
     static int destroy(lua_State* L);
     static int getFirst(lua_State* L);
     static int getSecond(lua_State* L);
+    static int isEnabled(lua_State* L);
+    static int setEnabled(lua_State* L);
     static int getPoint(lua_State* L);
     static int getSecondPoint(lua_State* L);
     static int getType(lua_State* L);
