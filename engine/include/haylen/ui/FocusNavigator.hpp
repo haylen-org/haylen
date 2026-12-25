@@ -231,7 +231,7 @@ class FocusNavigator final {
         return menuPressed;
     }
 
-    // An area that scrolls, once its content drew: the view that its content shows through, how many targets the frame held before that content and its axis. The content continues by `before` past the start of the view, its left or its top, and by `after` past its end, once a motion under way ends, which still moves the offset by `moving`.
+    // An area that scrolls, once its content drew: the view that its content shows through, how many targets the frame held before that content and its axis. The content continues by `before` past the start of the view, its left or its top, and by `after` past its end, once a motion under way ends, which still moves the offset by `moving`, and `resting` tells whether nothing moves it.
     struct ScrollArea {
         TargetId id = 0;
         math::Rect2D view;
@@ -240,6 +240,7 @@ class FocusNavigator final {
         float before = 0.0F;
         float after = 0.0F;
         float moving = 0.0F;
+        bool resting = true;
     };
 
     // Adds an area that the directions scroll while the next control lies farther than what it shows, or while no control is left that way and its content goes on, so the player reads what lies between the controls. The areas inside it add themselves before it.
@@ -434,6 +435,12 @@ class FocusNavigator final {
     // How far the near edge of a target or an area at `bounds` lies past the end of the view of an area that a direction points to, below zero for one in view.
     [[nodiscard]] static float getGap(const math::Rect2D& bounds, const ScrollArea& area, FocusDirection direction) noexcept;
     [[nodiscard]] static float getLength(const ScrollArea& area) noexcept;
+
+    // Whether an area shows a target whole along its axis, or from its start when it is longer than the view.
+    [[nodiscard]] static bool isInView(const Target& target, const ScrollArea& area) noexcept;
+
+    // Whether the frame that ends drew the focused target out of the view of an area that changed its size and showed it in the frame before.
+    [[nodiscard]] bool hasLostView() const noexcept;
     [[nodiscard]] static bool isSideways(FocusDirection direction) noexcept;
     [[nodiscard]] static bool isForward(FocusDirection direction) noexcept;
 
@@ -513,6 +520,9 @@ class FocusNavigator final {
     // The target that the focus moved to once the GUIs drew, which the next frame brings into view.
     TargetId revealNext = 0;
 
+    // The target that the last frame brought into view, which shows there from this frame on.
+    TargetId revealedLast = 0;
+
     // How far the areas that scrolled the target to show in this frame moved it, which shows from the next frame on.
     math::Vec2 revealMoved;
 
@@ -550,6 +560,7 @@ class FocusNavigator final {
     TargetId activeAtEnd = 0;
     input::InputDevice lastInput = input::InputDevice::KeyboardMouse;
     bool pointerAvailable = true;
+    bool pointerDown = false;
     bool ringVisible = false;
     bool cancelPressed = false;
     bool editing = false;
