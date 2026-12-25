@@ -269,9 +269,9 @@ class WebChecks:
     WORKER_HOSTING = "hosting=worker"
     WORKER_STEPS: ClassVar[list[str]] = [
         "ready",
+        "refused an audio output",
         "debugged an error",
         "answered a failed start once",
-        "refused an audio output",
         "answered what no app takes",
         "prepared input",
         "took input",
