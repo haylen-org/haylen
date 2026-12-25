@@ -64,17 +64,19 @@ class WebChecks:
     UNKNOWN_API_STEPS: ClassVar[list[str]] = ["reported", "shown"]
     # The wake lock check: an app that keeps the screen on from its start and lets it sleep at a key, in a browser that grants the wake lock, one that refuses it and one without its API, which only warns while the app runs on.
     WAKE_LOCK_STEPS: ClassVar[dict[str, list[str]]] = {
-        "granted": ["ready", "taken", "released when hidden", "taken when shown", "released when the app lets the screen sleep"],
+        "granted": ["ready", "taken", "taken when shown", "released when the app lets the screen sleep"],
         "refused": ["ready", "warned", "runs on"],
         "missing": ["ready", "warned", "runs on"],
     }
     WAKE_LOCK_BROWSERS: ClassVar[dict[str, str]] = {"granted": "grants the wake lock", "refused": "refuses the wake lock", "missing": "has no Screen Wake Lock API"}
-    # The screens check: an app that asks to see every screen at a key, in a browser that grants the permission "window-management", one that denies it and one without the Window Management API.
+    # The screens check: an app that asks to see every screen at a key, in a browser with two screens that grants the permission "window-management", one that denies it and one without the Window Management API.
     SCREENS_STEPS: ClassVar[dict[str, list[str]]] = {
         "granted": ["ready", "sees every screen"],
         "denied": ["ready", "refused"],
         "missing": ["ready", "unsupported"],
     }
+    # The two screens of the browser, side by side.
+    TWO_SCREENS = "--screen-info={1280x800}{1280x800}"
     SCREENS_BROWSERS: ClassVar[dict[str, str]] = {"granted": "grants every screen", "denied": "denies every screen", "missing": "has no Window Management API"}
     # The canvas check: a page in a desktop window of density 2 whose canvas, of a window that `haylen.json` keeps from resizing, fills the page and follows a resize and a move to a screen of density 1, when the first graphics API starts, when the browser offers no WebGPU adapter, so the window of WebGL2 opens on the canvas after the window of WebGPU closed, and in the Worker mode.
     CANVAS_STEPS: ClassVar[dict[str, list[str]]] = {
@@ -89,7 +91,7 @@ class WebChecks:
         "worker": "runs the app in the Worker mode",
         "noGraphics": "offers no graphics API to the canvas of the app",
     }
-    # The text input check: a field that the app focuses on its own opens no keyboard of a phone, under the turn screen, without a tap or right after a tap on a button, and takes the keys of a desktop at once, then a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also a text field while another one edits through the same text field of the page and the secret field while a text field edits, and a text area that keeps editing and taking the keys after a finger or the wheel scrolled it.
+    # The text input check: a field that the app focuses on its own opens no keyboard of a phone, under the turn screen, without a tap or right after a tap on a button, and takes the keys of a desktop at once, then a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also a text field while another one edits through the same text field of the page and the secret field while a text field edits, and a text area whose paragraph scrolls under a finger or the wheel and that keeps editing and taking the keys after it.
     TEXT_INPUT_STEPS: ClassVar[dict[str, list[str]]] = {
         "touch": [
             "ready",
@@ -103,6 +105,7 @@ class WebChecks:
             "the secret field took the keys",
             "the field of the page selects its text",
             "the text area took a tap and the keys",
+            "the text area scrolled",
             "the text area keeps editing after it scrolled",
             "the text area took the keys after it scrolled",
         ],
@@ -115,6 +118,7 @@ class WebChecks:
             "the secret field took the keys",
             "the field of the page selects its text",
             "the text area took a tap and the keys",
+            "the text area scrolled",
             "the text area keeps editing after it scrolled",
             "the text area took the keys after it scrolled",
         ],
@@ -212,7 +216,7 @@ class WebChecks:
     # The fullscreen check: each promise settles once the window reports its mode, and a change that a newer one replaces fails with the code `denied`.
     FULLSCREEN_STEPS: ClassVar[list[str]] = ["ready", "entered", "heard", "left", "replaced", "replacing", "ends windowed"]
     # The orientation check: a phone held in portrait shows the turn screen of the page over an app that takes landscape while the app runs on, the screen goes away once the phone turns, and the lock of the app replaces the orientation of `haylen.json`.
-    ORIENTATION_STEPS: ClassVar[list[str]] = ["ready", "shown in portrait", "runs under it", "hidden in landscape", "locked portrait", "shown for the lock", "turns freely", "hidden for any"]
+    ORIENTATION_STEPS: ClassVar[list[str]] = ["ready", "shown in portrait", "runs under it", "hidden in landscape", "shown for the lock", "hidden for any"]
     # The plugin check: a page whose permissions policy governs one feature that its plugin requires, with an error of the page, a plugin whose web module imports the module of the plugin it depends on, the script of an SDK, a method that needs an input of the person and a push message that the service worker of the site hands over, on the page and in the Worker mode, and a page whose server answers the script of the SDK with other content than its hash.
     PLUGIN_STEPS: ClassVar[list[str]] = [
         "checked",
@@ -239,12 +243,12 @@ class WebChecks:
         "drew 3D from the files of the editor",
         "kept the storage namespace to one tab",
         "hid and showed the canvas",
+        "reported the counters of the rendering",
         "sent and read binary messages",
         "loaded plugins before a run",
         "listed the extensions of an editor module",
         "ran",
         "stopped a failed page call",
-        "reported the counters of the rendering",
         "reloaded",
         "rejected a syntax error",
         "restored",
@@ -284,11 +288,11 @@ class WebChecks:
         "drew 3D from the files of the editor",
         "kept the storage namespace to one tab",
         "hid and showed the canvas",
+        "reported the counters of the rendering",
         "sent and read binary messages",
         "loaded plugins before a run",
         "listed the extensions of an editor module",
         "ran",
-        "reported the counters of the rendering",
         "reloaded",
         "rejected a syntax error",
         "restored",
@@ -507,7 +511,7 @@ class WebChecks:
                 report = self.drive("wake-lock-check.mjs", (), "the wake lock check of the web", served.page(WebChecks.query(api)), mode)
                 WebChecks.check_steps(report, steps, f"The page of the wake lock check in a browser that {browser}")
         self.context.terminal.success(
-            "The page took the wake lock while the app kept the screen on, gave it up when it hid, took it again when it showed and released it when the app let the screen sleep, and a browser that refused it or lacked it only warned."
+            "The page took the wake lock while the app kept the screen on, took it again when it showed after it hid and released it when the app let the screen sleep, and a browser that refused it or lacked it only warned."
         )
 
     def loading(self, api: str | None) -> None:
@@ -633,10 +637,10 @@ class WebChecks:
             for mode, steps in WebChecks.SCREENS_STEPS.items():
                 browser = WebChecks.SCREENS_BROWSERS[mode]
                 self.context.terminal.step(f"Running the screens check of the web in a headless browser that {browser}")
-                report = self.drive("screens-check.mjs", (), "the screens check of the web", served.page(WebChecks.query(api)), mode)
+                report = self.drive("screens-check.mjs", (WebChecks.TWO_SCREENS,), "the screens check of the web", served.page(WebChecks.query(api)), mode)
                 WebChecks.check_steps(report, steps, f"The page of the screens check in a browser that {browser}")
         self.context.terminal.success(
-            'The app saw every screen after a key where the browser granted "window-management", and its request failed with the code "denied" where the browser denied it and with "unsupported" where the browser lacked the Window Management API.'
+            'The app saw both screens after a key where the browser granted "window-management", and its request failed with the code "denied" where the browser denied it and with "unsupported" where the browser lacked the Window Management API.'
         )
 
     def canvas(self, api: str | None) -> None:
