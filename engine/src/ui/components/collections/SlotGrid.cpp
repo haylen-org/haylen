@@ -138,8 +138,8 @@ void SlotGrid::render(Context& context, const math::Rect2D& bounds) {
     }
 
     // The item of a slot on its way to another place stays faint, which changes the paint once a drag or a carry starts or ends.
-    if (const std::string_view leaving = DragAndDrop::findLeaving(context, *this); leaving != leavingSlot) {
-        leavingSlot.assign(leaving);
+    if (const std::string_view lifted = DragAndDrop::findLeaving(context, *this); lifted != leavingSlot) {
+        leavingSlot.assign(lifted);
         invalidatePaint();
     }
 }

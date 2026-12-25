@@ -91,8 +91,8 @@ void List::render(Context& context, const math::Rect2D& bounds) {
         invalidatePaint();
     }
 
-    if (const std::string_view leaving = DragAndDrop::findLeaving(context, *this); leaving != leavingRow) {
-        leavingRow.assign(leaving);
+    if (const std::string_view lifted = DragAndDrop::findLeaving(context, *this); lifted != leavingRow) {
+        leavingRow.assign(lifted);
         invalidatePaint();
     }
 
