@@ -24460,6 +24460,7 @@ A leitura do código mostra que a dica de um controle, a imagem de um item arras
 - **Priority:** high
 - **Complexity:** 5
 - **Related:** [KB-340 · Máquinas de lote prontas para cada plataforma](#kb-340)
+- **Progress:** A fila do Mac alugado roda desde 25 de dezembro às 07:00, com 110 trabalhos, um registro para cada um e o fim esperado no domingo. As rodadas do CI do Linux, do Windows, da web e do Android andam pela fila das máquinas gratuitas.
 
 #### Description
 
