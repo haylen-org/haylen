@@ -114,7 +114,7 @@ TEST_F(AcousticsTest, BodiesOfA2DWorldOccludeTheVoicesTheyHide) {
         place = require('haylen.nodes').newWorld()
         world = physics2d.world(place, {gravity = {0, 0}})
         wall = world:addBody({type = 'static', shape = physics2d.newBox({20, 400}), position = {200, 0}})
-        fire = audio.play(hit, {loop = true, position = {400, 0}})
+        fire = audio.play(hit, {loop = true, x = 400})
         occlusion = world:addSoundOcclusion({direct = 0.8, reverb = 0.5, smoothing = 0})
         occlusion:add(fire)
         world:step(1 / 60)

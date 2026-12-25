@@ -304,7 +304,7 @@ function cellar:enter()
 
     -- The wall muffles the fire, whose bass still comes through.
     local occlusion = world:addSoundOcclusion({direct = 0.8, reverb = 0.3, spread = 24, ignore = {hero}})
-    occlusion:add(audio.play(assets.load('sfx/fire.ogg'), {loop = true, position = {400, 0}}))
+    occlusion:add(audio.play(assets.load('sfx/fire.ogg'), {loop = true, x = 400, y = 0}))
 end
 
 return cellar

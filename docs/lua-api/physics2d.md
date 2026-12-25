@@ -4708,7 +4708,7 @@ local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 
 local occlusion = world:addSoundOcclusion({direct = 0.9, reverb = 0.4, smoothing = 0.15, ignore = {player}})
-local generator = audio.play(assets.load('sfx/generator.ogg'), {loop = true, position = {600, 40}})
+local generator = audio.play(assets.load('sfx/generator.ogg'), {loop = true, x = 600, y = 40})
 occlusion:add(generator)
 ```
 
@@ -4717,7 +4717,7 @@ occlusion:add(generator)
 Follows a voice that plays in the plane of a 2D scene. Following a voice twice does nothing. Another voice raises `A 2D sound occlusion follows only a voice that plays in the plane of a 2D scene. Give the voice a "position" without a "z".`.
 
 ```lua
-occlusion:add(audio.play(assets.load('sfx/drip.ogg'), {loop = true, position = {-200, 60}}))
+occlusion:add(audio.play(assets.load('sfx/drip.ogg'), {loop = true, x = -200, y = 60}))
 ```
 
 ### occlusion:remove(voice)
