@@ -69,7 +69,7 @@ class StorageBinding final {
     [[nodiscard]] static haylen::storage::UserStorage& getUserStorage(lua_State* L);
     [[nodiscard]] static haylen::storage::SaveSlots& getSaveSlots(lua_State* L);
     [[nodiscard]] static haylen::storage::CloudSaves& getCloudSaves(lua_State* L);
-    // Reads the `policy` of the option table at the index, which accepts the names of `accepted`, and returns `keepNewer` without it.
+    // Reads the `policy` of the option table at the index, which accepts the names of `accepted`, and returns `refuse` without it.
     [[nodiscard]] static haylen::storage::SaveSlots::ImportPolicy readImportPolicy(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> accepted);
     [[nodiscard]] static Located locate(lua_State* L, Target target);
 
