@@ -1965,7 +1965,11 @@ bool Manager::finalizePending() {
         }
 
         if (asset) {
-            upload.error.reset();
+            // A load whose guards refused the file fails whichever load ended first, and any other failure gives way to the asset that is there.
+            const bool refused = upload.error && upload.error->getProblem() == LoadError::Problem::Unreadable && cache.at(key).options != upload.request->options;
+            if (!refused) {
+                upload.error.reset();
+            }
         } else if (!upload.error) {
             try {
                 const Request& request = *upload.request;

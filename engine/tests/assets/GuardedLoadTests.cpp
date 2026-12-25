@@ -72,4 +72,14 @@ TEST_F(GuardedLoadTest, ANarrowLoadFailsAloneAndTheOthersShareTheAsset) {
     EXPECT_EQ(getAssets().load<Text>("text", "long.text"), wide.get());
 }
 
+// The asset is in the cache before the narrow load ends, which still reports what its own guard refused.
+TEST_F(GuardedLoadTest, ANarrowLoadFailsAlsoOnceAnotherLoadMadeTheAsset) {
+    const Handle<Text> narrow = start(4);
+    const Text made = getAssets().load<Text>("text", "long.text");
+    ASSERT_TRUE(fixture.frameUntil([&] { return isDone(narrow); }));
+
+    EXPECT_EQ(narrow.getState(), LoadState::Failed);
+    EXPECT_EQ(*made, "Twelve bytes");
+}
+
 } // namespace haylen::assets
