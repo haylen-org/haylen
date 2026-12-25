@@ -233,6 +233,10 @@ void Device::readCapabilities() {
     capabilities.maxWorkgroupInvocations = D3D12_CS_THREAD_GROUP_MAX_THREADS_PER_GROUP;
     capabilities.maxWorkgroupCount = D3D12_CS_DISPATCH_MAX_THREAD_GROUPS_PER_DIMENSION;
 
+    // The reads of a tile without memory answer the same on every GPU from the second tier of tiled resources on, which also packs the small mip levels in every format.
+    D3D12_FEATURE_DATA_D3D12_OPTIONS tiled{};
+    capabilities.sparseImages = SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &tiled, sizeof(tiled))) && tiled.TiledResourcesTier >= D3D12_TILED_RESOURCES_TIER_2;
+
     // A pass resolves its depth through `ResolveSubresourceRegion`, which the first tier of programmable sample positions brings and which takes the smallest or the largest of the samples of every depth format, since Direct3D 12 has no resolve of the first sample.
     D3D12_FEATURE_DATA_D3D12_OPTIONS2 options{};
     if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS2, &options, sizeof(options))) && options.ProgrammableSamplePositionsTier >= D3D12_PROGRAMMABLE_SAMPLE_POSITIONS_TIER_1) {
@@ -269,6 +273,7 @@ void Device::readCapabilities() {
         capabilities.formats[index].storage = !depth && (view.Support1 & D3D12_FORMAT_SUPPORT1_TYPED_UNORDERED_ACCESS_VIEW) != 0;
         capabilities.formats[index].mipmaps = capabilities.formats[index].filter && capabilities.formats[index].render && (view.Support1 & D3D12_FORMAT_SUPPORT1_MIP) != 0;
         capabilities.formats[index].blockCopies = ImageInfo::isCompressed(format) && capabilities.formats[index].sample;
+        capabilities.formats[index].sparse = capabilities.sparseImages && !depth && capabilities.formats[index].sample && (view.Support2 & D3D12_FORMAT_SUPPORT2_TILED) != 0;
         capabilities.formats[index].sampleCounts = capabilities.formats[index].render ? std::uint8_t{1} : std::uint8_t{0};
 
         const D3D12_FORMAT_SUPPORT1 multisampled = depth ? D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RENDERTARGET : D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RENDERTARGET | D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RESOLVE;
@@ -917,6 +922,10 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) try {
     }
 
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
+    if (desc.kind == ImageKind::Sparse) {
+        return makeSparseImage(desc, description);
+    }
+
     const bool depth = ImageInfo::isDepth(desc.format);
     const bool storage = desc.kind == ImageKind::Storage;
     const bool shadingRates = desc.kind == ImageKind::ShadingRate;
@@ -1295,12 +1304,82 @@ void Device::rebuildSwapchainPipelines() {
     bound.state = nullptr;
 }
 
-gpu::Device::TileLayout Device::getTileLayout(const ImageDesc&) const {
-    return {};
+// Direct3D tells the layout only of a resource, so the device makes one without memory, and an image that the driver refuses is one that the device does not make sparse.
+gpu::Device::TileLayout Device::getTileLayout(const ImageDesc& desc) const {
+    if (isLost() || desc.type != TextureType::Flat || !capabilities.getFormat(desc.format).sparse) {
+        return {};
+    }
+
+    const D3D12_RESOURCE_DESC described = describeSparse(desc);
+    ComPtr<ID3D12Resource> resource;
+    if (FAILED(device->CreateReservedResource(&described, kShaderResource, nullptr, IID_PPV_ARGS(resource.GetAddressOf())))) {
+        return {};
+    }
+
+    return readTileLayout(*resource.Get(), desc);
 }
 
-gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc&) {
-    SparseTiles::refuse();
+gpu::Device::TilePool Device::makeTilePool(const TilePoolDesc& desc) try {
+    if (isLost()) {
+        return {tilePools.reserve()};
+    }
+
+    SparseTiles::checkPool(desc, capabilities);
+    const D3D12_HEAP_DESC described{.SizeInBytes = static_cast<UINT64>(desc.tiles) * kTileBytes, .Properties = StateDescriptions::makeHeap(D3D12_HEAP_TYPE_DEFAULT), .Alignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT, .Flags = D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES};
+    auto record = std::make_shared<TilePoolRecord>(TilePoolRecord{.slots = TileSlots(desc.tiles)});
+    HResult::check(device->CreateHeap(&described, IID_PPV_ARGS(record->heap.GetAddressOf())), std::format("create the {} tiles of \"{}\"", desc.tiles, desc.label));
+    setName(*record->heap.Get(), desc.label);
+    return {tilePools.add(std::move(record), desc.kept.id)};
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+    return {tilePools.reserve()};
+}
+
+// The images of the pool and the frames in flight hold on to its heap.
+void Device::destroy(TilePool pool) noexcept {
+    tilePools.remove(pool.id).reset();
+}
+
+D3D12_RESOURCE_DESC Device::describeSparse(const ImageDesc& desc) noexcept {
+    D3D12_RESOURCE_DESC described{};
+    described.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+    described.Width = static_cast<UINT64>(desc.width);
+    described.Height = static_cast<UINT>(desc.height);
+    described.DepthOrArraySize = 1;
+    described.MipLevels = static_cast<UINT16>(desc.mipLevels);
+    described.Format = Formats::getResourceFormat(desc.format);
+    described.SampleDesc.Count = 1;
+    described.Layout = D3D12_TEXTURE_LAYOUT_64KB_UNDEFINED_SWIZZLE;
+    return described;
+}
+
+// The tiles are the standard ones of the format, while the driver packs the mip levels that it chooses.
+gpu::Device::TileLayout Device::readTileLayout(ID3D12Resource& resource, const ImageDesc& desc) const {
+    UINT tiles = 0;
+    D3D12_PACKED_MIP_INFO packed{};
+    D3D12_TILE_SHAPE shape{};
+    UINT subresources = 0;
+    device->GetResourceTiling(&resource, &tiles, &packed, &shape, &subresources, 0, nullptr);
+
+    TileLayout layout = SparseTiles::getStandardLayout(desc);
+    layout.tailLevel = packed.NumPackedMips > 0 ? packed.NumStandardMips : desc.mipLevels;
+    layout.tailTiles = static_cast<int>(packed.NumTilesForPackedMips);
+    return layout;
+}
+
+// A room of its own holds the heap of the pool, which the image keeps until the GPU finished with it.
+gpu::Device::Image Device::makeSparseImage(const ImageDesc& desc, const ImageRules::Description& description) {
+    ImageRecord record{.description = description, .home = kShaderResource, .pool = tilePools.get(desc.tilePool.id)};
+    RetireQueue<Garbage>::Hold room = garbage.hold(2);
+    const D3D12_RESOURCE_DESC described = describeSparse(desc);
+    HResult::check(device->CreateReservedResource(&described, record.home, nullptr, IID_PPV_ARGS(record.resource.GetAddressOf())), std::format("create the {}x{} sparse image \"{}\"", desc.width, desc.height, desc.label));
+    setName(*record.resource.Get(), desc.label);
+    record.tiles.emplace(description, readTileLayout(*record.resource.Get(), desc));
+    record.slots.resize(record.tiles->getTileCount());
+    record.view = makeTextureView(*record.resource.Get(), description);
+    const Image made{images.add(std::move(record), desc.kept.id)};
+    room.keep();
+    return made;
 }
 
 gpu::Device::QuerySet Device::makeQuerySet(const QuerySetDesc& desc) try {
@@ -1333,8 +1412,6 @@ std::optional<bool> Device::getOcclusionResult(QuerySet queries, int index) cons
 
     return querySets.get(queries.id).results.getResult(index);
 }
-
-void Device::destroy(TilePool) noexcept {}
 
 void Device::destroy(QuerySet queries) noexcept {
     if (std::optional<QuerySetRecord> record = querySets.remove(queries.id)) {
@@ -1374,11 +1451,12 @@ void Device::continueHandles(std::uint32_t losses, std::size_t slots) noexcept {
     programs.continueAfter(losses, slots);
     pipelines.continueAfter(losses, slots);
     querySets.continueAfter(losses, slots);
+    tilePools.continueAfter(losses, slots);
     bundles.continueAfter(losses, slots);
 }
 
 std::size_t Device::getLastSlot() const noexcept {
-    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), bundles.getLastSlot()});
+    return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), tilePools.getLastSlot(), bundles.getLastSlot()});
 }
 
 void Device::destroy(Buffer buffer) noexcept {
@@ -1409,6 +1487,11 @@ void Device::destroy(Image image) noexcept {
         if (view) {
             garbage.retire({.object = std::move(view->resource), .heap = textureViews.get(), .handle = view->view}, fenceValue + 1);
         }
+    }
+
+    if (record->tiles) {
+        record->tiles->visitHeld([&](std::size_t tile) { record->pool->slots.give(record->slots[tile]); });
+        garbage.retire({.object = record->pool->heap}, fenceValue + 1);
     }
 
     // The view of the chroma of a frame, whose room the import reserved, and the unordered access views of a storage image go with the views of single mip levels, in the same heap.
@@ -1555,8 +1638,53 @@ void Device::copyIntoBuffer(BufferRecord& record, std::size_t offset, ID3D12Reso
     setListState(record, record.readState);
 }
 
-void Device::bindTiles(std::span<const TileBinding>) {
-    SparseTiles::refuse();
+// The queue changes the tiles after the lists that it holds and before the lists of the frame, which it takes at the end of the frame. The first uploads of the frame wait for the draws that read the memory of a tile before it changed hands. A binding that breaks the contract keeps the ones before it.
+void Device::bindTiles(std::span<const TileBinding> bindings) try {
+    if (isLost()) {
+        return;
+    }
+
+    rules.bindTiles();
+    if (bindings.empty()) {
+        return;
+    }
+
+    D3D12_RESOURCE_BARRIER moved{};
+    moved.Type = D3D12_RESOURCE_BARRIER_TYPE_ALIASING;
+    getTransferList().ResourceBarrier(1, &moved);
+    for (const TileBinding& binding : bindings) {
+        ImageRecord& record = images.get(binding.image.id);
+        if (!record.tiles) {
+            SparseTiles::refuse();
+        }
+
+        static_cast<void>(record.tiles->change(binding, record.pool->slots.getFreeCount()));
+        bindTile(record, binding);
+    }
+} catch (const CallFailure& failure) {
+    takeFailure(failure);
+}
+
+// The tiles of the tail are numbered along their first mip level, whatever its size.
+void Device::bindTile(ImageRecord& record, const TileBinding& binding) {
+    const TileLayout& layout = record.tiles->getLayout();
+    const std::size_t first = record.tiles->getTile(binding.mipLevel, binding.x, binding.y);
+    const bool tail = binding.mipLevel == layout.tailLevel;
+    const D3D12_TILE_REGION_SIZE one{.NumTiles = 1, .UseBox = FALSE};
+    const D3D12_TILE_RANGE_FLAGS flags = binding.bound ? D3D12_TILE_RANGE_FLAG_NONE : D3D12_TILE_RANGE_FLAG_NULL;
+    const UINT count = 1;
+    for (UINT index = 0; index < static_cast<UINT>(tail ? layout.tailTiles : 1); ++index) {
+        UINT& slot = record.slots[first + index];
+        if (binding.bound) {
+            slot = record.pool->slots.take();
+        }
+
+        const D3D12_TILED_RESOURCE_COORDINATE place{.X = static_cast<UINT>(binding.x) + index, .Y = static_cast<UINT>(binding.y), .Z = 0, .Subresource = static_cast<UINT>(binding.mipLevel)};
+        queue->UpdateTileMappings(record.resource.Get(), 1, &place, &one, binding.bound ? record.pool->heap.Get() : nullptr, 1, &flags, binding.bound ? &slot : nullptr, &count, D3D12_TILE_MAPPING_FLAG_NONE);
+        if (!binding.bound) {
+            record.pool->slots.give(slot);
+        }
+    }
 }
 
 void Device::writeImages(std::span<const ImageWrite> writes) try {
@@ -1566,7 +1694,11 @@ void Device::writeImages(std::span<const ImageWrite> writes) try {
 
     rules.writeImages();
     for (const ImageWrite& write : writes) {
-        ImageRules::checkWrite(images.get(write.image.id).description, write);
+        const ImageRecord& record = images.get(write.image.id);
+        ImageRules::checkWrite(record.description, write);
+        if (record.tiles) {
+            record.tiles->checkWrite(write);
+        }
     }
 
     rules.checkDistinctWrites(writes, [this](Image image) -> const ImageRules::Description& { return images.get(image.id).description; });
@@ -1578,13 +1710,15 @@ void Device::writeImages(std::span<const ImageWrite> writes) try {
     takeFailure(failure);
 }
 
-// The pixels of a region go into upload memory at the footprint that Direct3D 12 lays out for a subresource of its size, and the transfer list copies them into the region of the subresource of the mip level and layer, or of the slice of a volume at its depth, which alone it moves out of its state and back.
+// The pixels of a region go into upload memory at the footprint that Direct3D 12 lays out for a subresource of its size in whole blocks, and the transfer list copies them into the region of the subresource of the mip level and layer, or of the slice of a volume at its depth, which alone it moves out of its state and back.
 void Device::stageRegion(const ImageRecord& image, const ImageWrite& write) {
     const ImageRules::Description& description = image.description;
     const Region& region = write.region;
+    const ImageInfo::Block block = ImageInfo::getBlock(description.format);
     D3D12_RESOURCE_DESC desc = image.resource->GetDesc();
-    desc.Width = static_cast<UINT64>(region.width);
-    desc.Height = static_cast<UINT>(region.height);
+    desc.Width = static_cast<UINT64>((region.width + block.width - 1) / block.width * block.width);
+    desc.Height = static_cast<UINT>((region.height + block.height - 1) / block.height * block.height);
+    desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
     desc.DepthOrArraySize = 1;
     desc.MipLevels = 1;
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};

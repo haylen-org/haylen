@@ -32,6 +32,8 @@
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/SparseTiles.hpp"
+#include "gpu/TileSlots.hpp"
 #include "gpu/WindowSamples.hpp"
 #include "gpu/d3d12/BufferArena.hpp"
 #include "gpu/d3d12/Capturer.hpp"
@@ -228,6 +230,12 @@ class Device final : public gpu::Device {
         D3D12_CPU_DESCRIPTOR_HANDLE handle{};
     };
 
+    // The heap of a tile pool with the places of its tiles, which its images hold on to once the pool itself is destroyed.
+    struct TilePoolRecord {
+        Microsoft::WRL::ComPtr<ID3D12Heap> heap{};
+        TileSlots slots;
+    };
+
     // An image or a view of one, which shares the resource of its image and samples its range through a view of its own. An image keeps the ids of its views, which go with it, and the views of single mip levels that the generation of its mip levels samples, made the first time it generates them.
     struct ImageRecord {
         Microsoft::WRL::ComPtr<ID3D12Resource> resource{};
@@ -248,6 +256,10 @@ class Device final : public gpu::Device {
         // The release of a video frame of a producer and the shared fence that the queue waited for before it read the frame.
         FrameHold frameHold{};
         Microsoft::WRL::ComPtr<ID3D12Fence> frameFence{};
+        // The tiles of a sparse image, the pool that they come from and the place of each one that holds memory.
+        std::optional<SparseTiles> tiles{};
+        std::shared_ptr<TilePoolRecord> pool{};
+        std::vector<UINT> slots{};
     };
 
     struct SamplerRecord {
@@ -447,6 +459,10 @@ class Device final : public gpu::Device {
     static void addTransition(std::array<D3D12_RESOURCE_BARRIER, kMaxPassBarriers>& barriers, UINT& count, ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after, UINT subresource) noexcept;
     void stagePixels(const ImageRecord& image, std::span<const std::span<const std::byte>> levels);
     void stageRegion(const ImageRecord& image, const ImageWrite& write);
+    [[nodiscard]] static D3D12_RESOURCE_DESC describeSparse(const ImageDesc& desc) noexcept;
+    [[nodiscard]] TileLayout readTileLayout(ID3D12Resource& resource, const ImageDesc& desc) const;
+    [[nodiscard]] Image makeSparseImage(const ImageDesc& desc, const ImageRules::Description& description);
+    void bindTile(ImageRecord& record, const TileBinding& binding);
     void makeLevelViews(ImageRecord& image);
     void moveLevel(const ImageRecord& image, int mipLevel, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after);
     [[nodiscard]] D3D12_GPU_DESCRIPTOR_HANDLE writeTextureTable(D3D12_CPU_DESCRIPTOR_HANDLE view);
@@ -541,6 +557,7 @@ class Device final : public gpu::Device {
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
     HandleTable<QuerySetRecord> querySets{"query set"};
+    HandleTable<std::shared_ptr<TilePoolRecord>> tilePools{"tile pool"};
 
     // The pipelines that compile on the queues of the engines, by their handles.
     Compiles compiles;
