@@ -88,7 +88,7 @@ class EditorCheck {
         await new Promise((resolve) => setTimeout(resolve, 200));
         return ran.error.phase === 'startup' && ran.error.message.includes('never starts') && stack.message.includes('never starts') && check.errors.length === 0;
     `;
-    // The steps of the mirror of screen readers hand the mirror of the page updates of their own once the runtime is disposed of, so no update of the engine comes between, and every element they give takes the focus and activates, which no step asks the engine for. Each update is the records that the engine writes, in little-endian order: whether it replaces the tree, the focus, the removed ids and each element with its id, parent, order, bounds, offset, role, states, actions, live setting, whether it clips its children, the native view that it shows, its texts, its places in its text and its selection.
+    // The steps of the mirror of screen readers hand the mirror of the page updates of their own once the runtime is disposed of, so no update of the engine comes between, and every element they give takes the focus and activates, which no step asks the engine for. Each update is the records that the engine writes, in little-endian order: whether it replaces the tree, the focus, the removed ids and each element with its id, parent, order, bounds, offset, role, states, actions, live setting, whether it clips its children, the native view that it shows, the word for its role, its label, its value and its hint, its places in its text and its selection.
     static kMirror = [
         "const mirror = Module.haylenPage.accessibility;",
         "const element = (id, parent, order, role, label) => ({ id, parent, order, bounds: [0, order * 20, 100, 20], role, label });",
@@ -102,7 +102,7 @@ class EditorCheck {
         "        add(8, each.id); add(8, each.parent); add(4, each.order);",
         "        [...each.bounds, 0, 0].forEach(decimal);",
         "        [mirror.constructor.kRoleNames.indexOf(each.role), 0, 3, 0, 0].forEach((small) => add(1, small));",
-        "        add(8, 0); text(each.label); text(''); text('');",
+        "        add(8, 0); text(''); text(each.label); text(''); text('');",
         "        add(4, 0); add(4, 0); add(4, 0); add(4, 0); add(4, 0);",
         "    }",
         "    return new Uint8Array(bytes);",
