@@ -428,6 +428,17 @@ scene.push({
 })
 ```
 
+The width goes from `widthStart` at the head to `widthEnd` at the end of the life, evenly or along a `widthCurve`. The colors spread evenly over the same life, or lie each at its time of `colorTimes`. So a comet swells behind its head and burns white only at the very front:
+
+```lua
+local particles2d = require('haylen.particles2d')
+
+local comet = particles2d.newTrail({
+    lifetime = 0.8, widthStart = 6, widthEnd = 40, widthCurve = {points = {0, 1, 0}},
+    colors = {'#FFFFFFFF', '#FFFFA030', '#00FF2000'}, colorTimes = {0, 0.1, 1}, blend = 'additive',
+})
+```
+
 ## Lights, glow and distortion
 
 Particles can light the scene in a lit canvas of the [lighting guide](lighting.md). The `light` option puts one light at the emitter while it has particles, which can flicker and fade with them. The `particleLights` option puts a small light on some particles in their own colors. Lights draw only in lit canvases, so the same emitter works in every canvas. The `emission` option makes particles glow at night.

@@ -19,6 +19,8 @@ void Trail2D::validate(const Options& settings) {
     if (!(settings.widthStart >= 0.0F && settings.widthEnd >= 0.0F) || settings.colors.empty()) {
         throw std::invalid_argument("A trail needs widths of at least 0 and at least one color.");
     }
+
+    Ribbon2D::checkTimes(settings.colorTimes, settings.colors.size());
 }
 
 Trail2D::Trail2D(Options settings) : options(std::move(settings)) {
@@ -85,7 +87,7 @@ void Trail2D::draw(graphics2d::Renderer2D& renderer) const {
 }
 
 void Trail2D::drawLine(graphics2d::Renderer2D& renderer) const {
-    ribbon.draw(renderer, line, places, {.widthStart = options.widthStart, .widthEnd = options.widthEnd, .colors = options.colors}, options.texture, options.order);
+    ribbon.draw(renderer, line, places, {.widthStart = options.widthStart, .widthEnd = options.widthEnd, .widthCurve = &options.widthCurve, .colors = options.colors, .colorTimes = options.colorTimes}, options.texture, options.order);
     line.clear();
     places.clear();
 }

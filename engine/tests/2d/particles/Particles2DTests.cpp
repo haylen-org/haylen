@@ -1201,6 +1201,24 @@ TEST_F(Particles2DTest, DistortionParticlesBendOnlyCompositedCanvases) {
     EXPECT_EQ(drawFrame({&haze}, math::Color::white()).sprites, 5U);
 }
 
+// A curve swells the ribbon in the middle and never turns its width inside out, and the times hold the colors where the app wants them.
+TEST_F(Particles2DTest, ARibbonFollowsItsWidthCurveAndTheTimesOfItsColors) {
+    const math::EasingCurve swell = math::EasingCurve::points({{0.0F, 0.0F}, {0.5F, 1.0F}, {1.0F, 0.0F}});
+    const Ribbon2D::Style style{.widthStart = 4.0F, .widthEnd = 20.0F, .widthCurve = &swell, .colors = {}};
+    EXPECT_FLOAT_EQ(Ribbon2D::widthAt(style, 0.0F), 4.0F);
+    EXPECT_FLOAT_EQ(Ribbon2D::widthAt(style, 0.5F), 20.0F);
+    EXPECT_FLOAT_EQ(Ribbon2D::widthAt(style, 1.0F), 4.0F);
+    const math::EasingCurve past = math::EasingCurve::points({{0.0F, 0.0F}, {0.5F, 3.0F}, {1.0F, 1.0F}});
+    EXPECT_EQ(Ribbon2D::widthAt({.widthStart = 10.0F, .widthEnd = 0.0F, .widthCurve = &past, .colors = {}}, 0.5F), 0.0F);
+
+    const std::vector<math::Color> colors{math::Color::white(), {1.0F, 0.0F, 0.0F, 1.0F}, math::Color::transparent()};
+    const std::vector<float> times{0.0F, 0.1F, 1.0F};
+    EXPECT_FLOAT_EQ(Ribbon2D::colorAt(colors, times, 0.05F).g, 0.5F);
+    EXPECT_EQ(Ribbon2D::colorAt(colors, times, 0.1F), colors[1]);
+    EXPECT_FLOAT_EQ(Ribbon2D::colorAt(colors, times, 0.55F).a, 0.5F);
+    EXPECT_THROW(Trail2D({.colors = colors, .colorTimes = {0.0F, 1.0F}}), std::invalid_argument);
+}
+
 TEST_F(Particles2DTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     ParticleEmitter2D streaks({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .trail = {.length = 4, .lifetime = 0.4F}});
     streaks.burst(2);
@@ -1238,7 +1256,7 @@ TEST_F(Particles2DTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     const std::vector<math::Vec2> line{{0.0F, 0.0F}, {10.0F, 0.0F}, {20.0F, 5.0F}};
     const std::vector<float> places{0.0F, 0.5F, 1.0F};
     const std::vector<float> widths{8.0F, 4.0F, 0.0F};
-    const std::vector<math::Color> tints{math::Color::white(), Ribbon2D::colorAt(colors, 0.5F), math::Color::transparent()};
+    const std::vector<math::Color> tints{math::Color::white(), Ribbon2D::colorAt(colors, {}, 0.5F), math::Color::transparent()};
     EXPECT_FLOAT_EQ(tints[1].a, 0.5F);
     Ribbon2D ribbon;
     // clang-format off
@@ -1268,7 +1286,7 @@ TEST_F(Particles2DTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     const std::vector<float> crowdedPlaces{0.0F, 0.01F, 0.5F, 1.0F};
     const std::vector<math::Vec2> smooth{{0.0F, 0.0F}, {100.0F, 0.0F}, {200.0F, 0.0F}};
     const std::vector<float> smoothWidths{22.0F, 11.0F, 0.0F};
-    const std::vector<math::Color> smoothTints{math::Color::white(), Ribbon2D::colorAt(colors, 0.5F), math::Color::transparent()};
+    const std::vector<math::Color> smoothTints{math::Color::white(), Ribbon2D::colorAt(colors, {}, 0.5F), math::Color::transparent()};
     // clang-format off
     const std::size_t crowdedVertices = drawn([&](graphics2d::Renderer2D& renderer) {
         ribbon.draw(renderer, crowded, crowdedPlaces, {.widthStart = 22.0F, .widthEnd = 0.0F, .colors = colors}, {}, {});

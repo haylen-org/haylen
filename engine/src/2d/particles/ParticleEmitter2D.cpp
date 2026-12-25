@@ -144,12 +144,7 @@ void ParticleEmitter2D::validateLook(const EmitterConfig2D& settings) {
         throw std::invalid_argument("A particle frame rate must be positive and finite.");
     }
 
-    if (!settings.colorTimes.empty()) {
-        const bool inside = std::all_of(settings.colorTimes.begin(), settings.colorTimes.end(), [](float value) { return value >= 0.0F && value <= 1.0F; });
-        if (settings.colorTimes.size() != settings.colors.size() || !inside || !std::is_sorted(settings.colorTimes.begin(), settings.colorTimes.end())) {
-            throw std::invalid_argument("Particle color times need one time from 0 to 1 for each color, in growing order.");
-        }
-    }
+    Ribbon2D::checkTimes(settings.colorTimes, settings.colors.size());
 
     const bool scaleValid = !settings.endSizeScale || settings.endSizeScale->min >= 0.0F;
     if (!scaleValid || !(settings.aspect.min > 0.0F) || !(settings.stretch >= 0.0F) || !(settings.rotationStep >= 0.0F) || !(settings.pixelSnap >= 0.0F)) {
@@ -1379,36 +1374,18 @@ ParticleEmitter2D::Emission ParticleEmitter2D::planEmission(float deltaSeconds) 
 
 math::Color ParticleEmitter2D::colorAt(float life) const noexcept {
     const std::vector<math::Color>& colors = config.colors;
-    const std::size_t count = colors.size();
-    if (count == 1) {
-        return colors.front();
+    if (config.colorBlend != EmitterConfig2D::ColorBlend::Steps) {
+        return Ribbon2D::colorAt(colors, config.colorTimes, life);
     }
 
     const float progress = math::Math::saturate(life);
-    const bool steps = config.colorBlend == EmitterConfig2D::ColorBlend::Steps;
     if (config.colorTimes.empty()) {
-        if (steps) {
-            return colors[std::min(static_cast<std::size_t>(progress * static_cast<float>(count)), count - 1)];
-        }
-
-        const float scaled = progress * static_cast<float>(count - 1);
-        const auto index = std::min(static_cast<std::size_t>(scaled), count - 2);
-        return math::Color::lerp(colors[index], colors[index + 1], scaled - static_cast<float>(index));
+        return colors[std::min(static_cast<std::size_t>(progress * static_cast<float>(colors.size())), colors.size() - 1)];
     }
 
     const std::vector<float>& times = config.colorTimes;
     const auto after = std::upper_bound(times.begin(), times.end(), progress);
-    if (after == times.begin()) {
-        return colors.front();
-    }
-
-    const auto index = static_cast<std::size_t>(after - times.begin()) - 1;
-    if (index + 1 >= count || steps) {
-        return colors[index];
-    }
-
-    const float span = times[index + 1] - times[index];
-    return span > 0.0F ? math::Color::lerp(colors[index], colors[index + 1], (progress - times[index]) / span) : colors[index + 1];
+    return after == times.begin() ? colors.front() : colors[static_cast<std::size_t>(after - times.begin()) - 1];
 }
 
 math::Color ParticleEmitter2D::particleColor(std::size_t index) const noexcept {

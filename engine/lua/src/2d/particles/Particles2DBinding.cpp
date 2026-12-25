@@ -741,7 +741,13 @@ haylen::particles2d::Trail2D::Options Particles2DBinding::readTrailOptions(lua_S
     fields.read("maxPoints", options.maxPoints);
     fields.read("widthStart", options.widthStart);
     fields.read("widthEnd", options.widthEnd);
+    if (lua_getfield(L, index, "widthCurve") != LUA_TNIL) {
+        readCurve(L, "widthCurve", options.widthCurve);
+    }
+
+    lua_pop(L, 1);
     fields.read("colors", options.colors);
+    fields.read("colorTimes", options.colorTimes);
     fields.read("texture", options.texture);
     return options;
 }
@@ -1042,13 +1048,15 @@ int Particles2DBinding::trailConfigure(lua_State* L) {
 }
 
 void Particles2DBinding::pushTrailOptions(lua_State* L, const haylen::particles2d::Trail2D::Options& options) {
-    lua_createtable(L, 0, 10);
+    lua_createtable(L, 0, 12);
     setValue(L, "lifetime", options.lifetime);
     setValue(L, "minDistance", options.minDistance);
     setValue(L, "maxPoints", options.maxPoints);
     setValue(L, "widthStart", options.widthStart);
     setValue(L, "widthEnd", options.widthEnd);
+    setValue(L, "widthCurve", options.widthCurve);
     setValue(L, "colors", options.colors);
+    setValue(L, "colorTimes", options.colorTimes);
 
     if (options.texture.isValid()) {
         setValue(L, "texture", options.texture);

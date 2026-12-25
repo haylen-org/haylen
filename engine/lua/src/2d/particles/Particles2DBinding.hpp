@@ -66,7 +66,7 @@ class Particles2DBinding final {
     static constexpr std::array<std::string_view, 2> kFlickerFields{"speed", "amount"};
     static constexpr std::array<std::string_view, 3> kParticleLightFields{"radius", "intensity", "max"};
     static constexpr std::array<std::string_view, 1> kFilterFields{"mask"};
-    static constexpr std::array<std::string_view, 7> kTrailOptionFields{"lifetime", "minDistance", "maxPoints", "widthStart", "widthEnd", "colors", "texture"};
+    static constexpr std::array<std::string_view, 9> kTrailOptionFields{"lifetime", "minDistance", "maxPoints", "widthStart", "widthEnd", "widthCurve", "colors", "colorTimes", "texture"};
     static constexpr std::array<std::string_view, 9> kTrailOrderFields{"layer", "depth", "sortOffset", "visibility", "blend", "material", "emission", "unshaded", "lightMask"};
 
     [[nodiscard]] static haylen::particles2d::EmitterConfig2D readConfig(lua_State* L, int index, haylen::particles2d::EmitterConfig2D config, lua::Table::FieldNames extraFields, const lua::OpenTable* outer = nullptr);

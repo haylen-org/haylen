@@ -7,6 +7,7 @@
 #include "haylen/2d/particles/Ribbon2D.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -22,9 +23,16 @@ class Trail2D final {
         float lifetime = 0.4F;
         float minDistance = 4.0F;
         std::size_t maxPoints = 64;
+
+        // The width at the head and at the end of the life, which the curve eases between.
         float widthStart = 12.0F;
         float widthEnd = 0.0F;
+        math::EasingCurve widthCurve{};
+
+        // The colors over the life of a point, spread evenly, or each at its time of `colorTimes` from 0 to 1, in growing order.
         std::vector<math::Color> colors{math::Color::white(), math::Color::transparent()};
+        std::vector<float> colorTimes{};
+
         graphics::Texture texture{};
         graphics2d::DrawOrder2D order{};
     };

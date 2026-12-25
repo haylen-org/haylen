@@ -257,6 +257,7 @@ TEST(Particles2DTest, CreatesSystemsTrailsAndImageShapes) {
     EXPECT_EQ(fixture.lua("collectgarbage() collectgarbage() local ring = system:emitter('ring') ring:clear() ring:burst(3) for step = 1, 10 do ring:update(0.05) end return ring.count"), "0");
 
     EXPECT_EQ(fixture.lua("return trail.count .. ' ' .. trail.config.widthStart .. ' ' .. trail.config.blend .. ' ' .. trail.config.layer"), "5 10.0 additive 2");
+    EXPECT_EQ(fixture.lua("trail:configure({widthCurve = 'quadOut', colorTimes = {0.2, 0.6}}) return trail.config.widthCurve .. ' ' .. #trail.config.colorTimes"), "quadOut 2");
     EXPECT_EQ(fixture.lua("trail:configure({widthStart = 4, maxPoints = 3}) return trail.count .. ' ' .. trail.config.widthStart .. ' ' .. trail.config.layer"), "3 4.0 2");
     EXPECT_EQ(fixture.lua("trail.emitting = false trail:update(1) return trail.count .. ' ' .. tostring(trail.alive)"), "0 false");
     EXPECT_NE(fixture.lua("particles2d.newTrail({lifetime = 0})").find("positive, finite lifetime"), std::string::npos);

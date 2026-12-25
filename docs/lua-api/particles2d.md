@@ -797,12 +797,14 @@ Creates a [`Trail2D`](#trail2d), a ribbon that follows a moving point. The table
 | `lifetime` | number | `0.4` | The seconds each point of the ribbon lives, which sets how long the ribbon is behind a moving point. |
 | `minDistance` | number | `4` | The distance the position moves before the trail adds a point. |
 | `maxPoints` | integer | `64` | The most points the trail keeps, from 2 to 4096. The oldest goes when a new one needs room. |
-| `widthStart`, `widthEnd` | number | `12`, `0` | The width at the head and at the tail. |
-| `colors` | table | `{'#FFFFFFFF', '#00FFFFFF'}` | Colors spread evenly from the head to the tail. |
+| `widthStart`, `widthEnd` | number | `12`, `0` | The width at the head and at the end of the life of a point. |
+| `widthCurve` | curve | `'linear'` | How the width goes from the one to the other, a [curve](#look) such as `{points = {0, 1, 0}}`, which reaches `widthEnd` in the middle of the life and comes back to `widthStart`. |
+| `colors` | table | `{'#FFFFFFFF', '#00FFFFFF'}` | Colors over the life of a point, spread evenly or at `colorTimes`. |
+| `colorTimes` | table | none | One time from 0 to 1 for each color, in growing order, such as `{0, 0.1, 1}`. An empty table spreads the colors evenly again. |
 | `texture` | Texture | white | An image stretched along the ribbon from the head, across its width. |
 | `layer`, `depth`, `sortOffset`, `visibility`, `blend`, `material`, `emission`, `unshaded`, `lightMask` | | | The draw order of the ribbon, as in [`graphics2d.draw`](graphics2d.md#draw-order). |
 
-The options are checked, and these errors can come up: `A trail needs a positive, finite lifetime and a minimum distance of at least 0.`, `A trail keeps from 2 to 4096 points.` and `A trail needs widths of at least 0 and at least one color.`
+The options are checked, and these errors can come up: `A trail needs a positive, finite lifetime and a minimum distance of at least 0.`, `A trail keeps from 2 to 4096 points.`, `A trail needs widths of at least 0 and at least one color.`, `Particle color times need one time from 0 to 1 for each color, in growing order.` and the error of a `widthCurve` that is a function, which [curves](#look) list.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
