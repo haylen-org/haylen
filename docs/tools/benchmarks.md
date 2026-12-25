@@ -129,6 +129,20 @@ haylen engine bench --suite lua --target ios --device-farm "Apple iPhone 16"
 
 The run creates a project of Device Farm and runs the benchmark once for each graphics API on every phone. On Android it uploads the test app, a test package with the program of a benchmark that draws nothing and a test specification, whose commands run on the host of each phone: they start the benchmark through adb and keep its rows and its exit status with the files of the job. The hosts of iPhones and iPads start apps only through XCTest, and they read no files of an app. So on iOS the run uploads the test app and the runner of the UI tests of apps with the test of `engine/bench/support/apple/BenchmarkTests.swift`. The test launches the app with `--show-results`, which keeps the app open once the benchmark ends and shows its exit status and its rows in its window. The test reads them through the accessibility tree and prints them into its log. The run downloads the files of every job and shows one report for each phone. Whatever the run ends with, it deletes the project and checks that it is gone. The [hardware testing guide](hardware-testing.md#real-devices-on-device-farm) gives the cost and the credentials.
 
+## What a frame may cost
+
+A budget is the most time that a row may take. An app that draws 60 frames in a second has 16.7 milliseconds for each one. On the Mac these budgets leave half of that for the app itself, and on a modest phone the scenes of the suites may fill it:
+
+| Rows | A Mac with an M4 | A modest phone, such as one with an Adreno 610 |
+| --- | --- | --- |
+| A whole frame of `render2d` or `render3d` | 8 ms on the CPU and 8 ms on the GPU | 16 ms on the CPU and 16 ms on the GPU |
+| A simulation: the steps of `physics2d`, `physics3d`, `navigation3d`, `particles2d`, `particles3d`, `nodes2d`, `nodes3d`, `animation2d`, `animation3d` and `terrain3d` | 2 ms | 4 ms |
+| A load or a bake, such as reading a model, building a navigation mesh or compiling pipelines at the start | No budget, only its number | No budget, only its number |
+
+The CPU and the GPU work at the same time, so each one has the whole budget. Compare the CPU with `Average ms` and the GPU with `GPU ms`. Where the GPU is the slower one, the time of the CPU holds the wait for it, as [the columns](#what-the-numbers-mean) explain. The rows were made to push one part of the engine, so a row over its budget tells which count an app has to keep lower on that device.
+
+The counts of a row stand in three places. Its name says how much it holds, such as `3D pile of 4000 boxes falling, 4 threads`. The columns `Draws`, `Instances` and `Upload KB` of `render2d` and `render3d` say what its last frame drew. The program of the suite in `engine/bench/`, such as `Render3DBenchmark.cpp`, builds the scene, with its counts as constants.
+
 ## Software rasterizers
 
 Machines without a GPU, such as containers and the runners of continuous integration, draw through software rasterizers: Mesa lavapipe for Vulkan and Mesa llvmpipe for OpenGL on Linux, WARP for Direct3D on Windows, and SwiftShader for WebGPU in a headless Chrome. They draw the same pixels as a GPU, but on the processor. So their numbers measure the processor and the rasterizer, not a GPU, and they only compare runs on the same machine. A report of such numbers names the rasterizer, which the first line of the output gives. The timer queries of OpenGL on llvmpipe measure only how long the commands take to reach the rasterizer, which draws them later on its own threads, and the first query of a context reports a time far longer than the run. So on llvmpipe the `GPU ms` of OpenGL means little, and `Frame ms` shows the cost of the frame.
