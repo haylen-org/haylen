@@ -188,7 +188,7 @@ using haylen::platform::AccessibilityElements;
 #if TARGET_OS_OSX
     return self.window != nil ? self.window.backingScaleFactor : 1.0;
 #else
-    return self.window != nil ? self.window.screen.scale : 1.0;
+    return self.window != nil ? self.traitCollection.displayScale : 1.0;
 #endif
 }
 

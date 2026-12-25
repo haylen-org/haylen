@@ -669,10 +669,14 @@ using haylen::platform::TextInput;
 #endif
 }
 
-// A frame of the keyboard that the notification holds under the key, in points of the view of the app.
+// A frame of the keyboard that the notification holds under the key, in points of the view of the app, which is empty on visionOS, whose windows have no screen that a frame could be on.
 - (CGRect)keyboardFrame:(NSNotification*)notification key:(NSString*)key in:(UIView*)host {
+#if TARGET_OS_VISION
+    return CGRectZero;
+#else
     const CGRect screen = [notification.userInfo[key] CGRectValue];
     return [host convertRect:screen fromCoordinateSpace:host.window.windowScene.screen.coordinateSpace];
+#endif
 }
 
 // The part of the view of the app that the keyboard covers once it stops, in points.
