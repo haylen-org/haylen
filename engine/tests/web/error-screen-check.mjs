@@ -6,6 +6,7 @@ import { Screenshot } from "./support/screenshot.mjs";
 class ErrorScreenCheck {
     static kWidth = 960;
     static kHeight = 540;
+    static kCopyMilliseconds = 10000;
     static kErrorBackground = [0x16, 0x19, 0x25];
     static kButtonColor = [0x2e, 0x34, 0x47];
     static kMagenta = [255, 0, 255];
@@ -124,6 +125,18 @@ class ErrorScreenCheck {
         return this.session.evaluate("navigator.clipboard ? navigator.clipboard.readText() : ''", { awaitPromise: true });
     }
 
+    // Reads the clipboard until it holds the report of the app or the bound passes, and returns what it holds.
+    async copiedReport() {
+        const deadline = Date.now() + ErrorScreenCheck.kCopyMilliseconds;
+        let text = await this.clipboard();
+        while (!text.includes("The error screen check stops the app.") && Date.now() < deadline) {
+            await DevtoolsSession.pause(100);
+            text = await this.clipboard();
+        }
+
+        return text;
+    }
+
     // The app stops once E is pressed or a link asks for it, and the error screen replaces its magenta.
     async stop(name) {
         const since = this.session.log.length;
@@ -157,8 +170,7 @@ class ErrorScreenCheck {
     async followGranted() {
         const session = this.session;
         await session.pressKey("c", "KeyC", 67);
-        await DevtoolsSession.pause(500);
-        const copied = await this.clipboard();
+        const copied = await this.copiedReport();
         session.step("copied", copied.startsWith("The app stopped with an error") && copied.includes("The error screen check stops the app."));
         if ((await this.restart("restarted by the key", () => this.pressR())) && (await this.stop("stopped again"))) {
             const button = await this.findButton(1);
@@ -178,8 +190,7 @@ class ErrorScreenCheck {
         await DevtoolsSession.pause(500);
         session.step("kept off until the finger lifts", !(await this.clipboard()).includes("The error screen check stops the app."));
         await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-        await DevtoolsSession.pause(500);
-        session.step("copied by a tap", (await this.clipboard()).includes("The error screen check stops the app."));
+        session.step("copied by a tap", (await this.copiedReport()).includes("The error screen check stops the app."));
     }
 
     async followRefused() {
