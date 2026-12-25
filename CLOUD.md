@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | 🔶 AWS EC2 | None, and nothing runs on AWS until January | About US$296 with US$36 of tax (Cost Explorer of 2026-12-23) | US$310 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | One spot Windows machine of 32 vCPU, by the word of the owner of 2026-12-24, and nothing after it until January | About US$296 with US$36 of tax (Cost Explorer of 2026-12-23) | US$310 | 🟡 |
 | 🟢 | 🔷 Azure | The prepared Windows machine haylen-batch-windows, with main under MSVC and its tests | US$0.20 before the batch of today (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the small checks of the streams | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
-| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 alone, at work since 2026-12-23 11:50 with the builds of main and of the branches, the engine and GPU tests, the captures and the shaders of the lines | €97.20 before tax: €26.10 for haylen-mac-1, €47.30 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-24 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
+| 🟢 | 🟣 Scaleway | A Linux machine of 32 vCPU for one night, and the M4 Mac haylen-batch-mac3, at work since 2026-12-23 11:50 with the builds of main and of the branches, the engine and GPU tests, the captures and the shaders of the lines | €97.20 before tax: €26.10 for haylen-mac-1, €47.30 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-24 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web and the Android devices, started by hand | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-25 01:03, with the first extension of the Windows batch on Azure and the queue that the M4 Mac runs without anybody there until Monday
+Last updated: 2026-12-25 02:34, with the Linux machine, the spot Windows machine and the queue of the Windows laptop
 
 ## 🏃 Running Now
 
@@ -19,13 +19,14 @@ Last updated: 2026-12-25 01:03, with the first extension of the Windows batch on
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | windows-release-1225 | 🪟 Windows | c6i.8xlarge | Spot | us-east-1f | 2026-12-25 02:23 | 2026-12-25 07:23, by a timer that terminates it, and by its own shutdown | The Release SDK of KB-792 with an app and its verification, the consumers of KB-537, both test programs with the new pin of Varn | US$1.63 | US$10 at most with its disk and tax, estimate |
 
 ### 🟣 Scaleway
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day. From 2026-12-25 to 2026-12-28 it runs a queue of 99 jobs alone, each with a log of its own, by the word of the owner of 2026-12-24 | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the comparison of the GPU calls of the 3D renderer before and after its split, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €47.30 |
+| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day. Once the lines stop it runs a queue of about 110 jobs alone until 2026-12-28, each with a log of its own, by the word of the owner of 2026-12-24 | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the comparison of the GPU calls of the 3D renderer before and after its split, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €47.30 |
+| 🟢 | haylen-batch-linux | 🐧 Linux | POP2-HC-32C-64G with a volume of 400 GB | Hourly, by the word of the owner of 2026-12-24 | fr-par-2 | 2026-12-25 02:19 | 2026-12-25 10:19, by a timer that deletes it with its volume and address | The quick start on a clean machine, main and the branch of the UI in Debug, the consumers of KB-537, the sanitizers, the fuzzers, Release and the GPU tests on Mesa | €0.85 | €7 at most with its volume, estimate |
 
 ### 🔷 Azure
 
@@ -38,6 +39,7 @@ Last updated: 2026-12-25 01:03, with the first extension of the Windows batch on
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | The Mac | 🍎 macOS | Yes, one build at a time | 2026-11-30 | The small checks of the streams before they land on main, with no new full build | 33 GB |
+| 🟢 | The Windows laptop | 🪟 Windows, 🎮 GPU | Yes, one build at a time | 2026-12-25 01:18 | A queue of 25 jobs that runs alone: main in Debug under MSVC, both test programs with repeats, the GPU tests on both of its GPUs, the test project | 40 GB |
 
 ### 📱 AWS Device Farm
 
