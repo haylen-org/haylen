@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (7 tasks) | DOING (18 tasks) | BLOCKED (7 tasks) | REVIEW (1 task) | TESTING (91 tasks) | DONE (639 tasks, 30 days) |
+| TODO (7 tasks) | DOING (17 tasks) | BLOCKED (7 tasks) | REVIEW (1 task) | TESTING (92 tasks) | DONE (639 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-795 · Um material recusado pela tampa de um corte mostra a tela de erro em vez de fechar o app](#kb-795)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
@@ -18,10 +18,10 @@
 | — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
 | — | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
 | — | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟡 medium · `task` · 5/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
-| — | **[KB-799 · Um arquivo solto sobre a janela chega ao app em toda plataforma que tem esse gesto](#kb-799)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
-| — | **[KB-800 · Os acertos pequenos que as revisões anotaram](#kb-800)**<br>🟡 medium · `chore` · 5/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
-| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
-| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
+| — | **[KB-800 · Os acertos pequenos que as revisões anotaram](#kb-800)**<br>🟡 medium · `chore` · 5/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
+| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
+| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
 | — | — | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
 | — | — | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
 | — | — | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
@@ -92,10 +92,10 @@
 | — | — | — | — | **[KB-771 · Plugin `push-notifications` com o serviço de push de cada sistema](#kb-771)**<br>🟡 medium · `feature` · 7/10 | **[KB-246 · Uma amostra de XR em samples/xr/ (categoria nova)](#kb-246)**<br>🟡 medium · `feature` · 3/10 |
 | — | — | — | — | **[KB-776 · O playground do site usa o contrato do editor da versão atual, com a aba de depuração](#kb-776)**<br>🟡 medium · `feature` · 5/10 | **[KB-244 · Um app 3D de produto real com dados falsos em samples/apps/](#kb-244)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | **[KB-780 · Vidro perto da borda de um objeto mostra o fundo errado](#kb-780)**<br>🟡 medium · `bug` · 4/10 | **[KB-213 · Conforto e interface em XR como ajudantes de haylen.xr](#kb-213)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | **[KB-211 · AR de celular por plugin](#kb-211)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-203 · Splats gaussianos](#kb-203)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-175 · Corpos moles](#kb-175)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | — | **[KB-167 · Física 3D pela Jolt Physics, como dependência fixada no CMake da engine, com o mesmo cuidado da física 2D](#kb-167)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-799 · Um arquivo solto sobre a janela chega ao app em toda plataforma que tem esse gesto](#kb-799)**<br>🟡 medium · `feature` · 5/10 | **[KB-211 · AR de celular por plugin](#kb-211)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | **[KB-203 · Splats gaussianos](#kb-203)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-175 · Corpos moles](#kb-175)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-167 · Física 3D pela Jolt Physics, como dependência fixada no CMake da engine, com o mesmo cuidado da física 2D](#kb-167)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-166 · Texturas de animação de vértices](#kb-166)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-165 · Opções de animação na preparação de modelos](#kb-165)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-162 · IK e animação procedural como modificadores de esqueleto em pilha depois da animação](#kb-162)**<br>🟡 medium · `feature` · 5/10 |
@@ -1003,11 +1003,11 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Linux, com o SDK de desktop da `main`:** `haylen app test samples/tests --target linux --ui-test TextInputTests`, que também roda no job `linux-ui` de `desktop-devices.yml`. Esperado: Os 3 testes passam: o texto digitado num campo, com um acento feito por tecla morta e uma tecla segurada, chega inteiro ao app.
+- [x] **Linux, com o SDK de desktop da `main`:** `haylen app test samples/tests --target linux --ui-test TextInputTests`, que também roda no job `linux-ui` de `desktop-devices.yml`. Esperado: Os 3 testes passam: o texto digitado num campo, com um acento feito por tecla morta e uma tecla segurada, chega inteiro ao app.
 - [ ] **GitHub, workflow Desktop Devices:** Job `windows-ui`, na primeira execução à mão. Esperado: Os testes de interface do Windows passam, com a resolução e o idioma japonês que o job instala, e o tempo medido define o limite do job.
 - [ ] **GitHub, workflow Apple Devices:** Job `apple-ui`: os testes do Haylen Island no iPhone e no Apple TV, `ControlsTests` do Haylen Dashboard, `ControlsTests` e `HomeStateTests` do Haylen Home e `FeaturedCardTests` do Haylen Music no iPad mini. Esperado: Todos passam, e o tempo medido define o limite do job.
 - [ ] **GitHub, workflow Android Devices:** Job `android-ui`: `HomeStateTests` do Haylen Home. Esperado: Todos passam, e o tempo medido define o limite do job.
-- [ ] **Linux com `ibus-mozc`:** Sem teste pronto: escrever em japonês num campo do projeto de testes, com o IBus ligado antes do app. Esperado: A composição aparece no campo enquanto a pessoa escreve, e o texto escolhido entra uma vez só.
+- [x] **Linux com `ibus-mozc`:** Sem teste pronto: escrever em japonês num campo do projeto de testes, com o IBus ligado antes do app. Esperado: A composição aparece no campo enquanto a pessoa escreve, e o texto escolhido entra uma vez só.
 
 #### Attachments
 
@@ -6215,7 +6215,7 @@ Os módulos de partículas 3D formam um registro do contrato de plugins, como os
 #### Testes pendentes
 
 - [ ] **Mac ou Linux, com o SDK de desktop:** `haylen engine test`, programa `haylen-tests`, suítes `Emitter3DTest`, `Effect3DTest`, `Trail3DTest`, `Particles2DTest`, `GpuSimulation2DTest`, `Shaders3DTest` e as suítes de `JsonReader` e de nós 3D, e depois `haylen engine fuzz haylen-particles3d-fuzzer`. Esperado: Cada forma, força e colisão dá as mesmas partículas com e sem threads, sem NaN e sem alocar por quadro, um arquivo `.particles3d` danificado é recusado com a sua frase e o fuzzer não acha falha.
-- [ ] **Mac ou Linux, com o SDK de desktop:** `haylen engine test`, programa `haylen-lua-tests`, suítes `Particles3DTest`, `Particles2DTest`, `RenderWorld3DTest`, `SurfaceShaders3DTest`, `Physics3DTest` e `ReferenceTest`. Esperado: O fluxo completo roda em Lua, com emissor, arquivo, malha, chão de alturas, observador, componente de nó e trilha, e cada nome está na referência.
+- [x] **Mac ou Linux, com o SDK de desktop:** `haylen engine test`, programa `haylen-lua-tests`, suítes `Particles3DTest`, `Particles2DTest`, `RenderWorld3DTest`, `SurfaceShaders3DTest`, `Physics3DTest` e `ReferenceTest`. Esperado: O fluxo completo roda em Lua, com emissor, arquivo, malha, chão de alturas, observador, componente de nó e trilha, e cada nome está na referência.
 - [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL:** Compilar os shaders `particle3d`, `trail3d` e `particles2d` em todas as variantes, das quais três de `particle3d` e as de `particles2d` já compilaram, e rodar `haylen engine test --gpu`, suítes `GpuRenderer3DTest` (as partículas, `TurnsParticlesByTheirFacing` e as trilhas) e as de partículas 2D na GPU. Esperado: Os quatro jeitos de virar a partícula, a luz somada, a borda macia e as fitas saem iguais em toda API.
 - [ ] **Navegador, WebGPU e WebGL2:** As páginas `G3D-029`, `E3D-001`, `E3D-002` e `STR-010` do projeto de testes, e o jogo `samples/games/lantern-cove`, em vários momentos e em dois quadros seguidos, comparados com as imagens de antes. Esperado: As cenas ficam como eram: faíscas e cometa que brilham, fumaça macia no chão, marcas de pneu deitadas, e na enseada poeira, água, fogo e vaga-lumes do mesmo tamanho e cor.
 - [ ] **Mac, numa máquina livre:** `haylen engine bench` com `particles3d`. Esperado: Números de atualização com e sem threads, da ordenação e de 500 emissores pequenos, guardados como base.
@@ -22864,7 +22864,7 @@ O `haylen app test` tem executores de testes de interface nas plataformas da App
 
 #### Testes pendentes
 
-- [ ] **Linux:** `haylen app test samples/tests --target linux`: `LinkTests`. Esperado: O teste de interface passa numa tela virtual própria, sem abrir janela na máquina.
+- [x] **Linux:** `haylen app test samples/tests --target linux`: `LinkTests`. Esperado: O teste de interface passa numa tela virtual própria, sem abrir janela na máquina.
 - [ ] **Web, Chrome sem janela:** `haylen app test samples/tests --target web`: `EmbeddedAppTests`. Esperado: O teste acha os controles pela árvore de acessibilidade da página, clica, digita e passa.
 - [ ] **Windows:** `haylen app test samples/tests --target windows`: `ErrorScreenTests`, `LinkTests`, `NativeLayerTests` e `TextInputTests`. Esperado: Todos passam com a base de testes que o Windows divide com o Linux.
 - [ ] **GitHub Actions:** Iniciar à mão os workflows Desktop Devices e Web Browsers. Esperado: Os jobs dos testes de interface do Linux e da web terminam verdes.
@@ -24520,12 +24520,12 @@ O 3D ganhou recursos que o 2D ainda não tem, e quem faz um jogo 2D espera as me
 ### KB-799
 
 - **Title:** Um arquivo solto sobre a janela chega ao app em toda plataforma que tem esse gesto
-- **Status:** doing
+- **Status:** testing
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)
-- **Progress:** Na `main`, sem rodar ainda: o app ouve `filesDropped` com os arquivos e o ponto em que caíram no macOS, no Windows, no Linux e na web, na página e no modo Worker, e o navegador não abre mais o arquivo no lugar do app. O guia do ciclo de vida tem o exemplo, e a página é a `PLT-018`. Em trabalho: o iPad e o Android com tela grande.
+- **Progress:** Na `main` em todas as plataformas: macOS, Windows, Linux, iPad, iPhone, Vision Pro, Mac Catalyst, Android e web. O código da Apple compila sem aviso nas três versões, o do Android passou só na checagem de sintaxe, e nenhum arquivo foi solto ainda num aparelho nem num simulador.
 
 #### Description
 
@@ -24535,15 +24535,16 @@ O arquivo solto segue o caminho que a engine já tem para os arquivos que abrem 
 
 #### Acceptance criteria
 
-- [ ] O evento chega com os arquivos e o ponto em C++ e em Lua no macOS, no Windows, no Linux, no iPad, no Android com tela grande e na web, e a doc diz onde o gesto não existe.
-- [ ] Um app na web que não ouve o evento segue na sua página quando um arquivo cai sobre ela.
-- [ ] O guia do ciclo de vida ensina o evento com um exemplo, e uma página do projeto de testes o mostra.
+- [x] O evento chega com os arquivos e o ponto em C++ e em Lua no macOS, no Windows, no Linux, no iPad, no Android com tela grande e na web, e a doc diz onde o gesto não existe.
+- [x] Um app na web que não ouve o evento segue na sua página quando um arquivo cai sobre ela.
+- [x] O guia do ciclo de vida ensina o evento com um exemplo, e uma página do projeto de testes o mostra.
 
 #### Testes pendentes
 
 - [ ] **Desktops e web:** Soltar dois arquivos sobre a página do projeto de testes. Esperado: Os dois aparecem com o nome, o tamanho e o ponto em que caíram.
 - [ ] **Web, WebGPU e WebGL2, na página e no modo Worker:** `haylen engine test --target web`, a verificação da área de transferência, que solta dois arquivos no canvas. Esperado: O app ouve os dois arquivos juntos com o ponto, e a página não sai do app.
 - [ ] **Navegador, imagens da página nova:** Fotografar a `PLT-018` ao abrir e depois de soltar dois arquivos. Esperado: Nada fica sob o cabeçalho nem sob o cartão, e os arquivos aparecem com nome, tamanho e ponto.
+- [ ] **iPad com dois apps na tela e Android com a tela dividida:** Arrastar dois arquivos do app de arquivos do sistema para a página `PLT-018`. Esperado: O app ouve os dois juntos com o ponto, e um texto arrastado não chega como arquivo.
 
 #### Attachments
 
