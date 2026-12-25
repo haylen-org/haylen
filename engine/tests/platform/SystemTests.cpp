@@ -254,11 +254,11 @@ TEST_F(SystemTest, GrowsTheRevisionOnlyWhenAReportChangesSomething) {
     EXPECT_EQ(core::ContractValues::fromC(languages.tags[1]), "en");
 }
 
-// The accessibility settings cross the contract with the curve of every family of text and the forced colors of every role, and a list that holds only some of its values is refused.
+// The accessibility settings cross the contract with the curve of every family of text, the forced colors of every role and the double click interval, which a platform that tells none leaves at its default, and a list that holds only some of its values is refused.
 TEST_F(SystemTest, CarriesTheAccessibilitySettingsThroughTheContract) {
     SystemStateService state;
     const SystemStateClient reports = state.getClient();
-    AccessibilitySettings settings{.textScale = 1.5F, .textCurve = TextCurve::uniform(1.5F), .reducedMotion = true, .screenReader = true};
+    AccessibilitySettings settings{.textScale = 1.5F, .textCurve = TextCurve::uniform(1.5F), .reducedMotion = true, .screenReader = true, .doubleClickInterval = 0.9F};
     settings.textCurve.setSize(TextCurve::Family::Caption, 0, 11.0F);
     SystemColors colors;
     colors.set(SystemColors::Role::Highlight, math::Color{1.0F, 1.0F, 0.0F, 1.0F});
@@ -271,6 +271,7 @@ TEST_F(SystemTest, CarriesTheAccessibilitySettingsThroughTheContract) {
     const std::array<float, 3> sizes{8.0F, 10.0F, 12.0F};
     EXPECT_THROW(reports.setAccessibilitySettings({.textScale = 1.0F, .textSizes = sizes}), core::ContractError);
     EXPECT_EQ(SystemStateService::fromContract(reports.getAccessibilitySettings()), settings);
+    EXPECT_EQ(SystemStateService::fromContract({.textScale = 1.0F}), AccessibilitySettings{});
 }
 
 // The interface of the engine takes the actions of screen readers that it handles, and refuses the others instead of dropping them.

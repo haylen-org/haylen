@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 491 of the contract.
+The engine follows version 492 of the contract.
 
 ## The context ai
 
@@ -9412,6 +9412,10 @@ The settings of the gestures of the engine, each beside whether it is set.
 | `doubleTapInterval` | `f32` | The longest time between the two taps of a double tap, in seconds from 0. |
 | `hasDoubleTapDistance` | `bool` | Whether `doubleTapDistance` is set. |
 | `doubleTapDistance` | `f32` | The longest distance between the two taps of a double tap, in units of the design from 0. |
+| `hasDoubleClickInterval` | `bool` | Whether `doubleClickInterval` is set. |
+| `doubleClickInterval` | `f32` | The longest time between the two clicks of a double click of the mouse, in seconds, or 0 for the time that the person set in the system. |
+| `hasDoubleClickDistance` | `bool` | Whether `doubleClickDistance` is set. |
+| `doubleClickDistance` | `f32` | The longest distance between the two clicks of a double click of the mouse, in units of the design from 0. |
 | `hasLongPressDuration` | `bool` | Whether `longPressDuration` is set. |
 | `longPressDuration` | `f32` | How long a press lasts before it becomes a long press, in seconds from 0. |
 | `hasSwipeMinDistance` | `bool` | Whether `swipeMinDistance` is set. |
@@ -17321,6 +17325,7 @@ The accessibility settings of the system, where a platform that has no such sett
 | `reducedTransparency` | `bool` | Whether the person asked for less transparency. |
 | `screenReader` | `bool` | Whether a screen reader runs. |
 | `colors` | `list<color>` | The colors that the system forces on every app while forced colors are on, one for each value of `ColorRole` in its order, or no color while they are off. |
+| `doubleClickInterval` | `f32` | The longest time between the two clicks of a double click of the mouse, in seconds, or 0 where the system tells none. |
 
 #### The struct `SystemState.AccessibilityAction` of platform
 

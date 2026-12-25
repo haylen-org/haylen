@@ -105,7 +105,11 @@ void PointerFrame::advance(float seconds) noexcept {
         button.clicks = 0;
         if (button.began) {
             const math::Vec2 fromLast = position ? *position - button.start : math::Vec2{};
-            const bool series = static_cast<float>(time - pressTimes[index]) < kClickSeconds && fromLast.getLengthSquared() < kClickDistance * kClickDistance;
+
+            // A press that dragged far, such as a flick that scrolls, is no part of a series.
+            const input::PressSeries::Limits& limits = pressSeries.get(isFingerLike());
+            const bool stayed = seriesCounts[index] > 0 && button.travelSquared <= limits.distance * limits.distance;
+            const bool series = stayed && limits.joins(time - pressTimes[index], fromLast);
             seriesCounts[index] = series ? seriesCounts[index] + 1 : 1;
             button.clicks = seriesCounts[index];
             button.series = seriesCounts[index];

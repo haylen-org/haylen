@@ -17,6 +17,7 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/input/MouseButton.hpp"
+#include "haylen/input/PressSeries.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -39,7 +40,7 @@ class NodePointers3D final : public RenderWorld3D::Part {
         double seconds = 0.0;
         std::uint64_t frame = 0;
         float longPressDuration = 0.0F;
-        float clickInterval = 0.0F;
+        input::PressSeries pressSeries{};
         float pixelsPerPoint = 1.0F;
     };
 

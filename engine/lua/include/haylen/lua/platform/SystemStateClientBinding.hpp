@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `349a55ca4685ed9a3c71f1e28f019cab0f60aaf8464654d997283f42f92dd20e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a6b390ca3f9001e509e65ddf8ac0f7fbf65994b54333fa61a48b6125bfb3b1f3`.
 #pragma once
 
 #include <array>
@@ -250,7 +250,7 @@ class SystemStateClientBinding final {
     }
 
     static void pushPlatformSystemStateAccessibilitySettings(lua_State* L, const haylen::platform::SystemStateClient::AccessibilitySettings& value) {
-        lua_createtable(L, 0, 7);
+        lua_createtable(L, 0, 8);
         haylen::lua::Stack::push(L, value.textScale);
         lua_setfield(L, -2, "textScale");
         pushF32List(L, value.textSizes);
@@ -265,6 +265,8 @@ class SystemStateClientBinding final {
         lua_setfield(L, -2, "screenReader");
         pushColorList(L, value.colors);
         lua_setfield(L, -2, "colors");
+        haylen::lua::Stack::push(L, value.doubleClickInterval);
+        lua_setfield(L, -2, "doubleClickInterval");
     }
 
     static void pushPlatformSystemStateBattery(lua_State* L, const haylen::platform::SystemStateClient::Battery& value) {
@@ -338,6 +340,7 @@ class SystemStateClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "reducedTransparency", [&] { result.reducedTransparency = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "screenReader", [&] { result.screenReader = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "colors", [&] { result.colors = readColorList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "doubleClickInterval", [&] { result.doubleClickInterval = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 

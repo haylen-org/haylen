@@ -12,6 +12,8 @@ struct Settings {
         std::optional<float> tapMaxMovement{};
         std::optional<float> doubleTapInterval{};
         std::optional<float> doubleTapDistance{};
+        std::optional<float> doubleClickInterval{};
+        std::optional<float> doubleClickDistance{};
         std::optional<float> longPressDuration{};
         std::optional<float> swipeMinDistance{};
         std::optional<float> swipeMaxDuration{};

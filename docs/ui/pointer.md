@@ -85,6 +85,22 @@ The layer finds what the pointer of the frame lies over at the start of every fr
 
 The controls and the kinds read the pointer of each frame from one `ui::PointerFrame` of `haylen/ui/input/PointerFrame.hpp`, which `context.getBackend().getPointer()` returns: where the pointer stands, how far it moved, whether it is a finger, and for each button whether it is down, went down or let go in the frame, where it went down, how long it has been held, how far it travelled, how many quick presses its press ends in the frame it goes down and how many the last press ended while it is held, so a drag that selects text knows a single press from a double one. The UI backend keeps the pointer events of the platform in a queue and takes the events of each frame from it by one rule, which spreads the inputs that came between two frames over the frames that follow. So a press and a release that come between two frames press in one frame and let go in the next, a press where the pointer only arrives lands in the frame after the pointer arrived there, and every node of the frame reads the same press, drag and release.
 
+Two presses count as a series, such as a double click that selects a word, when the second follows the first soon and close to it. The limits depend on the device:
+
+| Device | Time between two presses | Distance |
+| --- | --- | --- |
+| A mouse, or a pen that points precisely | The time that the person set for a double click on Windows and macOS, and 0.5 seconds on the other systems | 6 units |
+| A finger, or a pen that scrolls as one | 0.35 seconds | 48 units |
+
+A press that dragged farther than the distance ends the series, so two quick flicks never select a word. A click never waits for a second one: a control presses at once, and the second press comes as one more press with its count. An app changes the limits with `doubleTapInterval`, `doubleTapDistance`, `doubleClickInterval` and `doubleClickDistance` of [`input.setGestureSettings`](../lua-api/input.md#inputsetgesturesettingssettings), which the UI, the gestures and the pointers of 3D share:
+
+```lua
+local input = require('haylen.input')
+
+-- People who need more time for the second press get it for fingers and the mouse.
+input.setGestureSettings({doubleTapInterval = 0.6, doubleClickInterval = 0.9})
+```
+
 A touch button with `slideIn = true` also takes a pressed pointer that slides onto it from anywhere, unless a control claimed that pointer, and lets it go when it slides off. A node that stops drawing while it holds a pointer, because it or its GUI hides, hears that its pointer was cancelled and never hears that pointer again.
 
 A press also ends as cancelled when the system takes the finger away, when the window loses the focus, and for the fingers when the screen turns, since what a finger held lies elsewhere from then on. A cancelled press taps nothing, a slider keeps its value, a dragged item goes back to where it was, a list keeps its order and a sheet glides back to where it rested. A finger that stays on the screen holds nothing until it presses again.

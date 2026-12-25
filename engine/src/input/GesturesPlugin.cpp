@@ -6,6 +6,7 @@
 #include "haylen/input/Gesture.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Recognizers.hpp"
+#include "haylen/platform/Accessibility.hpp"
 
 namespace haylen::input {
 
@@ -24,8 +25,8 @@ void GesturesPlugin::start(core::Engine& engine) {
     Recognizers& list = input.getRecognizers();
     // clang-format off
     Recognizers::Recognizer recognizer{
-        .update = [this, &list](const Input& state) {
-            gestures.update(state, state.getFrameSeconds());
+        .update = [this, &engine, &list](const Input& state) {
+            gestures.update(state, state.getFrameSeconds(), engine.getAccessibility().getSettings().doubleClickInterval);
             for (const Gesture& gesture : gestures.getGestures()) {
                 list.emit(gesture);
             }

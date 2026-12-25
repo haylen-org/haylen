@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `033d5aa2e2db1601418529d79206ae67794c7252289b29209d17b5db5bad742d`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `88789e60922e34afa527355bdf911c20b9aef101088e7ab9395f22452887c11e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -405,6 +405,10 @@ typedef struct HaylenInputSettingsGestures {
     float doubleTapInterval;
     bool hasDoubleTapDistance;
     float doubleTapDistance;
+    bool hasDoubleClickInterval;
+    float doubleClickInterval;
+    bool hasDoubleClickDistance;
+    float doubleClickDistance;
     bool hasLongPressDuration;
     float longPressDuration;
     bool hasSwipeMinDistance;

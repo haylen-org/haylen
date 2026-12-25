@@ -26,11 +26,13 @@
 
 namespace haylen::lua::platform {
 
-// The settings are a table with the text scale, which reads with the shortest decimal form of its float, a boolean for each preference and the forced colors, which are `false` while the system forces none and otherwise a table of a color for each role.
+// The settings are a table with the text scale and the double click interval, which read with the shortest decimal form of their floats, a boolean for each preference and the forced colors, which are `false` while the system forces none and otherwise a table of a color for each role.
 void AccessibilityBinding::pushSettings(lua_State* L, const haylen::platform::AccessibilitySettings& value) {
-    lua_createtable(L, 0, 6);
+    lua_createtable(L, 0, 7);
     lua::Stack::push(L, haylen::core::JsonNumber::fromFloat(value.textScale));
     lua_setfield(L, -2, "textScale");
+    lua::Stack::push(L, haylen::core::JsonNumber::fromFloat(value.doubleClickInterval));
+    lua_setfield(L, -2, "doubleClickInterval");
     for (const auto& [name, flag] : {std::pair{"reducedMotion", value.reducedMotion}, std::pair{"highContrast", value.highContrast}, std::pair{"reducedTransparency", value.reducedTransparency}, std::pair{"screenReader", value.screenReader}}) {
         lua::Stack::push(L, flag);
         lua_setfield(L, -2, name);

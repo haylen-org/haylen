@@ -25,15 +25,15 @@ TEST(AccessibilityTest, ReadsTheSettingsAndHearsTheirChanges) {
         events.on('accessibilitySettingsChanged', function(settings) heard[#heard + 1] = settings.textScale .. ' ' .. tostring(settings.highContrast) end)
         describe = function()
             local settings = accessibility.settings()
-            return table.concat({settings.textScale, tostring(settings.reducedMotion), tostring(settings.highContrast), tostring(settings.reducedTransparency), tostring(settings.screenReader)}, ' ')
+            return table.concat({settings.textScale, tostring(settings.reducedMotion), tostring(settings.highContrast), tostring(settings.reducedTransparency), tostring(settings.screenReader), settings.doubleClickInterval}, ' ')
         end
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("return describe()"), "1.0 false false false false");
+    EXPECT_EQ(fixture.lua("return describe()"), "1.0 false false false false 0.5");
 
-    fixture.device().setAccessibilitySettings({.textScale = 2.0F, .reducedMotion = true, .highContrast = true, .reducedTransparency = true, .screenReader = true});
+    fixture.device().setAccessibilitySettings({.textScale = 2.0F, .reducedMotion = true, .highContrast = true, .reducedTransparency = true, .screenReader = true, .doubleClickInterval = 0.9F});
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return describe()"), "2.0 true true true true");
+    EXPECT_EQ(fixture.lua("return describe()"), "2.0 true true true true 0.9");
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "2.0 true");
 }
 

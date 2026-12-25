@@ -31,7 +31,7 @@ TEST(AccessibilityTest, PublishesEveryChangeOfTheSettingsOnce) {
     // clang-format on
     EXPECT_EQ(accessibility.getSettings(), AccessibilitySettings{});
     fixture.frames(2);
-    EXPECT_EQ(log, (std::vector<std::string>{R"(accessibilitySettingsChanged {"highContrast":false,"reducedMotion":true,"reducedTransparency":false,"screenReader":false,"textScale":1.25})"}));
+    EXPECT_EQ(log, (std::vector<std::string>{R"(accessibilitySettingsChanged {"doubleClickInterval":0.5,"highContrast":false,"reducedMotion":true,"reducedTransparency":false,"screenReader":false,"textScale":1.25})"}));
     EXPECT_EQ(accessibility.getSettings(), (AccessibilitySettings{.textScale = 1.25F, .reducedMotion = true}));
 
     // A new app starts with what the platform reported last, without an event.

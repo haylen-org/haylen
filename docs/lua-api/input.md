@@ -632,12 +632,16 @@ Changes the limits of the gesture recognition of the plugin `haylen.input.gestur
 | --- | --- | --- | --- |
 | `tapMaxDuration` | number | `0.3` | The longest press that still counts as a tap. |
 | `tapMaxMovement` | number | `24` | The farthest a finger can move from where it landed and still tap or long press. A finger that went farther never taps or long presses, even when it comes back. |
-| `doubleTapInterval` | number | `0.35` | The longest time between the two taps of a double tap. |
-| `doubleTapDistance` | number | `48` | The farthest apart the two taps of a double tap can be. |
+| `doubleTapInterval` | number | `0.35` | The longest time between the two taps of a finger that make a double tap. |
+| `doubleTapDistance` | number | `48` | The farthest apart the two taps of a finger that make a double tap can be. |
+| `doubleClickInterval` | number | `0` | The longest time between the two clicks of the mouse that make a double tap. The value `0` takes the time that the person set in the system, which [`accessibility.settings()`](accessibility.md#accessibilitysettings) reads. |
+| `doubleClickDistance` | number | `6` | The farthest apart the two clicks of the mouse that make a double tap can be. |
 | `longPressDuration` | number | `0.5` | The time a finger must stay down for a long press. |
 | `swipeMinDistance` | number | `90` | The shortest movement that counts as a swipe. |
 | `swipeMaxDuration` | number | `0.5` | The longest time a swipe can take. |
 | `mouse` | boolean | `true` | Lets the left mouse button act as a finger while no finger is down. |
+
+The UI and the pointers of 3D count double and triple presses by the same double tap and double click settings, and the UI measures the distances in its own units.
 
 An app that removes the plugin `haylen.input.gestures` in the `engine` section of `haylen.json`, such as one whose plugin recognizes taps and swipes in its place, has no such settings, so this function and `input.gestureSettings` raise `The settings of the gestures belong to the plugin "haylen.input.gestures", which the app removes. Keep that plugin in the "engine" section of "haylen.json".`.
 

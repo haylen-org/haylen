@@ -2,6 +2,7 @@
 
 #include <optional>
 
+#include "haylen/input/PressSeries.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextCurve.hpp"
 
@@ -23,6 +24,9 @@ struct AccessibilitySettings {
 
     // The colors the system forces on every app while forced colors are on, such as a contrast theme of Windows or the forced colors of a browser, and nothing while they are off.
     std::optional<SystemColors> forcedColors{};
+
+    // The longest time between the two clicks of a double click of the mouse, in seconds, which the person sets on Windows and macOS.
+    float doubleClickInterval = input::PressSeries::kMouse.interval;
 
     [[nodiscard]] bool operator==(const AccessibilitySettings&) const = default;
 };

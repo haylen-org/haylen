@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `84f2a696c6f05531141e14eccf1309be64700f2c5b5521da3d3cb32165579447`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `ada346030b9dec3a46813efe9c9c58b95d1e11cd47ddc583bd10da0e85ac7460`.
 #pragma once
 
 #include <cstdint>
@@ -24,6 +24,10 @@ class SettingsClient final {
         float doubleTapInterval{};
         bool hasDoubleTapDistance{};
         float doubleTapDistance{};
+        bool hasDoubleClickInterval{};
+        float doubleClickInterval{};
+        bool hasDoubleClickDistance{};
+        float doubleClickDistance{};
         bool hasLongPressDuration{};
         float longPressDuration{};
         bool hasSwipeMinDistance{};
@@ -46,6 +50,10 @@ class SettingsClient final {
             result.doubleTapInterval = value.doubleTapInterval;
             result.hasDoubleTapDistance = value.hasDoubleTapDistance;
             result.doubleTapDistance = value.doubleTapDistance;
+            result.hasDoubleClickInterval = value.hasDoubleClickInterval;
+            result.doubleClickInterval = value.doubleClickInterval;
+            result.hasDoubleClickDistance = value.hasDoubleClickDistance;
+            result.doubleClickDistance = value.doubleClickDistance;
             result.hasLongPressDuration = value.hasLongPressDuration;
             result.longPressDuration = value.longPressDuration;
             result.hasSwipeMinDistance = value.hasSwipeMinDistance;
@@ -66,6 +74,10 @@ class SettingsClient final {
             result.doubleTapInterval = value.doubleTapInterval;
             result.hasDoubleTapDistance = value.hasDoubleTapDistance;
             result.doubleTapDistance = value.doubleTapDistance;
+            result.hasDoubleClickInterval = value.hasDoubleClickInterval;
+            result.doubleClickInterval = value.doubleClickInterval;
+            result.hasDoubleClickDistance = value.hasDoubleClickDistance;
+            result.doubleClickDistance = value.doubleClickDistance;
             result.hasLongPressDuration = value.hasLongPressDuration;
             result.longPressDuration = value.longPressDuration;
             result.hasSwipeMinDistance = value.hasSwipeMinDistance;

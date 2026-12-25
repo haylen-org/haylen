@@ -38,7 +38,7 @@ The mouse, fingers and pens reach the node through the camera that draws it, wit
 
 The mouse and a pen that hovers bring `enter`, `move` and `leave`, also when the camera or the node moves under a pointer that rests. A finger does not hover, so it brings only presses.
 
-A click is a press and a release on the same component without a move in between. The field `clicks` counts the clicks that follow each other quickly, so `event.clicks == 2` is a double click. A press that rests brings a `longPress` instead of a click to a component that listens to it, while one that does not listen still gets its click. The times are the `longPressDuration` and the `doubleTapInterval` of the [gestures](../input/input.md#gestures) of the app.
+A click is a press and a release on the same component without a move in between. The field `clicks` counts the clicks that follow each other quickly, so `event.clicks == 2` is a double click. A press that rests brings a `longPress` instead of a click to a component that listens to it, while one that does not listen still gets its click. The times come from the [gestures](../input/input.md#gestures) of the app: the `longPressDuration`, the `doubleTapInterval` of a finger and the `doubleClickInterval` of the mouse, which is the one of the system unless the app sets it.
 
 A component hears only while its node is on and the tree of its world runs. One that goes off under a press ends that press with `cancelled = true`.
 

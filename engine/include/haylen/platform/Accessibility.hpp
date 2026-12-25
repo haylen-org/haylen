@@ -50,7 +50,8 @@ class Accessibility final {
                 .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::reducedMotion>("reducedMotion")
                 .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::highContrast>("highContrast")
                 .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::reducedTransparency>("reducedTransparency")
-                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::screenReader>("screenReader");
+                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::screenReader>("screenReader")
+                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::doubleClickInterval>("doubleClickInterval");
             // clang-format on
         }
     };
