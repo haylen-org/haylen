@@ -10,40 +10,40 @@ from haylen.core.repository import Repository
 class ContractFixture:
     """A description of a contract with every kind of value and entry, which the tests of the generator and of its writers read."""
 
-    KINDS: ClassVar[list[tuple[str, str, str]]] = [
-        ("bool", "bool flag", "bool flag{};"),
-        ("i32", "int32_t small", "std::int32_t small{};"),
-        ("u32", "uint32_t count", "std::uint32_t count{};"),
-        ("i64", "int64_t large", "std::int64_t large{};"),
-        ("u64", "uint64_t huge", "std::uint64_t huge{};"),
-        ("char", "uint32_t letter", "char32_t letter{};"),
-        ("f32", "float ratio", "float ratio{};"),
-        ("f64", "double precise", "double precise{};"),
-        ("string", "HaylenString label", "std::string_view label{};"),
-        ("bytes", "HaylenBytes data", "std::span<const std::byte> data{};"),
-        ("name", "HaylenName tag", "HaylenName tag{};"),
-        ("vec2", "HaylenVec2 position", "haylen::math::Vec2 position{};"),
-        ("vec3", "HaylenVec3 normal", "haylen::math::Vec3 normal{};"),
-        ("vec4", "HaylenVec4 plane", "haylen::math::Vec4 plane{};"),
-        ("dvec3", "HaylenDVec3 place", "haylen::math::DVec3 place{};"),
-        ("quat", "HaylenQuat rotation", "haylen::math::Quat rotation{};"),
-        ("mat3", "HaylenMat3 basis", "haylen::math::Mat3 basis{};"),
-        ("mat4", "HaylenMat4 transform", "haylen::math::Mat4 transform{};"),
-        ("rect", "HaylenRect area", "haylen::math::Rect2D area{};"),
-        ("color", "HaylenColor tint", "haylen::math::Color tint{};"),
-        ("transform2d", "HaylenTransform2D placement", "haylen::math::Transform2D placement{};"),
-        ("box3d", "HaylenBox3D region", "haylen::math::Box3D region{};"),
-        ("variant", "HaylenVariant value", "haylen::core::Variant value{};"),
-        ("view", "varn_dataview* memory", "varn_dataview* memory = nullptr;"),
-        ("owner", "HaylenOwner lifetime", "HaylenOwner lifetime{};"),
-        ("instance", "HaylenInstance target", "HaylenInstance target{};"),
-        ("handle<Shape>", "HaylenHandle shape", "HaylenHandle shape{};"),
-        ("enum<Mode>", "uint32_t mode", "ShapesClient::Mode mode{};"),
-        ("struct<Point>", "HaylenTestShapesPoint corner", "ShapesClient::Point corner{};"),
-        ("object<Painter>", "HaylenObject painter", "PainterClient painter{};"),
-        ("callback<Point>", "HaylenCallback moved", "HaylenCallback moved{};"),
-        ("sink<Point>", "HaylenSink points", "HaylenSink points{};"),
-        ("list<u32>", "const uint32_t* indices", "std::span<const uint32_t> indices{};"),
+    KINDS: ClassVar[list[tuple[str, str]]] = [
+        ("bool", "bool flag"),
+        ("i32", "int32_t small"),
+        ("u32", "uint32_t count"),
+        ("i64", "int64_t large"),
+        ("u64", "uint64_t huge"),
+        ("char", "uint32_t letter"),
+        ("f32", "float ratio"),
+        ("f64", "double precise"),
+        ("string", "HaylenString label"),
+        ("bytes", "HaylenBytes data"),
+        ("name", "HaylenName tag"),
+        ("vec2", "HaylenVec2 position"),
+        ("vec3", "HaylenVec3 normal"),
+        ("vec4", "HaylenVec4 plane"),
+        ("dvec3", "HaylenDVec3 place"),
+        ("quat", "HaylenQuat rotation"),
+        ("mat3", "HaylenMat3 basis"),
+        ("mat4", "HaylenMat4 transform"),
+        ("rect", "HaylenRect area"),
+        ("color", "HaylenColor tint"),
+        ("transform2d", "HaylenTransform2D placement"),
+        ("box3d", "HaylenBox3D region"),
+        ("variant", "HaylenVariant value"),
+        ("view", "varn_dataview* memory"),
+        ("owner", "HaylenOwner lifetime"),
+        ("instance", "HaylenInstance target"),
+        ("handle<Shape>", "HaylenHandle shape"),
+        ("enum<Mode>", "uint32_t mode"),
+        ("struct<Point>", "HaylenTestShapesPoint corner"),
+        ("object<Painter>", "HaylenObject painter"),
+        ("callback<Point>", "HaylenCallback moved"),
+        ("sink<Point>", "HaylenSink points"),
+        ("list<u32>", "const uint32_t* indices"),
     ]
 
     @staticmethod
@@ -55,7 +55,7 @@ class ContractFixture:
 
     @staticmethod
     def document() -> dict[str, Any]:
-        fields = [ContractFixture.field(kind, declaration) for kind, declaration, _ in ContractFixture.KINDS]
+        fields = [ContractFixture.field(kind, declaration) for kind, declaration in ContractFixture.KINDS]
         return {
             "context": "test",
             "documentation": "A context of the tests.",

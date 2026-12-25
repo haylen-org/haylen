@@ -4,7 +4,6 @@
 #include <cstring>
 #include <format>
 #include <functional>
-#include <initializer_list>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -39,7 +38,7 @@ class PluginSetTest : public ::testing::Test {
     }
 
     // Expects the check of the set for a scope to fail with a problem whose sentence holds every text that the test names.
-    static void expectProblem(const PluginSet& set, PluginDefinition::Scope scope, PluginSet::Error::Problem problem, std::initializer_list<std::string_view> texts) {
+    static void expectProblem(const PluginSet& set, PluginDefinition::Scope scope, PluginSet::Error::Problem problem, const std::vector<std::string_view>& texts) {
         try {
             set.check(scope);
             FAIL() << "The set passed its check.";
@@ -99,6 +98,40 @@ class PluginSetTest : public ::testing::Test {
             EXPECT_EQ(std::string_view(error.what()), text);
         }
     }
+
+    // A plugin that stands in front of a service.
+    [[nodiscard]] static std::unique_ptr<Plugin> makeWrapper(std::string service, PluginDefinition::Scope scope) {
+        // clang-format off
+        return std::make_unique<test::DefinedPlugin>([service = std::move(service), scope](PluginDefinition& definition) {
+            definition.setId("test.wrapper");
+            definition.setScope(scope);
+            definition.wrap(service, {&kTable, nullptr}, getResolved());
+        });
+        // clang-format on
+    }
+
+    // A plugin of the engine that hooks a stage that does not exist, or a launch phase, which only plugins of the process hook.
+    [[nodiscard]] static std::unique_ptr<Plugin> makeHooked(bool launches) {
+        // clang-format off
+        return std::make_unique<test::DefinedPlugin>([launches](PluginDefinition& definition) {
+            definition.setId("test.hooked");
+            if (launches) {
+                definition.hookLaunch(PluginDefinition::kEarly, [](void*, const HaylenKernel*, HaylenError*) -> HaylenResult { return HAYLEN_RESULT_OK; });
+            } else {
+                definition.hook("haylen.stage.paint", [](void*, const HaylenStageContext*, HaylenError*) -> HaylenResult { return HAYLEN_RESULT_OK; });
+            }
+        });
+        // clang-format on
+    }
+
+    // A set of plugins that its check refuses, named by what is wrong with it.
+    struct Refused {
+        std::string_view name;
+        std::function<void(PluginSet&)> fill;
+        PluginDefinition::Scope scope;
+        PluginSet::Error::Problem problem;
+        std::vector<std::string_view> texts;
+    };
 
     static constexpr int kTable = 0;
     static constexpr std::string_view kOtherId = "test.other";
@@ -198,101 +231,74 @@ TEST_F(PluginSetTest, StopsTwoProvidersOfAServiceUntilTheAppChoosesOne) {
     EXPECT_NO_THROW(set.check(PluginDefinition::Scope::Engine));
 }
 
-TEST_F(PluginSetTest, RefusesAChoiceOfAPluginThatDoesNotProvideTheService) {
-    set.add(makePlugin("test.maps", {"test.Maps"}));
-    set.add(makePlugin("test.audio", {"test.Audio"}));
-    set.choose("test.Maps", "test.missing");
-    expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Choice, {"\"test.missing\"", "\"test.Maps\""});
-
-    set.choose("test.Maps", "test.audio");
-    expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Choice, {"\"test.audio\"", "\"test.Maps\""});
+// Every problem names the plugins on both sides of it, the service between them and what to do about it.
+TEST_F(PluginSetTest, RefusesASetWhosePluginsDoNotFitTogether) {
+    using Problem = PluginSet::Error::Problem;
+    constexpr PluginDefinition::Scope kEngine = PluginDefinition::Scope::Engine;
+    constexpr PluginDefinition::Scope kProcess = PluginDefinition::Scope::Process;
+    // clang-format off
+    const std::vector<Refused> cases{
+        {"a choice of a plugin that is not there", [](PluginSet& set) {
+            set.add(makePlugin("test.maps", {"test.Maps"}));
+            set.choose("test.Maps", "test.missing");
+        }, kEngine, Problem::Choice, {"\"test.missing\"", "\"test.Maps\""}},
+        {"a choice of a plugin without the service", [](PluginSet& set) {
+            set.add(makePlugin("test.maps", {"test.Maps"}));
+            set.add(makePlugin("test.audio", {"test.Audio"}));
+            set.choose("test.Maps", "test.audio");
+        }, kEngine, Problem::Choice, {"\"test.audio\"", "\"test.Maps\""}},
+        {"a requirement that no plugin provides", [](PluginSet& set) {
+            set.add(makePlugin("test.player", {}, {"test.Music"}));
+        }, kEngine, Problem::Missing, {"\"test.player\"", "\"test.Music\""}},
+        {"a requirement that a removed plugin provided", [](PluginSet& set) {
+            set.add(makePlugin("test.music", {"test.Music"}));
+            set.add(makePlugin("test.player", {}, {"test.Music"}));
+            set.remove("test.music");
+        }, kEngine, Problem::Missing, {"\"test.player\"", "\"test.Music\"", "removes \"test.music\""}},
+        {"plugins that require one another", [](PluginSet& set) {
+            set.add(makePlugin("test.first", {"test.First"}, {"test.Second"}));
+            set.add(makePlugin("test.second", {"test.Second"}, {"test.First"}));
+        }, kEngine, Problem::Cycle, {"\"test.first\" and \"test.second\""}},
+        {"a plugin of the process in the set of an engine", [](PluginSet& set) {
+            set.add(makePlugin("test.store", {}, {}, kProcess));
+        }, kEngine, Problem::Scope, {"\"test.store\"", "belongs to the process"}},
+        {"a plugin of an engine in the set of the process", [](PluginSet& set) {
+            set.add(makePlugin("test.ui"));
+        }, kProcess, Problem::Scope, {"\"test.ui\"", "starts with each engine"}},
+        {"a plugin of the process that requires the service of a plugin of an engine", [](PluginSet& set) {
+            set.add(makePlugin("test.store", {}, {"test.Ui"}, kProcess));
+            set.add(makePlugin("test.ui", {"test.Ui"}));
+        }, kProcess, Problem::EngineService, {"\"test.store\"", "\"test.ui\"", "\"test.Ui\""}},
+        {"a plugin of the process that requires a service of each engine", [](PluginSet& set) {
+            set.add(makePlugin("test.store", {}, {"haylen.core.Types"}, kProcess));
+        }, kProcess, Problem::EngineService, {"\"test.store\"", "\"haylen.core.Types\"", "each engine provides"}},
+        {"a plugin of the process that wraps a service of each engine", [](PluginSet& set) {
+            set.add(makeWrapper("haylen.core.StageHooks", kProcess));
+        }, kProcess, Problem::EngineService, {"\"test.wrapper\"", "\"haylen.core.StageHooks\"", "each engine provides"}},
+        {"a wrapper of a service that no plugin provides", [](PluginSet& set) {
+            set.add(makeWrapper("test.Maps", kEngine));
+        }, kEngine, Problem::Missing, {"\"test.wrapper\"", "\"test.Maps\""}},
+        {"a hook of a stage that does not exist", [](PluginSet& set) {
+            set.add(makeHooked(false));
+        }, kEngine, Problem::Stage, {"\"test.hooked\"", "\"haylen.stage.paint\""}},
+        {"a hook of a launch phase in a plugin of an engine", [](PluginSet& set) {
+            set.add(makeHooked(true));
+        }, kEngine, Problem::Stage, {"\"test.hooked\"", "only plugins of the process"}},
+    };
+    // clang-format on
+    for (const Refused& refused : cases) {
+        SCOPED_TRACE(refused.name);
+        PluginSet filled(kernel);
+        refused.fill(filled);
+        expectProblem(filled, refused.scope, refused.problem, refused.texts);
+    }
 }
 
-TEST_F(PluginSetTest, StopsARequirementThatNoPluginProvides) {
+TEST_F(PluginSetTest, TakesARequiredServiceOfAPluginOrOfTheEngineItself) {
     set.add(makePlugin("test.player", {}, {"test.Music"}));
-    expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Missing, {"\"test.player\"", "\"test.Music\""});
-
     set.add(makePlugin("test.music", {"test.Music"}));
+    set.add(makePlugin("test.inspector", {}, {"haylen.core.Types"}));
     EXPECT_NO_THROW(set.check(PluginDefinition::Scope::Engine));
-}
-
-TEST_F(PluginSetTest, NamesTheRemovedPluginThatProvidedARequiredService) {
-    set.add(makePlugin("test.music", {"test.Music"}));
-    set.add(makePlugin("test.player", {}, {"test.Music"}));
-    set.remove("test.music");
-    expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Missing, {"\"test.player\"", "\"test.Music\"", "removes \"test.music\""});
-}
-
-TEST_F(PluginSetTest, StopsPluginsThatRequireTheServicesOfOneAnother) {
-    set.add(makePlugin("test.first", {"test.First"}, {"test.Second"}));
-    set.add(makePlugin("test.second", {"test.Second"}, {"test.First"}));
-    expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Cycle, {"\"test.first\" and \"test.second\""});
-}
-
-TEST_F(PluginSetTest, KeepsThePluginsOfEachScopeInTheirOwnSet) {
-    set.add(makePlugin("test.store", {}, {}, PluginDefinition::Scope::Process));
-    expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Scope, {"\"test.store\"", "belongs to the process"});
-
-    PluginSet process(kernel);
-    process.add(makePlugin("test.ui"));
-    expectProblem(process, PluginDefinition::Scope::Process, PluginSet::Error::Problem::Scope, {"\"test.ui\"", "starts with each engine"});
-}
-
-TEST_F(PluginSetTest, StopsAPluginOfTheProcessThatRequiresAServiceOfAnEngine) {
-    set.add(makePlugin("test.store", {}, {"test.Ui"}, PluginDefinition::Scope::Process));
-    set.add(makePlugin("test.ui", {"test.Ui"}));
-    expectProblem(set, PluginDefinition::Scope::Process, PluginSet::Error::Problem::EngineService, {"\"test.store\"", "\"test.ui\"", "\"test.Ui\""});
-}
-
-TEST_F(PluginSetTest, StopsAPluginOfTheProcessThatRequiresAServiceThatEachEngineProvides) {
-    set.add(makePlugin("test.store", {}, {"haylen.core.Types"}, PluginDefinition::Scope::Process));
-    expectProblem(set, PluginDefinition::Scope::Process, PluginSet::Error::Problem::EngineService, {"\"test.store\"", "\"haylen.core.Types\"", "each engine provides"});
-
-    PluginSet engine(kernel);
-    engine.add(makePlugin("test.inspector", {}, {"haylen.core.Types"}));
-    EXPECT_NO_THROW(engine.check(PluginDefinition::Scope::Engine));
-}
-
-TEST_F(PluginSetTest, StopsHooksOfStagesAndPhasesThatDoNotExist) {
-    // clang-format off
-    set.add(std::make_unique<test::DefinedPlugin>([](PluginDefinition& definition) {
-        definition.setId("test.drawer");
-        definition.hook("haylen.stage.paint", [](void*, const HaylenStageContext*, HaylenError*) -> HaylenResult { return HAYLEN_RESULT_OK; });
-    }));
-    // clang-format on
-    expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Stage, {"\"test.drawer\"", "\"haylen.stage.paint\""});
-
-    PluginSet launching(kernel);
-    // clang-format off
-    launching.add(std::make_unique<test::DefinedPlugin>([](PluginDefinition& definition) {
-        definition.setId("test.early");
-        definition.hookLaunch(PluginDefinition::kEarly, [](void*, const HaylenKernel*, HaylenError*) -> HaylenResult { return HAYLEN_RESULT_OK; });
-    }));
-    // clang-format on
-    expectProblem(launching, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Stage, {"\"test.early\"", "only plugins of the process"});
-}
-
-TEST_F(PluginSetTest, StopsAWrapperOfAServiceThatNoPluginProvides) {
-    static HaylenObject wrapped{};
-    // clang-format off
-    set.add(std::make_unique<test::DefinedPlugin>([](PluginDefinition& definition) {
-        definition.setId("test.wrapper");
-        definition.wrap("test.Maps", {&kTable, nullptr}, wrapped);
-    }));
-    // clang-format on
-    expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::Missing, {"\"test.wrapper\"", "\"test.Maps\""});
-}
-
-TEST_F(PluginSetTest, StopsAPluginOfTheProcessThatWrapsAServiceThatEachEngineProvides) {
-    static HaylenObject wrapped{};
-    // clang-format off
-    set.add(std::make_unique<test::DefinedPlugin>([](PluginDefinition& definition) {
-        definition.setId("test.wrapper");
-        definition.setScope(PluginDefinition::Scope::Process);
-        definition.wrap("haylen.core.StageHooks", {&kTable, nullptr}, wrapped);
-    }));
-    // clang-format on
-    expectProblem(set, PluginDefinition::Scope::Process, PluginSet::Error::Problem::EngineService, {"\"test.wrapper\"", "\"haylen.core.StageHooks\"", "each engine provides"});
 }
 
 TEST_F(PluginSetTest, ReadsTheSectionsOfItsPlugins) {

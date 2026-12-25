@@ -671,27 +671,27 @@ TEST_F(ContractServicesTest, ReadsSkipsAndRefusesTheStructsThatACallChains) {
     Fixture fixture(nullptr, {});
     const LogClient log = find<LogClient>(fixture.engine());
     std::mutex mutex;
-    std::vector<std::string> lines;
+    std::vector<std::pair<Log::Level, std::string>> lines;
     // clang-format off
-    test::LogListener listener([&mutex, &lines](Log::Level, std::string_view line) {
+    test::LogListener listener([&mutex, &lines](Log::Level level, std::string_view line) {
         const std::scoped_lock lock(mutex);
-        lines.emplace_back(line);
+        lines.emplace_back(level, line);
     });
     // clang-format on
 
     HaylenCoreLogContext context = LogClient::Context::toC({.plugin = "maps", .next = nullptr});
     context.header.flags = HAYLEN_STRUCT_REQUIRED;
-    log.write({.level = LogClient::Level::Info, .message = "The map loaded.", .next = &context.header});
+    log.write({.level = LogClient::Level::Warning, .message = "The map loaded.", .next = &context.header});
     const HaylenStruct unknown{.type = 12345, .flags = 0, .next = nullptr};
     log.write({.level = LogClient::Level::Info, .message = "The tiles loaded.", .next = &unknown});
     const HaylenStruct required{.type = 12345, .flags = HAYLEN_STRUCT_REQUIRED, .next = nullptr};
     EXPECT_EQ(resultOf([&] { log.write({.level = LogClient::Level::Info, .message = "The roads loaded.", .next = &required}); }), HAYLEN_RESULT_UNSUPPORTED);
     listener.stop();
 
-    const auto holds = [&lines](std::string_view text) { return std::ranges::any_of(lines, [text](const std::string& line) { return line.find(text) != std::string::npos; }); };
-    EXPECT_TRUE(holds("[maps] The map loaded."));
-    EXPECT_TRUE(holds("The tiles loaded."));
-    EXPECT_FALSE(holds("The roads loaded."));
+    const auto holds = [&lines](Log::Level level, std::string_view text) { return std::ranges::any_of(lines, [level, text](const auto& line) { return line.first == level && line.second.find(text) != std::string::npos; }); };
+    EXPECT_TRUE(holds(Log::Level::Warning, "[maps] The map loaded."));
+    EXPECT_TRUE(holds(Log::Level::Info, "The tiles loaded."));
+    EXPECT_FALSE(holds(Log::Level::Info, "The roads loaded."));
 }
 
 TEST_F(ContractServicesTest, HandsLinesAndZonesToTheSinksOfPluginsUntilTheirOwnerEnds) {

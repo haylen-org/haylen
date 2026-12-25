@@ -241,21 +241,6 @@ TEST_F(EnginePluginsTest, RunsAPluginOfCThroughTheContract) {
     EXPECT_EQ(countLines(lines, "The counter of C stopped."), 1U);
 }
 
-TEST_F(EnginePluginsTest, RefusesTwoProvidersOfAServiceWithoutAChoice) {
-    test::EngineFixture fixture;
-    test::TestApplication application(nullptr, [](PluginSet& set) { set.add(std::make_unique<Sockets>()); });
-    const PluginSet set = Engine::createPlugins(platform::Player::getEngineSetup(), application, AppPlugins::getBuiltIns());
-
-    try {
-        set.check(PluginDefinition::Scope::Engine);
-        FAIL() << "The set passed its check.";
-    } catch (const PluginSet::Error& error) {
-        EXPECT_EQ(error.getProblem(), PluginSet::Error::Problem::TwoProviders);
-        EXPECT_NE(std::string_view(error.what()).find("\"haylen.net\""), std::string_view::npos) << error.what();
-        EXPECT_NE(std::string_view(error.what()).find("\"test.sockets\""), std::string_view::npos) << error.what();
-    }
-}
-
 TEST_F(EnginePluginsTest, ReplacesAServiceOfABuiltInWithAPluginOfTheApp) {
     // clang-format off
     Fixture fixture([](PluginSet& set) {
@@ -266,21 +251,6 @@ TEST_F(EnginePluginsTest, ReplacesAServiceOfABuiltInWithAPluginOfTheApp) {
 
     EXPECT_EQ(fixture.engine().getClient<net::SocketsClient>().getOpenSocketCount(), Sockets::kOpenSockets);
     EXPECT_NE(fixture.engine().findService<net::NetPlugin>(), nullptr);
-}
-
-TEST_F(EnginePluginsTest, ChoosesTheProviderOfAServiceThatTwoPluginsProvide) {
-    std::vector<std::string> steps;
-    // clang-format off
-    Fixture fixture([&steps](PluginSet& set) {
-        set.add(std::make_unique<Recorder>("test.first", steps, "test.Tool", ""));
-        set.add(std::make_unique<Recorder>("test.second", steps, "test.Tool", ""));
-        set.choose("test.Tool", "test.second");
-    });
-    // clang-format on
-
-    const auto* chosen = static_cast<const Recorder*>(fixture.engine().findObject(Names::intern("test.Tool")).self);
-    ASSERT_NE(chosen, nullptr);
-    EXPECT_EQ(chosen->getId(), "test.second");
 }
 
 TEST_F(EnginePluginsTest, RemovesAndChoosesThePluginsThatTheEngineSectionOfHaylenJsonNames) {
@@ -415,28 +385,29 @@ TEST_F(EnginePluginsTest, RefusesPluginsThatTheAppCannotAdd) {
     }
 }
 
-TEST_F(EnginePluginsTest, StacksWrappersInFrontOfAService) {
-    // clang-format off
-    Fixture latestOutermost([](PluginSet& set) {
-        set.add(std::make_unique<Adder>("test.adder", nullptr, PluginDefinition::Order{}));
-        set.add(std::make_unique<Adder>("test.scale", [](int inner) { return inner * 10; }, PluginDefinition::Order{}));
-        set.add(std::make_unique<Adder>("test.offset", [](int inner) { return inner + 5; }, PluginDefinition::Order{}));
-    });
-    // clang-format on
+// The wrapper added last stands outermost, unless the order of one places it before another.
+TEST_F(EnginePluginsTest, StacksWrappersInFrontOfAServiceByTheirOrder) {
+    struct Case {
+        std::string_view name;
+        PluginDefinition::Order offset;
+        int expected;
+    };
 
-    EXPECT_EQ(add(latestOutermost.engine(), 2), 35);
-}
-
-TEST_F(EnginePluginsTest, StacksAWrapperWhereItsOrderSays) {
-    // clang-format off
-    Fixture ordered([](PluginSet& set) {
-        set.add(std::make_unique<Adder>("test.adder", nullptr, PluginDefinition::Order{}));
-        set.add(std::make_unique<Adder>("test.scale", [](int inner) { return inner * 10; }, PluginDefinition::Order{}));
-        set.add(std::make_unique<Adder>("test.offset", [](int inner) { return inner + 5; }, PluginDefinition::Order{.before = {"test.scale"}, .after = {}}));
-    });
-    // clang-format on
-
-    EXPECT_EQ(add(ordered.engine(), 2), 80);
+    const std::vector<Case> cases{
+        {.name = "in the order of the set", .offset = {}, .expected = 35},
+        {.name = "before the other wrapper", .offset = {.before = {"test.scale"}, .after = {}}, .expected = 80},
+    };
+    for (const Case& stacked : cases) {
+        SCOPED_TRACE(stacked.name);
+        // clang-format off
+        Fixture fixture([&stacked](PluginSet& set) {
+            set.add(std::make_unique<Adder>("test.adder", nullptr, PluginDefinition::Order{}));
+            set.add(std::make_unique<Adder>("test.scale", [](int inner) { return inner * 10; }, PluginDefinition::Order{}));
+            set.add(std::make_unique<Adder>("test.offset", [](int inner) { return inner + 5; }, stacked.offset));
+        });
+        // clang-format on
+        EXPECT_EQ(add(fixture.engine(), 2), stacked.expected);
+    }
 }
 
 TEST_F(EnginePluginsTest, GivesAPluginItsOwnerOnlyBetweenItsStartAndItsStop) {

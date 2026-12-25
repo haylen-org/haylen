@@ -216,10 +216,15 @@ TEST_F(NativePartServicesTest, CallsThePluginsAndHearsTheirEventsThroughTheContr
     EXPECT_THROW(static_cast<void>(bridge.call({.method = ""}, hear())), core::ContractError);
 }
 
+// A plugin opens a screen of another one through the bridge, and the end that the opener sends through the native replies answers it.
 TEST_F(NativePartServicesTest, OpensAScreenOfAPluginThroughTheContract) {
     test::EngineFixture fixture;
     Opener opener;
-    fixture.engine().getClient<ScreenOpenersClient>().add("shop", "paywall", opener.getClient(), test::Owners::make(fixture.engine()));
+    const ScreenOpenersClient openers = fixture.engine().getClient<ScreenOpenersClient>();
+    const HaylenHandle added = openers.add("shop", "paywall", opener.getClient(), test::Owners::make(fixture.engine()));
+    EXPECT_TRUE(openers.find("shop", "paywall").isPresent());
+    EXPECT_FALSE(openers.find("shop", "receipt").isPresent());
+
     std::string end;
     static_cast<void>(fixture.engine().getClient<BridgeClient>().openScreen({.plugin = "shop", .screen = "paywall"}, core::ContractCallback::make<BridgeClient::Answer>([&end](const BridgeClient::Answer& answer) { end = answer.value; })));
     fixture.frames(2);
@@ -227,6 +232,9 @@ TEST_F(NativePartServicesTest, OpensAScreenOfAPluginThroughTheContract) {
     getReplies(fixture).finishScreen({.id = opener.opened.front(), .ok = true, .value = R"({"bought":true})"});
     fixture.frames(2);
     EXPECT_EQ(end, R"({"bought":true})");
+
+    openers.remove(added);
+    EXPECT_FALSE(openers.find("shop", "paywall").isPresent());
 }
 
 // The engine sends each call of the app to the handler that the resolved registry finds, so a plugin that stands in front of the registry answers methods of its own.
@@ -254,29 +262,6 @@ TEST_F(NativePartServicesTest, SendsACallToTheHandlerThatTheResolvedRegistryFind
     EXPECT_FALSE(handlers.find("maps.nowhere").isPresent());
     handlers.remove(added);
     EXPECT_FALSE(handlers.find("maps.route").isPresent());
-}
-
-// An opener of the contract opens its screen before the platform, and the end that it sends through the native replies answers the screen.
-TEST_F(NativePartServicesTest, OpensAScreenWithAnOpenerOfTheContract) {
-    test::EngineFixture fixture;
-    Opener opener;
-    const ScreenOpenersClient openers = fixture.engine().getClient<ScreenOpenersClient>();
-    const HaylenHandle added = openers.add("shop", "paywall", opener.getClient(), test::Owners::make(fixture.engine()));
-    std::optional<Bridge::Result> result;
-
-    static_cast<void>(fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, [&result](Bridge::Result value) { result = std::move(value); }));
-    fixture.frames(2);
-    ASSERT_EQ(opener.opened.size(), 1U);
-    getReplies(fixture).finishScreen({.id = opener.opened.front(), .ok = true, .value = R"({"bought": true})"});
-    fixture.frames(2);
-
-    ASSERT_TRUE(result);
-    ASSERT_TRUE(result->isOk());
-    EXPECT_EQ(result->getValue().json.at("bought"), true);
-    EXPECT_TRUE(openers.find("shop", "paywall").isPresent());
-    EXPECT_FALSE(openers.find("shop", "receipt").isPresent());
-    openers.remove(added);
-    EXPECT_FALSE(openers.find("shop", "paywall").isPresent());
 }
 
 // A screen whose opener fails covers nothing, so the app goes on with the failure and opens the next screen.

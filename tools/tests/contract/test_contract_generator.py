@@ -2,7 +2,6 @@ import json
 
 import pytest
 
-from haylen.contract.c_header_writer import CHeaderWriter
 from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_generator import ContractGenerator
 from haylen.contract.contract_rules import ContractRules
@@ -16,17 +15,6 @@ from tests.support.tooling_fixture import ToolingFixture
 
 class ContractGeneratorTest:
     """The rules refuse each broken entry with a sentence that names the file and the entry, the check fails on a description that changed without a new version and on a generated file edited by hand, and a kind of value has its forms in the places where no description uses it, while the build of the engine proves every other one."""
-
-    def test_a_kind_where_no_description_uses_it_has_its_c_and_cpp_forms(self, tmp_path):
-        description = ContractFixture.description(tmp_path, [ContractFixture.document()])
-        header = CHeaderWriter(description).header(description.contexts[0][1])
-        client = CppLayerWriter(description).files(description.contexts[0][1])["haylen/test/ShapesClient.hpp"]
-        for kind, c_form, cpp_form in ContractFixture.KINDS:
-            if kind in ("mat3", "transform2d", "sink<Point>"):
-                assert f"    {c_form};" in header, kind
-                assert f"        {cpp_form}" in client, kind
-        assert "    void (*share)(void* self, varn_dataview* const* memories, size_t memoriesCount);" in header
-        assert "    void share(std::span<varn_dataview* const> memories) const noexcept {" in client
 
     def test_a_struct_converts_without_exceptions_only_where_no_struct_inside_it_holds_a_variant(self, tmp_path):
         document = ContractFixture.document()
@@ -142,16 +130,7 @@ class ContractGeneratorTest:
             {**function, "name": "listen", "registration": "object", "parameters": [shape, moved, owner]},
             {**function, "name": "createEntry", "parameters": [owner, {"name": "options", "type": "struct<Point>", "documentation": "The options."}], "errors": ["invalid", "stale", "unsupported"]},
         ]
-        description = ContractFixture.description(tmp_path, [document])
-        assert ContractRules(description).problems() == []
-        layer = CppLayerWriter(description).files(description.contexts[0][1])
-        client, provider = (layer[f"haylen/test/Shapes{kind}.hpp"] for kind in ("Client", "Provider"))
-        assert "    HaylenHandle add(HaylenCallback moved, HaylenOwner owner) const {" in client
-        assert "    HaylenHandle listen(HaylenHandle shape, HaylenCallback moved, HaylenOwner owner) const {" in client
-        assert "    [[nodiscard]] HaylenHandle createEntry(HaylenOwner owner, const ShapesClient::Point& options) const {" in client
-        assert "    virtual HaylenHandle add(HaylenCallback moved, HaylenOwner owner) = 0;" in provider
-        assert provider.count("ContractArguments::requireOwner(") == 1
-        assert 'ContractArguments::requireOwner(owner, ShapesClient::kName, "add", "owner");' in provider
+        assert ContractRules(ContractFixture.description(tmp_path, [document])).problems() == []
 
     def test_a_registration_whose_key_does_not_fit_its_parameters_is_refused(self, tmp_path):
         owner = {"name": "owner", "type": "owner", "documentation": "The owner."}

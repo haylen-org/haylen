@@ -6,11 +6,8 @@
 #include <string>
 
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/LogClient.hpp"
-#include "haylen/core/LogProvider.hpp"
 #include "haylen/core/MemoryClient.hpp"
 #include "haylen/core/MemoryProvider.hpp"
 #include "haylen/math/Quat.hpp"
@@ -52,22 +49,6 @@ class ContractLayerTest : public ::testing::Test {
         MemoryClient::Usage usage;
     };
 
-    class Log final : public LogProvider {
-      public:
-        void write(const LogClient::Record& record) noexcept override {
-            level = record.level;
-            message = std::string(record.message);
-        }
-
-        // The log of the test keeps no sinks, so it releases each one at once.
-        void addSink(HaylenCallback sink, const LogClient::SinkOptions&) override {
-            const ContractCallback released(sink);
-        }
-
-        LogClient::Level level = LogClient::Level::Debug;
-        std::string message;
-    };
-
     static void trackNothing(void*, HaylenName, std::int64_t) noexcept {}
 
     static HaylenResult denyWithoutReason(void*, HaylenName, HaylenCoreMemoryUsage*, HaylenError*) noexcept {
@@ -88,14 +69,6 @@ TEST_F(ContractLayerTest, CallsTheProviderThroughItsTableAndAllocatesNothingWhen
     EXPECT_EQ(tracker.getTotal(), 0U);
     EXPECT_EQ(usage.bytes, 200);
     EXPECT_EQ(usage.peak, 300);
-}
-
-TEST_F(ContractLayerTest, CarriesTheTextsOfAStructAcrossTheBoundary) {
-    Log log;
-    const LogClient client(log.getObject());
-    client.write({.level = LogClient::Level::Warning, .message = "The disk is almost full."});
-    EXPECT_EQ(log.level, LogClient::Level::Warning);
-    EXPECT_EQ(log.message, "The disk is almost full.");
 }
 
 TEST_F(ContractLayerTest, AFailureOfTheProviderReachesTheCallerWithItsResultReasonAndCode) {

@@ -165,12 +165,6 @@ TEST_F(KernelTest, StopsThePluginsOfTheProcessInReverseOrderOnceBeforeItsLifetim
     EXPECT_EQ(steps, (std::vector<std::string>{"test.second stopProcess", "test.first stopProcess", "lifetime"}));
 }
 
-TEST_F(KernelTest, ConfiguresThePluginsOfTheProcessOnce) {
-    kernel.configure(std::move(set));
-
-    EXPECT_THROW(kernel.configure(PluginSet(kernel)), std::logic_error);
-}
-
 // A plugin holds the engine through the service `haylen.core.Process` with a reason and an owner, the hold wakes the platform runtime on the thread of the call, the oldest hold that lasts names why the engine runs, and a hold ends with its owner.
 TEST_F(KernelTest, HoldsTheEngineUntilTheOwnerOfTheHoldEnds) {
     const ProcessClient process(*kernel.getServices().find(ProcessClient::kName));

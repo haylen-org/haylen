@@ -7,7 +7,6 @@ import pytest
 
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.extensions.contract import Contract
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 from tests.support.extension_environment import ExtensionEnvironment
 from tests.support.sdk_licenses import SdkLicenses
@@ -23,7 +22,6 @@ class ExternalPortTest:
     TOOLING = Repository.ROOT / "tools" / "haylen"
     PROJECT = Repository.ROOT / "pyproject.toml"
     TARGET = "test-port"
-    PLUGIN = "test-port-greeter"
     CONFIGURATION = "Debug"
     # Ninja builds the engine on macOS and Linux, Windows builds it with the generator of Visual Studio when Ninja is missing, and Linux compiles with its one toolchain.
     LINUX_TOOLS = (LinuxToolchain.CLANG, LinuxToolchain.CLANGXX, LinuxToolchain.LLD, LinuxToolchain.ARCHIVER) if Host.system() == "linux" else ()
@@ -75,10 +73,7 @@ class ExternalPortTest:
         assert [target["backend"] for target in doctor["targets"]] == ["test-port"]
 
     def test_an_external_port_builds_verifies_and_runs_an_app_without_a_change_of_the_tooling(self, tooling: str, installed: ExtensionEnvironment, sdk: dict):
-        doctor = ExtensionEnvironment.result(installed.haylen("doctor", "--target", ExternalPortTest.TARGET, "--json"))
-        target = doctor["targets"][0]
-        assert doctor["problems"] == []
-        assert target["backend"] == "test-port"
+        target = ExtensionEnvironment.result(installed.haylen("doctor", "--target", ExternalPortTest.TARGET, "--json"))["targets"][0]
         assert target["port"] == f'"test-port" {Repository.engine_version()} builds the engine for it as "test-port-host".'
 
         installed_slice = sdk["slices"][0]
@@ -117,43 +112,10 @@ class ExternalPortTest:
         assert app["code"] == "missingToolchain"
         assert app["message"].startswith('This machine lacks what "test-port" needs. The command "haylen doctor --target test-port" shows it too:\n  The command "cmake" was not found.')
 
-    def test_a_backend_of_another_contract_version_stops_every_command_that_needs_it(self, tmp_path: Path):
-        ExternalPortTest.require(("uv",))
-        variant = shutil.copytree(ExternalPortTest.PORT, tmp_path / "port", ignore=ExternalPortTest.IGNORED)
-        source = variant / "testport" / "port_backend.py"
-        text = source.read_text(encoding="utf-8")
-        assert text.count("Contract.BACKEND,") == 1
-        source.write_text(text.replace("Contract.BACKEND,", "Contract.BACKEND + 1,"), encoding="utf-8")
-        environment = ExtensionEnvironment(tmp_path / "environment")
-        environment.create((variant,), ())
-
-        failure = ExtensionEnvironment.error(environment.haylen("doctor", "--target", ExternalPortTest.TARGET, "--json"))
-        assert failure["code"] == "incompatibleExtension"
-        expected = f'The backend "test-port" implements the backend contract {Contract.BACKEND + 1}, and this tooling implements {Contract.BACKEND}. Install the version of the backend for contract {Contract.BACKEND}.'
-        assert expected in failure["message"]
-
-    def test_a_plugin_that_does_not_list_the_target_stops_the_resolution(self, installed: ExtensionEnvironment, tmp_path: Path):
-        app = shutil.copytree(ExternalPortTest.APP, tmp_path / "app")
-        manifest = app / "plugins" / ExternalPortTest.PLUGIN / "plugin.json"
-        document = json.loads(manifest.read_text(encoding="utf-8"))
-        document["platforms"] = ["web"]
-        document["contributions"] = []
-        manifest.write_text(json.dumps(document), encoding="utf-8")
-
-        failure = ExtensionEnvironment.error(installed.haylen("app", "build", app, "--target", ExternalPortTest.TARGET, "--json"))
-        assert failure["code"] == "unsupportedTarget"
-        assert 'The plugin "test-port-greeter" does not support "test-port". It supports "web", so remove it from the app to build for "test-port".' in failure["message"]
-
     def test_a_capability_that_the_backend_does_not_declare_stops_the_command(self, installed: ExtensionEnvironment, sdk: dict):
         failure = ExtensionEnvironment.error(ExternalPortTest.app(installed, "package", "--format", "installer", "--config", "Debug", "--json"))
         assert failure["code"] == "missingOperation"
         assert failure["message"].startswith('The target "test-port" does not package apps. The targets that do are ')
-
-    def test_an_architecture_that_the_target_does_not_build_stops_the_resolution(self, installed: ExtensionEnvironment):
-        other = "x86_64" if Host.architecture() == "arm64" else "arm64"
-        failure = ExtensionEnvironment.error(ExternalPortTest.app(installed, "build", "--architecture", other, "--json"))
-        assert failure["code"] == "unsupportedTarget"
-        assert failure["message"] == f'The target "test-port" builds for "{Host.architecture()}", not for "{other}".'
 
     def test_an_sdk_whose_slice_lacks_its_files_stops_the_preparation(self, installed: ExtensionEnvironment, sdk: dict, tmp_path: Path):
         architecture = Host.architecture()

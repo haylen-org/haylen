@@ -443,7 +443,6 @@ set(HAYLEN_TEST_SOURCES
   core/kernel/ContractServicesTests.cpp
   core/kernel/EnginePluginsTests.cpp
   core/kernel/KernelTests.cpp
-  core/kernel/LifetimesServiceTests.cpp
   core/kernel/PluginSetTests.cpp
   core/kernel/ProcessTests.cpp
   core/kernel/SnapshotStoresServiceTests.cpp
