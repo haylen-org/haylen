@@ -169,6 +169,8 @@ class WebChecks:
         "takes the session of a music player",
         "hears an interruption",
         "hears its end",
+        "plays again after the interruption",
+        "hears another interruption",
         "ends an interruption that the browser never ends at a key",
     ]
     # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
