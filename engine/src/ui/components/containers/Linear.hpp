@@ -100,11 +100,12 @@ class Linear : public Component {
     [[nodiscard]] bool isBaselineAligned(const Component& child) const noexcept;
     [[nodiscard]] float measureLength(LayoutContext& layout, Component& child, float width) const;
     [[nodiscard]] float boundLength(const Component& child, float length) const noexcept;
+    [[nodiscard]] math::Vec2 measureGrown(LayoutContext& layout, Component& child, float width) const;
     [[nodiscard]] math::Vec2 measureWrapped(LayoutContext& layout, float width, float height);
     void breakLines(LayoutContext& layout, float available, float width);
     [[nodiscard]] bool hasRoom(std::size_t taken) const noexcept;
     [[nodiscard]] bool showsContent(LayoutContext& layout, std::size_t first, std::size_t last, float available, float gap);
-    [[nodiscard]] static bool fitsContent(LayoutContext& layout, Component& child, float width);
+    [[nodiscard]] bool fitsContent(LayoutContext& layout, Component& child, float width) const;
     [[nodiscard]] float measureTaken(LayoutContext& layout, const Slot& slot, float width) const;
 
     // The length a line takes across the container: the height of a line of a row, or the width of a line of a column, whose children measure at the width the column offers.

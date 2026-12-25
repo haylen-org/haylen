@@ -766,6 +766,26 @@ TEST_F(LayoutTest, WrapsANumberFieldThatItsRowWouldCut) {
     EXPECT_EQ(getBounds(*gui, "number").width, 300.0F);
 }
 
+// A child that grows in a row is as tall as its content at the width it draws at, whatever its own width, in a row of one line and in one that wraps.
+TEST_F(LayoutTest, MeasuresAGrowingChildAtTheWidthItDrawsAt) {
+    for (const std::string_view wrap : {"false", "true"}) {
+        // clang-format off
+        const auto measure = [&](std::string_view width) {
+            auto gui = mount(std::format(R"({{"kind": "column", "align": "start", "children": [{{"kind": "row", "id": "row", "width": 600, "wrap": {}, "children": [{{"kind": "label", "id": "text", "grow": 1, {}"text": "The tide comes in twice a day and leaves the harbor dry until the evening, when the boats come home."}}]}}]}})", wrap, width));
+            frames(2);
+            const float height = getBounds(*gui, "row").height;
+            EXPECT_EQ(getBounds(*gui, "text").width, 600.0F) << wrap << ' ' << width;
+            getUi().unmount(*gui);
+            return height;
+        };
+        // clang-format on
+
+        const float natural = measure("");
+        EXPECT_EQ(measure(R"("width": 0, )"), natural) << wrap;
+        EXPECT_EQ(measure(R"("width": 2000, )"), natural) << wrap;
+    }
+}
+
 // A container of one line keeps a number field inside its edges, however narrow it is.
 TEST_F(LayoutTest, KeepsANumberFieldInsideAContainerNarrowerThanItsNumber) {
     for (const std::string_view container : {R"("kind": "row")", R"("kind": "row", "wrap": true)", R"("kind": "column", "align": "start")", R"("kind": "stack")", R"("kind": "formField", "label": "Amount")"}) {

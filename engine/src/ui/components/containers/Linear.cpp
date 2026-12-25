@@ -54,6 +54,16 @@ float Linear::boundLength(const Component& child, float length) const noexcept {
     return horizontal ? child.boundWidth(length) : child.boundHeight(length);
 }
 
+// A child of a row that grows draws at the width it grows to, whatever its own `width`, so its content measures there. Its own width only says how much room it asks for in a row that takes the size of its content.
+math::Vec2 Linear::measureGrown(LayoutContext& layout, Component& child, float width) const {
+    if (!horizontal || child.getCommon().grow <= 0.0F || !child.getFixedWidth()) {
+        return child.measure(layout, Constraints::forWidth(width));
+    }
+
+    const float height = child.measure(layout, Constraints::forExactWidth(width)).y;
+    return {child.clampWidth(width), height};
+}
+
 // A column reports the baseline of its first child, and a row the baseline that its children align by. A column wraps only at a height it knows, the height its parent offers or its own, and measures as one line without one.
 math::Vec2 Linear::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
@@ -115,7 +125,7 @@ math::Vec2 Linear::measureContent(LayoutContext& layout, const Constraints& cons
         }
 
         const float width = horizontal ? free * factor / growth : inner;
-        const math::Vec2 measured = child->measure(layout, Constraints::forWidth(width));
+        const math::Vec2 measured = measureGrown(layout, *child, width);
         share = std::max(share, (horizontal ? measured.x : measured.y) / factor);
         breadth = std::max(breadth, horizontal ? measured.y : measured.x);
 
@@ -210,8 +220,8 @@ bool Linear::showsContent(LayoutContext& layout, std::size_t first, std::size_t 
 }
 
 // A child measured narrower than its content reports the width its content takes, so its content shows whole at a width when it measures no wider.
-bool Linear::fitsContent(LayoutContext& layout, Component& child, float width) {
-    return child.measure(layout, Constraints::forWidth(width)).x <= width + kFitSlack;
+bool Linear::fitsContent(LayoutContext& layout, Component& child, float width) const {
+    return measureGrown(layout, child, width).x <= width + kFitSlack;
 }
 
 // A child that grows counts the length its content takes at the length it grows to, the width its text wraps at in a row and the height its content takes in a column.
@@ -220,7 +230,7 @@ float Linear::measureTaken(LayoutContext& layout, const Slot& slot, float width)
         return slot.length;
     }
 
-    const math::Vec2 measured = slot.child->measure(layout, Constraints::forWidth(horizontal ? slot.length : width));
+    const math::Vec2 measured = measureGrown(layout, *slot.child, horizontal ? slot.length : width);
     return horizontal ? measured.x : measured.y;
 }
 
@@ -238,7 +248,7 @@ float Linear::measureLine(LayoutContext& layout, std::size_t first, std::size_t 
     float descent = 0.0F;
     for (std::size_t index = first; index < last; ++index) {
         Component& child = *slots[index].child;
-        const float measured = child.measure(layout, Constraints::forWidth(slots[index].length)).y;
+        const float measured = measureGrown(layout, child, slots[index].length).y;
         height = std::max(height, measured);
         if (isBaselineAligned(child)) {
             descent = std::max(descent, measured - child.getBaseline().value_or(measured));
@@ -257,7 +267,7 @@ std::optional<float> Linear::measureAscent(LayoutContext& layout, std::size_t fi
             continue;
         }
 
-        const float measured = child.measure(layout, Constraints::forWidth(slots[index].length)).y;
+        const float measured = measureGrown(layout, child, slots[index].length).y;
         ascent = std::max(ascent.value_or(0.0F), child.getBaseline().value_or(measured));
     }
 
@@ -360,7 +370,7 @@ void Linear::place(LayoutContext& layout, const math::Rect2D& line, std::size_t 
         const float length = slots[index].length;
         const Alignment alignment = getChildAlignment(child);
         if (horizontal) {
-            const float measured = alignment == Alignment::Stretch ? 0.0F : child.measure(layout, Constraints::forWidth(length)).y;
+            const float measured = alignment == Alignment::Stretch ? 0.0F : measureGrown(layout, child, length).y;
             const float height = alignment == Alignment::Stretch ? std::min(child.clampHeight(line.height), line.height) : std::min(measured, line.height);
             const float top = alignment == Alignment::Baseline && ascent ? line.y + *ascent - child.getBaseline().value_or(measured) : align(alignment, line.y, line.height, height);
             const math::Rect2D placed = context.mirror({std::round(cursor), top, length, height}, line);

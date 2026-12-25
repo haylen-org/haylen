@@ -841,7 +841,10 @@ math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constrai
     const float inner = std::max(0.0F, availableWidth - marginWidth);
     const std::optional<float> fixedWidth = getFixedWidth(inner);
     const std::optional<float> fixedHeight = getFixedHeight();
-    const float offered = std::max(0.0F, fixedWidth.value_or(getBoundedWidth(inner)) - padding.getHorizontal());
+
+    // A parent that gives the node an exact width draws it there, so its content measures at that width and not at the width of its own.
+    const bool exactWidth = constraints.getWidthMode() == Constraints::Mode::Exactly;
+    const float offered = std::max(0.0F, (fixedWidth && !exactWidth ? *fixedWidth : getBoundedWidth(inner)) - padding.getHorizontal());
     const float availableHeight = constraints.isHeightBounded() ? std::max(0.0F, constraints.getAvailableHeight() - marginHeight) : Constraints::kUnbounded;
     const float offeredHeight = std::max(0.0F, fixedHeight.value_or(getBoundedHeight(availableHeight)) - padding.getVertical());
 
@@ -872,7 +875,7 @@ math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constrai
     }
 
     // A parent that gives the node an exact size gets that size whatever the content asks for.
-    if (constraints.getWidthMode() == Constraints::Mode::Exactly) {
+    if (exactWidth) {
         size.x = std::max(0.0F, constraints.getAvailableWidth() - marginWidth);
     }
 
