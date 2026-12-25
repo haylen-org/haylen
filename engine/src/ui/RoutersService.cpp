@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -19,7 +18,7 @@
 namespace haylen::ui {
 
 HaylenHandle RoutersService::create(HaylenOwner owner, RouteScreensClient screens, const RoutersClient::Options& options) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     Router::Options made{.routes = {}, .links = options.links, .restores = options.restores};
     if (options.tabs != 0) {
         made.tabs = navigation.getTabs(options.tabs);

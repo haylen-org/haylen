@@ -8,11 +8,11 @@
 #include <vector>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -55,7 +55,7 @@ HaylenHandle ComponentKindsService::add(std::string_view kind, const ComponentKi
             .replaces = description.replaces,
         };
         // clang-format on
-        core::Connection connection = ui.getComponents().add(std::move(name), std::move(registered), engine->getKernel().getLifetimes().toLifetime(owner));
+        core::Connection connection = ui.getComponents().add(std::move(name), std::move(registered), core::Owners(engine->getKernel()).toLifetime(owner));
         return handles.add(std::move(connection));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());

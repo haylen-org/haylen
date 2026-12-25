@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -77,7 +76,7 @@ bool NavigationService::goBack() {
 
 // A message whose properties the navigation refuses, such as one without a text, fails as invalid with the sentence of the navigation.
 HaylenHandle NavigationService::showMessage(const core::Variant& properties, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const std::shared_ptr<Message> message = refuseInvalid([&] { return ui.getNavigation().showMessage(core::VariantJson::toJson(properties)); });
     return add(std::weak_ptr<Message>(message), lifetime);
 }
@@ -99,7 +98,7 @@ void NavigationService::listenMessage(HaylenHandle message, NavigationClient::Me
 
     const std::shared_ptr<Message> found = find<Message>(message, "message");
     core::Signal<Message&>& signal = getSignal(*found, event);
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
     // clang-format off
     static_cast<void>(signal.connect([held, message, event](Message& told) {
@@ -126,7 +125,7 @@ core::Signal<Message&>& NavigationService::getSignal(Message& message, Navigatio
 }
 
 HaylenHandle NavigationService::createStack(const NavigationClient::Stack& options) {
-    const core::Lifetime owner = lifetimes->toLifetime(options.owner);
+    const core::Lifetime owner = owners->toLifetime(options.owner);
     Region region = toRegion(options.gui, options.node);
     std::shared_ptr<Screen> root = toOptionalScreen(options.root);
     const std::shared_ptr<NavigationStack> stack = refuseInvalid([&] { return ui.getNavigation().createStack(std::move(region), std::move(root)); });
@@ -164,7 +163,7 @@ void NavigationService::closeStack(HaylenHandle stack) {
 
 // The root of each tab is the screen object of the plugin, whose GUI builds the first time the tab shows.
 HaylenHandle NavigationService::createTabs(const NavigationClient::Tabs& options) {
-    const core::Lifetime owner = lifetimes->toLifetime(options.owner);
+    const core::Lifetime owner = owners->toLifetime(options.owner);
     Region region = toRegion(options.gui, options.node);
     std::vector<NavigationTabs::Tab> list;
     list.reserve(options.tabs.size());
@@ -203,7 +202,7 @@ void NavigationService::closeTabs(HaylenHandle tabs) {
 
 // The split shows the same placeholder object each time nothing is picked, as the plugin keeps one screen for it.
 HaylenHandle NavigationService::createSplit(const NavigationClient::Split& options) {
-    const core::Lifetime owner = lifetimes->toLifetime(options.owner);
+    const core::Lifetime owner = owners->toLifetime(options.owner);
     Region primary = toRegion(options.primaryGui, options.primaryNode);
     Region detail = toRegion(options.detailGui, options.detailNode);
     std::shared_ptr<Screen> root = toScreen(options.root);
@@ -245,7 +244,7 @@ void NavigationService::closeSplit(HaylenHandle split) {
 }
 
 HaylenHandle NavigationService::present(const NavigationClient::Presentation& options) {
-    const core::Lifetime owner = lifetimes->toLifetime(options.owner);
+    const core::Lifetime owner = owners->toLifetime(options.owner);
     Presentation::Options presented = toPresentation(options.options);
     std::shared_ptr<Screen> screen = toScreen(options.screen);
     const std::shared_ptr<Presentation> presentation = refuseInvalid([&] { return ui.getNavigation().present(std::move(screen), std::move(presented)); });

@@ -12,12 +12,12 @@
 #include <string_view>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/platform/Output.hpp"
@@ -44,7 +44,7 @@ void SurfacesService::stop() {
 }
 
 HaylenHandle SurfacesService::create(HaylenOwner owner, const SurfacesClient::Options& options) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const std::shared_ptr<Surface> surface = refuseInvalid([&] { return ui.createSurface(toOptions(options), lifetime); });
     setLabels(*surface, options.name, options.decorative);
     return surfaces.add({.surface = surface, .made = true}, lifetime);
@@ -57,7 +57,7 @@ HaylenHandle SurfacesService::createOnOutput(HaylenOwner owner, std::uint32_t ou
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The output {} closed or never opened.", output));
     }
 
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const std::shared_ptr<Surface> surface = refuseInvalid([&] { return ui.createSurface(*found, lifetime); });
     setLabels(*surface, options.name, options.decorative);
     return surfaces.add({.surface = surface, .made = true}, lifetime);
@@ -88,7 +88,7 @@ HaylenHandle SurfacesService::fromInstance(HaylenInstance instance, HaylenOwner 
         throw core::ContractError(HAYLEN_RESULT_STALE, "The surface of the UI closed, so nothing can share it anymore.");
     }
 
-    return surfaces.add({.surface = surface, .made = false}, engine->getKernel().getLifetimes().toLifetime(owner));
+    return surfaces.add({.surface = surface, .made = false}, core::Owners(engine->getKernel()).toLifetime(owner));
 }
 
 HaylenHandle SurfacesService::getTarget(HaylenHandle surface, HaylenOwner owner) {

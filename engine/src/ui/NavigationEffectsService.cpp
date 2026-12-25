@@ -6,10 +6,10 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "ui/ContractNavigationEffect.hpp"
@@ -19,7 +19,7 @@ namespace haylen::ui {
 HaylenHandle NavigationEffectsService::add(std::string_view name, NavigationEffectClient effect, HaylenOwner owner) {
     try {
         auto adapter = std::make_shared<ContractNavigationEffect>(effect);
-        core::Connection connection = ui.getNavigation().getEffects().add(std::string(name), std::move(adapter), engine->getKernel().getLifetimes().toLifetime(owner));
+        core::Connection connection = ui.getNavigation().getEffects().add(std::string(name), std::move(adapter), core::Owners(engine->getKernel()).toLifetime(owner));
         return handles.add(std::move(connection));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());

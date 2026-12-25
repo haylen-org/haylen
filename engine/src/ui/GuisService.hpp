@@ -12,6 +12,7 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/OwnedEntries.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/SlotMap.hpp"
 #include "haylen/core/Variant.hpp"
@@ -20,10 +21,6 @@
 #include "haylen/ui/GuiAnchorClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/GuisProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-} // namespace haylen::core
 
 namespace haylen::ui {
 
@@ -38,7 +35,7 @@ class GuisService final : public GuisProvider {
     GuisService(Ui& owner, const SurfacesService& shownOn);
 
     // Takes the owners of the kernel once the engine starts the plugin.
-    void start(core::LifetimesService& owners);
+    void start(const core::Owners& value);
     void clear();
 
     [[nodiscard]] HaylenHandle mount(const core::Variant& tree, const GuisClient::Mount& options) override;
@@ -86,7 +83,7 @@ class GuisService final : public GuisProvider {
 
     Ui& ui;
     const SurfacesService& surfaces;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::SlotMap<std::weak_ptr<Gui>> made;
     core::OwnedEntries<std::shared_ptr<Listener>> listeners;
 

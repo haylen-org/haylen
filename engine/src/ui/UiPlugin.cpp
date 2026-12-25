@@ -7,13 +7,13 @@
 #include <string_view>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
@@ -95,10 +95,10 @@ void UiPlugin::define(core::PluginDefinition& definition) {
 
 void UiPlugin::start(core::Engine& engine) {
     engine.getTypes().add<Surface>();
-    guisService.start(engine.getKernel().getLifetimes());
+    guisService.start(core::Owners(engine.getKernel()));
     surfacesService.start(engine, graphics::RenderTargetsClient(renderTargetsObject));
-    navigationService.start(engine.getKernel().getLifetimes());
-    routersService.start(engine.getKernel().getLifetimes());
+    navigationService.start(core::Owners(engine.getKernel()));
+    routersService.start(core::Owners(engine.getKernel()));
     navigationEffectsService.start(engine);
     presentationStylesService.start(engine);
     filePreviewsService.start(engine);

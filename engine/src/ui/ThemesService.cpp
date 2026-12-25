@@ -5,19 +5,19 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Ui.hpp"
 
 namespace haylen::ui {
 
 HaylenHandle ThemesService::add(std::string_view definition, std::string_view base, HaylenOwner owner) {
-    const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     try {
         const core::Json document = core::JsonReader::parseSubject(definition, kSubject);
         Theme theme = ui.readTheme(*engine, core::JsonReader::fromSubject(document, std::string(kSubject)), base.empty() ? Ui::kDefaultTheme : base);

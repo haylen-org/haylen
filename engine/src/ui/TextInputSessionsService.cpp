@@ -5,10 +5,10 @@
 #include <optional>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/ui/Context.hpp"
@@ -56,7 +56,7 @@ HaylenHandle TextInputSessionsService::add(const platform::TextInputClient::Fiel
 
     checkSelection(field);
 
-    core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+    core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const std::optional<Session> replaced = take();
     given.reset();
     pluginKeepsHistory = false;

@@ -6,10 +6,10 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/ui/LanguageProviders.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "ui/ContractLanguageProvider.hpp"
@@ -23,7 +23,7 @@ HaylenHandle LanguageProvidersService::add(std::string_view language, LanguagePr
 
     try {
         auto adapter = std::make_shared<ContractLanguageProvider>(provider, capabilities);
-        core::Connection connection = ui.getLanguageProviders().add(std::string(language), std::move(adapter), engine->getKernel().getLifetimes().toLifetime(owner));
+        core::Connection connection = ui.getLanguageProviders().add(std::string(language), std::move(adapter), core::Owners(engine->getKernel()).toLifetime(owner));
         return handles.add(std::move(connection));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());

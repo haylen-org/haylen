@@ -5,10 +5,10 @@
 #include <optional>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "ui/ContractLayer.hpp"
 
@@ -19,7 +19,7 @@ HaylenHandle LayersService::add(LayerClient layer, std::int32_t order, HaylenOwn
     added.removeIf([](const std::weak_ptr<ContractLayer>& entry) { return entry.expired(); });
 
     auto contractLayer = std::make_shared<ContractLayer>(layer, order, ui.getContext());
-    ui.addLayer(contractLayer, engine->getKernel().getLifetimes().toLifetime(owner));
+    ui.addLayer(contractLayer, core::Owners(engine->getKernel()).toLifetime(owner));
 
     return added.add(contractLayer);
 }

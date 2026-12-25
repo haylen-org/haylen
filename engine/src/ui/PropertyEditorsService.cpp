@@ -7,11 +7,11 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/tools/PropertyEditors.hpp"
@@ -30,7 +30,7 @@ HaylenHandle PropertyEditorsService::add(const PropertyEditorsClient::Match& mat
             .accepts = [shared](const PropertyEditors::Field& field, const core::Variant& value) { return shared.accepts(field, value); },
         };
         // clang-format on
-        const core::Lifetime lifetime = engine->getKernel().getLifetimes().toLifetime(owner);
+        const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
         return handles.add(ui.getComponents().getPropertyEditors().add({.type = std::string(match.type), .property = std::string(match.property)}, std::move(added), lifetime));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());

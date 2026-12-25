@@ -8,9 +8,9 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
@@ -26,8 +26,8 @@ namespace haylen::ui {
 
 GuisService::GuisService(Ui& owner, const SurfacesService& shownOn) : ui(owner), surfaces(shownOn), listeners([this](const std::shared_ptr<Listener>& listener) { leave(*listener); }) {}
 
-void GuisService::start(core::LifetimesService& owners) {
-    lifetimes = &owners;
+void GuisService::start(const core::Owners& value) {
+    owners = value;
     unmounted = core::ScopedConnection(ui.guiUnmounted.connect([this](const Gui& gui) { forget(gui); }));
 }
 
@@ -40,7 +40,7 @@ void GuisService::clear() {
 // A tree that the UI refuses, such as a kind it does not know or a GUI of the region placement, fails as invalid with the sentence of the UI.
 HaylenHandle GuisService::mount(const core::Variant& tree, const GuisClient::Mount& options) {
     const core::Json definition = toJson(tree, "tree of a GUI");
-    const core::Lifetime lifetime = lifetimes->toLifetime(options.owner);
+    const core::Lifetime lifetime = owners->toLifetime(options.owner);
     std::shared_ptr<Gui> gui;
     try {
         gui = ui.createGui(definition, options.placement);
@@ -160,7 +160,7 @@ HaylenHandle GuisService::listen(HaylenHandle gui, std::string_view node, std::s
     entry->handle = gui;
     entry->node = node;
     entry->event = event;
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const std::shared_ptr<Gui> found = find(gui);
     entry->gui = found;
     if (!node.empty()) {

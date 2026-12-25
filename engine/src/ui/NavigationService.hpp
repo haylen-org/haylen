@@ -8,6 +8,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/SlotMap.hpp"
 #include "haylen/core/Variant.hpp"
@@ -18,10 +19,6 @@
 #include "haylen/ui/Presentation.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/ScreenClient.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-} // namespace haylen::core
 
 namespace haylen::ui {
 
@@ -35,8 +32,8 @@ class NavigationService final : public NavigationProvider {
     NavigationService(Ui& owner, GuisService& mounted) noexcept : ui(owner), guis(mounted) {}
 
     // Takes the owners of the kernel once the engine starts the plugin.
-    void start(core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
     // Forgets every handle as the plugin stops, together with the end actions of their owners.
     void clear();
@@ -97,7 +94,7 @@ class NavigationService final : public NavigationProvider {
 
     Ui& ui;
     GuisService& guis;
-    core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::SlotMap<Entry> made;
 };
 
