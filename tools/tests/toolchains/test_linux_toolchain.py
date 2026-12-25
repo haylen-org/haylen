@@ -13,17 +13,17 @@ class LinuxToolchainTest:
 
     def test_names_the_install_command_of_the_family_of_the_distribution(self):
         releases = {
-            'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="24.04"\n': "sudo apt install clang lld llvm libclang-rt-dev",
-            "ID=linuxmint\nID_LIKE='ubuntu debian'\n": "sudo apt install clang lld llvm libclang-rt-dev",
-            'ID="fedora"\n': "sudo dnf install clang lld llvm compiler-rt",
-            'ID="rocky"\nID_LIKE="rhel centos fedora"\n': "sudo dnf install clang lld llvm compiler-rt",
-            "ID=arch\n": "sudo pacman -S clang lld llvm compiler-rt",
-            'ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"\n': "sudo zypper install clang lld llvm",
+            'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="24.04"\n': "sudo apt install clang lld llvm libclang-rt-dev make",
+            "ID=linuxmint\nID_LIKE='ubuntu debian'\n": "sudo apt install clang lld llvm libclang-rt-dev make",
+            'ID="fedora"\n': "sudo dnf install clang lld llvm compiler-rt make",
+            'ID="rocky"\nID_LIKE="rhel centos fedora"\n': "sudo dnf install clang lld llvm compiler-rt make",
+            "ID=arch\n": "sudo pacman -S clang lld llvm compiler-rt make",
+            'ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"\n': "sudo zypper install clang lld llvm make",
         }
         for release, command in releases.items():
-            assert LinuxToolchain.install(release) == f'Install Clang, lld and LLVM, such as with "{command}".', release
-        assert LinuxToolchain.install("ID=solus\n") == "Install Clang, lld and LLVM with the package manager of this distribution."
-        assert LinuxToolchain.install(None) == "Install Clang, lld and LLVM with the package manager of this distribution."
+            assert LinuxToolchain.install(release) == f'Install Clang, lld, LLVM and Make, such as with "{command}".', release
+        assert LinuxToolchain.install("ID=solus\n") == "Install Clang, lld, LLVM and Make with the package manager of this distribution."
+        assert LinuxToolchain.install(None) == "Install Clang, lld, LLVM and Make with the package manager of this distribution."
 
     def test_a_missing_tool_stops_the_build_with_the_install_command(self, monkeypatch):
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
@@ -33,7 +33,7 @@ class LinuxToolchainTest:
             LinuxToolchain.compilers()
         assert (
             raised.value.message
-            == 'The command "ld.lld" was not found. Linux builds compile with Clang and link with lld. Install Clang, lld and LLVM, such as with "sudo apt install clang lld llvm libclang-rt-dev".'
+            == 'The command "ld.lld" was not found. Linux builds compile with Clang, link with lld and build OpenSSL with Make. Install Clang, lld, LLVM and Make, such as with "sudo apt install clang lld llvm libclang-rt-dev make".'
         )
 
     def test_a_linux_build_compiles_with_clang_and_other_systems_with_their_own_compiler(self, monkeypatch):

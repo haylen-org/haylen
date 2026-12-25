@@ -142,7 +142,7 @@ You need [uv](https://docs.astral.sh/uv), which brings Python, CMake and Ninja i
 | --- | --- |
 | macOS | Xcode and its Metal toolchain, which `xcodebuild -downloadComponent MetalToolchain` installs |
 | Windows | Visual Studio with the C++ workload, Git for Windows and Strawberry Perl, and a developer command prompt to run the commands in |
-| Linux | Clang 21 or newer with lld and LLVM, and the development packages of the window system |
+| Linux | Clang 21 or newer with lld and LLVM, GNU Make, and the development packages of the window system |
 
 Android also needs the Android SDK with its NDK and a JDK. The [build guide](docs/tools/build.md#requirements) names every package with its version. Other tools, such as Gradle and the Emscripten SDK of the web, download with the first build that needs them.
 
