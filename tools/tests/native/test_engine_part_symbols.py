@@ -43,14 +43,15 @@ class EnginePartSymbolsTest:
         assert not EnginePartSymbols.in_namespace("maps_view", "maps")
 
     def test_names_every_global_symbol_besides_the_entry_and_every_need_of_the_engine_or_lua(self):
-        symbols = EnginePartSymbols.parse("haylen_plugin_maps T\nzstd_compress T\n_ZN6haylen4core6Engine5frameEv U\nlua_pushnumber U\nmemcpy U\nweak_helper W\n")
+        symbols = EnginePartSymbols.parse(
+            "haylen_plugin_maps T\nzstd_compress T\ncache D\n_ZN6haylen4core6Engine5frameEv U\n_ZN4varn3log3Log4infoEv U\nlua_pushnumber U\nluaL_checknumber U\nmemcpy U\nweak_helper W\n"
+        )
 
         problems = EnginePartSymbols.problems(symbols, ("haylen_plugin_maps",))
 
-        assert len(problems) == 3
-        assert '"zstd_compress"' in problems[0]
-        assert '"_ZN6haylen4core6Engine5frameEv"' in problems[1]
-        assert '"lua_pushnumber"' in problems[2]
+        named = ("zstd_compress", "cache", "_ZN6haylen4core6Engine5frameEv", "_ZN4varn3log3Log4infoEv", "lua_pushnumber", "luaL_checknumber")
+        assert len(problems) == len(named)
+        assert all(f'"{name}"' in problem for name, problem in zip(named, problems, strict=True))
 
     def test_on_the_web_takes_the_global_symbols_of_the_namespace_of_the_plugin(self):
         symbols = EnginePartSymbols.parse("haylen_plugin_camera_scanner T\n_ZN21camera_scanner_plugin6Reader4readEv T\n_ZN4zstd8compressEv T\n")
@@ -69,6 +70,8 @@ class EnginePartSymbolsTest:
 
         with pytest.raises(BuildError, match='exports "helper" besides its entries'):
             EnginePartSymbols.check_exports("DLL", tmp_path / "maps.dll", ["haylen_plugin_maps", "helper"], ("haylen_plugin_maps",))
+        with pytest.raises(BuildError, match='does not export the entry "haylen_plugin_maps"'):
+            EnginePartSymbols.check_exports("DLL", tmp_path / "maps.dll", [], ("haylen_plugin_maps",))
 
     def test_finds_the_members_of_llvm_bitcode_by_short_and_long_names(self, tmp_path: Path):
         archive = tmp_path / "libmaps.a"

@@ -40,7 +40,7 @@ class ProductBinaryTest:
             (NativeBinaries.pe(0xAA64), "windows", "arm64", None),
             (NativeBinaries.macho([ARM64, X86_64], (13, 0, 0)), "macos", "x86_64", "13.0"),
             (NativeBinaries.archive([("vendor.o", b"\0asm\1\0\0\0")]), "web", "wasm32", None),
-            (NativeBinaries.archive([("vendor.o", NativeBinaries.macho([ARM64], platform=IOS, filetype=1))]), "ios", "arm64", "15.0"),
+            (NativeBinaries.archive([("", b"index"), ("vendor.o", NativeBinaries.macho([ARM64], platform=IOS, filetype=1))]), "ios", "arm64", "15.0"),
         ],
     )
     def test_a_binary_of_the_architecture_and_system_of_the_target_passes(self, tmp_path: Path, data: bytes, system: str, architecture: str, minimum: str | None):
@@ -59,6 +59,8 @@ class ProductBinaryTest:
             (NativeBinaries.macho([ARM64], bitcode=True, platform=IOS), "ios", "arm64", None, "holds the intermediate code of a compiler"),
             (NativeBinaries.archive([("vendor.o", NativeBinaries.macho([X86_64], platform=IOS, filetype=1))]), "ios", "arm64", None, 'holds no code of the architecture "arm64"'),
             (NativeBinaries.archive([("vendor.o", b"BC\xc0\xde")]), "ios", "arm64", None, "holds the intermediate code of a compiler"),
+            (NativeBinaries.archive([("vendor.o", NativeBinaries.macho([ARM64], platform=IOS, filetype=1))])[:-1], "ios", "arm64", None, "is a damaged archive"),
+            (NativeBinaries.archive([("vendor.o", b"\xce\xfa\xed\xfe" + bytes(24))]), "ios", "arm64", None, "holds an object that is no 64-bit Mach-O file"),
             (b"BC\xc0\xde", "linux", "x86_64", None, "holds the intermediate code of a compiler"),
             (b"Plain text.", "linux", "x86_64", None, "is no binary of a system that Haylen knows"),
             (NativeBinaries.archive([("vendor.o", b"BC\xc0\xde")]), "web", "wasm32", None, "holds the intermediate code of a compiler"),
@@ -71,13 +73,13 @@ class ProductBinaryTest:
             ProductBinaryTest.check(tmp_path, data, system, architecture, minimum)
         assert '"productLibrary" "vendor"' in refusal.value.message
 
-    def test_a_framework_is_checked_through_its_binary(self, tmp_path: Path):
+    @pytest.mark.parametrize(("system", "folder"), [("ios", "."), ("macos", "Versions/A")])
+    def test_a_framework_is_checked_through_its_binary(self, tmp_path: Path, system: str, folder: str):
         framework = tmp_path / "Vendor.framework"
-        framework.mkdir()
-        (framework / "Vendor").write_bytes(NativeBinaries.macho([ProductBinaryTest.X86_64]))
-
+        (framework / folder).mkdir(parents=True)
+        (framework / folder / "Vendor").write_bytes(NativeBinaries.macho([ProductBinaryTest.X86_64]))
         with pytest.raises(InvalidManifestError, match=re.escape('holds no code of the architecture "arm64"')):
-            ProductBinary.check(framework, ProductBinaryTest.target("ios", "arm64", None), '"productLibrary" "Vendor.framework"')
+            ProductBinary.check(framework, ProductBinaryTest.target(system, "arm64", None), '"productLibrary" "Vendor.framework"')
 
     @pytest.mark.parametrize(("data", "dynamic"), [(NativeBinaries.macho([ARM64, X86_64]), True), (NativeBinaries.archive([("vendor.o", NativeBinaries.macho([ARM64], filetype=1))]), False)])
     def test_a_dynamic_library_is_told_from_a_static_one(self, tmp_path: Path, data: bytes, dynamic: bool):

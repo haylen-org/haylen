@@ -3,6 +3,8 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from haylen.core.repository import Repository
 from haylen.model.product_folders import ProductFolders
 from haylen.model.verification_check import VerificationCheck
@@ -36,14 +38,18 @@ class MachineFoldersTest:
     def test_a_binary_that_names_a_folder_of_the_machine_fails_with_the_file_and_the_folder(self, tmp_path: Path):
         binary = tmp_path / "sky"
         symbols = tmp_path / "sky.debug"
+        # The app is opened through a link, while the compiler records the folder that it leads to.
+        checkout = tmp_path.resolve() / "checkout"
+        checkout.mkdir()
+        (tmp_path / "app").symlink_to(checkout, target_is_directory=True)
         binary.write_bytes(b"\x7fELF\x00engine/src/core/Engine.cpp\x00")
-        symbols.write_bytes(b"\x00" + str(tmp_path / "app" / "src" / "App.cpp").encode() + b"\x00")
+        symbols.write_bytes(b"\x00" + str(checkout / "src" / "App.cpp").encode() + b"\x00")
         folders = MachineFolders.of(self.product(tmp_path, binary).prepared, {})
 
         check = MachineFolders.verify([MachineFolders.Shipped.of_file(binary), MachineFolders.Shipped.of_file(symbols)], folders, "desktop")
 
         assert check.outcome is VerificationCheck.Outcome.FAILED
-        assert check.detail.startswith(f"The file `{Repository.shown(symbols)}` names the folder `{(tmp_path / 'app').as_posix()}` of this machine")
+        assert check.detail.startswith(f"The file `{Repository.shown(symbols)}` names the folder `{checkout.as_posix()}` of this machine")
 
     def test_mapped_names_and_folders_of_other_machines_pass(self, tmp_path: Path):
         binary = tmp_path / "sky"
@@ -75,7 +81,10 @@ class MachineFoldersTest:
             (tmp_path / "plugins" / "store", owner.PLUGIN, "store"),
         ]
 
-    def test_the_message_says_what_to_do_by_what_the_named_folder_belongs_to(self, tmp_path: Path):
+    def test_the_message_says_what_to_do_by_what_the_named_folder_belongs_to(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        # The projects of a person lie in the home folder, which every build names too.
+        for variable in ("HOME", "USERPROFILE"):
+            monkeypatch.setenv(variable, str(tmp_path))
         app = self.check(tmp_path, str(tmp_path / "app" / "apple" / "AppBridge.swift").encode())
         assert app.endswith(
             'A source of the app keeps its own path, such as through "#filePath", which no map of the compiles reaches. Write the name of the file instead of its full path, and build the app again.'
