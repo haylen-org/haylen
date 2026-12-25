@@ -967,27 +967,36 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     }
     void clearJoined() noexcept;
 
-    // Whether a view on the screen shows the world. An instance that shows there goes on with its materials while the pipelines of those that take their place compile, and every other one takes its materials at once. Only the renderer sets it.
+    // Whether a view on the screen shows the world. An instance that shows there goes on with its mesh and its materials while the pipelines of those that take their place compile, and every other one changes at once. Only the renderer sets it.
     void setShown(bool value);
     [[nodiscard]] bool isShown() const noexcept {
         return shown;
     }
 
-    // The instances that show and took other materials since the renderer last cleared them, each once, which draw with the ones before until the renderer lets them change.
+    // The instances that show and took another mesh or other materials since the renderer last cleared them, each once, which draw as before until the renderer lets them change.
     [[nodiscard]] std::span<const MeshInstance3D> getRedressed() const noexcept {
         return redressed;
     }
     void clearRedressed() noexcept;
 
-    // Whether an instance of the world draws with other materials than those that the app gave it.
+    // Whether an instance of the world draws with another mesh or other materials than those that the app gave it, and whether any does.
     [[nodiscard]] bool isRedressing(MeshInstance3D instance) const noexcept {
-        return comingMaterials.contains(instance.slot);
+        return keptDresses.contains(instance.slot);
+    }
+    [[nodiscard]] bool hasRedressing() const noexcept {
+        return !keptDresses.empty();
     }
 
-    // Goes on with a material whose change picks other pipelines: the instances that show draw with a copy of the material as it was, and `getMaterials` still gives the one of the app.
+    // Goes on with a material whose change picks other pipelines: the instances that show draw with a copy of the material as it was.
     void keepMaterial(const Material3D& material, const Material3D& before);
 
-    // Whether an instance waits for its pipelines while a view on the screen shows the rest of the world. One that joined stays out of every pass and every shadow, and one that took other materials goes on with those that it showed. Only the renderer sets it. The answers of `isVisible` and `getMaterials` and the rays that the app casts into the world keep to what the app asked for, while a pick through the GPU finds what the view shows.
+    // Lets the instances change at once whose mesh of before took other contents, since it no longer shows what it did.
+    void releaseRefilled();
+
+    // Gives the arrays of the instances what the instances go on with while the renderer draws them, and back what the app gave them, which everything else reads.
+    void showKept(bool value);
+
+    // Whether an instance waits for its pipelines while a view on the screen shows the rest of the world. One that joined stays out of every pass and every shadow, and one that took another mesh or other materials goes on with those that it showed. Only the renderer sets it. The visibility, the mesh, the materials and the bounds of the instance and the rays that the app casts into the world keep to what the app asked for, while a pick through the GPU finds what the view shows.
     void setAwaitsPipelines(MeshInstance3D instance, bool value);
     [[nodiscard]] bool isAwaitingPipelines(MeshInstance3D instance) const;
     [[nodiscard]] bool hasChanged() const noexcept {
@@ -1095,6 +1104,22 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
         std::vector<std::uint32_t> freeSlots;
     };
 
+    // What an instance on the screen goes on with while the pipelines of its next mesh and materials compile: the materials, and for another mesh the mesh with the version of its contents, its pose and its bounds. It shares the pose of the next mesh once the app posed that one and both take as many joints and morph targets.
+    struct KeptDress {
+        std::vector<Material3D> materials{};
+        Mesh3D mesh{};
+        std::uint32_t meshVersion = 0;
+        std::vector<float> palette{};
+        std::vector<float> morphWeights{};
+        std::uint32_t deformVersion = 0;
+        std::uint32_t resetVersion = 0;
+        bool sharesPose = false;
+        math::Sphere3D bounds{};
+        math::Sphere3D batchBounds{};
+        std::uint32_t batchRevision = 0;
+        bool fresh = false;
+    };
+
     // A list of places that holds each place once, with the entry of each place in the list, or `kAbsent`, so a place leaves it at once.
     struct Places {
         static constexpr std::uint32_t kAbsent = 0xFFFFFFFFU;
@@ -1166,12 +1191,20 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     // The material of a submesh of the instance at a place, what cuts that submesh, the clip planes of all of it, and whether planes cut everything in a sphere around it away for every one of its materials.
     [[nodiscard]] const Material3D& getSurface(std::uint32_t place, std::uint32_t submesh) const noexcept;
 
-    // The materials that the app gave the instance at the place, which it may still wait to draw with.
-    [[nodiscard]] const std::vector<Material3D>& getOwnMaterials(std::uint32_t place) const noexcept;
     [[nodiscard]] bool isDrawn(std::uint32_t place) const noexcept;
-    void redress(std::uint32_t place, std::vector<Material3D> value);
-    void wear(std::uint32_t place, std::vector<Material3D> value);
-    void wearComing(std::uint32_t place);
+
+    // Whether an instance shows something that it can go on with, keeps what it shows, and lets it change.
+    [[nodiscard]] bool goesOn(std::uint32_t place) const noexcept;
+    KeptDress& keepDress(std::uint32_t place);
+    void keepMesh(std::uint32_t place);
+    void releaseDress(std::uint32_t place);
+
+    // Lets an instance change that took back what it draws with.
+    void settleDress(std::uint32_t place);
+    void swapDress(std::uint32_t place, KeptDress& dress, bool shows);
+    void swapMesh(std::uint32_t place, KeptDress& dress, bool shows);
+    void placeMesh(std::uint32_t place, const Mesh3D& value);
+    void measureBatch(std::uint32_t place) noexcept;
     [[nodiscard]] ClipOwners3D getClipOwners(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const;
     [[nodiscard]] ClipPlanes3D gatherClip(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const;
     [[nodiscard]] bool isCutAway(std::uint32_t place, const math::Sphere3D& sphere, const Camera3D* camera) const;
@@ -1246,14 +1279,11 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     std::vector<std::uint8_t> awaitsPipelines;
     std::vector<std::uint8_t> drawn;
 
-    // The materials of the app that instances still wait to draw with, by their slots, and whether the renderer has to look at them.
-    struct ComingMaterials {
-        std::vector<Material3D> materials;
-        bool fresh = false;
-    };
-
     bool shown = false;
-    std::unordered_map<std::uint32_t, ComingMaterials> comingMaterials;
+
+    // What the instances go on with, by their slots, whether their arrays hold it now, and the instances that the renderer has to look at.
+    std::unordered_map<std::uint32_t, KeptDress> keptDresses;
+    bool showsKept = false;
     std::vector<MeshInstance3D> redressed;
     std::vector<std::uint8_t> teleported;
     std::vector<math::Vec2> drawDistances;

@@ -55,6 +55,10 @@ class ViewPreparations3D final {
     void prepareComing();
     void keepMaterials();
     void takeArrivals(WorldBuffer3D& buffer, std::size_t index);
+
+    // Lets the worlds of the frame draw what their instances go on with, and ends it once the frame drew, so everything outside of the frame reads what the app gave them.
+    void showKept();
+    void endKept();
     void drawPreparations(graphics::FrameSource& source);
 
     [[nodiscard]] const std::vector<ViewReadiness3D::PreparationJob>& getPreparations() const noexcept {
@@ -64,13 +68,13 @@ class ViewPreparations3D final {
   private:
     static constexpr int kPreparedFrames = 2;
 
-    void prepareArrivals(const RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number);
+    void prepareArrivals(RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number);
     void finishPreparation(ViewReadiness3D::PreparationJob job, const core::Result<void>& prepared);
     [[nodiscard]] ViewReadiness3D::PreparationJob makePreparation(const ViewState3D& view, std::shared_ptr<RenderWorld3D> world);
 
     // A world with one instance for each of the programs that the places draw through, or for every one of the world without places, and the lights that pick programs, so a preparation costs what its programs cost whatever the count of the instances of the world.
-    [[nodiscard]] std::shared_ptr<RenderWorld3D> gatherPrograms(const RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places);
-    static void copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place, const std::vector<Material3D>& materials);
+    [[nodiscard]] std::shared_ptr<RenderWorld3D> gatherPrograms(RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places);
+    static void copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] bool isShown(std::size_t buffer) const;
     [[nodiscard]] static bool awaitArrival(WorldBuffer3D& buffer, RenderWorld3D& world, MeshInstance3D instance, std::uint64_t signature, std::uint64_t number);
     void followMaterials(std::span<const Material3D> materials);
@@ -89,6 +93,9 @@ class ViewPreparations3D final {
 
     // The materials that the instances of the worlds wear, as they were in the last frame.
     WornMaterials3D wornMaterials;
+
+    // The worlds that draw what their instances go on with in this frame.
+    std::vector<std::shared_ptr<RenderWorld3D>> showing;
 
     // The preparations in the order they were asked for.
     std::vector<ViewReadiness3D::PreparationJob> preparations;

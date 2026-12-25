@@ -683,6 +683,17 @@ gpu::Device::IndexType Mesh3D::getIndexType() const noexcept {
     return state->indexType;
 }
 
+bool Mesh3D::drawsAs(const Mesh3D& other) const noexcept {
+    if (*this == other) {
+        return true;
+    }
+
+    const bool attributes = std::ranges::all_of(kAttributes, [this, &other](MeshData3D::Semantic semantic) { return has(semantic) == other.has(semantic); });
+    const bool deforms = isSkinned() == other.isSkinned() && hasMorphTargets() == other.hasMorphTargets();
+    const bool lines = getContourNormals().isValid() == other.getContourNormals().isValid() && getBarycentrics().isValid() == other.getBarycentrics().isValid();
+    return attributes && deforms && lines && getLayout() == other.getLayout() && getIndexType() == other.getIndexType();
+}
+
 bool Mesh3D::has(MeshData3D::Semantic semantic) const noexcept {
     if (semantic == MeshData3D::Semantic::Barycentric) {
         return getBarycentrics().isValid();

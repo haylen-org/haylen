@@ -44,6 +44,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
@@ -59,6 +60,8 @@
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/FailingSource.hpp"
+#include "support/MaterialShaders.hpp"
 #include "support/Owners.hpp"
 #include "support/TestXrRuntime.hpp"
 
@@ -1031,9 +1034,14 @@ TEST_F(Renderer3DViewsTest, KeepsTheMaterialOfAnObjectUntilTheProgramsOfTheNextO
     fixture.frames(1);
     const int surfaces = countDraws("haylen-surfaces3d");
     const int shadows = countDraws("haylen-shadows3d");
-    const auto drawnMode = [this] { return world->getInstances().materials.front().front().getOptions().alphaMode; };
 
     // clang-format off
+    const auto drawnMode = [this] {
+        world->showKept(true);
+        const AlphaMode mode = world->getInstances().materials.front().front().getOptions().alphaMode;
+        world->showKept(false);
+        return mode;
+    };
     const auto expectKept = [&](const Material3D& next, AlphaMode before, AlphaMode after) {
         for (int frame = 0; frame < 6; ++frame) {
             fixture.frames(1);
@@ -1067,6 +1075,59 @@ TEST_F(Renderer3DViewsTest, KeepsTheMaterialOfAnObjectUntilTheProgramsOfTheNextO
     Material3D changing = worn;
     changing.setOptions({.alphaMode = AlphaMode::Blend, .doubleSided = true});
     expectKept(worn, AlphaMode::Opaque, AlphaMode::Blend);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// An object on the screen that takes a mesh with other attributes goes on with the mesh and the material before until the programs of both compiled, while the app reads the mesh, the bounds and the hits of the next one at once. A mesh that no longer holds what it showed cannot go on.
+TEST_F(Renderer3DViewsTest, KeepsTheMeshOfAnObjectUntilTheProgramsOfTheNextOneCompiled) {
+    graphics::Device& device = fixture.engine().getGraphics();
+    const MeshData3D plain = Primitives3D::box({.size = {1.0F, 1.0F, 1.0F}});
+    MeshData3D painted = Primitives3D::box({.size = {4.0F, 4.0F, 4.0F}});
+    painted.colors.assign(painted.positions.size(), math::Color::white());
+    Mesh3D before = Mesh3D::create(device, plain, {.dynamic = true});
+    const Mesh3D next = Mesh3D::create(device, painted, {.pickable = true});
+    const MeshInstance3D wall = world->add({.mesh = before, .materials = {Material3D::create()}});
+    ASSERT_TRUE(showsWorld());
+    fixture.frames(1);
+    const int surfaces = countDraws("haylen-surfaces3d");
+
+    getGpu().holdPipelines(true);
+    const Material3D masked = Material3D::create({.alphaMode = Material3D::AlphaMode::Mask});
+    world->setMesh(wall, next);
+    world->setMaterials(wall, {masked});
+    for (int frame = 0; frame < 6; ++frame) {
+        world->setTransform(wall, math::Mat4::compose({0.1F * static_cast<float>(frame), 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+        fixture.frames(1);
+        EXPECT_GE(countDraws("haylen-surfaces3d"), surfaces) << "The object left the view.";
+        EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view went blank as the mesh came.";
+        EXPECT_TRUE(world->isRedressing(wall)) << "The object changed before the programs of its mesh compiled.";
+        EXPECT_EQ(world->getMesh(wall), next);
+        EXPECT_EQ(world->getMaterials(wall).front(), masked);
+        EXPECT_FLOAT_EQ(world->getBounds(wall).radius, next.getSphere().radius);
+        EXPECT_TRUE(world->raycast({{0.0F, 1.5F, 10.0F}, {0.0F, 0.0F, -1.0F}}, {}).has_value()) << "The ray missed the mesh that the app gave.";
+    }
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([this, wall] { return !world->isAwaitingPipelines(wall); }));
+    EXPECT_FALSE(world->isRedressing(wall));
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
+
+    const MeshInstance3D crate = world->add({.mesh = before, .materials = {Material3D::create()}, .transform = math::Mat4::compose({3.0F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    fixture.frames(2);
+    ASSERT_FALSE(world->isAwaitingPipelines(crate));
+    getGpu().holdPipelines(true);
+    MeshData3D bare = plain;
+    bare.uv0.clear();
+    bare.normals.clear();
+    bare.tangents.clear();
+    world->setMesh(crate, Mesh3D::create(device, bare));
+    fixture.frames(1);
+    ASSERT_TRUE(world->isRedressing(crate));
+    before.updateVertices(device, plain, 0);
+    fixture.frames(1);
+    EXPECT_FALSE(world->isRedressing(crate)) << "The object went on with a mesh that holds something else.";
+    getGpu().holdPipelines(false);
+    fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
@@ -1150,6 +1211,97 @@ TEST_F(Renderer3DViewsTest, KeepsALightShiningWhileThePictureItShinesThroughCome
     EXPECT_EQ(getRenderer().getStats().lights, 1U);
     EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The app reads the mesh and the materials that it gave after a frame that failed while the views drew what the object goes on with, and an object that takes its mesh back keeps the material that it shows until the next one compiled.
+TEST_F(Renderer3DViewsTest, AnswersWithTheMeshOfTheAppAfterAFrameThatFailedAndAsTheObjectTakesItBack) {
+    using AlphaMode = Material3D::AlphaMode;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const MeshData3D plain = Primitives3D::box({.size = {1.0F, 1.0F, 1.0F}});
+    MeshData3D painted = plain;
+    painted.colors.assign(painted.positions.size(), math::Color::white());
+    const Mesh3D before = Mesh3D::create(device, plain);
+    const Mesh3D next = Mesh3D::create(device, painted);
+    const MeshInstance3D wall = world->add({.mesh = before, .materials = {Material3D::create()}});
+    ASSERT_TRUE(showsWorld());
+
+    // clang-format off
+    const auto readDrawn = [this] {
+        world->showKept(true);
+        const RenderWorld3D::Instances instances = world->getInstances();
+        const std::pair drawn{instances.meshes.front(), instances.materials.front().front().getOptions().alphaMode};
+        world->showKept(false);
+        return drawn;
+    };
+    // clang-format on
+    test::FailingSource source;
+    fixture.engine().getFrameComposer().addSource(source);
+    getGpu().holdPipelines(true);
+    const Material3D masked = Material3D::create({.alphaMode = AlphaMode::Mask});
+    world->setMesh(wall, next);
+    world->setMaterials(wall, {masked});
+    fixture.frames(1);
+    for (const test::FailingSource::Step step : {test::FailingSource::Step::Prepare, test::FailingSource::Step::Upload}) {
+        source.failing = step;
+        fixture.frames(1);
+        source.failing = test::FailingSource::Step::None;
+        EXPECT_TRUE(fixture.engine().clearError());
+        EXPECT_EQ(world->getMesh(wall), next);
+        EXPECT_EQ(world->getMaterials(wall).front(), masked);
+        EXPECT_EQ(readDrawn(), std::pair(before, AlphaMode::Opaque));
+    }
+
+    world->setMesh(wall, before);
+    fixture.frames(1);
+    EXPECT_TRUE(world->isRedressing(wall)) << "The material came before its programs compiled.";
+    EXPECT_EQ(world->getMesh(wall), before);
+    EXPECT_EQ(world->getMaterials(wall).front(), masked);
+    EXPECT_EQ(readDrawn(), std::pair(before, AlphaMode::Opaque));
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([this, wall] { return !world->isAwaitingPipelines(wall); }));
+    EXPECT_FALSE(world->isRedressing(wall));
+    EXPECT_EQ(readDrawn(), std::pair(before, AlphaMode::Mask));
+    fixture.engine().getFrameComposer().removeSource(source);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// An app that moves a number of many materials in every frame, an option of the standard surface or a uniform of a shader, draws them without allocating, though the renderer keeps how each one looked.
+TEST_F(Renderer3DViewsTest, MovesTheNumbersOfManyMaterialsWithoutAllocating) {
+    const graphics::Shader glow = graphics::Shader::parse(test::MaterialShaders::read("surface-glow"));
+    std::vector<Material3D> standard;
+    std::vector<Material3D> glowing;
+    for (int index = 0; index < 100; ++index) {
+        const float across = static_cast<float>(index % 10) - 4.5F;
+        const float up = static_cast<float>(index / 10) * 0.5F - 2.5F;
+        static_cast<void>(addAt({across, up, 0.0F}, standard.emplace_back(Material3D::create())));
+        static_cast<void>(addAt({across, up, -2.0F}, glowing.emplace_back(Material3D::create({.model = Material3D::Model::Unlit, .shader = glow}))));
+    }
+
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    float moved = 0.0F;
+    Material3D::Options options;
+    const std::size_t drawn = measure([&](core::Engine&) {
+        moved += 0.01F;
+        options.roughness = moved;
+        for (std::size_t index = 0; index < standard.size(); ++index) {
+            standard[index].setOptions(options);
+            glowing[index].set("glow_color", math::Color{moved, moved, moved, 1.0F});
+        }
+
+        getRenderer().render(world, group);
+    });
+    // clang-format on
+    EXPECT_EQ(getRenderer().getStats().views, 1U);
+    EXPECT_EQ(drawn, empty);
 }
 
 // The views of a group camera and of a render target that keeps its depth draw the same frame again without allocating.

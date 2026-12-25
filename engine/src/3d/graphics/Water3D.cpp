@@ -440,9 +440,7 @@ bool Water3D::State::covers(const RenderWorld3D& world, math::Vec3 point) {
     if (placesVersion != world.getMaterialsVersion()) {
         places.clear();
         for (std::size_t place = 0; place < instances.materials.size(); ++place) {
-            const std::uint32_t slot = instances.slots[place];
-            const std::vector<Material3D>& worn = world.getMaterials({.slot = slot, .generation = instances.generations[slot]});
-            if (std::ranges::find(worn, *options.material) != worn.end()) {
+            if (std::ranges::find(instances.materials[place], *options.material) != instances.materials[place].end()) {
                 places.push_back(place);
             }
         }

@@ -1308,10 +1308,15 @@ class Render3DBenchmark final {
 
         const auto world = std::make_shared<graphics3d::RenderWorld3D>();
         const graphics3d::Mesh3D sphere = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::sphere({.radius = 0.45F, .widthSegments = 24, .heightSegments = 16, .tangents = false}));
+        std::vector<graphics3d::Material3D> moving;
         for (int index = 0; index < 500; ++index) {
             const auto number = static_cast<std::size_t>(index);
             const float share = static_cast<float>(index) / 499.0F;
             const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::fromHsv(share, 0.3F, 1.0F), .baseColorTexture = colors[number % kTextures], .metallic = share, .roughness = 1.0F - share * 0.8F, .metallicRoughnessTexture = surfaces[number / kTextures % kTextures]});
+            if (index % 5 < 2) {
+                moving.push_back(material);
+            }
+
             const math::Vec3 place{static_cast<float>(index % 25) - 12.0F, static_cast<float>(index / 25) - 9.5F, 0.0F};
             static_cast<void>(world->add({.mesh = sphere, .materials = {material}, .transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
         }
@@ -1322,6 +1327,19 @@ class Render3DBenchmark final {
         camera.samples = 1;
         // clang-format off
         frames.measure("3D view, 500 materials", [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        });
+
+        // The app moves the roughness of 200 of the materials in every frame, so the difference from the row before is what the changes cost, those of the app and what the renderer keeps of each material.
+        float roughness = 0.0F;
+        frames.measure("3D view, 500 materials, 200 that change in every frame", [world, camera, moving, roughness](core::Engine& current) mutable {
+            roughness = roughness < 0.9F ? roughness + 0.001F : 0.1F;
+            for (graphics3d::Material3D& material : moving) {
+                graphics3d::Material3D::Options options = material.getOptions();
+                options.roughness = roughness;
+                material.setOptions(options);
+            }
+
             current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on

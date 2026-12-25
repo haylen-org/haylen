@@ -276,6 +276,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
 
 // Runs before a lost GPU device goes, whose images and buffers held the frames so far. The views and the worlds start as new ones do, without a history, and a capture measures its whole view again before it goes on with the tile it was at.
 void Renderer3D::State::forgetImages() {
+    viewPreparations.endKept();
     shared.views.clear();
     shared.viewCount = 0;
     shared.capMesh = {};
@@ -1288,12 +1289,6 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.shared.views[index].world->prepareParts();
     }
 
-    // The portable tier culls the copies of every large batch by their blocks, as the compute programs of the modern one cull them one by one.
-    const std::size_t fewest = current.shared.deviceSupport.getTier() == Tier3D::Modern ? std::numeric_limits<std::size_t>::max() : InstanceCulling3D::kMinCopies;
-    for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
-        current.shared.views[index].world->prepareCopyBlocks(fewest);
-    }
-
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
         current.shared.views[index].world->updateLodGroups();
     }
@@ -1309,6 +1304,14 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         if (current.shared.buffers[index].drawn) {
             current.viewPreparations.takeArrivals(current.shared.buffers[index], index);
         }
+    }
+
+    current.viewPreparations.showKept();
+
+    // The portable tier culls the copies of every large batch by their blocks, as the compute programs of the modern one cull them one by one.
+    const std::size_t fewest = current.shared.deviceSupport.getTier() == Tier3D::Modern ? std::numeric_limits<std::size_t>::max() : InstanceCulling3D::kMinCopies;
+    for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
+        current.shared.views[index].world->prepareCopyBlocks(fewest);
     }
 
     current.shadowMaps.resizeShadows();
@@ -2004,6 +2007,7 @@ void Renderer3D::drawDebug(const DebugDrawer& mark) {
 void Renderer3D::endFrame() noexcept {
     State& current = *state;
     current.shared.drawing = false;
+    current.viewPreparations.endKept();
     current.shared.stats.waitingDraws = current.shared.pipelineWaits.getCount();
     current.sessions.endFrame(current.shared.frame);
     current.stillness.endMotion();
@@ -2050,7 +2054,7 @@ void Renderer3D::endFrame() noexcept {
             ++current.shared.stats.settledViews;
         }
 
-        // From here on an instance of the world goes on with its materials until those that the app gives it are ready.
+        // From here on an instance of the world goes on with its mesh and its materials until those that the app gives it are ready.
         const bool onScreen = view.capture == 0 && !view.probeFace && !view.skyFace && !view.impostor && !view.cells && !view.picks;
         if (committed && view.world && onScreen && view.drawnFrame == current.shared.frame && current.shared.pipelineWaits.hasWaited()) {
             view.world->setShown(true);

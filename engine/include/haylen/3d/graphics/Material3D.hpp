@@ -475,6 +475,9 @@ class Material3D final {
     // Takes the options and the values of the uniforms and textures of another material in one change, which every handle of this one shows from the next frame, as a `.material3d` file that hot reload reads again does, while this material keeps its number.
     void assign(const Material3D& source);
 
+    // Takes the options and the values of another material as `assign` does, with a copy of the material that closes its cuts, so no later change of either reaches this one.
+    void assignApart(const Material3D& source);
+
     // The value of one option, such as `getOption<&Material3D::Options::roughness>()`, and a change of one option that keeps the others, checked as `setOptions` checks them.
     template <auto Member> [[nodiscard]] const OptionValue<Member>& getOption() const noexcept {
         return getOptions().*Member;
@@ -542,6 +545,9 @@ class Material3D final {
     [[nodiscard]] int getShells() const;
 
     [[nodiscard]] bool hasContour() const noexcept;
+
+    // A number that grows with every change of the options alone, while `getVersion` also grows with the values of the shader.
+    [[nodiscard]] std::uint32_t getOptionsVersion() const noexcept;
 
     // How often the options or the values of any material changed, or a material ended, since the process started, so what follows materials looks at them again only when one did.
     [[nodiscard]] static std::uint32_t getChanges() noexcept;

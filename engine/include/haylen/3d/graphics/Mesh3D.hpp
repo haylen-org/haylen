@@ -234,6 +234,9 @@ class Mesh3D final {
     [[nodiscard]] std::uint32_t getIndexCount() const noexcept;
     [[nodiscard]] gpu::Device::IndexType getIndexType() const noexcept;
     [[nodiscard]] bool has(MeshData3D::Semantic semantic) const noexcept;
+
+    // Whether the pipelines that draw this mesh draw the other one too, whose vertices hold the same attributes in the same layout.
+    [[nodiscard]] bool drawsAs(const Mesh3D& other) const noexcept;
     [[nodiscard]] std::span<const Attribute> getAttributes() const noexcept;
 
     // The vertex buffers with the bytes from one vertex to the next in each, and the index buffer.

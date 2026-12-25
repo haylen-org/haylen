@@ -30,6 +30,11 @@ struct Material3D::State {
     Options options;
     std::uint32_t id = 0;
     std::uint32_t version = 1;
+    std::uint32_t optionsVersion = 1;
+
+    // The material whose options this one took last, with the version that they had, so one that follows another in every frame copies them only once they change.
+    std::uint32_t followedId = 0;
+    std::uint32_t followedOptions = 0;
     graphics::ShaderValues values;
     std::vector<std::byte> bytes;
     std::uint32_t packedVersion = 0;
@@ -323,6 +328,8 @@ void Material3D::takeOptions(const Options& value) {
     }
 
     state->options = value;
+    ++state->optionsVersion;
+    state->followedId = 0;
     noteChange();
     state->traits.store(0, std::memory_order_relaxed);
     followWireframe();
@@ -338,8 +345,28 @@ void Material3D::assign(const Material3D& source) {
         return;
     }
 
-    takeOptions(source.state->options);
+    if (state->followedId != source.state->id || state->followedOptions != source.state->optionsVersion) {
+        takeOptions(source.state->options);
+        state->followedId = source.state->id;
+        state->followedOptions = source.state->optionsVersion;
+    } else {
+        noteChange();
+    }
+
     state->values = source.state->values;
+}
+
+void Material3D::assignApart(const Material3D& source) {
+    assign(source);
+    const Material3D* const closing = source.findClipCap();
+    if (closing == nullptr || closing == &source) {
+        return;
+    }
+
+    Material3D cap = create();
+    cap.assign(*closing);
+    state->options.clipCap = ClipCap::of(cap);
+    state->followedId = 0;
 }
 
 std::uint32_t Material3D::getId() const noexcept {
@@ -348,6 +375,10 @@ std::uint32_t Material3D::getId() const noexcept {
 
 std::uint32_t Material3D::getVersion() const noexcept {
     return state->version;
+}
+
+std::uint32_t Material3D::getOptionsVersion() const noexcept {
+    return state->optionsVersion;
 }
 
 bool Material3D::hasShader() const noexcept {

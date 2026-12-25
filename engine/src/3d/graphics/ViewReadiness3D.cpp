@@ -135,17 +135,13 @@ void ViewReadiness3D::showArrivals(RenderWorld3D& world, std::span<const WorldBu
     }
 }
 
-std::uint64_t ViewReadiness3D::getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, const std::vector<Material3D>& materials) {
+std::uint64_t ViewReadiness3D::getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place) {
     std::uint64_t signature = DrawItem3D::getInstanceTraits(instances, place);
-    for (const Material3D& material : materials) {
+    for (const Material3D& material : instances.materials[place]) {
         signature = ViewState3D::fold(signature, getSignature(instances.meshes[place], material));
     }
 
     return signature;
-}
-
-std::uint64_t ViewReadiness3D::getSignature(const RenderWorld3D::Instances& instances, std::uint32_t place) {
-    return getSignature(instances, place, instances.materials[place]);
 }
 
 std::uint64_t ViewReadiness3D::followSignature(const RenderWorld3D::Instances& instances, std::uint32_t place, std::optional<std::uint32_t> before, std::uint64_t signature) {

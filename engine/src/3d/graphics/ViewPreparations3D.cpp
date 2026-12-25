@@ -152,15 +152,14 @@ void ViewPreparations3D::takeArrivals(WorldBuffer3D& buffer, std::size_t index) 
 
     world->clearJoined();
     for (const MeshInstance3D instance : world->getRedressed()) {
-        // An instance that left the world, or that took back what it draws with, waits for nothing.
+        // An instance that left the world, or that changed already, waits for nothing.
         if (!world->contains(instance) || !world->isRedressing(instance)) {
             continue;
         }
 
         const std::uint32_t place = instances.placesOfSlots[instance.slot];
-        const std::vector<Material3D>& materials = world->getMaterials(instance);
-        followMaterials(materials);
-        const std::uint64_t changed = readiness.getSignature(instances, place, materials);
+        followMaterials(instances.materials[place]);
+        const std::uint64_t changed = readiness.getSignature(instances, place);
         if (buffer.programs.contains(changed) || readiness.isReady(buffer, index, changed)) {
             buffer.programs.insert(changed);
             world->setAwaitsPipelines(instance, false);
@@ -227,11 +226,31 @@ void ViewPreparations3D::keepMaterials() {
         for (const WornMaterials3D::Change& change : changes) {
             world->keepMaterial(change.material, change.before);
         }
+
+        world->releaseRefilled();
     }
 }
 
+void ViewPreparations3D::showKept() {
+    for (const WorldBuffer3D& buffer : shared.buffers) {
+        const std::shared_ptr<RenderWorld3D> world = buffer.drawn ? buffer.world.lock() : nullptr;
+        if (world && world->hasRedressing()) {
+            world->showKept(true);
+            showing.push_back(world);
+        }
+    }
+}
+
+void ViewPreparations3D::endKept() {
+    for (const std::shared_ptr<RenderWorld3D>& world : showing) {
+        world->showKept(false);
+    }
+
+    showing.clear();
+}
+
 // The arrivals prepare for each way that the views on the screen draw their world.
-void ViewPreparations3D::prepareArrivals(const RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number) {
+void ViewPreparations3D::prepareArrivals(RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number) {
     const std::shared_ptr<RenderWorld3D> programs = gatherPrograms(world, places);
     std::vector<std::uint64_t> prepared;
     for (std::size_t index = 0; index < shared.viewCount; ++index) {
@@ -289,7 +308,7 @@ void ViewPreparations3D::finishPreparation(ViewReadiness3D::PreparationJob job, 
     }
 }
 
-std::shared_ptr<RenderWorld3D> ViewPreparations3D::gatherPrograms(const RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places) {
+std::shared_ptr<RenderWorld3D> ViewPreparations3D::gatherPrograms(RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places) {
     const RenderWorld3D::Instances instances = world.getInstances();
     auto gathered = std::make_shared<RenderWorld3D>();
     std::unordered_set<std::uint64_t> taken;
@@ -298,22 +317,24 @@ std::shared_ptr<RenderWorld3D> ViewPreparations3D::gatherPrograms(const RenderWo
     const std::size_t count = places ? places->size() : instances.meshes.size();
     for (std::size_t index = 0; index < count; ++index) {
         const std::uint32_t place = places ? (*places)[index] : static_cast<std::uint32_t>(index);
-        const MeshInstance3D instance{.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]};
-        const bool redresses = world.isRedressing(instance);
-        if (redresses && taken.insert(readiness.getSignature(instances, place, world.getMaterials(instance))).second) {
-            copyInstance(*gathered, instances, place, world.getMaterials(instance));
-        }
-
-        // What an instance goes on with was ready before, so only a preparation of the whole world draws it too.
-        if (redresses && places) {
-            continue;
-        }
-
         signature = readiness.followSignature(instances, place, before, signature);
         before = place;
         if (taken.insert(signature).second) {
-            copyInstance(*gathered, instances, place, instances.materials[place]);
+            copyInstance(*gathered, instances, place);
         }
+    }
+
+    // The programs of the whole world are also those of what its instances go on with.
+    if (!places && world.hasRedressing()) {
+        world.showKept(true);
+        for (std::uint32_t place = 0; place < count; ++place) {
+            const MeshInstance3D instance{.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]};
+            if (world.isRedressing(instance) && taken.insert(readiness.getSignature(instances, place)).second) {
+                copyInstance(*gathered, instances, place);
+            }
+        }
+
+        world.showKept(false);
     }
 
     copyLights(*gathered, world);
@@ -323,10 +344,10 @@ std::shared_ptr<RenderWorld3D> ViewPreparations3D::gatherPrograms(const RenderWo
 }
 
 // The copies of a batch draw through the programs of one instance, and the mirrored ones through those of a mirrored instance.
-void ViewPreparations3D::copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place, const std::vector<Material3D>& materials) {
+void ViewPreparations3D::copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place) {
     RenderWorld3D::InstanceOptions options{
         .mesh = instances.meshes[place],
-        .materials = materials,
+        .materials = instances.materials[place],
         .attributes = instances.attributes[place],
         .layers = instances.layers[place],
         .stencil = instances.stencils[place],

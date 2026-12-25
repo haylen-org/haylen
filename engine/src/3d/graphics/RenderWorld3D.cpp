@@ -572,7 +572,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     const std::uint32_t place = instanceSlots.getPlace(instance.slot);
     const auto last = static_cast<std::uint32_t>(meshes.size() - 1);
     lodGroups.leave(instance.slot);
-    comingMaterials.erase(instance.slot);
+    keptDresses.erase(instance.slot);
     outlinedCount -= outlines[place] ? 1U : 0U;
     splatsCount -= splats[place] ? 1U : 0U;
     attributesVersion += attributed.list.empty() ? 0U : 1U;
@@ -764,16 +764,38 @@ void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
         throw std::invalid_argument("A mesh instance needs a mesh.");
     }
 
+    // Meshes of one layout share their pipelines, so an instance that turns the pages of a book of meshes changes at once.
+    const bool picksOthers = !meshes[place].drawsAs(value);
+    if (goesOn(place) && picksOthers) {
+        keepMesh(place);
+    } else if (!goesOn(place) && picksOthers && awaitsPipelines[place] != 0 && !joined.contains(place)) {
+        joined.add(place);
+    }
+
+    placeMesh(place, value);
+    settleDress(place);
+}
+
+void RenderWorld3D::placeMesh(std::uint32_t place, const Mesh3D& value) {
     if (meshes[place].getId() != value.getId()) {
         reshown.add(place);
     }
 
-    // The levels of the blocks are those of the mesh before.
-    batches[place].blocks.clear();
+    // The levels of the blocks are those of the mesh before, which an instance may go on with.
+    const auto kept = keptDresses.find(instanceSlots.slotOfPlace[place]);
+    const bool keepsMesh = kept != keptDresses.end() && kept->second.mesh.isValid();
+    if (!keepsMesh) {
+        batches[place].blocks.clear();
+    }
+
     meshes[place] = value;
     splatsCount -= splats[place] ? 1U : 0U;
     splats[place].reset();
     resetDeformation(place);
+    if (keepsMesh) {
+        kept->second.resetVersion = deformVersions[place];
+    }
+
     value.notePlaced();
     noteBounds(place);
     if (batches[place].batched) {
@@ -792,80 +814,128 @@ void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D
     }
 
     checkMaterials(value);
-    if (getOwnMaterials(place) == value) {
-        return;
-    }
-
-    if (shown && drawn[place] != 0 && !joined.contains(place) && materials[place] != value) {
-        redress(place, std::move(value));
+    if (materials[place] == value) {
         return;
     }
 
     // An instance that waits to come in waits for the pipelines of its new materials.
-    if (comingMaterials.erase(instance.slot) != 0) {
-        awaitsPipelines[place] = 0;
-    } else if (awaitsPipelines[place] != 0 && materials[place] != value && !joined.contains(place)) {
+    if (goesOn(place)) {
+        static_cast<void>(keepDress(place));
+    } else if (awaitsPipelines[place] != 0 && !joined.contains(place)) {
         joined.add(place);
-    }
-
-    wear(place, std::move(value));
-}
-
-void RenderWorld3D::redress(std::uint32_t place, std::vector<Material3D> value) {
-    const std::uint32_t slot = instanceSlots.slotOfPlace[place];
-    ComingMaterials& coming = comingMaterials[slot];
-    if (coming.materials == value && coming.fresh) {
-        return;
-    }
-
-    if (coming.materials != value) {
-        ++materialsVersion;
-    }
-
-    coming.materials = std::move(value);
-    if (!coming.fresh) {
-        coming.fresh = true;
-        redressed.push_back({.slot = slot, .generation = instanceSlots.generationOfSlot[slot]});
-    }
-}
-
-void RenderWorld3D::wear(std::uint32_t place, std::vector<Material3D> value) {
-    if (materials[place] != value) {
-        ++materialsVersion;
-        reshown.add(place);
     }
 
     materials[place] = std::move(value);
     contours[place] = measureContours(materials[place]);
+    ++materialsVersion;
+    reshown.add(place);
+    settleDress(place);
 }
 
-void RenderWorld3D::wearComing(std::uint32_t place) {
-    if (auto coming = comingMaterials.extract(instanceSlots.slotOfPlace[place])) {
-        wear(place, std::move(coming.mapped().materials));
+// A cloud of splats draws through programs of its own, and an instance that joined shows nothing yet.
+bool RenderWorld3D::goesOn(std::uint32_t place) const noexcept {
+    return shown && drawn[place] != 0 && !joined.contains(place) && !splats[place];
+}
+
+// An instance that changes again while it waits goes on with what it still shows.
+RenderWorld3D::KeptDress& RenderWorld3D::keepDress(std::uint32_t place) {
+    const std::uint32_t slot = instanceSlots.slotOfPlace[place];
+    const auto [entry, added] = keptDresses.try_emplace(slot);
+    KeptDress& dress = entry->second;
+    if (added) {
+        dress.materials = materials[place];
+    }
+
+    if (!dress.fresh) {
+        dress.fresh = true;
+        redressed.push_back({.slot = slot, .generation = instanceSlots.generationOfSlot[slot]});
+    }
+
+    return dress;
+}
+
+void RenderWorld3D::keepMesh(std::uint32_t place) {
+    KeptDress& dress = keepDress(place);
+    if (dress.mesh.isValid()) {
+        return;
+    }
+
+    dress.mesh = meshes[place];
+    dress.meshVersion = meshes[place].getVersion();
+    dress.palette = std::move(palettes[place]);
+    dress.morphWeights = std::move(morphWeights[place]);
+    dress.deformVersion = deformVersions[place];
+    dress.batchBounds = batches[place].bounds;
+    dress.batchRevision = batches[place].revision;
+}
+
+void RenderWorld3D::settleDress(std::uint32_t place) {
+    const auto kept = keptDresses.find(instanceSlots.slotOfPlace[place]);
+    if (kept == keptDresses.end()) {
+        return;
+    }
+
+    KeptDress& dress = kept->second;
+    if (dress.mesh.isValid() && dress.mesh.getId() == meshes[place].getId()) {
+        dress.mesh = {};
+    }
+
+    if (!dress.mesh.isValid() && dress.materials == materials[place]) {
+        releaseDress(place);
+    }
+}
+
+void RenderWorld3D::releaseDress(std::uint32_t place) {
+    const std::uint32_t slot = instanceSlots.slotOfPlace[place];
+    if (!keptDresses.contains(slot)) {
+        return;
+    }
+
+    if (showsKept) {
+        swapDress(place, keptDresses.at(slot), false);
+    }
+
+    const auto kept = keptDresses.extract(slot);
+
+    awaitsPipelines[place] = 0;
+    ++materialsVersion;
+    reshown.add(place);
+    changed.add(place);
+    if (kept.mapped().mesh.isValid()) {
+        batches[place].blocks.clear();
+        batches[place].blocksBehind = batches[place].batched;
+        deformVersions[place] = ++lastDeformVersion;
+    }
+}
+
+void RenderWorld3D::releaseRefilled() {
+    for (auto entry = keptDresses.begin(); entry != keptDresses.end();) {
+        const auto& [slot, dress] = *entry;
+        ++entry;
+        if (dress.mesh.isValid() && dress.mesh.getVersion() != dress.meshVersion) {
+            releaseDress(instanceSlots.getPlace(slot));
+        }
     }
 }
 
 void RenderWorld3D::setShown(bool value) {
     checkThread();
     shown = value;
-    if (shown || comingMaterials.empty()) {
+    if (shown) {
         return;
     }
 
-    for (auto& [slot, coming] : comingMaterials) {
-        const std::uint32_t place = instanceSlots.getPlace(slot);
-        awaitsPipelines[place] = 0;
-        wear(place, std::move(coming.materials));
+    while (!keptDresses.empty()) {
+        releaseDress(instanceSlots.getPlace(keptDresses.begin()->first));
     }
 
-    comingMaterials.clear();
     redressed.clear();
 }
 
 void RenderWorld3D::clearRedressed() noexcept {
     for (const MeshInstance3D instance : redressed) {
-        if (const auto coming = comingMaterials.find(instance.slot); coming != comingMaterials.end()) {
-            coming->second.fresh = false;
+        if (const auto kept = keptDresses.find(instance.slot); kept != keptDresses.end()) {
+            kept->second.fresh = false;
         }
     }
 
@@ -876,29 +946,78 @@ void RenderWorld3D::clearRedressed() noexcept {
 void RenderWorld3D::keepMaterial(const Material3D& material, const Material3D& before) {
     checkThread();
     for (std::uint32_t place = 0; place < materials.size(); ++place) {
-        const std::vector<Material3D>& own = getOwnMaterials(place);
-        const bool wears = std::ranges::find(own, material) != own.end();
-        const bool shows = std::ranges::find(materials[place], material) != materials[place].end();
-        if (!wears && !shows) {
+        const bool wears = std::ranges::find(materials[place], material) != materials[place].end();
+        if (wears && goesOn(place)) {
+            static_cast<void>(keepDress(place));
+        } else if (wears && awaitsPipelines[place] != 0 && !joined.contains(place)) {
+            joined.add(place);
+        }
+
+        if (keptDresses.empty()) {
             continue;
         }
 
-        if (drawn[place] == 0 || joined.contains(place)) {
-            if (awaitsPipelines[place] != 0 && !joined.contains(place)) {
-                joined.add(place);
-            }
-
-            continue;
+        const auto kept = keptDresses.find(instanceSlots.slotOfPlace[place]);
+        if (kept != keptDresses.end() && std::ranges::find(kept->second.materials, material) != kept->second.materials.end()) {
+            std::ranges::replace(kept->second.materials, material, before);
+            ++materialsVersion;
         }
-
-        std::vector<Material3D> kept = materials[place];
-        std::ranges::replace(kept, material, before);
-        if (wears) {
-            redress(place, own);
-        }
-
-        wear(place, std::move(kept));
     }
+}
+
+void RenderWorld3D::showKept(bool value) {
+    checkThread();
+    if (showsKept == value) {
+        return;
+    }
+
+    showsKept = value;
+    for (auto& [slot, dress] : keptDresses) {
+        swapDress(instanceSlots.getPlace(slot), dress, value);
+    }
+}
+
+void RenderWorld3D::swapDress(std::uint32_t place, KeptDress& dress, bool shows) {
+    std::swap(materials[place], dress.materials);
+    contours[place] = measureContours(materials[place]);
+    if (dress.mesh.isValid()) {
+        swapMesh(place, dress, shows);
+    }
+}
+
+// The transform and the copies of the instance moved on, so the bounds of the mesh that it goes on with follow them.
+void RenderWorld3D::swapMesh(std::uint32_t place, KeptDress& dress, bool shows) {
+    Batch& batch = batches[place];
+    if (shows) {
+        const bool posed = deformVersions[place] != dress.resetVersion;
+        dress.sharesPose = posed && dress.palette.size() == palettes[place].size() && dress.morphWeights.size() == morphWeights[place].size();
+    }
+
+    std::swap(meshes[place], dress.mesh);
+    std::swap(batch.bounds, dress.batchBounds);
+    std::swap(bounds[place], dress.bounds);
+    if (!dress.sharesPose) {
+        std::swap(palettes[place], dress.palette);
+        std::swap(morphWeights[place], dress.morphWeights);
+        std::swap(deformVersions[place], dress.deformVersion);
+    }
+
+    if (isDeformed(meshes[place])) {
+        deformed.add(place);
+    } else {
+        deformed.remove(place);
+    }
+
+    if (!shows) {
+        return;
+    }
+
+    if (batch.batched && batch.revision != dress.batchRevision) {
+        measureBatch(place);
+        dress.batchRevision = batch.revision;
+    }
+
+    bounds[place] = batch.written ? batch.bounds : placeBounds(getLocalBounds(place), transforms[place]);
 }
 
 void RenderWorld3D::setTint(MeshInstance3D instance, math::Color value) {
@@ -1032,10 +1151,9 @@ void RenderWorld3D::setVisible(MeshInstance3D instance, bool value) {
 
     visible[place] = value ? 1 : 0;
 
-    // An instance that shows nothing has nothing to go on with, so it takes its materials and waits for them once it shows again.
-    if (!value && comingMaterials.contains(instance.slot)) {
-        awaitsPipelines[place] = 0;
-        wearComing(place);
+    // An instance that shows nothing has nothing to go on with, so it changes and waits to come in once it shows again.
+    if (!value) {
+        releaseDress(place);
     }
 
     show(drawn, place, static_cast<std::uint8_t>(isDrawn(place) ? 1 : 0));
@@ -1046,15 +1164,15 @@ void RenderWorld3D::setAwaitsPipelines(MeshInstance3D instance, bool value) {
     const std::uint32_t place = placeOf(instance);
     awaitsPipelines[place] = value ? 1 : 0;
     if (!value) {
-        wearComing(place);
+        releaseDress(place);
     }
 
     show(drawn, place, static_cast<std::uint8_t>(isDrawn(place) ? 1 : 0));
 }
 
-// An instance that waits for other materials goes on with those that it showed.
+// An instance that waits for another mesh or other materials goes on with those that it showed.
 bool RenderWorld3D::isDrawn(std::uint32_t place) const noexcept {
-    return visible[place] != 0 && (awaitsPipelines[place] == 0 || comingMaterials.contains(instanceSlots.slotOfPlace[place]));
+    return visible[place] != 0 && (awaitsPipelines[place] == 0 || keptDresses.contains(instanceSlots.slotOfPlace[place]));
 }
 
 bool RenderWorld3D::isAwaitingPipelines(MeshInstance3D instance) const {
@@ -1235,8 +1353,8 @@ void RenderWorld3D::setSplats(MeshInstance3D instance, const Splats3D& value) {
         throw std::invalid_argument("A mesh instance with an outline draws no cloud of splats, since its splats cover no surface whose edge the outline follows. Take the outline away first.");
     }
 
-    setMesh(instance, value.getMesh());
-    comingMaterials.erase(instance.slot);
+    releaseDress(place);
+    placeMesh(place, value.getMesh());
     materials[place] = {value.getMaterial()};
     ++materialsVersion;
     contours[place] = {};
@@ -1552,7 +1670,7 @@ ClipPlanes3D RenderWorld3D::gatherClip(std::uint32_t place, std::uint32_t submes
 const Material3D& RenderWorld3D::getSurface(std::uint32_t place, std::uint32_t submesh) const noexcept {
     const std::span<const MeshData3D::Submesh> submeshes = meshes[place].getSubmeshes();
     const std::size_t slot = submesh < submeshes.size() ? submeshes[submesh].material : 0;
-    const std::vector<Material3D>& worn = getOwnMaterials(place);
+    const std::vector<Material3D>& worn = materials[place];
     return worn[std::min(slot, worn.size() - 1)];
 }
 
@@ -1563,7 +1681,7 @@ ClipOwners3D RenderWorld3D::getClipOwners(std::uint32_t place, std::uint32_t sub
 // An instance whose shader draws it away from its sphere is never cut away by it.
 bool RenderWorld3D::isCutAway(std::uint32_t place, const math::Sphere3D& sphere, const Camera3D* camera) const {
     // clang-format off
-    return culled[place] != 0 && std::ranges::all_of(getOwnMaterials(place), [this, place, camera, &sphere](const Material3D& material) {
+    return culled[place] != 0 && std::ranges::all_of(materials[place], [this, place, camera, &sphere](const Material3D& material) {
         const ClipOwners3D owners(camera, clips, clipGroups[place], material);
         return owners.cuts() && owners.gather().classify(sphere) == ClipPlanes3D::Side::Cut;
     });
@@ -1575,16 +1693,7 @@ const Mesh3D& RenderWorld3D::getMesh(MeshInstance3D instance) const {
 }
 
 const std::vector<Material3D>& RenderWorld3D::getMaterials(MeshInstance3D instance) const {
-    return getOwnMaterials(placeOf(instance));
-}
-
-const std::vector<Material3D>& RenderWorld3D::getOwnMaterials(std::uint32_t place) const noexcept {
-    if (comingMaterials.empty()) {
-        return materials[place];
-    }
-
-    const auto coming = comingMaterials.find(instanceSlots.slotOfPlace[place]);
-    return coming != comingMaterials.end() ? coming->second.materials : materials[place];
+    return materials[placeOf(instance)];
 }
 
 const math::Mat4& RenderWorld3D::getTransform(MeshInstance3D instance) const {
@@ -2603,11 +2712,21 @@ math::Sphere3D RenderWorld3D::getLocalBounds(std::uint32_t place) const noexcept
 // The sphere of a batch centers on the box around the spheres of its copies and reaches the farthest of them, which culls the whole batch as one instance.
 void RenderWorld3D::placeBatch(std::uint32_t place) {
     Batch& batch = batches[place];
-    const std::vector<math::Mat4>& matrices = batch.copies.transforms;
     batch.batched = true;
     batch.blocksBehind = true;
     ++batch.revision;
+    measureBatch(place);
+    if (holdsAttributes(place) || attributed.entryOfPlace[place] != Places::kAbsent) {
+        placeAttributes(place);
+    }
 
+    placeInstance(place);
+    changed.add(place);
+}
+
+void RenderWorld3D::measureBatch(std::uint32_t place) noexcept {
+    Batch& batch = batches[place];
+    const std::vector<math::Mat4>& matrices = batch.copies.transforms;
     const math::Sphere3D& mesh = meshes[place].getSphere();
     batch.scale = 0.0F;
     batch.shown = 0;
@@ -2647,13 +2766,6 @@ void RenderWorld3D::placeBatch(std::uint32_t place) {
         batch.shown = static_cast<std::uint32_t>(batch.written->count);
         batch.bounds = {.center = batch.written->bounds.getCenter(), .radius = batch.written->bounds.getHalfExtents().getLength()};
     }
-
-    if (holdsAttributes(place) || attributed.entryOfPlace[place] != Places::kAbsent) {
-        placeAttributes(place);
-    }
-
-    placeInstance(place);
-    changed.add(place);
 }
 
 // The sphere of the mesh in the space of the mesh, or for a skinned mesh the smallest sphere around the box of the spheres of its joints carried by its palette, grown by the farthest that the morph weights of the instance move a vertex. A vertex in the pose is a blend of its places under each of its joints, so it stays inside the spheres of its joints.

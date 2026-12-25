@@ -1615,4 +1615,42 @@ TEST_F(RenderWorld3DTest, HandsPointersToThePartsThatTheirRaysMeet) {
     EXPECT_FALSE(world.hasPointers());
 }
 
+// A character on the screen that takes other clothes goes on with its mesh in the pose that it stands in while the programs of the next mesh compile, and in the pose of that one once the app gives it, so it never falls back into the pose that its skeleton was made in.
+TEST_F(RenderWorld3DTest, GoesOnWithTheMeshOfACharacterInItsPose) {
+    MeshData3D data;
+    data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    data.colors.assign(3, kRed);
+    data.indices = {0, 1, 2};
+    const std::vector<float> weights{1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F};
+    const animation3d::SkinWeights3D skin(4, std::vector<std::uint16_t>(12, 0), weights, 1);
+    const Mesh3D painted = Mesh3D::create(device, data, {.skinWeights = &skin});
+    data.colors.clear();
+    const Mesh3D plain = Mesh3D::create(device, data, {.skinWeights = &skin});
+    const MeshInstance3D figure = world.add({.mesh = plain, .materials = {material}});
+    world.setPalette(figure, std::array{placedAt(2.0F)});
+    world.clearJoined();
+    world.setShown(true);
+    // clang-format off
+    const auto drawnCenter = [this] {
+        world.showKept(true);
+        const float center = world.getInstances().bounds.front().center.x;
+        world.showKept(false);
+        return center;
+    };
+    // clang-format on
+
+    world.setMesh(figure, painted);
+    EXPECT_EQ(world.getMesh(figure), painted);
+    EXPECT_FLOAT_EQ(world.getBounds(figure).center.x, 0.0F);
+    EXPECT_FLOAT_EQ(drawnCenter(), 2.0F) << "The mesh on the screen lost its pose.";
+
+    world.setPalette(figure, std::array{placedAt(5.0F)});
+    EXPECT_FLOAT_EQ(drawnCenter(), 5.0F) << "The mesh on the screen stopped moving.";
+    EXPECT_FLOAT_EQ(world.getBounds(figure).center.x, 5.0F);
+
+    world.setAwaitsPipelines(figure, false);
+    EXPECT_FALSE(world.isRedressing(figure));
+    EXPECT_FLOAT_EQ(drawnCenter(), 5.0F);
+}
+
 } // namespace haylen::graphics3d
