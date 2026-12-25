@@ -5,13 +5,13 @@
 #include <string>
 #include <vector>
 
-#include "development/PackageEditTest.hpp"
 #include "haylen/io/PackageWatcher.hpp"
+#include "support/PackageEditFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 
-namespace haylen::lua::development {
+namespace haylen::io {
 
-class PackageWatcherTest : public PackageEditTest {
+class PackageWatcherTest : public test::PackageEditFixture {
   protected:
     // Appends to a file the way an editor or a copy that still writes it does, so its size moves whatever the resolution of the file times.
     static void append(const std::filesystem::path& file) {
@@ -30,7 +30,7 @@ TEST_F(PackageWatcherTest, ReportsAddedChangedAndRemovedFiles) {
     directory.write("plugins/ads/plugin.json", "{}");
     directory.write("plugins/ads/source/init.lua", "return {}");
     directory.write("plugins/ads/android/build.gradle.kts", "");
-    haylen::io::PackageWatcher watcher(directory.getPath());
+    PackageWatcher watcher(directory.getPath());
     watcher.setRules({{.folder = "", .extension = ".lua"}});
     EXPECT_TRUE(watcher.scan().empty());
 
@@ -55,7 +55,7 @@ TEST_F(PackageWatcherTest, IgnoresHiddenAndBackupFilesAndSourcesWithoutARule) {
     directory.write("haylen.json", "{}");
     directory.write("source/main.lua", "");
     directory.write("plugins/ads/plugin.json", "{}");
-    haylen::io::PackageWatcher watcher(directory.getPath());
+    PackageWatcher watcher(directory.getPath());
     watcher.setRules({{.folder = "", .extension = ".lua"}});
 
     // Editors write swap, backup and lock files next to the file they save, which must never restart the app.
@@ -74,12 +74,12 @@ TEST_F(PackageWatcherTest, IgnoresHiddenAndBackupFilesAndSourcesWithoutARule) {
     directory.write("plugins/ads/content/banner.png", "png");
     EXPECT_EQ(watcher.scan(), (std::vector<std::string>{"content/hero.png", "plugins/ads/content/banner.png", "plugins/ads/source/banner.lua", "source/level.lua"}));
 
-    EXPECT_TRUE(haylen::io::PackageWatcher::isWatched("haylen.json"));
-    EXPECT_TRUE(haylen::io::PackageWatcher::isWatched("plugins/ads/plugin.json"));
-    EXPECT_FALSE(haylen::io::PackageWatcher::isWatched("plugins/ads/android/build.gradle.kts"));
-    EXPECT_FALSE(haylen::io::PackageWatcher::isWatched("plugins/README.md"));
-    EXPECT_FALSE(haylen::io::PackageWatcher::isWatched("native/web/app.js"));
-    EXPECT_FALSE(haylen::io::PackageWatcher::isWatched("source/.level.lua.swp"));
+    EXPECT_TRUE(PackageWatcher::isWatched("haylen.json"));
+    EXPECT_TRUE(PackageWatcher::isWatched("plugins/ads/plugin.json"));
+    EXPECT_FALSE(PackageWatcher::isWatched("plugins/ads/android/build.gradle.kts"));
+    EXPECT_FALSE(PackageWatcher::isWatched("plugins/README.md"));
+    EXPECT_FALSE(PackageWatcher::isWatched("native/web/app.js"));
+    EXPECT_FALSE(PackageWatcher::isWatched("source/.level.lua.swp"));
 }
 
 TEST_F(PackageWatcherTest, WaitsForFilesToSettle) {
@@ -87,7 +87,7 @@ TEST_F(PackageWatcherTest, WaitsForFilesToSettle) {
     directory.write("content/level.json", "{}");
     int waits = 0;
     // clang-format off
-    haylen::io::PackageWatcher watcher(directory.getPath(), [&directory, &waits] {
+    PackageWatcher watcher(directory.getPath(), [&directory, &waits] {
         ++waits;
         if (waits == 1) {
             append(directory.getPath() / "content/level.json");
@@ -111,7 +111,7 @@ TEST_F(PackageWatcherTest, WatchesTheFilesOfItsRulesWithTheChangesFromBeforeTheR
     directory.write("haylen.json", "{}");
     directory.write("source/scripts/player.cs", "class Player {}");
     directory.write("plugins/maps/source/route.cs", "class Route {}");
-    haylen::io::PackageWatcher watcher(directory.getPath());
+    PackageWatcher watcher(directory.getPath());
     EXPECT_TRUE(watcher.scan().empty());
     append(directory.getPath() / "source/scripts/player.cs");
     EXPECT_TRUE(watcher.scan().empty());
@@ -130,9 +130,9 @@ TEST_F(PackageWatcherTest, WatchesTheFilesOfItsRulesWithTheChangesFromBeforeTheR
     append(directory.getPath() / "plugins/maps/source/route.cs");
     EXPECT_EQ(watcher.scan(), (std::vector<std::string>{"source/scripts/player.cs"}));
 
-    EXPECT_TRUE(haylen::io::PackageWatcher::matches({.folder = "source/scripts", .extension = ".cs"}, "source/scripts/enemies/bat.cs"));
-    EXPECT_FALSE(haylen::io::PackageWatcher::matches({.folder = "source/scripts", .extension = ".cs"}, "source/scripts/player.cs~"));
-    EXPECT_FALSE(haylen::io::PackageWatcher::matches({.folder = "source/scripts", .extension = ".cs"}, "source/scriptsextra/player.cs"));
+    EXPECT_TRUE(PackageWatcher::matches({.folder = "source/scripts", .extension = ".cs"}, "source/scripts/enemies/bat.cs"));
+    EXPECT_FALSE(PackageWatcher::matches({.folder = "source/scripts", .extension = ".cs"}, "source/scripts/player.cs~"));
+    EXPECT_FALSE(PackageWatcher::matches({.folder = "source/scripts", .extension = ".cs"}, "source/scriptsextra/player.cs"));
 }
 
-} // namespace haylen::lua::development
+} // namespace haylen::io

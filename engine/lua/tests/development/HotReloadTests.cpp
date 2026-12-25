@@ -3,70 +3,36 @@
 #include <lua.hpp>
 
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
-#include <filesystem>
-#include <functional>
 #include <memory>
 #include <mutex>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <vector>
 
-#include "development/PackageEditTest.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/core/PluginSet.hpp"
 #include "haylen/graphics/Texture.hpp"
-#include "haylen/io/Package.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
-#include "haylen/platform/Event.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/text/Font.hpp"
-#include "haylen/ui/Ui.hpp"
-#include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/PackageEditFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
-#include "support/TestApplication.hpp"
 #include "support/TestFiles.hpp"
+#include "support/WatchedEngine.hpp"
 
 namespace haylen::lua::development {
 
-class HotReloadPluginTest : public PackageEditTest {
-  protected:
-    // Scans run on the I/O pool, so a watched engine runs frames until what a scan found reached it. The player plays the folder in development, as it does with `--dev`, and the frames run on the engine itself, so a test reads a restart that a change asks for before the player acts on it.
-    class WatchedEngine final {
-      public:
-        explicit WatchedEngine(const std::filesystem::path& folder, std::unique_ptr<haylen::core::Application> application = std::make_unique<test::TestApplication>(nullptr)) : fixture({}, std::move(application), {.development = true, .folder = folder}) {}
-
-        [[nodiscard]] haylen::core::Engine& get() {
-            return fixture.engine();
-        }
-
-        bool runUntil(const std::function<bool()>& condition) {
-            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-            while (!condition() && std::chrono::steady_clock::now() < deadline) {
-                fixture.engine().frame(0.1);
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            }
-
-            return condition();
-        }
-
-      private:
-        test::EngineFixture fixture;
-    };
-};
+class HotReloadPluginTest : public test::PackageEditFixture {};
 
 // A changed font file and a changed sound file change in place: the font asset takes the new file and lays its text out again, and the sound plays the new samples from its next voice on.
 TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
@@ -182,7 +148,7 @@ TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
     const test::TemporaryDirectory directory;
     directory.write("hot/haylen.json", R"({"name": "Hot"})");
     directory.write("hot/source/main.lua", "");
-    directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(2, 2, 0xFFFFFFFFU)));
+    directory.write("hot/content/tile.png", test::TestFiles::toText(test::TestFiles::pngImage(2, 2, 0xFFFFFFFFU)));
 
     std::vector<std::string> log;
     std::mutex logMutex;
@@ -197,11 +163,11 @@ TEST_F(HotReloadPluginTest, RestartsForScriptsAndReloadsAssets) {
     };
     // clang-format on
 
-    WatchedEngine watched(directory.getPath() / "hot", std::make_unique<lua::Application>());
+    test::WatchedEngine watched(directory.getPath() / "hot", std::make_unique<lua::Application>());
     haylen::core::Engine& engine = watched.get();
     EXPECT_TRUE(engine.getService<haylen::platform::HotReloadPlugin>().isActive());
     const haylen::graphics::Texture tile = engine.getAssets().load<haylen::graphics::Texture>("texture", "tile.png");
-    directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(6, 6, 0xFFFFFFFFU)));
+    directory.write("hot/content/tile.png", test::TestFiles::toText(test::TestFiles::pngImage(6, 6, 0xFFFFFFFFU)));
     touch(directory.getPath() / "hot/content/tile.png", 5);
     EXPECT_TRUE(watched.runUntil([&] { return tile.getWidth() == 6; }));
     EXPECT_FALSE(engine.isRestartRequested());
@@ -224,7 +190,7 @@ TEST_F(HotReloadPluginTest, ReloadsTheLuaOfAPluginInPlace) {
     directory.write("hot/source/main.lua", "ads = require('ads')");
     directory.write("hot/plugins/ads/plugin.json", R"({"contract": 1, "id": "ads", "version": "1.0.0", "platforms": ["ios"]})");
     directory.write("hot/plugins/ads/source/init.lua", "return {show = function() return 'v1' end}");
-    WatchedEngine watched(directory.getPath() / "hot", std::make_unique<lua::Application>());
+    test::WatchedEngine watched(directory.getPath() / "hot", std::make_unique<lua::Application>());
     lua_State* L = watched.get().getService<lua::ScriptPlugin>().getState();
     // clang-format off
     const auto shows = [L] {
@@ -243,56 +209,6 @@ TEST_F(HotReloadPluginTest, ReloadsTheLuaOfAPluginInPlace) {
     touch(directory.getPath() / "hot/plugins/ads/source/init.lua", 5);
     EXPECT_TRUE(watched.runUntil([&shows] { return shows() == "v2"; }));
     EXPECT_FALSE(watched.get().isRestartRequested());
-}
-
-TEST_F(HotReloadPluginTest, ScansWhileTheAppIsHalted) {
-    const test::TemporaryDirectory directory;
-    directory.write("hot/haylen.json", R"({"name": "Hot", "lifecycle": {"halt": "inactive"}})");
-    directory.write("hot/source/main.lua", "");
-    directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(2, 2, 0xFFFFFFFFU)));
-    WatchedEngine watched(directory.getPath() / "hot");
-    haylen::core::Engine& engine = watched.get();
-    const haylen::graphics::Texture tile = engine.getAssets().load<haylen::graphics::Texture>("texture", "tile.png");
-
-    // The editor takes the focus, which halts an app that pauses on focus loss, and the files it saves still reach the app.
-    engine.handleEvent({.type = haylen::platform::Event::Type::FocusLost});
-    ASSERT_TRUE(engine.isHalted());
-    directory.write("hot/content/tile.png", toText(test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU)));
-    touch(directory.getPath() / "hot/content/tile.png", 5);
-    EXPECT_TRUE(watched.runUntil([&tile] { return tile.getWidth() == 4; }));
-}
-
-TEST_F(HotReloadPluginTest, KeepsChangesThatArriveDuringARestart) {
-    test::LuaFixture fixture({}, nullptr, {.development = true});
-    haylen::platform::DevelopmentSession& session = fixture.developmentSession();
-
-    // The session belongs to the player, so a change queued while the engine is replaced reaches the next engine.
-    fixture.engine().requestRestart();
-    const std::vector<std::string> changed{"haylen.json"};
-    session.addChanges(changed, 1);
-    fixture.restart();
-    EXPECT_FALSE(fixture.engine().isRestartRequested());
-
-    // The frame runs on the engine itself, so the restart that the change asks for stays for the test to read.
-    fixture.engine().frame(1.0 / 60.0);
-    EXPECT_TRUE(fixture.engine().isRestartRequested());
-    EXPECT_TRUE(session.takeChanges().paths.empty());
-}
-
-TEST_F(HotReloadPluginTest, RestartsFromAFailedAppWhenHaylenJsonChanges) {
-    const test::TemporaryDirectory directory;
-    directory.write("broken/haylen.json", R"({"name": "Broken", "window": {"widht": 100}})");
-    directory.write("broken/source/main.lua", "");
-
-    // The player plays an app whose configuration fails with defaults and an application that shows the reason, and the app still restarts once the file is fixed.
-    WatchedEngine watched(directory.getPath() / "broken");
-    haylen::core::Engine& engine = watched.get();
-    ASSERT_NE(engine.getError(), nullptr);
-    EXPECT_TRUE(engine.getService<haylen::platform::HotReloadPlugin>().isActive());
-
-    directory.write("broken/haylen.json", R"({"name": "Broken", "window": {"width": 100}})");
-    touch(directory.getPath() / "broken/haylen.json", 5);
-    EXPECT_TRUE(watched.runUntil([&engine] { return engine.isRestartRequested(); }));
 }
 
 } // namespace haylen::lua::development

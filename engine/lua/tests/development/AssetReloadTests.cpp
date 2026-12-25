@@ -1,15 +1,11 @@
 #include <gtest/gtest.h>
 
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
-#include "development/PackageEditTest.hpp"
 #include "haylen/assets/Manager.hpp"
-#include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
-#include "haylen/graphics/Texture.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
@@ -17,29 +13,7 @@
 
 namespace haylen::lua::development {
 
-class AssetReloadTest : public PackageEditTest {};
-
-TEST_F(AssetReloadTest, UpdatesTexturesInPlaceAndDropsOtherAssets) {
-    test::LuaFixture fixture({{"content/hero.png", toText(test::TestFiles::pngImage(4, 4, 0xFF0000FFU))}, {"content/data.json", R"({"level": 1})"}});
-    haylen::assets::Manager& assets = fixture.engine().getAssets();
-    const haylen::graphics::Texture hero = assets.load<haylen::graphics::Texture>("texture", "hero.png");
-    EXPECT_EQ(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data.json")->at("level"), 1);
-    EXPECT_EQ(hero.getWidth(), 4);
-
-    fixture.package().setFile("content/hero.png", test::TestFiles::pngImage(8, 2, 0x00FF00FFU));
-    fixture.package().setFile("content/data.json", test::TestFiles::bytes(R"({"level": 2})"));
-    EXPECT_EQ(assets.reload("hero.png"), (haylen::assets::Manager::Reload{.inPlace = 1}));
-    EXPECT_EQ(hero.getWidth(), 8);
-    EXPECT_EQ(hero.getHeight(), 2);
-    EXPECT_EQ(assets.reload("data.json"), haylen::assets::Manager::Reload{});
-    EXPECT_EQ(assets.load<std::shared_ptr<const haylen::core::Json>>("json", "data.json")->at("level"), 2);
-    EXPECT_EQ(assets.reload("missing.png"), haylen::assets::Manager::Reload{});
-
-    fixture.package().setFile("content/hero.png", test::TestFiles::bytes("broken"));
-    EXPECT_THROW(static_cast<void>(assets.reload("hero.png")), std::runtime_error);
-}
-
-TEST_F(AssetReloadTest, UpdatesJsonInPlaceAndAnnouncesStaleAssets) {
+TEST(AssetReloadTest, UpdatesJsonInPlaceAndAnnouncesStaleAssets) {
     test::LuaFixture fixture({{"content/data.json", R"({"level": 1})"}, {"content/icon.svg", R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 12"><path d="M0 0h24v12z"/></svg>)"}});
     // clang-format off
     fixture.runLua(R"(
@@ -63,7 +37,7 @@ TEST_F(AssetReloadTest, UpdatesJsonInPlaceAndAnnouncesStaleAssets) {
 }
 
 // The save of an exporter writes the model, its buffer and its image at once, and the model of the app shows them in place.
-TEST_F(AssetReloadTest, ReloadsAModelOnceForTheFilesOfOneSave) {
+TEST(AssetReloadTest, ReloadsAModelOnceForTheFilesOfOneSave) {
     test::GltfFiles::File file = test::GltfFiles::triangle();
     file.document["buffers"][0]["uri"] = "shape.bin";
     file.document["images"] = haylen::core::Json::array({haylen::core::Json{{"uri", "paint.png"}}});
@@ -74,7 +48,7 @@ TEST_F(AssetReloadTest, ReloadsAModelOnceForTheFilesOfOneSave) {
     test::LuaFixture fixture({
         {"content/shape.gltf", file.document.dump()},
         {"content/shape.bin", binary},
-        {"content/paint.png", toText(test::TestFiles::pngImage(4, 4, 0xFF0000FFU))},
+        {"content/paint.png", test::TestFiles::toText(test::TestFiles::pngImage(4, 4, 0xFF0000FFU))},
         {"source/main.lua", R"(
             assets = require('haylen.assets')
             reloads = 0
@@ -96,7 +70,7 @@ TEST_F(AssetReloadTest, ReloadsAModelOnceForTheFilesOfOneSave) {
     EXPECT_EQ(fixture.lua("return reloads .. ' ' .. #model.meshes"), "1 2");
 }
 
-TEST_F(AssetReloadTest, RebuildsCatalogsAndThemesFromChangedFiles) {
+TEST(AssetReloadTest, RebuildsCatalogsAndThemesFromChangedFiles) {
     // clang-format off
     test::LuaFixture fixture({
         {"content/locale/en.json", R"({"greeting": "Hello"})"},

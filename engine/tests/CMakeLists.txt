@@ -367,6 +367,7 @@ set(HAYLEN_TEST_SOURCES
   animation/StateGraphPlayerTests.cpp
   animation/StateGraphPlayersServiceTests.cpp
   assets/AssetIdsTests.cpp
+  assets/AssetReloadTests.cpp
   assets/ContractAssetsTests.cpp
   assets/ContractConverterTests.cpp
   assets/ContractKindTests.cpp
@@ -560,6 +561,7 @@ set(HAYLEN_TEST_SOURCES
   io/FilesServiceTests.cpp
   io/MountsServiceTests.cpp
   io/IoTests.cpp
+  io/PackageWatcherTests.cpp
   io/ZipFileTests.cpp
   localization/CalendarTests.cpp
   localization/CatalogSourcesTests.cpp
@@ -668,6 +670,7 @@ set(HAYLEN_TEST_SOURCES
   platform/FoldTests.cpp
   platform/LaunchStackTests.cpp
   platform/NativeOverlaysTests.cpp
+  platform/PackageReloadTests.cpp
   platform/StreamTests.cpp
   runtime/SystemFontReaderTests.cpp
   runtime/FrameCallbackGateTests.cpp
