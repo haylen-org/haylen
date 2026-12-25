@@ -7,11 +7,11 @@
 #include <string>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/ai/AiPlugin.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::ai {
 
@@ -23,7 +23,7 @@ HaylenHandle UtilitySelectorsService::create(HaylenOwner owner, const UtilitySel
     }
 
     const HaylenHandle handle = next++;
-    selectors.emplace(handle, Held{.selector = std::make_unique<UtilitySelector>(), .owner = engine->getKernel().getLifetimes().toLifetime(owner), .tolerance = options.tolerance, .random = math::Random(options.seed), .inputs = {}});
+    selectors.emplace(handle, Held{.selector = std::make_unique<UtilitySelector>(), .owner = core::Owners(engine->getKernel()).toLifetime(owner), .tolerance = options.tolerance, .random = math::Random(options.seed), .inputs = {}});
     return handle;
 }
 

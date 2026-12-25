@@ -7,11 +7,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/ai/AiPlugin.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::ai {
 
@@ -47,7 +47,7 @@ HaylenHandle BehaviorTreesService::create(HaylenOwner owner, const BehaviorTrees
     }
 
     const HaylenHandle handle = next++;
-    trees.emplace(handle, Held{.tree = std::move(made), .owner = engine->getKernel().getLifetimes().toLifetime(owner)});
+    trees.emplace(handle, Held{.tree = std::move(made), .owner = core::Owners(engine->getKernel()).toLifetime(owner)});
     return handle;
 }
 

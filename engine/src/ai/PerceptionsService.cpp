@@ -5,10 +5,10 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::ai {
 
@@ -23,7 +23,7 @@ HaylenHandle PerceptionsService::create(HaylenOwner owner, const PerceptionsClie
     }
 
     const HaylenHandle handle = next++;
-    perceptions.emplace(handle, Held{.perception = std::move(made), .owner = engine->getKernel().getLifetimes().toLifetime(owner)});
+    perceptions.emplace(handle, Held{.perception = std::move(made), .owner = core::Owners(engine->getKernel()).toLifetime(owner)});
     return handle;
 }
 

@@ -4,10 +4,10 @@
 #include <stdexcept>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::ai {
 
@@ -15,7 +15,7 @@ namespace haylen::ai {
 HaylenHandle StateMachinesService::create(HaylenOwner owner, const StateMachinesClient::Options& options) {
     std::erase_if(machines, [](const auto& entry) { return !entry.second->isLive(); });
     const HaylenHandle handle = next++;
-    machines.emplace(handle, std::make_shared<Held>(Held{.machine = {}, .owner = engine->getKernel().getLifetimes().toLifetime(owner), .initial = std::string(options.initial)}));
+    machines.emplace(handle, std::make_shared<Held>(Held{.machine = {}, .owner = core::Owners(engine->getKernel()).toLifetime(owner), .initial = std::string(options.initial)}));
     return handle;
 }
 
