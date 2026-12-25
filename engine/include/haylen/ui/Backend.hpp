@@ -128,6 +128,9 @@ class Backend final {
     // Draws again what the panes drew in this frame from the cut on, in the order they drew, into the open canvas of the renderer, such as the content of the GUIs over a native view, with the fades, groups and clips of effects that were open at the cut.
     void replayFrom(graphics2d::Renderer2D& renderer, const Cut& cut);
 
+    // Whether the paint of a pane lies over the paint of another one in this frame, which holds once both drew.
+    [[nodiscard]] bool isPaneOver(Panes::Id pane, Panes::Id under) const noexcept;
+
     // Draws the panes of a group that have not drawn yet in the order they stack, such as the GUIs of a scene that leaves through a transition into an image of its own, the GUIs of no scene above a transition or the GUIs of the debug tools in the debug layer.
     void renderPanes(graphics2d::Renderer2D& renderer, const void* group);
 

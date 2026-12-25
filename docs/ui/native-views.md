@@ -90,7 +90,7 @@ A layered view is a view of the system, which the GPU of the app cannot draw ove
 
 | Stacking | What shows over a view |
 | --- | --- |
-| `overlays` | The platform lays a transparent overlay right over each view that content covers. The engine draws into it everything that the GUIs and the layers of the UI draw after the node of the view, clipped to the part of the view that shows, so a menu, a badge or a sheet over a map looks the same as over any other node. |
+| `overlays` | The platform lays a transparent overlay right over each view that content covers. The engine draws into it everything that lies over the view, the nodes that draw after its node, the menus, sheets and windows whichever node opened them and the layers of the UI, clipped to the part of the view that shows, so a menu, a badge or a sheet over a map looks the same as over any other node. |
 | `above` | Nothing. The views lie over every GUI and keep every pointer over them, and in development the log names the first node that draws over a view. |
 | `cutouts` | Everything drawn after the node. The views lie under the canvas of the window, and the node of each view erases its shape, with its rounded corners, from what the GUIs drew under it, so the view shows through that hole and the content drawn after the node draws over it as over any other node. What the GUIs drew under a view never shows through the transparent pixels of the view. |
 
