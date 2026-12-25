@@ -8,6 +8,7 @@
 
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "3d/graphics/SurfaceNeeds3D.hpp"
+#include "3d/graphics/WorldEffects3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/MaterialGraph3D.hpp"
@@ -363,6 +364,16 @@ std::optional<std::string> SurfaceVariants3D::findVariant(const graphics::Shader
 
     // Every variant of a source that cuts its points by its coverage hook cuts those of a mask too, so such a source may declare no mask.
     const bool cuts = std::ranges::find(declared, kCoverageFeature) != declared.end() && std::ranges::find(declared, kMaskFeature) == declared.end();
+    if (pass == Pass::Caster) {
+        for (const auto& [bit, feature] : kCasterBits) {
+            if ((bits & bit) != 0) {
+                asked.push_back(feature);
+            }
+        }
+    } else if ((bits & SurfaceBits3D::kWorldEffectsBit) != 0) {
+        asked.push_back(kWorldEffectsFeature);
+    }
+
     for (const auto& [bit, feature] : kFeatureBits) {
         const bool readThroughMaps = bit == SurfaceBits3D::kTextureBit && (bits & SurfaceBits3D::kMapsBit) != 0;
         const bool unlayered = bit == SurfaceBits3D::kExtensionsBit && !layered;
@@ -570,11 +581,28 @@ std::uint64_t SurfaceVariants3D::getColorBits(const ViewState3D& view, const Dra
         bits |= SurfaceBits3D::kSoftBit;
     }
 
+    if (readsWorldEffects(view, draw, material, bits)) {
+        bits |= SurfaceBits3D::kWorldEffectsBit;
+    }
+
     if ((bits & SurfaceBits3D::kShadowBit) != 0) {
         bits |= (leader.shadows.pcss ? SurfaceBits3D::kPcssBit : 0U) | (leader.shadows.moments ? SurfaceBits3D::kMomentsBit : 0U);
     }
 
     return bits;
+}
+
+// The fog lies in front of every surface whose material takes it, and the other effects of the world reach the lit surfaces alone. A view that prepares draws every surface through the larger programs, and one whose effects left keeps them until the others are ready. A raw shader holds the fog in all of its programs.
+bool SurfaceVariants3D::readsWorldEffects(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, std::uint64_t bits) const {
+    if (material.hasRawShader()) {
+        return false;
+    }
+
+    const ViewState3D& leader = shared.views[view.leader];
+    const bool every = leader.keptTraits.effects || (view.prepares && leader.lightTraits.effects);
+    const bool lit = (bits & SurfaceBits3D::kLitBit) != 0;
+    const bool fogged = ViewState3D::getFogKind(material.getOptions()) > 0.0F;
+    return ((lit || fogged) && every) || (lit && draw.reached) || (fogged && WorldEffects3D::fogView(view));
 }
 
 } // namespace haylen::graphics3d

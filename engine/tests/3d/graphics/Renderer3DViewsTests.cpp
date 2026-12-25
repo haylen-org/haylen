@@ -19,6 +19,7 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
+#include "haylen/3d/graphics/DecalInstance3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -30,6 +31,7 @@
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Fog3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -141,11 +143,12 @@ class Renderer3DViewsTest : public ::testing::Test {
         return count;
     }
 
-    // Counts the draws of the last frame in the passes of a debug group, such as the shadows or the surfaces of the views.
+    // Counts the draws of the last frame in the passes of a debug group, such as the shadows or the surfaces of the views, without those of a hidden preparation.
     [[nodiscard]] int countDraws(std::string_view debugGroup) {
         int count = 0;
         for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
-            count += pass.groups.find(debugGroup) != std::string::npos ? pass.draws : 0;
+            const bool hidden = pass.groups.find("haylen-preparation3d") != std::string::npos;
+            count += !hidden && pass.groups.find(debugGroup) != std::string::npos ? pass.draws : 0;
         }
 
         return count;
@@ -1037,6 +1040,43 @@ TEST_F(Renderer3DViewsTest, BringsTheFirstShadowsOnceTheProgramsOfEverySurfaceCo
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The first fog and the first decal of a view need larger programs, so the surfaces draw on without them until those programs compiled, and then take them all. An object that the decal reaches later draws on through the program it had.
+TEST_F(Renderer3DViewsTest, BringsTheFirstFogAndDecalsWithoutLosingASurface) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({2.0F, 0.0F, 0.0F}, Material3D::create({.doubleSided = true})));
+    ASSERT_TRUE(showsWorld());
+    const int surfaces = countDraws("haylen-surfaces3d");
+    ASSERT_GE(surfaces, 2);
+
+    getGpu().holdPipelines(true);
+    const DecalInstance3D decal = world->addDecal({.size = {0.5F, 0.5F, 0.5F}});
+    for (int frame = 0; frame < 6; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces) << "A surface left the view as its first decal came.";
+        EXPECT_EQ(getRenderer().getStats().decals, 0U);
+    }
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().decals == 1; }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); }));
+    fixture.frames(1);
+    EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces);
+
+    getGpu().holdPipelines(true);
+    world->setDecal(decal, {.position = {2.0F, 0.0F, 0.0F}, .size = {0.5F, 0.5F, 0.5F}});
+    group.fog = lighting3d::Fog3D::create({});
+    for (int frame = 0; frame < 6; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces) << "A surface left the view as the decal and the fog reached it.";
+    }
+
+    getGpu().holdPipelines(false);
+    fixture.frames(3);
+    EXPECT_FALSE(getRenderer().isCompilingPipelines());
+    EXPECT_EQ(countDraws("haylen-surfaces3d"), surfaces + 1) << "The fog lays one draw of its own over the background, beside every surface.";
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The views of a group camera and of a render target that keeps its depth draw the same frame again without allocating.
 TEST_F(Renderer3DViewsTest, DrawsGroupsAndTargetDepthWithoutAllocating) {
     for (int index = 0; index < 20; ++index) {
@@ -1238,6 +1278,33 @@ TEST_F(Renderer3DViewsTest, PreparesTheWholeWorldBeforeItsFirstView) {
     EXPECT_FALSE(getRenderer().isCompilingPipelines());
     EXPECT_EQ(getRenderer().getStats().waitingDraws, 0U);
     EXPECT_EQ(getRenderer().getStats().instances, 3U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The programs that hold the effects of the world draw every surface, so a prepared world shows whole at once also where its decal reaches only some of its objects, while the smaller programs of the others compile.
+TEST_F(Renderer3DViewsTest, ShowsAPreparedWorldAtOnceWhoseDecalReachesSomeOfItsObjects) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({3.0F, 0.0F, 0.0F}, Material3D::create({.doubleSided = true})));
+    static_cast<void>(world->addDecal({.size = {0.5F, 0.5F, 0.5F}}));
+    getGpu().holdPipelines(true);
+    bool ready = false;
+    const core::LifetimeSource owner;
+    getRenderer().prepareWorld(world, group, [&ready](const core::Result<void>& result) { ready = result.isOk(); }, owner.getLifetime());
+    fixture.frames(2);
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([&ready] { return ready; }));
+
+    getGpu().holdPipelines(true);
+    drawEachFrame([this](core::Engine&) { getRenderer().render(world, group); });
+    fixture.frames(2);
+    EXPECT_FALSE(getRenderer().isCompilingPipelines());
+    EXPECT_EQ(getRenderer().getStats().waitingDraws, 0U);
+    EXPECT_EQ(getRenderer().getStats().instances, 2U);
+    EXPECT_EQ(getRenderer().getStats().decals, 1U);
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view stayed blank for the smaller programs.";
+
+    getGpu().holdPipelines(false);
+    fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

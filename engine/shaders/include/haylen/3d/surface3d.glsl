@@ -12,6 +12,7 @@
 @feature shadows HAYLEN_SHADOWS
 @constant pcss HAYLEN_PCSS
 @constant moments HAYLEN_MOMENTS
+@constant worldeffects HAYLEN_WORLD_EFFECTS
 @feature depthmoments HAYLEN_DEPTH_MOMENTS
 @feature occlusion HAYLEN_OCCLUSION
 @feature transmission HAYLEN_TRANSMISSION
@@ -867,16 +868,18 @@ void main() {
     s.transmission = 0.0;
 
     // The decals of the world lie on the surface before its light, so they take the light and the shadows of the surface.
-    HaylenDecalSurface decals = HaylenDecalSurface(s.base_color, s.metallic, s.roughness, s.normal, s.occlusion, s.emission);
-    haylen_point_across = dFdx(f.world_position);
-    haylen_point_down = dFdy(f.world_position);
-    haylen_apply_decals(f.world_position, haylen_point_across, haylen_point_down, f.face_normal, decals);
-    s.base_color = decals.base_color;
-    s.metallic = decals.metallic;
-    s.roughness = decals.roughness;
-    s.normal = decals.normal;
-    s.occlusion = decals.occlusion;
-    s.emission = decals.emission;
+    if (HAYLEN_WORLD_EFFECTS) {
+        HaylenDecalSurface decals = HaylenDecalSurface(s.base_color, s.metallic, s.roughness, s.normal, s.occlusion, s.emission);
+        haylen_point_across = dFdx(f.world_position);
+        haylen_point_down = dFdy(f.world_position);
+        haylen_apply_decals(f.world_position, haylen_point_across, haylen_point_down, f.face_normal, decals);
+        s.base_color = decals.base_color;
+        s.metallic = decals.metallic;
+        s.roughness = decals.roughness;
+        s.normal = decals.normal;
+        s.occlusion = decals.occlusion;
+        s.emission = decals.emission;
+    }
 #endif
     float roughness = haylen_filter_roughness(s.roughness, s.normal);
     float coat_roughness = haylen_filter_roughness(s.clearcoat_roughness, s.clearcoat_normal);
@@ -950,7 +953,9 @@ void main() {
     // The fog of the view lies in front of the surface, over the light that the surface hides from what lies behind it.
     bool holds_alpha = haylen_draw_material.x > 0.5;
     float adds = haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5 ? clamp(s.additive, 0.0, 1.0) : 0.0;
-    result = haylen_fog_surface(result, f.world_position, (holds_alpha ? result.a : 1.0) * (1.0 - adds));
+    if (HAYLEN_WORLD_EFFECTS) {
+        result = haylen_fog_surface(result, f.world_position, (holds_alpha ? result.a : 1.0) * (1.0 - adds));
+    }
     vec3 shown = haylen_view_light(result.rgb);
 
     // A surface that dithers its light adds a noise of one step of a byte, which turns the bands of a smooth gradient into a grain that the eye does not see.
@@ -1002,33 +1007,33 @@ void main() {
 @program surface3d haylen_surface3d_vs haylen_surface3d_fs
 
 // The variants of a surface shader that declares none of its own. Unlit surfaces take texture coordinates, vertex colors and a mask, lit ones also normals with or without tangents, shadows and the light of the screen, transmissive ones read the shadows and the light of the screen always, the G-buffer takes what the hook reads with the motion, the revealage of weighted transparency what its alpha reads, and the shadow maps what the alpha of a mask reads with the moments of the variance filters, or what the color and alpha of a transparent surface read for the transmittance map, with the normals for its caustics, soft surfaces, which blend, take no mask, the blended surfaces of a view whose camera clears only its depth take what the other view variants take but a mask, with `additive`, and the mask of outlines takes what the G-buffer takes but the motion. Lit surfaces that read shadows take the soft filters of their lights, and every variant compiles with and without a skin and morph targets, which the shadow maps of depth also take as positions that a compute program bent, with `preskinned`. The views of two eyes that a pass of two views draws at once take every variant of the views, soft, transmissive and `additive` ones among them, the G-buffer of their depth prepass, the revealage and the mask of their outlines again with `stereo`, and the casters of their planar shadows without the moments and the transmittance.
-@variants * [uv] [color] [mask] [logdepth] [skin] [morph]
-@variants * (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
-@variants * (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants * [uv] [color] [mask] [logdepth] [skin] [morph] [worldeffects]
+@variants * (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants * (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph] [worldeffects]
 @variants * (gbuffer) [normal|normal tangent] [uv] [color] [mask] [motion] [logdepth] [skin] [morph]
 @variants * (reveal) [normal|normal tangent] [uv] [color] [logdepth] [skin] [morph]
 @variants * (caster) [uv] [color] [mask] [skin|morph|skin morph|preskinned] [depthmoments]
 @variants * (caster) (transmittance) [uv] [color] [skin] [morph]
 @variants * (caster) (transmittance) (caustics) [normal|normal tangent] [uv] [color] [skin] [morph]
-@variants * (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph]
-@variants * [uv] [color] (soft) [logdepth] [skin] [morph]
+@variants * (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph] [worldeffects]
+@variants * [uv] [color] (soft) [logdepth] [skin] [morph] [worldeffects]
 @variants * (outline) [normal|normal tangent] [uv] [color] [mask] [logdepth] [skin] [morph]
-@variants * (additive) [uv] [color] [logdepth] [skin] [morph]
-@variants * (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
-@variants * (additive) (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
-@variants * (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph]
-@variants * (additive) [uv] [color] (soft) [logdepth] [skin] [morph]
-@variants * (stereo) [uv] [color] [mask] [logdepth] [skin] [morph]
-@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants * (additive) [uv] [color] [logdepth] [skin] [morph] [worldeffects]
+@variants * (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants * (additive) (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph] [worldeffects]
+@variants * (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph] [worldeffects]
+@variants * (additive) [uv] [color] (soft) [logdepth] [skin] [morph] [worldeffects]
+@variants * (stereo) [uv] [color] [mask] [logdepth] [skin] [morph] [worldeffects]
+@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
 @variants * (stereo) (gbuffer) [normal|normal tangent] [uv] [color] [mask] [motion] [logdepth] [skin] [morph]
 @variants * (stereo) (caster) [uv] [color] [mask] [skin] [morph]
-@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph]
-@variants * (stereo) [uv] [color] (soft) [logdepth] [skin] [morph]
+@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph] [worldeffects]
+@variants * (stereo) [uv] [color] (soft) [logdepth] [skin] [morph] [worldeffects]
 @variants * (stereo) (outline) [normal|normal tangent] [uv] [color] [mask] [logdepth] [skin] [morph]
-@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph] [worldeffects]
 @variants * (stereo) (reveal) [normal|normal tangent] [uv] [color] [logdepth] [skin] [morph]
-@variants * (stereo) (additive) [uv] [color] [logdepth] [skin] [morph]
-@variants * (stereo) (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
-@variants * (stereo) (additive) (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
-@variants * (stereo) (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph]
-@variants * (stereo) (additive) [uv] [color] (soft) [logdepth] [skin] [morph]
+@variants * (stereo) (additive) [uv] [color] [logdepth] [skin] [morph] [worldeffects]
+@variants * (stereo) (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants * (stereo) (additive) (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph] [worldeffects]
+@variants * (stereo) (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph] [worldeffects]
+@variants * (stereo) (additive) [uv] [color] (soft) [logdepth] [skin] [morph] [worldeffects]

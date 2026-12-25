@@ -53,6 +53,8 @@ class SurfaceDrawer3D final {
     // The texture slots of the textures of a lit material after its base color texture: metallic and roughness, normal, occlusion and emissive.
     static constexpr int kSurfaceTextures = 4;
 
+    [[nodiscard]] gpu::Device::Pipeline choosePipeline(const ViewState3D& view, const Mesh3D& mesh, const Material3D& material, const MeshState3D& meshState, std::uint64_t bits);
+
     RendererState3D& shared;
     ShadowImages3D& shadowImages;
     const DecalAtlas3D& decalAtlas;

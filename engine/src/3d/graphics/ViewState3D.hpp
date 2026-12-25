@@ -160,10 +160,11 @@ struct ViewState3D {
         SurfaceMask3D mask{};
     };
 
-    // The lights of a view that change the programs of every surface: those with shadow maps, and those whose shadows come from the screen.
+    // What changes the programs of every surface of a view: lights with shadow maps, lights whose shadows come from the screen, and the effects of the world, its fog, its decals, its probes and the lights that need more than the plain ones.
     struct LightTraits {
         bool maps = false;
         bool screen = false;
+        bool effects = false;
 
         friend bool operator==(const LightTraits&, const LightTraits&) = default;
     };
@@ -431,6 +432,10 @@ struct ViewState3D {
     std::vector<BoxCandidate> fogVolumes;
     std::size_t fogVolumesCut = 0;
 
+    // The spheres that the decals, the probes and the lights that need the programs of the effects of the world reach, and whether they reach every surface of the view.
+    std::vector<math::Sphere3D> effectReaches;
+    bool effectsReachAll = false;
+
     // The grid that the volumetric fog of the view gathers its light in, whether the frame fills it, and whether the view waits for its programs.
     FogGrid3D fogGrid;
     bool gathersFog = false;
@@ -659,6 +664,9 @@ struct ViewState3D {
     // The lights that the view draws with, and those that left while its surfaces still draw through their programs.
     LightTraits lightTraits;
     LightTraits keptTraits;
+
+    // Whether the view shows its world without its fog, its decals, its probes and the lights that need the same programs, since those still compile.
+    bool leavesEffectsOut = false;
 
     // What the surfaces of a view that prepares ask of its passes besides those it draws.
     SurfaceTraits3D like;

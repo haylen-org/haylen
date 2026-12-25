@@ -127,9 +127,9 @@ void Substitutes3D::copyColor(Material3D& target, const Material3D& source) {
     target.setOptions(options);
 }
 
-// The state that places the surface stays its own: the faces it draws and the bias of its depth.
+// The state that places the surface stays its own: the faces it draws and the bias of its depth. The fog would change the value that the surface shows.
 void Substitutes3D::copyValue(Material3D& target, const Material3D::Options& options, const Value& value, const graphics::Shader& values) {
-    target.setOptions({.model = Material3D::Model::Unlit, .depthBias = options.depthBias, .depthBiasSlope = options.depthBiasSlope, .doubleSided = options.doubleSided, .shader = values});
+    target.setOptions({.model = Material3D::Model::Unlit, .depthBias = options.depthBias, .depthBiasSlope = options.depthBiasSlope, .doubleSided = options.doubleSided, .fog = false, .shader = values});
     const std::array<std::array<float, 4>, 2> rows = value.transform->getRows();
     target.set("value_settings", value.settings);
     target.set("value_across", rows[0]);

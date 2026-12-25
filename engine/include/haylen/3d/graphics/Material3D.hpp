@@ -565,6 +565,9 @@ class Material3D final {
     // Whether the surface of the material draws its depth alone, as the standard surface does and a shader whose variants take the feature `caster` does, while another shader, such as the one of a sky, hides nothing from the GPU culling and leaves no depth in a render target.
     [[nodiscard]] bool hasCaster() const;
 
+    // Whether the material draws through a raw shader, which holds the fog of its view in every variant.
+    [[nodiscard]] bool hasRawShader() const;
+
     // Sets a uniform of the surface shader by name: a number fills a `float` or `int`, a vector fills a `vec2` or `vec3`, a color fills a `vec3` with its red, green and blue or a `vec4` with all four, and a matrix fills a `mat4`. Every number of a uniform at once fills an array or a matrix in column order. Throws `std::logic_error` for a material without a shader and `std::invalid_argument` when the shader has no such uniform or the value does not fit its type.
     void set(std::string_view name, float value);
     void set(std::string_view name, math::Vec2 value);
@@ -621,6 +624,7 @@ class Material3D final {
     static constexpr std::uint64_t kShellsTrait = 1U << 0U;
     static constexpr std::uint64_t kBarycentricTrait = 1U << 1U;
     static constexpr std::uint64_t kCasterTrait = 1U << 2U;
+    static constexpr std::uint64_t kRawTrait = 1U << 3U;
     static constexpr unsigned kTraitsVersionShift = 32;
 
     [[nodiscard]] std::uint64_t readTraits(const graphics::Shader& shader) const;

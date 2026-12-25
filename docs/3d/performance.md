@@ -438,6 +438,7 @@ A view that shows a picture never goes blank for a pipeline. What comes to it wa
 - An object that joins the world, or becomes visible, with a material whose programs nothing drew before stays out of every pass until they compiled, its shadow and its depth too. It then comes in whole. An object whose programs are known, such as an enemy with a copy of a material, shows in the same frame. So does an object that [`graphics3d.prepareAsync`](../lua-api/graphics3d.md#graphics3dprepareasyncworld-camera-options) prepared, as [the next section](#a-world-that-is-ready-before-it-shows) shows.
 - A camera that names another effect, antialiasing, upscaling, count of samples, format or tone mapping keeps those that the view shows, and takes all the new ones in one frame once their programs compiled. The rest of the camera, such as its place and its exposure, moves on at once. Programs that were ready once come back at once.
 - The first shadows of a view change the programs of every surface, so the view draws without them until those programs compiled.
+- The first fog, decal, probe, area light, cookie or light profile of a view needs [larger programs](rendering.md#two-programs-for-the-effects-of-the-world), so the view draws without those effects, and without the lights that need them, until the programs compiled, and then shows them all in one frame. An object that such an effect reaches later goes on without it until its own program compiled.
 
 The renderer compiles what comes in a small hidden view that draws one instance for each new program, so its cost follows the programs and never the count of the instances. The frames stay complete meanwhile, and an app that [redraws on change](../core/architecture.md#redraw-on-change) gets the frames that it needs until everything is in. The function `isAwaitingPipelines` of `graphics3d::RenderWorld3D` and the property `awaitingPipelines` of the instance in Lua tell whether an instance still waits, while `isVisible` keeps the answer of the app. A device that has each pipeline ready as it is made holds nothing back.
 
@@ -468,10 +469,11 @@ end
 
 The renderer draws the world for a few frames into a small image that nobody sees, through a camera with the settings of yours. It draws one instance for each mix of a mesh, its materials, its layers, its shadows, its stencil and what cuts it, at every level of detail, so the work follows the assets of the level and never the count of its instances. Hidden instances and instances out of sight take part too, so add the enemies that come later to the world, hidden, before you call it. Each one then shows in the same frame in which you make it visible. An enemy can also prepare in a world of its own. It shows at once in the level when both worlds draw the same way, so give that world the lights of the level and prepare it with the camera of the level. An instance that shows none of its [copies](surfaces.md#batches) takes no part until it shows one.
 
-Three things decide what compiles:
+Four things decide what compiles:
 
 - The camera. Its samples, effects, antialiasing and tone mapping choose the programs, so prepare with the camera that the game draws with, and once for each camera with other settings.
 - The lights. The casters compile for the kinds of shadow maps of the lights that the camera sees, so point the camera at a place that the lights of the level reach.
+- The effects of the world. Its decals, probes and area lights and its lights with a cookie or a profile count wherever they stand, and the fog is the one that the camera sees, so add the effects that the level will show before you prepare it.
 - The materials of the world as it is. A material of another kind that arrives later compiles once it draws.
 
 The views of the app, such as the loading screen, draw on meanwhile. In C++, `Renderer3D::prepareWorld` does the same and calls a function once the world is ready.

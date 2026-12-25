@@ -4,6 +4,7 @@
 @feature shadows HAYLEN_SHADOWS
 @constant pcss HAYLEN_PCSS
 @constant moments HAYLEN_MOMENTS
+@constant worldeffects HAYLEN_WORLD_EFFECTS
 @feature occlusion HAYLEN_OCCLUSION
 @feature logdepth HAYLEN_LOG_DEPTH
 @feature soft HAYLEN_SOFT
@@ -387,7 +388,10 @@ vec3 volume_light(vec3 p, vec3 v) {
             lit = mix(lit, haylen_sample_sun_shadow(shadow, p, -direction.xyz, -direction.xyz, 1.0), color.a);
         }
 #endif
-        direct += haylen_direct_light(lobes, volume_normal, v, -direction.xyz, color.rgb * haylen_light_cookie(direction, p), lit);
+        if (HAYLEN_WORLD_EFFECTS) {
+            color.rgb *= haylen_light_cookie(direction, p);
+        }
+        direct += haylen_direct_light(lobes, volume_normal, v, -direction.xyz, color.rgb, lit);
     }
 
     int cluster = haylen_find_cluster(dot(haylen_depth_row, vec4(p, 1.0)));
@@ -414,7 +418,9 @@ vec3 volume_light(vec3 p, vec3 v) {
             vec3 toward = haylen_light_position(light).xyz - p;
             toward /= max(length(toward), 0.0001);
             if (haylen_light_type(direction) >= 5) {
-                direct += haylen_light_area(light, lobes, toward, v, p);
+                if (HAYLEN_WORLD_EFFECTS) {
+                    direct += haylen_light_area(light, lobes, toward, v, p);
+                }
             } else {
                 direct += haylen_light_point(light, lobes, toward, v, p, toward, 1.0);
             }
@@ -428,11 +434,13 @@ vec3 volume_light(vec3 p, vec3 v) {
     }
 
     // The light of the grids of light probes around the point takes the place of the light of the sky by their share.
-    vec3 before;
-    vec3 behind;
-    float left = haylen_grid_light(cluster, p, vec3(0.0), volume_normal, before, behind);
-    facing = facing * left + mix(before, behind, volume_back);
-    even = even * left + (before + behind) * 0.5;
+    if (HAYLEN_WORLD_EFFECTS) {
+        vec3 before;
+        vec3 behind;
+        float left = haylen_grid_light(cluster, p, vec3(0.0), volume_normal, before, behind);
+        facing = facing * left + mix(before, behind, volume_back);
+        even = even * left + (before + behind) * 0.5;
+    }
     return max(direct + mix(even, facing, volume_slope) / kHaylenPi, vec3(0.0));
 }
 #endif
@@ -572,7 +580,10 @@ void main() {
     vec3 light = gathered.rgb / alpha * volume_tint.rgb;
 
     // The fog of the view lies in front of the mean of the places that show, so it stays even along a deep volume and between two clouds behind each other.
-    vec4 fogged = haylen_fog_surface(vec4(light, covered), volume_world_place.xyz + ray.direction * centered, 1.0);
+    vec4 fogged = vec4(light, covered);
+    if (HAYLEN_WORLD_EFFECTS) {
+        fogged = haylen_fog_surface(fogged, volume_world_place.xyz + ray.direction * centered, 1.0);
+    }
     haylen_frag_color = vec4(haylen_view_light(fogged.rgb) * fogged.a, fogged.a);
 #ifdef HAYLEN_ADDITIVE
     // A volume adds no light past its alpha to what lies behind the view.
@@ -585,8 +596,8 @@ void main() {
 @program surface3d volume3d_vs volume3d_fs
 
 // A volume blends over what lies behind it and reads the depth of the opaque surfaces, so it draws lit or unlit in the views, in those whose camera clears only its depth with `additive`, and in the mask of outlines, which a pick draws too.
-@variants surface3d (coverage) (fragdepth) (soft) (lit) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
-@variants surface3d (coverage) (fragdepth) (soft) [logdepth]
-@variants surface3d (additive) (coverage) (fragdepth) (soft) (lit) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
-@variants surface3d (additive) (coverage) (fragdepth) (soft) [logdepth]
+@variants surface3d (coverage) (fragdepth) (soft) (lit) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (coverage) (fragdepth) (soft) [logdepth] [worldeffects]
+@variants surface3d (additive) (coverage) (fragdepth) (soft) (lit) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (additive) (coverage) (fragdepth) (soft) [logdepth] [worldeffects]
 @variants surface3d (outline) (coverage) (fragdepth) [logdepth]

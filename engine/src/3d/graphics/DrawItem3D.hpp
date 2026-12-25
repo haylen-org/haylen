@@ -96,6 +96,9 @@ struct DrawItem3D {
     // The number of what cuts the instance as `ClipOwners3D::getNumber` gives it, which draws of one run share, where clip planes cross the instance, so the draw takes a program that cuts, and 0 for a draw that no plane crosses.
     std::uint32_t clips = 0;
 
+    // Whether a decal, a probe or a light of the view that shines through more than the plain lights do reaches the instance, so its lit surfaces take the program that holds them.
+    bool reached = false;
+
     // The place among the caps of the view of the one that a draw of a cap belongs to.
     std::uint32_t cap = 0;
 

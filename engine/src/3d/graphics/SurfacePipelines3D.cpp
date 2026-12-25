@@ -111,10 +111,8 @@ SurfacePipelines3D::VertexInputs SurfacePipelines3D::getVertexInputs(const graph
 gpu::Device::Pipeline SurfacePipelines3D::getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view) {
     const int samples = view.samples;
     const gpu::Device::PixelFormat format = meshState.alpha == MeshState3D::AlphaDraw::Weighted ? DeviceSupport3D::kSumsFormat : view.format;
-    const std::uint64_t stateBits = static_cast<std::uint64_t>(meshState.faces) | (meshState.writesDepth ? 1ULL << 2U : 0U) | (static_cast<std::uint64_t>(meshState.depthTest) << 3U) | (static_cast<std::uint64_t>(meshState.alpha) << 5U);
-    RenderState3D render = DrawItem3D::getViewState(view, meshState.render);
-    render.coarse = ViewState3D::shadesCoarsely(view, meshState, bits);
-    const std::uint64_t key = getStateKey(bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U), render);
+    const RenderState3D render = getMeshRender(meshState, bits, view);
+    const std::uint64_t key = getMeshKey(meshState, bits, view, render);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); shared.pipelineWaits.serves(found)) {
         return found;
     }
@@ -169,6 +167,23 @@ gpu::Device::Pipeline SurfacePipelines3D::getMeshPipeline(const graphics::Shader
         .label = "haylen-mesh3d",
     });
     return binder.keepPipeline(shader, key, program, std::move(made));
+}
+
+bool SurfacePipelines3D::isMeshPipelineReady(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const ViewState3D& view) {
+    const gpu::Device::Pipeline found = shader.findPipeline(getMeshKey(meshState, bits, view, getMeshRender(meshState, bits, view)));
+    return found.isValid() && shared.device.getGpu().getPipelineState(found) == gpu::Device::PipelineState::Ready;
+}
+
+RenderState3D SurfacePipelines3D::getMeshRender(const MeshState3D& meshState, std::uint64_t bits, const ViewState3D& view) {
+    RenderState3D render = DrawItem3D::getViewState(view, meshState.render);
+    render.coarse = ViewState3D::shadesCoarsely(view, meshState, bits);
+    return render;
+}
+
+std::uint64_t SurfacePipelines3D::getMeshKey(const MeshState3D& meshState, std::uint64_t bits, const ViewState3D& view, const RenderState3D& render) {
+    const gpu::Device::PixelFormat format = meshState.alpha == MeshState3D::AlphaDraw::Weighted ? DeviceSupport3D::kSumsFormat : view.format;
+    const std::uint64_t stateBits = static_cast<std::uint64_t>(meshState.faces) | (meshState.writesDepth ? 1ULL << 2U : 0U) | (static_cast<std::uint64_t>(meshState.depthTest) << 3U) | (static_cast<std::uint64_t>(meshState.alpha) << 5U);
+    return getStateKey(bits | (static_cast<std::uint64_t>(view.samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U), render);
 }
 
 // A pipeline of a render state that differs from the default takes a key that the renderer hands out once for each key and state, past every other key of the pipelines of a shader, so the shaders keep their pipelines under keys of one number.

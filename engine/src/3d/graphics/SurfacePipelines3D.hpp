@@ -40,6 +40,9 @@ class SurfacePipelines3D final {
 
     [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh, bool contourNormals = false) const;
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view);
+
+    // Whether the pipeline that a mesh would draw through was made before and is ready.
+    [[nodiscard]] bool isMeshPipelineReady(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const ViewState3D& view);
     [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, bool prepass, bool adds, const RenderState3D& render);
     [[nodiscard]] std::uint64_t getStateKey(std::uint64_t key, const RenderState3D& render);
     [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState3D& render) const noexcept;
@@ -82,6 +85,8 @@ class SurfacePipelines3D final {
     // On the modern tier the records of the instances lie in a storage buffer, and the vertex stream of the instances holds the index of the record of each, in 32 bits.
     static constexpr std::string_view kInstanceIndexInput = "haylen_instance_index";
 
+    [[nodiscard]] std::uint64_t getMeshKey(const MeshState3D& meshState, std::uint64_t bits, const ViewState3D& view, const RenderState3D& render);
+    [[nodiscard]] static RenderState3D getMeshRender(const MeshState3D& meshState, std::uint64_t bits, const ViewState3D& view);
     [[nodiscard]] static std::uint64_t foldStencilFace(const gpu::Device::StencilFace& face) noexcept;
     [[nodiscard]] static gpu::Device::Blend getBlend(const RenderState3D& render) noexcept;
     [[nodiscard]] static gpu::Device::ColorMask getWriteMask(Material3D::ColorWrite write) noexcept;

@@ -7,6 +7,7 @@
 #include "3d/graphics/CameraPrograms3D.hpp"
 #include "3d/graphics/DrawItem3D.hpp"
 #include "3d/graphics/RenderState3D.hpp"
+#include "3d/graphics/WorldEffects3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -77,8 +78,8 @@ bool ViewReadiness3D::drawsCamera(const Camera3D& camera) {
     }
 }
 
-// The first light of a view with a shadow, or the last one that leaves, gives every surface other programs. The view draws without the shadows that come and keeps the programs of those that left until the others are ready.
-void ViewReadiness3D::holdLights(ViewState3D& view, std::size_t taken) const {
+// The first light of a view with a shadow, the first fog, decal or probe that it sees, or the last one that leaves, gives its surfaces other programs. The view draws without what comes and keeps the programs of what left until the others are ready.
+std::size_t ViewReadiness3D::holdLights(ViewState3D& view, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
     ViewState3D::LightTraits traits;
     for (std::size_t index = 0; index < taken; ++index) {
@@ -92,17 +93,25 @@ void ViewReadiness3D::holdLights(ViewState3D& view, std::size_t taken) const {
         traits.screen = traits.screen || (!maps && shared.deviceSupport.getScreenStencilFormat().has_value());
     }
 
-    const std::uint64_t key = ViewState3D::fold(ViewState3D::fold(view.cameraKey, traits.maps ? 1U : 0U), traits.screen ? 1U : 0U);
+    traits.effects = WorldEffects3D::reachView(view, taken);
+    std::uint64_t key = view.cameraKey;
+    for (const bool trait : {traits.maps, traits.screen, traits.effects}) {
+        key = ViewState3D::fold(key, trait ? 1U : 0U);
+    }
+
     const bool waits = view.shows && shared.pipelineWaits.hasWaited() && key != view.lightsKey && !shared.buffers[view.buffer].sights.contains(key);
     view.comingLights = waits && view.comingCamera == 0 ? key : 0;
     if (!waits) {
         view.lightsKey = key;
         view.lightTraits = traits;
         view.keptTraits = {};
-        return;
+        view.leavesEffectsOut = false;
+        return taken;
     }
 
-    view.keptTraits = {.maps = view.lightTraits.maps && !traits.maps, .screen = view.lightTraits.screen && !traits.screen};
+    view.keptTraits = {.maps = view.lightTraits.maps && !traits.maps, .screen = view.lightTraits.screen && !traits.screen, .effects = view.lightTraits.effects && !traits.effects};
+    view.leavesEffectsOut = traits.effects && !view.lightTraits.effects;
+    return view.leavesEffectsOut ? WorldEffects3D::leaveOut(view, taken) : taken;
 }
 
 bool ViewReadiness3D::isReady(const WorldBuffer3D& buffer, std::size_t index, std::uint64_t signature) const {
@@ -173,6 +182,7 @@ SurfaceTraits3D ViewReadiness3D::getSurfaceTraits(const ViewState3D& view) noexc
         .soft = view.softDraws > 0,
         .splats = view.splatDraws > 0,
         .surfaces = ViewState3D::drawsGBuffer(view),
+        .effects = view.lightTraits.effects,
     };
 }
 

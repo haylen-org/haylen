@@ -58,7 +58,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 
 // A contour draws unlit in the views and in their G-buffer, with the cut of a masked surface, on skinned and morphed characters too, and casts no shadow.
-@variants surface3d (normal) [mask|uv mask] [color] [logdepth] [skin] [morph]
+@variants surface3d (normal) [mask|uv mask] [color] [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (gbuffer) (normal) [mask|uv mask] [color] [motion] [logdepth] [skin] [morph]
-@variants surface3d (stereo) (normal) [mask|uv mask] [color] [logdepth] [skin] [morph]
+@variants surface3d (stereo) (normal) [mask|uv mask] [color] [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (stereo) (gbuffer) (normal) [mask|uv mask] [color] [motion] [logdepth] [skin] [morph]

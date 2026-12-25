@@ -228,16 +228,16 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 
 // The lines blend over what lies behind them, so they take the variants of the view, lit or unlit, those of `additive` in a view whose camera clears only its depth, the revealage, the mask of outlines, which a pick draws too, and the transmittance map of the shadows, and those of the views of two eyes that a pass draws at once with `stereo`.
-@variants surface3d (coverage) (lit) (normal) (tangent) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
-@variants surface3d (coverage) (normal) (tangent) (uv) (color) [logdepth]
-@variants surface3d (additive) (coverage) (lit) (normal) (tangent) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
-@variants surface3d (additive) (coverage) (normal) (tangent) (uv) (color) [logdepth]
+@variants surface3d (coverage) (lit) (normal) (tangent) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (coverage) (normal) (tangent) (uv) (color) [logdepth] [worldeffects]
+@variants surface3d (additive) (coverage) (lit) (normal) (tangent) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (additive) (coverage) (normal) (tangent) (uv) (color) [logdepth] [worldeffects]
 @variants surface3d (coverage) (reveal) (normal) (tangent) (uv) (color) [logdepth]
 @variants surface3d (coverage) (outline) (normal) (tangent) (uv) (color) [logdepth]
 @variants surface3d (coverage) (caster) (transmittance) (normal) (tangent) (uv) (color)
-@variants surface3d (stereo) (coverage) (lit) (normal) (tangent) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
-@variants surface3d (stereo) (coverage) (normal) (tangent) (uv) (color) [logdepth]
-@variants surface3d (stereo) (additive) (coverage) (lit) (normal) (tangent) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
-@variants surface3d (stereo) (additive) (coverage) (normal) (tangent) (uv) (color) [logdepth]
+@variants surface3d (stereo) (coverage) (lit) (normal) (tangent) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (stereo) (coverage) (normal) (tangent) (uv) (color) [logdepth] [worldeffects]
+@variants surface3d (stereo) (additive) (coverage) (lit) (normal) (tangent) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (stereo) (additive) (coverage) (normal) (tangent) (uv) (color) [logdepth] [worldeffects]
 @variants surface3d (stereo) (coverage) (reveal) (normal) (tangent) (uv) (color) [logdepth]
 @variants surface3d (stereo) (coverage) (outline) (normal) (tangent) (uv) (color) [logdepth]

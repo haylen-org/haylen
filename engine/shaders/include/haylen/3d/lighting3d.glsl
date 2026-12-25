@@ -1334,10 +1334,15 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
     if (type == 2) {
         float along = clamp((dot(-l, direction.xyz) - extra.x) * extra.y, 0.0, 1.0);
         fade *= along * along;
-    } else if (type == 1 && extra.x > 0.5) {
-        fade *= haylen_light_profile(int(extra.x + 0.5) - 1, -l, direction.xyz, extra.y);
     }
     vec4 light_color = haylen_light_color(index);
+    vec3 cookie = vec3(1.0);
+    if (HAYLEN_WORLD_EFFECTS) {
+        if (type == 1 && extra.x > 0.5) {
+            fade *= haylen_light_profile(int(extra.x + 0.5) - 1, -l, direction.xyz, extra.y);
+        }
+        cookie = haylen_light_cookie(direction, p);
+    }
     vec3 kept = vec3(masked);
 #ifdef HAYLEN_SHADOWS
     int shadow = haylen_receives_shadows() ? int(extra.z + 0.5) - 1 : -1;
@@ -1352,7 +1357,7 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
     kept *= haylen_contact_share(index);
 #endif
     vec3 shaded = fade * mix(vec3(1.0), kept, light_color.a);
-    vec3 color = light_color.rgb * haylen_light_cookie(direction, p);
+    vec3 color = light_color.rgb * cookie;
 #ifdef HAYLEN_LAYERS
     if (lobes.shading == kHaylenShadingShadowOnly) {
         haylen_gather_shadow(dot(n, l), color, fade, shaded);
@@ -1651,7 +1656,10 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
         }
 
         if (haylen_light_type(direction) == 0) {
-            vec3 color = haylen_light_color(index).rgb * haylen_light_cookie(direction, p);
+            vec3 color = haylen_light_color(index).rgb;
+            if (HAYLEN_WORLD_EFFECTS) {
+                color *= haylen_light_cookie(direction, p);
+            }
             HaylenLobes widened = lobes;
             widened.highlight = details.x;
             haylen_widen_lobes(widened, haylen_light_extra(index).x);
@@ -1723,7 +1731,9 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 
             lobes.highlight = details.x;
             if (haylen_light_type(direction) >= 5) {
-                direct += haylen_light_area(light, lobes, n, v, p);
+                if (HAYLEN_WORLD_EFFECTS) {
+                    direct += haylen_light_area(light, lobes, n, v, p);
+                }
             } else {
                 direct += haylen_light_point(light, lobes, n, v, p, surface_normal, haylen_masked_share(details));
             }
@@ -1745,26 +1755,30 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #endif
     }
 #ifndef HAYLEN_SIMPLE
-    if (haylen_environment.w > 0.5) {
-        sky = haylen_cover_sky(sky, p, reflected, roughness);
+    if (HAYLEN_WORLD_EFFECTS) {
+        if (haylen_environment.w > 0.5) {
+            sky = haylen_cover_sky(sky, p, reflected, roughness);
 #ifdef HAYLEN_LAYERS
-        coat_sky = haylen_cover_sky(coat_sky, p, coat_reflected, layers.clearcoat_roughness);
-        if (lobes.retroreflection > 0.0) {
-            retro_sky = haylen_cover_sky(retro_sky, p, retro_reflected, roughness);
-        }
+            coat_sky = haylen_cover_sky(coat_sky, p, coat_reflected, layers.clearcoat_roughness);
+            if (lobes.retroreflection > 0.0) {
+                retro_sky = haylen_cover_sky(retro_sky, p, retro_reflected, roughness);
+            }
 #endif
+        }
     }
 #endif
 
     // The light of the probes around the point takes the place of the ambient light by the share of their grids.
-    if (haylen_screen_light.z > 0.5) {
-        vec3 probes_front;
-        vec3 probes_back;
-        float left = haylen_grid_light(cluster, p, surface_normal, n, probes_front, probes_back);
-        ambient = ambient * left + probes_front;
+    if (HAYLEN_WORLD_EFFECTS) {
+        if (haylen_screen_light.z > 0.5) {
+            vec3 probes_front;
+            vec3 probes_back;
+            float left = haylen_grid_light(cluster, p, surface_normal, n, probes_front, probes_back);
+            ambient = ambient * left + probes_front;
 #ifdef HAYLEN_LAYERS
-        behind = behind * left + probes_back;
+            behind = behind * left + probes_back;
 #endif
+        }
     }
 
 #ifdef HAYLEN_OCCLUSION

@@ -12,5 +12,5 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-@variants surface3d [normal] [uv] [color] (fragdepth)
+@variants surface3d [normal] [uv] [color] [worldeffects] (fragdepth)
 @variants surface3d (caster) [normal] (fragdepth)

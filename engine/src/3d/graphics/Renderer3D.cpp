@@ -93,6 +93,7 @@
 #include "3d/graphics/ViewState3D.hpp"
 #include "3d/graphics/ViewStillness3D.hpp"
 #include "3d/graphics/WorldBuffer3D.hpp"
+#include "3d/graphics/WorldEffects3D.hpp"
 #include "3d/graphics/WorldLight3D.hpp"
 #include "3d/graphics/WorldPattern3D.hpp"
 #include "3d/graphics/WorldRecords3D.hpp"
@@ -479,7 +480,11 @@ void Renderer3D::State::follow(ViewState3D& view, const ViewState3D& leader) con
     view.lightCandidates = leader.lightCandidates;
     view.lightsCut = leader.lightsCut;
     view.shadowLights = leader.shadowLights;
-    const std::size_t taken = leader.lightCandidates.size() - leader.lightsCut;
+    std::size_t taken = leader.lightCandidates.size() - leader.lightsCut;
+    if (leader.leavesEffectsOut) {
+        taken = WorldEffects3D::leaveOut(view, taken);
+    }
+
     viewLights.writeLights(view, taken);
     for (std::size_t index = 0; index < taken; ++index) {
         view.lightRecords[index].extra[2] = leader.lightRecords[index].extra[2];
@@ -520,7 +525,7 @@ void Renderer3D::State::chooseLights(ViewState3D& view) const {
         view.lightCandidates.push_back({.positional = positional, .strength = strength, .share = share, .place = place});
     }
 
-    const std::size_t taken = std::min<std::size_t>(view.lightCandidates.size(), shared.quality.lights.value_or(shared.lightBudget));
+    std::size_t taken = std::min<std::size_t>(view.lightCandidates.size(), shared.quality.lights.value_or(shared.lightBudget));
     view.lightsCut = view.lightCandidates.size() - taken;
 
     // clang-format off
@@ -538,7 +543,8 @@ void Renderer3D::State::chooseLights(ViewState3D& view) const {
         view.receiverLayers |= layers != AppliedState3D::kEveryLayer ? layers : 0U;
     }
 
-    readiness.holdLights(view, taken);
+    taken = readiness.holdLights(view, taken);
+    WorldEffects3D::gather(view, taken);
     viewLights.writeLights(view, taken);
     shadowMaps.planShadows(view, taken);
     screenShadowDrawer.assignContactShadows(view, taken);
@@ -1650,8 +1656,10 @@ void Renderer3D::State::renderPreparation(ViewState3D& view) {
     shared.composer.popDebugGroup();
 
     const std::size_t waited = shared.pipelineWaits.getCount();
+    shared.composer.pushDebugGroup("haylen-preparation3d");
     casterDrawer.prepareCasters(view);
     renderView(view);
+    shared.composer.popDebugGroup();
     view.waiting = view.waiting || shared.pipelineWaits.getCount() > waited || shadowMaps.getPreparedShadowsWait() || view.awaitsSky;
     shared.pipelineWaits.restore(waited);
 }

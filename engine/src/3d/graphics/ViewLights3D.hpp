@@ -69,6 +69,9 @@ class ViewLights3D final {
         return ltcBuffer;
     }
 
+    // Whether the light shines through a picture of its world, the shadows of the clouds or the caustics of the water, as it shines through a cookie.
+    [[nodiscard]] static bool shinesThroughPicture(const ViewState3D& view, std::uint32_t place);
+
   private:
     // The picture that a directional light throws on the world where it has no cookie of its own, the caustics of a water or the shadow of a layer of clouds: a square that repeats over the area in meters, at a height of the world, with an offset as a share of the area, and the last row of its cookie, whose numbers `haylen_cookie_caustics` reads.
     struct LightPicture {

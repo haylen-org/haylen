@@ -224,7 +224,7 @@
                     "type": "array",
                     "description": "The features of 3D that the app draws with. Without the key the app keeps every feature, and an empty list leaves 3D out of the app.",
                     "uniqueItems": true,
-                    "items": {"enum": ["alphaMask", "contours", "displayModels", "logarithmicDepth", "materialDisplacement", "materialExtensions", "materialTextures", "morphTargets", "outlines", "pathTracing", "readyMaterials", "screenEffects", "shadows", "simpleModels", "skinning", "softShadows", "stereoViews", "transmission", "transparentViews", "vertexColors", "weightedTransparency", "wireframes"]}
+                    "items": {"enum": ["alphaMask", "contours", "displayModels", "logarithmicDepth", "materialDisplacement", "materialExtensions", "materialTextures", "morphTargets", "outlines", "pathTracing", "readyMaterials", "screenEffects", "shadows", "simpleModels", "skinning", "softShadows", "stereoViews", "transmission", "transparentViews", "vertexColors", "weightedTransparency", "wireframes", "worldEffects"]}
                 },
                 "quality": {
                     "description": "What the renderer spends on light and shadow and what every camera starts from: the preset \"low\", \"medium\" or \"high\", or an object with a \"preset\" and the values that it changes. Without it the app starts with the quality that suits its device.",

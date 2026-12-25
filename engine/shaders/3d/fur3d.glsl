@@ -94,13 +94,13 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 
 // Fur reads the normals and the texture coordinates of its mesh and draws where its mask or the noise of hashed alpha lets it, in the shells of its material: lit by the shading of hair or unlit, with or without vertex colors, on skinned and morphed characters too, in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines and the shadow maps with the moments of the variance filters. Fur in the views of two eyes that a pass of two views draws at once takes every variant of the views, of the G-buffer of their depth prepass, of the mask of their outlines and of the casters of their planar shadows again with `stereo`.
-@variants surface3d (shells) (lit) (extensions) (normal) (uv) [color] (mask) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
-@variants surface3d (shells) (normal) (uv) [color] (mask) [logdepth] [skin] [morph]
+@variants surface3d (shells) (lit) (extensions) (normal) (uv) [color] (mask) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (shells) (normal) (uv) [color] (mask) [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (shells) (gbuffer) (normal) (uv) [color] (mask) [motion] [logdepth] [skin] [morph]
 @variants surface3d (shells) (caster) (normal) (uv) [color] (mask) [depthmoments] [skin] [morph]
 @variants surface3d (shells) (outline) (normal) (uv) [color] (mask) [logdepth] [skin] [morph]
-@variants surface3d (shells) (stereo) (lit) (extensions) (normal) (uv) [color] (mask) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
-@variants surface3d (shells) (stereo) (normal) (uv) [color] (mask) [logdepth] [skin] [morph]
+@variants surface3d (shells) (stereo) (lit) (extensions) (normal) (uv) [color] (mask) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (shells) (stereo) (normal) (uv) [color] (mask) [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (shells) (stereo) (gbuffer) (normal) (uv) [color] (mask) [motion] [logdepth] [skin] [morph]
 @variants surface3d (shells) (stereo) (caster) (normal) (uv) [color] (mask) [skin] [morph]
 @variants surface3d (shells) (stereo) (outline) (normal) (uv) [color] (mask) [logdepth] [skin] [morph]

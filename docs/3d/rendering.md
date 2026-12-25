@@ -67,8 +67,24 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `vertexColors` | The colors of the vertices of meshes, and the [text of the world](billboards.md#text-in-the-world), whose letters carry their colors in their vertices, and the [lines and points of the world](lines-and-points.md) and [large point clouds](point-clouds.md), which do too. |
 | `weightedTransparency` | Weighted blended transparency. |
 | `wireframes` | The [wireframes](materials.md#wireframes) of materials, and the barycentric coordinates of meshes that they and the [shaders of apps](surfaces.md#edges-of-the-triangles) read. |
+| `worldEffects` | The effects of the world that reach a surface: the [fog](fog.md) of a view with its volumes and the [air over far surfaces](environment.md#the-air-over-far-surfaces), the [decals](decals.md), the [reflection probes](reflection-probes.md), the [light probes](light-probes.md), rectangle and disk lights, the [profiles](lighting.md#light-profiles) and the [cookies](lighting.md#light-cookies) of lights, and the shadows of clouds and the caustics of water that the sun casts. |
 
 Unlit and lit surfaces with their base color texture and their normals belong to every app that draws in 3D. The trail surface of [`haylen.particles3d`](../lua-api/particles3d.md) reads the tangents and the colors of its strip in every variant, so an app that draws trails declares `materialTextures` and `vertexColors`. A draw that needs a feature the list leaves out fails at its first draw with the sentence that names the feature to add, in Debug and Release alike, and never draws another variant. The function [`graphics3d.features`](../lua-api/graphics3d.md#graphics3dfeatures) returns the list. The command `haylen project inspect` shows the variants that an app keeps and their bytes, and `haylen app build` says once how many bytes an app that declares nothing would save. An app without shaders of its own that another app launches or embeds draws with the features that [both apps keep](../platform/embedded-apps.md#the-shaders-of-3d).
+
+### Two programs for the effects of the world
+
+Most surfaces show no fog, no decal and no probe, and the code of these effects is more than half of the program of a lit surface, which a modest phone pays for in every pixel. So each surface has two programs, and the renderer picks one for each draw:
+
+- The smaller program draws a surface that none of the effects of `worldEffects` reaches. It reads the lights, the shadows, the sky and the light of the screen, and holds nothing of those effects.
+- The larger program, the variant of `worldeffects`, draws a surface in a view with fog, with a volume of fog or with air, and a lit surface whose bounds a decal, a probe, a rectangle or disk light, or a light with a profile or a cookie reaches.
+
+The instances that an effect reaches draw apart from those that it does not, so a decal on one wall leaves the rest of the level on the smaller program. The effects without a place, such as the fog and the cookie of a directional light, take every surface that they color to the larger one, and so do more than 32 decals, probes and such lights in one view, since testing every instance against them would cost more than it saves. Both programs give the same image where no effect reaches a surface.
+
+A game that runs never waits for the larger program. The first effect of a view shows once its programs compiled, and the view goes on without it until then, as [what comes to a view on the screen](performance.md#what-comes-to-a-view-on-the-screen) describes. Preparing a world that holds the effects with [`graphics3d.prepareAsync`](../lua-api/graphics3d.md#graphics3dprepareasyncworld-camera-options) compiles them ahead.
+
+The second program makes about twice as many variants of the passes that draw color, and none of the G-buffer, the shadows, the outlines and the revealage. The shader of the standard materials holds 61412 variants with every feature, of which 29792 come with `worldEffects`, and an app that lists `shadows` and `materialTextures` carries 17 of them, or 31 with `worldEffects`. An app that shows none of these effects leaves the feature out of its list.
+
+### The shaders of an app
 
 The [surface shaders](surfaces.md) and [raw shaders](raw-shaders.md) of an app follow the same list: the tooling [compiles them](../graphics/shaders.md#compiling) without the variants of the features that the list leaves out, so a source that declares every variant of its library compiles only what the app draws with. A [material graph](material-graphs.md#the-features-of-a-graph) follows it too and may keep fewer features with a list of its own. An app with an empty list draws nothing in 3D, so the tooling compiles none of its surface and raw shaders, removes their packages from the import cache of the app and says so in a note, and the app carries none of them.
 

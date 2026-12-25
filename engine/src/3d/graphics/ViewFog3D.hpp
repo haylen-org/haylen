@@ -32,6 +32,9 @@ class ViewFog3D final {
     void writeFog(ViewState3D& view, std::size_t globals) const;
     static void writeAir(ViewState3D& view);
 
+    // Whether the air of an atmosphere lies in front of the surfaces of the view.
+    [[nodiscard]] static bool seesAir(const ViewState3D& view);
+
   private:
     [[nodiscard]] static float getFogVolumesReach(const ViewState3D& view);
     [[nodiscard]] static FogGrid3D::Eye makeFogEye(const ViewState3D& view) noexcept;

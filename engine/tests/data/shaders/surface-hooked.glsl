@@ -32,7 +32,7 @@ vec3 haylen_light(HaylenFragment f, HaylenSurface s, HaylenLight light) {
 }
 @end
 
-@variants surface3d (coverage) [normal] [uv]
-@variants surface3d (lit) (lighting) (coverage) [normal] [uv] [shadows] [occlusion]
+@variants surface3d (coverage) [normal] [uv] [worldeffects]
+@variants surface3d (lit) (lighting) (coverage) [normal] [uv] [shadows] [occlusion] [worldeffects]
 @variants surface3d (gbuffer) (coverage) [normal] [uv] [motion]
 @variants surface3d (caster) (coverage) [uv]

@@ -405,6 +405,10 @@ void ViewLights3D::requestCookieLayers(ViewState3D& view) {
     }
 }
 
+bool ViewLights3D::shinesThroughPicture(const ViewState3D& view, std::uint32_t place) {
+    return findLightPicture(view, place).has_value();
+}
+
 std::optional<ViewLights3D::LightPicture> ViewLights3D::findLightPicture(const ViewState3D& view, std::uint32_t place) {
     const std::array<const SkyBodies3D::Body*, 2> bodies{&view.sight.bodies.sun, &view.sight.bodies.moon};
     for (std::size_t index = 0; index < bodies.size(); ++index) {

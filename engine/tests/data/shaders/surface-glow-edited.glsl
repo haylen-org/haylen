@@ -18,4 +18,4 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-@variants surface3d [uv] [color]
+@variants surface3d [uv] [color] [worldeffects]

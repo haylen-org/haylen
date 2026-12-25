@@ -128,6 +128,16 @@ LightsBlock3D::FogVolumeRecord ViewFog3D::makeFogVolumeRecord(const lighting3d::
     return record;
 }
 
+bool ViewFog3D::seesAir(const ViewState3D& view) {
+    const std::optional<lighting3d::Environment3D>& environment = ViewState3D::getEnvironment(view);
+    if (!view.seesAir || !environment) {
+        return false;
+    }
+
+    const lighting3d::Environment3D::Options& options = environment->getOptions();
+    return options.sky == lighting3d::Environment3D::Sky::Atmosphere && options.atmosphere.aerialPerspective;
+}
+
 // The air of an atmosphere lies over the surfaces of a view as it lies in its sky: the light of the sun and the moon that arrives at the eye, whether or not it dims their light on the surfaces, and the light that the air scattered before, whose mean over every direction the bake of the environment holds.
 void ViewFog3D::writeAir(ViewState3D& view) {
     LightsBlock3D& block = view.lights;
@@ -137,16 +147,11 @@ void ViewFog3D::writeAir(ViewState3D& view) {
     block.airScattered = {};
     block.airToward = {};
     block.airLight = {};
-    const std::optional<lighting3d::Environment3D>& environment = ViewState3D::getEnvironment(view);
-    if (!view.seesAir || !environment) {
+    if (!seesAir(view)) {
         return;
     }
 
-    const lighting3d::Environment3D::Options& options = environment->getOptions();
-    if (options.sky != lighting3d::Environment3D::Sky::Atmosphere || !options.atmosphere.aerialPerspective) {
-        return;
-    }
-
+    const lighting3d::Environment3D::Options& options = ViewState3D::getEnvironment(view)->getOptions();
     const AirOptics3D optics(options.atmosphere);
     const AirOptics3D::Numbers& numbers = optics.getNumbers();
     block.airGas = numbers[0];

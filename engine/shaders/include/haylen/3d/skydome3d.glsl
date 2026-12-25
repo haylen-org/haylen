@@ -15,7 +15,7 @@ vec3 haylen_sky_direction(HaylenFragment f) {
 }
 @end
 
-@variants surface3d [mask] [logdepth]
+@variants surface3d [mask] [logdepth] [worldeffects]
 @variants surface3d (gbuffer) [motion] [mask] [logdepth]
-@variants surface3d (stereo) [mask] [logdepth]
+@variants surface3d (stereo) [mask] [logdepth] [worldeffects]
 @variants surface3d (stereo) (gbuffer) [motion] [mask] [logdepth]

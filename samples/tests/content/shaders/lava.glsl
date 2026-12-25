@@ -51,6 +51,6 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 
 // Lava takes the normals of its mesh in the views, the G-buffer and the shadow maps.
-@variants surface3d (lit) (normal) [shadows] [occlusion] [logdepth]
+@variants surface3d (lit) (normal) [shadows] [occlusion] [logdepth] [worldeffects]
 @variants surface3d (gbuffer) (normal) [motion] [logdepth]
 @variants surface3d (caster)

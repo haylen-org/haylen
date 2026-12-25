@@ -223,6 +223,30 @@ void SurfaceDrawer3D::drawCaps(const ViewState3D& view, AppliedState3D& applied)
     }
 }
 
+// An instance of a view on the screen that comes into the reach of an effect of the world, or leaves it, draws through the program it had until the other one compiled, so no frame waits for it. A view that nobody saw yet takes the larger program in the place of the smaller one too, since both draw the same surface where no effect reaches, so a world that a preparation readied shows at once.
+gpu::Device::Pipeline SurfaceDrawer3D::choosePipeline(const ViewState3D& view, const Mesh3D& mesh, const Material3D& material, const MeshState3D& meshState, std::uint64_t bits) {
+    const graphics::Shader& shader = variants.getSurfaceShader(material);
+    const bool shows = shared.pipelineWaits.getQueue() == nullptr;
+    const bool reached = (bits & SurfaceBits3D::kWorldEffectsBit) != 0;
+    const std::uint64_t other = bits ^ SurfaceBits3D::kWorldEffectsBit;
+    if ((!shows && reached) || pipelines.isMeshPipelineReady(shader, meshState, bits, view) || !pipelines.isMeshPipelineReady(shader, meshState, other, view)) {
+        return pipelines.getMeshPipeline(shader, meshState, bits, mesh, view);
+    }
+
+    shared.pipelineWaits.setPatient(true);
+    const gpu::Device::Pipeline wanted = pipelines.getMeshPipeline(shader, meshState, bits, mesh, view);
+    shared.pipelineWaits.setPatient(!shows);
+    if (shared.device.getGpu().getPipelineState(wanted) == gpu::Device::PipelineState::Ready) {
+        return wanted;
+    }
+
+    // The draws left out ask for the frame that shows the program once it is ready, while the picture is whole without it.
+    const std::size_t waited = shared.pipelineWaits.getCount();
+    shared.pipelineWaits.add();
+    shared.pipelineWaits.restore(waited);
+    return pipelines.getMeshPipeline(shader, meshState, other, mesh, view);
+}
+
 // Draws a submesh of the view with the mesh program in the state, applying only what the draw before it did not.
 void SurfaceDrawer3D::drawSurface(const ViewState3D& view, const DrawItem3D& draw, const MeshState3D& meshState, AppliedState3D& applied) {
     drawSurface(view, draw, DrawItem3D::getDrawMaterial(view, view.world->getInstances(), draw), meshState, applied);
@@ -249,7 +273,7 @@ void SurfaceDrawer3D::drawSurface(const ViewState3D& view, const DrawItem3D& dra
     const std::uint64_t bits = variants.getColorBits(view, draw, mesh, material, meshState.adds);
 
     // The blocks of the view and the material and the bindings go again with every pipeline, since a device may lose them with the pipeline before.
-    const gpu::Device::Pipeline pipeline = pipelines.getMeshPipeline(variants.getSurfaceShader(material), meshState, bits, mesh, view);
+    const gpu::Device::Pipeline pipeline = choosePipeline(view, mesh, material, meshState, bits);
     if (pipeline != applied.pipeline) {
         if (shared.waitsForPipeline(pipeline)) {
             return;

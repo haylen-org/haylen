@@ -87,6 +87,7 @@ ViewReadiness3D::PreparationJob ViewPreparations3D::makePreparation(const ViewSt
     job.camera.scissor.reset();
     job.camera.stereo.reset();
     job.paired = view.partner.has_value();
+    job.like.effects = view.leavesEffectsOut || (view.lightTraits.effects && !view.keptTraits.effects);
     if (view.grouped) {
         job.group = view.group;
         job.groupProjection = view.groupProjection;

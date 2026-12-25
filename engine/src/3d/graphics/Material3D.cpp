@@ -357,6 +357,11 @@ bool Material3D::hasCaster() const {
     return !shader.isValid() || (readTraits(shader) & kCasterTrait) != 0;
 }
 
+bool Material3D::hasRawShader() const {
+    const graphics::Shader& shader = state->options.shader;
+    return shader.isValid() && (readTraits(shader) & kRawTrait) != 0;
+}
+
 std::uint64_t Material3D::readTraits(const graphics::Shader& shader) const {
     const std::uint64_t version = std::uint64_t{shader.getVersion()} << kTraitsVersionShift;
     const std::uint64_t kept = state->traits.load(std::memory_order_relaxed);
@@ -367,7 +372,8 @@ std::uint64_t Material3D::readTraits(const graphics::Shader& shader) const {
     const std::uint64_t shells = declares(shader, kShellsFeature) ? kShellsTrait : 0U;
     const std::uint64_t barycentrics = declares(shader, kBarycentricFeature) ? kBarycentricTrait : 0U;
     const std::uint64_t caster = declares(shader, kCasterFeature) ? kCasterTrait : 0U;
-    const std::uint64_t traits = version | shells | barycentrics | caster;
+    const std::uint64_t raw = isRawShader(shader) ? kRawTrait : 0U;
+    const std::uint64_t traits = version | shells | barycentrics | caster | raw;
     state->traits.store(traits, std::memory_order_relaxed);
     return traits;
 }

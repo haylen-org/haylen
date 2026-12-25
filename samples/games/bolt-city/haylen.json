@@ -33,7 +33,7 @@
         "categories": ["world", "props", "player", "cars", "robots", "people", "bolts"]
     },
     "graphics3d": {
-        "features": ["alphaMask", "materialTextures", "screenEffects", "shadows", "skinning", "vertexColors"]
+        "features": ["alphaMask", "materialTextures", "screenEffects", "shadows", "skinning", "vertexColors", "worldEffects"]
     },
     "content": {
         "delivery": [

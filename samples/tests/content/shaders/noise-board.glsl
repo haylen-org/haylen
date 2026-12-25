@@ -25,6 +25,6 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 
 // The board takes the normals and the texture coordinates of its mesh in the views and the G-buffer.
-@variants surface3d (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
+@variants surface3d (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
 @variants surface3d (gbuffer) (normal) (uv) [motion] [logdepth]
 @variants surface3d (caster)

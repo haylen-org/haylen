@@ -126,13 +126,13 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 
 // A cloud is opaque, round by its mask or square, lit where its points have normals or unlit, in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines, which a pick draws too, and the shadow maps with the moments of the variance filters. A cloud in the views of two eyes that a pass of two views draws at once takes them again with `stereo`.
-@variants surface3d (lit) (color) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
-@variants surface3d (color) [mask] [logdepth]
+@variants surface3d (lit) (color) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (color) [mask] [logdepth] [worldeffects]
 @variants surface3d (gbuffer) (color) [mask] [motion] [logdepth]
 @variants surface3d (caster) (color) [mask] [depthmoments]
 @variants surface3d (outline) (color) [mask] [logdepth]
-@variants surface3d (stereo) (lit) (color) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
-@variants surface3d (stereo) (color) [mask] [logdepth]
+@variants surface3d (stereo) (lit) (color) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (stereo) (color) [mask] [logdepth] [worldeffects]
 @variants surface3d (stereo) (gbuffer) (color) [mask] [motion] [logdepth]
 @variants surface3d (stereo) (caster) (color) [mask]
 @variants surface3d (stereo) (outline) (color) [mask] [logdepth]

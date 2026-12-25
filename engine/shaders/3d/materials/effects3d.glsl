@@ -335,13 +335,13 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 
 // A ready material is lit or unlit, skinned or not, with or without normals, texture coordinates and vertex colors, cut by its effects or drawn whole, in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines and the shadow maps with the moments of the variance filters, and again in the passes that draw the views of two eyes at once.
-@variants surface3d (lit) [normal] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin]
-@variants surface3d [normal] [uv] [color] [mask] [logdepth] [skin]
+@variants surface3d (lit) [normal] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [worldeffects]
+@variants surface3d [normal] [uv] [color] [mask] [logdepth] [skin] [worldeffects]
 @variants surface3d (gbuffer) [normal] [uv] [color] [mask] [motion] [logdepth] [skin]
 @variants surface3d (caster) [uv] [color] [mask] [depthmoments] [skin|preskinned]
 @variants surface3d (outline) [normal] [uv] [color] [mask] [logdepth] [skin]
-@variants surface3d (stereo) (lit) [normal] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin]
-@variants surface3d (stereo) [normal] [uv] [color] [mask] [logdepth] [skin]
+@variants surface3d (stereo) (lit) [normal] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [worldeffects]
+@variants surface3d (stereo) [normal] [uv] [color] [mask] [logdepth] [skin] [worldeffects]
 @variants surface3d (stereo) (gbuffer) [normal] [uv] [color] [mask] [motion] [logdepth] [skin]
 @variants surface3d (stereo) (caster) [uv] [color] [mask] [skin]
 @variants surface3d (stereo) (outline) [normal] [uv] [color] [mask] [logdepth] [skin]

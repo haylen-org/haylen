@@ -82,13 +82,20 @@ class SurfaceVariants3D final {
     static constexpr std::array<std::pair<std::string_view, std::string_view>, 2> kReadAttributes{{{"color", "vertex colors"}, {"tangent", "tangents"}}};
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 27> kFeatureBits{{{SurfaceBits3D::kDisplacedBit, "displaced"}, {SurfaceBits3D::kSimpleBit, "simple"}, {SurfaceBits3D::kDisplayBit, "display"}, {SurfaceBits3D::kSoftBit, "soft"}, {SurfaceBits3D::kProjectedBit, "projected"}, {SurfaceBits3D::kLitBit, "lit"}, {SurfaceBits3D::kExtensionsBit, kExtensionsFeature}, {SurfaceBits3D::kNormalBit, "normal"}, {SurfaceBits3D::kTangentBit, "tangent"}, {SurfaceBits3D::kMapsBit, "maps"}, {SurfaceBits3D::kTextureBit, "uv"}, {SurfaceBits3D::kColorBit, "color"}, {SurfaceBits3D::kMaskBit, "mask"}, {SurfaceBits3D::kShadowBit, "shadows"}, {SurfaceBits3D::kPcssBit, "pcss"}, {SurfaceBits3D::kMomentsBit, "moments"}, {SurfaceBits3D::kOcclusionBit, "occlusion"}, {SurfaceBits3D::kTransmissionBit, "transmission"}, {SurfaceBits3D::kMotionBit, "motion"}, {SurfaceBits3D::kLogDepthBit, "logdepth"}, {SurfaceBits3D::kSkinBit, "skin"}, {SurfaceBits3D::kMorphBit, "morph"}, {SurfaceBits3D::kTransmittanceBit, "transmittance"}, {SurfaceBits3D::kCausticsBit, "caustics"}, {SurfaceBits3D::kStereoBit, "stereo"}, {SurfaceBits3D::kPreskinnedBit, kPreskinnedFeature}, {SurfaceBits3D::kDepthMomentsBit, "depthmoments"}}};
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 23> kFeatureBits{{{SurfaceBits3D::kDisplacedBit, "displaced"}, {SurfaceBits3D::kSimpleBit, "simple"}, {SurfaceBits3D::kDisplayBit, "display"}, {SurfaceBits3D::kSoftBit, "soft"}, {SurfaceBits3D::kProjectedBit, "projected"}, {SurfaceBits3D::kLitBit, "lit"}, {SurfaceBits3D::kExtensionsBit, kExtensionsFeature}, {SurfaceBits3D::kNormalBit, "normal"}, {SurfaceBits3D::kTangentBit, "tangent"}, {SurfaceBits3D::kMapsBit, "maps"}, {SurfaceBits3D::kTextureBit, "uv"}, {SurfaceBits3D::kColorBit, "color"}, {SurfaceBits3D::kMaskBit, "mask"}, {SurfaceBits3D::kShadowBit, "shadows"}, {SurfaceBits3D::kPcssBit, "pcss"}, {SurfaceBits3D::kMomentsBit, "moments"}, {SurfaceBits3D::kOcclusionBit, "occlusion"}, {SurfaceBits3D::kTransmissionBit, "transmission"}, {SurfaceBits3D::kMotionBit, "motion"}, {SurfaceBits3D::kLogDepthBit, "logdepth"}, {SurfaceBits3D::kSkinBit, "skin"}, {SurfaceBits3D::kMorphBit, "morph"}, {SurfaceBits3D::kStereoBit, "stereo"}}};
+
+    // The features that only the casters ask for, whose bits mean something else in the other passes.
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 4> kCasterBits{{{SurfaceBits3D::kTransmittanceBit, "transmittance"}, {SurfaceBits3D::kCausticsBit, "caustics"}, {SurfaceBits3D::kPreskinnedBit, kPreskinnedFeature}, {SurfaceBits3D::kDepthMomentsBit, "depthmoments"}}};
+
+    // The feature of the programs that hold the fog, the decals, the probes and the lights that need more than the plain ones, which the passes that show the color of a surface ask for.
+    static constexpr std::string_view kWorldEffectsFeature = "worldeffects";
 
     // The feature of a source whose coverage hook cuts its points, which every draw asks for, of a mask, and of a source whose light hook reflects each light, which its lit draws ask for.
     static constexpr std::string_view kCoverageFeature = "coverage";
     static constexpr std::string_view kMaskFeature = "mask";
     static constexpr std::string_view kLightingFeature = "lighting";
 
+    [[nodiscard]] bool readsWorldEffects(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, std::uint64_t bits) const;
     [[nodiscard]] static std::uint64_t getPlainBits(const Mesh3D& mesh, const Material3D& material, bool shadowed) noexcept;
     [[nodiscard]] static std::uint64_t getMeshBits(const Mesh3D& mesh, const Material3D::Options& options) noexcept;
     [[nodiscard]] std::optional<std::string> findVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass, std::vector<std::string_view>& asked) const;

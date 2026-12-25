@@ -17,6 +17,7 @@
 #include "3d/graphics/MeshState3D.hpp"
 #include "3d/graphics/RenderState3D.hpp"
 #include "3d/graphics/SurfaceBits3D.hpp"
+#include "3d/graphics/WorldEffects3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/CopyBlocks3D.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
@@ -103,7 +104,7 @@ void ViewCulling3D::listDraw(ViewState3D& view, const DrawItem3D& draw, const Re
         view.draws.back().range = range;
     }
 
-    view.digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade) | (draw.clips != 0 ? 256U : 0U));
+    view.digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade) | (draw.clips != 0 ? 256U : 0U) | (draw.reached ? 512U : 0U));
     view.digest = ViewState3D::fold(view.digest, draw.clips != 0 ? instances.clips->getVersion(instances.clipGroups[draw.place]) : 0U);
     const Mesh3D& mesh = instances.meshes[draw.place];
     if (stillness.foldSurface(view.digest, mesh, material)) {
@@ -595,7 +596,7 @@ std::uint64_t ViewCulling3D::foldPrograms(const ViewState3D& view) const {
 
 std::uint64_t ViewCulling3D::foldTraits(const ViewState3D& view) const {
     const bool screen = DrawItem3D::readsScreenLight(view);
-    const std::array<bool, 7> traits{view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, ViewState3D::drawsGBuffer(view) && view.motion.isValid()};
+    const std::array<bool, 8> traits{view.lightTraits.effects, view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, ViewState3D::drawsGBuffer(view) && view.motion.isValid()};
     std::uint64_t digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(0, ViewState3D::getViewBits(view)), static_cast<std::uint64_t>(view.samples)), static_cast<std::uint64_t>(view.format));
     digest = ViewState3D::fold(digest, ViewState3D::drawsGBuffer(view) ? 1U : 0U);
     for (const bool trait : traits) {
@@ -620,6 +621,7 @@ bool ViewCulling3D::listInstance(ViewState3D& view, const RenderWorld3D::Instanc
     const math::Vec3 sorted = sortPoint ? (instances.transforms[place] * math::Vec4::fromVec3(*sortPoint, 1.0F)).getXyz() : instances.bounds[place].center;
     const float distance = math::Vec3::dot(sorted - sight.position, sight.getForward());
     const bool shows = listing == Listing::Shown;
+    const bool reached = WorldEffects3D::reachInstance(view, instances, place);
     const auto fade = static_cast<std::int8_t>(shows ? step : -step);
     bool drawn = false;
     const bool clouded = view.marchesClouds && shows && CloudDrawer3D::blends(view, materials) && CloudDrawer3D::isBehindClouds(view, sorted, instances.arrivals[place]);
@@ -630,7 +632,7 @@ bool ViewCulling3D::listInstance(ViewState3D& view, const RenderWorld3D::Instanc
             continue;
         }
 
-        const DrawItem3D draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .fade = fade};
+        const DrawItem3D draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .fade = fade, .reached = reached};
         const ClipPlanes3D::Side side = listSubmesh(view, draw, instances, material, {.queue = DrawItem3D::getDrawQueue(material), .distance = distance, .shadowed = shadowed, .clouded = clouded, .listing = listing, .ranges = ranges});
         drawn = drawn || side != ClipPlanes3D::Side::Cut;
         if (side == ClipPlanes3D::Side::Crossed && !capped && ClipOwners3D::ofSurface(&sight, instances, place, material).findCap() != nullptr) {
@@ -661,7 +663,7 @@ bool ViewCulling3D::listInstance(ViewState3D& view, const RenderWorld3D::Instanc
                 continue;
             }
 
-            const DrawItem3D draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .pass = pass + 1, .fade = fade};
+            const DrawItem3D draw{.place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .pass = pass + 1, .fade = fade, .reached = reached};
             const ClipPlanes3D::Side side = listSubmesh(view, draw, instances, taken.material, {.queue = queue, .distance = distance, .shadowed = shadowed, .clouded = clouded, .listing = listing, .ranges = ranges});
             drawn = drawn || side != ClipPlanes3D::Side::Cut;
         }
@@ -929,6 +931,10 @@ void ViewCulling3D::sortDraws(std::vector<DrawItem3D>& draws) {
             return lhs.clips < rhs.clips;
         }
 
+        if (lhs.submesh == rhs.submesh && lhs.reached != rhs.reached) {
+            return rhs.reached;
+        }
+
         return lhs.submesh != rhs.submesh ? lhs.submesh < rhs.submesh : lhs.order < rhs.order;
     });
     // clang-format on
@@ -1023,7 +1029,7 @@ bool ViewCulling3D::isPooled(const DrawItem3D& draw, const RenderWorld3D::Instan
 bool ViewCulling3D::sharesPool(const DrawItem3D& draw, const DrawItem3D& first, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) {
     const Mesh3D& mesh = instances.meshes[draw.place];
     const Mesh3D& firstMesh = instances.meshes[first.place];
-    if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.part != first.part || draw.fade != first.fade || draw.clips != first.clips || DrawItem3D::getDrawBits(draw, mesh) != DrawItem3D::getDrawBits(first, firstMesh)) {
+    if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.part != first.part || draw.fade != first.fade || draw.clips != first.clips || draw.reached != first.reached || DrawItem3D::getDrawBits(draw, mesh) != DrawItem3D::getDrawBits(first, firstMesh)) {
         return false;
     }
 
@@ -1072,7 +1078,7 @@ bool ViewCulling3D::sharesDraw(const DrawItem3D& draw, const DrawItem3D& run, co
         return false;
     }
 
-    if (draw.pass != run.pass || draw.part != run.part || draw.fade != run.fade || draw.clips != run.clips) {
+    if (draw.pass != run.pass || draw.part != run.part || draw.fade != run.fade || draw.clips != run.clips || draw.reached != run.reached) {
         return false;
     }
 

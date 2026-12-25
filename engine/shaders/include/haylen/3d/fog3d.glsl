@@ -58,5 +58,5 @@ HaylenFogSegment haylen_fog_segment(HaylenFragment f) {
 }
 @end
 
-@variants surface3d (fragdepth) (soft) [logdepth]
-@variants surface3d (additive) (fragdepth) (soft) [logdepth]
+@variants surface3d (fragdepth) (soft) [logdepth] [worldeffects]
+@variants surface3d (additive) (fragdepth) (soft) [logdepth] [worldeffects]

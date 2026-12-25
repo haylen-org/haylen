@@ -12,6 +12,7 @@ struct SurfaceTraits3D {
     bool soft = false;
     bool splats = false;
     bool surfaces = false;
+    bool effects = false;
 };
 
 } // namespace haylen::graphics3d

@@ -14,7 +14,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-@variants surface3d (barycentric) [normal]
-@variants surface3d (lit) (barycentric) [normal] [shadows] [occlusion]
+@variants surface3d (barycentric) [normal] [worldeffects]
+@variants surface3d (lit) (barycentric) [normal] [shadows] [occlusion] [worldeffects]
 @variants surface3d (gbuffer) (barycentric) [normal] [motion]
 @variants surface3d (caster) (barycentric)
