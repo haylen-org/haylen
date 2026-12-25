@@ -37,11 +37,13 @@ class Body2D final {
         bool rotation = false;
     };
 
-    // The events that the parts of a body report after each step: the contacts that begin and end, the hits, and the sensors that they enter or the visitors of a sensor.
+    // The events that a body raises, which a world reports after each step. A contact begins and ends when either body has `contact`, continues when either has `persist`, and hits when either has `hit` and the bodies close in faster than the hit threshold of the world. A sensor reports a visitor when both have `sensor`, and a body reports that it woke or fell asleep with `sleep`.
     struct Events {
         bool contact = true;
+        bool persist = false;
         bool hit = true;
         bool sensor = true;
+        bool sleep = false;
 
         [[nodiscard]] friend bool operator==(const Events&, const Events&) noexcept = default;
     };

@@ -320,6 +320,7 @@ void PhysicsWorld2D::step(float deltaSeconds) {
 
     events.contactsRead = false;
     events.sensorsRead = false;
+    events.bodiesRead = false;
     collectJointBreaks();
 
     if (settings.interpolate) {
@@ -424,6 +425,7 @@ void PhysicsWorld2D::readContactEvents() const {
     checkLive();
     events.contactsRead = true;
     readContacts(Simulation2D::Event::ContactBegin, events.contactBegins);
+    readContacts(Simulation2D::Event::ContactPersist, events.contactPersists);
     readContacts(Simulation2D::Event::ContactEnd, events.contactEnds);
     readContacts(Simulation2D::Event::ContactHit, events.contactHits);
 }
@@ -447,9 +449,33 @@ void PhysicsWorld2D::readSensorEvents() const {
     readSensors(Simulation2D::Event::SensorEnd, events.sensorEnds);
 }
 
+void PhysicsWorld2D::readBodies(Simulation2D::Event kind, std::vector<Body2D>& target) const {
+    simulation->readEvents(kind, events.read);
+    target.clear();
+    for (const Simulation2D::Contact& change : events.read) {
+        target.push_back(toBody(change.first));
+    }
+}
+
+void PhysicsWorld2D::readBodyEvents() const {
+    if (events.bodiesRead) {
+        return;
+    }
+
+    checkLive();
+    events.bodiesRead = true;
+    readBodies(Simulation2D::Event::BodyWake, events.wokenBodies);
+    readBodies(Simulation2D::Event::BodySleep, events.sleepingBodies);
+}
+
 const std::vector<ContactEvent2D>& PhysicsWorld2D::getContactBegins() const {
     readContactEvents();
     return events.contactBegins;
+}
+
+const std::vector<ContactEvent2D>& PhysicsWorld2D::getContactPersists() const {
+    readContactEvents();
+    return events.contactPersists;
 }
 
 const std::vector<ContactEvent2D>& PhysicsWorld2D::getContactEnds() const {
@@ -470,6 +496,16 @@ const std::vector<SensorEvent2D>& PhysicsWorld2D::getSensorBegins() const {
 const std::vector<SensorEvent2D>& PhysicsWorld2D::getSensorEnds() const {
     readSensorEvents();
     return events.sensorEnds;
+}
+
+const std::vector<Body2D>& PhysicsWorld2D::getWokenBodies() const {
+    readBodyEvents();
+    return events.wokenBodies;
+}
+
+const std::vector<Body2D>& PhysicsWorld2D::getSleepingBodies() const {
+    readBodyEvents();
+    return events.sleepingBodies;
 }
 
 void PhysicsWorld2D::takeDestroyedBodies(std::vector<std::uint64_t>& ids) {
@@ -706,6 +742,7 @@ void PhysicsWorld2D::restore(const State& state) {
 
     events.contactsRead = false;
     events.sensorsRead = false;
+    events.bodiesRead = false;
     jointBreaks.clear();
     countObjects();
 

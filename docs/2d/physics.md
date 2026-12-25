@@ -429,13 +429,16 @@ A world reports what happened in a step through events that the app listens to w
 | Event | When it is raised |
 | --- | --- |
 | `contactBegin` | Two solid bodies start touching. |
+| `contactPersist` | Two solid bodies keep touching, in every step after the first, for a body with `persistEvents` on. |
 | `contactEnd` | Two solid bodies stop touching. |
 | `hit` | Two solid bodies hit each other faster than the hit threshold of the world. |
 | `sensorBegin` | A body starts to overlap a sensor, a body or a child of a compound that detects others and never collides. |
 | `sensorEnd` | A body stops overlapping a sensor. |
+| `bodyWake` | A body with `sleepEvents` on wakes. |
+| `bodySleep` | A body with `sleepEvents` on falls asleep. |
 | `jointBreak` | A step broke a joint because its load passed its break limit. |
 
-Each body has switches for its events: `contactEvents`, `hitEvents` and `sensorEvents`. Bodies that nobody listens to, such as debris, turn them off, which also saves the cost of the events reaching Lua. When a body has a compound shape, each event also names the child that touched, so a cart knows whether a crate hit its wheel or landed in its bed. The [reference](../lua-api/physics2d.md#contacts-and-events) lists the arguments of each event.
+Each body has switches for its events: `contactEvents`, `hitEvents` and `sensorEvents`, which start on, and `persistEvents` and `sleepEvents`, which start off. The event `contactPersist` suits a pressure plate that reads the weight on it, and `bodySleep` tells when a pile came to rest. A body that sleeps keeps its contacts and raises no `contactPersist` until it wakes. Bodies that nobody listens to, such as debris, turn them off, which also saves the cost of the events reaching Lua. When a body has a compound shape, each event also names the child that touched, so a cart knows whether a crate hit its wheel or landed in its bed. The [reference](../lua-api/physics2d.md#contacts-and-events) lists the arguments of each event.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -459,7 +462,7 @@ end)
 
 ### Reading events in one call
 
-A listener costs one call from the engine into Lua for every event. A pile of thousands of bodies can make thousands of hits in one step, so a game that only counts hits or plays a sound for each one reads them all at once instead. After `world:step()`, the functions `world:readContactBegins(list)`, `world:readContactEnds(list)`, `world:readHits(list)`, `world:readSensorBegins(list)` and `world:readSensorEnds(list)` fill a list that the app keeps with one table for each event of the step and return the count of events. Each table of a contact holds `firstData` and `secondData`, the `data` of the two bodies, and the numbers of the contact, and each table of a sensor holds `sensorData` and `visitorData`. The list keeps its tables from one read to the next, so a step whose events fit the tables that the list already holds allocates nothing. The list may hold tables past the count from an earlier step, so a loop runs from 1 to the count. Both ways read the same events, and listeners still suit a handful of events that each start their own code.
+A listener costs one call from the engine into Lua for every event. A pile of thousands of bodies can make thousands of hits in one step, so a game that only counts hits or plays a sound for each one reads them all at once instead. After `world:step()`, the functions `world:readContactBegins(list)`, `world:readContactPersists(list)`, `world:readContactEnds(list)`, `world:readHits(list)`, `world:readSensorBegins(list)` and `world:readSensorEnds(list)` fill a list that the app keeps with one table for each event of the step and return the count of events. Each table of a contact holds `firstData` and `secondData`, the `data` of the two bodies, and the numbers of the contact, and each table of a sensor holds `sensorData` and `visitorData`. The list keeps its tables from one read to the next, so a step whose events fit the tables that the list already holds allocates nothing. The list may hold tables past the count from an earlier step, so a loop runs from 1 to the count. Both ways read the same events, and listeners still suit a handful of events that each start their own code.
 
 ```lua
 local nodes = require('haylen.nodes')

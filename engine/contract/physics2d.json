@@ -137,7 +137,7 @@
         },
         {
           "name": "Contact",
-          "documentation": "A contact of two bodies, whose handles are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points.",
+          "documentation": "A contact of two bodies, whose handles are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points, and an event of one body names it first.",
           "fields": [
             {
               "name": "first",
@@ -737,6 +737,10 @@
               "documentation": "Two bodies began to touch."
             },
             {
+              "name": "contactPersist",
+              "documentation": "Two bodies still touch."
+            },
+            {
               "name": "contactEnd",
               "documentation": "Two bodies stopped touching."
             },
@@ -751,6 +755,14 @@
             {
               "name": "sensorEnd",
               "documentation": "A body left a sensor."
+            },
+            {
+              "name": "bodyWake",
+              "documentation": "A body woke."
+            },
+            {
+              "name": "bodySleep",
+              "documentation": "A body fell asleep."
             }
           ]
         },
@@ -965,12 +977,17 @@
         },
         {
           "name": "Events",
-          "documentation": "The events that the parts of a body report after each step.",
+          "documentation": "The events that a body reports after each step.",
           "fields": [
             {
               "name": "contact",
               "type": "bool",
               "documentation": "Whether the parts report the contacts that begin and end."
+            },
+            {
+              "name": "persist",
+              "type": "bool",
+              "documentation": "Whether the parts report the contacts that continue."
             },
             {
               "name": "hit",
@@ -981,6 +998,11 @@
               "name": "sensor",
               "type": "bool",
               "documentation": "Whether the parts report the sensors that they enter, or the visitors of a sensor."
+            },
+            {
+              "name": "sleep",
+              "type": "bool",
+              "documentation": "Whether the body reports that it woke or fell asleep."
             }
           ]
         },
@@ -6992,6 +7014,10 @@
               "documentation": "Two bodies began to touch."
             },
             {
+              "name": "contactPersist",
+              "documentation": "Two bodies still touch."
+            },
+            {
               "name": "contactEnd",
               "documentation": "Two bodies stopped touching."
             },
@@ -7006,6 +7032,14 @@
             {
               "name": "sensorEnd",
               "documentation": "A body left a sensor, which comes first."
+            },
+            {
+              "name": "bodyWake",
+              "documentation": "A body woke."
+            },
+            {
+              "name": "bodySleep",
+              "documentation": "A body fell asleep."
             },
             {
               "name": "jointBreak",

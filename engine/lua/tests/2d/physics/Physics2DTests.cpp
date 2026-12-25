@@ -302,6 +302,33 @@ TEST(Physics2DTest, DeliversEveryEventWhenACallbackStepsTheWorld) {
     EXPECT_EQ(fixture.lua("world:step(1 / 60) return table.concat(events, ',')"), "contact,sensor");
 }
 
+TEST(Physics2DTest, TellsScriptsOfContactsThatContinueAndOfBodiesThatWakeAndSleep) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        nodesWorld = require('haylen.nodes').newWorld()
+        world = physics2d.world(nodesWorld)
+        world:addBody({type = 'static', position = {0, 40}, shape = physics2d.newBox({200, 20})})
+        crate = world:addBody({position = {0, 0}, shape = physics2d.newBox({20, 20}), persistEvents = true, sleepEvents = true})
+        crate.data = 'crate'
+        told, continued, listed = {}, 0, {}
+        world:on('bodyWake', function(body) told[#told + 1] = 'woke ' .. body.data end)
+        world:on('contactPersist', function(first, second, contact)
+            continued = continued + 1
+            pressed = #contact.points == 2 and (first == crate or second == crate)
+        end)
+        world:on('bodySleep', function(body) told[#told + 1] = 'slept ' .. body.data end)
+        for _ = 1, 300 do
+            world:step(1 / 60)
+            read = (read or 0) + world:readContactPersists(listed)
+        end
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return table.concat(told, ',') .. ' ' .. tostring(pressed) .. ' ' .. tostring(continued > 10) .. ' ' .. tostring(read == continued)"), "woke crate,slept crate true true true");
+    EXPECT_EQ(fixture.lua("crate.sleepEvents = false crate.awake = true world:step(1 / 60) return tostring(crate.persistEvents) .. ' ' .. #told"), "true 2");
+}
+
 // A hook that destroys the world ends the step, so no later hook and no listener runs for the destroyed world.
 TEST(Physics2DTest, RunsStepHooksBeforeAndAfterEachStepUntilRemovedOrTheirOwnerEnds) {
     test::LuaFixture fixture;

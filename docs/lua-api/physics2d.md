@@ -158,6 +158,7 @@ The properties of the `body2d` component, which `node:addComponent('body2d', opt
 | `group` | integer | `0` | The collision group, whose bodies always collide when it is positive and never when it is negative. |
 | `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
 | `contactEvents`, `hitEvents`, `sensorEvents` | boolean | `true` | The [events](#bodyevents2d) that the body raises. |
+| `persistEvents`, `sleepEvents` | boolean | `false` | Whether the body raises the events of the world that need them, [`contactPersist`](#contactpersistfirst-second-contact), [`bodyWake`](#bodywakebody) and [`bodySleep`](#bodysleepbody). |
 | `linearDamping`, `angularDamping` | number | `0`, `0` | How fast the motion and the turn of the body slow down. |
 | `gravityScale` | number | `1` | How much gravity pulls the body. |
 | `sync` | string | `'type'` | Which follows the other: `'type'` lets the type decide, `'body'` makes the node follow the body, and `'node'` makes the body move to its node through its velocities over each frame. A static body keeps `'type'`. |
@@ -1177,15 +1178,15 @@ scene.push({
 
 #### world:on(event, listener, options)
 
-Connects `listener` to an event of the world and returns a `Connection`. The table `options` takes `owner`, whose end disconnects the listener. The events are `contactBegin`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd` and `jointBreak`. Every listener runs inside `world:step()` for the events of that step, in this order: contact begins, contact ends, hits, sensor begins, sensor ends and joint breaks. The world gathers the events of a step before the first listener runs. So a listener may destroy bodies, or even step the world again, and every event of the step still arrives. A listener ends with its owner or with `disconnect` on its connection, and a name that is no event raises `The 2D physics world has no event "<name>".` with the names it has.
+Connects `listener` to an event of the world and returns a `Connection`. The table `options` takes `owner`, whose end disconnects the listener. The events are `contactBegin`, `contactPersist`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd`, `bodyWake`, `bodySleep` and `jointBreak`. Every listener runs inside `world:step()` for the events of that step, in this order: contact begins, contacts that continue, contact ends, hits, sensor begins, sensor ends, bodies that woke, bodies that fell asleep and joint breaks. The world gathers the events of a step before the first listener runs. So a listener may destroy bodies, or even step the world again, and every event of the step still arrives. A listener ends with its owner or with `disconnect` on its connection, and a name that is no event raises `The 2D physics world has no event "<name>".` with the names it has.
 
 Body handles passed to listeners are new userdata every time. So compare them with `==`, and keep per-body state in `body.data` instead of using handles as table keys.
 
-Bodies decide which events they raise with the switches of the [body options](#worldaddbodyoptions). A contact raises `contactBegin` and `contactEnd` when either of its bodies has `contactEvents` on, and `hit` when either has `hitEvents` on. So quiet bodies, such as the debris of an explosion, turn them off on both sides. A sensor reports a visitor only when both bodies have `sensorEvents` on.
+Bodies decide which events they raise with the switches of the [body options](#worldaddbodyoptions). A contact raises `contactBegin` and `contactEnd` when either of its bodies has `contactEvents` on, `contactPersist` when either has `persistEvents` on, and `hit` when either has `hitEvents` on. So quiet bodies, such as the debris of an explosion, turn them off on both sides. A sensor reports a visitor only when both bodies have `sensorEvents` on. A body raises `bodyWake` and `bodySleep` when it has `sleepEvents` on.
 
 #### Contact tables
 
-The contact tables of `contactBegin`, `contactEnd` and `hit`, and the tables of [`body:contacts()`](#bodycontacts), tell what the contact did in the last step, in world units. The [guide](../2d/physics.md#what-a-contact-tells) explains what each value is good for.
+The contact tables of `contactBegin`, `contactPersist`, `contactEnd` and `hit`, and the tables of [`body:contacts()`](#bodycontacts), tell what the contact did in the last step, in world units. The [guide](../2d/physics.md#what-a-contact-tells) explains what each value is good for.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -1233,6 +1234,29 @@ world:on('contactBegin', function(first, second, contact)
         if body.data and body.data.name == 'player' then
             body.data.grounded = true
         end
+    end
+end)
+```
+
+#### contactPersist(first, second, contact)
+
+Raised in every step after the one of `contactBegin` while solid parts of two bodies keep touching, when either body has `persistEvents` on. The table `contact` is the [contact table](#contact-tables) of the step, so it tells how hard the bodies press each other now. A body that sleeps raises none until it wakes.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld)
+local plate = world:addBody({type = 'static', position = {0, 200}, shape = physics2d.newBox({120, 20}), persistEvents = true})
+
+world:on('contactPersist', function(first, second, contact)
+    if first == plate or second == plate then
+        local impulse = 0
+        for _, point in ipairs(contact.points) do
+            impulse = impulse + point.normalImpulse
+        end
+        print('The plate carries', impulse)
     end
 end)
 ```
@@ -1310,6 +1334,42 @@ world:on('sensorEnd', function(sensor, visitor, shapes)
 end)
 ```
 
+#### bodyWake(body)
+
+Raised for every body with `sleepEvents` on that woke, in the step or since the step before, such as a body that the app woke or a body that was just made awake.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld)
+world:on('bodyWake', function(body)
+    body.data.settled = false
+end)
+
+local crate = world:addBody({position = {0, 0}, shape = physics2d.newBox({40, 40}), sleepEvents = true})
+crate.data = {settled = false}
+```
+
+#### bodySleep(body)
+
+Raised for every body with `sleepEvents` on that fell asleep, in the step or since the step before, such as debris that the app can draw into a still picture or take out of the world.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld)
+world:on('bodySleep', function(body)
+    body.data.settled = true
+end)
+
+local crate = world:addBody({position = {0, 0}, shape = physics2d.newBox({40, 40}), sleepEvents = true})
+crate.data = {settled = false}
+```
+
 #### jointBreak(joint, info)
 
 Raised for every joint that the step broke, because its force passed its `breakForce` or its torque passed its `breakTorque`. The handle `joint` already reports `valid == false`. The table `info` holds `first` and `second`, the bodies the joint held, each `nil` when it is gone and `second` `nil` for a joint to the world. It also holds `force` and `torque`, the size of the load that broke the joint, in world units.
@@ -1354,6 +1414,10 @@ local function step(dt)
     end
 end
 ```
+
+#### world:readContactPersists(list)
+
+Fills `list` with the contacts that continued in the last step, the `contactPersist` events, as `world:readContactBegins()` does, and returns their count.
 
 #### world:readContactEnds(list)
 
@@ -1770,8 +1834,10 @@ Adds a body to the world and returns it. The table `options` is optional, and an
 | `mask` | integer or list | `0xFFFFFFFF`, every category | Categories the body collides with. |
 | `group` | integer | `0` | Collision group, as [collision filtering](#collision-filtering) describes. |
 | `contactEvents` | boolean | `true` | Lets the contacts of the body raise `contactBegin` and `contactEnd`. |
+| `persistEvents` | boolean | `false` | Lets the contacts of the body raise `contactPersist` in every step that they continue. |
 | `hitEvents` | boolean | `true` | Lets the contacts of the body raise `hit`. |
 | `sensorEvents` | boolean | `true` | For a sensor, whether it detects visitors. For any other body, whether sensors detect it. |
+| `sleepEvents` | boolean | `false` | Lets the body raise `bodyWake` and `bodySleep`. |
 
 These errors can happen:
 
@@ -2287,7 +2353,7 @@ scene.push({
 | `oneWay` | Vec2 or nil | read and write | Direction of a [one-way platform](#one-way-platforms) in the space of the body, or `nil` for a solid body. |
 | `category`, `mask`, `group` | integer | read and write | The collision filter, as [collision filtering](#collision-filtering) describes. The default mask of every category reads as `4294967295`, which is `0xFFFFFFFF`. |
 | `sensor` | boolean | read and write | Whether the body is a sensor. |
-| `contactEvents`, `hitEvents`, `sensorEvents` | boolean | read and write | The event switches of the body, as the options of `world:addBody` describe. |
+| `contactEvents`, `persistEvents`, `hitEvents`, `sensorEvents`, `sleepEvents` | boolean | read and write | The event switches of the body, as the options of `world:addBody` describe. |
 | `bounds` | Rect2D | read | The box that holds every part of the body in world units, with the small collision margin of the world. |
 | `data` | any | read and write | Any Lua value attached to the body, such as the entity it belongs to. |
 

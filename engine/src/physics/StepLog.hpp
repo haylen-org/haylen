@@ -19,18 +19,13 @@ template <typename Types> class StepLog final {
         points.reserve(countPoints(world));
 
         addContacts(Kind::ContactBegin, world.getContactBegins());
-        if constexpr (requires { world.getContactPersists(); }) {
-            addContacts(Kind::ContactPersist, world.getContactPersists());
-        }
-
+        addContacts(Kind::ContactPersist, world.getContactPersists());
         addContacts(Kind::ContactEnd, world.getContactEnds());
         addContacts(Kind::Hit, world.getContactHits());
         addSensors(Kind::SensorBegin, world.getSensorBegins());
         addSensors(Kind::SensorEnd, world.getSensorEnds());
-        if constexpr (requires { world.getWokenBodies(); }) {
-            addBodies(Kind::BodyWake, world.getWokenBodies());
-            addBodies(Kind::BodySleep, world.getSleepingBodies());
-        }
+        addBodies(Kind::BodyWake, world.getWokenBodies());
+        addBodies(Kind::BodySleep, world.getSleepingBodies());
         addBreaks(world.getJointBreaks());
     }
 
@@ -48,12 +43,7 @@ template <typename Types> class StepLog final {
 
     // The events borrow their points, so the list of the points has its whole room before the first event takes a part of it.
     [[nodiscard]] static std::size_t countPoints(const World& world) {
-        std::size_t count = countPoints(world.getContactBegins()) + countPoints(world.getContactEnds()) + countPoints(world.getContactHits());
-        if constexpr (requires { world.getContactPersists(); }) {
-            count += countPoints(world.getContactPersists());
-        }
-
-        return count;
+        return countPoints(world.getContactBegins()) + countPoints(world.getContactPersists()) + countPoints(world.getContactEnds()) + countPoints(world.getContactHits());
     }
 
     template <typename Contact> [[nodiscard]] static std::size_t countPoints(const std::vector<Contact>& contacts) {

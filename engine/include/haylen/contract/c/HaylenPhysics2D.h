@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `4a00d18b334c3092322d5b2ffc0f3f86489df3b5c04765d81350ad5997ba2877`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `862caf1bdb639f240dd54db356a1fcab3f1c3752847d5d6e75efe1aa5c367463`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -53,7 +53,7 @@ typedef struct HaylenPhysics2DContactFilter2DContactPoint {
 // The id of the type of `HaylenPhysics2DContactFilter2DContactPoint`, the hash of `haylen.physics2d.ContactFilter2D.ContactPoint`.
 static const uint64_t HAYLEN_PHYSICS2D_CONTACT_FILTER2D_CONTACT_POINT_TYPE = 0x4559BDBD4F9D5429ULL;
 
-// A contact of two bodies, whose handles are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points.
+// A contact of two bodies, whose handles are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points, and an event of one body names it first.
 typedef struct HaylenPhysics2DContactFilter2DContact {
     HaylenStruct header;
     HaylenHandle first;
@@ -145,7 +145,7 @@ enum HaylenPhysics2DSimulation2DJointValue { HAYLEN_PHYSICS2D_SIMULATION2D_JOINT
 enum HaylenPhysics2DSimulation2DJointVector { HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_VECTOR_POINT = 0, HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_VECTOR_SECOND_POINT = 1, HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_VECTOR_TARGET = 2, HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_VECTOR_LINEAR_OFFSET = 3 };
 
 // A kind of the events of the last step.
-enum HaylenPhysics2DSimulation2DEvent { HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_CONTACT_BEGIN = 0, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_CONTACT_END = 1, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_CONTACT_HIT = 2, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_SENSOR_BEGIN = 3, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_SENSOR_END = 4 };
+enum HaylenPhysics2DSimulation2DEvent { HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_CONTACT_BEGIN = 0, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_CONTACT_PERSIST = 1, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_CONTACT_END = 2, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_CONTACT_HIT = 3, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_SENSOR_BEGIN = 4, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_SENSOR_END = 5, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_BODY_WAKE = 6, HAYLEN_PHYSICS2D_SIMULATION2D_EVENT_BODY_SLEEP = 7 };
 
 // Which hit of a cast to return.
 enum HaylenPhysics2DSimulation2DCollect { HAYLEN_PHYSICS2D_SIMULATION2D_COLLECT_CLOSEST = 0, HAYLEN_PHYSICS2D_SIMULATION2D_COLLECT_ANY = 1 };
@@ -207,12 +207,14 @@ typedef struct HaylenPhysics2DSimulation2DBodyTransform {
 // The id of the type of `HaylenPhysics2DSimulation2DBodyTransform`, the hash of `haylen.physics2d.Simulation2D.BodyTransform`.
 static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE = 0xC87514E5DEA68FB2ULL;
 
-// The events that the parts of a body report after each step.
+// The events that a body reports after each step.
 typedef struct HaylenPhysics2DSimulation2DEvents {
     HaylenStruct header;
     bool contact;
+    bool persist;
     bool hit;
     bool sensor;
+    bool sleep;
 } HaylenPhysics2DSimulation2DEvents;
 
 // The id of the type of `HaylenPhysics2DSimulation2DEvents`, the hash of `haylen.physics2d.Simulation2D.Events`.
@@ -935,7 +937,7 @@ static const uint64_t HAYLEN_PHYSICS2D_VEHICLES2D_VEHICLE_OF_WORLD_TYPE = 0x9919
 enum HaylenPhysics2DWorlds2DStepPhase { HAYLEN_PHYSICS2D_WORLDS2D_STEP_PHASE_BEFORE = 0, HAYLEN_PHYSICS2D_WORLDS2D_STEP_PHASE_AFTER = 1 };
 
 // What happened in a step.
-enum HaylenPhysics2DWorlds2DEventKind { HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_CONTACT_BEGIN = 0, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_CONTACT_END = 1, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_HIT = 2, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_SENSOR_BEGIN = 3, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_SENSOR_END = 4, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_JOINT_BREAK = 5 };
+enum HaylenPhysics2DWorlds2DEventKind { HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_CONTACT_BEGIN = 0, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_CONTACT_PERSIST = 1, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_CONTACT_END = 2, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_HIT = 3, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_SENSOR_BEGIN = 4, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_SENSOR_END = 5, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_BODY_WAKE = 6, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_BODY_SLEEP = 7, HAYLEN_PHYSICS2D_WORLDS2D_EVENT_KIND_JOINT_BREAK = 8 };
 
 // A world that lives.
 typedef struct HaylenPhysics2DWorlds2DWorld {

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 492 of the contract.
+The engine follows version 493 of the contract.
 
 ## The context ai
 
@@ -12563,7 +12563,7 @@ A point where two bodies touch.
 
 #### The struct `ContactFilter2D.Contact` of physics2d
 
-A contact of two bodies, whose handles are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points.
+A contact of two bodies, whose handles are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points, and an event of one body names it first.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -12859,10 +12859,13 @@ A kind of the events of the last step.
 | Value | Description |
 | --- | --- |
 | `contactBegin` | Two bodies began to touch. |
+| `contactPersist` | Two bodies still touch. |
 | `contactEnd` | Two bodies stopped touching. |
 | `contactHit` | Two bodies hit each other faster than the hit threshold. |
 | `sensorBegin` | A body entered a sensor. |
 | `sensorEnd` | A body left a sensor. |
+| `bodyWake` | A body woke. |
+| `bodySleep` | A body fell asleep. |
 
 #### The enum `Simulation2D.Collect` of physics2d
 
@@ -12944,13 +12947,15 @@ Where a body stands.
 
 #### The struct `Simulation2D.Events` of physics2d
 
-The events that the parts of a body report after each step.
+The events that a body reports after each step.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `contact` | `bool` | Whether the parts report the contacts that begin and end. |
+| `persist` | `bool` | Whether the parts report the contacts that continue. |
 | `hit` | `bool` | Whether the parts report hits. |
 | `sensor` | `bool` | Whether the parts report the sensors that they enter, or the visitors of a sensor. |
+| `sleep` | `bool` | Whether the body reports that it woke or fell asleep. |
 
 #### The struct `Simulation2D.MotionLocks` of physics2d
 
@@ -13885,10 +13890,13 @@ What happened in a step.
 | Value | Description |
 | --- | --- |
 | `contactBegin` | Two bodies began to touch. |
+| `contactPersist` | Two bodies still touch. |
 | `contactEnd` | Two bodies stopped touching. |
 | `hit` | Two bodies hit each other faster than the threshold of hits of the world. |
 | `sensorBegin` | A body entered a sensor, which comes first. |
 | `sensorEnd` | A body left a sensor, which comes first. |
+| `bodyWake` | A body woke. |
+| `bodySleep` | A body fell asleep. |
 | `jointBreak` | A force or a torque beyond its limit broke a joint, which is gone by then. |
 
 #### The struct `Worlds2D.World` of physics2d

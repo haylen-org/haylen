@@ -108,13 +108,16 @@ class Simulation2D {
     // The events of the last step that the world reads.
     enum class Event : std::uint8_t {
         ContactBegin,
+        ContactPersist,
         ContactEnd,
         ContactHit,
         SensorBegin,
         SensorEnd,
+        BodyWake,
+        BodySleep,
     };
 
-    // A contact in the terms of `ContactEvent2D`, with the ids of its bodies, which are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points.
+    // A contact in the terms of `ContactEvent2D`, with the ids of its bodies, which are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points, and an event of one body names it first.
     struct Contact {
         BodyId first = 0;
         BodyId second = 0;

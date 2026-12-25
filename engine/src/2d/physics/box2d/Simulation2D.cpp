@@ -71,6 +71,7 @@ void Simulation2D::step(float deltaSeconds) {
 
     b2World_Step(world, deltaSeconds, settings.subSteps);
     breakJoints();
+    collectSleepChanges();
 }
 
 void Simulation2D::prepareOneWayPlatforms(float deltaSeconds) {
@@ -113,6 +114,78 @@ void Simulation2D::breakJoints() {
     std::erase_if(targetJoints, [](std::uint64_t joint) { return !b2Joint_IsValid(b2LoadJointId(joint)); });
 }
 
+void Simulation2D::followEvents(BodyId id, const Body2D::Events& events, bool awake) {
+    const auto persisting = std::ranges::lower_bound(persistingBodies, id);
+    const bool persists = persisting != persistingBodies.end() && *persisting == id;
+    if (events.persist && !persists) {
+        persistingBodies.insert(persisting, id);
+    } else if (!events.persist && persists) {
+        persistingBodies.erase(persisting);
+    }
+
+    const auto watch = std::ranges::lower_bound(sleepWatches, id, {}, &SleepWatch::body);
+    const bool watched = watch != sleepWatches.end() && watch->body == id;
+    if (events.sleep && !watched) {
+        sleepWatches.insert(watch, {.body = id, .awake = awake});
+    } else if (!events.sleep && watched) {
+        sleepWatches.erase(watch);
+    }
+}
+
+void Simulation2D::unfollowEvents(BodyId id) {
+    followEvents(id, {}, false);
+    std::erase(wokenBodies, id);
+    std::erase(sleepingBodies, id);
+}
+
+void Simulation2D::collectSleepChanges() {
+    wokenBodies.clear();
+    sleepingBodies.clear();
+    for (SleepWatch& watch : sleepWatches) {
+        const bool awake = b2Body_IsAwake(b2LoadBodyId(watch.body));
+        if (awake != watch.awake) {
+            (awake ? wokenBodies : sleepingBodies).push_back(watch.body);
+            watch.awake = awake;
+        }
+    }
+}
+
+// Box2D tells only the contacts that began, so a contact continues when it touches and did not begin in the step. A contact of two bodies that report it is read from the first of them, and one of bodies that all rest is left out.
+void Simulation2D::readPersists(std::vector<Contact>& contacts) const {
+    if (persistingBodies.empty()) {
+        return;
+    }
+
+    const b2ContactEvents events = b2World_GetContactEvents(world);
+    std::vector<std::int32_t> begun;
+    begun.reserve(static_cast<std::size_t>(events.beginCount));
+    for (const b2ContactBeginTouchEvent& event : std::span(events.beginEvents, static_cast<std::size_t>(events.beginCount))) {
+        begun.push_back(event.contactId.index1);
+    }
+
+    std::ranges::sort(begun);
+    std::vector<b2ContactData> touching;
+    for (const BodyId id : persistingBodies) {
+        const b2BodyId body = b2LoadBodyId(id);
+        touching.resize(static_cast<std::size_t>(b2Body_GetContactCapacity(body)));
+        touching.resize(static_cast<std::size_t>(b2Body_GetContactData(body, touching.data(), static_cast<int>(touching.size()))));
+        for (const b2ContactData& contact : touching) {
+            const b2BodyId first = b2Shape_GetBody(contact.shapeIdA);
+            const BodyId firstId = b2StoreBodyId(first);
+            const BodyId other = firstId == id ? b2StoreBodyId(b2Shape_GetBody(contact.shapeIdB)) : firstId;
+            const bool resting = !b2Body_IsAwake(body) && !b2Body_IsAwake(b2LoadBodyId(other));
+            const bool read = other < id && std::ranges::binary_search(persistingBodies, other);
+            if (resting || read || std::ranges::binary_search(begun, contact.contactId.index1)) {
+                continue;
+            }
+
+            Contact continued = Converter2D::toContact(contact.shapeIdA, contact.shapeIdB);
+            Converter2D::readManifold(continued, contact.manifold, first, getScale());
+            contacts.push_back(continued);
+        }
+    }
+}
+
 void Simulation2D::readEvents(Event kind, std::vector<Contact>& contacts) const {
     contacts.clear();
     const float scale = getScale();
@@ -125,6 +198,9 @@ void Simulation2D::readEvents(Event kind, std::vector<Contact>& contacts) const 
 
         return;
     }
+    case Event::ContactPersist:
+        readPersists(contacts);
+        return;
     case Event::ContactEnd: {
         const b2ContactEvents events = b2World_GetContactEvents(world);
         for (const b2ContactEndTouchEvent& event : std::span(events.endEvents, static_cast<std::size_t>(events.endCount))) {
@@ -166,6 +242,13 @@ void Simulation2D::readEvents(Event kind, std::vector<Contact>& contacts) const 
 
         return;
     }
+    case Event::BodyWake:
+    case Event::BodySleep:
+        for (const BodyId id : kind == Event::BodyWake ? wokenBodies : sleepingBodies) {
+            contacts.push_back({.first = id});
+        }
+
+        return;
     }
 }
 
@@ -297,7 +380,7 @@ void Simulation2D::readOwnJoints(b2BodyId body) const {
     std::erase_if(hashedJoints, [body](b2JointId joint) { return !B2_ID_EQUALS(b2Joint_GetBodyB(joint), body); });
 }
 
-// The image of Box2D comes first, after its size, with every body, part, contact, joint, island and tree of the broad phase, and the simulation adds its settings, the length of the last step, the time left of the bodies that drop through one-way platforms and the velocities of the bodies that are not enabled.
+// The image of Box2D comes first, after its size, with every body, part, contact, joint, island and tree of the broad phase, and the simulation adds its settings, the length of the last step, the time left of the bodies that drop through one-way platforms, the velocities of the bodies that are not enabled and whether the bodies that report their sleep were awake.
 void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
     const std::size_t start = bytes.size() + sizeof(std::int32_t);
     const std::int32_t size = writeImage(bytes, start);
@@ -316,6 +399,12 @@ void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
         StateBytes2D::write(bytes, toLocalId(held.body));
         StateBytes2D::write(bytes, held.linear);
         StateBytes2D::write(bytes, held.angular);
+    }
+
+    StateBytes2D::write(bytes, static_cast<std::uint64_t>(sleepWatches.size()));
+    for (const SleepWatch& watch : sleepWatches) {
+        StateBytes2D::write(bytes, toLocalId(watch.body));
+        StateBytes2D::write(bytes, watch.awake);
     }
 }
 
@@ -359,7 +448,9 @@ bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
     settings = saved;
     lastStep = step;
     breaks.clear();
-    return readDroppingBodies(bytes) && readHeldVelocities(bytes) && bytes.empty();
+    wokenBodies.clear();
+    sleepingBodies.clear();
+    return readDroppingBodies(bytes) && readHeldVelocities(bytes) && readSleepWatches(bytes) && bytes.empty();
 }
 
 void Simulation2D::keepParts() {
@@ -420,6 +511,26 @@ bool Simulation2D::readHeldVelocities(std::span<const std::byte>& bytes) {
 
         held.body = toWorldId(held.body);
         heldVelocities.push_back(held);
+    }
+
+    return true;
+}
+
+bool Simulation2D::readSleepWatches(std::span<const std::byte>& bytes) {
+    std::uint64_t count = 0;
+    if (!StateBytes2D::read(bytes, count)) {
+        return false;
+    }
+
+    sleepWatches.clear();
+    for (std::uint64_t index = 0; index < count; ++index) {
+        SleepWatch watch;
+        if (!StateBytes2D::read(bytes, watch.body) || !StateBytes2D::read(bytes, watch.awake)) {
+            return false;
+        }
+
+        watch.body = toWorldId(watch.body);
+        sleepWatches.push_back(watch);
     }
 
     return true;
@@ -491,6 +602,7 @@ Simulation2D::BodyId Simulation2D::addBody(const Body2D::Options& options) {
         throw;
     }
 
+    followEvents(id, options.events, false);
     return id;
 }
 
@@ -499,6 +611,7 @@ void Simulation2D::destroyBody(BodyId id) {
     std::erase_if(droppingBodies, [id](const DroppingBody& dropping) { return dropping.body == id; });
     std::erase_if(heldVelocities, [id](const HeldVelocity& held) { return held.body == id; });
     fastBodies.erase(id);
+    unfollowEvents(id);
     bodyShapes.erase(id);
 }
 
@@ -800,6 +913,7 @@ void Simulation2D::setBodyShape(BodyId id, const BodyShape& value) {
     if (!rebuild) {
         ++shapeChanges;
         BodyParts2D(*this, id).update();
+        followEvents(id, value.events, b2Body_IsAwake(b2LoadBodyId(id)));
         return;
     }
 
@@ -811,6 +925,7 @@ void Simulation2D::setBodyShape(BodyId id, const BodyShape& value) {
     }
 
     ++shapeChanges;
+    followEvents(id, value.events, b2Body_IsAwake(b2LoadBodyId(id)));
     if (keepsMass) {
         setMassData(id, mass);
     }

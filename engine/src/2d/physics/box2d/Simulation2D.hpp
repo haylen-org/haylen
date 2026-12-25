@@ -198,6 +198,12 @@ class Simulation2D final : public physics2d::Simulation2D {
         float angular = 0.0F;
     };
 
+    // A body that reports when it wakes and falls asleep, with whether it was awake after the last step.
+    struct SleepWatch {
+        std::uint64_t body = 0;
+        bool awake = false;
+    };
+
     // A part of a body with what it keeps for the simulation, the child of a compound that it belongs to.
     struct KeptPart {
         b2ShapeId part{};
@@ -215,9 +221,10 @@ class Simulation2D final : public physics2d::Simulation2D {
     void keepParts();
     void giveBackParts();
 
-    // Take the time left of the bodies that drop through one-way platforms and the velocities of the bodies that are not enabled from the front of the bytes, or return false for bytes that do not hold them.
+    // Take the time left of the bodies that drop through one-way platforms, the velocities of the bodies that are not enabled and the bodies that report their sleep from the front of the bytes, or return false for bytes that do not hold them.
     [[nodiscard]] bool readDroppingBodies(std::span<const std::byte>& bytes);
     [[nodiscard]] bool readHeldVelocities(std::span<const std::byte>& bytes);
+    [[nodiscard]] bool readSleepWatches(std::span<const std::byte>& bytes);
 
     // The velocities of a body, whether it is enabled or not.
     [[nodiscard]] HeldVelocity getVelocity(BodyId id) const;
@@ -236,6 +243,14 @@ class Simulation2D final : public physics2d::Simulation2D {
 
     // Destroys the joints whose force or torque passed their break limits in a sub-step of the last step, which Box2D reports in the order of their ids, and forgets the target joints that are gone.
     void breakJoints();
+
+    // Follows the switches of a body for the events that Box2D has none of, the contacts that continue and the sleep. A body starts as `awake` tells, so a new body reports that it woke in its first step.
+    void followEvents(BodyId id, const Body2D::Events& events, bool awake);
+    void unfollowEvents(BodyId id);
+
+    // Lists the bodies whose sleep changed since the end of the step before.
+    void collectSleepChanges();
+    void readPersists(std::vector<Contact>& contacts) const;
     void updatePreSolve();
 
     // The parts that an overlap of the bounds of parts finds, read in the space it asks for.
@@ -258,6 +273,12 @@ class Simulation2D final : public physics2d::Simulation2D {
     // The queries of areas reuse the storage of `queries`, which only the thread that steps the world touches.
     mutable Queries2D queries;
     std::vector<Break> breaks;
+
+    // The bodies that report the contacts that continue and their sleep, in the order of their ids, and those whose sleep the last step changed.
+    std::vector<BodyId> persistingBodies;
+    std::vector<SleepWatch> sleepWatches;
+    std::vector<BodyId> wokenBodies;
+    std::vector<BodyId> sleepingBodies;
 
     // The hashes read the bodies in the order of their ids and the parts and joints of each body into these, on the thread that steps the world.
     mutable std::vector<std::uint64_t> hashedBodies;

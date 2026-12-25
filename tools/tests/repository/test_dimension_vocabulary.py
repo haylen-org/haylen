@@ -48,7 +48,7 @@ class DimensionVocabularyTest:
                     {"pick", "bounceRay", "rayFan", "predictPath", "steps", "accept"}
                 ),
                 "The contacts of 2D read into flat lists of numbers in every step, the fast path of games with many bodies, and name the child of a compound that touches.": frozenset(
-                    {"readContactBegins", "readContactEnds", "readSensorBegins", "readSensorEnds", "firstData", "secondData", "normalX", "normalY", "firstShape", "secondShape"}
+                    {"readContactBegins", "readContactPersists", "readContactEnds", "readSensorBegins", "readSensorEnds", "firstData", "secondData", "normalX", "normalY", "firstShape", "secondShape"}
                 ),
                 "Segments, convex polygons and chains of edges that loop are flat shapes, which have no solid in 3D.": frozenset({"newSegment", "newPolygon", "newChain", "loop"}),
                 "Box2D gives a surface its rolling resistance and the speed of a conveyor.": frozenset({"rollingResistance", "tangentSpeed"}),

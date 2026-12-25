@@ -96,11 +96,11 @@ Body2D::Transform ContractTypes2D::fromContract(const Simulation2DClient::BodyTr
 }
 
 Simulation2DClient::Events ContractTypes2D::toContract(const Body2D::Events& value) noexcept {
-    return {.contact = value.contact, .hit = value.hit, .sensor = value.sensor};
+    return {.contact = value.contact, .persist = value.persist, .hit = value.hit, .sensor = value.sensor, .sleep = value.sleep};
 }
 
 Body2D::Events ContractTypes2D::fromContract(const Simulation2DClient::Events& value) noexcept {
-    return {.contact = value.contact, .hit = value.hit, .sensor = value.sensor};
+    return {.contact = value.contact, .persist = value.persist, .hit = value.hit, .sensor = value.sensor, .sleep = value.sleep};
 }
 
 Simulation2DClient::MotionLocks ContractTypes2D::toContract(const Body2D::MotionLocks& value) noexcept {

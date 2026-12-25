@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `63957868ad5f988243abaa43354c67821d6bc72e0601fb1b199b6b5f7e5a2955`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `1a2ed04dcf206ca0f3c0a21d1e7f67fa88a471f1fbbf39418a058591d543fdd6`.
 #pragma once
 
 #include <array>
@@ -33,10 +33,13 @@ class Worlds2DClient final {
     // What happened in a step.
     enum class EventKind : std::uint32_t {
         ContactBegin,
+        ContactPersist,
         ContactEnd,
         Hit,
         SensorBegin,
         SensorEnd,
+        BodyWake,
+        BodySleep,
         JointBreak,
     };
 
@@ -373,7 +376,7 @@ template <> struct EnumNames<haylen::physics2d::Worlds2DClient::StepPhase> : Enu
 };
 
 template <> struct EnumNames<haylen::physics2d::Worlds2DClient::EventKind> : EnumTable<haylen::physics2d::Worlds2DClient::EventKind> {
-    static constexpr std::array<Entry, 6> kNames{{{"contactBegin", Value::ContactBegin}, {"contactEnd", Value::ContactEnd}, {"hit", Value::Hit}, {"sensorBegin", Value::SensorBegin}, {"sensorEnd", Value::SensorEnd}, {"jointBreak", Value::JointBreak}}};
+    static constexpr std::array<Entry, 9> kNames{{{"contactBegin", Value::ContactBegin}, {"contactPersist", Value::ContactPersist}, {"contactEnd", Value::ContactEnd}, {"hit", Value::Hit}, {"sensorBegin", Value::SensorBegin}, {"sensorEnd", Value::SensorEnd}, {"bodyWake", Value::BodyWake}, {"bodySleep", Value::BodySleep}, {"jointBreak", Value::JointBreak}}};
 };
 
 } // namespace haylen::core

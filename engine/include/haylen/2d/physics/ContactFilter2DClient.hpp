@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `5885c7d84651ebbf7679c01ff303b8d28fdee21077b3e1040f7ec15042061502`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `48272734ccc85cade9a5ce720b2907a9885db14c54b815d4786ba72cbf82017b`.
 #pragma once
 
 #include <cstdint>
@@ -45,7 +45,7 @@ class ContactFilter2DClient final {
         }
     };
 
-    // A contact of two bodies, whose handles are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points.
+    // A contact of two bodies, whose handles are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points, and an event of one body names it first.
     struct Contact {
         HaylenHandle first{};
         HaylenHandle second{};

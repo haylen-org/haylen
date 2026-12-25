@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
@@ -172,6 +173,52 @@ TEST_F(Contact2DTest, KeepsApartThePairsThatTheRulesIgnoreAndGivesTheMaterialsTh
 
     EXPECT_LT(crate.getLinearVelocity().y, -kSpeed * 0.8F);
     EXPECT_GT(ghost.getPosition().y, 260.0F);
+}
+
+// A body that a plate carries keeps telling its contact until it falls asleep, and starts again once it wakes, without a new begin.
+TEST_F(Contact2DTest, TellsAContactThatContinuesAndTheSleepOfItsBody) {
+    PhysicsWorld2D falling{{.pixelsPerMeter = 64.0F}, backend};
+    const Body2D plate = falling.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .events = {.persist = true}, .position = {0.0F, 60.0F}});
+    Body2D weight = falling.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .events = {.persist = true, .sleep = true}});
+
+    falling.step(kStep);
+    ASSERT_EQ(falling.getWokenBodies(), std::vector<Body2D>{weight});
+
+    PhysicsWorld2D::State fallingState;
+    falling.save(fallingState);
+    int begins = 0;
+    int asleepAfter = 0;
+    for (int step = 0; step < 300 && asleepAfter == 0; ++step) {
+        falling.step(kStep);
+        const bool began = std::ranges::any_of(falling.getContactBegins(), [weight](const ContactEvent2D& contact) { return contact.first == weight || contact.second == weight; });
+        const auto continued = std::ranges::count_if(falling.getContactPersists(), [weight](const ContactEvent2D& contact) { return contact.first == weight || contact.second == weight; });
+        const bool slept = !falling.getSleepingBodies().empty();
+        begins += began ? 1 : 0;
+        asleepAfter = slept ? step : 0;
+        ASSERT_EQ(continued, begins == 1 && !began && !slept ? 1 : 0) << step;
+    }
+
+    ASSERT_GT(asleepAfter, 0);
+    ASSERT_EQ(falling.getSleepingBodies(), std::vector<Body2D>{weight});
+    falling.step(kStep);
+    EXPECT_TRUE(falling.getSleepingBodies().empty());
+
+    weight.setAwake(true);
+    falling.step(kStep);
+    EXPECT_EQ(falling.getWokenBodies(), std::vector<Body2D>{weight});
+    EXPECT_TRUE(falling.getContactBegins().empty());
+    ASSERT_EQ(falling.getContactPersists().size(), 1U);
+    EXPECT_GT(falling.getContactPersists()[0].points[0].normalImpulse, 0.0F);
+    EXPECT_TRUE(falling.getContactPersists()[0].first == plate || falling.getContactPersists()[0].second == plate);
+
+    // A state from before the sleep tells it again, in the same step.
+    falling.restore(fallingState);
+    EXPECT_TRUE(falling.getSleepingBodies().empty());
+    for (int step = 0; step <= asleepAfter; ++step) {
+        falling.step(kStep);
+        ASSERT_EQ(falling.getSleepingBodies().empty(), step != asleepAfter) << step;
+        ASSERT_TRUE(falling.getWokenBodies().empty());
+    }
 }
 
 } // namespace haylen::physics2d

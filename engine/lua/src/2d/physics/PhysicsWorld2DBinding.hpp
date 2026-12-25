@@ -27,10 +27,13 @@ class PhysicsWorld2DBinding final {
     // The events of a world, which `world:on` connects to and `world:step` reports in this order once the world advanced.
     enum class Event : std::uint8_t {
         ContactBegin,
+        ContactPersist,
         ContactEnd,
         Hit,
         SensorBegin,
         SensorEnd,
+        BodyWake,
+        BodySleep,
         JointBreak,
     };
 
@@ -49,7 +52,7 @@ class PhysicsWorld2DBinding final {
     [[nodiscard]] static haylen::physics2d::PhysicsWorld2D& check(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 19> kBodyFields{"type", "shape", "sensor", "contactEvents", "hitEvents", "sensorEvents", "position", "rotation", "linearVelocity", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "locks", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepVelocity"};
+    static constexpr std::array<std::string_view, 21> kBodyFields{"type", "shape", "sensor", "contactEvents", "persistEvents", "hitEvents", "sensorEvents", "sleepEvents", "position", "rotation", "linearVelocity", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "locks", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepVelocity"};
     static void pushBodyOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Body2D& body);
     [[nodiscard]] static lua::ObjectEvents& getEvents(lua_State* L, int worldIndex);
     // Returns the step hooks of Lua of the world at the index, and with `findStepHooks` null once the world was destroyed.
@@ -57,6 +60,7 @@ class PhysicsWorld2DBinding final {
     [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>* findStepHooks(lua_State* L, int worldIndex);
     static void dispatchContacts(lua_State* L, int worldIndex, Event event, const std::vector<haylen::physics2d::ContactEvent2D>& events);
     static void dispatchSensors(lua_State* L, int worldIndex, Event event, const std::vector<haylen::physics2d::SensorEvent2D>& events);
+    static void dispatchBodies(lua_State* L, int worldIndex, Event event, const std::vector<haylen::physics2d::Body2D>& bodies);
     static void dispatchJointBreaks(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::PhysicsWorld2D::JointBreak>& breaks);
 
     // Reads the `BodyList2D` of the world at the index in place, and the float buffer after it, whose values start at the optional one-based position after the buffer.
@@ -74,6 +78,7 @@ class PhysicsWorld2DBinding final {
     static void pushDataOf(lua_State* L, int data, const haylen::physics2d::Body2D& body);
 
     static int readContactBegins(lua_State* L);
+    static int readContactPersists(lua_State* L);
     static int readContactEnds(lua_State* L);
     static int readHits(lua_State* L);
     static int readSensorBegins(lua_State* L);
@@ -126,12 +131,15 @@ class PhysicsWorld2DBinding final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::lua::physics2d::PhysicsWorld2DBinding::Event> : EnumTable<haylen::lua::physics2d::PhysicsWorld2DBinding::Event> {
-    static constexpr std::array<Entry, 6> kNames{{
+    static constexpr std::array<Entry, 9> kNames{{
         {"contactBegin", Value::ContactBegin},
+        {"contactPersist", Value::ContactPersist},
         {"contactEnd", Value::ContactEnd},
         {"hit", Value::Hit},
         {"sensorBegin", Value::SensorBegin},
         {"sensorEnd", Value::SensorEnd},
+        {"bodyWake", Value::BodyWake},
+        {"bodySleep", Value::BodySleep},
         {"jointBreak", Value::JointBreak},
     }};
 };

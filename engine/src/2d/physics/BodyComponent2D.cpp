@@ -41,8 +41,10 @@ void BodyComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::group>("group", {.flags = saved});
     type.field<&Settings::sensor>("sensor", {.flags = saved});
     type.nested<&Settings::events, &Body2D::Events::contact>("contactEvents", {.flags = saved});
+    type.nested<&Settings::events, &Body2D::Events::persist>("persistEvents", {.flags = saved});
     type.nested<&Settings::events, &Body2D::Events::hit>("hitEvents", {.flags = saved});
     type.nested<&Settings::events, &Body2D::Events::sensor>("sensorEvents", {.flags = saved});
+    type.nested<&Settings::events, &Body2D::Events::sleep>("sleepEvents", {.flags = saved});
     type.field<&Settings::linearDamping>("linearDamping", {.flags = saved});
     type.field<&Settings::angularDamping>("angularDamping", {.flags = saved});
     type.field<&Settings::gravityScale>("gravityScale", {.flags = saved});

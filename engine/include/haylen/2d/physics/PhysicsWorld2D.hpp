@@ -210,11 +210,15 @@ class PhysicsWorld2D final {
         return lastStep;
     }
 
+    // The events of the last step, which the switches of `Body2D::Events` ask for, in an order that the same steps repeat. Those of the bodies that woke or fell asleep also hold the changes since the step before, such as a body that the app woke. They stay until the next step, and a body of an event may be gone.
     [[nodiscard]] const std::vector<ContactEvent2D>& getContactBegins() const;
+    [[nodiscard]] const std::vector<ContactEvent2D>& getContactPersists() const;
     [[nodiscard]] const std::vector<ContactEvent2D>& getContactEnds() const;
     [[nodiscard]] const std::vector<ContactEvent2D>& getContactHits() const;
     [[nodiscard]] const std::vector<SensorEvent2D>& getSensorBegins() const;
     [[nodiscard]] const std::vector<SensorEvent2D>& getSensorEnds() const;
+    [[nodiscard]] const std::vector<Body2D>& getWokenBodies() const;
+    [[nodiscard]] const std::vector<Body2D>& getSleepingBodies() const;
     [[nodiscard]] const std::vector<JointBreak>& getJointBreaks() const noexcept {
         return jointBreaks;
     }
@@ -349,13 +353,17 @@ class PhysicsWorld2D final {
     // The events of the last step, converted from the simulation only when something reads them.
     struct Events {
         std::vector<ContactEvent2D> contactBegins;
+        std::vector<ContactEvent2D> contactPersists;
         std::vector<ContactEvent2D> contactEnds;
         std::vector<ContactEvent2D> contactHits;
         std::vector<SensorEvent2D> sensorBegins;
         std::vector<SensorEvent2D> sensorEnds;
+        std::vector<Body2D> wokenBodies;
+        std::vector<Body2D> sleepingBodies;
         std::vector<Simulation2D::Contact> read;
         bool contactsRead = false;
         bool sensorsRead = false;
+        bool bodiesRead = false;
     };
 
     static debug::ObjectCounter& bodyCounter;
@@ -396,6 +404,8 @@ class PhysicsWorld2D final {
     void readContactEvents() const;
     void readSensors(Simulation2D::Event kind, std::vector<SensorEvent2D>& target) const;
     void readSensorEvents() const;
+    void readBodies(Simulation2D::Event kind, std::vector<Body2D>& target) const;
+    void readBodyEvents() const;
     void checkTransforms(std::span<const Body2D> bodies, std::size_t valueCount) const;
     void forgetBody(std::uint64_t id);
     [[nodiscard]] Body2D::Transform blendMotion(const Body2D& body, float blend) const;

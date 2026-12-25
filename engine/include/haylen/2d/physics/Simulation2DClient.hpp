@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `bfa99edbcb9872b0e1263ebf2623fb0651d4d2a244ca73f4cc05a223abfe9ea1`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ab6d95bdb096bd42482e49b1e714caec3e416a5fc7d6216139b7bbcbc324eca6`.
 #pragma once
 
 #include <array>
@@ -111,10 +111,13 @@ class Simulation2DClient final {
     // A kind of the events of the last step.
     enum class Event : std::uint32_t {
         ContactBegin,
+        ContactPersist,
         ContactEnd,
         ContactHit,
         SensorBegin,
         SensorEnd,
+        BodyWake,
+        BodySleep,
     };
 
     // Which hit of a cast to return.
@@ -270,11 +273,13 @@ class Simulation2DClient final {
         }
     };
 
-    // The events that the parts of a body report after each step.
+    // The events that a body reports after each step.
     struct Events {
         bool contact{};
+        bool persist{};
         bool hit{};
         bool sensor{};
+        bool sleep{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DEvents toC(const Events& value) noexcept {
@@ -282,15 +287,19 @@ class Simulation2DClient final {
             result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_EVENTS_TYPE;
             result.header.next = value.next;
             result.contact = value.contact;
+            result.persist = value.persist;
             result.hit = value.hit;
             result.sensor = value.sensor;
+            result.sleep = value.sleep;
             return result;
         }
         [[nodiscard]] static Events fromC(const HaylenPhysics2DSimulation2DEvents& value) noexcept {
             Events result;
             result.contact = value.contact;
+            result.persist = value.persist;
             result.hit = value.hit;
             result.sensor = value.sensor;
+            result.sleep = value.sleep;
             result.next = value.header.next;
             return result;
         }
@@ -2167,7 +2176,7 @@ template <> struct EnumNames<haylen::physics2d::Simulation2DClient::JointVector>
 };
 
 template <> struct EnumNames<haylen::physics2d::Simulation2DClient::Event> : EnumTable<haylen::physics2d::Simulation2DClient::Event> {
-    static constexpr std::array<Entry, 5> kNames{{{"contactBegin", Value::ContactBegin}, {"contactEnd", Value::ContactEnd}, {"contactHit", Value::ContactHit}, {"sensorBegin", Value::SensorBegin}, {"sensorEnd", Value::SensorEnd}}};
+    static constexpr std::array<Entry, 8> kNames{{{"contactBegin", Value::ContactBegin}, {"contactPersist", Value::ContactPersist}, {"contactEnd", Value::ContactEnd}, {"contactHit", Value::ContactHit}, {"sensorBegin", Value::SensorBegin}, {"sensorEnd", Value::SensorEnd}, {"bodyWake", Value::BodyWake}, {"bodySleep", Value::BodySleep}}};
 };
 
 template <> struct EnumNames<haylen::physics2d::Simulation2DClient::Collect> : EnumTable<haylen::physics2d::Simulation2DClient::Collect> {
