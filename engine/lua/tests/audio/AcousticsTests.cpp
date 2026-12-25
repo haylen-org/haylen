@@ -106,4 +106,23 @@ TEST_F(AcousticsTest, BodiesOfA3DWorldOccludeTheVoicesTheyHide) {
     EXPECT_NE(fixture->lua("world:addSoundOcclusion({direct = 2})").find("A 3D sound occlusion needs a \"direct\" and a \"reverb\" from 0 to 1."), std::string::npos);
 }
 
+TEST_F(AcousticsTest, BodiesOfA2DWorldOccludeTheVoicesTheyHide) {
+    const auto fixture = makeEngine();
+    // clang-format off
+    fixture->runLua(R"(
+        physics2d = require('haylen.physics2d')
+        place = require('haylen.nodes').newWorld()
+        world = physics2d.world(place, {gravity = {0, 0}})
+        wall = world:addBody({type = 'static', shape = physics2d.newBox({20, 400}), position = {200, 0}})
+        fire = audio.play(hit, {loop = true, position = {400, 0}})
+        occlusion = world:addSoundOcclusion({direct = 0.8, reverb = 0.5, smoothing = 0})
+        occlusion:add(fire)
+        world:step(1 / 60)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture->lua("return occlusion:blocked(fire) .. ' ' .. fire.occlusion.reverb .. ' ' .. occlusion.count .. ' ' .. occlusion.spread"), "1.0 0.5 1 16.0");
+    EXPECT_EQ(fixture->lua("occlusion.ignore = wall world:step(1 / 60) local ignored, held = occlusion:blocked(fire), occlusion.ignore[1] == wall occlusion.ignore = nil world:step(1 / 60) return ignored .. ' ' .. tostring(held) .. ' ' .. occlusion:blocked(fire)"), "0.0 true 1.0");
+    EXPECT_EQ(fixture->lua("occlusion:destroy() return fire.occlusion.direct .. ' ' .. tostring(occlusion.valid)"), "0.0 false");
+}
+
 } // namespace haylen::lua::audio

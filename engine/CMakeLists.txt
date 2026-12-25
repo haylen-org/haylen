@@ -1718,6 +1718,7 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/Ragdolls2DService.cpp
     src/2d/physics/Shapes2DService.cpp
     src/2d/physics/Sight2D.cpp
+    src/2d/physics/SoundOcclusion2D.cpp
     src/2d/physics/Terrain2D.cpp
     src/2d/physics/TileCollision2D.cpp
     src/2d/physics/TileLayerCollision2D.cpp

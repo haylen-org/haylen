@@ -3,15 +3,20 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
+#include <memory>
 #include <vector>
 
 #include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/audio/MixerClient.hpp"
-#include "haylen/audio/SpatializerClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+
+namespace haylen::physics {
+
+class OccludedVoices;
+
+} // namespace haylen::physics
 
 namespace haylen::physics3d {
 
@@ -60,32 +65,18 @@ class SoundOcclusion3D final {
     void remove(HaylenHandle voice);
 
     [[nodiscard]] bool has(HaylenHandle voice) const noexcept;
-    [[nodiscard]] std::size_t size() const noexcept {
-        return voices.size();
-    }
+    [[nodiscard]] std::size_t size() const noexcept;
 
     // Returns the share of the rays of the voice that hit a body, smoothed, from 0 to 1, or 0 for a voice that the occlusion does not follow.
     [[nodiscard]] float getBlocked(HaylenHandle voice) const noexcept;
 
   private:
-    struct Followed {
-        HaylenHandle voice{};
-        float blocked = 0.0F;
-    };
-
     // The rays that end this far before the points they aim at, so the surface of the body that makes a sound never blocks it.
     static constexpr float kEndMargin = 0.05F;
 
     void check(const Options& value) const;
     void update(float deltaSeconds);
-
-    // Drops the voices that ended or left the world, and keeps the place of each voice that stays for its rays.
-    void dropEnded();
     void aim(std::size_t index, math::Vec3 listener, math::Vec3 target);
-    void clear(HaylenHandle voice) noexcept;
-
-    // Returns the emitter of a voice that plays in the world, or nothing for a voice that ended or plays elsewhere.
-    [[nodiscard]] std::optional<audio::SpatializerClient::Emitter> findWorldEmitter(HaylenHandle voice) const;
 
     PhysicsWorld3D& world;
     audio::MixerClient mixer;
@@ -93,8 +84,7 @@ class SoundOcclusion3D final {
     core::Connection hook;
     core::Connection ending;
     bool destroyed = false;
-    std::vector<Followed> voices;
-    std::vector<math::Vec3> targets;
+    std::unique_ptr<physics::OccludedVoices> voices;
     RayBatch3D batch;
 };
 

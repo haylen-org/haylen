@@ -217,7 +217,7 @@ local radio = audio.play(assets.load('sfx/radio.ogg'), {loop = true, position = 
 radio.occlusion = {direct = 0.7, reverb = 0.3}
 ```
 
-An app sets the occlusion itself, such as from the doors it knows, or lets the bodies of a 3D world set it, as [occlusion from 3D physics](#occlusion-from-3d-physics) shows.
+An app sets the occlusion itself, such as from the doors it knows, or lets the bodies of a physics world set it, as [occlusion from physics](#occlusion-from-physics) shows.
 
 ### Sends
 
@@ -262,9 +262,9 @@ audio.addBus('room')
 audio.addBusEffect('room', audio.newEffect('earlyReflections', {roomSize = 8, damping = 0.4, wet = 0.5}))
 ```
 
-### Occlusion from 3D physics
+### Occlusion from physics
 
-The bodies of a 3D world can set the occlusion of the voices themselves. The method `world:addSoundOcclusion` of [`haylen.physics3d`](../lua-api/physics3d.md#soundocclusion3d) makes an occlusion that casts, after every step and in one batch on the workers, five rays from the listener to each voice it follows: one to the voice and four to points around it. The share of the rays that bodies block sets the occlusion of the voice, so a voice half hidden by a pillar sounds half muffled, and the change glides over `smoothing` seconds, so a voice that passes behind a column fades instead of snapping. The occlusion runs in C++, so a hundred voices cost no call of Lua each.
+The bodies of a 2D or a 3D world can set the occlusion of the voices themselves. The method `world:addSoundOcclusion` of [`haylen.physics2d`](../lua-api/physics2d.md#soundocclusion2d) and of [`haylen.physics3d`](../lua-api/physics3d.md#soundocclusion3d) makes an occlusion that casts, after every step and in one batch on the workers, five rays from the listener to each voice it follows: one to the voice and four to points around it. The share of the rays that bodies block sets the occlusion of the voice, so a voice half hidden by a pillar sounds half muffled, and the change glides over `smoothing` seconds, so a voice that passes behind a column fades instead of snapping. The occlusion runs in C++, so a hundred voices cost no call of Lua each.
 
 ```lua
 local assets = require('haylen.assets')
@@ -283,4 +283,29 @@ function garage:enter()
 end
 
 return garage
+```
+
+A 2D world hears the voices of the plane, whose `position` holds `x` and `y`, and its `spread` is in world units:
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+local m = require('haylen.math')
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+local cellar = {}
+
+function cellar:enter()
+    local world = physics2d.world(scene.world(self))
+    world:addBody({type = 'static', position = {200, 0}, shape = physics2d.newBox({20, 400})})
+    local hero = world:addBody({position = {0, 0}, shape = physics2d.newBox({24, 48})})
+    audio.setListener({position = m.vec3(0, 0, 0)})
+
+    -- The wall muffles the fire, whose bass still comes through.
+    local occlusion = world:addSoundOcclusion({direct = 0.8, reverb = 0.3, spread = 24, ignore = {hero}})
+    occlusion:add(audio.play(assets.load('sfx/fire.ogg'), {loop = true, position = {400, 0}}))
+end
+
+return cellar
 ```

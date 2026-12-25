@@ -22,6 +22,7 @@
 #include "2d/physics/PhysicsWorld2DBinding.hpp"
 #include "2d/physics/PhysicsWorldQuery2DBinding.hpp"
 #include "2d/physics/Senses2DBinding.hpp"
+#include "2d/physics/SoundOcclusion2DBinding.hpp"
 #include "2d/physics/TileCollision2DBinding.hpp"
 #include "2d/physics/Vehicle2DBinding.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
@@ -223,6 +224,7 @@ void Physics2DBinding::install(lua_State* L) {
     Fluid2DBinding::install(L);
     PhysicsWorldQuery2DBinding::install(L);
     Senses2DBinding::install(L);
+    SoundOcclusion2DBinding::install(L);
     TileCollision2DBinding::install(L);
     BodyComponent2DBinding::install(L);
     BodyEvents2DBinding::install(L);

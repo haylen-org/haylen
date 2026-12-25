@@ -4592,6 +4592,82 @@ Stops the hearing at once. Destroying a destroyed hearing does nothing.
 | `range`, `ear`, `mask`, `occlusion`, `occluders` and `enabled` | | read and write | The options of the same names. |
 | `valid` | boolean | read | Whether the hearing lives. |
 
+## SoundOcclusion2D
+
+A `SoundOcclusion2D`, named `haylen.SoundOcclusion2D` in messages, sets the [occlusion](audio.md#voiceocclusion) of the voices of `haylen.audio` from the bodies of its world, in C++ after every step. The function `world:addSoundOcclusion` makes one. For each voice it follows, it casts five rays in one batch from the listener: one to the voice and four to points across the line to it, up to `spread` world units to each side. The share of the rays that hit a body moves toward its new value over about `smoothing` seconds, and the occlusion of the voice becomes that share times `direct` and times `reverb`. A voice that ends leaves on its own, and a voice that leaves, or that the occlusion follows when it is destroyed, hears no obstacle again. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 2D sound occlusion was destroyed.` once it or its world is gone. The [spatial audio guide](../audio/spatial.md#occlusion-from-physics) shows where it fits.
+
+### world:addSoundOcclusion(options)
+
+Makes an occlusion of the world for the mixer of the app. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `direct` | number | `1` | The direct occlusion of a voice that every ray finds blocked, from `0` to `1`. |
+| `reverb` | number | `0.5` | The reverb occlusion of a voice that every ray finds blocked, from `0` to `1`. |
+| `spread` | number | `16` | How far to each side of the voice the outermost rays aim, in world units. |
+| `smoothing` | number | `0.1` | About how many seconds a change of the blocked share takes, or `0` to follow each step at once. |
+| `mask`, `sensors` and `ignore` | | | The bodies that the rays hit, as the [filter of the queries](#query-filters) takes them, such as the body of the player and the bodies that make the sounds in `ignore`. |
+
+A `direct` or `reverb` out of range raises `A 2D sound occlusion needs a "direct" and a "reverb" from 0 to 1.`, a negative `spread` raises `A 2D sound occlusion needs a "spread" of 0 world units or more.`, and a negative `smoothing` raises `A 2D sound occlusion needs a "smoothing" of 0 seconds or more.`.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local occlusion = world:addSoundOcclusion({direct = 0.9, reverb = 0.4, smoothing = 0.15, ignore = {player}})
+local generator = audio.play(assets.load('sfx/generator.ogg'), {loop = true, position = {600, 40}})
+occlusion:add(generator)
+```
+
+### occlusion:add(voice)
+
+Follows a voice that plays in the plane of a 2D scene. Following a voice twice does nothing. Another voice raises `A 2D sound occlusion follows only a voice that plays in the plane of a 2D scene. Give the voice a "position" without a "z".`.
+
+```lua
+occlusion:add(audio.play(assets.load('sfx/drip.ogg'), {loop = true, position = {-200, 60}}))
+```
+
+### occlusion:remove(voice)
+
+Stops following the voice, which hears no obstacle again.
+
+```lua
+occlusion:remove(generator)
+```
+
+### occlusion:has(voice)
+
+Returns whether the occlusion follows the voice.
+
+```lua
+print(occlusion:has(generator))
+```
+
+### occlusion:blocked(voice)
+
+Returns the smoothed share of the rays of the voice that a body blocks, from `0` to `1`, or `0` for a voice that the occlusion does not follow.
+
+```lua
+print(occlusion:blocked(generator))
+```
+
+### occlusion:destroy()
+
+Stops the occlusion at once and lets every voice it followed sound unoccluded. Destroying a destroyed occlusion does nothing.
+
+```lua
+occlusion:destroy()
+```
+
+### SoundOcclusion2D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `count` | integer | read | The voices that it follows. |
+| `direct`, `reverb`, `spread` and `smoothing` | number | read and write | The options of the same names. |
+| `mask`, `sensors` and `ignore` | | read and write | The filter of the rays. |
+| `valid` | boolean | read | Whether the occlusion and its world live. |
+
 ## TileCollision2D
 
 A `TileCollision2D`, named `haylen.TileCollision2D` in messages, holds the static bodies of the collision of a [`Map2D`](tiled.md#map2d) of `haylen.tiled` in a world. On orthogonal maps the solid shapes of touching tiles merge into chain loops, so bodies slide along them without catching. Tiled shapes can also become sensors and [one-way platforms](#one-way-platforms). The [Tiled guide](../2d/tiled.md#collision) explains how the collision of a map works.
@@ -4850,6 +4926,9 @@ Invalid input raises Lua errors with these messages.
 | `A force field needs drags of zero or more.` | The property `field.linearDrag` or `field.angularDrag` got a negative value. |
 | `An exclusion of a force field needs a size above zero on both axes.` | The `exclusions` of a force field hold one without a size. |
 | `An exclusion of a force field moves with a live body of its own world.` | The `body` of an exclusion was destroyed or belongs to another world. |
+| `The app has no audio, so no sound occlusion can follow its voices. Keep the plugin "haylen.audio" in the "engine" section of "haylen.json".` | A sound occlusion is added to an app that removed the audio. |
+| `A 2D sound occlusion ignores only live bodies of its world.` | A body that a sound occlusion ignores is destroyed or of another world. |
+| `The 2D sound occlusion was destroyed.` | A sound occlusion is used after `destroy` or after its world ended. |
 | `The force field was destroyed.` | A destroyed force field was used. |
 | `The terrain was destroyed.` | A destroyed terrain was used. |
 | `The fluid was destroyed.` | A destroyed fluid was used. |

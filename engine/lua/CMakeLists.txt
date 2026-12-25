@@ -418,6 +418,7 @@ haylen_add_plugin_module(haylen.physics2d PLUGIN haylen.physics2d CLASS haylen::
   src/2d/physics/Joint2DBinding.cpp
   src/2d/physics/Physics2DBinding.cpp
   src/2d/physics/Senses2DBinding.cpp
+  src/2d/physics/SoundOcclusion2DBinding.cpp
   src/2d/physics/TileCollision2DBinding.cpp
   src/2d/physics/Vehicle2DBinding.cpp
   src/2d/physics/PhysicsWorld2DBinding.cpp

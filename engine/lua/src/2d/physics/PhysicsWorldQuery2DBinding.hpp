@@ -51,7 +51,6 @@ class PhysicsWorldQuery2DBinding final {
     // Pushes a hit as `{point, normal, distance, fraction, body, shape}` with the handles of the world at `worldIndex`.
     static void pushHit(lua_State* L, int worldIndex, const haylen::physics2d::RaycastHit2D& hit);
 
-  private:
     // The filter of a query as Lua gives it, which keeps the bodies to ignore while the query runs.
     struct Filter {
         std::uint32_t mask = ~std::uint32_t{0};
@@ -64,23 +63,28 @@ class PhysicsWorldQuery2DBinding final {
         }
     };
 
+    static constexpr std::array<std::string_view, 3> kFilterFields{"mask", "sensors", "ignore"};
+
+    // Reads the keys of a filter of the options table at `index`, which `fields` checked, and the `accept` function of a cast, which stays on the stack while the cast runs and receives the hit tables of the world at index 1.
+    static void readFilterFields(lua_State* L, int index, const lua::Options& fields, Filter& filter, bool casts);
+
+    // Reads one body or a list of bodies at the index.
+    [[nodiscard]] static std::vector<haylen::physics2d::Body2D> readBodies(lua_State* L, int index);
+
+  private:
     struct ShapeOptions {
         float rotation = 0.0F;
         Filter filter;
     };
 
-    static constexpr std::array<std::string_view, 3> kFilterFields{"mask", "sensors", "ignore"};
     static constexpr std::array<std::string_view, 1> kAcceptFields{"accept"};
     static constexpr std::array<std::string_view, 1> kShapeFields{"rotation"};
     static constexpr std::array<std::string_view, 1> kPickFields{"radius"};
     static constexpr std::array<std::string_view, 5> kPredictFields{"steps", "step", "radius", "gravityScale", "linearDamping"};
 
-    // Reads the keys of a filter of the options table at `index`, which `fields` checked, and the `accept` function of a cast, which stays on the stack while the cast runs and receives the hit tables of the world at index 1.
-    static void readFilterFields(lua_State* L, int index, const lua::Options& fields, Filter& filter, bool casts);
     // Reads the filter at `index`, which takes `accept` for the casts and the keys of `extra` besides its own.
     [[nodiscard]] static Filter readFilter(lua_State* L, int index, bool casts, std::span<const std::string_view> extra = {});
     [[nodiscard]] static ShapeOptions readShapeOptions(lua_State* L, int index);
-    [[nodiscard]] static std::vector<haylen::physics2d::Body2D> readBodies(lua_State* L, int index);
     static void pushResult(lua_State* L, const std::optional<haylen::physics2d::RaycastHit2D>& hit);
 
     // Pushes the table of a list, the one at `results` when the call gave one, which the list fills from position 1 and clears past its end.
