@@ -329,9 +329,15 @@ void Dialog::drawBody(Context& context, const math::Rect2D& body, const math::Re
     const float cover = overflowing ? context.getBackend().getKeyboardCover(body) : 0.0F;
     const double shown = overflowing ? std::clamp(scroll.getOffset(), 0.0, scroll.getMaximum()) : 0.0;
     const double rest = std::max(0.0, scroll.getMaximum() - static_cast<double>(cover) - shown);
-    const bool faded = overflowing && ScrollFade::begin(context, body, false, shown, rest);
     const LayoutContext layout(context);
     const float start = body.y - layout.roundY(static_cast<float>(shown));
+    const math::Vec2 moved = getBounds().getMin() - getLayoutBounds().getMin() + math::Vec2{0.0F, start - body.y};
+    ScrollFade::Rows rows(body, false);
+    for (const Component* child : getLayoutChildren()) {
+        rows.add(child->getLayoutBounds().translated(moved));
+    }
+
+    const bool faded = overflowing && ScrollFade::begin(context, rows.getFadedArea(context), false, shown, rest);
     float y = start;
 
     // The title and the message move with the scroll of the body, so they record into a list of the frame that plays inside it.

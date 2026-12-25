@@ -8,6 +8,46 @@
 
 namespace haylen::ui {
 
+ScrollFade::Rows::Rows(const math::Rect2D& area, bool sideways) noexcept : box(area), horizontal(sideways), start(sideways ? area.getLeft() : area.getTop()), end(sideways ? area.getRight() : area.getBottom()) {}
+
+void ScrollFade::Rows::add(const math::Rect2D& row) noexcept {
+    const float from = horizontal ? row.getLeft() : row.getTop();
+    const float to = horizontal ? row.getRight() : row.getBottom();
+    if (to <= from) {
+        return;
+    }
+
+    if (from >= start) {
+        first = std::min(first, from);
+    } else {
+        passed = std::max(passed, to);
+    }
+
+    if (to <= end) {
+        last = std::max(last, to);
+    } else {
+        next = std::min(next, from);
+    }
+}
+
+// While the gap comes in, the edge stays at the row before it, and while the next row comes in, the edge moves back by as much as that row shows. Rows side by side leave no gap where one of them crosses the edge.
+float ScrollFade::Rows::getShift(float gap, float inside, float length) noexcept {
+    if (!std::isfinite(gap) || gap <= 0.0F) {
+        return 0.0F;
+    }
+
+    const float shift = inside <= gap ? inside : gap * 2.0F - inside;
+    return std::clamp(shift, 0.0F, length);
+}
+
+math::Rect2D ScrollFade::Rows::getFadedArea(Context& context) const {
+    const float length = context.getMetric(Theme::Metric::ScrollFade);
+    const float before = getShift(first - passed, first - start, length);
+    const float after = getShift(next - last, end - last, length);
+    const math::Insets moved = horizontal ? math::Insets{.left = before, .right = after} : math::Insets{.top = before, .bottom = after};
+    return box.inset(moved);
+}
+
 // Each edge fades as strongly as the share of the length of the fade that the content continues past it.
 std::optional<graphics2d::Renderer2D::Fade> ScrollFade::getEdges(Context& context, const math::Rect2D& box, bool horizontal, double before, double after) {
     const float length = std::min(context.getMetric(Theme::Metric::ScrollFade), (horizontal ? box.width : box.height) * 0.5F);

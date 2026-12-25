@@ -98,6 +98,9 @@ class Scroll final : public Component {
     // Returns the offset a request scrolls to, or nothing while its node does not show.
     [[nodiscard]] std::optional<double> findTarget(const Request& value, math::Vec2 origin, double view, bool mirrored) const;
 
+    // The area that fades at its edges, which end with the row next to them where they fall between two rows.
+    [[nodiscard]] math::Rect2D getFadedArea(Context& context, const Component& child, const math::Rect2D& box, math::Vec2 translation) const;
+
     bool scrollbarShown = false;
     Axis axis = Axis::Vertical;
 
