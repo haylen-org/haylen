@@ -25,6 +25,8 @@ GestureRecognizer::Settings GestureRecognizer::Settings::with(const input::Setti
         .tapMaxMovement = changes.tapMaxMovement.value_or(tapMaxMovement),
         .doubleTapInterval = changes.doubleTapInterval.value_or(doubleTapInterval),
         .doubleTapDistance = changes.doubleTapDistance.value_or(doubleTapDistance),
+        .doubleClickInterval = changes.doubleClickInterval.value_or(doubleClickInterval),
+        .doubleClickDistance = changes.doubleClickDistance.value_or(doubleClickDistance),
         .longPressDuration = changes.longPressDuration.value_or(longPressDuration),
         .swipeMinDistance = changes.swipeMinDistance.value_or(swipeMinDistance),
         .swipeMaxDuration = changes.swipeMaxDuration.value_or(swipeMaxDuration),
@@ -32,12 +34,21 @@ GestureRecognizer::Settings GestureRecognizer::Settings::with(const input::Setti
     };
 }
 
+PressSeries GestureRecognizer::Settings::getPressSeries(float systemInterval) const noexcept {
+    return {
+        .finger = {.interval = doubleTapInterval, .distance = doubleTapDistance},
+        .mouse = {.interval = doubleClickInterval > 0.0F ? doubleClickInterval : systemInterval, .distance = doubleClickDistance},
+    };
+}
+
 void GestureRecognizer::Settings::validate() const {
-    const std::array<std::pair<std::string_view, float>, 7> limits{{
+    const std::array<std::pair<std::string_view, float>, 9> limits{{
         {"tapMaxDuration", tapMaxDuration},
         {"tapMaxMovement", tapMaxMovement},
         {"doubleTapInterval", doubleTapInterval},
         {"doubleTapDistance", doubleTapDistance},
+        {"doubleClickInterval", doubleClickInterval},
+        {"doubleClickDistance", doubleClickDistance},
         {"longPressDuration", longPressDuration},
         {"swipeMinDistance", swipeMinDistance},
         {"swipeMaxDuration", swipeMaxDuration},
@@ -64,9 +75,10 @@ GestureRecognizer::Settings GestureRecognizer::getSettings() const {
     return acting;
 }
 
-void GestureRecognizer::update(const Input& input, float deltaSeconds) {
+void GestureRecognizer::update(const Input& input, float deltaSeconds, float systemInterval) {
     gestures.clear();
     settings = getSettings();
+    const PressSeries series = settings.getPressSeries(systemInterval);
     time += deltaSeconds;
 
     // Long presses fire while the pointer is still down, so a menu can open under the finger.
@@ -91,7 +103,7 @@ void GestureRecognizer::update(const Input& input, float deltaSeconds) {
 
         // A cancelled touch was taken away from the app, so it never ends as a tap or a swipe.
         if (touch.phase == TouchPhase::Ended) {
-            finish(pointer);
+            finish(pointer, series.finger);
         }
 
         pointers.erase(touch.id);
@@ -108,7 +120,7 @@ void GestureRecognizer::update(const Input& input, float deltaSeconds) {
 
     if (mouse) {
         if (input.isMouseReleased(MouseButton::Left)) {
-            finish(*mouse);
+            finish(*mouse, series.mouse);
             mouse.reset();
         } else {
             pressLong(*mouse);
@@ -130,7 +142,7 @@ void GestureRecognizer::moveTo(Pointer& pointer, math::Vec2 position) const noex
     pointer.travelled = pointer.travelled || math::Vec2::distance(pointer.start, position) > settings.tapMaxMovement;
 }
 
-void GestureRecognizer::finish(const Pointer& pointer) {
+void GestureRecognizer::finish(const Pointer& pointer, const PressSeries::Limits& limits) {
     if (pointer.shared) {
         return;
     }
@@ -139,7 +151,7 @@ void GestureRecognizer::finish(const Pointer& pointer) {
     const float moved = delta.getLength();
     if (!pointer.longPressed && !pointer.travelled && pointer.duration <= settings.tapMaxDuration) {
         gestures.push_back({.type = Gesture::kTap, .position = pointer.position});
-        const bool twice = lastTap && time - lastTap->first <= settings.doubleTapInterval && math::Vec2::distance(lastTap->second, pointer.position) <= settings.doubleTapDistance;
+        const bool twice = lastTap && limits.joins(time - lastTap->first, pointer.position - lastTap->second);
         if (twice) {
             gestures.push_back({.type = Gesture::kDoubleTap, .position = pointer.position});
             lastTap.reset();

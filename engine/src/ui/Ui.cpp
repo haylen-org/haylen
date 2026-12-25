@@ -31,6 +31,7 @@
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
+#include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/input/PointerEmulation.hpp"
@@ -441,6 +442,8 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     const platform::AccessibilitySettings& settings = engine.getAccessibility().getSettings();
     const std::optional<platform::SystemColors>& forced = forcedColors ? forcedColors : settings.forcedColors;
     motionReduced = settings.reducedMotion;
+    const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
+    backend->setPressSeries((gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}).getPressSeries(settings.doubleClickInterval));
     if (settings.highContrast != shownHighContrast || settings.reducedTransparency != shownOpaque || forced != shownForcedColors) {
         applyTheme({.highContrast = settings.highContrast, .reducedTransparency = settings.reducedTransparency, .forcedColors = forced}, {});
     }

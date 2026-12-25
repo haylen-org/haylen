@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4804a3283e035a1492fa654ec67f9c88fe324377bda518f31111ee8d7bcad1c2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f429f8d1a25744949629ebae597ef8cef7d91d1f774bd24e6890cd0498f5ebe1`.
 #pragma once
 
 #include <array>
@@ -127,6 +127,7 @@ class SystemStateClient final {
         bool reducedTransparency{};
         bool screenReader{};
         std::span<const HaylenColor> colors{};
+        float doubleClickInterval{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformSystemStateAccessibilitySettings toC(const AccessibilitySettings& value) noexcept {
@@ -142,6 +143,7 @@ class SystemStateClient final {
             result.screenReader = value.screenReader;
             result.colors = value.colors.data();
             result.colorsCount = value.colors.size();
+            result.doubleClickInterval = value.doubleClickInterval;
             return result;
         }
         [[nodiscard]] static AccessibilitySettings fromC(const HaylenPlatformSystemStateAccessibilitySettings& value) noexcept {
@@ -153,6 +155,7 @@ class SystemStateClient final {
             result.reducedTransparency = value.reducedTransparency;
             result.screenReader = value.screenReader;
             result.colors = value.colorsCount == 0 ? std::span<const HaylenColor>() : std::span<const HaylenColor>(value.colors, value.colorsCount);
+            result.doubleClickInterval = value.doubleClickInterval;
             result.next = value.header.next;
             return result;
         }

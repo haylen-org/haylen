@@ -225,7 +225,7 @@ SystemStateClient::AccessibilitySettings SystemStateService::getAccessibilitySet
         }
     }
 
-    return {.textScale = settings.textScale, .textSizes = readSizes, .reducedMotion = settings.reducedMotion, .highContrast = settings.highContrast, .reducedTransparency = settings.reducedTransparency, .screenReader = settings.screenReader, .colors = readColors};
+    return {.textScale = settings.textScale, .textSizes = readSizes, .reducedMotion = settings.reducedMotion, .highContrast = settings.highContrast, .reducedTransparency = settings.reducedTransparency, .screenReader = settings.screenReader, .colors = readColors, .doubleClickInterval = settings.doubleClickInterval};
 }
 
 Theme SystemStateService::fromContract(SystemStateClient::Theme value) noexcept {
@@ -280,6 +280,11 @@ AccessibilitySettings SystemStateService::fromContract(const SystemStateClient::
         }
 
         result.forcedColors = colors;
+    }
+
+    // A platform that tells no interval keeps the one that desktops start with.
+    if (value.doubleClickInterval > 0.0F) {
+        result.doubleClickInterval = value.doubleClickInterval;
     }
 
     return result;

@@ -50,7 +50,7 @@ class InputBinding final {
     static constexpr std::array<std::string_view, 4> kGamepadMappingOptions{"vendor", "product", "labels", "owner"};
     static constexpr std::array<std::string_view, 1> kMouseDeltaOptions{"raw"};
     static constexpr std::array<std::string_view, 7> kGestureKeys{"type", "x", "y", "dx", "dy", "scale", "rotation"};
-    static constexpr std::array<std::string_view, 8> kGestureFields{"tapMaxDuration", "tapMaxMovement", "doubleTapInterval", "doubleTapDistance", "longPressDuration", "swipeMinDistance", "swipeMaxDuration", "mouse"};
+    static constexpr std::array<std::string_view, 10> kGestureFields{"tapMaxDuration", "tapMaxMovement", "doubleTapInterval", "doubleTapDistance", "doubleClickInterval", "doubleClickDistance", "longPressDuration", "swipeMinDistance", "swipeMaxDuration", "mouse"};
     static constexpr std::array<std::string_view, 5> kSettingFields{"gamepadDeadzone", "scrollSpeed", "mouseAsTouch", "touchAsMouse", "gestures"};
 
     // The motors of a rumble that a table of the options of a rumble names.

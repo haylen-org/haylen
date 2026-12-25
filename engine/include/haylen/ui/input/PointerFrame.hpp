@@ -8,6 +8,7 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/MouseButton.hpp"
+#include "haylen/input/PressSeries.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Pen.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
@@ -60,10 +61,6 @@ class PointerFrame final {
         int series = 0;
         input::KeyModifiers modifiers{};
     };
-
-    // Two presses count as one series when the second comes within this time and distance of the first.
-    static constexpr float kClickSeconds = 0.30F;
-    static constexpr float kClickDistance = 6.0F;
 
     // Where the pointer stands, or nothing while it is away.
     [[nodiscard]] std::optional<math::Vec2> getPosition() const noexcept {
@@ -122,6 +119,11 @@ class PointerFrame final {
     // How fast the pointer moved while the left button was down, in UI units per second at the moment of its latest input, from the times that the system gave its samples, so the frame rate never changes it. It is zero once the pointer rested for a pause before that moment, as a finger that stops before it lifts does, and it stays after the button lets go until the next press.
     [[nodiscard]] math::Vec2 getVelocity() const noexcept;
 
+    // Takes how close two presses follow each other to count as one series, with distances in UI units.
+    void setPressSeries(const input::PressSeries& value) noexcept {
+        pressSeries = value;
+    }
+
     // The backend applies the inputs of the frame in their order, clears the pointer when the window lost the focus in the frame, which ends a press without letting it go, and then advances the frame by its time.
     void apply(const Input& input) noexcept;
     void clear() noexcept;
@@ -131,6 +133,7 @@ class PointerFrame final {
     // Ends the press of a button without letting it go.
     static void cancel(Button& button) noexcept;
 
+    input::PressSeries pressSeries;
     std::optional<math::Vec2> position;
     std::optional<math::Vec2> previous;
     math::Vec2 lastPosition{};

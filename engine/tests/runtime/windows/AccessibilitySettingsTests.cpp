@@ -25,6 +25,8 @@ TEST(WindowsAccessibilitySettingsTest, ReadsTheAccessibilitySettingsOfTheUser) {
     ASSERT_NE(SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0), FALSE);
     EXPECT_EQ(settings.highContrast, (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0);
 
+    EXPECT_FLOAT_EQ(settings.doubleClickInterval, static_cast<float>(GetDoubleClickTime()) / 1000.0F);
+
     // Windows grows text of every size by its text size, and a contrast theme forces the system colors.
     EXPECT_EQ(settings.textCurve, TextCurve::uniform(settings.textScale));
     ASSERT_EQ(settings.forcedColors.has_value(), settings.highContrast);

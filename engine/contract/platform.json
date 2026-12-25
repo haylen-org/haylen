@@ -2037,7 +2037,8 @@
             {"name": "highContrast", "type": "bool", "documentation": "Whether the person asked for higher contrast."},
             {"name": "reducedTransparency", "type": "bool", "documentation": "Whether the person asked for less transparency."},
             {"name": "screenReader", "type": "bool", "documentation": "Whether a screen reader runs."},
-            {"name": "colors", "type": "list<color>", "documentation": "The colors that the system forces on every app while forced colors are on, one for each value of `ColorRole` in its order, or no color while they are off."}
+            {"name": "colors", "type": "list<color>", "documentation": "The colors that the system forces on every app while forced colors are on, one for each value of `ColorRole` in its order, or no color while they are off."},
+            {"name": "doubleClickInterval", "type": "f32", "documentation": "The longest time between the two clicks of a double click of the mouse, in seconds, or 0 where the system tells none."}
           ]
         },
         {

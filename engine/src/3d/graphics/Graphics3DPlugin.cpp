@@ -812,7 +812,7 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
-    nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getWindow().getDpiScale());
+    nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getAccessibility().getSettings().doubleClickInterval, engine.getWindow().getDpiScale());
 
     // Its listeners run code of the app, which may throw, so they come last.
     visibility->beginFrame();

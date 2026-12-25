@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `691980058d7a834937e027413e51408e28a8631bc34ba10e29a7e973b31c2ca5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `821ba366c2761b0c26c12ef7a8fbe17f14282ea32f52105a846afb31f4d69632`.
 #pragma once
 
 #include <array>
@@ -76,7 +76,7 @@ class SettingsClientBinding final {
     }
 
     static void pushInputSettingsGestures(lua_State* L, const haylen::input::SettingsClient::Gestures& value) {
-        lua_createtable(L, 0, 16);
+        lua_createtable(L, 0, 20);
         haylen::lua::Stack::push(L, value.hasTapMaxDuration);
         lua_setfield(L, -2, "hasTapMaxDuration");
         haylen::lua::Stack::push(L, value.tapMaxDuration);
@@ -93,6 +93,14 @@ class SettingsClientBinding final {
         lua_setfield(L, -2, "hasDoubleTapDistance");
         haylen::lua::Stack::push(L, value.doubleTapDistance);
         lua_setfield(L, -2, "doubleTapDistance");
+        haylen::lua::Stack::push(L, value.hasDoubleClickInterval);
+        lua_setfield(L, -2, "hasDoubleClickInterval");
+        haylen::lua::Stack::push(L, value.doubleClickInterval);
+        lua_setfield(L, -2, "doubleClickInterval");
+        haylen::lua::Stack::push(L, value.hasDoubleClickDistance);
+        lua_setfield(L, -2, "hasDoubleClickDistance");
+        haylen::lua::Stack::push(L, value.doubleClickDistance);
+        lua_setfield(L, -2, "doubleClickDistance");
         haylen::lua::Stack::push(L, value.hasLongPressDuration);
         lua_setfield(L, -2, "hasLongPressDuration");
         haylen::lua::Stack::push(L, value.longPressDuration);
@@ -145,6 +153,10 @@ class SettingsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "doubleTapInterval", [&] { result.doubleTapInterval = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "hasDoubleTapDistance", [&] { result.hasDoubleTapDistance = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "doubleTapDistance", [&] { result.doubleTapDistance = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hasDoubleClickInterval", [&] { result.hasDoubleClickInterval = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "doubleClickInterval", [&] { result.doubleClickInterval = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hasDoubleClickDistance", [&] { result.hasDoubleClickDistance = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "doubleClickDistance", [&] { result.doubleClickDistance = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "hasLongPressDuration", [&] { result.hasLongPressDuration = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "longPressDuration", [&] { result.longPressDuration = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "hasSwipeMinDistance", [&] { result.hasSwipeMinDistance = haylen::lua::Stack::read<bool>(L, -1); });

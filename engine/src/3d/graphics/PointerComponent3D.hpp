@@ -82,8 +82,8 @@ class PointerComponent3D final : public nodes::ComponentType, public std::enable
     // Lets go of the parts of the 3D graphics as the plugin stops, after which no node hears a pointer.
     void stop() noexcept;
 
-    // Starts a frame after the seconds, with the settings of the gestures and the pixels in a point of the screen, tells the long presses and ends the pointers of what went off. A failure of a listener reaches the caller once the pointers of every tree ran.
-    void beginFrame(double seconds, const input::GestureRecognizer::Settings& gestures, float pixelsPerPoint);
+    // Starts a frame after the seconds, with the settings of the gestures, the double click interval of the system and the pixels in a point of the screen, tells the long presses and ends the pointers of what went off. A failure of a listener reaches the caller once the pointers of every tree ran.
+    void beginFrame(double seconds, const input::GestureRecognizer::Settings& gestures, float doubleClickInterval, float pixelsPerPoint);
 
     // Finds a component of this type. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static Found find(const nodes::Component& component);

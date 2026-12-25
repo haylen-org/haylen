@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a6fa810bf8dcd5997dcbe3677f36207d744a8f5ec2aba10e55d26c1d08613ba1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4c28e0c81e40a34a4263162087d7786abeb984f2e4bf8dbcbf9c6809ef7132a0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -640,6 +640,7 @@ typedef struct HaylenPlatformSystemStateAccessibilitySettings {
     bool screenReader;
     const HaylenColor* colors;
     size_t colorsCount;
+    float doubleClickInterval;
 } HaylenPlatformSystemStateAccessibilitySettings;
 
 // The id of the type of `HaylenPlatformSystemStateAccessibilitySettings`, the hash of `haylen.platform.SystemState.AccessibilitySettings`.

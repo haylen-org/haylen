@@ -12,6 +12,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/input/PressSeries.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -157,6 +158,11 @@ class Backend final {
     }
 
     // The pointer of the UI in the current frame, which the components read their presses, drags and releases from.
+    // Takes how close two presses follow each other to count as one series, which the frames from the next one on read.
+    void setPressSeries(const input::PressSeries& value) noexcept {
+        pointer.setPressSeries(value);
+    }
+
     [[nodiscard]] const PointerFrame& getPointer() const noexcept {
         return pointer;
     }

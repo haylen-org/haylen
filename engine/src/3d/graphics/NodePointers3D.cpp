@@ -481,7 +481,7 @@ bool NodePointers3D::keepPress(Contact& contact, Events& events) {
 
 void NodePointers3D::click(const Contact& contact, const Spot& spot, const RenderWorld3D::Hit& hit, Events& events) {
     const input::MouseButton button = contact.press->start.button;
-    const bool follows = lastClick.target.lock() == spot.target && lastClick.button == button && shared->seconds - lastClick.seconds <= shared->clickInterval;
+    const bool follows = lastClick.target.lock() == spot.target && lastClick.button == button && shared->seconds - lastClick.seconds <= shared->pressSeries.get(contact.event.isFingerLike()).interval;
     lastClick = {.target = spot.target, .button = button, .seconds = shared->seconds, .count = follows ? lastClick.count + 1 : 1};
     Pointer3D::Event event = describe(contact, Kind::Click, spot.node, &hit);
     event.clicks = lastClick.count;

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/input/Gesture.hpp"
+#include "haylen/input/PressSeries.hpp"
 #include "haylen/input/Settings.hpp"
 #include "haylen/input/Touch.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -22,12 +23,14 @@ class GestureRecognizer final {
   public:
     static constexpr std::string_view kService = "haylen.input.GestureRecognizer";
 
-    // Distances are in design units and times in seconds.
+    // Distances are in design units and times in seconds. A double click interval of 0 takes the one that the person set in the system.
     struct Settings {
         float tapMaxDuration = 0.3F;
         float tapMaxMovement = 24.0F;
-        float doubleTapInterval = 0.35F;
-        float doubleTapDistance = 48.0F;
+        float doubleTapInterval = PressSeries::kFinger.interval;
+        float doubleTapDistance = PressSeries::kFinger.distance;
+        float doubleClickInterval = 0.0F;
+        float doubleClickDistance = PressSeries::kMouse.distance;
         float longPressDuration = 0.5F;
         float swipeMinDistance = 90.0F;
         float swipeMaxDuration = 0.5F;
@@ -35,6 +38,9 @@ class GestureRecognizer final {
 
         // Returns these settings with the ones that the changes name in their place.
         [[nodiscard]] Settings with(const input::Settings::Gestures& changes) const noexcept;
+
+        // Returns the limits of the series of presses, with the double click interval of the system where these settings name none.
+        [[nodiscard]] PressSeries getPressSeries(float systemInterval) const noexcept;
 
         // Throws `std::invalid_argument` for a distance or a time that is negative or not finite.
         void validate() const;
@@ -48,7 +54,8 @@ class GestureRecognizer final {
         followed = &input;
     }
 
-    void update(const Input& input, float deltaSeconds);
+    // Recognizes the gestures of a frame, whose clicks of the mouse pair within the double click interval of the system unless the settings name one.
+    void update(const Input& input, float deltaSeconds, float systemInterval = PressSeries::kMouse.interval);
 
     // Drops every finger, the mouse press and the pinch in progress without recognizing them, which the engine does together with `Input::releaseAll` when the app loses focus or leaves the foreground.
     void cancel() noexcept;
@@ -91,7 +98,7 @@ class GestureRecognizer final {
     static const Settings kDefaultSettings;
 
     void moveTo(Pointer& pointer, math::Vec2 position) const noexcept;
-    void finish(const Pointer& pointer);
+    void finish(const Pointer& pointer, const PressSeries::Limits& limits);
     void recognizePinch(const Input& input);
 
     const Input* followed = nullptr;

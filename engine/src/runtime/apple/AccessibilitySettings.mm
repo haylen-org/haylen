@@ -35,7 +35,7 @@ void AccessibilitySettings::report() {
 platform::AccessibilitySettings AccessibilitySettings::read() {
 #if TARGET_OS_OSX
     NSWorkspace* workspace = NSWorkspace.sharedWorkspace;
-    return {.textScale = 1.0F, .reducedMotion = workspace.accessibilityDisplayShouldReduceMotion == YES, .highContrast = workspace.accessibilityDisplayShouldIncreaseContrast == YES, .reducedTransparency = workspace.accessibilityDisplayShouldReduceTransparency == YES, .screenReader = workspace.voiceOverEnabled == YES};
+    return {.textScale = 1.0F, .reducedMotion = workspace.accessibilityDisplayShouldReduceMotion == YES, .highContrast = workspace.accessibilityDisplayShouldIncreaseContrast == YES, .reducedTransparency = workspace.accessibilityDisplayShouldReduceTransparency == YES, .screenReader = workspace.voiceOverEnabled == YES, .doubleClickInterval = static_cast<float>(NSEvent.doubleClickInterval)};
 #else
     const TextCurve curve = readTextCurve();
     return {.textScale = curve.getFactor(), .textCurve = curve, .reducedMotion = UIAccessibilityIsReduceMotionEnabled() == YES, .highContrast = UIAccessibilityDarkerSystemColorsEnabled() == YES, .reducedTransparency = UIAccessibilityIsReduceTransparencyEnabled() == YES, .screenReader = UIAccessibilityIsVoiceOverRunning() == YES};

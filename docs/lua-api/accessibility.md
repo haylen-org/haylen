@@ -21,6 +21,7 @@ Returns a new table with the settings, as the app last heard of them at the star
 | `highContrast` | boolean | Whether the user wants higher contrast between colors. |
 | `reducedTransparency` | boolean | Whether the user wants opaque surfaces instead of translucent ones. |
 | `screenReader` | boolean | Whether a screen reader runs. A screen reader reads the interface aloud and moves through it with its own gestures. |
+| `doubleClickInterval` | number | The longest time between the two clicks of a double click of the mouse, in seconds. The person sets it on Windows and macOS, and it is `0.5` on the other systems. |
 | `forcedColors` | `false` or table | The colors that the system forces on every app, such as a contrast theme of Windows, or `false` while it forces none. The table holds a [`Color`](math.md#color) for each role below. |
 
 The forced colors are the eight colors that a contrast theme lets the person choose, named as the system colors of CSS. An app that draws with its own colors draws with these while they are on, so text, links and controls keep the contrast that the person picked.
@@ -304,7 +305,9 @@ scene.replace(require('scenes.menu'), {duration = 0.5, effect = 'slideIn', reduc
 | Windows | The text size of the accessibility settings, for every size alike. | The animation effects of the accessibility settings. | The contrast themes. | The transparency effects of the personalization settings. | The screen reader flag that screen readers set. Narrator leaves that flag off, and Windows offers no other documented sign of it, so `screenReader` stays `false` while only Narrator runs. Narrator still reads the UI, because the engine builds the tree once a client of UI Automation asks for it. | The system colors of `GetSysColor` while a contrast theme is on. |
 | Linux | The text scaling factor of the GNOME interface settings, through the settings portal, for every size alike. | The reduced motion of the appearance settings of the portal, which recent portals have. | The contrast of the appearance settings of the portal. | Always `false`, since Linux has no such setting. | The status `ScreenReaderEnabled` of the accessibility bus, which screen readers such as Orca turn on. | Always `false`, since the higher contrast of the portal forces no colors. |
 
-Every platform reports every change while the app runs. A browser announces no change of its default font size or of the colors of a contrast theme that stays on, so the page reads them again whenever the person comes back to it. On Linux the engine reaches the settings portal and the accessibility bus through GIO, which it loads at run time. Without GIO, the portal or the bus the settings keep their defaults.
+The `doubleClickInterval` is the double click speed of the mouse settings on Windows and of the pointer settings on macOS. The engine reads no such setting on the other systems.
+
+Every platform reports every change while the app runs, besides a change of the double click speed of macOS, which macOS announces to no app, so the engine reads it as the app starts and with every change of the other settings. A browser announces no change of its default font size or of the colors of a contrast theme that stays on, so the page reads them again whenever the person comes back to it. On Linux the engine reaches the settings portal and the accessibility bus through GIO, which it loads at run time. Without GIO, the portal or the bus the settings keep their defaults.
 
 ## Events
 

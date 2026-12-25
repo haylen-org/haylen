@@ -304,7 +304,7 @@ int InputBinding::gestures(lua_State* L) {
     return 1;
 }
 
-// Tunes recognition with `setGestureSettings({tapMaxDuration, tapMaxMovement, doubleTapInterval, doubleTapDistance, longPressDuration, swipeMinDistance, swipeMaxDuration, mouse})`.
+// Tunes recognition with `setGestureSettings({tapMaxDuration, tapMaxMovement, doubleTapInterval, doubleTapDistance, doubleClickInterval, doubleClickDistance, longPressDuration, swipeMinDistance, swipeMaxDuration, mouse})`.
 int InputBinding::setGestureSettings(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kGestureFields});
@@ -319,6 +319,8 @@ haylen::input::Settings::Gestures InputBinding::readGestureSettings(const lua::O
     fields.read("tapMaxMovement", settings.tapMaxMovement);
     fields.read("doubleTapInterval", settings.doubleTapInterval);
     fields.read("doubleTapDistance", settings.doubleTapDistance);
+    fields.read("doubleClickInterval", settings.doubleClickInterval);
+    fields.read("doubleClickDistance", settings.doubleClickDistance);
     fields.read("longPressDuration", settings.longPressDuration);
     fields.read("swipeMinDistance", settings.swipeMinDistance);
     fields.read("swipeMaxDuration", settings.swipeMaxDuration);
@@ -359,6 +361,10 @@ int InputBinding::gestureSettings(lua_State* L) {
     lua_setfield(L, -2, "doubleTapInterval");
     lua::Stack::push(L, settings.doubleTapDistance);
     lua_setfield(L, -2, "doubleTapDistance");
+    lua::Stack::push(L, settings.doubleClickInterval);
+    lua_setfield(L, -2, "doubleClickInterval");
+    lua::Stack::push(L, settings.doubleClickDistance);
+    lua_setfield(L, -2, "doubleClickDistance");
     lua::Stack::push(L, settings.longPressDuration);
     lua_setfield(L, -2, "longPressDuration");
     lua::Stack::push(L, settings.swipeMinDistance);

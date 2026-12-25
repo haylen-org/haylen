@@ -510,8 +510,8 @@ TEST_F(InputTest, ReadsSingleTouchesAndDeviceSettings) {
     EXPECT_NE(lua("input.setScrollSpeed(0)").find("The scroll speed must be a positive number."), std::string::npos);
 
     EXPECT_EQ(lua("local s = input.gestureSettings() return s.longPressDuration .. ' ' .. s.swipeMinDistance .. ' ' .. tostring(s.mouse)"), "0.5 90.0 true");
-    lua("input.setGestureSettings({longPressDuration = 0.75, mouse = false})");
-    EXPECT_EQ(lua("local s = input.gestureSettings() return s.longPressDuration .. ' ' .. s.tapMaxMovement .. ' ' .. tostring(s.mouse)"), "0.75 24.0 false");
+    lua("input.setGestureSettings({longPressDuration = 0.75, doubleClickInterval = 0.25, mouse = false})");
+    EXPECT_EQ(lua("local s = input.gestureSettings() return s.longPressDuration .. ' ' .. s.tapMaxMovement .. ' ' .. s.doubleClickInterval .. ' ' .. s.doubleClickDistance .. ' ' .. tostring(s.mouse)"), "0.75 24.0 0.25 6.0 false");
 }
 
 // The settings that an owner adds lie over those of the app, only for the keys it names, and the app reads what acts now.

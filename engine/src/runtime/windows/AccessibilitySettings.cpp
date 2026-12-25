@@ -36,6 +36,7 @@ platform::AccessibilitySettings AccessibilitySettings::read() {
         .reducedTransparency = Settings::readUserNumber(Settings::kPersonalizeKey, L"EnableTransparency", 1) == 0,
         .screenReader = screenReader != FALSE,
         .forcedColors = highContrast ? std::optional(readSystemColors()) : std::nullopt,
+        .doubleClickInterval = static_cast<float>(GetDoubleClickTime()) / 1000.0F,
     };
 }
 

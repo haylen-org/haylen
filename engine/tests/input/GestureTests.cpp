@@ -42,9 +42,9 @@ class GestureTest : public ::testing::Test {
     }
 
     // Runs one frame and returns the names of what was recognized.
-    std::vector<std::string> frame(float seconds = 0.05F) {
+    std::vector<std::string> frame(float seconds = 0.05F, float systemInterval = PressSeries::kMouse.interval) {
         input.advance(seconds);
-        gestures.update(input, seconds);
+        gestures.update(input, seconds, systemInterval);
         std::vector<std::string> names;
         for (const Gesture& gesture : gestures.getGestures()) {
             names.emplace_back(gesture.type);
@@ -91,6 +91,34 @@ TEST_F(GestureTest, RecognizesTapsAndDoubleTaps) {
     touch(haylen::platform::Event::Type::TouchBegan, {{4, {300.0F, 300.0F}}});
     touch(haylen::platform::Event::Type::TouchEnded, {{4, {300.0F, 300.0F}}});
     EXPECT_EQ(frame(), Names{"tap"});
+}
+
+// The clicks of the mouse pair within the time that the person set in the system, or within the one of the app, and only in one place.
+TEST_F(GestureTest, PairsTheClicksOfTheMouseWithinTheTimeOfTheSystem) {
+    struct Case {
+        float system = 0.0F;
+        float app = 0.0F;
+        float pause = 0.0F;
+        float way = 0.0F;
+        bool pairs = false;
+    };
+
+    const std::vector<Case> cases = {{0.5F, 0.0F, 0.4F, 2.0F, true}, {0.5F, 0.0F, 0.4F, 20.0F, false}, {0.5F, 0.0F, 0.6F, 2.0F, false}, {0.9F, 0.0F, 0.6F, 2.0F, true}, {0.9F, 0.2F, 0.4F, 2.0F, false}};
+    for (const Case& entry : cases) {
+        SCOPED_TRACE(::testing::Message() << "system " << entry.system << ", app " << entry.app << ", pause " << entry.pause << ", way " << entry.way);
+        gestures.setSettings({.doubleClickInterval = entry.app});
+        frame(5.0F, entry.system);
+        mouse(haylen::platform::Event::Type::MouseDown, {100.0F, 100.0F});
+        mouse(haylen::platform::Event::Type::MouseUp, {100.0F, 100.0F});
+        ASSERT_EQ(frame(0.01F, entry.system), Names{"tap"});
+
+        frame(entry.pause, entry.system);
+        const haylen::math::Vec2 second{100.0F + entry.way, 100.0F};
+        mouse(haylen::platform::Event::Type::MouseMove, second);
+        mouse(haylen::platform::Event::Type::MouseDown, second);
+        mouse(haylen::platform::Event::Type::MouseUp, second);
+        EXPECT_EQ(frame(0.01F, entry.system), (entry.pairs ? Names{"tap", "doubleTap"} : Names{"tap"}));
+    }
 }
 
 TEST_F(GestureTest, CancelledPressesNeverEndAsGestures) {

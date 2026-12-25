@@ -3,12 +3,14 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/PressSeries.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/Window.hpp"
@@ -117,6 +119,42 @@ TEST_F(BackendTest, ShowsTheCursorThatAControlAsksForInAFrame) {
 
     frame();
     EXPECT_EQ(fixture.device().getCursor(), platform::Window::Cursor::Default);
+}
+
+// A finger comes back faster and lands farther away than a mouse, whose clicks count together within the time that the person set in the system, and a flick is no part of a series.
+TEST_F(BackendTest, CountsQuickPressesByTheDevice) {
+    using Device = PointerEvent::Device;
+    struct Case {
+        Device device = Device::Mouse;
+        float mouseInterval = 0.0F;
+        float pause = 0.0F;
+        float way = 0.0F;
+        float drag = 0.0F;
+        int clicks = 0;
+    };
+
+    const std::vector<Case> cases = {
+        {Device::Mouse, 0.5F, 0.4F, 3.0F, 0.0F, 2}, {Device::Mouse, 0.5F, 0.4F, 20.0F, 0.0F, 1}, {Device::Mouse, 0.5F, 0.6F, 0.0F, 0.0F, 1}, {Device::Mouse, 0.9F, 0.6F, 0.0F, 0.0F, 2}, {Device::Touch, 0.9F, 0.3F, 40.0F, 0.0F, 2}, {Device::Touch, 0.9F, 0.4F, 0.0F, 0.0F, 1}, {Device::Touch, 0.9F, 0.2F, 0.0F, 100.0F, 1},
+    };
+
+    for (const Case& entry : cases) {
+        SCOPED_TRACE(::testing::Message() << "interval " << entry.mouseInterval << ", pause " << entry.pause << ", way " << entry.way << ", drag " << entry.drag);
+        PointerFrame pointer;
+        pointer.setPressSeries({.mouse = {.interval = entry.mouseInterval, .distance = input::PressSeries::kMouse.distance}});
+        // clang-format off
+        const auto step = [&pointer, &entry](float x, bool down, float seconds) {
+            pointer.apply({.device = entry.device, .position = math::Vec2{x, 50.0F}});
+            pointer.apply({.kind = PointerFrame::Input::Kind::Button, .device = entry.device, .down = down});
+            pointer.advance(seconds);
+        };
+        // clang-format on
+        step(100.0F, true, 0.01F);
+        ASSERT_EQ(pointer.getButton().clicks, 1);
+        step(100.0F + entry.drag, true, 0.01F);
+        step(100.0F, false, 0.01F);
+        step(100.0F + entry.way, true, entry.pause);
+        EXPECT_EQ(pointer.getButton().clicks, entry.clicks);
+    }
 }
 
 // Frames that move, press and release the pointer as other frames did allocate nothing for its inputs.

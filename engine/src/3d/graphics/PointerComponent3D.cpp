@@ -32,11 +32,11 @@ void PointerComponent3D::stop() noexcept {
     shared->copies = nullptr;
 }
 
-void PointerComponent3D::beginFrame(double seconds, const input::GestureRecognizer::Settings& gestures, float pixelsPerPoint) {
+void PointerComponent3D::beginFrame(double seconds, const input::GestureRecognizer::Settings& gestures, float doubleClickInterval, float pixelsPerPoint) {
     ++shared->frame;
     shared->seconds += seconds;
     shared->longPressDuration = gestures.longPressDuration;
-    shared->clickInterval = gestures.doubleTapInterval;
+    shared->pressSeries = gestures.getPressSeries(doubleClickInterval);
     shared->pixelsPerPoint = pixelsPerPoint;
     updating.clear();
     for (const std::weak_ptr<NodePointers3D>& entry : shared->trees) {
