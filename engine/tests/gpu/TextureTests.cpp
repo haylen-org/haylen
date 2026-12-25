@@ -1008,13 +1008,13 @@ TEST_P(GpuTextureTest, SamplesTheLevelAboveTheLevelThatAPassDrawsInto) {
     EXPECT_TRUE(isNear(sample("textured", chain, sampler, {1.0F, 0.0F, 0.0F, 1.0F}).at(0, 0), color));
 }
 
-// Every kind of buffer of the platform that the device imports reads back the color of its pixels without a copy at the slot of a stream frame, and the device lets go of the buffer once the GPU no longer reads it.
+// Every kind of buffer of the platform that the device imports reads back the color of its pixels without a copy at the slot of a stream frame, and the device lets go of the buffer once the GPU no longer reads it. The `VideoFrame` of a browser belongs to the engine side of a page, which the program of these tests has none of, so the camera of the demo plugin of the test project shows those.
 TEST_P(GpuTextureTest, SamplesFramesOfEveryBufferThatTheDeviceImports) {
-    if (capabilities().frameImports == 0) {
-        GTEST_SKIP() << "The graphics API of this device imports no buffer of the platform.";
+    constexpr std::array<FrameKind, 5> kinds{FrameKind::PixelBuffer, FrameKind::IoSurface, FrameKind::HardwareBuffer, FrameKind::SharedHandle, FrameKind::DmaBuf};
+    if (std::ranges::none_of(kinds, [this](FrameKind kind) { return capabilities().hasFrameImport(kind); })) {
+        GTEST_SKIP() << "The graphics API of this device imports no buffer that a program makes without a page.";
     }
 
-    constexpr std::array<FrameKind, 6> kinds{FrameKind::PixelBuffer, FrameKind::IoSurface, FrameKind::HardwareBuffer, FrameKind::VideoFrame, FrameKind::SharedHandle, FrameKind::DmaBuf};
     const Device::Sampler sampler = makeSampler(kNearest);
     for (const FrameKind kind : kinds) {
         if (!capabilities().hasFrameImport(kind)) {

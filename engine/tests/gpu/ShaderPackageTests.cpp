@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -36,7 +37,7 @@ class GpuShaderPackageTest : public test::GpuFixture {
     }
 };
 
-// The code that the shader compiler writes for the language of each device compiles, links and fits the bindings of the device for every program and variant of the renderer, including the ones no reference scene draws, and the graphics API makes a pipeline of one program of each reflection from what the package says of its inputs, bindings and outputs.
+// The code that the shader compiler writes for the language of each device compiles, links and fits the bindings of the device for every program and variant of the renderer, including the ones no reference scene draws, besides those of cube arrays on a device without them, and the graphics API makes a pipeline of one program of each reflection from what the package says of its inputs, bindings and outputs.
 TEST_P(GpuShaderPackageTest, MakesEveryProgramOfTheRenderer) {
     const std::array<std::span<const std::uint8_t>, 18> packages{
         core::EmbeddedFiles::getSpriteShader(), core::EmbeddedFiles::getTextShader(), core::EmbeddedFiles::getMeshShader(), core::EmbeddedFiles::getBlendShader(), core::EmbeddedFiles::getCompositeShader(), core::EmbeddedFiles::getLightShader(), core::EmbeddedFiles::getMetaballShader(), core::EmbeddedFiles::getFieldShader(), core::EmbeddedFiles::getProgressiveShader(), core::EmbeddedFiles::getRecolorShader(), core::EmbeddedFiles::getEffectShader(), core::EmbeddedFiles::getShapeShader(), core::EmbeddedFiles::getBoxShader(), core::EmbeddedFiles::getBackdropShader(), core::EmbeddedFiles::getGlassShader(), core::EmbeddedFiles::getFilterShader(), core::EmbeddedFiles::getStreamShader(), core::EmbeddedFiles::getTexelsShader(),
@@ -49,11 +50,16 @@ TEST_P(GpuShaderPackageTest, MakesEveryProgramOfTheRenderer) {
         resource->graveyard = programGraveyard;
         std::set<const graphics::ShaderResource::LayoutInfo*> reflections;
         for (const auto& [name, info] : resource->programs) {
+            const graphics::ShaderResource::LayoutInfo& layout = resource->getLayout(name, device());
+            const bool samplesCubeArrays = std::ranges::find(layout.textures, Device::TextureType::CubeArray, &graphics::ShaderResource::TextureInfo::type) != layout.textures.end();
+            if (samplesCubeArrays && !capabilities().cubeArrays) {
+                continue;
+            }
+
             const std::string label = "The program \"" + resource->name + "/" + std::string(name) + "\" did not make.";
             EXPECT_NO_THROW(static_cast<void>(resource->getProgram(device(), getPreparations(), name))) << label;
             ++programs;
 
-            const graphics::ShaderResource::LayoutInfo& layout = resource->getLayout(name, device());
             if (!info.compute && reflections.insert(&layout).second) {
                 EXPECT_NO_THROW(makePipeline(resource->getProgram(device(), getPreparations(), name).program.get(), layout)) << label;
             }
