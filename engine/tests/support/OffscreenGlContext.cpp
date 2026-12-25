@@ -7,7 +7,12 @@
 #include <format>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <string_view>
+
+#if defined(__ANDROID__)
+#include "runtime/android/GlesVersion.hpp"
+#endif
 
 namespace haylen::test {
 
@@ -98,11 +103,19 @@ OffscreenGlContext::OffscreenGlContext(gpu::Api api, int pixelsWide, int pixelsH
     const std::array<EGLint, 11> desktopAttributes{EGL_CONTEXT_MAJOR_VERSION_KHR, 4, EGL_CONTEXT_MINOR_VERSION_KHR, 3, EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT_KHR, EGL_CONTEXT_FLAGS_KHR, EGL_CONTEXT_OPENGL_DEBUG_BIT_KHR | EGL_CONTEXT_OPENGL_ROBUST_ACCESS_BIT_KHR, EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY_KHR, EGL_LOSE_CONTEXT_ON_RESET_KHR, EGL_NONE};
     const char* extensions = eglQueryString(made, EGL_EXTENSIONS);
     const bool resets = extensions != nullptr && std::string_view(extensions).find("EGL_EXT_create_context_robustness") != std::string_view::npos;
-    const std::array<EGLint, 7> embeddedAttributes{EGL_CONTEXT_MAJOR_VERSION_KHR, 3, EGL_CONTEXT_MINOR_VERSION_KHR, 0, resets ? EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY_EXT : EGL_NONE, EGL_LOSE_CONTEXT_ON_RESET_EXT, EGL_NONE};
+
+    // A context of Android asks for the version that the contexts of apps ask for there, since the emulator reports OpenGL ES 3.1 in a context of 3.0 too and refuses the compute shaders and the storage buffers of 3.1 in it.
+#if defined(__ANDROID__)
+    const platform::android::GlesVersion declared = platform::android::GlesVersion::read();
+    const std::array<EGLint, 2> version{declared.major, declared.minor};
+#else
+    const std::array<EGLint, 2> version{3, 0};
+#endif
+    const std::array<EGLint, 7> embeddedAttributes{EGL_CONTEXT_MAJOR_VERSION_KHR, version[0], EGL_CONTEXT_MINOR_VERSION_KHR, version[1], resets ? EGL_CONTEXT_OPENGL_RESET_NOTIFICATION_STRATEGY_EXT : EGL_NONE, EGL_LOSE_CONTEXT_ON_RESET_EXT, EGL_NONE};
     context = eglCreateContext(made, chosen, EGL_NO_CONTEXT, desktop ? desktopAttributes.data() : embeddedAttributes.data());
     if (context == EGL_NO_CONTEXT) {
         eglDestroySurface(made, surface);
-        throw std::runtime_error(std::format("EGL could not make an {} context.", desktop ? "OpenGL 4.3 core" : "OpenGL ES 3.0"));
+        throw std::runtime_error(desktop ? std::string("EGL could not make an OpenGL 4.3 core context.") : std::format("EGL could not make an OpenGL ES {}.{} context.", version[0], version[1]));
     }
 
     try {

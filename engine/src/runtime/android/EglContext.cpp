@@ -30,9 +30,7 @@ EglContext::EglContext(int sampleCount, bool validation) : display(eglGetDisplay
         throw std::runtime_error("EGL offers no configuration of OpenGL ES 3 with 8 bits of red, green and blue and a depth and stencil buffer.");
     }
 
-    // Devices that predate OpenGL ES 3 declare an older version, and an app still asks for 3.0 there.
-    const GlesVersion declared = GlesVersion::read();
-    const GlesVersion version = declared.major >= 3 ? declared : GlesVersion{};
+    const GlesVersion version = GlesVersion::read();
     const std::vector<EGLint> attributes = describeContext(version, validation);
     context = eglCreateContext(display, config, EGL_NO_CONTEXT, attributes.data());
     if (context == EGL_NO_CONTEXT) {

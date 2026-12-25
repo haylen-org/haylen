@@ -23,7 +23,7 @@ gpu::Surface surface{.kind = gpu::SurfaceKind::Gl, .gl = &context, .size = {.wid
 std::unique_ptr<gpu::Device> device = gpu::Devices::create(gpu::Api::OpenGl, surface, {.validation = true});
 ```
 
-The context stays current on the frame thread for the whole life of the device. The device needs a context, so it cannot start without a surface. The tests of the engine make one with `test::OffscreenGlContext`, which opens an OpenGL or OpenGL ES context on a hidden pixel buffer through EGL on Linux and Android, with Mesa in a container or on the Android emulator, through WGL on Windows, and on the canvas of the page on the web.
+The context stays current on the frame thread for the whole life of the device. The device needs a context, so it cannot start without a surface. The tests of the engine make one with `test::OffscreenGlContext`, which opens an OpenGL or OpenGL ES context on a hidden pixel buffer through EGL on Linux and Android, with Mesa in a container or on the Android emulator, through WGL on Windows, and on the canvas of the page on the web. On Android that context asks for the version of OpenGL ES that the device declares in `ro.opengles.version`, as the contexts of apps do, since an emulator that runs OpenGL ES 3.1 reports 3.1 in a context of 3.0 too, while it refuses the compute shaders, the storage buffers, the indirect draws and the multisampled textures of 3.1 there.
 
 When the window goes away, such as an Android app in the background, the platform keeps the context and calls `detachSurface`. A pass into the swapchain then records nothing. `attachSurface` takes the same context back with its new drawable, so no object is lost.
 

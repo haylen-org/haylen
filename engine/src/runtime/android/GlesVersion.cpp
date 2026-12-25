@@ -22,7 +22,8 @@ GlesVersion GlesVersion::fromProperty(std::string_view value) {
 GlesVersion GlesVersion::read() {
     std::array<char, PROP_VALUE_MAX> value{};
     const int length = __system_property_get("ro.opengles.version", value.data());
-    return fromProperty(std::string_view(value.data(), static_cast<std::size_t>(length)));
+    const GlesVersion declared = fromProperty(std::string_view(value.data(), static_cast<std::size_t>(length)));
+    return declared.major >= 3 ? declared : GlesVersion{};
 }
 #endif
 

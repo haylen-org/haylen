@@ -14,6 +14,7 @@ class GlesVersion final {
     [[nodiscard]] static GlesVersion fromProperty(std::string_view value);
 
 #if defined(__ANDROID__)
+    // Devices that predate OpenGL ES 3 declare an older version, and an app still asks for 3.0 there.
     [[nodiscard]] static GlesVersion read();
 #endif
 };

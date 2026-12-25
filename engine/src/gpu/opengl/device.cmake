@@ -70,6 +70,10 @@ else()
   else()
     list(APPEND HAYLEN_GPU_OFFSCREEN_SOURCES "${HAYLEN_ENGINE_DIR}/tests/support/OffscreenGlContext.cpp")
     list(APPEND HAYLEN_GPU_OFFSCREEN_LIBRARIES EGL)
+    # A context of Android asks for the version that the contexts of apps ask for there.
+    if(ANDROID)
+      list(APPEND HAYLEN_GPU_OFFSCREEN_LIBRARIES haylen-system-readers)
+    endif()
   endif()
 endif()
 
