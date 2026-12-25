@@ -8864,7 +8864,7 @@ A revisão final do `README.md`, de `docs` e do `AGENTS.md`, para que uma pessoa
 - **Priority:** low
 - **Complexity:** 3
 - **Parent:** [KB-288 · Documentação final e repositório sem passado](#kb-288)
-- **Progress:** O texto novo e as quatro imagens estão na `main`: um jogo 2D, um jogo 3D, uma página do projeto de testes e um app. Falta seguir o início rápido palavra por palavra numa máquina limpa.
+- **Progress:** O texto novo e as quatro imagens estão na `main`. O início rápido funciona do primeiro ao penúltimo comando num Ubuntu limpo, sem gcc, com um app em Lua e outro em C++: a janela abre, o plugin responde e um arquivo salvo aparece no app. Faltam o último comando, que abre o app no navegador, e a medida do tempo da primeira compilação numa máquina livre.
 
 #### Description
 
@@ -24427,7 +24427,7 @@ O defeito foi achado pela leitura do código e ainda não foi visto rodando.
 - **Priority:** high
 - **Complexity:** 3
 - **Parent:** [KB-431](#kb-431)
-- **Progress:** Na `main`. As suítes passam num Mac M4, e a verificação da web passa no WebGL2, na página e no modo Worker. Falta a mesma verificação no WebGPU e o menu de edição dentro do popup de um campo de cor, com o mouse e com um dedo.
+- **Progress:** Na `main`. As suítes passam num Mac M4, e a verificação da web passa no WebGPU e no WebGL2, na página e no modo Worker. Falta o menu de edição dentro do popup de um campo de cor, com o mouse e com um dedo.
 
 #### Description
 
@@ -24445,7 +24445,7 @@ A leitura do código mostra que a dica de um controle, a imagem de um item arras
 #### Testes pendentes
 
 - [x] **Qualquer desktop:** `haylen engine test`, suítes `NativeViewTest` e `PopupTest` do programa `haylen-tests`. Esperado: O menu de um botão desenhado antes da vista fica com a sua parte dos cliques e aparece na camada sobre a vista.
-- [ ] **Web, WebGPU e WebGL2:** A verificação `nativeViews` das páginas da web. Esperado: O menu aparece por cima da vista e recebe o clique, nas duas APIs.
+- [x] **Web, WebGPU e WebGL2:** A verificação `nativeViews` das páginas da web. Esperado: O menu aparece por cima da vista e recebe o clique, nas duas APIs.
 - [ ] **Qualquer desktop, com o mouse e com um dedo:** Editar o campo hexadecimal dentro do popup de um campo de cor e escolher um comando do menu de edição. Esperado: O menu e as alças aparecem por cima do popup, o comando age no campo e o popup continua aberto.
 
 #### Attachments
