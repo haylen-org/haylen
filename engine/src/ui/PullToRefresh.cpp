@@ -5,9 +5,10 @@
 
 namespace haylen::ui {
 
-void PullToRefresh::setRange(float pullDistance, float restHeight, float viewLength, bool reducedMotion) noexcept {
+void PullToRefresh::setRange(float pullDistance, float restHeight, float ringHeight, float viewLength, bool reducedMotion) noexcept {
     distance = pullDistance;
     rest = restHeight;
+    ring = ringHeight;
     view = viewLength;
     reduced = reducedMotion;
 }
@@ -80,12 +81,12 @@ double PullToRefresh::getGap() const noexcept {
 }
 
 PullToRefresh::Ring PullToRefresh::getRing() const noexcept {
-    const double open = getGap();
-    if (open <= 0.0) {
+    const double room = getGap() - ring;
+    if (room <= 0.0) {
         return {};
     }
 
-    const float presence = reduced ? 1.0F : static_cast<float>(std::min(1.0, open / std::max(rest, 1.0)));
+    const float presence = reduced ? 1.0F : static_cast<float>(std::min(1.0, room / std::max(rest - ring, 1.0)));
     if (working || worked) {
         return {.closed = kTurningShare, .presence = presence, .turning = true};
     }

@@ -1601,7 +1601,8 @@ void Collection::moveRefreshGap(Context& context) {
     }
 
     const float rest = context.getMetric(Theme::Metric::ControlHeight) * kRefreshRest;
-    pullToRefresh->setRange(context.getMetric(Theme::Metric::RefreshDistance), rest, getMainLength(), context.getConditions().has(StyleKey::Condition::ReducedMotion));
+    const float ring = context.getMetric(Theme::Metric::ControlHeight) * kRefreshRadius * 2.0F;
+    pullToRefresh->setRange(context.getMetric(Theme::Metric::RefreshDistance), rest, ring, getMainLength(), context.getConditions().has(StyleKey::Condition::ReducedMotion));
     pullToRefresh->update(context.getDeltaSeconds(), refreshing, dragging);
     takeRefreshGap();
 }
@@ -2365,7 +2366,7 @@ void Collection::drawRefresh(Context& context) {
         return;
     }
 
-    const float radius = context.getMetric(Theme::Metric::ControlHeight) * kRefreshRadius * ring.presence;
+    const float radius = context.getMetric(Theme::Metric::ControlHeight) * kRefreshRadius;
     const auto middle = static_cast<float>(refreshGap * 0.5 - scroller->getOffset());
     const math::Vec2 center{viewport.getCenter().x, viewport.y + middle};
     const math::Color accent = context.getColor(Theme::Color::Accent);

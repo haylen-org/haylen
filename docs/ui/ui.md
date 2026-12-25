@@ -1434,7 +1434,7 @@ gui:collection('posters'):setItems({{id = 'a', title = 'Harbor'}, {id = 'b', tit
 
 ### Pull to refresh
 
-A list with `refreshable = true` refreshes as people know it from their phones. A finger pulls the list down past its start, and the rows give way like a rubber band. A ring in the gap above them closes as the finger goes. Once it is closed, letting go reports `refresh`. A finger that goes back up before it lets go refreshes nothing.
+A list with `refreshable = true` refreshes as people know it from their phones. A finger pulls the list down past its start, and the rows give way like a rubber band. A ring fades in above them as soon as the gap has room for it, and closes as the finger goes. Once it is closed, letting go reports `refresh`. A finger that goes back up before it lets go refreshes nothing.
 
 The list then rests under the turning ring until the app sets `refreshing` back to `false`. Then the rows glide back up. The app may set `refreshing` to `true` as well, such as for a button that refreshes, since a mouse, the keys, a gamepad and a remote pull nothing.
 

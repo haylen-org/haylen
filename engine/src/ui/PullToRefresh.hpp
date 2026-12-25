@@ -5,15 +5,15 @@ namespace haylen::ui {
 // The pull of a finger past the start of a vertical list and the gap that it opens over the first row, where a ring shows how far the pull is and that the app refreshes. The pull counts how far the finger went, whatever the scroll physics do past an end, and the gap follows it with the give of a rubber band.
 class PullToRefresh final {
   public:
-    // What the ring shows: how much of it is closed, how large it is, from 0 to 1, and whether it turns while the app refreshes.
+    // What the ring shows: how much of it is closed, how much of its color shows, from 0 to 1, and whether it turns while the app refreshes. The ring keeps its size and fades in once the gap has room for all of it.
     struct Ring {
         float closed = 0.0F;
         float presence = 0.0F;
         bool turning = false;
     };
 
-    // Sets how far a finger pulls until letting go refreshes, how tall the gap stays while the app refreshes, how long the view is and whether the system reduces motion, in UI units, before anything else of the frame.
-    void setRange(float pullDistance, float restHeight, float viewLength, bool reducedMotion) noexcept;
+    // Sets how far a finger pulls until letting go refreshes, how tall the gap stays while the app refreshes, how tall the ring is, how long the view is and whether the system reduces motion, in UI units, before anything else of the frame.
+    void setRange(float pullDistance, float restHeight, float ringHeight, float viewLength, bool reducedMotion) noexcept;
 
     // Takes the travel of the finger past the start of content that lies `start` past it, in the direction of the scroll offset, and returns the part that moves the content.
     [[nodiscard]] double take(double start, double travel) noexcept;
@@ -56,6 +56,7 @@ class PullToRefresh final {
 
     double distance = 0.0;
     double rest = 0.0;
+    double ring = 0.0;
     double view = 0.0;
     double pull = 0.0;
     double gap = 0.0;
