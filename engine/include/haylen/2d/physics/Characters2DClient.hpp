@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `5f32165d1fd2db5e84bb0ca3fe5b8fdcb4c629d8b66e79209d3cc180ad68df5d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `dddbc5f996db52a702b59cb9859f23df95929c753fb0960c308d4b435d007e5b`.
 #pragma once
 
 #include <cstdint>
@@ -14,9 +14,67 @@
 
 namespace haylen::physics2d {
 
-// The client of the service `haylen.physics2d.Characters2D`, which calls the table of its provider. The characters that walk through the 2D worlds, which plugins make and move, whoever made them: a plugin, a script or C++. A character is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows each character, so rays, sensors and other bodies meet it. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. Its state joins the saved states and the state hash of its world.
+// The client of the service `haylen.physics2d.Characters2D`, which calls the table of its provider. The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world.
 class Characters2DClient final {
   public:
+    // A new rigid character, whose every option counts as it is.
+    struct RigidOptions {
+        HaylenHandle shape{};
+        haylen::math::Vec2 position{};
+        float maxSlopeAngle{};
+        float mass{};
+        float friction{};
+        float gravityScale{};
+        Simulation2DClient::Filter filter{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPhysics2DCharacters2DRigidOptions toC(const RigidOptions& value) noexcept {
+            HaylenPhysics2DCharacters2DRigidOptions result{};
+            result.header.type = HAYLEN_PHYSICS2D_CHARACTERS2D_RIGID_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.shape = value.shape;
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.maxSlopeAngle = value.maxSlopeAngle;
+            result.mass = value.mass;
+            result.friction = value.friction;
+            result.gravityScale = value.gravityScale;
+            result.filter = Simulation2DClient::Filter::toC(value.filter);
+            return result;
+        }
+        [[nodiscard]] static RigidOptions fromC(const HaylenPhysics2DCharacters2DRigidOptions& value) noexcept {
+            RigidOptions result;
+            result.shape = value.shape;
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.maxSlopeAngle = value.maxSlopeAngle;
+            result.mass = value.mass;
+            result.friction = value.friction;
+            result.gravityScale = value.gravityScale;
+            result.filter = Simulation2DClient::Filter::fromC(value.filter);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The settings of a rigid character that change while it lives, while the others are those of its body.
+    struct RigidSettings {
+        float maxSlopeAngle{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPhysics2DCharacters2DRigidSettings toC(const RigidSettings& value) noexcept {
+            HaylenPhysics2DCharacters2DRigidSettings result{};
+            result.header.type = HAYLEN_PHYSICS2D_CHARACTERS2D_RIGID_SETTINGS_TYPE;
+            result.header.next = value.next;
+            result.maxSlopeAngle = value.maxSlopeAngle;
+            return result;
+        }
+        [[nodiscard]] static RigidSettings fromC(const HaylenPhysics2DCharacters2DRigidSettings& value) noexcept {
+            RigidSettings result;
+            result.maxSlopeAngle = value.maxSlopeAngle;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // A character of a world.
     struct CharacterEntry {
         HaylenHandle character{};
@@ -55,12 +113,27 @@ class Characters2DClient final {
         return Simulation2DClient::CharacterOptions::fromC(result);
     }
 
+    [[nodiscard]] Characters2DClient::RigidOptions getDefaultRigidOptions() const noexcept {
+        HaylenPhysics2DCharacters2DRigidOptions result{};
+        table->getDefaultRigidOptions(self, &result);
+        return Characters2DClient::RigidOptions::fromC(result);
+    }
+
     [[nodiscard]] HaylenHandle create(HaylenHandle world, HaylenOwner owner, const Simulation2DClient::CharacterOptions& options) const {
         const HaylenPhysics2DSimulation2DCharacterOptions optionsValue = Simulation2DClient::CharacterOptions::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->create(self, world, owner, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "create");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle createRigid(HaylenHandle world, HaylenOwner owner, const Characters2DClient::RigidOptions& options) const {
+        const HaylenPhysics2DCharacters2DRigidOptions optionsValue = Characters2DClient::RigidOptions::toC(options);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->createRigid(self, world, owner, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "createRigid");
         return result;
     }
 
@@ -81,6 +154,14 @@ class Characters2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->findOfBody(self, world, body, &result, failure.getError());
         failure.check(code, kName, "findOfBody");
+        return result;
+    }
+
+    [[nodiscard]] bool isRigid(HaylenHandle character) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->isRigid(self, character, &result, failure.getError());
+        failure.check(code, kName, "isRigid");
         return result;
     }
 
@@ -106,6 +187,20 @@ class Characters2DClient final {
         failure.check(code, kName, "dropThrough");
     }
 
+    [[nodiscard]] haylen::math::Vec2 getVelocity(HaylenHandle character) const {
+        HaylenVec2 result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getVelocity(self, character, &result, failure.getError());
+        failure.check(code, kName, "getVelocity");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    void setVelocity(HaylenHandle character, haylen::math::Vec2 velocity) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setVelocity(self, character, haylen::core::ContractValues::toC(velocity), failure.getError());
+        failure.check(code, kName, "setVelocity");
+    }
+
     void setPosition(HaylenHandle character, haylen::math::Vec2 position) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setPosition(self, character, haylen::core::ContractValues::toC(position), failure.getError());
@@ -128,6 +223,14 @@ class Characters2DClient final {
         return CharacterMotion2DClient::Ground::fromC(result);
     }
 
+    [[nodiscard]] bool setShape(HaylenHandle character, HaylenHandle shape) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setShape(self, character, shape, &result, failure.getError());
+        failure.check(code, kName, "setShape");
+        return result;
+    }
+
     [[nodiscard]] HaylenHandle getBody(HaylenHandle character) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
@@ -141,6 +244,13 @@ class Characters2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->configure(self, character, &optionsValue, failure.getError());
         failure.check(code, kName, "configure");
+    }
+
+    void configureRigid(HaylenHandle character, const Characters2DClient::RigidSettings& options) const {
+        const HaylenPhysics2DCharacters2DRigidSettings optionsValue = Characters2DClient::RigidSettings::toC(options);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->configureRigid(self, character, &optionsValue, failure.getError());
+        failure.check(code, kName, "configureRigid");
     }
 
     [[nodiscard]] HaylenInstance getInstance(HaylenHandle character) const {

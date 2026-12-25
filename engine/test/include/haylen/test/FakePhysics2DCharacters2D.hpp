@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `92bbea148e149a2cb2b915a3ac6344a15308974f1de9372c5749b4dc7dbfbf38`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `69382b9cded8b61716d03ddb9dd32bee17d749aeeff61625876bce81468d92b8`.
 #pragma once
 
 #include <functional>
@@ -14,18 +14,25 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
   public:
     struct Answers {
         std::function<haylen::physics2d::Simulation2DClient::CharacterOptions()> getDefaultOptions;
+        std::function<haylen::physics2d::Characters2DClient::RigidOptions()> getDefaultRigidOptions;
         std::function<HaylenHandle(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Simulation2DClient::CharacterOptions& options)> create;
+        std::function<HaylenHandle(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Characters2DClient::RigidOptions& options)> createRigid;
         std::function<void(HaylenHandle character)> release;
         std::function<void(HaylenHandle world, HaylenSink characters)> listCharacters;
         std::function<HaylenHandle(HaylenHandle world, HaylenHandle body)> findOfBody;
+        std::function<bool(HaylenHandle character)> isRigid;
         std::function<haylen::math::Vec2(HaylenHandle character, haylen::math::Vec2 delta)> move;
         std::function<haylen::math::Vec2(HaylenHandle character, haylen::math::Vec2 velocity)> clip;
         std::function<void(HaylenHandle character, float seconds)> dropThrough;
+        std::function<haylen::math::Vec2(HaylenHandle character)> getVelocity;
+        std::function<void(HaylenHandle character, haylen::math::Vec2 velocity)> setVelocity;
         std::function<void(HaylenHandle character, haylen::math::Vec2 position)> setPosition;
         std::function<haylen::physics2d::CharacterMotion2DClient::State(HaylenHandle character)> getState;
         std::function<haylen::physics2d::CharacterMotion2DClient::Ground(HaylenHandle character)> getGround;
+        std::function<bool(HaylenHandle character, HaylenHandle shape)> setShape;
         std::function<HaylenHandle(HaylenHandle character)> getBody;
         std::function<void(HaylenHandle character, const haylen::physics2d::CharacterMotion2DClient::Options& options)> configure;
+        std::function<void(HaylenHandle character, const haylen::physics2d::Characters2DClient::RigidSettings& options)> configureRigid;
         std::function<HaylenInstance(HaylenHandle character)> getInstance;
         std::function<HaylenHandle(HaylenInstance instance)> fromInstance;
     };
@@ -41,10 +48,26 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
         return {};
     }
 
+    [[nodiscard]] haylen::physics2d::Characters2DClient::RigidOptions getDefaultRigidOptions() noexcept override {
+        calls.emplace_back("getDefaultRigidOptions");
+        if (answers.getDefaultRigidOptions) {
+            return answers.getDefaultRigidOptions();
+        }
+        return {};
+    }
+
     [[nodiscard]] HaylenHandle create(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Simulation2DClient::CharacterOptions& options) override {
         calls.emplace_back("create");
         if (answers.create) {
             return answers.create(world, owner, options);
+        }
+        return {};
+    }
+
+    [[nodiscard]] HaylenHandle createRigid(HaylenHandle world, HaylenOwner owner, const haylen::physics2d::Characters2DClient::RigidOptions& options) override {
+        calls.emplace_back("createRigid");
+        if (answers.createRigid) {
+            return answers.createRigid(world, owner, options);
         }
         return {};
     }
@@ -67,6 +90,14 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
         calls.emplace_back("findOfBody");
         if (answers.findOfBody) {
             return answers.findOfBody(world, body);
+        }
+        return {};
+    }
+
+    [[nodiscard]] bool isRigid(HaylenHandle character) override {
+        calls.emplace_back("isRigid");
+        if (answers.isRigid) {
+            return answers.isRigid(character);
         }
         return {};
     }
@@ -94,6 +125,21 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
         }
     }
 
+    [[nodiscard]] haylen::math::Vec2 getVelocity(HaylenHandle character) override {
+        calls.emplace_back("getVelocity");
+        if (answers.getVelocity) {
+            return answers.getVelocity(character);
+        }
+        return {};
+    }
+
+    void setVelocity(HaylenHandle character, haylen::math::Vec2 velocity) override {
+        calls.emplace_back("setVelocity");
+        if (answers.setVelocity) {
+            answers.setVelocity(character, velocity);
+        }
+    }
+
     void setPosition(HaylenHandle character, haylen::math::Vec2 position) override {
         calls.emplace_back("setPosition");
         if (answers.setPosition) {
@@ -117,6 +163,14 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
         return {};
     }
 
+    [[nodiscard]] bool setShape(HaylenHandle character, HaylenHandle shape) override {
+        calls.emplace_back("setShape");
+        if (answers.setShape) {
+            return answers.setShape(character, shape);
+        }
+        return {};
+    }
+
     [[nodiscard]] HaylenHandle getBody(HaylenHandle character) override {
         calls.emplace_back("getBody");
         if (answers.getBody) {
@@ -129,6 +183,13 @@ class FakePhysics2DCharacters2D final : public haylen::physics2d::Characters2DPr
         calls.emplace_back("configure");
         if (answers.configure) {
             answers.configure(character, options);
+        }
+    }
+
+    void configureRigid(HaylenHandle character, const haylen::physics2d::Characters2DClient::RigidSettings& options) override {
+        calls.emplace_back("configureRigid");
+        if (answers.configureRigid) {
+            answers.configureRigid(character, options);
         }
     }
 

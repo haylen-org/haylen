@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `354c0fd1e85dad3e5bbd95da3003aaa944a40b1d2e9a55655d523032cdfb55ec`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `67ae392cdd20280a5ef18a8ea4eb394cc7369343626737ec2c36f0ac54066f3a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -643,6 +643,30 @@ typedef struct HaylenPhysics2DBodies2DPushOptions {
 
 // The id of the type of `HaylenPhysics2DBodies2DPushOptions`, the hash of `haylen.physics2d.Bodies2D.PushOptions`.
 static const uint64_t HAYLEN_PHYSICS2D_BODIES2D_PUSH_OPTIONS_TYPE = 0x5A0B304D9B667CFFULL;
+
+// A new rigid character, whose every option counts as it is.
+typedef struct HaylenPhysics2DCharacters2DRigidOptions {
+    HaylenStruct header;
+    HaylenHandle shape;
+    HaylenVec2 position;
+    float maxSlopeAngle;
+    float mass;
+    float friction;
+    float gravityScale;
+    HaylenPhysics2DSimulation2DFilter filter;
+} HaylenPhysics2DCharacters2DRigidOptions;
+
+// The id of the type of `HaylenPhysics2DCharacters2DRigidOptions`, the hash of `haylen.physics2d.Characters2D.RigidOptions`.
+static const uint64_t HAYLEN_PHYSICS2D_CHARACTERS2D_RIGID_OPTIONS_TYPE = 0x49BBDB875F4108FCULL;
+
+// The settings of a rigid character that change while it lives, while the others are those of its body.
+typedef struct HaylenPhysics2DCharacters2DRigidSettings {
+    HaylenStruct header;
+    float maxSlopeAngle;
+} HaylenPhysics2DCharacters2DRigidSettings;
+
+// The id of the type of `HaylenPhysics2DCharacters2DRigidSettings`, the hash of `haylen.physics2d.Characters2D.RigidSettings`.
+static const uint64_t HAYLEN_PHYSICS2D_CHARACTERS2D_RIGID_SETTINGS_TYPE = 0x6BF2CD0C9F557B37ULL;
 
 // A character of a world.
 typedef struct HaylenPhysics2DCharacters2DCharacterEntry {
@@ -1374,37 +1398,51 @@ typedef struct HaylenPhysics2DBodies2DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DCharacters2DTable`.
 static const char HAYLEN_PHYSICS2D_CHARACTERS2D_SERVICE[] = "haylen.physics2d.Characters2D";
 
-// The characters that walk through the 2D worlds, which plugins make and move, whoever made them: a plugin, a script or C++. A character is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows each character, so rays, sensors and other bodies meet it. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. Its state joins the saved states and the state hash of its world.
+// The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world.
 typedef struct HaylenPhysics2DCharacters2DTable {
     // Returns the options that a character of a script has by default, whose filter meets every category, which a plugin changes before `create`.
     void (*getDefaultOptions)(void* self, HaylenPhysics2DSimulation2DCharacterOptions* result);
+    // Returns the options that a rigid character of a script has by default, without a shape, which a plugin changes before `createRigid`.
+    void (*getDefaultRigidOptions)(void* self, HaylenPhysics2DCharacters2DRigidOptions* result);
     // Makes a character in a world. Every option counts as it is, so a plugin takes them from `getDefaultOptions` and changes what it needs. The errors of the values are those of the characters of scripts.
     HaylenResult (*create)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DSimulation2DCharacterOptions* options, HaylenHandle* result, HaylenError* error);
+    // Makes a rigid character in a world. The errors of the values are those of the rigid characters of scripts.
+    HaylenResult (*createRigid)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DCharacters2DRigidOptions* options, HaylenHandle* result, HaylenError* error);
     // Takes a character and its body out of the world, also one that a script made.
     HaylenResult (*release)(void* self, HaylenHandle character, HaylenError* error);
     // Writes every character of a world into the sink, whoever made it, in the order they were made. A character has one handle for as long as it lives.
     HaylenResult (*listCharacters)(void* self, HaylenHandle world, HaylenSink characters, HaylenError* error);
     // Returns the character that a body moves with, such as the body that a ray hit.
     HaylenResult (*findOfBody)(void* self, HaylenHandle world, HaylenHandle body, HaylenHandle* result, HaylenError* error);
-    // Moves a character by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move.
+    // Tells whether a character is a rigid one, which the steps of its world move.
+    HaylenResult (*isRigid)(void* self, HaylenHandle character, bool* result, HaylenError* error);
+    // Moves a character that walks by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move.
     HaylenResult (*move)(void* self, HaylenHandle character, HaylenVec2 delta, HaylenVec2* result, HaylenError* error);
     // Takes out of a velocity what pushes into the ground, the walls and the ceilings of the last move, which stops a fall on landing and a jump at a ceiling.
     HaylenResult (*clip)(void* self, HaylenHandle character, HaylenVec2 velocity, HaylenVec2* result, HaylenError* error);
     // Lets a character fall through every one-way platform for a time, and through a platform that it is still inside after that until it leaves it.
     HaylenResult (*dropThrough)(void* self, HaylenHandle character, float seconds, HaylenError* error);
+    // Returns the velocity of a rigid character, which gravity and the bodies that it met changed.
+    HaylenResult (*getVelocity)(void* self, HaylenHandle character, HaylenVec2* result, HaylenError* error);
+    // Changes the velocity of a rigid character, such as from the stick of a gamepad in each step or for a jump.
+    HaylenResult (*setVelocity)(void* self, HaylenHandle character, HaylenVec2 velocity, HaylenError* error);
     // Places a character and its body at once.
     HaylenResult (*setPosition)(void* self, HaylenHandle character, HaylenVec2 position, HaylenError* error);
-    // Returns where a character stands and what it touches since its last move.
+    // Returns where a character that walks stands and what it touches since its last move. The place of a rigid character is that of its body.
     HaylenResult (*getState)(void* self, HaylenHandle character, HaylenPhysics2DCharacterMotion2DState* result, HaylenError* error);
-    // Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps.
+    // Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps. A rigid character stands on what the last step left it on.
     HaylenResult (*getGround)(void* self, HaylenHandle character, HaylenPhysics2DCharacterMotion2DGround* result, HaylenError* error);
-    // Returns the kinematic body that follows a character, which the queries that look around the character ignore.
+    // Gives a rigid character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. The mass stays.
+    HaylenResult (*setShape)(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error);
+    // Returns the body of a character: the kinematic body that follows one that walks, which the queries that look around the character ignore, or the dynamic body that a rigid character is.
     HaylenResult (*getBody)(void* self, HaylenHandle character, HaylenHandle* result, HaylenError* error);
     // Changes the steepest slope that a character walks up and how far below its feet it sticks to the floor.
     HaylenResult (*configure)(void* self, HaylenHandle character, const HaylenPhysics2DCharacterMotion2DOptions* options, HaylenError* error);
-    // Returns a character as an object of the registered type `Character2D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Character2D`](../lua-api/physics2d.md#character2d). The object is valid while the character lives. A script receives the character once it holds its world, which `physics2d.world` returns, and `nil` before that.
+    // Changes the steepest slope of a rigid character, while its other settings are those of its body.
+    HaylenResult (*configureRigid)(void* self, HaylenHandle character, const HaylenPhysics2DCharacters2DRigidSettings* options, HaylenError* error);
+    // Returns a character as an object of the registered type `Character2D` or `RigidCharacter2D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Character2D`](../lua-api/physics2d.md#character2d) or a [`RigidCharacter2D`](../lua-api/physics2d.md#rigidcharacter2d). The object is valid while the character lives. A script receives the character once it holds its world, which `physics2d.world` returns, and `nil` before that.
     HaylenResult (*getInstance)(void* self, HaylenHandle character, HaylenInstance* result, HaylenError* error);
-    // Returns the character that a script or another plugin hands over as an object of the registered type `Character2D`.
+    // Returns the character that a script or another plugin hands over as an object of the registered type `Character2D` or `RigidCharacter2D`.
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenHandle* result, HaylenError* error);
 } HaylenPhysics2DCharacters2DTable;
 

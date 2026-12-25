@@ -56,7 +56,7 @@
 
 namespace haylen::physics2d {
 
-Physics2DPlugin::Physics2DPlugin() : shapes(std::make_unique<Shapes2DService>()), worldsService(std::make_unique<Worlds2DService>(*this, *shapes)), bodiesService(std::make_unique<Bodies2DService>(*this, *worldsService)), jointsService(std::make_unique<Joints2DService>(*worldsService, *bodiesService)), vehiclesService(std::make_unique<Vehicles2DService>(*worldsService)), ragdollsService(std::make_unique<Ragdolls2DService>(*worldsService, *bodiesService)), charactersService(std::make_unique<Characters2DService>(*worldsService, *bodiesService)), backendsService(std::make_unique<Backends2DService>(backends, *worldsService, *shapes)), treeWorlds(std::make_shared<TreeWorlds2D>()) {}
+Physics2DPlugin::Physics2DPlugin() : shapes(std::make_unique<Shapes2DService>()), worldsService(std::make_unique<Worlds2DService>(*this, *shapes)), bodiesService(std::make_unique<Bodies2DService>(*this, *worldsService)), jointsService(std::make_unique<Joints2DService>(*worldsService, *bodiesService)), vehiclesService(std::make_unique<Vehicles2DService>(*worldsService)), ragdollsService(std::make_unique<Ragdolls2DService>(*worldsService, *bodiesService)), charactersService(std::make_unique<Characters2DService>(*worldsService, *bodiesService, *shapes)), backendsService(std::make_unique<Backends2DService>(backends, *worldsService, *shapes)), treeWorlds(std::make_shared<TreeWorlds2D>()) {}
 
 Physics2DPlugin::~Physics2DPlugin() = default;
 

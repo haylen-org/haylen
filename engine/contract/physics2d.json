@@ -4594,11 +4594,63 @@
     {
       "name": "Characters2D",
       "kind": "singleton",
-      "documentation": "The characters that walk through the 2D worlds, which plugins make and move, whoever made them: a plugin, a script or C++. A character is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows each character, so rays, sensors and other bodies meet it. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. Its state joins the saved states and the state hash of its world.",
+      "documentation": "The characters of the 2D worlds, of two kinds, which plugins make and move, whoever made them: a plugin, a script or C++. A character that walks is an upright capsule that moves by the displacements that a plugin asks for and slides along what it hits. It stands still on slopes it can climb, steps onto ledges, rides the bodies it stands on, pushes dynamic bodies and passes one-way platforms from their closed side. A kinematic body follows it, so rays, sensors and other bodies meet it. A rigid character is a dynamic body that keeps upright, which the solver moves and pushes as any other body. A character that a plugin made goes when the plugin releases it, when its owner ends or when its world ends, and the handle of a character that is gone fails with `stale`. A function that the kind of a character lacks fails with `invalid`. The state of both kinds joins the saved states and the state hash of their world.",
       "lua": {
-        "reason": "Scripts make their characters with `world:addCharacter` and reach them through the `Character2D` objects of `haylen.physics2d`."
+        "reason": "Scripts make their characters with `world:addCharacter` and `world:addRigidCharacter` and reach them through the `Character2D` and `RigidCharacter2D` objects of `haylen.physics2d`."
       },
       "structs": [
+        {
+          "name": "RigidOptions",
+          "documentation": "A new rigid character, whose every option counts as it is.",
+          "fields": [
+            {
+              "name": "shape",
+              "type": "handle<Shapes2D.Shape>",
+              "documentation": "The shape, which needs an area."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "Where the character stands."
+            },
+            {
+              "name": "maxSlopeAngle",
+              "type": "f32",
+              "documentation": "The steepest slope that the character stands on, in radians."
+            },
+            {
+              "name": "mass",
+              "type": "f32",
+              "documentation": "The mass in kilograms."
+            },
+            {
+              "name": "friction",
+              "type": "f32",
+              "documentation": "The friction of its body."
+            },
+            {
+              "name": "gravityScale",
+              "type": "f32",
+              "documentation": "The share of the gravity that its body feels."
+            },
+            {
+              "name": "filter",
+              "type": "struct<Simulation2D.Filter>",
+              "documentation": "The filter of its body."
+            }
+          ]
+        },
+        {
+          "name": "RigidSettings",
+          "documentation": "The settings of a rigid character that change while it lives, while the others are those of its body.",
+          "fields": [
+            {
+              "name": "maxSlopeAngle",
+              "type": "f32",
+              "documentation": "The steepest slope that the character stands on, in radians."
+            }
+          ]
+        },
         {
           "name": "CharacterEntry",
           "documentation": "A character of a world.",
@@ -4620,6 +4672,17 @@
           "parameters": [],
           "returns": {
             "type": "struct<Simulation2D.CharacterOptions>",
+            "documentation": "The options."
+          }
+        },
+        {
+          "name": "getDefaultRigidOptions",
+          "documentation": "Returns the options that a rigid character of a script has by default, without a shape, which a plugin changes before `createRigid`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<RigidOptions>",
             "documentation": "The options."
           }
         },
@@ -4646,6 +4709,37 @@
             {
               "name": "options",
               "type": "struct<Simulation2D.CharacterOptions>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "handle<Character>",
+            "documentation": "The character."
+          }
+        },
+        {
+          "name": "createRigid",
+          "documentation": "Makes a rigid character in a world. The errors of the values are those of the rigid characters of scripts.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end releases the character, or 0 for one that stays until `release`."
+            },
+            {
+              "name": "options",
+              "type": "struct<RigidOptions>",
               "documentation": "The character."
             }
           ],
@@ -4717,8 +4811,28 @@
           }
         },
         {
+          "name": "isRigid",
+          "documentation": "Tells whether a character is a rigid one, which the steps of its world move.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The character."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether it is."
+          }
+        },
+        {
           "name": "move",
-          "documentation": "Moves a character by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move.",
+          "documentation": "Moves a character that walks by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4788,6 +4902,47 @@
           ]
         },
         {
+          "name": "getVelocity",
+          "documentation": "Returns the velocity of a rigid character, which gravity and the bodies that it met changed.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The rigid character."
+            }
+          ],
+          "returns": {
+            "type": "vec2",
+            "documentation": "The velocity in world units per second."
+          }
+        },
+        {
+          "name": "setVelocity",
+          "documentation": "Changes the velocity of a rigid character, such as from the stick of a gamepad in each step or for a jump.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The rigid character."
+            },
+            {
+              "name": "velocity",
+              "type": "vec2",
+              "documentation": "The velocity in world units per second."
+            }
+          ]
+        },
+        {
           "name": "setPosition",
           "documentation": "Places a character and its body at once.",
           "thread": "frame",
@@ -4810,7 +4965,7 @@
         },
         {
           "name": "getState",
-          "documentation": "Returns where a character stands and what it touches since its last move.",
+          "documentation": "Returns where a character that walks stands and what it touches since its last move. The place of a rigid character is that of its body.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4830,7 +4985,7 @@
         },
         {
           "name": "getGround",
-          "documentation": "Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps.",
+          "documentation": "Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps. A rigid character stands on what the last step left it on.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4849,8 +5004,33 @@
           }
         },
         {
+          "name": "setShape",
+          "documentation": "Gives a rigid character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. The mass stays.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The rigid character."
+            },
+            {
+              "name": "shape",
+              "type": "handle<Shapes2D.Shape>",
+              "documentation": "The shape."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the character took the shape."
+          }
+        },
+        {
           "name": "getBody",
-          "documentation": "Returns the kinematic body that follows a character, which the queries that look around the character ignore.",
+          "documentation": "Returns the body of a character: the kinematic body that follows one that walks, which the queries that look around the character ignore, or the dynamic body that a rigid character is.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4891,8 +5071,30 @@
           ]
         },
         {
+          "name": "configureRigid",
+          "documentation": "Changes the steepest slope of a rigid character, while its other settings are those of its body.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "character",
+              "type": "handle<Character>",
+              "documentation": "The rigid character."
+            },
+            {
+              "name": "options",
+              "type": "struct<RigidSettings>",
+              "documentation": "The settings."
+            }
+          ]
+        },
+        {
           "name": "getInstance",
-          "documentation": "Returns a character as an object of the registered type `Character2D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Character2D`](../lua-api/physics2d.md#character2d). The object is valid while the character lives. A script receives the character once it holds its world, which `physics2d.world` returns, and `nil` before that.",
+          "documentation": "Returns a character as an object of the registered type `Character2D` or `RigidCharacter2D`, whose every property `haylen.core.Types` reads and writes and which reaches a script as a [`Character2D`](../lua-api/physics2d.md#character2d) or a [`RigidCharacter2D`](../lua-api/physics2d.md#rigidcharacter2d). The object is valid while the character lives. A script receives the character once it holds its world, which `physics2d.world` returns, and `nil` before that.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -4912,7 +5114,7 @@
         },
         {
           "name": "fromInstance",
-          "documentation": "Returns the character that a script or another plugin hands over as an object of the registered type `Character2D`.",
+          "documentation": "Returns the character that a script or another plugin hands over as an object of the registered type `Character2D` or `RigidCharacter2D`.",
           "thread": "frame",
           "errors": [
             "invalid",
