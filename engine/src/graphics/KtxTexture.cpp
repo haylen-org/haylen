@@ -1,14 +1,12 @@
 #include "graphics/KtxTexture.hpp"
 
-#include <zstd.h>
-
 #include <algorithm>
 #include <cstring>
-#include <memory>
 #include <stdexcept>
 
 #include "gpu/ImageInfo.hpp"
 #include "graphics/BasisTexture.hpp"
+#include "graphics/SeekableFrames.hpp"
 
 namespace haylen::graphics {
 
@@ -104,7 +102,7 @@ KtxTexture KtxTexture::read(std::span<const std::uint8_t> encoded, int maxSide, 
 
         // A Zstandard level must name the size it holds before a byte is made for it, and decompress to exactly that size.
         const std::span<const std::uint8_t> stored = encoded.subspan(static_cast<std::size_t>(offset), static_cast<std::size_t>(length));
-        if (supercompression == kZstandard && ZSTD_getFrameContentSize(stored.data(), stored.size()) != expected) {
+        if (supercompression == kZstandard && !SeekableFrames::holds(stored, expected)) {
             throw std::runtime_error(damaged);
         }
 
@@ -115,13 +113,7 @@ KtxTexture KtxTexture::read(std::span<const std::uint8_t> encoded, int maxSide, 
             continue;
         }
 
-        const std::unique_ptr<ZSTD_DCtx, decltype(&ZSTD_freeDCtx)> context(ZSTD_createDCtx(), &ZSTD_freeDCtx);
-        if (context == nullptr) {
-            throw std::bad_alloc();
-        }
-
-        const std::size_t written = ZSTD_decompressDCtx(context.get(), bytes.data(), bytes.size(), stored.data(), stored.size());
-        if (ZSTD_isError(written) != 0 || written != expected) {
+        if (!SeekableFrames::decompress(bytes, stored)) {
             throw std::runtime_error(damaged);
         }
     }

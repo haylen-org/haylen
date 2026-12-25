@@ -9,6 +9,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "graphics/BasisTexture.hpp"
 #include "graphics/KtxTexture.hpp"
+#include "graphics/KtxWriter.hpp"
 #include "haylen/io/PackageReader.hpp"
 
 namespace haylen::graphics {
@@ -71,7 +72,8 @@ void KtxLevels::readBlock() {
         return;
     }
 
-    if (const std::optional<gpu::Device::PixelFormat> format = KtxTexture::findFormat(vulkanFormat)) {
+    format = KtxTexture::findFormat(vulkanFormat);
+    if (format) {
         const gpu::ImageInfo::Block block = gpu::ImageInfo::getBlock(*format);
         blockWidth = block.width;
         blockHeight = block.height;
@@ -111,6 +113,98 @@ std::vector<std::uint8_t> KtxLevels::read(int first) const {
     }
 
     return file;
+}
+
+bool KtxLevels::openRows() {
+    const bool plain = scheme == KtxTexture::kNoSupercompression;
+    if (!format || images != 1 || KtxTexture::readWord(header, kLayersField) > 0 || depth > 0 || (!plain && scheme != KtxTexture::kZstandard)) {
+        return false;
+    }
+
+    const gpu::Device::ImageDesc shape{.width = width, .height = height, .layers = 1, .format = *format};
+    for (int index = 0; index < getCount(); ++index) {
+        Level& level = levels[static_cast<std::size_t>(index)];
+        if (level.plainLength != gpu::ImageInfo::getLevelBytes(shape, index) || (plain && level.length != level.plainLength)) {
+            throw describeDamage();
+        }
+
+        if (plain) {
+            continue;
+        }
+
+        readFrames(level);
+        const std::uint64_t most = getRowBytes(index) * KtxWriter::kFrameRows;
+        if (std::ranges::any_of(level.frames, [most](const SeekableFrames::Frame& frame) { return frame.plainLength > most; })) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+void KtxLevels::readFrames(Level& level) const {
+    std::uint64_t tableBytes = 0;
+    if (level.length > SeekableFrames::kFooterBytes) {
+        tableBytes = SeekableFrames::getTableBytes(readRange(level.offset + level.length - SeekableFrames::kFooterBytes, SeekableFrames::kFooterBytes));
+    }
+
+    if (tableBytes == 0) {
+        level.frames = {{.length = level.length, .plainLength = level.plainLength}};
+        return;
+    }
+
+    if (tableBytes > level.length) {
+        throw describeDamage();
+    }
+
+    level.frames = SeekableFrames::readTable(readRange(level.offset + level.length - tableBytes, tableBytes), level.length, level.plainLength);
+    if (level.frames.empty()) {
+        throw describeDamage();
+    }
+}
+
+std::uint64_t KtxLevels::getRowBytes(int level) const noexcept {
+    return gpu::ImageInfo::getRowBytes(*format, std::max(width >> level, 1));
+}
+
+// The frames that hold a byte of the range, which lie one after another.
+std::span<const SeekableFrames::Frame> KtxLevels::findFrames(int level, std::uint64_t first, std::uint64_t bytes) const noexcept {
+    const std::vector<SeekableFrames::Frame>& frames = levels[static_cast<std::size_t>(level)].frames;
+    const auto from = std::ranges::partition_point(frames, [first](const SeekableFrames::Frame& frame) { return frame.plainOffset + frame.plainLength <= first; });
+    const auto to = std::ranges::partition_point(frames, [first, bytes](const SeekableFrames::Frame& frame) { return frame.plainOffset < first + bytes; });
+    return {from, to};
+}
+
+std::vector<std::uint8_t> KtxLevels::readRows(int level, int first, int count) const {
+    const Level& stored = levels[static_cast<std::size_t>(level)];
+    const std::uint64_t offset = getRowBytes(level) * static_cast<std::uint64_t>(first);
+    const std::uint64_t bytes = getRowBytes(level) * static_cast<std::uint64_t>(count);
+    if (scheme == KtxTexture::kNoSupercompression) {
+        return readRange(stored.offset + offset, bytes);
+    }
+
+    const std::span<const SeekableFrames::Frame> frames = findFrames(level, offset, bytes);
+    return readRange(stored.offset + frames.front().offset, frames.back().offset + frames.back().length - frames.front().offset);
+}
+
+std::vector<std::byte> KtxLevels::decodeRows(int level, int first, int count, std::span<const std::uint8_t> stored) const {
+    const std::uint64_t offset = getRowBytes(level) * static_cast<std::uint64_t>(first);
+    const std::uint64_t bytes = getRowBytes(level) * static_cast<std::uint64_t>(count);
+    if (scheme == KtxTexture::kNoSupercompression) {
+        const std::span<const std::byte> plain = std::as_bytes(stored);
+        return {plain.begin(), plain.end()};
+    }
+
+    const std::span<const SeekableFrames::Frame> frames = findFrames(level, offset, bytes);
+    const std::uint64_t plainStart = frames.front().plainOffset;
+    std::vector<std::byte> rows(static_cast<std::size_t>(frames.back().plainOffset + frames.back().plainLength - plainStart));
+    if (!SeekableFrames::holds(stored, rows.size()) || !SeekableFrames::decompress(rows, stored)) {
+        throw describeDamage();
+    }
+
+    rows.erase(rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(offset - plainStart));
+    rows.resize(static_cast<std::size_t>(bytes));
+    return rows;
 }
 
 std::vector<std::uint8_t> KtxLevels::readGlobal(int first) const {

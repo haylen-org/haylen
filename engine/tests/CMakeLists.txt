@@ -528,6 +528,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/ImageFiltersTests.cpp
   graphics/ImageOutlineTests.cpp
   graphics/ImagePaletteTests.cpp
+  graphics/KtxLevelsTests.cpp
   graphics/MemoryTrimTests.cpp
   graphics/PipelineWritesTests.cpp
   graphics/ShaderTests.cpp

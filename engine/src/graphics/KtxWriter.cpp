@@ -1,12 +1,11 @@
 #include "graphics/KtxWriter.hpp"
 
-#include <zstd.h>
-
 #include <algorithm>
 #include <format>
 #include <stdexcept>
 
 #include "graphics/KtxTexture.hpp"
+#include "graphics/SeekableFrames.hpp"
 
 namespace haylen::graphics {
 
@@ -57,6 +56,7 @@ std::vector<std::uint8_t> KtxWriter::write(const Format& format, const Shape& sh
         throw std::invalid_argument("A KTX2 texture needs a size of at least one pixel and at least one level.");
     }
 
+    const bool framed = shape.type == gpu::Device::TextureType::Flat && levels.front().size() >= kFramedBytes;
     std::vector<std::vector<std::uint8_t>> compressed;
     compressed.reserve(levels.size());
     for (std::size_t level = 0; level < levels.size(); ++level) {
@@ -67,7 +67,9 @@ std::vector<std::uint8_t> KtxWriter::write(const Format& format, const Shape& sh
             throw std::invalid_argument(std::format("The mip level {} of a KTX2 texture of {} by {} pixels needs the blocks of {} by {} pixels for each of its layers.", level, shape.width, shape.height, columns, rows));
         }
 
-        compressed.push_back(compress(levels[level], compression));
+        // The levels of a flat texture hold their rows of blocks one after another, so each frame holds whole rows.
+        const std::size_t frameBytes = framed ? getLevelBytes(format, columns, format.blockHeight) * kFrameRows : levels[level].size();
+        compressed.push_back(SeekableFrames::compress(levels[level], frameBytes, compression, "A level of a KTX2 texture could not be compressed."));
     }
 
     // A volume names its slices, an array its layers, and a cube its six faces.
@@ -192,18 +194,6 @@ void KtxWriter::appendSample(std::vector<std::uint8_t>& bytes, std::uint32_t bit
     appendWord(bytes, 0);
     appendWord(bytes, lower);
     appendWord(bytes, upper);
-}
-
-// The frame names its content size, which the reader checks against the size of the level.
-std::vector<std::uint8_t> KtxWriter::compress(std::span<const std::uint8_t> plain, int compression) {
-    std::vector<std::uint8_t> compressed(ZSTD_compressBound(plain.size()));
-    const std::size_t size = ZSTD_compress(compressed.data(), compressed.size(), plain.data(), plain.size(), compression);
-    if (ZSTD_isError(size) != 0) {
-        throw std::runtime_error("A level of a KTX2 texture could not be compressed.");
-    }
-
-    compressed.resize(size);
-    return compressed;
 }
 
 void KtxWriter::appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value) {

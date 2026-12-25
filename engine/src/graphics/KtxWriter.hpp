@@ -55,6 +55,10 @@ class KtxWriter final {
     static constexpr int kFastestCompression = 1;
     static constexpr int kSmallestCompression = 19;
 
+    // A flat texture whose first level takes as many bytes keeps each level in frames of so many rows of blocks, so a streamed texture reads a part of a large level. The tiles of 64 KB of every format of the GPU are so many rows high, or a multiple of it. A smaller texture takes one frame for each level, which compresses better.
+    static constexpr std::size_t kFramedBytes = std::size_t{4} * 1024 * 1024;
+    static constexpr std::size_t kFrameRows = 64;
+
     // The levels hold the blocks of the format from the largest level, of the size of the shape, down to the smallest, each level half the size of the one before it, with the blocks of each of its layers, faces or slices covering it in rows from the top, the first layer first. Throws `std::invalid_argument` for levels that do not hold those blocks.
     [[nodiscard]] static std::vector<std::uint8_t> write(const Format& format, const Shape& shape, std::span<const std::vector<std::uint8_t>> levels, int compression);
 
@@ -67,7 +71,6 @@ class KtxWriter final {
 
     [[nodiscard]] static std::uint32_t getTypeSize(Kind kind) noexcept;
     [[nodiscard]] static std::vector<std::uint8_t> describeFormat(const Format& format);
-    [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> plain, int compression);
     static void appendSample(std::vector<std::uint8_t>& bytes, std::uint32_t bitOffset, std::uint32_t bitLength, std::uint32_t channel, std::uint32_t lower, std::uint32_t upper);
     static void appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value);
     static void appendLong(std::vector<std::uint8_t>& bytes, std::uint64_t value);

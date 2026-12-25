@@ -4,10 +4,14 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "graphics/SeekableFrames.hpp"
+#include "haylen/gpu/Device.hpp"
 
 namespace haylen::io {
 class PackageReader;
@@ -42,6 +46,18 @@ class KtxLevels final {
     // Reads the levels from the one named to the smallest and returns them as a KTX2 file of its own, whose first level is the one named. Several threads may read at once. Throws as `open` does.
     [[nodiscard]] std::vector<std::uint8_t> read(int first) const;
 
+    // Finds out where the rows of blocks of every level lie, and returns whether the file hands them out in parts of at most `KtxWriter::kFrameRows` rows: a flat texture in a format of the GPU, stored plain or in frames of Zstandard of their own. Throws as `open` does.
+    [[nodiscard]] bool openRows();
+
+    // Reads the bytes that hold rows of blocks of a level, and turns them into the rows alone, tightly packed as the GPU takes them. Several threads may do either at once. They need `openRows` and throw as `open` does.
+    [[nodiscard]] std::vector<std::uint8_t> readRows(int level, int first, int count) const;
+    [[nodiscard]] std::vector<std::byte> decodeRows(int level, int first, int count, std::span<const std::uint8_t> stored) const;
+
+    // The format of the GPU that the file holds, or none for a file of Basis Universal.
+    [[nodiscard]] std::optional<gpu::Device::PixelFormat> getFormat() const noexcept {
+        return format;
+    }
+
     // Whether the bytes at an offset of the reader have not arrived yet, on a platform whose reads cannot wait.
     [[nodiscard]] bool isWaiting(std::uint64_t offset) const noexcept;
 
@@ -50,6 +66,7 @@ class KtxLevels final {
         std::uint64_t offset = 0;
         std::uint64_t length = 0;
         std::uint64_t plainLength = 0;
+        std::vector<SeekableFrames::Frame> frames{};
     };
 
     // How the supercompression global data describes the images of the levels: a header, and after it one record for each image, the images of the largest level first.
@@ -90,6 +107,11 @@ class KtxLevels final {
     [[nodiscard]] Records getRecords() const noexcept;
     void readBlock();
 
+    // Reads the frames of a level, from the table after them or, for a level without one, as one frame.
+    void readFrames(Level& level) const;
+    [[nodiscard]] std::span<const SeekableFrames::Frame> findFrames(int level, std::uint64_t first, std::uint64_t bytes) const noexcept;
+    [[nodiscard]] std::uint64_t getRowBytes(int level) const noexcept;
+
     // The global data of the levels from the first one on, without the records of the images of the larger ones.
     [[nodiscard]] std::vector<std::uint8_t> readGlobal(int first) const;
     [[nodiscard]] std::runtime_error describeDamage() const;
@@ -113,6 +135,7 @@ class KtxLevels final {
     int width = 0;
     int height = 0;
     int depth = 0;
+    std::optional<gpu::Device::PixelFormat> format{};
     int blockWidth = 1;
     int blockHeight = 1;
 };
