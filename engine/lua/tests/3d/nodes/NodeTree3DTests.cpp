@@ -121,7 +121,7 @@ TEST(Nodes3DTest, MovesManyNodesInOneCall) {
     // clang-format on
 }
 
-// A frame moves ten thousand nodes from a float buffer and reads them back in two calls of Lua, which walk a list of the tree in place and allocate nothing.
+// A frame moves ten thousand nodes to other places from a float buffer and reads them back in two calls of Lua, which walk a list of the tree in place and allocate nothing.
 TEST(Nodes3DTest, MovesTenThousandNodesInFramesThatAllocateNothing) {
     test::LuaFixture fixture;
     // clang-format off
@@ -133,12 +133,14 @@ TEST(Nodes3DTest, MovesTenThousandNodesInFramesThatAllocateNothing) {
             flock:add(tree:add({}))
         end
         places = collections.newFloatBuffer(#flock * 7)
+        apart = collections.newFloatBuffer(#flock * 7)
         worlds = collections.newFloatBuffer(#flock * 7)
         for index = 1, #flock do
-            places[index * 7 - 6] = index
-            places[index * 7] = 1
+            places[index * 7 - 6], apart[index * 7 - 6] = index, index + 0.5
+            places[index * 7], apart[index * 7] = 1, 1
         end
         require('haylen.scene').push({update = function()
+            places, apart = apart, places
             tree:writeTransforms(flock, places)
             tree:readTransforms(flock, worlds)
         end})
@@ -149,7 +151,7 @@ TEST(Nodes3DTest, MovesTenThousandNodesInFramesThatAllocateNothing) {
     const test::AllocationTracker tracker;
     fixture.frames(10);
     EXPECT_EQ(tracker.getTotal(), 0U);
-    EXPECT_EQ(fixture.lua("return worlds[69994] .. ' ' .. worlds[70000]"), "10000.0 1.0");
+    EXPECT_EQ(fixture.lua("return tostring(worlds[69994] == places[69994] and worlds[69994] ~= apart[69994]) .. ' ' .. worlds[70000]"), "true 1.0");
 }
 
 TEST(Nodes3DTest, TweensNodesNatively) {
