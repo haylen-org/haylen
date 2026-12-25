@@ -536,6 +536,14 @@ TEST_F(NavMesh2DTest, WritesAndReadsBackTheSameMesh) {
     EXPECT_EQ(read.findPath({10.0F, 100.0F}, {290.0F, 100.0F}).points, NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings(64.0F)).findPath({10.0F, 100.0F}, {290.0F, 100.0F}).points);
 }
 
+// A float far from the origin lands farther from the border of a tile that cuts a wall than one near it.
+TEST_F(NavMesh2DTest, ReadsBackAMeshFarFromTheOrigin) {
+    SourceGeometry2D source;
+    source.addBox({200000.0F, 200000.0F}, {100.0F, 100.0F}, 0.3F);
+    const std::vector<std::uint8_t> bytes = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings(64.0F)).encode();
+    EXPECT_EQ(NavMesh2D::decode(test::NavMeshBackends2D::getDelaunay(), bytes, "far.navmesh2d").encode(), bytes);
+}
+
 TEST_F(NavMesh2DTest, RefusesEveryCutOfAFileWithTheSentenceOfADamagedFile) {
     const std::vector<std::uint8_t>& room = test::DamagedNavMeshes2D::getRoom();
     for (std::size_t size = 0; size < room.size(); ++size) {

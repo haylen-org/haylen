@@ -195,8 +195,9 @@ MeshLink2D NavMeshFile2D::readLink(core::ByteReader& reader, std::size_t areaCou
 }
 
 bool NavMeshFile2D::isInsideTile(math::Vec2 point, math::Vec2 min, math::Vec2 max) noexcept {
-    // The points of a tile were clipped to it, so every one lies on the tile within the rounding of a float.
-    const float slack = std::max(max.x - min.x, max.y - min.y) * 1e-4F;
+    // The points of a tile were clipped to it, so every one lies on the tile within the rounding of a float, which grows with the distance to the origin.
+    const float farthest = std::max({std::fabs(min.x), std::fabs(min.y), std::fabs(max.x), std::fabs(max.y)});
+    const float slack = std::max(max.x - min.x, max.y - min.y) * 1e-4F + farthest * std::numeric_limits<float>::epsilon();
     return point.x >= min.x - slack && point.x <= max.x + slack && point.y >= min.y - slack && point.y <= max.y + slack;
 }
 
