@@ -17,6 +17,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/net/WebSocketServer.hpp"
 #include "net/PeerBacklog.hpp"
@@ -177,13 +178,14 @@ TEST_F(WebSocketServerTest, LetsAClientGoThatNeverReads) {
     harness.connectStranger();
     ASSERT_EQ(harness.waitFor(server, 1).size(), 1U);
 
+    // The backlog counts whole packets and the welcome, which may still wait, so the test counts the packets too.
     const std::vector<std::byte> message(4096);
     std::uint64_t sent = 0;
     bool reached = true;
     while (reached && sent < 4 * PeerBacklog::kMaxBytes) {
         try {
             server.send(2, Peer::Channel::ReliableOrdered, message);
-            sent += message.size();
+            sent += message.size() + MessageFraming::kPacketHeaderSize;
         } catch (const core::ContractError& error) {
             EXPECT_EQ(error.getResult(), HAYLEN_RESULT_NOT_FOUND);
             reached = false;
