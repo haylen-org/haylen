@@ -24419,7 +24419,7 @@ O defeito foi achado pela leitura do código e ainda não foi visto rodando.
 - **Priority:** high
 - **Complexity:** 3
 - **Parent:** [KB-431](#kb-431)
-- **Progress:** Escritos e revistos, sem rodar ainda: o menu, a folha e a janela no branch `platform-web-view-covers`, e a dica, o item arrastado e a mensagem no branch `gui-view-covers`, que contém o primeiro. Falta o menu de edição de texto com as alças do cursor, que precisa de um painel próprio.
+- **Progress:** Tudo escrito e revisto no branch `gui-view-covers`, sem rodar ainda. O que fica por cima da vista de um controle, de uma janela ou de um popup segue uma regra só, a ordem dos painéis. O menu de edição de texto e as alças do cursor desenham logo acima da GUI, da janela, da folha ou do popup do seu campo, e o menu recebe os seus cliques ali. Falta rodar as suítes e ver as imagens.
 
 #### Description
 
@@ -24438,6 +24438,7 @@ A leitura do código mostra que a dica de um controle, a imagem de um item arras
 
 - [ ] **Qualquer desktop:** `haylen engine test`, suítes `NativeViewTest` e `PopupTest` do programa `haylen-tests`. Esperado: O menu de um botão desenhado antes da vista fica com a sua parte dos cliques e aparece na camada sobre a vista.
 - [ ] **Web, WebGPU e WebGL2:** A verificação `nativeViews` das páginas da web. Esperado: O menu aparece por cima da vista e recebe o clique, nas duas APIs.
+- [ ] **Qualquer desktop, com o mouse e com um dedo:** Editar o campo hexadecimal dentro do popup de um campo de cor e escolher um comando do menu de edição. Esperado: O menu e as alças aparecem por cima do popup, o comando age no campo e o popup continua aberto.
 
 #### Attachments
 
