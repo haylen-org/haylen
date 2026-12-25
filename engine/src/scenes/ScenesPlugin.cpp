@@ -6,6 +6,7 @@
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/SceneView.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -39,7 +40,7 @@ void ScenesPlugin::start(core::Engine& engine) {
     core::SceneManager::addEvents(engine.getTypes());
     core::LifetimesService& owners = engine.getKernel().getLifetimes();
     manager.start(engine);
-    typesService.start(owners);
+    typesService.start(core::Owners(engine.getKernel()));
     scenesService.start(engine, owners);
     effectsService.start(engine, owners);
     viewsService.start(engine);

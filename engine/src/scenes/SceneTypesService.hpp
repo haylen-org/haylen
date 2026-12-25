@@ -6,13 +6,10 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/SlotMap.hpp"
 #include "haylen/scenes/SceneTypeClient.hpp"
 #include "haylen/scenes/SceneTypesProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::scenes {
 
@@ -20,8 +17,8 @@ namespace haylen::scenes {
 class SceneTypesService final : public SceneTypesProvider {
   public:
     // Takes the owners of the kernel once the engine starts the plugin.
-    void start(const core::LifetimesService& owners) noexcept {
-        lifetimes = &owners;
+    void start(const core::Owners& value) noexcept {
+        owners = value;
     }
 
     HaylenHandle add(std::string_view name, SceneTypeClient type, HaylenOwner owner) override;
@@ -44,7 +41,7 @@ class SceneTypesService final : public SceneTypesProvider {
 
     void forgetEnded();
 
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::SlotMap<Entry> added;
 };
 

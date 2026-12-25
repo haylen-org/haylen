@@ -2,13 +2,12 @@
 
 #include <format>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractError.hpp"
 
 namespace haylen::scenes {
 
 HaylenHandle SceneTypesService::add(std::string_view name, SceneTypeClient type, HaylenOwner owner) {
-    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     const std::size_t dot = name.find('.');
     if (dot == std::string_view::npos || dot == 0 || dot + 1 == name.size()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The type of scene \"{}\" needs a name that starts with the id of its plugin and a dot, such as \"maps.Overview\".", name));
