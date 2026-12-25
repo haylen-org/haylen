@@ -5,24 +5,24 @@
 #include <optional>
 #include <utility>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "gpu/ContractDeviceFactory.hpp"
 #include "gpu/ContractDeviceOptions.hpp"
 #include "gpu/ContractSurface.hpp"
 #include "gpu/UnderDevice.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Owners.hpp"
 
 namespace haylen::gpu {
 
-DevicesService::DevicesService(const core::LifetimesService& owners) : lifetimes(owners), entries([](const Entry& entry) { Devices::remove(*entry.provider); }) {}
+DevicesService::DevicesService(const core::Owners& value) : owners(value), entries([](const Entry& entry) { Devices::remove(*entry.provider); }) {}
 
 HaylenHandle DevicesService::add(Api api, DeviceFactoryClient factory, HaylenOwner owner) {
     if (api == Api::None || !core::EnumNames<Api>::indexOf(api)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A factory makes the devices of one graphics API that the engine has. Name it, such as \"vulkan\", or \"port\" for an API of your own.");
     }
 
-    const core::Lifetime lifetime = lifetimes.toLifetime(owner);
+    const core::Lifetime lifetime = owners.toLifetime(owner);
     auto provider = std::make_unique<ContractDeviceFactory>(factory);
     const Entry entry{.api = api, .provider = provider.get()};
     Devices::add(api, std::move(provider), {});

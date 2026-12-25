@@ -17,6 +17,7 @@
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/PluginStreams.hpp"
@@ -266,7 +267,7 @@ class Process final {
     // The registries end their entries through the owners of the kernel, so they go before the kernel, once its shutdown ended the owners.
     BridgeHandlersService bridgeHandlers;
     ScreenOpenersService screenOpeners;
-    gpu::DevicesService devices{kernel.getLifetimes()};
+    gpu::DevicesService devices{core::Owners(kernel)};
     std::unique_ptr<core::Plugin> runtimePlugin;
     std::function<std::shared_ptr<io::Package>()> bundledPackage;
     std::function<void(core::PluginSet& set)> processPlugins;
