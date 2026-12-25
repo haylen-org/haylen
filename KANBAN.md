@@ -1626,7 +1626,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `NodeTree3DTest.UpdatesTenThousandNodesWithoutAllocating` e `FloatBufferTest.ReadsTheFloatsOfADataViewInPlace`. Programa `haylen-lua-tests`: `Nodes3DTest.MovesTenThousandNodesInFramesThatAllocateNothing`, `FloatBufferTest.SharesItsFloatsWithADataView`, `RenderWorld3DTest.PlacesInstancesFromTheTransformsOfBodiesInFramesThatAllocateNothing` e `PhysicsFeatures2DTest.ReadsAndWritesTheTransformsOfBodiesInFramesThatAllocateNothing`. Esperado: Dez mil nós mudam de lugar numa chamada só e o quadro não aloca memória.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `NodeTree3DTest.UpdatesTenThousandNodesWithoutAllocating` e `FloatBufferTest.ReadsTheFloatsOfADataViewInPlace`. Programa `haylen-lua-tests`: `Nodes3DTest.MovesTenThousandNodesInFramesThatAllocateNothing`, `FloatBufferTest.SharesItsFloatsWithADataView`, `RenderWorld3DTest.PlacesInstancesFromTheTransformsOfBodiesInFramesThatAllocateNothing` e `PhysicsFeatures2DTest.ReadsAndWritesTheTransformsOfBodiesInFramesThatAllocateNothing`. Esperado: Dez mil nós mudam de lugar numa chamada só e o quadro não aloca memória.
 - [ ] **Mac:** `haylen engine bench --suite lua`, linhas do benchmark das transformações de nós. Esperado: O relatório mostra o tempo de mover os nós em lote pelo Lua, bem abaixo do tempo de mover um por um.
 - [ ] **Mac, Android e web:** `haylen app run samples/tests -- --test N3D-005`. Repetir com `--target android` e `--target web`. Esperado: O bando de até 6000 pássaros voa liso e segue o nó que o carrega.
 
@@ -2268,7 +2268,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Testes pendentes
 
 - [ ] **Mac, Windows e Linux, em cada API gráfica da máquina:** `haylen engine test --gpu`, suíte `GpuPipelineCacheTest`. Esperado: Um segundo dispositivo desenha a mesma imagem com os pipelines guardados pelo primeiro, e um arquivo estragado ou de outra GPU é ignorado sem erro.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suítes `CodeStoreTest`, `PipelineFileTest`, `PipelineKeyTest`, `PipelineWritesTest` e `Renderer3DViewsTest`. Esperado: Os pipelines são gravados fora da thread dos quadros, o mundo preparado mostra a primeira vista sem esperar, e a preparação termina junto com o dono.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suítes `CodeStoreTest`, `PipelineFileTest`, `PipelineKeyTest`, `PipelineWritesTest` e `Renderer3DViewsTest`. Esperado: Os pipelines são gravados fora da thread dos quadros, o mundo preparado mostra a primeira vista sem esperar, e a preparação termina junto com o dono.
 - [ ] **Mac, Windows e celular Android:** `haylen engine bench --suite render3d --gpu`, linhas da partida, e no celular a mesma suíte com `--target android`. Esperado: A partida com os pipelines guardados leva menos tempo do que a partida sem eles.
 - [x] **Desktop com GPU de verdade e navegador:** Precisa da cena `G3D-057` do projeto de testes. Rode `haylen app run samples/tests -- --test G3D-057`, espere os botões ligarem, abra `Left crates` e depois `Right crates`. Esperado: O par da esquerda aparece sem espera, com `waited 0 frames` na etiqueta, e o par da direita mostra quantos quadros a vista esperou.
 - [ ] **Windows com NVIDIA, Direct3D 11 e Direct3D 12:** `haylen engine test --gpu`, suíte `ShaderCompilerTest`. Esperado: O compilador entrega o código que uma partida anterior guardou, sem compilar de novo.
@@ -2865,7 +2865,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`: suíte `CameraControl3DTest` de `haylen-tests` e de `haylen-lua-tests`. Esperado: A órbita desliza até o enquadramento, o zoom vai para o ponto do cursor, o voo livre rola e um controle de plugin move a câmera pelo nome.
+- [x] **Qualquer desktop:** `haylen engine test`: suíte `CameraControl3DTest` de `haylen-tests` e de `haylen-lua-tests`. Esperado: A órbita desliza até o enquadramento, o zoom vai para o ponto do cursor, o voo livre rola e um controle de plugin move a câmera pelo nome.
 - [ ] **Qualquer desktop:** Rodar `haylen app run samples/tests -- --test G3D-023` e passar por cada controle com o mouse e o teclado. Esperado: Todas as câmeras se movem com suavidade, e o passo em primeira pessoa balança a cabeça só quando o sistema não pede menos movimento.
 
 #### Attachments
@@ -3131,7 +3131,7 @@ Este cartão traz também o componente de nós 3D de grupo de níveis de detalhe
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`: `Renderer3DTest` (as trocas de nível e `ShowsOneLevelOfAGroupAtATimeAndFadesBetweenThem`), `RenderWorld3DTest` (os testes de grupos), `MeshComponent3DTest`, `ImpostorBakerTest` e `WriterTest`; nos testes de Lua, `Camera3DTest`, `RenderWorld3DTest` e `ReferenceTest`. Esperado: A troca de nível desenha os dois níveis durante o tempo da câmera, espera os programas sem apagar a vista e troca de uma vez depois de um corte. Um grupo mostra um nível por vez, some e volta inteiro, e as sombras e os raios seguem a regra do guia. O impostor assado guarda a cor, a normal e a altura de cada vista, e o arquivo lê e escreve sem perder nada.
+- [x] **Qualquer desktop:** `haylen engine test`: `Renderer3DTest` (as trocas de nível e `ShowsOneLevelOfAGroupAtATimeAndFadesBetweenThem`), `RenderWorld3DTest` (os testes de grupos), `MeshComponent3DTest`, `ImpostorBakerTest` e `WriterTest`; nos testes de Lua, `Camera3DTest`, `RenderWorld3DTest` e `ReferenceTest`. Esperado: A troca de nível desenha os dois níveis durante o tempo da câmera, espera os programas sem apagar a vista e troca de uma vez depois de um corte. Um grupo mostra um nível por vez, some e volta inteiro, e as sombras e os raios seguem a regra do guia. O impostor assado guarda a cor, a normal e a altura de cada vista, e o arquivo lê e escreve sem perder nada.
 - [ ] **Mac com Metal, Windows com Direct3D 12 e Linux com Vulkan, em GPU de verdade:** `haylen engine test --gpu`, uma vez para cada `--graphics-api`: `GpuRenderer3DTest.ShowsOneOfTwoLevelsOfDetailInEveryPixelWhileTheyChange` e `GpuRenderer3DTest.DrawsTheImpostorOfAModelFileLikeTheModel`. Esperado: Na metade da troca, cada pixel mostra um dos dois níveis, cerca de metade para cada, e nunca o fundo, com e sem o desenho prévio da profundidade. O impostor de uma bola fica igual à bola de três lados, na cor, na luz, no contorno e onde uma parede a corta.
 - [ ] **Mac ou Linux com o SDK do player:** Em um app com um modelo de árvore no conteúdo, rodar `haylen app bake impostors . --model models/tree.glb`, carregar o modelo e o `tree-impostor.glb` em um `lodGroup3d` com `screenSizes = {0.15}`, com sol e sombra, e afastar e girar a câmera em volta. Repetir com um lote de alguns milhares de impostores. Esperado: O comando diz os triângulos, as vistas e o tamanho do arquivo. A troca não salta na cor nem no contorno, a árvore gira sem pular entre as vistas, recebe e projeta sombra, e o lote desenha em uma chamada.
 - [ ] **A máquina que compila os shaders:** Compilar o pacote `octahedral3d` inteiro para todos os alvos e anotar o tempo e o tamanho. Esperado: Compila sem aviso, com tempo e tamanho perto dos do pacote `impostor3d`.
@@ -3772,7 +3772,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Testes pendentes
 
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suítes `ReaderTest`, `ReaderRulesTest`, `WriterTest`, `AnimationPointerTest`, `ModelPreparerTest`, `Model3DTest`, `ModelExport3DTest`, `TextureProgram3DTest`, `SoundGraphTest` e `MixerTest`. Esperado: Todas passam: os arquivos glTF com vídeos, texturas procedurais e sons são lidos, escritos e preparados sem perder nada, e um arquivo quebrado é recusado com a frase que diz o motivo.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`, suítes `Model3DTest`, `VideoTest`, `MixerTest` e `ReferenceTest`. Esperado: Um script toca e pausa os vídeos e os sons de cada cópia de um modelo, e os tons medidos na mixagem saem com o volume que o filtro e o ganho do arquivo pedem.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`, suítes `Model3DTest`, `VideoTest`, `MixerTest` e `ReferenceTest`. Esperado: Um script toca e pausa os vídeos e os sons de cada cópia de um modelo, e os tons medidos na mixagem saem com o volume que o filtro e o ganho do arquivo pedem.
 - [ ] **Desktop com GPU de verdade e com som:** `haylen app run samples/tests -- --test MDL-013`, com fones, abra e feche as tampas pelos controles e pause um baú de cada vez. Esperado: A música de cada baú vem do seu lado, abafada com a tampa fechada e clara com ela aberta, sem estalos, e pausar um baú não cala o outro.
 - [x] **Navegador, WebGPU e WebGL2:** `haylen app run samples/tests --target web -- --test MDL-011`, pause a televisão, ligue o som dela e gire a manivela do teatro para a frente e para trás. Esperado: A televisão toca sozinha com o brilho certo, e a imagem do teatro segue a manivela nos dois sentidos.
 - [x] **Navegador, WebGPU e WebGL2:** `haylen app run samples/tests --target web -- --test MDL-012`, mude o tamanho das imagens pelo controle. Esperado: As placas de mármore, granilite e azulejo aparecem nítidas, com cores iguais nas duas APIs, e ficam mais grossas ou mais finas conforme o tamanho escolhido.
@@ -3880,7 +3880,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - [ ] **Celulares modestos, os três do KB-018 (Adreno, Mali e PowerVR):** Medir as 51 imagens PNG do Tiny Island e as 12 fotos JPEG do app de fotos também em KTX2: tamanho no pacote, tempo de carga frio e quente e memória da GPU. Esperado: Os números do KTX2 ficam ao lado dos do PNG e do JPEG na tabela de `docs/graphics/rendering.md`, com menos memória da GPU em cada aparelho.
 - [x] **Mac, Metal:** `./haylen engine test --gpu --graphics-api metal`, suíte `GpuTextureCompressionTest`. Esperado: Os blocos de cada formato ficam perto da imagem original, e os de BC7 e ASTC tão perto quanto os do codificador da ferramenta na busca mais rápida.
 - [ ] **Windows, Direct3D 12, Direct3D 11 e Vulkan:** `haylen engine test --gpu --graphics-api direct3D12`, depois `direct3D11` e `vulkan`, suítes `GpuTextureCompressionTest` e `GpuTextureTest`. Esperado: As duas suítes passam. No Direct3D 11 os formatos BC6H e BC7 ficam de fora e a compressão escolhe BC3 ou BC1.
-- [ ] **Linux, Vulkan e OpenGL:** `./haylen engine test --gpu --graphics-api vulkan` e depois `openGl`, suíte `GpuTextureCompressionTest`. Esperado: A suíte passa nas duas APIs, sem mensagem da validação.
+- [x] **Linux, Vulkan e OpenGL:** `./haylen engine test --gpu --graphics-api vulkan` e depois `openGl`, suíte `GpuTextureCompressionTest`. Esperado: A suíte passa nas duas APIs, sem mensagem da validação.
 - [ ] **Celular Android com ASTC e ETC2, Vulkan e OpenGL ES:** `./haylen engine test --gpu --target android --device <identificador>`, suíte `GpuTextureCompressionTest`. Esperado: Os formatos ETC2, EAC e ASTC passam nos mesmos limites de erro do computador.
 - [ ] **Web, WebGPU e WebGL2:** `./haylen engine test --gpu --target web`, suíte `GpuTextureCompressionTest`. Esperado: No WebGPU a suíte passa. No WebGL2 cada teste é pulado com a frase que diz que o aparelho não comprime texturas.
 - [x] **Qualquer computador:** `./haylen engine test`, suíte `TextureCompressionTest` de `haylen-tests` e `GraphicsTest.CompressesTexturesOnTheGpu` de `haylen-lua-tests`. Esperado: A escolha do formato, as recusas, o limite de blocos por quadro, a perda da GPU e as funções de Lua passam.
@@ -4131,7 +4131,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: suíte `GltfTest`. Esperado: O Lua lê um arquivo glTF como tabelas, com as mesmas frases de erro do leitor.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: suíte `GltfTest`. Esperado: O Lua lê um arquivo glTF como tabelas, com as mesmas frases de erro do leitor.
 - [ ] **Linux ou Mac com LLVM:** `haylen engine fuzz`, fuzzer `haylen-gltf-fuzzer`. Esperado: O leitor aguenta arquivos hostis sem travar nem ler fora.
 - [ ] **Mac:** `haylen app run samples/tests -- --test MDL-005`. Repetir com MDL-007. Esperado: As cenas montadas com os dados lidos pelo Lua aparecem como o texto do teste diz.
 
@@ -4457,7 +4457,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: as suítes `MaterialPresets3DTest`, `SurfaceShaders3DTest`, `MaterialFile3DTest` e `Shaders3DTest`. No programa `haylen-lua-tests`: `SurfaceShaders3DTest`. Esperado: Todos passam. Cada material pronto desenha em uma vista com luz e sombra, um arquivo `.material3d` parte de um `preset`, e uma opção que o `preset` nunca lê, como `baseColor` no `brick`, responde com a frase que diz qual valor usar.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: as suítes `MaterialPresets3DTest`, `SurfaceShaders3DTest`, `MaterialFile3DTest` e `Shaders3DTest`. No programa `haylen-lua-tests`: `SurfaceShaders3DTest`. Esperado: Todos passam. Cada material pronto desenha em uma vista com luz e sombra, um arquivo `.material3d` parte de um `preset`, e uma opção que o `preset` nunca lê, como `baseColor` no `brick`, responde com a frase que diz qual valor usar.
 - [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL, web com WebGPU e WebGL2:** `haylen engine test --gpu`: `GpuRenderer3DTest.ShowsTheLookOfEachReadyMaterial` e `GpuRenderer3DTest.ShowsWaterFromAboveAndBelowItsWavesWithoutHoles`, e de novo com `--graphics-api` para cada API que a máquina tem. Esperado: Cada material mostra o efeito do seu nome, e a água sem nada que a empurre continua igual.
 - [ ] **Qualquer máquina com o compilador de shaders:** `haylen engine build`, que compila `effects3d`, `energy3d` e `water3d` com todas as variantes e todos os alvos. Depois empacotar um app 3D com `graphics3d.features` sem `readyMaterials` e com ela, e comparar os pacotes de `haylen-shaders/`. Esperado: Os três compilam sem aviso, o `mesh3d` tem o mesmo número de variantes, e o app sem `readyMaterials` não leva `effects3d`, `energy3d` nem `retro3d`.
 - [ ] **Player desktop, WebGPU e WebGL2:** Abrir os testes `M3D-008`, `M3D-009` e `M3D-010` do projeto de testes, girar a câmera e capturar vários momentos, com dois quadros seguidos de um momento parado. Esperado: Os 18 materiais se reconhecem na hora, cada um com o seu nome ao lado. O bule se dissolve, o melão se abre, a parede abre, a pedra molha, o escudo acende a cada golpe, e nada treme parado.
@@ -4491,7 +4491,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: as suítes `Wireframe3DTest`, `MeshTools3DTest`, `Model3DTest`, `MaterialFile3DTest`, `Shaders3DTest` e `Graphics3DContractTest`. No programa `haylen-lua-tests`: `RenderWorld3DTest`, `Model3DTest` e `MeshTools3DTest`. Esperado: Todos passam. O arame sai uma vez por superfície, fica depois dela na ordem da vista, e um material só de arame não projeta sombra.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: as suítes `Wireframe3DTest`, `MeshTools3DTest`, `Model3DTest`, `MaterialFile3DTest`, `Shaders3DTest` e `Graphics3DContractTest`. No programa `haylen-lua-tests`: `RenderWorld3DTest`, `Model3DTest` e `MeshTools3DTest`. Esperado: Todos passam. O arame sai uma vez por superfície, fica depois dela na ordem da vista, e um material só de arame não projeta sombra.
 - [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL, web com WebGPU e WebGL2:** `haylen engine test --gpu`: `GpuRenderer3DTest.DrawsTheWireframeOfASurfaceAsWideAtEveryDistance`, e depois a suíte `GpuRenderer3DTest` inteira. Esperado: A linha tem a mesma largura de perto e de longe, com a borda suave, e as outras imagens de 3D continuam iguais.
 - [ ] **Player desktop, WebGPU e WebGL2:** Projeto de testes, teste `M3D-007`: girar a câmera em volta, chegar perto e longe e trocar as opções do arame. Capturar vários momentos e dois quadros seguidos de um momento parado. Esperado: As linhas ficam lisas e com a mesma largura na tela em toda distância, sem tremor, e só as arestas vivas aparecem onde a opção de ângulo pede. A cena fica inteira na área livre.
 - [ ] **Qualquer desktop:** Um app com `graphics3d.features` sem `wireframes` em `haylen.json`, com um material que tem `wireframeWidth` maior que 0. Depois o mesmo app com a feature, e com uma malha sem coordenadas baricêntricas. Esperado: O primeiro caso mostra a frase que diz qual chave de `haylen.json` falta. O segundo mostra a frase que manda usar `meshTools.addBarycentrics` ou a opção `barycentrics` do modelo.
@@ -4563,7 +4563,7 @@ Este cartão traz também o componente de nós 3D de luz, registrado pela API de
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suítes `Light3DTest`, `RenderWorld3DTest`, `LightComponent3DTest` e `Model3DTest`, e programa `haylen-lua-tests`, suíte `RenderWorld3DTest`. Esperado: As unidades, a temperatura, as camadas e as opções de cada luz valem no C++, no Lua e nos nós, cada valor errado é recusado com a sua frase, e as luzes de um arquivo glTF brilham de um ponto.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suítes `Light3DTest`, `RenderWorld3DTest`, `LightComponent3DTest` e `Model3DTest`, e programa `haylen-lua-tests`, suíte `RenderWorld3DTest`. Esperado: As unidades, a temperatura, as camadas e as opções de cada luz valem no C++, no Lua e nos nós, cada valor errado é recusado com a sua frase, e as luzes de um arquivo glTF brilham de um ponto.
 - [ ] **Desktop com GPU de verdade, em cada API da máquina:** `haylen engine test --gpu`, suíte `GpuRenderer3DTest`, testes `ShinesEachKindOfLightByItsUnits` e `ShinesThroughTheCookieOfEachKindOfLight`. Esperado: Cada luz dá à parede a quantidade de luz que as suas unidades prometem, e o recorte aparece no canto certo com a luz spot, a direcional e a pontual.
 - [ ] **Desktop com GPU de verdade, em cada API da máquina:** `haylen engine test --gpu`, suíte `GpuRenderer3DReferenceTest`, testes `LightsAWallWithAPointLightAndASpotLight`, `CastsTheShadowsOfTheSunAndOfASpotLight` e `WritesTheLinearLightOfAViewIntoATargetOfHalfFloats`, e os testes de `GpuRenderer3DTest` que comparam com as imagens `shadows-pcf`, `shadows-pcss`, `shadows-vsm` e `shadows-evsm`. Esperado: As imagens passam como estão, porque o raio de 5 cm da fonte quase não muda uma superfície áspera. Uma referência só muda depois que a imagem nova foi olhada.
 - [x] **Capturas em WebGPU e WebGL2 (branch local 3d-lights-pages, 77e72fa7ff, ainda fora da main):** Abrir `G3D-059` com `Moving` ligado, no começo e três segundos depois, com a figura do sol em `Leaves` parada e em movimento, dois quadros seguidos de cada, e com `Pictures in the lights` desligado. Abrir `G3D-060` com os quatro controles ligados e com os quatro desligados. Esperado: A janela fica inteira na parede e dobra sobre o banco, as nuvens andam na avenida, as estrelas giram nas duas paredes, sem emendas de perto nem tremor de longe. Em `G3D-060` cada luz mostra na etiqueta o valor que a cena desenha. As duas APIs mostram a mesma imagem.
@@ -5103,7 +5103,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Testes pendentes
 
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suítes `Behavior3DTest`, `ModelObjects3DTest`, `BehaviorPlayer3DTest`, `BehaviorOperations3DTest`, `BehaviorOperations3DContractTest`, `BehaviorReference3DTest`, `BehaviorParserTest`, `HostileBehaviorGraphs3DTest` e `WriterTest`. Esperado: Os grafos de um arquivo glTF abrem portas, tocam animações, mudam materiais e luzes, cada cópia guarda o próprio estado, e um grafo quebrado para com a frase que diz o motivo.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`, suíte `Behavior3DTest`. Esperado: Um script lê e muda variáveis e propriedades, manda e ouve eventos, seleciona e passa o ponteiro sobre nós e acrescenta uma operação própria.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`, suíte `Behavior3DTest`. Esperado: Um script lê e muda variáveis e propriedades, manda e ouve eventos, seleciona e passa o ponteiro sobre nós e acrescenta uma operação própria.
 - [ ] **Desktop com GPU de verdade e navegador:** `haylen app run samples/tests -- --test MDL-010`, toque nas portas e nas lâmpadas das duas casas, passe o mouse sobre as portas e mude `Wind`. Esperado: Só a casa tocada abre a porta ou acende a lâmpada, a porta clareia sob o ponteiro, e os cataventos giram na velocidade escolhida.
 - [ ] **Linux com Clang:** `haylen engine fuzz`, fuzzer `haylen-behavior-graph-fuzzer`. Esperado: Nenhum grafo malformado derruba o motor nem prende um quadro.
 - [ ] **Celular Android ou iPhone:** `haylen app run samples/tests` no aparelho com `--test MDL-010`, toque nas portas e nas lâmpadas. Esperado: O toque seleciona o nó certo, e o dedo que gira a câmera não abre nenhuma porta.
@@ -5382,7 +5382,7 @@ Este cartão traz também o componente de nós 3D de animador, registrado pela A
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Animator3DTest.CrossfadesAWalkIntoARunInStepAlongTheCurveOfTheTransition`, `Animator3DTest.CarriesItsNodeByTheRootMotionUnderAScaledParentAndKeepsTheBoneOverItsRest`, `Animator3DTest.MovesACrowdOnTheJobSystemWithItsEventsInTheOrderOfItsAnimators`, `Animator3DTest.ControlsAGroupOfAnimatorsTogether` e `Animator3DTest.KeepsItsLayersInStepAndLetsGoOfClipsThatEndWithoutHolding`. Programa `haylen-lua-tests`: suíte `Animator3DTest`. Esperado: Trocas, camadas, movimento da raiz e grupos funcionam pelo C++ e pelo Lua.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Animator3DTest.CrossfadesAWalkIntoARunInStepAlongTheCurveOfTheTransition`, `Animator3DTest.CarriesItsNodeByTheRootMotionUnderAScaledParentAndKeepsTheBoneOverItsRest`, `Animator3DTest.MovesACrowdOnTheJobSystemWithItsEventsInTheOrderOfItsAnimators`, `Animator3DTest.ControlsAGroupOfAnimatorsTogether` e `Animator3DTest.KeepsItsLayersInStepAndLetsGoOfClipsThatEndWithoutHolding`. Programa `haylen-lua-tests`: suíte `Animator3DTest`. Esperado: Trocas, camadas, movimento da raiz e grupos funcionam pelo C++ e pelo Lua.
 - [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=A3D-008` e depois com `webGl2`. Trocar entre andar e correr. Esperado: A troca é suave, os passos ficam no ritmo e os pés não escorregam.
 
 #### Attachments
@@ -5414,7 +5414,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `BlendTreeTest`, suíte `StateGraphPlayerTest` e `Animator3DTest.BlendsTheClipsOfATreeByTheWeightsThatMoveEachBone`. Programa `haylen-lua-tests`: suíte `StateGraphTest`. Esperado: O grafo troca de estado pela prioridade certa e mistura os clipes pelos parâmetros.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `BlendTreeTest`, suíte `StateGraphPlayerTest` e `Animator3DTest.BlendsTheClipsOfATreeByTheWeightsThatMoveEachBone`. Programa `haylen-lua-tests`: suíte `StateGraphTest`. Esperado: O grafo troca de estado pela prioridade certa e mistura os clipes pelos parâmetros.
 - [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=A3D-009` e depois com `webGl2`. Mover os parâmetros do grafo. Esperado: O personagem muda de velocidade e direção sem pulo.
 - [ ] **Mac:** `haylen app run samples/tests -- --test ANI-001`. Ver a categoria ANI inteira e comparar com as capturas de antes. Esperado: As animações do 2D continuam iguais.
 - [ ] **Linux ou Mac com LLVM:** `haylen engine fuzz`, fuzzer `haylen-state-graph-fuzzer`. Esperado: O leitor do grafo aguenta arquivos hostis sem travar.
@@ -5474,7 +5474,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Testes pendentes
 
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suítes `SkeletonModifier3DTest`, `Animator3DTest`, `XrTest`, `OpenXrBodyRestTest` e `OpenXrFaceSharesTest`. Esperado: O corpo e o rosto que o XR acompanha movem os ossos e as expressões de um avatar, e os nomes de cada extensão do OpenXR viram as mesmas juntas e expressões.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `XrTest.ReadsTheBodyAndTheFaceOfThePersonByName`. Esperado: O Lua lê o corpo e o rosto da pessoa pelos nomes das juntas e das expressões.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `XrTest.ReadsTheBodyAndTheFaceOfThePersonByName`. Esperado: O Lua lê o corpo e o rosto da pessoa pelos nomes das juntas e das expressões.
 - [ ] **Headset com OpenXR que acompanha o corpo, em Android ou ligado a um PC:** Um app com `xr.openXr` ligado, a seção `xr` com `bodyTracking` nos recursos opcionais e um plugin que pede a permissão do headset, como `docs/xr/openxr.md` explica. Abrir uma sessão `immersiveVr`, ler `session.body` e pôr o modificador `trackedBody` num personagem. Esperado: O personagem repete os braços, o tronco e a cabeça da pessoa sem ossos torcidos.
 - [ ] **Headset com OpenXR que acompanha o rosto:** O mesmo app com `faceTracking`, ler `session.face` e pôr o modificador `trackedFace` num rosto com alvos de forma. Piscar, sorrir, abrir a boca e olhar para os lados. Esperado: O rosto do personagem pisca, sorri, abre a boca e olha para o mesmo lado que a pessoa.
 - [ ] **Web, em um navegador com WebXR:** Abrir uma sessão com `bodyTracking` e `faceTracking` nos recursos opcionais e ler `session.features`, `session.body` e `session.face`. Esperado: A sessão abre sem os dois recursos, e `tracked` fica falso no corpo e no rosto, como `docs/xr/webxr.md` descreve.
@@ -5982,7 +5982,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `BodyComponent3DTest`, suíte `PhysicsDrawing3DTest` e suíte `DebugDraw3DTest`. Esperado: O nó segue o corpo pelo modo escolhido, e o desenho de depuração mostra formas e juntas.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `BodyComponent3DTest`, suíte `PhysicsDrawing3DTest` e suíte `DebugDraw3DTest`. Esperado: O nó segue o corpo pelo modo escolhido, e o desenho de depuração mostra formas e juntas.
 - [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=P3D-003` e depois com `webGl2`. Ligar os desenhos com a tecla F4. Não há teste de GPU do desenho de depuração. Esperado: Os contornos dos corpos e das juntas ficam colados nos objetos, com a cor de cada estado.
 
 #### Attachments
@@ -6342,7 +6342,7 @@ Este cartão traz também o componente de nós 3D de fonte de som e ouvinte, reg
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `SpatializationTest`, suíte `SurroundTest` e suíte `AudioComponents3DTest`. Programa `haylen-lua-tests`: `MixerTest.PlacesVoicesInTheWorldOfA3DScene` e `MixerOutputTest.MixesInTheChannelLayoutThatHaylenJsonNames`. Esperado: O som do mundo 3D sai do lado e na distância certos, em estéreo e em surround.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `SpatializationTest`, suíte `SurroundTest` e suíte `AudioComponents3DTest`. Programa `haylen-lua-tests`: `MixerTest.PlacesVoicesInTheWorldOfA3DScene` e `MixerOutputTest.MixesInTheChannelLayoutThatHaylenJsonNames`. Esperado: O som do mundo 3D sai do lado e na distância certos, em estéreo e em surround.
 - [ ] **Mac com fones ou caixas:** `haylen app run samples/tests -- --test S3D-001`. Repetir com S3D-002, S3D-003, S3D-004. Esperado: O som anda com o objeto, some com a distância e muda de tom quando passa rápido.
 - [ ] **Mac:** `haylen app run samples/tests -- --test AUD-005`. Esperado: O som posicional do 2D continua igual ao de antes.
 - [ ] **Apple TV ligada a um sistema 5.1 por HDMI:** `haylen app run samples/tests --target tvos -- --test S3D-001`. Esperado: O som que passa por trás sai nas caixas de trás.
@@ -6441,7 +6441,7 @@ Este cartão traz também o componente de nós 3D de fonte de som e ouvinte, reg
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `AudioInterruptionTest` e suíte `AudioComponents3DTest`. Esperado: Uma voz que começa durante a interrupção espera o fim dela, e os sons dos nós 3D seguem a mesma regra.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `AudioInterruptionTest` e suíte `AudioComponents3DTest`. Esperado: Uma voz que começa durante a interrupção espera o fim dela, e os sons dos nós 3D seguem a mesma regra.
 - [ ] **iPhone e Android:** `haylen app run samples/tests --target ios -- --test AUD-006`. Receber uma ligação ou um alarme com o som tocando. Esperado: O som para na interrupção e volta sozinho quando ela acaba.
 - [ ] **Headset com OpenXR, WebXR ou visionOS:** Sem teste pronto: numa sessão imersiva com um som parado no mundo, girar a cabeça. Esperado: O som fica no lugar do mundo enquanto a cabeça gira.
 
@@ -6703,7 +6703,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Testes pendentes
 
 - [ ] **Windows, Linux e web:** `haylen engine test`, programa `haylen-tests`: `GeneratorHashes3DTest.EveryGeneratorMakesTheSameContentOnEveryPlatform`, com atenção às linhas `booleans`, `poissonPoints`, `metaballs`, `lSystem` e `spaceColonization`, e `GeneratorHashes2DTest`. Esperado: Cada gerador dá o número escrito no teste. Até aqui os números só foram conferidos no Mac com Apple silicon e, em x86-64, pelo Rosetta com Clang. Nunca rodaram com MSVC, GCC ou na web, e nenhum foi calculado por outro caminho. Um número diferente em uma plataforma é defeito do motor.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `MeshBooleans3DTest`, `Booleans3DServiceTest`, `Metaballs3DTest`, `SurfaceExtraction3DTest`, `DistanceField3DTest`, `VoxelMesher3DTest`, `Erosion3DTest`, `SurfaceScatter3DTest`, `WaveFunctionCollapse3DTest`, `LSystem3DTest`, `SpaceColonization3DTest`, `TreeMesher3DTest` e `Renderer3DTest.DrawsAnInstanceWhoseMeshGrowsIntoTheView`. Esperado: Tudo passa. `Booleans3DServiceTest` nunca rodou, e os outros só rodaram em um programa avulso, fora do motor.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `MeshBooleans3DTest`, `Booleans3DServiceTest`, `Metaballs3DTest`, `SurfaceExtraction3DTest`, `DistanceField3DTest`, `VoxelMesher3DTest`, `Erosion3DTest`, `SurfaceScatter3DTest`, `WaveFunctionCollapse3DTest`, `LSystem3DTest`, `SpaceColonization3DTest`, `TreeMesher3DTest` e `Renderer3DTest.DrawsAnInstanceWhoseMeshGrowsIntoTheView`. Esperado: Tudo passa. `Booleans3DServiceTest` nunca rodou, e os outros só rodaram em um programa avulso, fora do motor.
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `BooleanBakerTest.CutsADoorIntoTheWallThatTakesTheResult`, `BooleanBakerTest.NamesTheNodesThatDoNotCombine`, `FractureBakerTest.RefusesNodesItCannotSplitAndFilesThatHoldTheirPieces` e `VertexAnimation3DTest.NamesWhatAModelLacksToBake`. Esperado: A porta abre a parede certa e só ela, e um nome que falta ou que vários nós têm é recusado com uma frase que diz o que mudar.
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `Procedural3DTest`, `Procedural3DBooleansTest`, `Mesh3DTest` e `ReferenceTest`. Esperado: Os geradores funcionam a partir de Lua, e a página de referência lista tudo o que o módulo tem.
 - [ ] **Metal, Vulkan, Direct3D 11 e 12, OpenGL e WebGPU:** `haylen engine test --gpu`: `GpuMetaballMesh3DTest.LooksLikeTheSurfaceOfTheTaskPool`. Esperado: As mesmas bolas desenhadas pela GPU e pelo processador dão a mesma imagem. A tolerância (3 de 255 por canal, até 32 pixels de 65536) é um palpite: anote a diferença medida em cada API para o teste ficar com o menor valor que Metal, Vulkan, Direct3D 12 e WebGPU pedem. Os três programas do pacote `metaballs3d` só rodaram em um programa avulso, no Metal do Mac. A ligação deles pelo motor e o desenho indireto nunca rodaram.
@@ -6844,7 +6844,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] **OpenGL no Linux e OpenGL ES no Android:** `haylen engine test --gpu --graphics-api <api>` em cada API, com `--target android` no Android e `--target web` na web: `GpuXrSessionTest.DrawsEachEyeIntoItsHalfOfTheImageOfTheRuntime`. Este teste só existe na família OpenGL. Esperado: Cada olho desenha na sua metade da imagem do runtime.
 - [ ] **Metal, Vulkan, Direct3D 11, Direct3D 12 e WebGPU:** `haylen engine test --gpu --graphics-api <api>` em cada API, com `--target android` no Android e `--target web` na web: suíte `GpuExternalImageTest`. Não há teste de GPU da sessão nestas APIs, só o da imagem de fora. Esperado: A engine desenha na imagem que o runtime entrega.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Renderer3DViewsTest.DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime`, `Renderer3DViewsTest.DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews`, `Renderer3DViewsTest.DrawsTheLayersOfAnXrSessionThatItsRuntimeDoesNotCompose` e `XrTest.ScalesTheViewsAndCountsTheFramesThatShowLate`. Esperado: Os dois olhos saem num passe só onde a API deixa, e as camadas aparecem por cima.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Renderer3DViewsTest.DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime`, `Renderer3DViewsTest.DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews`, `Renderer3DViewsTest.DrawsTheLayersOfAnXrSessionThatItsRuntimeDoesNotCompose` e `XrTest.ScalesTheViewsAndCountsTheFramesThatShowLate`. Esperado: Os dois olhos saem num passe só onde a API deixa, e as camadas aparecem por cima.
 - [ ] **Headset com OpenXR, WebXR ou visionOS:** O roteiro de dez minutos da seção XR de `docs/tools/hardware-testing.md`, com camadas de cubo e a renderização foveada ligadas. Esperado: Menos de 1 por cento dos quadros atrasa, as camadas ficam nítidas e a borda da vista perde detalhe sem chamar atenção.
 
 #### Attachments
@@ -6875,7 +6875,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `XrTest.ReadsTheSourcesOfInputAsDevicesOfTheirHands`, `XrTest.LetsTheRuntimeReadTheActionsOfTheAppThatBindTheHands`, suíte `XrControllers3DTest` e suíte `OpenXrProfilesTest`. Programa `haylen-lua-tests`: `XrTest.ShowsTheControllersAndTheRaysOfASession` e `XrTest.ReadsTheModelsOfTheControllersOfTheRuntime`. Esperado: Os controles viram dispositivos das mãos, com ações, modelos e raios que apontam.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `XrTest.ReadsTheSourcesOfInputAsDevicesOfTheirHands`, `XrTest.LetsTheRuntimeReadTheActionsOfTheAppThatBindTheHands`, suíte `XrControllers3DTest` e suíte `OpenXrProfilesTest`. Programa `haylen-lua-tests`: `XrTest.ShowsTheControllersAndTheRaysOfASession` e `XrTest.ReadsTheModelsOfTheControllersOfTheRuntime`. Esperado: Os controles viram dispositivos das mãos, com ações, modelos e raios que apontam.
 - [ ] **Mac e Web, WebGPU e WebGL2:** `haylen app run samples/tests -- --test XRS-002`. Apontar e apertar os três alvos. Na web, repetir com `?graphicsApi=webGpu` e `webGl2`. Esperado: Os controles aparecem nas mãos, o raio para no alvo e o alvo reage ao aperto.
 - [ ] **Headset com OpenXR:** `haylen app run samples/tests --target windows -- --test XRS-002`. Rodar com `xr.openXr` ligado numa cópia do projeto. Esperado: Os botões, os analógicos e a vibração respondem, com o modelo do controle de verdade.
 - [ ] **Simulador do visionOS:** `haylen app run samples/tests --target visionos-simulator -- --test XRS-002`. Fazer a pinça do simulador sobre um alvo. Esperado: A pinça aponta e aperta o alvo.
@@ -7016,7 +7016,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - [ ] **Celular Android com ARCore, OpenGL ES:** A mesma sala num aparelho em que a engine não inicia o Vulkan e desenha com OpenGL ES. Esperado: A imagem da câmera, os blocos e a luz ficam iguais aos do Vulkan.
 - [ ] **macOS, Windows e Linux:** `haylen plugin test augmented-reality`, na pasta do repositório dos plugins. Esperado: Os 35 testes da parte da engine passam: espaços, testes de acerto, luz, imagens da câmera, corpo, rosto e cada fim de sessão.
 - [ ] **Mac, simulador do iOS e emulador Android:** `haylen app run samples/tests -- --test XRS-003`. Tocar no chão e na mesa. Repetir com `--target ios-simulator` e `--target android`. Esperado: A sala de teste aparece atrás, o anel segue as superfícies, o caixote pousa e o aparador esconde a luminária.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `XrTest.SeesTheWorldThroughTheCameraOfAPhoneWithItsLightDepthAndHits`. Programa `haylen-lua-tests`: `XrTest.CastsHitTestsAndReadsTheCameraLightAndDepthOfAPhone`. Esperado: A câmera, a luz, a profundidade e os toques da sessão chegam ao app.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `XrTest.SeesTheWorldThroughTheCameraOfAPhoneWithItsLightDepthAndHits`. Programa `haylen-lua-tests`: `XrTest.CastsHitTestsAndReadsTheCameraLightAndDepthOfAPhone`. Esperado: A câmera, a luz, a profundidade e os toques da sessão chegam ao app.
 - [ ] **Celular Android com Chrome:** `haylen app run samples/tests --target web -- --test XRS-003`. Abrir a página pelo endereço seguro e aceitar a câmera. Esperado: O AR do navegador mostra a câmera e o caixote fica preso no chão.
 
 #### Attachments
@@ -7047,7 +7047,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `XrTest.AsksTheExtensionsForTheirFeaturesAndPublishesWhatTheyTrack`, `XrTest.TakesOutAnExtensionThatFailsAFrameAndReportsWhy`, `XrTest.KeepsTheAnchorsOfTheAppAndTheBlendModeOfTheDevice`, `XrTest.MeasuresTheBoundsOfTheAreaAndTellsWhenTheHeadCrossesThem` e suíte `XrHands3DTest`. Programa `haylen-lua-tests`: `XrTest.ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp`. Esperado: Um plugin publica mãos, planos, malhas e âncoras, e um que falha sai com o motivo.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `XrTest.AsksTheExtensionsForTheirFeaturesAndPublishesWhatTheyTrack`, `XrTest.TakesOutAnExtensionThatFailsAFrameAndReportsWhy`, `XrTest.KeepsTheAnchorsOfTheAppAndTheBlendModeOfTheDevice`, `XrTest.MeasuresTheBoundsOfTheAreaAndTellsWhenTheHeadCrossesThem` e suíte `XrHands3DTest`. Programa `haylen-lua-tests`: `XrTest.ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp`. Esperado: Um plugin publica mãos, planos, malhas e âncoras, e um que falha sai com o motivo.
 - [ ] **Headset com OpenXR ou WebXR:** Sem teste pronto para mãos: abrir uma sessão imersiva com a feature de mãos numa cópia de XRS-002. Esperado: A mão desenhada segue a mão da pessoa, e sem permissão a sessão continua sem ela.
 
 #### Attachments
@@ -7241,7 +7241,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `RenderPasses3DTest`, `Animator3DTest.WeighsItsLayersWithTheWeightsOfItsScriptNodes` e `Animator3DTest.RefusesScriptNodesAndWeightsItCannotUse`. Programa `haylen-lua-tests`: `PluginAssetsTest.LoadsAndReloadsTheAssetsOfATypeOfAPlugin`, suíte `GltfTest`, `StateGraphTest.RunsTheSourcesOfParametersOfLuaOncePerUpdate`, `Animator3DTest.BlendsLayersByTheWeightsOfScriptNodes` e `Renderer3DTest.DrawsTheShapesOfTheDebugDrawers`. Esperado: Um plugin só em Lua acrescenta assets, passes de desenho, nós de animação e leitores de glTF.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `RenderPasses3DTest`, `Animator3DTest.WeighsItsLayersWithTheWeightsOfItsScriptNodes` e `Animator3DTest.RefusesScriptNodesAndWeightsItCannotUse`. Programa `haylen-lua-tests`: `PluginAssetsTest.LoadsAndReloadsTheAssetsOfATypeOfAPlugin`, suíte `GltfTest`, `StateGraphTest.RunsTheSourcesOfParametersOfLuaOncePerUpdate`, `Animator3DTest.BlendsLayersByTheWeightsOfScriptNodes` e `Renderer3DTest.DrawsTheShapesOfTheDebugDrawers`. Esperado: Um plugin só em Lua acrescenta assets, passes de desenho, nós de animação e leitores de glTF.
 - [x] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=G3D-045` e depois com `webGl2`. Mover a linha que separa os lados. Esperado: O efeito do app aparece só de um lado da linha, igual nas duas APIs.
 - [ ] **Mac:** A categoria de plugins não tem um teste só para estes pontos em Lua. Conferir o passe com `graphics3d.addPass` num app de rascunho, como mostra `docs/lua-api/graphics3d.md`. Esperado: Só os objetos das camadas escolhidas são desenhados de novo com o material do passe.
 
@@ -7305,7 +7305,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `DistanceField2DTest` e `Particles2DTest.ParticlesCollideWithTheShapesOfADistanceField`. Programa `haylen-lua-tests`: suíte `DistanceField2DTest`. Esperado: O campo mede a distância às formas e as partículas batem nelas.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `DistanceField2DTest` e `Particles2DTest.ParticlesCollideWithTheShapesOfADistanceField`. Programa `haylen-lua-tests`: suíte `DistanceField2DTest`. Esperado: O campo mede a distância às formas e as partículas batem nelas.
 - [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops:** Player do SDK desktop: `haylen --dev samples/tests --graphics-api <api> -- --test EFX-011` em cada API. Ver com e sem sombras. O contorno, o brilho e as sombras têm teste de GPU em `GpuRenderer2DTest`. Esperado: As sombras saem suaves e sem faixas, e o contorno tem a borda de um pixel.
 - [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=EFX-011` e depois com `webGl2`. Esperado: A cena é igual à do desktop nas duas APIs.
 - [ ] **Celular modesto, como o de GPU Adreno 610:** `haylen app run samples/tests --target android -- --test EFX-011`. Ler o tempo de GPU nas estatísticas com o campo em tela cheia. Esperado: O tempo de GPU cabe no quadro e fica anotado no guia.
@@ -7549,7 +7549,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] **macOS, Linux com Clang e Windows com MSVC:** `haylen sdk build --target player` e depois `haylen-model` da pasta `bin` do SDK sem argumentos. Esperado: A ferramenta compila sem avisos com os codificadores de Basis Universal, ASTC e BC e lista os comandos `collision`, `fracture`, `prepare` e `texture`.
 - [ ] **macOS, Linux e Windows:** `haylen engine test`, programa `haylen-tests`, suítes `TextureEncoderTest`, `ExrConverterTest`, `ModelPreparerTest`, `CollisionBakerTest` e `FractureBakerTest`. Esperado: Cada formato vira uma textura que a engine lê e a malha fechada de um glTF continua fechada depois da preparação.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suíte `BasisTextureTest`. Esperado: O transcodificador lê as texturas do codificador da mesma versão no melhor formato que o dispositivo mostra.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`, suíte `BasisTextureTest`. Esperado: O transcodificador lê as texturas do codificador da mesma versão no melhor formato que o dispositivo mostra.
 - [ ] **Uma máquina com um Clang que tem libFuzzer:** `haylen engine fuzz --seconds 60`. Esperado: Nenhum leitor de arquivos, o de OpenEXR entre eles, falha com bytes estragados.
 
 #### Attachments
@@ -8512,7 +8512,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - [ ] **Navegador, WebGPU e WebGL2:** `haylen app run samples/tests --target web -- --test L3D-003`, passe por todos os céus e todas as luzes de ambiente. Esperado: Os dois seletores mostram os nomes, e a luz e as sombras seguem cada céu.
 - [ ] **Navegador, WebGPU e WebGL2:** Abra First-person view, ande até as quatro paredes e olhe em volta com o mouse e com o dedo. Esperado: A distância mostrada desce até 0.15 m em cada parede, a câmera não entra na parede e o olhar segue o ponteiro sem salto.
 - [ ] **Navegador, WebGPU e WebGL2:** Abra Rectangle lights e arraste o painel para cima e para baixo. Esperado: O controle da altura acompanha o painel.
-- [ ] **Linux com o sanitizador de threads, e qualquer desktop:** `haylen engine test`, suíte `Renderer3DTest`, com o teste `CullsTheCopiesOfEveryViewOfAFrameOnTheGpu`, e a mesma suíte com `--sanitizer thread`. Esperado: O teste passa e o sanitizador não acusa nada: seis vistas do mesmo quadro contam as suas 6000 cópias.
+- [x] **Linux com o sanitizador de threads, e qualquer desktop:** `haylen engine test`, suíte `Renderer3DTest`, com o teste `CullsTheCopiesOfEveryViewOfAFrameOnTheGpu`, e a mesma suíte com `--sanitizer thread`. Esperado: O teste passa e o sanitizador não acusa nada: seis vistas do mesmo quadro contam as suas 6000 cópias.
 - [x] **Player sem janela feito do código atual:** `haylen-headless samples/tests -- --test L3D-004`, trinta vezes seguidas. Esperado: A página do panorama no chão termina certa em todas, sem que o programa caia.
 - [ ] **Projeto de teste no player do run-12, app macOS:** Abrir uma página 3D do palco que tenha uma ação, como P3D-003. Mover o mouse sobre a cena, depois usar as setas ou o controle, e voltar ao mouse. Esperado: A mira do palco aparece só com teclado, controle ou controle remoto, e some enquanto a pessoa aponta com o mouse.
 - [ ] **Projeto de teste no player do run-12, WebGPU e WebGL2:** Abrir P3D-018 e tocar ou clicar em cada laje. Capturar antes, no choque e depois. Esperado: Cada toque joga uma bola na laje apontada, e a laje quebra em pedaços.
@@ -8882,7 +8882,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suítes `RoundedPolygon2DTest`, `Morph2DTest`, `PolygonShape2DTest`, `PolygonPainter2DTest` e `PolygonNodeTest`, os testes de `DrawLists2DTest` com polígonos, `InterpolationTest.MorphsThePolygonsOfTwoLooks` e `StyleWriterTest`. Programa `haylen-lua-tests`: `PolygonShape2DTest` e `UiTransformTest.GivesANodeTheFormOfAPolygon`. Esperado: As formas arredondam, mudam uma na outra sem pontas cruzadas, recebem o ponteiro só dentro delas, e um quadro que repete ou anima a mesma forma não aloca memória.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suítes `RoundedPolygon2DTest`, `Morph2DTest`, `PolygonShape2DTest`, `PolygonPainter2DTest` e `PolygonNodeTest`, os testes de `DrawLists2DTest` com polígonos, `InterpolationTest.MorphsThePolygonsOfTwoLooks` e `StyleWriterTest`. Programa `haylen-lua-tests`: `PolygonShape2DTest` e `UiTransformTest.GivesANodeTheFormOfAPolygon`. Esperado: As formas arredondam, mudam uma na outra sem pontas cruzadas, recebem o ponteiro só dentro delas, e um quadro que repete ou anima a mesma forma não aloca memória.
 - [ ] **Metal, Vulkan, Direct3D 11, Direct3D 12, OpenGL e web:** `haylen engine test --gpu`, teste `GpuRenderer2DTest.DrawsPolygonsInTheirForm` e as cenas de referência que já existem, com atenção a `box-corners`, `box-shadows` e às cenas de vidro. Esperado: O preenchimento, a borda e o vidro cobrem os pontos de dentro da forma e nenhum de fora, e as cenas sem polígono ficam iguais.
 - [ ] **Mac e web, WebGPU e WebGL2:** `haylen app run samples/tests -- --test GUI-058`: passar o mouse, focar com o teclado e apertar cada botão, apertar entre as pontas da estrela e mexer em todos os controles. Repetir com `--target web`. Esperado: As bordas ficam lisas em toda a mudança, a mola não dá saltos, o anel de foco segue a forma, a foto fica cortada na flor e o clique entre as pontas não aciona o botão.
 - [ ] **Android com Adreno 610:** `haylen app run samples/tests --target android -- --test GUI-058`, com o tempo de quadro da janela de estatísticas. Esperado: A animação da marca e dos botões mantém a taxa da tela.
@@ -9223,8 +9223,8 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `CloudSavesTest`. Esperado: Um serviço de saves na nuvem que falha só com um código, sem explicar o motivo, deixa esse código na mensagem que a pessoa lê.
 - [ ] **Qualquer desktop:** `haylen engine test`, os programas `haylen-tests` e `haylen-lua-tests` inteiros. Esperado: A engine compila sem os cinco arquivos de código vazios que saíram do `engine/CMakeLists.txt`, e todos os testes passam.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Renderer3DTest.StartsItsStillFramesOverWhenTheDepthOfTheBackgroundChanges`. O teste nunca rodou, só passou pela checagem de sintaxe. Esperado: Uma view parada que muda só a profundidade do fundo recomeça os seus quadros parados e mostra a imagem nova.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `RigTest.StaysWhereItIsAfterANumberThatIsNotFinite`. O teste nunca rodou, só passou pela checagem de sintaxe. Esperado: Um lugar, um ângulo ou um direcional que não é finito é recusado com uma frase que diz o nome dele, e a pessoa fica onde estava.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Renderer3DTest.StartsItsStillFramesOverWhenTheDepthOfTheBackgroundChanges`. O teste nunca rodou, só passou pela checagem de sintaxe. Esperado: Uma view parada que muda só a profundidade do fundo recomeça os seus quadros parados e mostra a imagem nova.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `RigTest.StaysWhereItIsAfterANumberThatIsNotFinite`. O teste nunca rodou, só passou pela checagem de sintaxe. Esperado: Um lugar, um ângulo ou um direcional que não é finito é recusado com uma frase que diz o nome dele, e a pessoa fica onde estava.
 - [ ] **Linux x64, web, iOS, Android e a versão Release de cada desktop:** `PhysicsDeterminism3DTest.*`, `PhysicsDeterminism2DTest.*` e `GeneratorHashes3DTest.*` dos testes do motor e dos testes de GPU. Esperado: Tudo passa com as constantes do código. A cena fixa de 3D e a das articulações já deram o mesmo valor em dois sistemas, Windows x64 com MSVC e macOS arm64 com Clang, os dois em Debug. Se um sistema chegar a outro valor, é um defeito do motor: a constante não muda e a causa se procura.
 - [ ] **Qualquer desktop:** `ForceField3DTest.*`, `PhysicsWorldState3DTest.*`, `Water3DTest.*`, `GerstnerWaves3DTest.*`, `PhysicsBoat3DTest.*` e, nos testes de Lua, `Physics3DTest.*`. Esperado: Tudo passa. O que flutua fica na altura da água que aparece na tela, também depois de horas de jogo, e um mundo que volta a um estado salvo volta com as ondas daquele momento.
 - [ ] **Android, emulador e aparelho:** O workflow Android Devices, iniciado à mão, com os testes das bibliotecas Android e do plugin de demonstração. Esperado: Uma chamada ou uma tela que nenhum plugin atende mostra a frase que diz o que conferir, e um método que devolve um valor que não é JSON falha com o nome dele, também na versão Release com o R8.
@@ -9338,7 +9338,7 @@ A complexidade é uma estimativa provisória.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `TextPath2DTest`, `TextPainter2DTest.TurnsEveryGlyphOnAPathByItsDirection`, `TextPainter2DTest.HidesGlyphsPastTheEndsOfAnOpenPath`, `TextPainter2DTest.DrawsTheLinesOfTextOnAPathAlongEachLineOfThePath` e `Renderer2DTest.DrawsTextOnAPathAgainWithoutAllocating`. Programa `haylen-lua-tests`: `Graphics2DTest.DrawsTextAlongTextPaths`. Esperado: As letras seguem a curva, somem depois do fim dela e desenhar de novo não aloca memória.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `TextPath2DTest`, `TextPainter2DTest.TurnsEveryGlyphOnAPathByItsDirection`, `TextPainter2DTest.HidesGlyphsPastTheEndsOfAnOpenPath`, `TextPainter2DTest.DrawsTheLinesOfTextOnAPathAlongEachLineOfThePath` e `Renderer2DTest.DrawsTextOnAPathAgainWithoutAllocating`. Programa `haylen-lua-tests`: `Graphics2DTest.DrawsTextAlongTextPaths`. Esperado: As letras seguem a curva, somem depois do fim dela e desenhar de novo não aloca memória.
 - [ ] **Mac:** `haylen app run samples/tests -- --test TXT-024`. Trocar o alinhamento e mexer na distância. Esperado: O texto acompanha o arco sem letra torta, borrada ou sobreposta.
 - [ ] **Vulkan e WebGPU:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=TXT-024` e depois com `webGl2`. No desktop, `haylen --dev samples/tests --graphics-api vulkan -- --test TXT-024`. Esperado: A imagem é igual à do Metal.
 
@@ -9368,7 +9368,7 @@ A complexidade é uma estimativa provisória.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Renderer2DTest.KeepsHighDynamicRangeInTheImagesOfACanvasThatAsksForIt`, `Renderer2DTest.RefusesHighDynamicRangeWhereNoImageHoldsIt`, suíte `TextureImageTest`, suíte `ExrConverterTest` e `BasisTextureTest.TranscodesTheLightOfATextureOfHighDynamicRange`. Programa `haylen-lua-tests`: suíte `Graphics2DTest`. Esperado: O canvas guarda luz acima do branco, e um aparelho sem esse formato recusa com a frase certa.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Renderer2DTest.KeepsHighDynamicRangeInTheImagesOfACanvasThatAsksForIt`, `Renderer2DTest.RefusesHighDynamicRangeWhereNoImageHoldsIt`, suíte `TextureImageTest`, suíte `ExrConverterTest` e `BasisTextureTest.TranscodesTheLightOfATextureOfHighDynamicRange`. Programa `haylen-lua-tests`: suíte `Graphics2DTest`. Esperado: O canvas guarda luz acima do branco, e um aparelho sem esse formato recusa com a frase certa.
 - [ ] **Metal no Mac, Direct3D 11, Direct3D 12, Vulkan e OpenGL nos desktops:** Player do SDK desktop: `haylen --dev samples/tests --graphics-api <api> -- --test EFX-012` em cada API. Ligar e desligar o alto alcance. Esperado: Com ele ligado, os letreiros brilham mais forte e com degradê limpo, sem estourar em branco chapado.
 - [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=EFX-012` e depois com `webGl2`. Esperado: O efeito é igual nas duas APIs, ou a cena diz por que o aparelho não faz.
 - [ ] **Mac:** `haylen app run samples/tests -- --test EFX-005`. Repetir com `EFX-008` e a categoria de luzes 2D, e comparar com as capturas de antes. Esperado: As cenas que não pedem alto alcance continuam iguais.
@@ -10492,7 +10492,7 @@ O benchmark do [KB-190](#kb-190) mostra que as consultas por caixa, raio e vizin
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `AabbTree3DTest`, suíte `Octree3DTest`, suíte `Spatial3DTest` e suíte `SpatialStructure2DTest`. Esperado: As cinco estruturas dão as mesmas respostas que a busca direta.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `AabbTree3DTest`, suíte `Octree3DTest`, suíte `Spatial3DTest` e suíte `SpatialStructure2DTest`. Esperado: As cinco estruturas dão as mesmas respostas que a busca direta.
 - [ ] **Mac:** `haylen engine bench --suite algorithms`, linhas das estruturas espaciais. Esperado: Os números entram na tabela de `docs/3d/spatial.md`.
 - [ ] **Mac:** `haylen app run samples/tests -- --test NAV-010`. Trocar a estrutura e mover a busca. Esperado: As caixas achadas são as mesmas em todas as estruturas.
 
@@ -11032,7 +11032,7 @@ Os componentes descrevem as propriedades pelo registro de tipos, sem o `Componen
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `NodeTree2DTest`, suíte `NodeDrawer2DTest` e suíte `NodeSerializerTest`. Programa `haylen-lua-tests`: suíte `Nodes2DTest`. Esperado: Os nós guardam, movem, desenham e salvam a mesma árvore.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `NodeTree2DTest`, suíte `NodeDrawer2DTest` e suíte `NodeSerializerTest`. Programa `haylen-lua-tests`: suíte `Nodes2DTest`. Esperado: Os nós guardam, movem, desenham e salvam a mesma árvore.
 - [ ] **Mac:** `haylen engine bench --suite nodes`. Esperado: Os números novos entram em `docs/2d/nodes.md`, sem perda de velocidade.
 - [ ] **Mac:** `haylen app run samples/tests -- --test NOD-001`. Repetir com `N3D-001`, `N3D-003`, `N3D-004`. Esperado: As cenas de nós ficam iguais às de antes, sem nada piscar ao criar e destruir.
 
@@ -11382,7 +11382,7 @@ Cada contexto vai ao contrato numa passada só, que leva junto a descrição, o 
 - [ ] **iPad e Mac Catalyst:** No sample de `share-sheet`, abrir a folha e reiniciar o app com ela aberta, depois compartilhar outra vez. Esperado: A folha fecha e a segunda abre sem o erro `busy`.
 - [ ] **iPhone, celular Android e navegador:** No sample de `audio-player`, tocar a fila do mixer e reiniciar o app, depois tocar uma fila de URL e reiniciar. Esperado: Os controles do sistema do mixer somem com o app, e a fila de URL continua tocando com os seus controles.
 - [ ] **iPhone, celular Android e navegador:** No projeto de testes, ligar os ticks, o vídeo, o som, o banner, o mapa, a câmera e o microfone das páginas de plugins e reiniciar o app pelo terminal com cada um ligado. Reiniciar também com o pedido da câmera aberto e responder que sim. É a mudança do `native-demo` no commit ea58753261. Esperado: Tudo para com o app, nada liga sozinho no app novo, e a página do erro (PLG) ainda mostra o último erro do app anterior.
-- [ ] **Qualquer desktop:** `haylen engine test`: programa `haylen-tests` com `ContractServicesTest.*`, onde `ReportsAListenerOfALibraryThatThrows` é novo, e programa `haylen-lua-tests` com `PluginModulesTest.*`, `ToolkitTest.*` e `NetworkExtensionsTest.*`. O teste novo precisa da biblioteca `haylen-native-test` compilada com `native/FailingListener.cpp`. Esperado: Tudo passa. A falha do ouvinte da biblioteca chega à tela de erro com a frase `The listener of the library failed.`. Nenhum destes testes rodou desde a mudança (haylen 5ce5ff4005, contrato 292).
+- [x] **Qualquer desktop:** `haylen engine test`: programa `haylen-tests` com `ContractServicesTest.*`, onde `ReportsAListenerOfALibraryThatThrows` é novo, e programa `haylen-lua-tests` com `PluginModulesTest.*`, `ToolkitTest.*` e `NetworkExtensionsTest.*`. O teste novo precisa da biblioteca `haylen-native-test` compilada com `native/FailingListener.cpp`. Esperado: Tudo passa. A falha do ouvinte da biblioteca chega à tela de erro com a frase `The listener of the library failed.`. Nenhum destes testes rodou desde a mudança (haylen 5ce5ff4005, contrato 292).
 - [ ] **Uma máquina com os SDKs que os plugins `steam` e `epic-online-services` pedem:** Em haylen-plugins d18030e, compilar a parte da engine de `steam` e de `epic-online-services` contra o contrato 292 e rodar `haylen plugin test` nas duas. Esperado: Compila sem aviso e os testes passam. Nunca foi compilado com esta mudança. Este Mac não tem os SDKs, e só se viu que nenhum erro fala do código novo com cabeçalhos vazios no lugar deles.
 - [ ] **Android, com o NDK e o ARCore:** Compilar `augmented-reality/engine/android/ArCoreTracker.cpp` de haylen-plugins d18030e em um app com o plugin. Esperado: Compila sem aviso. Nunca foi compilado com esta mudança. O lado do iOS, `ArKitTracker.mm`, e as partes comuns passaram na checagem de sintaxe.
 - [ ] **Windows e Linux:** Compilar o plugin `webview` de haylen-plugins d18030e, abrir uma página e fazer um ouvinte de `nativeEvent` falhar. Esperado: Compila sem aviso, a página continua viva e a falha aparece uma vez. Nunca foi compilado com esta mudança. Só as partes comuns passaram na sintaxe do macOS, não as duas `WebViewPage.cpp`.
@@ -11440,7 +11440,7 @@ O campo `handle.config` do Lua vira `handle.parameters` no [KB-675](#kb-675).
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: suíte `BridgeTest`. Esperado: A ponte manda, recebe, expira e cancela chamadas com os erros certos.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: suíte `BridgeTest`. Esperado: A ponte manda, recebe, expira e cancela chamadas com os erros certos.
 - [ ] **Simulador do iOS e emulador Android:** `haylen app run samples/tests --target ios-simulator -- --test PLG-015`. Repetir com `PLG-030` e com `--target android`. Esperado: O teste mostra os plugins e a parte nativa responde.
 - [ ] **Simulador do iOS e emulador Android:** `haylen app test samples/tests --target ios-simulator --ui-test EnginePartTests --ui-test DependencyTests` e o mesmo com `--target android`. Esperado: Os testes de tela dos plugins passam.
 - [ ] **Web:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=PLG-015` e depois com `webGl2`. Esperado: O módulo web do plugin aparece como presente.
@@ -11527,7 +11527,7 @@ Achados cobertos: F-015 (com o [KB-338](#kb-338)), F-016, F-017 (sem os serializ
 #### Testes pendentes
 
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `Fnv1aTest`, suíte `Utf8Test`, suíte `JsonReaderTest` e suíte `JsonValidatorTest`. Esperado: As ferramentas comuns dão o mesmo resultado em todo lugar que as usa.
-- [ ] **Windows com MSVC:** `haylen engine test`, programa `haylen-tests`: suíte `WideTextTest`. Esperado: O texto do Windows vai e volta com acentos e emojis, e o código compila sem aviso.
+- [x] **Windows com MSVC:** `haylen engine test`, programa `haylen-tests`: suíte `WideTextTest`. Esperado: O texto do Windows vai e volta com acentos e emojis, e o código compila sem aviso.
 
 #### Attachments
 
@@ -11745,7 +11745,7 @@ Achados cobertos: o lado 2D de D-008, D-009, D-010, D-011, D-012, D-013 e D-014,
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `World2DTest`, suíte `BackendRegistry2DTest`, suíte `PhysicsServices2DTest`, suíte `Character2DTest`, suíte `CollisionShape2DTest`, suíte `Contact2DTest`, suíte `PhysicsWorldState2DTest` e suíte `PhysicsDeterminism2DTest`. Programa `haylen-lua-tests`: suíte `Physics2DTest`. Esperado: A física 2D passa inteira, e um plugin troca o motor de física sem mudar o app.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `World2DTest`, suíte `BackendRegistry2DTest`, suíte `PhysicsServices2DTest`, suíte `Character2DTest`, suíte `CollisionShape2DTest`, suíte `Contact2DTest`, suíte `PhysicsWorldState2DTest` e suíte `PhysicsDeterminism2DTest`. Programa `haylen-lua-tests`: suíte `Physics2DTest`. Esperado: A física 2D passa inteira, e um plugin troca o motor de física sem mudar o app.
 - [ ] **Linux, Windows, Mac, Android e web:** `haylen engine test` nos desktops, e `haylen engine test --gpu --target android` e `--target web` nos outros: `PhysicsDeterminism2DTest.StepsAFixedSceneToTheSameHashOnEveryPlatform`. Esperado: A cena fixa dá o mesmo resultado em toda plataforma.
 - [ ] **Mac:** `haylen app run samples/tests -- --test PHY-001`. Repetir com `PHY-003`, `PHY-004`, `PHY-007`, `PHY-008`, `PHY-020`, `PHY-022`. Esperado: Corpos, juntas, bonecos, carro e plataformas se mexem como antes.
 - [ ] **Mac:** `haylen engine bench --suite physics`. Esperado: A camada nova não deixa o passo mais lento.
@@ -11995,7 +11995,7 @@ Achados cobertos: S-027.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `StorageServicesTest`, suíte `AsyncStorageTest`, suíte `BackgroundHoldsServiceTest` e suíte `SaveSlotsTest`. Programa `haylen-lua-tests`: suíte `StorageTest`. Esperado: Gravar, ler e recuperar um arquivo estragado passam sem prender o quadro.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `StorageServicesTest`, suíte `AsyncStorageTest`, suíte `BackgroundHoldsServiceTest` e suíte `SaveSlotsTest`. Programa `haylen-lua-tests`: suíte `StorageTest`. Esperado: Gravar, ler e recuperar um arquivo estragado passam sem prender o quadro.
 - [ ] **Simulador do iOS:** `haylen app run samples/tests --target ios-simulator -- --test PRF-003`. Mudar uma opção, mandar o app para trás, fechar e abrir. Esperado: A opção continua como a pessoa deixou.
 - [ ] **Emulador Android:** `haylen app run samples/tests --target android -- --test PRF-003`. Fazer o mesmo, e repetir com `PRF-002`. Esperado: A opção continua como a pessoa deixou.
 - [ ] **Web:** `haylen app run samples/tests --target web`, página aberta com `?graphicsApi=webGpu&argument=--test&argument=PRF-003` e depois com `webGl2`. Mudar uma opção e recarregar a página. Esperado: A opção continua depois de recarregar.
@@ -12039,7 +12039,7 @@ Achados cobertos: S-003, a parte do espacializador de S-015 e a parte do áudio 
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `AudioReplacementTest`, suíte `DecodersTest`, suíte `MixerServiceTest` e `SpatializationTest.APluginSpatializerReplacesTheDefaultOne`. Programa `haylen-lua-tests`: suíte `MixerTest`. Esperado: Um plugin troca o mixer, um formato de som, um efeito ou o som no espaço.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `AudioReplacementTest`, suíte `DecodersTest`, suíte `MixerServiceTest` e `SpatializationTest.APluginSpatializerReplacesTheDefaultOne`. Programa `haylen-lua-tests`: suíte `MixerTest`. Esperado: Um plugin troca o mixer, um formato de som, um efeito ou o som no espaço.
 - [ ] **Mac, com fone:** `haylen app run samples/tests -- --test AUD-001`. Ouvir também `AUD-002`, `AUD-003`, `AUD-004`, `AUD-005`, `AUD-009`, `AUD-014`. Esperado: O som é igual ao de antes, sem estalo, e o som 3D muda de lado com a fonte.
 - [ ] **Simulador do iOS e emulador Android e web:** `haylen app run samples/tests --target ios-simulator -- --test AUD-006`. Mandar o app para trás e voltar. Repetir com `--target android` e `--target web`. Esperado: O som para e volta como a opção manda.
 
@@ -12087,7 +12087,7 @@ O tipo de asset `theme` entra na passada da UI ([KB-676](#kb-676)), porque `engi
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `ContractAssetsTest` e suíte `ContentContractTest`. Programa `haylen-lua-tests`: suíte `AssetsManagerTest`, suíte `PluginAssetsTest` e suíte `ContentManagerTest`. Esperado: Um plugin acrescenta um tipo de asset, e o app carrega e recarrega por ele.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `ContractAssetsTest` e suíte `ContentContractTest`. Programa `haylen-lua-tests`: suíte `AssetsManagerTest`, suíte `PluginAssetsTest` e suíte `ContentManagerTest`. Esperado: Um plugin acrescenta um tipo de asset, e o app carrega e recarrega por ele.
 - [ ] **Mac:** `haylen app run <cópia de samples/tests>`. Salvar um tema, uma fonte e um arquivo de idioma com o app aberto. Esperado: Cada mudança aparece na hora, sem reiniciar.
 - [ ] **Mac e web:** `haylen app run samples/tests -- --test VID-001`. Repetir com `--target web`. Esperado: O vídeo abre, toca e muda de ponto.
 
@@ -12129,7 +12129,7 @@ Achados cobertos: A-007 e S-008.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `CoreTest.AWaitStopsWithThePauseAndFollowsTheTimeScale`, suíte `TaskTest` e `StorageTest.TheOwnerOrTheCancellationGivesUpAQueuedOperation`. Esperado: Uma espera segue a pausa, e o que perde o dono termina com o código `cancelled`.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `CoreTest.AWaitStopsWithThePauseAndFollowsTheTimeScale`, suíte `TaskTest` e `StorageTest.TheOwnerOrTheCancellationGivesUpAQueuedOperation`. Esperado: Uma espera segue a pausa, e o que perde o dono termina com o código `cancelled`.
 - [ ] **Mac:** `haylen app run samples/tests -- --test VRN-003`. Repetir com `VRN-001`. Esperado: Os prazos e os cancelamentos aparecem na tela sem erro solto.
 
 #### Attachments
@@ -12257,7 +12257,7 @@ Achados cobertos: D-004, D-005, D-018 e D-021, com as partes de animação de A-
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `StateGraphPlayerTest`, suíte `Animator2DTest`, suíte `ClipPlayer2DTest` e suíte `SpriteAnimator2DTest`. Programa `haylen-lua-tests`: suíte `StateGraphTest` e suíte `Animator2DTest`. Esperado: O mesmo grafo de estados toca em 2D e em 3D, com os mesmos eventos.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `StateGraphPlayerTest`, suíte `Animator2DTest`, suíte `ClipPlayer2DTest` e suíte `SpriteAnimator2DTest`. Programa `haylen-lua-tests`: suíte `StateGraphTest` e suíte `Animator2DTest`. Esperado: O mesmo grafo de estados toca em 2D e em 3D, com os mesmos eventos.
 - [ ] **Mac:** `haylen app run samples/tests -- --test ANI-004`. Repetir com `ANI-001`, `ANI-002`, `ANI-003`. Esperado: As animações ficam iguais às capturas de antes.
 - [ ] **Mac:** `haylen engine bench --suite animation`. Esperado: O número de 2000 animadores do guia é medido de novo e anotado.
 
@@ -12299,7 +12299,7 @@ Achados cobertos: D-019, D-020, a parte do espacial e da navegação de D-013, a
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `NavMesh2DTest`, suíte `Backends2DTest`, suíte `Backends3DTest`, suíte `Crowd2DTest`, suíte `Crowd3DTest`, suíte `SpatialStructure2DTest` e suíte `Spatial3DTest`. Programa `haylen-lua-tests`: suíte `Navigation2DTest`, suíte `Navigation3DTest` e suíte `Spatial3DTest`. Esperado: A navegação e a busca no espaço respondem igual em 2D e em 3D, e um plugin troca o motor.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `NavMesh2DTest`, suíte `Backends2DTest`, suíte `Backends3DTest`, suíte `Crowd2DTest`, suíte `Crowd3DTest`, suíte `SpatialStructure2DTest` e suíte `Spatial3DTest`. Programa `haylen-lua-tests`: suíte `Navigation2DTest`, suíte `Navigation3DTest` e suíte `Spatial3DTest`. Esperado: A navegação e a busca no espaço respondem igual em 2D e em 3D, e um plugin troca o motor.
 - [ ] **Mac:** `haylen app run samples/tests -- --test ALG-007`. Repetir com `ALG-009`, `NAV-003`, `NAV-010`. Esperado: Os caminhos desviam dos obstáculos e a malha se refaz só onde mudou.
 - [ ] **Mac:** `haylen engine bench --suite algorithms`. Esperado: As linhas de navegação e de busca não ficam mais lentas.
 
@@ -12339,7 +12339,7 @@ Achados cobertos: S-013.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `WorldTest` e suíte `SceneManagerTest`. Programa `haylen-lua-tests`: suíte `WorldTest`. Esperado: O mundo da cena guarda nós e física, para coberto e acaba junto com ela.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `WorldTest` e suíte `SceneManagerTest`. Programa `haylen-lua-tests`: suíte `WorldTest`. Esperado: O mundo da cena guarda nós e física, para coberto e acaba junto com ela.
 - [ ] **Mac:** `haylen app run samples/tests -- --test SCN-004`. Empilhar, trocar e voltar cenas. Esperado: Os avisos aparecem na ordem certa e nada da cena velha continua andando.
 - [ ] **Mac:** `haylen app run samples/tests -- --test PHY-066`. Repetir com `NOD-001`. Esperado: Os dois mundos andam separados.
 
@@ -12379,7 +12379,7 @@ Achados cobertos: S-031.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `CldrFormatterTest` e suíte `CalendarTest`. Programa `haylen-lua-tests`: suíte `LocalizationFormatTest`. Esperado: Números, datas e listas saem certos em cada idioma pelos dados da engine.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suíte `CldrFormatterTest` e suíte `CalendarTest`. Programa `haylen-lua-tests`: suíte `LocalizationFormatTest`. Esperado: Números, datas e listas saem certos em cada idioma pelos dados da engine.
 - [ ] **Mac e Windows:** `haylen engine test`, programa `haylen-tests`: suíte `AppleFormatterTest` no Mac e suíte `WindowsFormatterTest` no Windows. Esperado: Cada sistema escreve no formato do idioma.
 - [ ] **Android, web, Windows, Linux e simulador do iOS:** `haylen app run samples/tests --target android -- --test LOC-010`. Trocar o idioma. Repetir com cada alvo. Esperado: Decimais, moedas, datas, listas e plurais aparecem certos em cada idioma.
 - [ ] **Dois Chromes, um que diz o primeiro dia da semana e outro que não diz:** `haylen engine test --target web`, checagem do calendário. Esperado: O calendário começa no dia certo nos dois.
@@ -12647,7 +12647,7 @@ Achados cobertos: F-005 (sem o WebSocket), F-006, F-007, F-008, a parte dos test
 #### Testes pendentes
 
 - [ ] **macOS, Windows e Linux:** `haylen engine test`. Esperado: A camada de plataforma compila na pasta nova e os testes passam nos três sistemas.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `AdapterPreferenceTest.TurnsTheVariablesOfTheDriversToTheGpuTheAppWants`, `LinuxBatteryReaderTest`, `WindowsPowerStatusTest` e `AndroidBatteryStatusTest`. Esperado: Os leitores de cada sistema passam em qualquer máquina.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `AdapterPreferenceTest.TurnsTheVariablesOfTheDriversToTheGpuTheAppWants`, `LinuxBatteryReaderTest`, `WindowsPowerStatusTest` e `AndroidBatteryStatusTest`. Esperado: Os leitores de cada sistema passam em qualquer máquina.
 - [ ] **iPhone, Apple TV, Apple Vision (simuladores), Mac Catalyst, Android (emulador) e web:** `haylen app run samples/tests -- --test PLT-004`, com `--target` de cada plataforma. Esperado: O app abre e a tela mostra os dados do sistema de cada plataforma.
 
 #### Attachments
@@ -12793,7 +12793,7 @@ Achados cobertos: A-014, A-018, P7 e P13 (regras) e as linhas 27, 28, 31, 57 e 5
 #### Testes pendentes
 
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `GuiTest.MakesTheChildrenOfACompositeKindFromItsProperties`. Programa `haylen-lua-tests`: `ComponentTest.BuildsTheNodesOfAKindOfAScriptFromTheirProperties`, `AssetsTest.LoadsReloadsAndUnloadsAnAssetTypeOfLua`, `AssetsTest.ExplainsAssetTypesOfLuaThatCannotLoad` e `NodeComponentTest.RunsComponentTypesOfLuaOncePerPhase`. Esperado: O Lua cria tipos de nó da GUI, tipos de asset e tipos de componente.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `ReferenceTest.NamesEveryFieldOfAModuleOnItsPageInCamelCase` e `ReferenceTest.NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOnce`. Esperado: Todo nome do Lua está na referência e segue o vocabulário.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `ReferenceTest.NamesEveryFieldOfAModuleOnItsPageInCamelCase` e `ReferenceTest.NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOnce`. Esperado: Todo nome do Lua está na referência e segue o vocabulário.
 - [ ] **Mac e web:** `haylen app run samples/tests -- --test GUI-054` Repetir com `--target web`. Esperado: Os componentes escritos em Lua aparecem e respondem.
 
 #### Attachments
@@ -13601,7 +13601,7 @@ O motor oferece, como componentes da GUI, um editor de texto e um editor de cód
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `TextEditorTest`, `CodeEditorTest`, `RichTextEditorTest` e `RuleHighlighterTest`. Programa `haylen-lua-tests`: `LanguageProviderTest`, `ComponentTest.DecoratesFoldsMapsAndComparesACodeEditorOfAScript` e `ComponentTest.StylesTheTextOfARichTextEditorOfAScript`. Esperado: Os três editores e o provedor de linguagem passam em C++ e em Lua.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `TextEditorTest`, `CodeEditorTest`, `RichTextEditorTest` e `RuleHighlighterTest`. Programa `haylen-lua-tests`: `LanguageProviderTest`, `ComponentTest.DecoratesFoldsMapsAndComparesACodeEditorOfAScript` e `ComponentTest.StylesTheTextOfARichTextEditorOfAScript`. Esperado: Os três editores e o provedor de linguagem passam em C++ e em Lua.
 - [ ] **Mac:** `haylen app run samples/tests -- --test TXT-021` Repetir com `TXT-022` e `TXT-023`. Esperado: O editor de texto, o de código e o de texto rico editam, buscam, dobram e sugerem.
 - [ ] **iPhone (simulador) e Android (emulador):** O mesmo comando com `--target ios-simulator` e `--target android`, digitando com o teclado da tela. Esperado: Os editores funcionam com o teclado do sistema e com a seleção por toque.
 
@@ -13630,7 +13630,7 @@ Hoje um processo roda um motor por vez. Um editor que roda o app que edita preci
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `EmbeddedRuntimeTest`. Programa `haylen-lua-tests`: `EmbeddedTest.StopsAnAppThatNeverReturnsAlone`, `EmbeddedTest.StopsAnAppThatFailsAlone` e `EmbeddedTest.EndsTheAppWithItsOwner`. Esperado: Um app roda dentro do outro e para sozinho quando falha ou nunca responde.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `EmbeddedRuntimeTest`. Programa `haylen-lua-tests`: `EmbeddedTest.StopsAnAppThatNeverReturnsAlone`, `EmbeddedTest.StopsAnAppThatFailsAlone` e `EmbeddedTest.EndsTheAppWithItsOwner`. Esperado: Um app roda dentro do outro e para sozinho quando falha ou nunca responde.
 - [ ] **Mac, iPhone (simulador), Android (emulador) e web:** `haylen app run samples/tests -- --test PLT-015`, com `--target` de cada plataforma. Esperado: O app de dentro aparece, toca o seu som e sai sem derrubar o de fora.
 - [ ] **Web:** Com o `PLT-015` aberto em WebGL2, perder e devolver o contexto pelo console do navegador com a extensão `WEBGL_lose_context`. Esperado: Os dois apps voltam a desenhar.
 
@@ -13686,7 +13686,7 @@ Defeitos e lacunas da GUI que um editor revela: a área de texto com várias lin
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `PopupTest.KeepsTheRowsOfAMenuAsTallAsAButton`, `PopupTest.OpensAboveTheKeyboard` e `SplitterTest`. Programa `haylen-lua-tests`: `TextInputTest.KeepsEditingATextAreaThatAFingerTapsAgain`. Esperado: Os defeitos de campo, menu e painel dividido não voltam.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `PopupTest.KeepsTheRowsOfAMenuAsTallAsAButton`, `PopupTest.OpensAboveTheKeyboard` e `SplitterTest`. Programa `haylen-lua-tests`: `TextInputTest.KeepsEditingATextAreaThatAFingerTapsAgain`. Esperado: Os defeitos de campo, menu e painel dividido não voltam.
 - [ ] **iPhone (simulador) e Android (emulador):** `haylen app test samples/tests --target ios-simulator --ui-test TouchEditingTests`. Repetir com `--target android`. Esperado: O toque edita a área de texto e rolar não tira o foco dela.
 - [ ] **iPhone (simulador), Android (emulador) e Mac:** `haylen app run samples/tests -- --test GUI-046` e `haylen app run samples/tests -- --test GUI-047`. Esperado: Os menus ficam dentro da tela com o teclado aberto e os painéis se redimensionam pelo dedo.
 
@@ -13770,7 +13770,7 @@ Ferramentas gerais de desenvolvimento: runtimes incorporados no host headless, g
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suítes `EmbeddedRuntimeTest`, `EmbeddedRecordingTest`, `ObjectAccountTest` e `ImageComparisonTest`. Programa `haylen-lua-tests`: `EmbeddedTest` e `ImageFiltersTest.ComparesAnImageWithAReferenceAtOnceAndOnTheTaskPool`. Esperado: Todos passam, e nenhum app embutido deixa objetos para trás depois de abrir e fechar muitas vezes.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suítes `EmbeddedRuntimeTest`, `EmbeddedRecordingTest`, `ObjectAccountTest` e `ImageComparisonTest`. Programa `haylen-lua-tests`: `EmbeddedTest` e `ImageFiltersTest.ComparesAnImageWithAReferenceAtOnceAndOnTheTaskPool`. Esperado: Todos passam, e nenhum app embutido deixa objetos para trás depois de abrir e fechar muitas vezes.
 - [ ] **macOS com Metal, Windows com Direct3D 11 e 12, Linux com Vulkan e OpenGL:** Programa `haylen-gpu-tests`, suíte `EmbeddedReplayTest`. Esperado: A gravação repetida desenha a imagem de referência dentro da tolerância em cada API gráfica.
 - [ ] **Desktop, web e celular:** Test Project, teste `PLT-016`, do começo ao fim. Esperado: O app grava dois segundos de entrada, repete e mostra que o último quadro das duas execuções é igual.
 - [ ] **Desktop, web e celular:** Test Project, teste `STR-011`, com 1, 4 e 16 apps e o botão de reiniciar apertado várias vezes. Esperado: Os apps abrem e fecham sem deixar objetos, e a leitura na tela mostra zero sobras.
@@ -14316,7 +14316,7 @@ Decisão do dono em 2026-12-07: os limites de cada plataforma ficam como lacunas
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `NativeViewTest`, `NativeViewPlaceholderTest`, `NativeViewLayerTest`, `NativeViewAboveTest`, `NativeViewCutoutsTest` e `PluginViewsTest`. Programa `haylen-lua-tests`: `NativeViewTest`. Esperado: A vista nativa segue o seu nó e a GUI desenha por cima dela.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `NativeViewTest`, `NativeViewPlaceholderTest`, `NativeViewLayerTest`, `NativeViewAboveTest`, `NativeViewCutoutsTest` e `PluginViewsTest`. Programa `haylen-lua-tests`: `NativeViewTest`. Esperado: A vista nativa segue o seu nó e a GUI desenha por cima dela.
 - [ ] **iPhone (simulador), Mac, Android (emulador) e Windows:** `haylen app test samples/tests --target ios-simulator --ui-test NativeLayerTests`. Repetir com `--target macos`, `--target android` e `--target windows`. Esperado: A vista acompanha a rolagem e recebe o toque que cai nela.
 - [ ] **Chrome:** `haylen engine test --target web`, checagem das vistas nativas. Esperado: O elemento da página segue o nó em WebGPU e WebGL2.
 - [ ] **Todas as plataformas:** `haylen app run samples/tests -- --test PLG-032` e `haylen app run samples/tests -- --test PLG-033`. Esperado: As vistas mostram cantos redondos, sombra e menus por cima, ou o motivo onde a plataforma não permite.
@@ -14521,7 +14521,7 @@ O `graphics2d.addTextEffect` chama o Lua para cada glifo em cada quadro e cria d
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `RichTextLayoutTest.RunsEachEffectOnceOverTheGlyphsOfItsTag` e `RichTextLayoutTest.PlaysTheKeysOfAKeyframeEffect`. Programa `haylen-lua-tests`: `TextTest.RunsTextEffectsOverBuffersAndKeys`. Esperado: O efeito de texto do Lua roda uma vez por trecho, não por letra.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `RichTextLayoutTest.RunsEachEffectOnceOverTheGlyphsOfItsTag` e `RichTextLayoutTest.PlaysTheKeysOfAKeyframeEffect`. Programa `haylen-lua-tests`: `TextTest.RunsTextEffectsOverBuffersAndKeys`. Esperado: O efeito de texto do Lua roda uma vez por trecho, não por letra.
 - [ ] **Mac e Android:** `haylen app run samples/tests -- --test TXT-010` e `haylen app run samples/tests -- --test TXT-011`. Esperado: Os efeitos prontos e os do app se movem lisos.
 - [ ] **Mac:** `haylen engine bench --suite text`. Esperado: O tempo dos efeitos não cresce com uma chamada de Lua por letra.
 
@@ -14681,7 +14681,7 @@ Em C++, um plugin escreve um `audio::Effect` próprio, que roda na thread de tem
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `AudioEffectTest.CompressorTurnsDownWhatPassesTheThreshold`, `AudioEffectTest.DistortionAndBitcrusherBendTheWave`, `AudioEffectTest.ChorusAndFlangerAddLateCopies`, `AudioEffectTest.PitchShiftMovesTheToneAndKeepsItsLength` e `AudioEffectTest.GainPansWithEqualPower`. Programa `haylen-lua-tests`: `MixerTest.ChainsOfEffectsComeFromDescriptions`. Esperado: Cada efeito muda o som como promete, em C++ e em Lua.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `AudioEffectTest.CompressorTurnsDownWhatPassesTheThreshold`, `AudioEffectTest.DistortionAndBitcrusherBendTheWave`, `AudioEffectTest.ChorusAndFlangerAddLateCopies`, `AudioEffectTest.PitchShiftMovesTheToneAndKeepsItsLength` e `AudioEffectTest.GainPansWithEqualPower`. Programa `haylen-lua-tests`: `MixerTest.ChainsOfEffectsComeFromDescriptions`. Esperado: Cada efeito muda o som como promete, em C++ e em Lua.
 - [ ] **Mac, iPhone, Android e web:** `haylen app run samples/tests -- --test AUD-016` Ouvir cada cadeia. Esperado: Cada efeito se ouve, sem estalos ao ligar e desligar.
 
 #### Attachments
@@ -15502,7 +15502,7 @@ Portões: os de todo bloco do plano, com as capturas da categoria de input.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `ScrollerTest` e `ScrollStretchTest`. Programa `haylen-lua-tests`: `NodeEventTest.HandsWhatAPenReportsToTheNodeUnderIt`. Esperado: A rolagem segue as contas do iOS e do Android e a caneta chega ao nó.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `ScrollerTest` e `ScrollStretchTest`. Programa `haylen-lua-tests`: `NodeEventTest.HandsWhatAPenReportsToTheNodeUnderIt`. Esperado: A rolagem segue as contas do iOS e do Android e a caneta chega ao nó.
 - [ ] **iPhone e Android:** `haylen app run samples/tests -- --test GUI-045` Lançar a lista e comparar com uma lista do sistema. Esperado: O arremesso e o fim da lista parecem os do sistema. O card pede um teste que compara com as listas nativas, mas ele não existe no código.
 - [ ] **Mac com trackpad e web:** Rolar o `GUI-045` com o trackpad e com a roda. Esperado: O conteúdo acompanha os dedos e para onde devia.
 - [ ] **iPad com Apple Pencil ou tablet com caneta:** `haylen app run samples/tests -- --test INP-016`. Esperado: A tela mostra pressão, inclinação e a caneta perto da tela.
@@ -15600,7 +15600,7 @@ Portões: os de todo bloco do plano.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `PopupPlacementTest`, `PopupTest`, `OverlayTest`, `GameComponentTest.OpensContextMenusWithEveryDevice` e `UiServicesTest.MovesTheStylePropertiesOfAKindOfAPluginThroughItsTransitions`. Programa `haylen-lua-tests`: `ComponentTest.MovesTheStylePropertiesOfAKindOfAScriptThroughItsTransitions`. Esperado: Menus, dicas e listas abrem no lado com espaço, animam pelo estilo e abrir de novo não aloca memória.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `PopupPlacementTest`, `PopupTest`, `OverlayTest`, `GameComponentTest.OpensContextMenusWithEveryDevice` e `UiServicesTest.MovesTheStylePropertiesOfAKindOfAPluginThroughItsTransitions`. Programa `haylen-lua-tests`: `ComponentTest.MovesTheStylePropertiesOfAKindOfAScriptThroughItsTransitions`. Esperado: Menus, dicas e listas abrem no lado com espaço, animam pelo estilo e abrir de novo não aloca memória.
 - [ ] **Navegador com WebGPU e com WebGL2:** `haylen app run samples/tests --target web -- --test GUI-046`. Abra a página também com WebGL2. Abra a lista, o menu e a dica em cada borda e canto e capture dois quadros seguidos. Esperado: Cada popup fica dentro da área segura e aparece igual nas duas APIs.
 - [ ] **Emulador Android e simulador de iPhone:** `haylen app run samples/tests --target android -- --test GUI-046`, e o mesmo com `--target ios-simulator`. Toque no campo que abre o teclado e abra a lista. Esperado: O popup sobe para a área acima do teclado e rola o que não cabe.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test GUI-010`: abra o menu de contexto com o botão direito, com o toque longo e com o controle. Esperado: O menu abre no mesmo lugar com qualquer dispositivo.
@@ -15702,7 +15702,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `TextSessionTest`. Esperado: Digitar e piscar o cursor não alocam memória e o texto do sistema e o do campo ficam iguais.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `TextSessionTest`. Esperado: Digitar e piscar o cursor não alocam memória e o texto do sistema e o do campo ficam iguais.
 - [ ] **Simulador de iPhone:** `haylen app test samples/tests --target ios-simulator --ui-test TouchEditingTests --ui-test EditMenuTests --ui-test FormTests`. Esperado: O dedo move o cursor e as alças, o menu de edição abre e a senha salva preenche o formulário.
 - [ ] **Emulador Android com API 33 ou mais nova:** `haylen app test samples/tests --target android --ui-test TouchEditingTests --ui-test TextInputTests --ui-test FormTests`. O nome dos botões do gerenciador de senhas muda com a versão do sistema, então confira antes. Esperado: O dedo edita o texto e o login salvo preenche o formulário.
 - [ ] **Mac:** `haylen app test samples/tests --target macos --ui-test MacFormTests --ui-test MacTextInputTests`. Esperado: O campo nativo recebe o texto, os atalhos e a senha do sistema.
@@ -15758,7 +15758,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `AccessibilityTreeTest` e `AccessibilityServiceTest`. Programa `haylen-lua-tests`: `AccessibilityTreeTest`. Esperado: A árvore de acessibilidade só envia o que mudou, e mover elementos não aloca memória.
 - [ ] **Mac com o emulador Android:** `haylen engine test --target android --libraries`: `HaylenAccessibilityTreeTest`. Esperado: O Android recebe os elementos, os textos e as ações da árvore.
-- [ ] **Windows:** `haylen engine test`, programa `haylen-tests`: `WindowsAccessibilityTest`. Esperado: O leitor de tela do Windows lê nome, papel, valor e estado de cada elemento.
+- [x] **Windows:** `haylen engine test`, programa `haylen-tests`: `WindowsAccessibilityTest`. Esperado: O leitor de tela do Windows lê nome, papel, valor e estado de cada elemento.
 - [ ] **Mac e simulador de iPhone:** `haylen app test samples/tests --target macos --ui-test AccessibilityListTests --ui-test AccessibilityScrollTests --ui-test LateAccessibilityTreeTests`. No simulador: `haylen app test samples/tests --target ios-simulator --ui-test AccessibilityScrollTests --ui-test LateAccessibilityTreeTests`. Esperado: Listas longas rolam pelo leitor de tela e a árvore ligada depois do início chega completa.
 - [ ] **iPhone com VoiceOver, Android com TalkBack e Windows com Narrador:** `haylen app run samples/tests -- --test ACC-002` com `--target` de cada plataforma, e depois `ACC-004`. Percorra, acione e edite só com o leitor de tela. Não existe teste que meça a memória ao rolar com o leitor ligado, então olhe a janela de estatísticas em `STR-004`. Esperado: Tudo é lido com papel e valor, os avisos são falados e a rolagem continua fluida.
 - [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`. Esperado: Nenhum erro de memória nem de corrida na árvore.
@@ -15949,7 +15949,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `ImmediateGuiTest`. Esperado: A GUI escrita em Lua com botão, campo e lista funciona sobre a API pública de desenho e entrada.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `ImmediateGuiTest`. Esperado: A GUI escrita em Lua com botão, campo e lista funciona sobre a API pública de desenho e entrada.
 - [ ] **Mac, Windows e Linux:** `haylen engine consumers`. Esperado: Um projeto de fora compila e roda só com o que o SDK instala.
 - [ ] **Mac para Apple, Android e web, e cada desktop no seu sistema:** `haylen sdk build` com cada `--target`. Depois procure `imgui` nos cabeçalhos e nos símbolos das bibliotecas de `build/sdk/`. Esperado: Nenhum SDK traz Dear ImGui, nem em cabeçalho nem em símbolo.
 - [ ] **Navegador com WebGPU e com WebGL2:** `haylen app run samples/tests --target web -- --test GUI-027`, e depois `GUI-028`. Capture também um teste de cada categoria da interface e compare com as capturas de antes. Esperado: Nenhuma tela da interface mudou de aparência.
@@ -16054,7 +16054,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `NativeViewTest`, `NativeViewPlaceholderTest`, `NativeViewLayerTest`, `NativeViewAboveTest`, `NativeViewCutoutsTest` e `NativeOverlaysTest`. Programa `haylen-lua-tests`: `NativeViewTest`. Esperado: Uma view nativa vive em um nó da GUI, com foco, recorte e aviso quando falta, e rolar uma lista delas não aloca memória.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `NativeViewTest`, `NativeViewPlaceholderTest`, `NativeViewLayerTest`, `NativeViewAboveTest`, `NativeViewCutoutsTest` e `NativeOverlaysTest`. Programa `haylen-lua-tests`: `NativeViewTest`. Esperado: Uma view nativa vive em um nó da GUI, com foco, recorte e aviso quando falta, e rolar uma lista delas não aloca memória.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test PLG-032`: role a lista e veja os cantos, a sombra e o filtro. O registro do card cita `PLG-026`, que hoje é outro teste. Esperado: As views seguem a lista quadro a quadro e a que falta mostra o motivo.
 - [ ] **iPhone, Android e navegador:** `haylen app run samples/tests --target ios-simulator -- --test PLG-032`, e o mesmo com `--target android` e `web`. Esperado: A mesma lista funciona igual nas três plataformas.
 
@@ -16252,7 +16252,7 @@ Docs: as seções do Windows e do Linux em `docs/ui/native-views.md` e em `docs/
 
 #### Testes pendentes
 
-- [ ] **Windows com MSVC:** `haylen engine test`, programa `haylen-tests`: `PluginViewsTest` e `WindowsAccessibilityTest.PutsTheWindowOfANativeViewInsideTheElementOfItsNode`. Compile antes com `haylen engine build`. Esperado: A janela da view fica dentro do elemento do seu nó, e o código compila no Windows.
+- [x] **Windows com MSVC:** `haylen engine test`, programa `haylen-tests`: `PluginViewsTest` e `WindowsAccessibilityTest.PutsTheWindowOfANativeViewInsideTheElementOfItsNode`. Compile antes com `haylen engine build`. Esperado: A janela da view fica dentro do elemento do seu nó, e o código compila no Windows.
 - [ ] **Windows:** `haylen engine test --gpu`: `Direct3DDeviceTest.DrawsIntoAVisualThatThePlatformComposes`. Esperado: O jogo desenha em uma camada que o Windows compõe com a view.
 - [ ] **Windows:** `haylen app test samples/tests --target windows --ui-test NativeLayerTests`. Esperado: A view segue o nó e recebe o clique que cai nela.
 - [ ] **Windows com Direct3D, com Vulkan e com OpenGL:** `haylen app run samples/tests --target windows -- --test PLG-033`, com cada API em `window.graphicsApis` de `haylen.json`. O registro cita `PLG-027` e `PLG-028`, que hoje são `PLG-032` e `PLG-033`. Esperado: As views aparecem na ordem certa com cada API.
@@ -16301,7 +16301,7 @@ Portões: os de todo bloco do plano, mais as capturas das categorias de gráfico
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `SurfaceTest`, `PluginViewsTest.ShowsLayeredViewsInTheWindowOfTheirOutput` e `AccessibilityServiceTest.MirrorsTheTreesOfOutputsInTheTreeOfTheWindow`. Programa `haylen-lua-tests`: `SurfaceTest`. Esperado: Uma GUI desenha em uma textura ou em outra tela, com entrada, foco e acessibilidade próprios.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `SurfaceTest`, `PluginViewsTest.ShowsLayeredViewsInTheWindowOfTheirOutput` e `AccessibilityServiceTest.MirrorsTheTreesOfOutputsInTheTreeOfTheWindow`. Programa `haylen-lua-tests`: `SurfaceTest`. Esperado: Uma GUI desenha em uma textura ou em outra tela, com entrada, foco e acessibilidade próprios.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test GUI-049`: aperte e arraste os controles do quiosque com mouse, dedo e controle. Esperado: O raio da câmera acerta o controle certo da tela em 3D.
 - [ ] **Mac, Windows e Linux com segunda tela:** `haylen app run samples/tests -- --test PLT-009`: abra o placar na outra tela e clique nele. Esperado: A outra tela mostra a GUI e recebe os cliques.
 
@@ -16351,7 +16351,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `TextEditorTest` e `SearchTest`. Programa `haylen-lua-tests`: `ComponentTest.EditsADocumentOfAScriptThroughTheCommandsOfTheEditor`. Esperado: O editor abre cem mil linhas, edita com vários cursores, busca e desfaz.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `TextEditorTest` e `SearchTest`. Programa `haylen-lua-tests`: `ComponentTest.EditsADocumentOfAScriptThroughTheCommandsOfTheEditor`. Esperado: O editor abre cem mil linhas, edita com vários cursores, busca e desfaz.
 - [ ] **Mac, iPhone e Android modesto:** `haylen engine bench --suite ui`, e o mesmo com `--target ios` e `--target android`. Leia as linhas do editor de cem mil linhas. Esperado: Abrir, rolar e digitar ficam dentro do tempo de um quadro.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test TXT-021`: digite, selecione em bloco e troque todas as ocorrências de uma busca. Esperado: O documento responde na hora e desfazer volta tudo em um passo.
 - [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`. Esperado: Nenhum erro de memória nem de corrida no editor.
@@ -16402,7 +16402,7 @@ Portões: os de todo bloco do plano.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `CodeEditorTest`, `CodeTypingTest`, `LineDiffTest` e `RuleHighlighterTest`. Programa `haylen-lua-tests`: `ComponentTest.DecoratesFoldsMapsAndComparesACodeEditorOfAScript`. Esperado: O editor colore, dobra, indenta e compara código, e colorir a linha editada não aloca memória.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `CodeEditorTest`, `CodeTypingTest`, `LineDiffTest` e `RuleHighlighterTest`. Programa `haylen-lua-tests`: `ComponentTest.DecoratesFoldsMapsAndComparesACodeEditorOfAScript`. Esperado: O editor colore, dobra, indenta e compara código, e colorir a linha editada não aloca memória.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test TXT-022`: digite, dobre blocos, marque pontos de parada e abra a comparação lado a lado. Esperado: As cores, o minimapa e as marcas seguem cada edição.
 - [ ] **Navegador com WebGPU e com WebGL2:** `haylen app run samples/tests --target web -- --test TXT-022`: compare as capturas das duas APIs. Esperado: O editor aparece igual nas duas APIs.
 
@@ -16448,7 +16448,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `LanguageServicesTest`. Programa `haylen-lua-tests`: `LanguageProviderTest`. Esperado: Sugestões, dicas e diagnósticos de um provedor aparecem no editor, e uma resposta atrasada é descartada.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `LanguageServicesTest`. Programa `haylen-lua-tests`: `LanguageProviderTest`. Esperado: Sugestões, dicas e diagnósticos de um provedor aparecem no editor, e uma resposta atrasada é descartada.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test TXT-022`: peça sugestões, passe o mouse em um nome e vá para a definição. Esperado: O provedor escrito em Lua responde sem travar a digitação.
 - [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`. Esperado: Nenhum erro de memória nem de corrida nas respostas atrasadas.
 
@@ -16543,7 +16543,7 @@ Portões: os de todo bloco do plano.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `InspectorTest`, `CommandPaletteTest`, `PropertyEditorsTest`, `UndoStackTest` e `FuzzyMatchTest`. Programa `haylen-lua-tests`: `InspectorTest` e `InspectorWindowTest`. Esperado: O inspetor usa o editor de cada tipo, a paleta acha comandos e mudanças rápidas desfazem em um passo.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `InspectorTest`, `CommandPaletteTest`, `PropertyEditorsTest`, `UndoStackTest` e `FuzzyMatchTest`. Programa `haylen-lua-tests`: `InspectorTest` e `InspectorWindowTest`. Esperado: O inspetor usa o editor de cada tipo, a paleta acha comandos e mudanças rápidas desfazem em um passo.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test GUI-050`: edite cor, cantos e sombra do cartão e use desfazer, refazer e a paleta só pelo teclado. Esperado: O cartão muda na hora e um passo de desfazer volta a mudança inteira.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test DEV-011`. Esperado: A janela do inspetor lista e edita os objetos do app.
 
@@ -16630,7 +16630,7 @@ Portões: os de todo bloco do plano.
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `ChartTest`, `DatePickerTest` e `TimePickerTest`. Programa `haylen-lua-tests`: `ComponentTest.TakesTheDatesAndTimesOfPickersFromLua`. Esperado: Os gráficos dão zoom e leem valores, e os seletores aceitam limites de data e hora.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `ChartTest`, `DatePickerTest` e `TimePickerTest`. Programa `haylen-lua-tests`: `ComponentTest.TakesTheDatesAndTimesOfPickersFromLua`. Esperado: Os gráficos dão zoom e leem valores, e os seletores aceitam limites de data e hora.
 - [ ] **Mac, Windows, Linux, iPhone, Android e navegador:** `haylen app run samples/tests -- --test GUI-052` com `--target` de cada plataforma e o sistema em português, inglês e árabe. Esperado: O nome dos meses, o primeiro dia da semana e o formato da hora seguem a língua.
 - [ ] **Emulador Android e simulador de iPhone:** `haylen app run samples/tests --target android -- --test GUI-052`, e o mesmo com `--target ios-simulator`. Dê zoom no gráfico com dois dedos e role a página. Esperado: O gesto no gráfico não rouba a rolagem da página.
 
@@ -16678,7 +16678,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `MediaViewTest`, `WaveformTest`, `ModelView3DTest`, `UiServicesTest.AddsAContainerKindThatIsAControl`, `UiServicesTest.ReplacesABuiltInKindWhileItLives` e `UiServicesTest.ShowsTheScreensOfAPluginInAStack`. Programa `haylen-lua-tests`: `ComponentTest.AddsTheViewOfAFilePreviewFromLua`, `ComponentTest.TakesTheSoundBusAndPositionOfASoundViewFromLua`, `ComponentTest.TellsLuaWhyAVideoViewDoesNotPlay` e `ComponentTest.TakesTheFitChannelBackgroundAndZoomOfAnImageViewFromLua`. Esperado: Imagem, som, vídeo e modelo têm uma view própria, e um plugin troca qualquer uma.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `MediaViewTest`, `WaveformTest`, `ModelView3DTest`, `UiServicesTest.AddsAContainerKindThatIsAControl`, `UiServicesTest.ReplacesABuiltInKindWhileItLives` e `UiServicesTest.ShowsTheScreensOfAPluginInAStack`. Programa `haylen-lua-tests`: `ComponentTest.AddsTheViewOfAFilePreviewFromLua`, `ComponentTest.TakesTheSoundBusAndPositionOfASoundViewFromLua`, `ComponentTest.TellsLuaWhyAVideoViewDoesNotPlay` e `ComponentTest.TakesTheFitChannelBackgroundAndZoomOfAnImageViewFromLua`. Esperado: Imagem, som, vídeo e modelo têm uma view própria, e um plugin troca qualquer uma.
 - [ ] **Mac, Windows, Linux, iPhone, Android e navegador:** `haylen app run samples/tests -- --test GUI-053` com `--target` de cada plataforma. Abra cada arquivo da lista, dê zoom na imagem e mova a posição do som e do vídeo. Esperado: Cada arquivo abre com a view do seu tipo e o vídeo sem suporte diz o motivo.
 - [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`. Esperado: Nenhum erro de memória nem de corrida ao abrir e fechar arquivos.
 
@@ -16931,7 +16931,7 @@ Os getters do `Engine` que esses serviços substituem não ficam, com todo chama
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `InputDevicesTest`, `UsersTest`, `SceneManagerTest` e `TimerSchedulerTest`. Programa `haylen-lua-tests`: `InputTest.ReadsAndRumblesTheDevicesOfPlugins` e `InputTest.PairsTwoUsersWithTwoGamepads`. Esperado: Um aparelho de plugin escreve de outra thread e vibra, dois usuários ficam com dois controles e as cenas seguem iguais.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `InputDevicesTest`, `UsersTest`, `SceneManagerTest` e `TimerSchedulerTest`. Programa `haylen-lua-tests`: `InputTest.ReadsAndRumblesTheDevicesOfPlugins` e `InputTest.PairsTwoUsersWithTwoGamepads`. Esperado: Um aparelho de plugin escreve de outra thread e vibra, dois usuários ficam com dois controles e as cenas seguem iguais.
 - [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`. Esperado: Nenhuma corrida entre a thread do aparelho e o quadro.
 - [ ] **Mac ou Windows com dois controles:** `haylen app run samples/tests -- --test INP-015`, e depois qualquer jogo de `samples/games`. Jogue com os dois controles ligados. Esperado: Cada controle responde só pelo seu jogador e a vibração sai no controle certo.
 
@@ -16967,7 +16967,7 @@ O `DebugPlugin` se divide nos serviços `Drawings`, `Monitors`, `Console`, `Insp
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `FileSystemsServiceTest` e `NavigationResumeTest.KeepsTheNavigationInTheResumeStoreOfAPlugin`. Programa `haylen-lua-tests`: `BootstrapTest.OpensAReleaseWithTheKeysOfAPluginOfTheProcess`. Esperado: Um plugin monta arquivos, guarda o estado do app e dá a chave de uma release protegida.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `FileSystemsServiceTest` e `NavigationResumeTest.KeepsTheNavigationInTheResumeStoreOfAPlugin`. Programa `haylen-lua-tests`: `BootstrapTest.OpensAReleaseWithTheKeysOfAPluginOfTheProcess`. Esperado: Um plugin monta arquivos, guarda o estado do app e dá a chave de uma release protegida.
 - [ ] **Mac, Windows, Linux, iPhone, Android e navegador:** `haylen app run samples/tests -- --test PLG-034` com `--target` de cada plataforma. Esperado: O app lê e lista o conteúdo do plugin em toda plataforma.
 
 #### Attachments
@@ -17036,7 +17036,7 @@ O 2D vem antes do 3D: primeiro [KB-367](#kb-367), [KB-357](#kb-357), [KB-391](#k
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `PhysicsServices2DTest`, `PhysicsServices3DTest`, `Backends2DTest`, `Backends3DTest`, `BackendRegistry2DTest` e `BackendRegistry3DTest`. Programa `haylen-lua-tests`: `Particles2DTest.RunsTheModulesOfPluginsThatTheEmittersName`, `Animator2DPluginsTest` e `Animator3DPluginsTest`. Esperado: Física, navegação, partículas e animação aceitam a peça de um plugin no lugar da peça do motor.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `PhysicsServices2DTest`, `PhysicsServices3DTest`, `Backends2DTest`, `Backends3DTest`, `BackendRegistry2DTest` e `BackendRegistry3DTest`. Programa `haylen-lua-tests`: `Particles2DTest.RunsTheModulesOfPluginsThatTheEmittersName`, `Animator2DPluginsTest` e `Animator3DPluginsTest`. Esperado: Física, navegação, partículas e animação aceitam a peça de um plugin no lugar da peça do motor.
 - [ ] **Qualquer desktop:** `haylen engine bench --suite physics` e `haylen engine bench --suite particles`, na versão de hoje e na de antes do card. Esperado: O tempo de cada passo não cresceu.
 - [ ] **Navegador com WebGPU e com WebGL2:** `haylen app run samples/tests --target web -- --test STR-002`, e um teste de cada categoria de física, partículas e animação. Compare com as capturas de antes. Esperado: As cenas se movem e aparecem como antes.
 
@@ -17145,7 +17145,7 @@ Faz parte do [KB-365](#kb-365). Upscalers e geração de quadros dos fabricantes
 
 - [ ] **Metal, Vulkan, Direct3D 11, Direct3D 12, OpenGL, OpenGL ES, WebGPU e WebGL2:** `haylen engine test --gpu --graphics-api <api>` em cada API: `GpuNativeScopeTest.RunsANativePassBetweenThePassesOfTheDevice` e `GpuTextureTest.SamplesFramesOfEveryBufferThatTheDeviceImports`. Esperado: O passe nativo de um plugin pinta os pixels esperados e a imagem do sistema vira textura sem cópia.
 - [ ] **Linux e Windows com Vulkan:** `haylen engine test --gpu --graphics-api vulkan`: `VulkanDeviceTest.MeetsTheRequestsOfItsOwnersAndRefusesWhatTheGpuLacks`. Esperado: Uma extensão pedida é ligada e uma impossível é recusada com o motivo.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `GraphicsStartupTest`, `DeviceRequestsTest`, `NativeInteropTest`, `FrameDriverServiceTest`, `PresenterServiceTest`, `NullDeviceTest.ChecksTheNativeScopesBetweenAndInsidePasses`, `DisplaysTest` e `Graphics3DContractTest`. Esperado: O app passa para a próxima API quando um pedido não é atendido, e um plugin insere quadros e dita o ritmo.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `GraphicsStartupTest`, `DeviceRequestsTest`, `NativeInteropTest`, `FrameDriverServiceTest`, `PresenterServiceTest`, `NullDeviceTest.ChecksTheNativeScopesBetweenAndInsidePasses`, `DisplaysTest` e `Graphics3DContractTest`. Esperado: O app passa para a próxima API quando um pedido não é atendido, e um plugin insere quadros e dita o ritmo.
 - [ ] **Windows com MSVC:** `haylen engine build` e `haylen engine test --gpu --graphics-api direct3D12`, e depois `direct3D11`. Esperado: O código de Direct3D compila sem avisos e passa nas duas versões.
 - [ ] **Mac e Android modesto:** `haylen engine bench --suite sprites` e `haylen engine bench --suite render`, na versão de hoje e na de antes do card. Compare também as capturas de 3D, gráficos e interface. Esperado: As imagens são iguais e o tempo de CPU não cresceu.
 
@@ -17179,7 +17179,7 @@ Faz parte do [KB-365](#kb-365). Chat de voz, players de vídeo, middleware de á
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `AudioSessionTest`, `MixerServiceTest`, `ContractEffectTest`, `AudioCaptureTest` e `WindowRequestsTest`. Programa `haylen-lua-tests`: `AudioSessionTest`, `AudioInputTest` e `AudioOutputTest`. Esperado: Os pedidos de som e de janela se combinam pela regra e terminam com o seu dono.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `AudioSessionTest`, `MixerServiceTest`, `ContractEffectTest`, `AudioCaptureTest` e `WindowRequestsTest`. Programa `haylen-lua-tests`: `AudioSessionTest`, `AudioInputTest` e `AudioOutputTest`. Esperado: Os pedidos de som e de janela se combinam pela regra e terminam com o seu dono.
 - [ ] **iPhone e celular Android:** `haylen app run samples/tests --target ios -- --test AUD-006`, e o mesmo com `--target android`. Atenda uma ligação, ligue um fone e toque música de outro app. Esperado: O som para e volta como a tela explica, sem calar o outro app à toa.
 - [ ] **iPhone e celular Android:** `haylen app run samples/tests --target ios -- --test AUD-009`, e o mesmo com `--target android`. Esperado: A tela mostra o estado e a latência da saída, e o limitador segura as explosões.
 - [ ] **Emulador Android:** No repositório de plugins: `haylen app test audio-player/sample --target android --ui-test MixerTests`. Esperado: O mixer cai para um quarto enquanto o player do sistema toca, volta depois e o app segura um só foco de áudio.
@@ -18495,7 +18495,7 @@ Etapa: multijogador. A engine traz as peças que todo modelo de rede usa e não 
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `SnapshotsTest`, `CommandHistoryTest`, `PhysicsWorldState2DTest`, `PhysicsWorldState3DTest`, `TimerSchedulerTest.RestoresTheTimersOfAStepOfASimulation`, `NodeTree3DTest.ReplaysALateCommandFromTheSnapshotsToTheHashAndKeysOfATreeThatHadItInTime` e `ContractServicesTest.SavesTheSnapshotPartsOfPluginsUntilTheirOwnerEnds`. Programa `haylen-lua-tests`: `SnapshotsTest` e `CommandHistoryTest`. Esperado: Voltar a uma foto e repetir os comandos chega sempre ao mesmo estado.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `SnapshotsTest`, `CommandHistoryTest`, `PhysicsWorldState2DTest`, `PhysicsWorldState3DTest`, `TimerSchedulerTest.RestoresTheTimersOfAStepOfASimulation`, `NodeTree3DTest.ReplaysALateCommandFromTheSnapshotsToTheHashAndKeysOfATreeThatHadItInTime` e `ContractServicesTest.SavesTheSnapshotPartsOfPluginsUntilTheirOwnerEnds`. Programa `haylen-lua-tests`: `SnapshotsTest` e `CommandHistoryTest`. Esperado: Voltar a uma foto e repetir os comandos chega sempre ao mesmo estado.
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `SnapshotsTest.HoldsTheSoundsOfTheStepsThatPlayAgain`, `Particles2DTest.HoldsBurstsWhileTheSnapshotsPlayStepsAgain` e `Particles3DTest.HoldsBurstsWhileTheSnapshotsPlayStepsAgain`. Esperado: Sons e partículas não se repetem quando os passos rodam de novo.
 - [ ] **Mac, Windows, Linux x64, Linux arm64, iPhone, Android e navegador:** `haylen engine test --gpu` com `--target` de cada plataforma: `PhysicsDeterminism2DTest` e `PhysicsDeterminism3DTest`. Esperado: A física chega ao mesmo hash em toda plataforma.
 - [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`. Esperado: Nenhum erro de memória nem de corrida nas fotos.
@@ -18650,8 +18650,8 @@ Etapa: multijogador. O par de jogo `net::Peer` (KB-582), o encontro de jogadores
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `NetworkExtensionsTest` do programa `haylen-tests`. Esperado: Um plugin adiciona um transporte, um organizador de partidas e um login, e cada um some quando o dono termina.
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `NetworkExtensionsTest` do programa `haylen-lua-tests`. Esperado: O mesmo funciona a partir de Lua, com o login que o app cancela.
+- [x] **Qualquer desktop:** `haylen engine test`, suíte `NetworkExtensionsTest` do programa `haylen-tests`. Esperado: Um plugin adiciona um transporte, um organizador de partidas e um login, e cada um some quando o dono termina.
+- [x] **Qualquer desktop:** `haylen engine test`, suíte `NetworkExtensionsTest` do programa `haylen-lua-tests`. Esperado: O mesmo funciona a partir de Lua, com o login que o app cancela.
 - [ ] **macOS, Windows e Linux, Android, iOS e web:** `haylen app run samples/tests -- --test PLG-031`, e o mesmo com `--target` de cada plataforma. Esperado: A mensagem vai do cliente ao servidor pelo transporte do plugin, e a sala é criada, achada e preenchida pelo nome.
 
 #### Attachments
@@ -19740,7 +19740,7 @@ O KB-612 adiciona `PoseSampler3D::sampleAdditive` e `pose:sampleAdditive`, que s
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `Animator3DTest` do programa `haylen-tests`. Esperado: O animador soma e sobrepõe camadas por peso e máscara de ossos, sem alocar num quadro repetido.
+- [x] **Qualquer desktop:** `haylen engine test`, suíte `Animator3DTest` do programa `haylen-tests`. Esperado: O animador soma e sobrepõe camadas por peso e máscara de ossos, sem alocar num quadro repetido.
 - [x] **Qualquer desktop:** `haylen engine test`, teste `Animator3DTest.PutsLayersOverItsClip` do programa `haylen-lua-tests`. Só o `Animator3D` tem camadas. O card pede também no `ClipPlayer3D`, que toca um clipe só, então essa parte não tem o que rodar. Esperado: Lua põe camadas sobre o clipe do animador.
 - [ ] **Web, WebGPU e WebGL2 e macOS com Metal:** `haylen app run samples/tests --target web -- --test A3D-006`, e de novo com `graphicsApi=webGl2` no endereço da página, e no desktop com `haylen app run samples/tests -- --test A3D-006`. Ligue o aceno da mão esquerda sobre cada clipe. Esperado: Só o braço da máscara acena, e o aceno entra e sai aos poucos.
 
@@ -19855,7 +19855,7 @@ O inspetor das ferramentas de desenvolvimento escolhe só coisas 2D, e o gizmo d
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `Picking3DTest` do programa `haylen-lua-tests`, e a suíte `GizmoTest` do programa `haylen-tests`. Esperado: Uma malha e um nó são escolhidos e movidos com dedo, mouse, teclas e controle.
+- [x] **Qualquer desktop:** `haylen engine test`, suíte `Picking3DTest` do programa `haylen-lua-tests`, e a suíte `GizmoTest` do programa `haylen-tests`. Esperado: Uma malha e um nó são escolhidos e movidos com dedo, mouse, teclas e controle.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test G3D-040`, e a tecla do inspetor no terminal do `haylen app run`. Escolha um caixote, mova-o e mude os números dele no inspetor. Esperado: O caixote se move na cena, e os números do inspetor acompanham.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test DEV-011`. Esperado: O inspetor lista e edita a tabela e a câmera do teste.
 
@@ -20097,7 +20097,7 @@ Progresso: o formato 7 entrou com o compilador fixado e a linha do porte. O índ
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, testes `ContentToolTest.CarriesThePackagesThatAnAppKeepsWholeAsTheSdkKeepsThem` e `ContentToolTest.MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput` do programa `haylen-lua-tests`. Esperado: Um pacote que o app mantém inteiro chega byte a byte igual ao do SDK.
+- [x] **Qualquer desktop:** `haylen engine test`, testes `ContentToolTest.CarriesThePackagesThatAnAppKeepsWholeAsTheSdkKeepsThem` e `ContentToolTest.MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput` do programa `haylen-lua-tests`. Esperado: Um pacote que o app mantém inteiro chega byte a byte igual ao do SDK.
 - [ ] **Linux:** `haylen engine test --sanitizer thread`, suíte `ContentToolTest` do programa `haylen-lua-tests`. Anote o tempo, porque os pacotes cresceram depois da última medida. Esperado: A suíte passa bem longe do limite de tempo de um teste.
 - [ ] **Qualquer desktop:** `haylen app build samples/tests --target player` numa pasta de build limpa, com o tempo e o tamanho dos pacotes de `haylen-shaders` anotados. Esperado: O corte dos shaders do app leva poucos segundos.
 
@@ -22128,8 +22128,8 @@ Testes: a CPU de cada extensão com arquivos que o `haylen_art` escreve, a GPU d
 #### Testes pendentes
 
 - [ ] **macOS com Metal, Windows com Direct3D 11, Direct3D 12 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, teste `GpuTextureTest.SamplesTheBasisTexturesThatItTranscodesForTheDevice` do programa `haylen-gpu-tests`. Esperado: As texturas comprimidas saem com as cores certas no formato de cada placa.
-- [ ] **Qualquer desktop:** `haylen engine test`, suítes `Model3DTest` e `BasisTextureTest` do programa `haylen-tests`. Esperado: Um modelo carrega aos poucos, recarrega no lugar e traz câmeras, luzes, alvos de forma e texturas do arquivo.
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `Model3DTest` do programa `haylen-lua-tests`. Esperado: Lua carrega o modelo como asset e o põe numa árvore.
+- [x] **Qualquer desktop:** `haylen engine test`, suítes `Model3DTest` e `BasisTextureTest` do programa `haylen-tests`. Esperado: Um modelo carrega aos poucos, recarrega no lugar e traz câmeras, luzes, alvos de forma e texturas do arquivo.
+- [x] **Qualquer desktop:** `haylen engine test`, suíte `Model3DTest` do programa `haylen-lua-tests`. Esperado: Lua carrega o modelo como asset e o põe numa árvore.
 - [ ] **Web, WebGPU e WebGL2 e macOS com Metal:** `haylen app run samples/tests --target web -- --test MDL-008`, e de novo com `graphicsApi=webGl2` no endereço da página, e no desktop com `haylen app run samples/tests -- --test MDL-008`. Esperado: A cabana comprimida, o rosto e o acampamento com as suas luzes aparecem inteiros.
 - [ ] **Linux:** `haylen engine fuzz`, com o fuzzer `haylen-gltf-fuzzer`. Esperado: O leitor de glTF não falha com arquivos estragados.
 
@@ -22190,7 +22190,7 @@ Testes: o tempo de cada transação no NullDevice e um teste de UI que rola uma 
 - [ ] **iPhone (simulador) e macOS:** `haylen app test samples/tests --target ios-simulator --ui-test NativeLayerTests`, e o mesmo com `--target macos`. Esperado: A vista nativa segue o seu lugar na lista e recebe o toque que cai nela.
 - [ ] **Android 14 ou mais novo, Vulkan:** `haylen app test samples/tests --target android --ui-test NativeLayerTests`, e depois `haylen app run samples/tests --target android -- --test PLG-033` com a lista rolando depressa. Esperado: A vista nativa anda junto com a GUI, sem ficar um quadro atrás.
 - [ ] **Windows:** `haylen app test samples/tests --target windows --ui-test NativeLayerTests`. Esperado: A vista nativa segue o seu lugar e recebe o clique.
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `NativeViewTest` do programa `haylen-tests`. Esperado: Só os quadros que movem uma vista saem junto com a janela.
+- [x] **Qualquer desktop:** `haylen engine test`, suíte `NativeViewTest` do programa `haylen-tests`. Esperado: Só os quadros que movem uma vista saem junto com a janela.
 
 #### Attachments
 
@@ -22337,7 +22337,7 @@ A engine monta sozinha a tela de erro e a tela de atualização do conteúdo. O 
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `ErrorScreensTest` do programa `haylen-tests`. Esperado: A tela de erro de um plugin aparece no lugar da tela da engine, e a da engine volta se a do plugin falha.
+- [x] **Qualquer desktop:** `haylen engine test`, suíte `ErrorScreensTest` do programa `haylen-tests`. Esperado: A tela de erro de um plugin aparece no lugar da tela da engine, e a da engine volta se a do plugin falha.
 - [x] **Qualquer desktop:** `haylen engine test`, teste `ContentManagerTest.ShowsTheWaitOnTheUpdateScreenOfAPlugin` do programa `haylen-lua-tests`. Esperado: A espera pelo conteúdo aparece na tela do plugin.
 - [ ] **Qualquer desktop e web:** `haylen app run samples/tests -- --test DEV-007`, e o mesmo com `--target web`. Esperado: Sem plugin, cada erro ainda aparece na tela da engine, com a pilha e o botão de voltar.
 
@@ -22389,7 +22389,7 @@ O HarfBuzz mora dentro do `TrueTypeFont`, as faces do sistema são sempre `TrueT
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suítes `ShapersTest`, `LanguageSegmentersTest`, `FontFormatsTest` e `FontLibraryTest`. Programa `haylen-lua-tests`: `TextTest.SplitsTextByTheRulesOfASegmenterOfAScript` e a suíte `ReferenceTest`. Esperado: Um plugin troca o modelador, o segmentador, o formato de fonte e as famílias padrão, e tudo volta ao da engine quando o dono acaba.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: suítes `ShapersTest`, `LanguageSegmentersTest`, `FontFormatsTest` e `FontLibraryTest`. Programa `haylen-lua-tests`: `TextTest.SplitsTextByTheRulesOfASegmenterOfAScript` e a suíte `ReferenceTest`. Esperado: Um plugin troca o modelador, o segmentador, o formato de fonte e as famílias padrão, e tudo volta ao da engine quando o dono acaba.
 - [ ] **Mac:** `haylen app run samples/tests -- --run-all`. Esperado: Todos os testes de texto e de interface desenham como hoje, sem erro, com a fonte padrão da engine.
 
 #### Attachments
@@ -22516,7 +22516,7 @@ Registros de regras de plural e de dados de locale, funções de expressão e ti
 #### Testes pendentes
 
 - [ ] **macOS, Windows e Linux:** `haylen engine test`, suítes `CatalogTest`, `ConversationTest`, `ExpressionTest`, `AiServicesTest` e `CloudSavesTest` do programa `haylen-tests`. Esperado: Um plugin adiciona regras de plural, passos de conversa, nós e curvas de IA e um serviço de salvamento na nuvem.
-- [ ] **Qualquer desktop:** `haylen engine test`, suítes `LocalizationFormatTest`, `ConversationTest`, `DecisionTest` e `CloudSavesTest` do programa `haylen-lua-tests`. Esperado: O app faz o mesmo em Lua, e uma falha da nuvem chega com a sua frase.
+- [x] **Qualquer desktop:** `haylen engine test`, suítes `LocalizationFormatTest`, `ConversationTest`, `DecisionTest` e `CloudSavesTest` do programa `haylen-lua-tests`. Esperado: O app faz o mesmo em Lua, e uma falha da nuvem chega com a sua frase.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test LOC-003`. Esperado: As formas de plural de cada língua continuam certas.
 
 #### Attachments
@@ -22623,7 +22623,7 @@ Uma vista nativa posicionada por um retângulo fora de uma GUI, o modo em camada
 - [ ] **Linux com X11:** `haylen app run samples/tests -- --test PLG-033`. Role a lista, clique na vista e escreva nela. Esperado: A vista nativa segue o seu lugar, é cortada pela borda da lista e recebe o clique e as teclas. Conteúdo da GUI por cima da vista não aparece no X11, e a documentação diz isso.
 - [ ] **Windows:** `haylen app test samples/tests --target windows --ui-test NativeLayerTests`. Esperado: A vista nativa segue o seu lugar e recebe o clique.
 - [ ] **Windows, com uma janela transparente:** Rode `PLG-033` numa cópia do projeto de testes com a janela transparente no `haylen.json`. O projeto não tem um teste que junte os dois. Esperado: A vista nativa aparece sobre a janela transparente.
-- [ ] **Qualquer desktop:** `haylen engine test`, testes `NativeViewTest.PlacesAViewThatAGuiOfItsOwnHoldsAtARectangleOfTheScreen` e `PluginViewsTest` do programa `haylen-tests`. Esperado: Uma vista fica num retângulo da tela por uma GUI só dela.
+- [x] **Qualquer desktop:** `haylen engine test`, testes `NativeViewTest.PlacesAViewThatAGuiOfItsOwnHoldsAtARectangleOfTheScreen` e `PluginViewsTest` do programa `haylen-tests`. Esperado: Uma vista fica num retângulo da tela por uma GUI só dela.
 - [ ] **Linux com Wayland:** `haylen app run samples/tests -- --test PLG-033`. Esperado: O lugar da vista mostra a frase que explica o que falta.
 
 #### Attachments
@@ -22648,7 +22648,7 @@ O `BoundaryEntriesTest.test_every_callback_of_c_runs_through_the_guard` falha no
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `MixerServiceTest` do programa `haylen-tests`, e a suíte `StatsTest` do programa `haylen-lua-tests`. Esperado: As estatísticas leem os canais de áudio depois da correção.
+- [x] **Qualquer desktop:** `haylen engine test`, suíte `MixerServiceTest` do programa `haylen-tests`, e a suíte `StatsTest` do programa `haylen-lua-tests`. Esperado: As estatísticas leem os canais de áudio depois da correção.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test AUD-001`, com a janela de estatísticas aberta pela tecla do terminal. Esperado: A janela mostra os canais de áudio sem erro no log.
 
 #### Attachments
@@ -22744,7 +22744,7 @@ O commit `bef876987` do [KB-399](#kb-399) pôs a ferramenta de conteúdo no name
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `ContentToolTest` do programa `haylen-lua-tests`. Esperado: O programa `haylen-lua-tests` e a ferramenta `haylen-content` compilam, e os testes da ferramenta passam.
+- [x] **Qualquer desktop:** `haylen engine test`, suíte `ContentToolTest` do programa `haylen-lua-tests`. Esperado: O programa `haylen-lua-tests` e a ferramenta `haylen-content` compilam, e os testes da ferramenta passam.
 - [ ] **Qualquer desktop:** `haylen content build samples/tests --target player`, e depois `haylen app build samples/tests --target player --config Release`. Esperado: A ferramenta do SDK novo roda e faz a versão protegida do app.
 
 #### Attachments
@@ -22826,7 +22826,7 @@ Um app que roda dentro de outro pelo `haylen.embedded` ainda não tem sessão de
 #### Testes pendentes
 
 - [ ] **macOS, Windows e Linux:** `haylen engine test`, suíte `EmbeddedRuntimeTest` do programa `haylen-tests`. Esperado: O app embutido leva as partes de engine dos seus plugins e termina sozinho num erro.
-- [ ] **Qualquer desktop:** `haylen engine test`, testes `DevelopmentConnectionTest.PlaysAnEmbeddedAppInDevelopmentWithTheServerItNames` e `EmbeddedTest` do programa `haylen-lua-tests`. Esperado: Um app embutido com endereço de servidor tem a sua própria sessão de desenvolvimento.
+- [x] **Qualquer desktop:** `haylen engine test`, testes `DevelopmentConnectionTest.PlaysAnEmbeddedAppInDevelopmentWithTheServerItNames` e `EmbeddedTest` do programa `haylen-lua-tests`. Esperado: Um app embutido com endereço de servidor tem a sua própria sessão de desenvolvimento.
 - [ ] **iPhone (simulador), Android (emulador) e Windows:** `haylen app test samples/tests --target ios-simulator --ui-test EmbeddedAppTests`, e o mesmo com `--target android` e `--target windows`. Esperado: A vista entrega ao app embutido os toques e as teclas enquanto tem o foco.
 - [ ] **Qualquer desktop:** Sirva um app com `haylen app serve` e abra-o embutido com esse endereço em `developmentServer`. Salve um arquivo dele e ponha um ponto de parada. Esperado: Só o app embutido recarrega e para no ponto. Seguir vivo depois da perda da GPU não está pronto e ficou no KB-736.
 - [ ] **Simulador de iPhone, com o Haylen Runner compilado com o SDK de iOS do main fdcbfc0e35 ou mais novo:** Rodar haylen app serve num app 3D que não tem haylen-shaders, como uma cena 3D com sombras e texturas, e abrir o endereço no Haylen Runner. Repetir com um hospedeiro que tem graphics3d.features só com shadows e um app que desenha cores de vértices. Esperado: A cena 3D aparece igual à do player do SDK. No segundo caso a tela de erro diz o nome do hospedeiro, que o app não traz shaders próprios, e o que fazer. Precisa de um build próprio do Runner, então fica pendente.
@@ -23023,7 +23023,7 @@ O renderer 3D desenha os dois olhos de uma sessão de XR em uma passada onde o d
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop:** `haylen engine test`, suíte `Renderer3DViewsTest` do programa `haylen-tests`. Esperado: Os dois olhos saem numa passada só onde o dispositivo permite, e numa passada por olho nos outros.
+- [x] **Qualquer desktop:** `haylen engine test`, suíte `Renderer3DViewsTest` do programa `haylen-tests`. Esperado: Os dois olhos saem numa passada só onde o dispositivo permite, e numa passada por olho nos outros.
 - [ ] **macOS com Metal, Linux e Windows com Vulkan e OpenGL, Android com OpenGL ES, Web com WebGL2:** `haylen engine test --gpu`, testes `GpuPassTest.DrawsTwoViewsIntoTwoLayersInOnePass` e `GpuXrSessionTest.DrawsEachEyeIntoItsHalfOfTheImageOfTheRuntime` do programa `haylen-gpu-tests`. Esperado: Cada olho sai certo na sua camada.
 - [ ] **Qualquer placa com duas vistas:** `haylen engine test --gpu`, teste `GpuXrSessionTest.DrawsBothEyesInOnePassAsInAPassForEach` do programa `haylen-gpu-tests`. Esperado: As duas imagens são iguais em cada olho, com todos os efeitos da câmera.
 - [ ] **Android com OpenGL ES e Web com WebGL2:** `haylen engine test --gpu --target android --graphics-api openGlEs` e `haylen engine test --gpu --target web --graphics-api webGl2`. Esperado: Os shaders com duas vistas compilam dentro do limite de variáveis dessas APIs.
@@ -23178,7 +23178,7 @@ A aba de depuração do site aparece como indisponível porque o contrato do edi
 
 #### Testes pendentes
 
-- [ ] **Mac ou Linux:** `haylen engine test`, com `DebuggerWebTest`, `DebuggerErrorTest`, `DebuggerTest` e `ExecutionBudgetTest` entre as suítes. Esperado: Tudo passa. O depurador guarda a pilha, os locais e os valores de um erro onde a página não pode parar, e o erro do orçamento de execução também deixa a pilha.
+- [x] **Mac ou Linux:** `haylen engine test`, com `DebuggerWebTest`, `DebuggerErrorTest`, `DebuggerTest` e `ExecutionBudgetTest` entre as suítes. Esperado: Tudo passa. O depurador guarda a pilha, os locais e os valores de um erro onde a página não pode parar, e o erro do orçamento de execução também deixa a pilha.
 - [ ] **Mac ou Linux com o SDK do Emscripten:** `haylen sdk build --target web`. Esperado: O runtime da web compila sem aviso, com a exportação `haylen_web_debug`.
 - [ ] **Navegador sem janela, na página e no modo Worker:** `haylen engine test --target web`. Esperado: O `hello` responde o protocolo 6 com `debugging` verdadeiro. Os passos `debugged an error` e `answered a failed start once` passam nos dois modos: o ponto de log chega uma vez, a pilha e os locais do erro aparecem, a avaliação sem fim falha e o erro do início chega só na resposta do `run`.
 - [ ] **Navegador, app servido por `haylen app run --target web`:** Ligar um editor na porta do depurador, pôr um ponto de log e pedir `errorStack` pelo contrato da página. Esperado: O ponto de log aparece no console do editor, e a página responde `unsupported` com o motivo.
@@ -23214,7 +23214,7 @@ Cada defeito é corrigido na raiz, com o nome certo das propriedades das vistas 
 #### Testes pendentes
 
 - [ ] **macOS, Windows e Linux:** `haylen engine test`, com os programas `haylen-tests` e `haylen-lua-tests` inteiros. Esperado: Os dois programas compilam, a engine sobe em todos os testes, e tudo passa.
-- [ ] **Qualquer desktop:** `haylen engine test`, suítes `DirectionalInsetsTest`, `NodeStateTest`, `NodeTableTest`, `PropertyReaderTest`, `TextInputTest` e `MediaViewTest` do programa `haylen-tests`. Esperado: Os testes que não compilavam rodam e passam.
+- [x] **Qualquer desktop:** `haylen engine test`, suítes `DirectionalInsetsTest`, `NodeStateTest`, `NodeTableTest`, `PropertyReaderTest`, `TextInputTest` e `MediaViewTest` do programa `haylen-tests`. Esperado: Os testes que não compilavam rodam e passam.
 - [x] **Qualquer desktop:** `haylen engine test`, testes `Model3DTest.LoadsAModelAsAnAsset`, `Model3DTest.PlacesAModelInATree` e `NativeTest` do programa `haylen-lua-tests`. Esperado: A segunda carga de um modelo devolve o mesmo asset, e o modelo aparece na árvore.
 - [ ] **Qualquer desktop:** `haylen app run samples/tests -- --test GUI-053`. Esperado: A música e o vídeo tocam e pulam pelo tempo, com o nome novo da propriedade.
 
@@ -23795,7 +23795,7 @@ O recorte passa a decidir quais pixels existem, e a luz atravessa só os que fic
 #### Testes pendentes
 
 - [ ] **Mac de compilação:** Compilar o programa inteiro `engine/shaders/3d/mesh3d.glsl` para `msl-macos`, `msl-ios`, `spirv`, `glsl430`, `glsl300es`, `glsl310es`, `hlsl5`, `dxil` e `wgsl`. Os programas `water3d`, `vertexanimation3d` e `foliage3d` já compilaram inteiros nesses nove alvos, e do `mesh3d` só as variantes mais pesadas compilaram. Esperado: O compilador termina sem erro e sem aviso em todos os alvos e todas as variantes.
-- [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Material3DTest.TakesTransmissionForALitSurfaceOfAnyAlphaMode`, `Model3DTest.KeepsTheMaskOfATransmissiveMaterial`, `ShadowPlanner3DTest.ReadsTheTextureOfATransparentCaster` e `Renderer3DTest.DrawsTransmissiveSurfacesThatTheirAlphaCuts`. No programa `haylen-lua-tests`: suíte `RenderWorld3DTest`. Esperado: Vidro com `mask` e com `hashed` é aceito em C++ e em Lua, o arquivo glTF com corte e transmissão carrega e guarda os dois, e o vidro transparente lê a sua textura ao projetar sombra.
+- [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `Material3DTest.TakesTransmissionForALitSurfaceOfAnyAlphaMode`, `Model3DTest.KeepsTheMaskOfATransmissiveMaterial`, `ShadowPlanner3DTest.ReadsTheTextureOfATransparentCaster` e `Renderer3DTest.DrawsTransmissiveSurfacesThatTheirAlphaCuts`. No programa `haylen-lua-tests`: suíte `RenderWorld3DTest`. Esperado: Vidro com `mask` e com `hashed` é aceito em C++ e em Lua, o arquivo glTF com corte e transmissão carrega e guarda os dois, e o vidro transparente lê a sua textura ao projetar sombra.
 - [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`: `GpuRenderer3DTest.CutsATransmissiveSurfaceByItsAlphaAndLetsLightThroughWhatStays` e `GpuRenderer3DTest.ColorsAndCutsTheShadowOfGlassByItsTexture`, com o resto da suíte `GpuRenderer3DTest`. Esperado: Os pixels cortados mostram o fundo sem mudança, os que ficam deixam a luz passar com a cor do vidro, e a sombra tem a cor da textura e luz cheia sob cada furo. Os outros testes de vidro e de transparência continuam na tolerância.
 - [ ] **Web, WebGPU e WebGL2:** `haylen engine test --gpu --target web`, os mesmos dois testes da suíte `GpuRenderer3DTest`. Esperado: O mesmo resultado dos desktops nos dois navegadores gráficos.
 - [ ] **Player desktop e navegador:** Projeto de testes, teste `G3D-021`: ligar `Round holes` em cada tipo de vidro e com `Blue tint inside`, rolar a bola e olhar a sombra. Fazer uma captura com os furos fechados e outra com eles abertos. Esperado: As barras aparecem retas pelos furos e curvas pelo vidro ao lado deles, a sombra mostra um ponto de luz sob cada furo e a cor do vidro em volta, sem serrilhado nem tremor. Com os furos fechados, a cena fica como antes de os ligar.
@@ -23920,7 +23920,7 @@ Duas lacunas que os testes do [KB-767](#kb-767) acharam:
 
 #### Testes pendentes
 
-- [ ] **Qualquer desktop, `haylen engine test`:** Rodar `AndroidDeviceInfoTest` e `SystemTest` do programa `haylen-tests` e `SystemTest` do programa `haylen-lua-tests`. Esperado: Todas passam, com o relógio lido como `watch` e o carro como `car` a partir dos recursos que o Android declara.
+- [x] **Qualquer desktop, `haylen engine test`:** Rodar `AndroidDeviceInfoTest` e `SystemTest` do programa `haylen-tests` e `SystemTest` do programa `haylen-lua-tests`. Esperado: Todas passam, com o relógio lido como `watch` e o carro como `car` a partir dos recursos que o Android declara.
 - [ ] **Emulador de Wear OS:** Rodar `haylen app run samples/tests --target android --profile watch` e abrir a lista de informações do sistema na categoria da plataforma. Esperado: A linha `Kind of device` mostra `watch`, e os controles têm o tamanho de toque.
 - [ ] **Emulador de Android Automotive OS:** Na pasta `car-display/sample` do repositório `haylen-plugins`, rodar `haylen app run . --target android --profile automotive` e abrir o lançador do carro. Esperado: O lançador mostra o app uma vez só, e ele abre a tela de templates.
 - [ ] **Emulador de celular Android:** Na mesma pasta, rodar `haylen app run . --target android` sem perfil e abrir o lançador. Esperado: O lançador mostra o app uma vez só, e ele abre a tela do celular.
@@ -24016,8 +24016,8 @@ Os grafos de `KHR_texture_procedurals` e `EXT_texture_procedurals_mx_1_39` são 
 
 #### Testes pendentes
 
-- [ ] **Mac ou Linux, com o SDK de desktop:** `haylen engine test`, programa `haylen-tests`, suítes `ModelPreparerTest`, `Model3DTest` e as suítes de glTF. Esperado: A ferramenta de modelos escreve um `.materialgraph` por material com grafo procedural, o arquivo preparado aponta para o shader compilado pela extensão `HAYLEN_material_shader`, e um arquivo com a extensão errada é recusado com a sua frase.
-- [ ] **Mac ou Linux, com o SDK de desktop:** `haylen engine test`, programa `haylen-lua-tests`, suítes `GltfTest`, `Model3DTest` e `ReferenceTest`. Esperado: O Lua lê o `shader` do material e o limite `maxShaderBytes`, e cada nome está na referência.
+- [x] **Mac ou Linux, com o SDK de desktop:** `haylen engine test`, programa `haylen-tests`, suítes `ModelPreparerTest`, `Model3DTest` e as suítes de glTF. Esperado: A ferramenta de modelos escreve um `.materialgraph` por material com grafo procedural, o arquivo preparado aponta para o shader compilado pela extensão `HAYLEN_material_shader`, e um arquivo com a extensão errada é recusado com a sua frase.
+- [x] **Mac ou Linux, com o SDK de desktop:** `haylen engine test`, programa `haylen-lua-tests`, suítes `GltfTest`, `Model3DTest` e `ReferenceTest`. Esperado: O Lua lê o `shader` do material e o limite `maxShaderBytes`, e cada nome está na referência.
 - [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL:** `haylen engine test --gpu`, suíte `GpuRenderer3DTest`, teste `KeepsTheEdgesOfACompiledProceduralGraphSharpUpClose`, e as imagens dos materiais procedurais que já existiam. Esperado: De perto, as bordas do padrão compilado ficam nítidas, onde a textura pintada borra, e os modelos sem shader compilado não mudam.
 - [ ] **Mac, máquina que pode compilar pacotes inteiros:** `haylen app build` de um app com um modelo glTF real de `KHR_texture_procedurals` e a chave `proceduralShaders` ligada no perfil, uma vez sem `graphics3d.features` e uma vez com a lista curta. Esperado: O tempo e o tamanho medidos por material confirmam a estimativa de 12 minutos de CPU e 30 MB por material iluminado, e o app mostra o modelo com o shader compilado.
 - [ ] **Navegador, WebGPU e WebGL2:** O mesmo app com a chave ligada e desligada, capturado de longe, de perto e com a luz de lado. Esperado: De longe as duas imagens são iguais, com as imagens, o mapa de normais e as cores certas, e de perto só a versão compilada mantém o detalhe.
@@ -24223,7 +24223,7 @@ Os pipelines de desenho têm uma fila que compila em segundo plano, com o `compi
 
 #### Testes pendentes
 
-- [ ] **Qualquer computador:** `./haylen engine test`, suítes `ComputeProgramTest`, `TextureCompressionTest`, `GpuSimulation2DTest`, `Renderer3DDeviceTest` e `NullDeviceTest` de `haylen-tests` e `ComputeProgramTest` de `haylen-lua-tests`. Esperado: Um programa compila em segundo plano, `ready` muda para verdadeiro, um programa com erro diz o motivo, e os quadros desenham sem os programas que ainda compilam.
+- [x] **Qualquer computador:** `./haylen engine test`, suítes `ComputeProgramTest`, `TextureCompressionTest`, `GpuSimulation2DTest`, `Renderer3DDeviceTest` e `NullDeviceTest` de `haylen-tests` e `ComputeProgramTest` de `haylen-lua-tests`. Esperado: Um programa compila em segundo plano, `ready` muda para verdadeiro, um programa com erro diz o motivo, e os quadros desenham sem os programas que ainda compilam.
 - [ ] **Mac com Metal, Windows com Direct3D 12, Direct3D 11 e Vulkan, Linux com Vulkan e OpenGL, Android e WebGPU:** `./haylen engine test --gpu --graphics-api <api>`, suítes `GpuComputeTest`, `GpuTextureCompressionTest`, `GpuTextureReadTest`, `GpuPipelineCacheTest`, `GpuRenderer3DTest` e as imagens de referência de 2D e 3D. Esperado: `RunsThePipelinesOfAQueueOnceTheyCompiled` passa em toda API com computação, `EndsTheCompileOfAProgramThatDoesNotCompile` passa ou é pulado no Vulkan com a frase do motivo, e nenhuma imagem de referência muda.
 - [ ] **Notebook com Windows, Direct3D 12:** Medir o tempo do primeiro quadro de uma cena com partículas na GPU e com uma compressão de textura, com o cache de pipelines vazio. Esperado: Nenhum quadro espera pela compilação de um programa de computação. O número medido só entra na documentação depois disso.
 - [x] **Qualquer computador:** `./haylen engine test`, suítes `TextureSimulationTest` de `haylen-tests` e de `haylen-lua-tests`. Esperado: Os passos de uma simulação em texturas esperam o programa compilar, com os valores de cada chamada, e depois rodam na ordem, os de até quatro quadros por quadro. O quadro que espera não conta como completo, e um programa com erro aparece uma vez com o nome dele.
