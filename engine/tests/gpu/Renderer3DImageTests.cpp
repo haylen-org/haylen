@@ -9351,15 +9351,17 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindAMeshThatItsPaletteMovesUnderTempor
         image = std::move(read).getValue();
     }, reading.getLifetime());
     // clang-format on
-    ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
 
-    // The bar moved on while the read waited, so the points it checks hold for the few frames before the place it holds now.
+    // The next frame copies the image, and the bar moves on in every frame that the read then takes to arrive, so the points hold for the place of that frame.
+    fixture->frames(1);
+    const float shown = place;
+    ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
     const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
-    const math::Vec3 behind = camera.project({place - 1.5F, 0.0F, 0.0F}, destination);
+    const math::Vec3 behind = camera.project({shown - 1.5F, 0.0F, 0.0F}, destination);
     const math::Vec3 start = camera.project({-1.5F, 0.0F, 0.0F}, destination);
     expectColor(*image, static_cast<int>(behind.x), kSize / 2, math::Color::black());
     expectColor(*image, static_cast<int>(start.x), kSize / 2, math::Color::black());
-    const math::Vec3 inside = camera.project({place - 0.1F, 0.0F, 0.0F}, destination);
+    const math::Vec3 inside = camera.project({shown - 0.1F, 0.0F, 0.0F}, destination);
     expectColor(*image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
 }
 
