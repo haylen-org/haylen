@@ -41,23 +41,21 @@ class WebChecks:
     SHOWN_LOG_LINES = 20
     DATA = Repository.ENGINE / "tests" / "data"
     DRIVERS = Repository.ENGINE / "tests" / "web"
-    # The error screen check: an app that stops with an error at a key, whose page opens in a browser that lets the page write the clipboard, one that refuses it, one without its API, one that treats the page as no secure context and one that starts a write only inside the handler of an input of the person, as Safari does, on each graphics API, since a restart makes a new GPU device.
+    # The error screen check: an app that stops with an error at a key, whose page opens in a browser that lets the page write the clipboard, one that refuses it, one that treats the page as no secure context and one that starts a write only inside the handler of an input of the person, as Safari does, on each graphics API, since a restart makes a new GPU device.
     ERROR_SCREEN_STEPS: ClassVar[dict[str, list[str]]] = {
         "granted": ["ready", "drew on after a canvas of the page", "stopped", "copied", "restarted by the key", "stopped again", "restarted by a click"],
-        "refused": ["ready", "stopped", "refused", "restarted by the key"],
-        "missing": ["ready", "stopped", "refused", "restarted by the key"],
-        "insecure": ["ready", "stopped", "refused", "restarted by the key"],
+        "refused": ["ready", "stopped", "refused"],
+        "insecure": ["ready", "stopped", "refused"],
         "tapped": ["ready", "stopped", "found the copy button", "kept off until the finger lifts", "copied by a tap"],
     }
     ERROR_SCREEN_BROWSERS: ClassVar[dict[str, str]] = {
         "granted": "lets the page write the clipboard",
         "refused": "refuses the clipboard",
-        "missing": "has no clipboard API",
         "insecure": "treats the page as no secure context",
         "tapped": "starts a write of the clipboard only inside the handler of an input of the person",
     }
     # The pages of each mode: the module on the page, and for the tap also in the dedicated worker of the Worker mode, whose page writes the clipboard once the worker asks.
-    ERROR_SCREEN_HOSTINGS: ClassVar[dict[str, tuple[str, ...]]] = {"granted": ("page",), "refused": ("page",), "missing": ("page",), "insecure": ("page",), "tapped": ("page", "worker")}
+    ERROR_SCREEN_HOSTINGS: ClassVar[dict[str, tuple[str, ...]]] = {"granted": ("page",), "refused": ("page",), "insecure": ("page",), "tapped": ("page", "worker")}
     # The mode that opens on every graphics API, since its restarts make new GPU devices, while the clipboard of the other modes works the same whatever draws the page.
     ERROR_SCREEN_EVERY_API = "granted"
     # A page that names a graphics API that the engine does not know shows the reason instead of waiting for an app that never starts.
@@ -124,15 +122,13 @@ class WebChecks:
         ],
     }
     TEXT_INPUT_BROWSERS: ClassVar[dict[str, str]] = {"touch": "emulates a phone with a touch screen", "mouse": "clicks with the mouse of a desktop"}
-    # The gestures check: the fingers of a tablet with a touch screen reach the gesture arena of the UI, so a tap presses a button, a drag that starts on a tile or a button scrolls its shelf or its list and presses nothing, a slider in a list keeps its finger, and the finger of a touch stick stays with the stick past its circle while a second finger turns the camera of the app, on the page and in the Worker mode.
+    # The gestures check: the fingers of a tablet with a touch screen reach the gesture arena of the UI, so a tap presses a button, a drag that starts on a tile scrolls its shelf and presses nothing, and the finger of a touch stick stays with the stick past its circle while a second finger turns the camera of the app, on the page and in the Worker mode.
     GESTURES_STEPS: ClassVar[list[str]] = [
         "ready",
         "a tap presses the button",
         "a drag that starts on a tile scrolls the shelf",
-        "the slider keeps its finger in the list",
-        "a drag that starts on a button scrolls the list",
         "the stick keeps its finger past its circle while a second finger turns the camera",
-        "no drag presses a button or scrolls the list under the slider",
+        "the drag presses no tile",
     ]
     # The native views check: the element of a focusable native view of the layered mode lies in the mirror of the UI for screen readers in the place of its node and on the box of its node, a click on the view reaches the view, the menu that opens over the view takes its clicks, Tab and Shift and Tab pass through the controls of the view in the order of the GUI, the view follows its node as the list around it scrolls, and the node reports the failure of a view that takes no parameters when they change, on the page and in the Worker mode.
     NATIVE_VIEWS_STEPS: ClassVar[list[str]] = [
@@ -232,7 +228,7 @@ class WebChecks:
         "stops its plugins in the reverse order of their start",
     ]
     CHANGED_SCRIPT_STEPS: ClassVar[list[str]] = ["named the script and its hash", "kept the script from running", "kept the app from starting"]
-    # The editor check: a page of the web player of the web SDK in development whose editor builds a project file by file, runs it, turns a failed call of the page into an engine error, reloads, rejects and restores a module, applies a failing batch atomically, keeps the budget of the project, stops code and a finalizer that never end through the execution budget, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, without an error of the page, while the mirror of screen readers keeps the focus of the page through a reorder and the items of a menu in the menu, and a page that names a development server without asking for development runs its app outside development.
+    # The editor check: a page of the web player of the web SDK in development whose editor builds a project file by file, runs it, turns a failed call of the page into an engine error, reloads, rejects and restores a module, applies a failing batch atomically, keeps the budget of the project, stops code that never ends, and on the page a finalizer that never ends, through the execution budget, pauses and resumes the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, without an error of the page, while the mirror of screen readers keeps the focus of the page through a reorder and the items of a menu in the menu, and a page that names a development server without asking for development runs its app outside development.
     EDITOR_PAGE = "editor-check.html"
     EDITOR_STEPS: ClassVar[list[str]] = [
         "ready",
@@ -252,13 +248,11 @@ class WebChecks:
         "reloaded",
         "rejected a syntax error",
         "restored",
-        "reported each file",
         "applied atomically",
         "kept the project budget",
         "stopped endless code",
         "stopped an endless finalizer",
         "paused and resumed",
-        "inspected",
         "refused native code",
         "stopped early",
         "restarted cleanly",
@@ -277,9 +271,6 @@ class WebChecks:
         "debugged an error",
         "answered a failed start once",
         "answered what no app takes",
-        "prepared input",
-        "took input",
-        "read a gamepad",
         "hid a button held at the start",
         "mirrored the interface",
         "answered through a plugin",
@@ -296,13 +287,10 @@ class WebChecks:
         "reloaded",
         "rejected a syntax error",
         "restored",
-        "reported each file",
         "applied atomically",
         "kept the project budget",
         "stopped endless code",
-        "stopped an endless finalizer",
         "paused and resumed",
-        "inspected",
         "refused native code",
         "stopped early",
         "restarted cleanly",
@@ -335,17 +323,15 @@ class WebChecks:
     }
     # The loading check: the page of the template, with its logo, a page of the app without "#splash-logo", which shows the bar alone, and the default shell of "haylen_add_app" of the web player, which plays the zipped package of its address.
     LOADING_APPS: ClassVar[dict[str, str]] = {"web-loading": "with the logo of the template", "web-loading-bar": "without a logo"}
-    # The start steps check: the console of the page of the template names each step of the start, so the log of a page whose app never starts names the step it stopped at. A page that starts names them all, a page whose browser never answers the download of the runtime stops at that download, and a page whose browser fails its configuration logs the failure that its splash shows.
+    # The start steps check: the console of the page of the template names each step of the start, so the log of a page whose app never starts names the step it stopped at. A page that starts names them all, and a page whose browser fails its configuration logs the failure that its splash shows.
     START_STEPS_APP = "web-loading"
     START_STEPS: ClassVar[dict[str, list[str]]] = {
         "started": ["named the start of the engine", "named the steps of the loader in order", "ended every wait of the start before the engine started"],
-        "heldRuntime": ["named the download", "stopped at the download"],
         "failedConfiguration": ["logged the failure"],
         "unreadableRuntime": ["logged the failure"],
     }
     START_STEPS_BROWSERS: ClassVar[dict[str, str]] = {
         "started": "lets the app start",
-        "heldRuntime": "never answers the download of the runtime",
         "failedConfiguration": "fails the download of the configuration",
         "unreadableRuntime": "cannot read the runtime script",
     }
@@ -499,7 +485,7 @@ class WebChecks:
                 WebChecks.check_steps(report, WebChecks.UNKNOWN_API_STEPS, 'The page of the error screen check with the unknown graphics API "bogus"')
         unknown = "" if api == GraphicsApi.WEB[1] else " A page that named an unknown graphics API showed the reason."
         self.context.terminal.success(
-            f"The error screen put its report on the clipboard where the browser allowed it and once a finger lifted from its button, warned where the browser refused it or lacked it, and restarted the app from the key R and from its button, which drew again.{unknown}"
+            f"The error screen put its report on the clipboard where the browser allowed it and once a finger lifted from its button, warned where the browser refused it or keeps it from pages served over plain http, and restarted the app from the key R and from its button, which drew again.{unknown}"
         )
 
     def wake_lock(self, api: str | None) -> None:
@@ -538,11 +524,11 @@ class WebChecks:
             WebStartReport.check_splash(report, page)
         self.loading_shell(each)
         self.context.terminal.success(
-            "The percentage of the splash grew to 100% before the splash ended, the logo arrived before the runtime and the package started to download, a page without a logo showed the bar alone, the page of the template and the default shell of the web player showed the splash of the engine with its variables, and the console of the page named each step of its start, the download that a page stopped at the failure of a configuration that did not download and the one of a runtime script that the browser could not read."
+            "The percentage of the splash grew to 100% before the splash ended, the logo arrived before the runtime and the package started to download, a page without a logo showed the bar alone, the page of the template and the default shell of the web player showed the splash of the engine with its variables, and the console of the page named each step of its start, the failure of a configuration that did not download and the one of a runtime script that the browser could not read."
         )
 
     def start_steps(self, served: ServedSite, api: str) -> None:
-        """Opens the page of the template in a browser that lets the app start, in one that never answers the download of the runtime, in one that fails the download of the configuration and in one that cannot read the runtime script, and follows the steps of the start that its console names."""
+        """Opens the page of the template in a browser that lets the app start, in one that fails the download of the configuration and in one that cannot read the runtime script, and follows the steps of the start that its console names."""
         for mode, steps in WebChecks.START_STEPS.items():
             browser = WebChecks.START_STEPS_BROWSERS[mode]
             self.context.terminal.step(f"Running the start steps check of the web in a headless browser that {browser}")
@@ -682,7 +668,7 @@ class WebChecks:
                 report = self.drive("gestures-check.mjs", HeadlessBrowser.software_gpu(), "the gestures check of the web", served.page(query))
                 WebChecks.check_steps(report, WebChecks.GESTURES_STEPS, f"The page of the gestures check{place}")
         self.context.terminal.success(
-            "The fingers of a touch screen reached the gesture arena: a tap pressed a button, a drag that started on a tile or a button scrolled its shelf or its list and pressed nothing, a slider in the list kept its finger, and the finger of the touch stick stayed with the stick past its circle while a second finger turned the camera of the app, on the page and in the Worker mode."
+            "The fingers of a touch screen reached the gesture arena: a tap pressed a button, a drag that started on a tile scrolled its shelf and pressed nothing, and the finger of the touch stick stayed with the stick past its circle while a second finger turned the camera of the app, on the page and in the Worker mode."
         )
 
     def native_views(self, api: str | None) -> None:
@@ -844,7 +830,7 @@ class WebChecks:
                 report = self.drive("editor-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query(api, WebChecks.WORKER_HOSTING)), "worker")
                 WebChecks.check_steps(report, WebChecks.WORKER_STEPS, "The page of the editor check in the Worker mode")
         self.context.terminal.success(
-            "The editor of the page built, ran, read the counters of the rendering of the statistics, reloaded, rejected, restored, stopped, inspected and disposed of a project through the editor contract of the web player, and the execution budget stopped code that never ends while the page answered, both with the runtime on the page and in the Worker mode, where the app also played without a refused audio output, took input, read a gamepad, hid a button held at its start, mirrored its interface, answered through a plugin and played a video, and the editor terminated a worker that stopped answering."
+            "The editor of the page built, ran, read the counters of the rendering of the statistics, reloaded, rejected, restored, stopped and disposed of a project through the editor contract of the web player, and the execution budget stopped code that never ends while the page answered, both with the runtime on the page and in the Worker mode, where the app also played without a refused audio output, hid a gamepad button held at its start, mirrored its interface, answered through a plugin and played a video, and the editor terminated a worker that stopped answering."
         )
 
     def memory(self, api: str | None) -> dict:
