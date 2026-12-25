@@ -29,10 +29,8 @@ class WebExportsTest:
         with pytest.raises(BuildError, match="haylen sdk build --target web --dynamic-runtime"):
             WebExports.read(tmp_path / WebExports.FILE)
 
-    def test_takes_the_imports_that_the_runtime_exports_or_the_dynamic_linker_gives(self, tmp_path: Path):
+    def test_names_every_import_that_neither_the_runtime_nor_the_dynamic_linker_gives(self, tmp_path: Path):
         WebExports.check("side module", tmp_path / "libhaylen-plugin-maps.so", ["malloc", "memory", "__stack_pointer"], frozenset({"malloc"}))
-
-    def test_names_every_import_that_the_runtime_does_not_export(self, tmp_path: Path):
         with pytest.raises(BuildError) as raised:
             WebExports.check("side module", tmp_path / "libhaylen-plugin-maps.so", ["malloc", "zstd_compress", "png_read"], frozenset({"malloc"}))
 

@@ -116,22 +116,14 @@ class WebBackendTest:
         assert config["wasmEncoding"] == "identity"
         assert config["sizes"] == {"app.zip": (built.path / "app.zip").stat().st_size, "haylen.wasm": (built.path / "haylen.wasm").stat().st_size}
         assert "release" not in config
+        assert all((built.path / name).is_file() for name in ("haylen-page.js", "haylen-worker.js", "haylen-splash.css", "haylen-splash.js"))
         assert backend.verify(built).passed
+        worker = (built.path / "haylen-worker.js").rename(built.path.parent / "haylen-worker.js")
+        assert [check.detail for check in backend.verify(built).failures] == ['The site lacks "haylen-worker.js", which a page of the app loads.']
+        worker.rename(built.path / "haylen-worker.js")
 
         (built.path / "plugins" / "banner" / "banner.js").unlink()
         assert [check.detail for check in backend.verify(built).failures] == ['The site lacks the web module of the plugin "banner" that "haylen-plugins.json" lists. Prepare the app again.']
-
-    def test_every_site_holds_the_page_side_the_worker_of_the_worker_mode_and_the_splash(self, fixture: DesktopFixture):
-        backend = WebBackend(fixture.context)
-        product = fixture.resolve(self.app(fixture), "web")
-        built = backend.build(backend.prepare(product, DesktopFixture.folders(product)))
-        assert (built.path / "haylen-page.js").is_file()
-        assert (built.path / "haylen-worker.js").is_file()
-        assert (built.path / "haylen-splash.css").is_file()
-        assert (built.path / "haylen-splash.js").is_file()
-
-        (built.path / "haylen-worker.js").unlink()
-        assert [check.detail for check in backend.verify(built).failures] == ['The site lacks "haylen-worker.js", which a page of the app loads.']
 
     def test_a_release_site_leads_the_page_to_the_content_of_each_file_and_the_verification_finds_a_file_that_changed(self, fixture: DesktopFixture):
         backend = WebBackend(fixture.context)
