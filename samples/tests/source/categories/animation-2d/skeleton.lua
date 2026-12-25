@@ -24,6 +24,8 @@ Skeletons.lines = 5
 -- The walk carries a puppet of scale 1 this many units a second, so its feet keep to the ground.
 Skeletons.stride = 165
 Skeletons.fade = 0.25
+-- The seconds that the clip of the puppet takes to slow to a stop and to come back to its speed.
+Skeletons.slowing = 1.5
 Skeletons.actions = {actions = Pointer.actions}
 Skeletons.doing = {idle = 'stands idle', walk = 'walks'}
 Skeletons.gait = {
@@ -42,6 +44,7 @@ local animator = animation2d.animator(knight:component('animator2d'))
 animator.skeleton = assets.load('animation-2d/puppet.skeleton')
 animator:addLayer('wave', {clip = 'wave', weight = 0})
 animator:fadeLayer('wave', 1, 0.2)
+animator:fadeSpeed(0, 1.5)  -- Slows its clip to a stop.
 graph:newPlayer(animator):set('walking', true)  -- Crossfades.
 animator.pose:setIkTarget('reach', knight:toLocal(point):unpack())
 animator:on('event', function(event) self:record(event) end, {owner = self})]]
@@ -81,6 +84,7 @@ function Skeletons:enter()
         hint = 'Turn on the reach and move the pointer or the right stick over the play area, and switch the layers with the controls.',
         controls = {
             ui.toggle{id = 'walk', text = 'Walk, crossfading from idle', onChange = function(event) self.walking = event.checked end},
+            ui.toggle{id = 'slow', text = 'Slow down to a stop', onChange = function(event) self.animator:fadeSpeed(event.checked and 0 or 1, Skeletons.slowing) end},
             ui.toggle{id = 'wave', text = 'Wave on a layer', onChange = function(event) self.animator:fadeLayer('wave', event.checked and 1 or 0, 0.2) end},
             ui.toggle{id = 'aim', text = 'Reach for the pointer', onChange = function(event)
                 self.aiming = event.checked
@@ -119,9 +123,9 @@ function Skeletons:update(dt)
     self.gait:set('walking', self.walking)
     self.gait:update(dt)
 
-    -- The ground scrolls under the walking puppet at the pace of its feet, easing in and out with the crossfade.
+    -- The ground scrolls under the walking puppet at the pace of its feet, easing in and out with the crossfade and slowing with the speed of its clip.
     self.pace = m.moveToward(self.pace, self.walking and 1 or 0, dt / Skeletons.fade)
-    self.offset = self.offset + self.pace * Skeletons.stride * Skeletons.scale * dt
+    self.offset = self.offset + self.pace * self.animator.speed * Skeletons.stride * Skeletons.scale * dt
 
     -- The row walks along the far ledge, which scrolls slower, and comes back on the other side of the view.
     local bounds = self.camera:visibleBounds()
@@ -131,7 +135,7 @@ function Skeletons:update(dt)
         entry.node.x = left + (entry.place - self.offset * 0.6 - left) % span
     end
     local wave = math.floor(self.animator:layerWeight('wave') * 100 + 0.5)
-    self:status(string.format('The puppet %s, its wave layer shows at %d%% and its cape flaps on a second layer.', Skeletons.doing[self.animator.clip], wave))
+    self:status(string.format('The puppet %s at %.1f times its speed, its wave layer shows at %d%% and its cape flaps on a second layer.', Skeletons.doing[self.animator.clip], self.animator.speed, wave))
 end
 
 function Skeletons:draw(area)
