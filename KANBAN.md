@@ -8004,7 +8004,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - [ ] **Mac M4 e Windows com NVIDIA, na versão Release e com a máquina parada:** `haylen engine bench --suite <suíte>` três vezes, com `render3d`, `physics3d`, `navigation3d`, `particles3d`, `nodes3d`, `animation3d`, `terrain3d` e `models3d`. Esperado: As três rodadas de cada suíte ficam próximas, e os números entram em `docs/tools/benchmarks.md`.
 - [ ] **Celular com Adreno 610, como o moto g8:** `haylen engine bench --suite render3d --target android --gpu`. Esperado: O tempo de GPU de cada linha fica dentro do orçamento da suíte, e o que passar dele vira uma correção medida antes e depois.
 - [ ] **Mac M4, a mesma máquina antes e depois dos commits 9996f1cd5d, 011b8bc105, 90aee2ea2a e 711b9d26a9:** `haylen engine bench` de `render2d`, `sprites`, `text` e `ui`. Esperado: Nenhuma linha do 2D fica mais lenta do que a variação entre duas rodadas iguais.
-- [ ] **Direct3D 12, ou Vulkan com imagens de taxa de sombreado:** `haylen engine test --gpu`, `GpuRenderer3DTest.KeepsTheLinesOfATextureInTheTilesThatShadeAtRatesOfTheirOwn`. Esperado: As linhas da textura continuam inteiras nos blocos que sombreiam com taxa própria. Metal, OpenGL e WebGPU pulam e dizem o motivo.
+- [x] **Direct3D 12, ou Vulkan com imagens de taxa de sombreado:** `haylen engine test --gpu`, `GpuRenderer3DTest.KeepsTheLinesOfATextureInTheTilesThatShadeAtRatesOfTheirOwn`. Esperado: As linhas da textura continuam inteiras nos blocos que sombreiam com taxa própria. Metal, OpenGL e WebGPU pulam e dizem o motivo.
 - [ ] **Simulador do Apple TV no Mac M4:** `haylen engine bench --suite core --target tvos-simulator` e depois `--suite render3d --gpu`. Esperado: Os dois compilam, rodam no simulador e mostram as linhas da suíte. O comando nunca foi compilado nem rodado para o tvOS.
 - [ ] **Apple TV 4K de primeira geração, pareado com um Mac que tem o time de desenvolvimento:** `haylen engine bench --suite render3d --target tvos --device <aparelho> --gpu`, e as outras suítes do 3D. Esperado: Cada linha cabe no orçamento de um celular modesto, 16 ms por quadro e 4 ms por simulação, e o que passar dele vira uma correção medida antes e depois.
 
@@ -12603,7 +12603,7 @@ Por SSH, sem área de trabalho, na GPU AMD V620 da Azure, o `VulkanDeviceTest.Le
 
 #### Testes pendentes
 
-- [ ] **Windows com GPU, na sessão do console:** `haylen engine test --gpu --graphics-api vulkan`: `VulkanDeviceTest.LetsGoOfTheSurfacesOfAFrameThatALossAbandoned`. Esperado: O teste roda e passa.
+- [x] **Windows com GPU, na sessão do console:** `haylen engine test --gpu --graphics-api vulkan`: `VulkanDeviceTest.LetsGoOfTheSurfacesOfAFrameThatALossAbandoned`. Esperado: O teste roda e passa.
 - [ ] **Windows com GPU, por SSH:** O mesmo comando. Esperado: O teste é pulado com a frase que diz que a sessão não tem área de trabalho, sem falhar.
 
 #### Attachments
@@ -15955,7 +15955,7 @@ Docs: as seções do Windows e do Linux em `docs/ui/native-views.md` e em `docs/
 #### Testes pendentes
 
 - [x] **Windows com MSVC:** `haylen engine test`, programa `haylen-tests`: `PluginViewsTest` e `WindowsAccessibilityTest.PutsTheWindowOfANativeViewInsideTheElementOfItsNode`. Compile antes com `haylen engine build`. Esperado: A janela da view fica dentro do elemento do seu nó, e o código compila no Windows.
-- [ ] **Windows:** `haylen engine test --gpu`: `Direct3DDeviceTest.DrawsIntoAVisualThatThePlatformComposes`. Esperado: O jogo desenha em uma camada que o Windows compõe com a view.
+- [x] **Windows:** `haylen engine test --gpu`: `Direct3DDeviceTest.DrawsIntoAVisualThatThePlatformComposes`. Esperado: O jogo desenha em uma camada que o Windows compõe com a view.
 - [ ] **Windows:** `haylen app test samples/tests --target windows --ui-test NativeLayerTests`. Esperado: A view segue o nó e recebe o clique que cai nela.
 - [ ] **Windows com Direct3D, com Vulkan e com OpenGL:** `haylen app run samples/tests --target windows -- --test PLG-033`, com cada API em `window.graphicsApis` de `haylen.json`. O registro cita `PLG-027` e `PLG-028`, que hoje são `PLG-032` e `PLG-033`. Esperado: As views aparecem na ordem certa com cada API.
 - [ ] **Linux:** `haylen app run samples/tests --target linux -- --test PLG-032`, e depois `PLG-033`. Esperado: A view em textura funciona e a em camadas mostra o motivo quando o sistema não a tem.
@@ -16846,7 +16846,7 @@ Faz parte do [KB-365](#kb-365). Upscalers e geração de quadros dos fabricantes
 #### Testes pendentes
 
 - [ ] **Metal, Vulkan, Direct3D 11, Direct3D 12, OpenGL, OpenGL ES, WebGPU e WebGL2:** `haylen engine test --gpu --graphics-api <api>` em cada API: `GpuNativeScopeTest.RunsANativePassBetweenThePassesOfTheDevice` e `GpuTextureTest.SamplesFramesOfEveryBufferThatTheDeviceImports`. Esperado: O passe nativo de um plugin pinta os pixels esperados e a imagem do sistema vira textura sem cópia.
-- [ ] **Linux e Windows com Vulkan:** `haylen engine test --gpu --graphics-api vulkan`: `VulkanDeviceTest.MeetsTheRequestsOfItsOwnersAndRefusesWhatTheGpuLacks`. Esperado: Uma extensão pedida é ligada e uma impossível é recusada com o motivo.
+- [x] **Linux e Windows com Vulkan:** `haylen engine test --gpu --graphics-api vulkan`: `VulkanDeviceTest.MeetsTheRequestsOfItsOwnersAndRefusesWhatTheGpuLacks`. Esperado: Uma extensão pedida é ligada e uma impossível é recusada com o motivo.
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `GraphicsStartupTest`, `DeviceRequestsTest`, `NativeInteropTest`, `FrameDriverServiceTest`, `PresenterServiceTest`, `NullDeviceTest.ChecksTheNativeScopesBetweenAndInsidePasses`, `DisplaysTest` e `Graphics3DContractTest`. Esperado: O app passa para a próxima API quando um pedido não é atendido, e um plugin insere quadros e dita o ritmo.
 - [ ] **Windows com MSVC:** `haylen engine build` e `haylen engine test --gpu --graphics-api direct3D12`, e depois `direct3D11`. Esperado: O código de Direct3D compila sem avisos e passa nas duas versões.
 - [ ] **Mac e Android modesto:** `haylen engine bench --suite sprites` e `haylen engine bench --suite render`, na versão de hoje e na de antes do card. Compare também as capturas de 3D, gráficos e interface. Esperado: As imagens são iguais e o tempo de CPU não cresceu.
@@ -22694,12 +22694,12 @@ O device de Direct3D 12 desenha as passadas de duas vistas pelo instanciamento d
 #### Acceptance criteria
 
 - [ ] O compilador escreve DXIL dos programas, e os de `@requires multiview` com `SV_ViewID`.
-- [ ] O device de Direct3D 12 desenha duas vistas em uma passada e informa a capacidade pelo nível do driver.
+- [x] O device de Direct3D 12 desenha duas vistas em uma passada e informa a capacidade pelo nível do driver.
 - [ ] Testes do device nulo e de GPU, e `docs/graphics/rhi.md`.
 
 #### Testes pendentes
 
-- [ ] **Windows com placa que tem o modelo de shader 6.1 e instanciamento de vistas, Direct3D 12:** `haylen engine test --gpu --graphics-api direct3D12`, teste `GpuPassTest.DrawsTwoViewsIntoTwoLayersInOnePass`. Esperado: As duas vistas saem certas em uma passada só.
+- [x] **Windows com placa que tem o modelo de shader 6.1 e instanciamento de vistas, Direct3D 12:** `haylen engine test --gpu --graphics-api direct3D12`, teste `GpuPassTest.DrawsTwoViewsIntoTwoLayersInOnePass`. Esperado: As duas vistas saem certas em uma passada só.
 - [ ] **Windows, WARP:** `HAYLEN_TEST_GPU_SOFTWARE=1` e `haylen engine test --gpu --graphics-api direct3D12`, suítes `Direct3DDeviceTest` e `ShaderCompilerTest`. Esperado: O device compila com o MSVC sem avisos e os testes passam, com a frase do que falta onde o driver não tem o recurso.
 - [ ] **Windows com placa AMD, OpenGL:** No branch `core-views-amd`, rodar `haylen engine test --gpu --graphics-api openGl`, teste `GpuPassTest.DrawsTwoViewsIntoTwoLayersInOnePass`. Esperado: As duas camadas saem certas também quando o passe começa numa camada que não é a 0. Hoje a primeira vista sai preta nessa placa.
 
