@@ -19,8 +19,8 @@ class AccessibilityScrollTests: TestProjectCase {
         let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: entry.frame.midX, dy: entry.frame.midY))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)))
 #endif
-        waitUntil("The frame of the entry \"Island 1\" stays at \(top) while the list scrolls.") {
-            !entry.exists || abs(entry.frame.minY - top) > 1
+        waitUntil("The frame of the entry \"Island 1\" stays at \(top) while the list scrolls, or the tree holds no entry any more.") {
+            element(matching: ".*, Island .*").exists && (!entry.exists || abs(entry.frame.minY - top) > 1)
         }
         try saveScreenshot("accessibility-scrolled")
     }

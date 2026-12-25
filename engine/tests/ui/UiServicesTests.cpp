@@ -489,12 +489,14 @@ TEST_F(UiServicesTest, PutsAThemeOnScreenByName) {
     EXPECT_EQ(themes.getActive(), "light");
 }
 
-// The navigation shows a message that a plugin describes and refuses one without a text, while an app without screens has nowhere to go back to.
+// The navigation shows a message that a plugin describes and refuses one without a text, an app without screens has nowhere to go back to, and a message takes no back.
 TEST_F(UiServicesTest, ShowsAMessageAndGoesBackThroughTheNavigation) {
     EXPECT_FALSE(navigation.canGoBack());
     EXPECT_FALSE(navigation.goBack());
 
     static_cast<void>(navigation.showMessage(toVariant(R"({"text": "Saved."})"), 0));
+    EXPECT_FALSE(navigation.canGoBack());
+    EXPECT_FALSE(navigation.goBack());
     EXPECT_EQ(getUi().getNavigation().getMessages().size(), 1U);
     EXPECT_EQ(resultOf([&] { static_cast<void>(navigation.showMessage(toVariant(R"({"style": "toast"})"), 0)); }), HAYLEN_RESULT_INVALID);
 }

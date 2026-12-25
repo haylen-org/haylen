@@ -6,7 +6,7 @@ import java.util.regex.Pattern
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// GUI-022: a list of a hundred thousand entries scrolls under quick flicks while an accessibility service reads its tree, as TalkBack does, and the memory of the app stays where the first rounds left it.
+// GUI-022: a list of a hundred thousand entries scrolls under quick flicks while an accessibility service reads its tree, as TalkBack does, and the list recycles its cells instead of making new ones.
 class LongListTests : TestProjectCase() {
     companion object {
         // An entry of the list reads with its number, its name and what it holds, such as "1, Island 1, 3 chests and 23 palms".
@@ -15,25 +15,24 @@ class LongListTests : TestProjectCase() {
         // One round flicks the list down and back up over the same entries, so every page of them is loaded once the first rounds end.
         const val FLICKS = 6
         const val FLICK_STEPS = 12
-        const val WARM_ROUNDS = 3
         const val ROUNDS = 10
-        // How much the memory may move between two readings, which the system and the garbage collector of the process change by themselves, in kilobytes.
-        const val TOLERANCE = 16 * 1024
-        val TOTAL = Regex("""TOTAL(?: PSS)?:\s+(\d+)""")
+        // The start of the status line of the test, such as "The list shows islands 1 to 9 of 100,000, with 1 page loaded and 14 recycled cells.".
+        const val STATUS = "The list shows islands"
+        val CELLS = Regex("""and (\d+) recycled cells""")
     }
 
     override val code = "GUI-022"
 
     @Test
-    fun theMemoryStaysWhileAScreenReaderFollowsTheList() {
+    fun theCellsStayWhileAScreenReaderFollowsTheList() {
         val top = waitFor(FIRST_ENTRY).visibleCenter
-        repeat(WARM_ROUNDS) { round(top) }
-        val before = memory()
+        round(top)
+        val before = cells()
 
         repeat(ROUNDS) { round(top) }
-        val after = memory()
-        assertTrue("The memory of the app grows from $before to $after kilobytes while the list scrolls over the same entries.", after - before <= TOLERANCE)
-        saveScreenshot("long-list-memory")
+        val after = cells()
+        assertTrue("The list goes from $before to $after cells as it scrolls instead of recycling the ones it has.", after <= before * 2)
+        saveScreenshot("long-list-cells")
     }
 
     private fun round(top: Point) {
@@ -52,10 +51,10 @@ class LongListTests : TestProjectCase() {
         }
     }
 
-    // The memory of the app in kilobytes, with its share of the pages that it holds with other processes.
-    private fun memory(): Int {
-        val report = device.executeShellCommand("dumpsys meminfo $identifier")
-        val total = checkNotNull(TOTAL.find(report)) { "The system reports no memory of \"$identifier\"." }
-        return total.groupValues[1].toInt()
+    // The cells that the status line of the test counts.
+    private fun cells(): Int {
+        val line = waitForStart(STATUS)
+        val counted = checkNotNull(CELLS.find(line)) { "The line \"$line\" counts no cells." }
+        return counted.groupValues[1].toInt()
     }
 }

@@ -25,13 +25,18 @@ class TextScaleTests : TestProjectCase() {
 
     override val code = "GUI-040"
 
+    // The font scale that the device had before the test changed it, or "null" on a device whose settings hold none.
+    private var deviceScale: String? = null
+
     @After
     fun restoreFontScale() {
-        setFontScale(1.0f)
+        val scale = deviceScale ?: return
+        device.executeShellCommand(if (scale == "null") "settings delete system font_scale" else "settings put system font_scale $scale")
     }
 
     @Test
     fun theTextOfTheUiTakesTheSizesOfTheSystem() {
+        deviceScale = device.executeShellCommand("settings get system font_scale").trim()
         for (scale in FONT_SCALES) {
             setFontScale(scale)
             var line = ""

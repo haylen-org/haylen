@@ -30,8 +30,8 @@ class NativeLayerTests: TestProjectCase {
         let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: title.frame.midX, dy: title.frame.midY))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)))
 #endif
-        waitUntil("The view stays at \(top) while the list that holds its node scrolls.") {
-            !island.exists || abs(island.frame.minY - top) > 1
+        waitUntil("The view stays at \(top) while the list that holds its node scrolls, or the whole test left the tree.") {
+            element(code).exists && (!island.exists || abs(island.frame.minY - top) > 1)
         }
         try saveScreenshot("native-layers-scrolled")
     }

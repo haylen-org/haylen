@@ -11,6 +11,10 @@ class FormTests: TestProjectCase {
     static let username = "ilha@haylen.dev"
     static let password = "mar-de-ilha"
 
+    // The most saved sign ins that runs which ended half way may have left, and the most screens of the Passwords app between a category and its first screen.
+    static let mostEntries = 10
+    static let mostScreens = 5
+
     override var code: String {
         "TXT-019"
     }
@@ -76,28 +80,33 @@ class FormTests: TestProjectCase {
     func removeSavedPassword() {
         let passwords = Self.passwords
         passwords.launch()
-        openPasswordsCategory("All")
-        while let entry = savedEntry() {
-            entry.tap()
-            waitFor(passwords.buttons["Edit"]).tap()
-            waitFor(passwords.buttons["Delete Password"]).tap()
-            confirmDeletion()
-        }
-
-        openPasswordsCategory("Deleted")
-        while let entry = savedEntry() {
-            entry.tap()
-            waitFor(passwords.buttons["Delete"]).tap()
-            confirmDeletion()
-        }
+        removeEntries(from: "All", buttons: ["Edit", "Delete Password"])
+        removeEntries(from: "Deleted", buttons: ["Delete"])
         passwords.terminate()
+    }
+
+    // Deletes every entry of the test in a category of the Passwords app with the buttons that lead to the deletion of one.
+    func removeEntries(from category: String, buttons: [String]) {
+        openPasswordsCategory(category)
+        for _ in 0..<Self.mostEntries {
+            guard let entry = savedEntry() else {
+                return
+            }
+
+            entry.tap()
+            for button in buttons {
+                waitFor(Self.passwords.buttons[button]).tap()
+            }
+            confirmDeletion()
+        }
+        XCTAssertNil(savedEntry(), "The category \"\(category)\" of the Passwords app still holds the sign in of the test after \(Self.mostEntries) of them were deleted.")
     }
 
     // Opens a category of the Passwords app, such as "All" or "Deleted", from its first screen, which the back buttons of its navigation lead to.
     func openPasswordsCategory(_ name: String) {
         let passwords = Self.passwords
         let back = passwords.navigationBars.buttons["BackButton"]
-        while back.exists && back.isHittable {
+        for _ in 0..<Self.mostScreens where back.exists && back.isHittable {
             back.tap()
         }
         waitFor(passwords.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch).tap()

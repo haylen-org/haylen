@@ -40,9 +40,9 @@ class NativeLayerTests : TestProjectCase() {
         device.swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() - DRAG, DRAG_STEPS)
         val moved = poll {
             val shown = element(Pattern.compile(Pattern.quote(ISLAND)))
-            shown == null || shown.visibleBounds.top < top - 1
+            element(code) != null && (shown == null || shown.visibleBounds.top < top - 1)
         }
-        assertTrue("The view stays at $top while the list that holds its node scrolls.", moved)
+        assertTrue("The view stays at $top while the list that holds its node scrolls, or the whole test left the tree.", moved)
         saveScreenshot("native-layers-scrolled")
     }
 

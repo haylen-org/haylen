@@ -22,6 +22,8 @@ class UdpMatchTests : TestProjectCase() {
         // Android 17 and later drop the packets to a local network, such as the one of the computer, of an app without this permission.
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
         const val LOCAL_NETWORK_API = 37
+        // The values of the setting "wifi_on" of a device whose Wi-Fi is on, the second one in airplane mode.
+        val WIFI_ON = listOf("1", "2")
         val HEARD = Regex("Messages back: (\\d+)\\.")
     }
 
@@ -30,9 +32,13 @@ class UdpMatchTests : TestProjectCase() {
         get() = super.launchArguments + listOf("--match-server", SERVER)
     override val grantedPermissions = if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_API) listOf(LOCAL_NETWORK) else emptyList()
 
+    // Whether the Wi-Fi of the device was on before the test changed it, or null while the test changed nothing.
+    private var deviceWifi: Boolean? = null
+
     @After
     fun restoreWifi() {
-        device.executeShellCommand("svc wifi enable")
+        val enabled = deviceWifi ?: return
+        device.executeShellCommand("svc wifi ${if (enabled) "enable" else "disable"}")
     }
 
     @Test
@@ -42,6 +48,7 @@ class UdpMatchTests : TestProjectCase() {
         val changes = features.hasSystemFeature(PackageManager.FEATURE_WIFI) && features.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
         assumeTrue("The device has either no Wi-Fi or no mobile data, so its network cannot change.", changes)
 
+        deviceWifi = device.executeShellCommand("settings get global wifi_on").trim() in WIFI_ON
         useNetwork("enable", NetworkCapabilities.TRANSPORT_WIFI)
         val player = expectCheck(PLAYER, containing = "Joins: 1.")
         expectMoreMessages()

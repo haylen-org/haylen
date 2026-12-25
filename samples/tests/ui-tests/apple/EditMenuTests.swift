@@ -5,6 +5,8 @@ import XCTest
 class EditMenuTests: TestProjectCase {
     // The text that the title field starts with.
     static let title = "The tide comes in twice a day"
+    // What the field keeps once the cut took its first word.
+    static let rest = "tide comes in twice a day"
 
     override var code: String {
         "TXT-020"
@@ -24,8 +26,7 @@ class EditMenuTests: TestProjectCase {
         let field = titleField()
         try pick("Cut", on: field)
         waitUntil("The field keeps \"\(field.value as? String ?? "nothing")\" after the cut.") {
-            let value = field.value as? String ?? Self.title
-            return value.count < Self.title.count
+            (field.value as? String)?.trimmingCharacters(in: .whitespaces) == Self.rest
         }
         try saveScreenshot("edit-menu-cut")
     }
@@ -34,7 +35,8 @@ class EditMenuTests: TestProjectCase {
         UIPasteboard.general.string = "Lighthouse"
         let field = titleField()
         try pick("Paste", on: field)
-        waitUntil("The field reads \"\(field.value as? String ?? "nothing")\" without the text of the clipboard.") {
+        let prompt = Self.system.alerts.firstMatch
+        waitUntil("The field reads \"\(field.value as? String ?? "nothing")\" without the text of the clipboard, while the system asks \"\(prompt.exists ? prompt.label : "nothing")\".") {
             (field.value as? String ?? "").contains("Lighthouse")
         }
         try saveScreenshot("edit-menu-paste")
