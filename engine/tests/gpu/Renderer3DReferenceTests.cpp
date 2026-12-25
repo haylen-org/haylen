@@ -36,6 +36,7 @@
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/Water3D.hpp"
+#include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
@@ -76,7 +77,7 @@
 
 namespace haylen::gpu {
 
-// Draws reference scenes with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and compares them with the references of `engine/tests/data/gpu/3d/`, which hold for every API: the materials of glTF files and every file of the core of glTF, lamps, shadows, bloom, the curves of tone mapping, the light of a view in floats, cut and hashed alpha, weighted transparency, the frames of temporal antialiasing and of the reflections of the screen, subpixel morphological antialiasing, the layers of a terrain, the frames of particles, the blur of motion and of a lens, the flares of a lens, the occlusion and the bounced light of the screen, water over a bed, and flat colors and the tiles of a map that match exactly. Every view keeps its light in half floats with one sample, so every device draws the same pixels, and each case names how far a device may draw apart from its reference and why.
+// Draws reference scenes with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and compares them with the references of `engine/tests/data/gpu/3d/`, which hold for every API: the materials of glTF files and every file of the core of glTF, lamps, shadows, bloom, the curves of tone mapping, the light of a view in floats, cut and hashed alpha, weighted transparency, the frames of temporal antialiasing and of the reflections of the screen, subpixel morphological antialiasing, the layers and the levels of detail of a terrain, the frames of particles, the blur of motion and of a lens, the flares of a lens, the shafts of light of a lamp, a panorama around the camera, the occlusion and the bounced light of the screen, water over a bed, a meadow in the wind, and flat colors and the tiles of a map that match exactly. Every view keeps its light in half floats with one sample, so every device draws the same pixels, and each case names how far a device may draw apart from its reference and why.
 class GpuRenderer3DReferenceTest : public test::Renderer3DFixture {
   protected:
     static constexpr int kLargeSize = 128;
@@ -192,6 +193,12 @@ class GpuRenderer3DReferenceTest : public test::Renderer3DFixture {
         data.positions = {{-1.861790F, -0.303676F, 0.0F}, {-1.367202F, -1.787440F, 0.0F}, {2.094915F, 1.674677F, 0.0F}};
         data.indices = {0, 1, 2};
         addUnlit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data), math::Mat4::identity(), math::Color::white());
+    }
+
+    // A sun from the upper left and the front with a dim sky, which show the turns of a surface by its light.
+    void addDaylight() {
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.6F, -1.0F, -0.5F}.getNormalized()}));
+        static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.5F}));
     }
 
     // A polished floor of white metal with a glowing red box on it, seen from above and in front, whose reflection the reflections of the screen find in the floor.
@@ -722,13 +729,48 @@ TEST_P(GpuRenderer3DReferenceTest, PaintsAHillWithTwoLayersThatMeetByTheirHeight
         static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(device, terrain3d::TerrainLod3D::buildMesh(tiles, chunk)), .materials = {material}, .transform = placedAt(terrain3d::TerrainLod3D::getOrigin(*terrain, chunk))}));
     }
 
-    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.6F, -1.0F, -0.5F}.getNormalized()}));
-    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = 0.5F}));
+    addDaylight();
     camera.position = {0.0F, 4.5F, 6.0F};
     camera.lookAt({0.0F, 0.8F, 0.0F});
 
     // Each GPU filters the texels of the layers with its own precision, which moves the narrow edges where one layer rises over the other.
     expectScene("terrain-layers", {.channel = 3, .allowedPixels = kLargeSize * kLargeSize / 100});
+}
+
+// Smooth hills under a sun from the upper left and a dim sky, whose chunks take three levels of detail from the near corner to the far one. The light passes over the edges where the levels meet as if one mesh drew the ground.
+TEST_P(GpuRenderer3DReferenceTest, LightsHillsAcrossTheEdgesOfTheirLevels) {
+    useSize(kLargeSize);
+    constexpr int kResolution = 65;
+    const auto hills = std::make_shared<terrain3d::Terrain3D>(terrain3d::Terrain3D::Options{.resolution = kResolution, .size = 16.0F, .height = 4.0F, .chunkCells = 4});
+    std::vector<float> heights;
+    for (int row = 0; row < kResolution; ++row) {
+        for (int column = 0; column < kResolution; ++column) {
+            heights.push_back(2.0F + std::sin(static_cast<float>(column) * 0.37F) * std::cos(static_cast<float>(row) * 0.29F) * 1.5F);
+        }
+    }
+
+    hills->setHeights(heights);
+    const std::shared_ptr<nodes::World> nodes = makeNodes();
+    terrain3d::Terrain3DPlugin& terrains = fixture->engine().getService<terrain3d::Terrain3DPlugin>();
+    nodes::Component ground = nodes->getTree<nodes3d::NodeTree3D>()->add({}).addComponent(terrains.getTerrainType());
+    graphics3d::Material3D::Options options;
+    options.shader = fixture->engine().getService<graphics3d::Graphics3DPlugin>().getShaders().getSurface("terrain");
+    terrains.setMaterial(ground, graphics3d::Material3D::create(options));
+    terrains.setTerrain(ground, hills);
+    addDaylight();
+    camera.position = {-1.0F, 6.0F, 17.0F};
+    camera.lookAt({7.0F, 0.5F, 9.0F});
+
+    // The chunks build on the workers and show together, in the frame after the last one is ready.
+    // clang-format off
+    ASSERT_TRUE(fixture->frameUntil([this] {
+        drawFrames(1);
+        return world->size() > 0;
+    })) << "The chunks of the terrain never showed.";
+    // clang-format on
+
+    // The ridges stand before the ones behind them, where a rounded vertex moves the outline by a pixel.
+    expectScene("terrain-levels", {.channel = 3, .allowedPixels = kLargeSize * kLargeSize / 100});
 }
 
 // Four particles that rise from one emitter toward the camera, an eighth, three, five and seven eighths of a second into a life of a second, so each shows another frame of the sheet, larger and further along the colors than the one behind it.
@@ -809,6 +851,49 @@ TEST_P(GpuRenderer3DReferenceTest, ScattersALampInTheLensAlongTheLineThroughTheM
 
     // The discs fade smoothly over the wall in half floats, so only the last bits of their light differ between GPUs.
     expectScene("lens-flares", {.channel = 3, .allowedPixels = kLargeSize * kLargeSize / 100});
+}
+
+// A warm lamp between two dark blue posts in a wide view: the post in front of the lamp cuts the glow and throws its shadow away from the lamp, while the glow lies over the post behind it. The shafts take the color of the lamp and run straight away from it in every direction.
+TEST_P(GpuRenderer3DReferenceTest, CastsTheShaftsOfALampPastThePostInFrontOfItAlone) {
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which the shafts of light read.";
+    }
+
+    constexpr int kWidth = 192;
+    target = fixture->engine().getGraphics().createRenderTarget(kWidth, kLargeSize);
+    const math::Color blue{0.1F, 0.15F, 0.3F, 1.0F};
+    addUnlit(makeRectangle(0.35F, -0.5F, 0.15F, 1.4F), placedAt({0.0F, 0.0F, 1.0F}), blue);
+    addUnlit(makeRectangle(2.4F, 0.2F, 0.3F, 2.0F), placedAt({0.0F, 0.0F, -2.0F}), blue);
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .color = math::Color::fromHex(0xFFB060FFU), .intensity = 14.0F, .position = {1.2F, 0.7F, 0.0F}, .lightShafts = true}));
+    camera.post.effects = {{"lightShafts"}};
+
+    // Each pixel gathers the glow at places between the texels, which each GPU filters with its own precision.
+    expectScene("light-shafts", {.channel = 3, .allowedPixels = kWidth * kLargeSize / 100});
+}
+
+// A panorama of eight columns of colors, light at its top and dark at its bottom, around a camera that looks up and to the right, so the columns lean toward each other and the light falls from the top of the view to its bottom.
+TEST_P(GpuRenderer3DReferenceTest, ShowsAPanoramaAroundACameraThatLooksUp) {
+    constexpr std::array<std::uint32_t, 8> kColumns{0xE04040FFU, 0xE0A040FFU, 0xD0D040FFU, 0x40C040FFU, 0x40C0C0FFU, 0x4060E0FFU, 0xA040E0FFU, 0xE0E0E0FFU};
+    constexpr int kPanoramaWidth = 64;
+    constexpr int kPanoramaHeight = 32;
+    graphics::Image panorama(kPanoramaWidth, kPanoramaHeight);
+    for (int y = 0; y < kPanoramaHeight; ++y) {
+        const float light = 1.0F - 0.75F * static_cast<float>(y) / static_cast<float>(kPanoramaHeight - 1);
+        for (int x = 0; x < kPanoramaWidth; ++x) {
+            const math::Color color = math::Color::fromHex(kColumns.at(static_cast<std::size_t>(x) * kColumns.size() / kPanoramaWidth));
+            panorama.setPixel(x, y, {color.r * light, color.g * light, color.b * light, 1.0F});
+        }
+    }
+
+    useSize(kLargeSize);
+    camera.position = {};
+    camera.lookAt({0.6F, 0.5F, -1.0F});
+    camera.clear = graphics3d::Camera3D::Clear::Image;
+    camera.background.image = fixture->engine().getGraphics().createTexture(panorama, {.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    camera.background.projection = graphics3d::Camera3D::BackgroundProjection::Equirect360;
+
+    // The angles of the directions differ in their last bits between GPUs, which shows only along the edges of the columns.
+    expectScene("panorama", {.channel = 3, .allowedPixels = kLargeSize * kLargeSize / 100});
 }
 
 // A box in the corner of a floor and two walls under an even sky, whose creases darken by the ambient occlusion of each method, each from a fresh engine, so every device draws the same noise.
@@ -893,6 +978,45 @@ TEST_P(GpuRenderer3DReferenceTest, ShowsABedThroughWaterThatDeepensUnderTwoWaves
 
     // The waves take sines and the bent light reads the view behind the water between its texels, so the highlights of the sun and the edges of the foam may move by a pixel from device to device.
     expectScene("water", {.channel = 6, .allowedPixels = kLargeSize * kLargeSize / 50});
+}
+
+// Rows of blades of grass that each turn another way and all lean to the right along the wind, more where a gust passes, while a sphere in the middle pushes the blades around it outward. The time of the world stands still, so the gusts do too.
+TEST_P(GpuRenderer3DReferenceTest, LeansTurnedBladesOfAMeadowAlongTheWindAndAwayFromASphere) {
+    constexpr float kHeight = 0.9F;
+    useSize(kLargeSize);
+    addDaylight();
+    addLit(makeFloor(), math::Mat4::identity());
+    graphics3d::MeshData3D blade;
+    blade.positions = {{-0.08F, 0.0F, 0.0F}, {0.08F, 0.0F, 0.0F}, {0.06F, 0.45F, 0.0F}, {-0.06F, 0.45F, 0.0F}, {0.0F, kHeight, 0.0F}};
+    blade.normals.assign(blade.positions.size(), {0.0F, 0.0F, 1.0F});
+    blade.indices = {0, 1, 2, 0, 2, 3, 3, 2, 4};
+    graphics3d::Material3D::Options options{.doubleSided = true};
+    options.shader = fixture->engine().getService<graphics3d::Graphics3DPlugin>().getShaders().getSurface("foliage");
+    graphics3d::Material3D grass = graphics3d::Material3D::create(options);
+    grass.set("foliage_color", std::array{0.15F, 0.5F, 0.1F, 1.0F});
+    grass.set("foliage_settings", std::array{1.0F, 0.0F, 0.0F, 0.0F});
+    grass.set("foliage_bend", std::array{kHeight, 1.0F, 0.0F, 1.0F});
+
+    graphics3d::Wind3D wind{.strength = 0.6F, .gustLength = 3.0F, .flutter = 0.0F};
+    wind.benders.front() = {.center = {0.0F, 0.4F, 0.0F}, .radius = 1.0F};
+    wind.writeTo(fixture->engine().getService<graphics3d::Renderer3D>());
+
+    std::vector<math::Mat4> blades;
+    for (int row = -3; row <= 3; ++row) {
+        for (int column = -5; column <= 5; ++column) {
+            const float turn = static_cast<float>((row * 2 + column + 11) % 5) * 0.5F - 1.0F;
+            blades.push_back(placedAt({static_cast<float>(column) * 0.4F, 0.0F, static_cast<float>(row) * 0.4F}, math::Quat::fromAxisAngle(math::Vec3::up(), turn)));
+        }
+    }
+
+    const graphics3d::MeshInstance3D meadow = world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), blade), .materials = {grass}});
+    world->setBatch(meadow, blades);
+    world->setTimeScale(0.0F);
+    camera.position = {0.0F, 2.6F, 3.2F};
+    camera.lookAt({0.0F, 0.3F, 0.0F});
+
+    // The blades are a few pixels wide and their sway takes sines, so a pixel at an edge of a blade may fall to the ground behind it.
+    expectScene("meadow", {.channel = 4, .allowedPixels = kLargeSize * kLargeSize / 50});
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DReferenceTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
