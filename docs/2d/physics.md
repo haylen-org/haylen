@@ -656,7 +656,7 @@ The engine builds common game objects on top of bodies and joints. Each helper r
 | [`world:addRigidCharacter`](../lua-api/physics2d.md#worldaddrigidcharacteroptions) | A character that is a dynamic body, which explosions and crates throw around. | None |
 | [`world:addGrabber`](../lua-api/physics2d.md#worldaddgrabberoptions) | A hand that drags bodies with a mouse or a finger. | `PHY-027` |
 | [`world:addForceField`](../lua-api/physics2d.md#worldaddforcefieldoptions) | An area with wind, a magnet, a planet or water. | `PHY-048` to `PHY-051` |
-| [`world:addSoundOcclusion`](../lua-api/physics2d.md#worldaddsoundocclusionoptions) | Rays that muffle the voices that walls hide from the listener, as [occlusion from physics](../audio/spatial.md#occlusion-from-physics) shows. | None |
+| [`world:addSoundOcclusion`](../lua-api/physics2d.md#worldaddsoundocclusionoptions) | Rays that muffle the voices that walls hide from the listener, as [occlusion from physics](../audio/spatial.md#occlusion-from-physics) shows. | `PHY-069` |
 | [`world:explode`](../lua-api/physics2d.md#worldexplodeoptions) | A blast that pushes bodies away from a point. | `PHY-009` |
 | [`world:addTerrain`](../lua-api/physics2d.md#worldaddterrainoptions) | Ground that bombs and tools carve and fill. | `PHY-010` |
 | [`physics2d.fracture`](../lua-api/physics2d.md#physics2dfracturebody-options) | Pieces of a body that breaks where it was hit. | `PHY-011` |

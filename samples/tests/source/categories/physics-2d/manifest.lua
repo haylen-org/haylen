@@ -46,5 +46,6 @@ return {
         {code = 'PHY-066', dimension = '2d', title = 'Two worlds', description = 'Two planets with physics worlds of their own and bubbles of pull, where shots from a slingshot move to the world of the icy moon they reach.', module = 'two-worlds'},
         {code = 'PHY-067', dimension = '2d', title = 'Locks and air', description = 'Motion locks that hold a lift, a sledge and a turnstile on their lines, a thin sensor gate that counts shots too fast to stop in it, and a wind field with lift.', module = 'locks-and-air'},
         {code = 'PHY-068', dimension = '2d', title = 'Contact rules', description = 'A ramp of ice and a brick wall where crates grip the ice and ghosts stop at the wall, next to the same scene whose contact rules let the ghosts through the wall and make the crates slide.', module = 'contact-rules'},
+        {code = 'PHY-069', dimension = '2d', title = 'Four rooms', description = 'A trapdoor whose rope lets go and holds again, crates whose lamps light while they rest, a shelter that the wind never enters and a wall that muffles the music behind it.', module = 'rooms'},
     },
 }
