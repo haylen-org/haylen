@@ -20,9 +20,11 @@
 #include "content/ReleasePackage.hpp"
 #include "content/ReleaseStager.hpp"
 #include "content/ShaderStripper.hpp"
+#include "content/ShaderSurvey.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -36,7 +38,7 @@ int ContentTool::run(std::span<const std::string> arguments) {
 
 void ContentTool::dispatch(std::span<const std::string> arguments) {
     if (arguments.empty()) {
-        throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"shaders\" or \"features\".");
+        throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"shaders\", \"features\" or \"variants\".");
     }
 
     const std::string& command = arguments.front();
@@ -63,8 +65,10 @@ void ContentTool::dispatch(std::span<const std::string> arguments) {
         runShaders(rest);
     } else if (command == "features") {
         runFeatures(rest);
+    } else if (command == "variants") {
+        runVariants(rest);
     } else {
-        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"shaders\" and \"features\".");
+        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"shaders\", \"features\" and \"variants\".");
     }
 }
 
@@ -389,6 +393,35 @@ void ContentTool::runFeatures(common::CommandLine& arguments) {
     }
 
     output << std::format("The app leaves out {} of the {} features of the shaders of 3D.\n", leftOut.size(), graphics3d::Features3D::kShaderFeatures.size());
+}
+
+// Prints the stages of every shader package under a folder in each shader language, the mixes of features of 3D among its variants and whether its material graph lists those features itself, as JSON with `--json`.
+void ContentTool::runVariants(common::CommandLine& arguments) {
+    const std::filesystem::path folder = arguments.takePositional("folder");
+    const bool json = arguments.takeFlag("json");
+    arguments.finish();
+
+    const std::vector<ShaderSurvey::Package> packages = ShaderSurvey::measure(folder);
+    if (json) {
+        core::Json report = core::Json::array();
+        for (const ShaderSurvey::Package& package : packages) {
+            core::Json stages = core::Json::object();
+            for (const auto& [language, count] : package.stages) {
+                stages[std::string(core::EnumNames<gpu::Language>::name(language))] = count;
+            }
+
+            report.push_back({{"path", package.path}, {"stages", stages}, {"mixes", package.mixes}, {"listed", package.listed}});
+        }
+
+        output << report.dump() << '\n';
+        return;
+    }
+
+    for (const ShaderSurvey::Package& package : packages) {
+        for (const auto& [language, count] : package.stages) {
+            output << std::format("{}: {} stages of {} in {} mixes of the features of 3D.\n", package.path, count, core::EnumNames<gpu::Language>::name(language), package.mixes);
+        }
+    }
 }
 
 void ContentTool::runBootstrap(common::CommandLine& arguments) {

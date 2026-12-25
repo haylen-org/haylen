@@ -4,6 +4,7 @@ from types import MappingProxyType
 
 from haylen.content.content_profile import ContentProfile
 from haylen.content.content_tool import ContentTool
+from haylen.content.hlsl_bytecode import HlslBytecode
 from haylen.content.key_folder import KeyFolder
 from haylen.content.model_tool import ModelTool
 from haylen.content.package_assets import PackageAssets
@@ -18,7 +19,6 @@ from haylen.model.app_manifest import AppManifest
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.resolution.language_runtimes import LanguageRuntimes
-from haylen.shaders.hlsl_bytecode import HlslBytecode
 
 
 class ReleaseTool:
@@ -123,7 +123,7 @@ class ReleaseTool:
         """Brings the copy of a package that its release is built from up to date, by the name of the release, with the bytecode of its HLSL for Windows."""
         package = source.package.stage(ReleaseTool.root(source.app) / f"{name}.package")
         if source.package.platform == HlslBytecode.SYSTEM:
-            HlslBytecode(self.context).add(source.app, package)
+            HlslBytecode(self.context, self.tool).add(source.app, package)
         return package
 
     @staticmethod

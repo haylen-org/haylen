@@ -255,6 +255,33 @@ TEST_F(ContentToolTest, MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput
     EXPECT_EQ(written, measured.at("bytes").get<std::uint64_t>());
 }
 
+// The tooling makes the bytecode of a package ahead of time by what this command tells of it, so a package without variants of 3D reads as one mix and a file that is no package stops the build with its name.
+TEST_F(ContentToolTest, TellsTheStagesAndTheMixesOfTheFeaturesOf3DOfThePackagesOfAFolder) {
+    const std::filesystem::path shaders = test::TestPaths::getShaders();
+    std::filesystem::create_directories(work.getPath() / "app" / "content");
+    std::filesystem::copy_file(shaders / "haylen-shaders" / "particle3d.shader", work.getPath() / "app" / "content" / "sparks.shader");
+    std::filesystem::copy_file(shaders / "haylen-shaders" / "atmosphere3d.shader", work.getPath() / "app" / "air.shader");
+
+    ASSERT_EQ(run({"variants", getPath("app"), "--json"}), 0) << errors.str();
+    const haylen::core::Json report = haylen::core::Json::parse(output.str());
+    ASSERT_EQ(report.size(), 2U);
+    EXPECT_EQ(report[0].at("path"), "air.shader");
+    EXPECT_EQ(report[0].at("mixes"), 1);
+    EXPECT_EQ(report[0].at("listed"), false);
+    ASSERT_FALSE(report[0].at("stages").empty());
+    for (const auto& [language, count] : report[0].at("stages").items()) {
+        EXPECT_EQ(count, 4) << language;
+        EXPECT_GT(report[1].at("stages").at(language), count) << language;
+    }
+
+    EXPECT_EQ(report[1].at("path"), "content/sparks.shader");
+    EXPECT_GT(report[1].at("mixes").get<std::size_t>(), 1U);
+
+    test::TestFiles::write(work.getPath() / "app" / "broken.shader", "no package");
+    EXPECT_EQ(run({"variants", getPath("app"), "--json"}), 1);
+    EXPECT_NE(errors.str().find("broken.shader"), std::string::npos) << errors.str();
+}
+
 // An app without the features of 3D in its `haylen.json` keeps every variant, so it carries each package of the SDK as the SDK keeps it, byte for byte.
 TEST_F(ContentToolTest, CarriesThePackagesThatAnAppKeepsWholeAsTheSdkKeepsThem) {
     const std::filesystem::path sdk = makeSmallSdk();
