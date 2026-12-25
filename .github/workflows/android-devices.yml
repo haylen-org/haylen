@@ -107,15 +107,20 @@ jobs:
         with:
           image: default
           name: haylen-gpu-tests
-      - name: GPU tests on the emulator
+      # Each graphics API runs in an emulator of its own, and each step after a failure of the one before it too, so an API that ends the emulator hides neither the results of the other one nor those of the Android libraries.
+      - name: GPU tests on Vulkan
         id: shaders
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --graphics-api vulkan
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
+      - name: GPU tests on OpenGL ES
+        if: ${{ !cancelled() && steps.shaders.outcome != 'skipped' }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --graphics-api openGlEs
       - name: Tests of the Android libraries
+        if: ${{ !cancelled() && steps.shaders.outcome != 'skipped' }}
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --libraries --target android
       # An emulator that ends without a crash report of its own was ended by the kernel, which only the log of the runner tells.
       - name: Print the last lines of the kernel log
