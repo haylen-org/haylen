@@ -7,63 +7,23 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/EventBus.hpp"
-#include "haylen/core/FrameClock.hpp"
-#include "haylen/core/Frames.hpp"
-#include "haylen/core/Plugin.hpp"
-#include "haylen/core/PluginDefinition.hpp"
-#include "haylen/core/PluginSet.hpp"
-#include "haylen/core/Stages.hpp"
-#include "haylen/core/TypeBuilder.hpp"
-#include "haylen/core/TypeDescriptor.hpp"
-#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
-#include "support/LuaApplication.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::core {
 
 class RedrawTest : public ::testing::Test {
   protected:
-    // Asks for frames while the test says so, like a plugin whose picture moves by itself.
-    class AnimatingPlugin final : public haylen::core::Plugin {
-      public:
-        void define(haylen::core::PluginDefinition& definition) override {
-            definition.setId("test.animating");
-            definition.setName("Animating");
-            definition.hook<&AnimatingPlugin::requestFrames>(haylen::core::Stages::kPlatform);
-        }
-        void requestFrames(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext&) {
-            if (animating) {
-                engine.getFrames().requestFrame(getLifetime());
-            }
-        }
-
-        bool animating = false;
-    };
-
-    // Events of the test that a listener hears and that nothing hears.
-    struct Changed {
-        static void describe(haylen::core::TypeBuilder<Changed>& type) {
-            type.name("TestChanged").category(haylen::core::TypeDescriptor::Category::Event);
-        }
-    };
-    struct Unheard {
-        static void describe(haylen::core::TypeBuilder<Unheard>& type) {
-            type.name("TestUnheard").category(haylen::core::TypeDescriptor::Category::Event);
-        }
-    };
-
     static constexpr std::uint64_t kSettle = haylen::core::Engine::kSettleFrames;
     static constexpr std::string_view kOnChange = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})";
 
-    // A fixture of an app that redraws on change, which drew its first complete frames and the settle after them, with the application that the test gives.
-    [[nodiscard]] static std::unique_ptr<test::LuaFixture> makeIdle(std::map<std::string, std::string> files = {}, std::unique_ptr<haylen::core::Application> application = nullptr) {
+    // A fixture of an app that redraws on change, which drew its first complete frames and the settle after them.
+    [[nodiscard]] static std::unique_ptr<test::LuaFixture> makeIdle(std::map<std::string, std::string> files = {}) {
         files.emplace("haylen.json", std::string(kOnChange));
-        auto fixture = std::make_unique<test::LuaFixture>(std::move(files), std::move(application));
+        auto fixture = std::make_unique<test::LuaFixture>(std::move(files));
         fixture->frames(10);
         return fixture;
     }
@@ -79,13 +39,6 @@ class RedrawTest : public ::testing::Test {
         return committed(fixture) - before;
     }
 };
-
-TEST_F(RedrawTest, DrawsEveryFrameByDefault) {
-    test::LuaFixture fixture;
-    fixture.frames(10);
-    EXPECT_EQ(fixture.engine().getRedraw(), haylen::platform::Window::Redraw::Always);
-    EXPECT_EQ(drawn(fixture, 30), 30U);
-}
 
 // A frame that draws nothing allocates nothing either, in the renderer, the text, the UI or the engine.
 TEST_F(RedrawTest, IdleAppThatRedrawsOnChangeDrawsAndAllocatesNothing) {
@@ -186,29 +139,6 @@ TEST_F(RedrawTest, WorkOfTheEventLoopDrawsItsFrames) {
     fixture->frames(haylen::core::Engine::kSettleFrames);
     EXPECT_EQ(committed(*fixture) - before, 1U + kSettle);
     EXPECT_EQ(drawn(*fixture, 20), 0U);
-}
-
-TEST_F(RedrawTest, PluginThatAnimatesKeepsDrawing) {
-    auto made = std::make_unique<AnimatingPlugin>();
-    AnimatingPlugin& plugin = *made;
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle({}, std::make_unique<test::LuaApplication>([&made](haylen::core::PluginSet& set) { set.add(std::move(made)); }));
-    plugin.animating = true;
-    EXPECT_EQ(drawn(*fixture, 20), 20U);
-
-    plugin.animating = false;
-    EXPECT_EQ(drawn(*fixture, 20), kSettle);
-}
-
-TEST_F(RedrawTest, ListenerOfTheEventBusDrawsTheNextFrame) {
-    const std::unique_ptr<test::LuaFixture> fixture = makeIdle();
-    fixture->engine().getTypes().add<Changed>();
-    fixture->engine().getTypes().add<Unheard>();
-    const haylen::core::Connection listener = fixture->engine().getEvents().on<Changed>([](const Changed&, haylen::core::EventBus::Event&) {});
-    fixture->engine().getEvents().emit(Changed{});
-    EXPECT_EQ(drawn(*fixture, 10), 1U + kSettle);
-
-    fixture->engine().getEvents().emit(Unheard{});
-    EXPECT_EQ(drawn(*fixture, 10), 0U);
 }
 
 TEST_F(RedrawTest, ErrorScreenKeepsDrawing) {

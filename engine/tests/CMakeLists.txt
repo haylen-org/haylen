@@ -429,6 +429,8 @@ set(HAYLEN_TEST_SOURCES
   core/CryptoTests.cpp
   core/DateTimeTests.cpp
   core/EngineEventsTests.cpp
+  core/EngineTests.cpp
+  core/ErrorScreenTests.cpp
   core/ErrorScreensTests.cpp
   core/EventBusTests.cpp
   core/ExceptionTextTests.cpp
@@ -456,6 +458,7 @@ set(HAYLEN_TEST_SOURCES
   core/MessagePackReaderTests.cpp
   core/MessagePackTests.cpp
   core/PluginCallsTests.cpp
+  core/RedrawTests.cpp
   core/ResultTests.cpp
   core/SceneManagerTests.cpp
   core/SerialQueueTests.cpp
