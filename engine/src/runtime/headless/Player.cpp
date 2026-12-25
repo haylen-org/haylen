@@ -4,7 +4,6 @@
 #include <charconv>
 #include <chrono>
 #include <exception>
-#include <filesystem>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -23,6 +22,7 @@
 #include "runtime/EmbeddingService.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
+#include "runtime/headless/DataFolder.hpp"
 #include "runtime/headless/Device.hpp"
 
 namespace haylen::platform::headless {
@@ -68,9 +68,9 @@ int Player::run(const Options& options) {
     }
 }
 
-// The device plays the frames of the player the way a platform does, until its window closes, and an app that cannot recover from its error ends the run, since no person reads its error screen. The apps keep their user data in a folder of each app under the folder that the run names, or under the temporary directory of the system.
+// The device plays the frames of the player the way a platform does, until its window closes, and an app that cannot recover from its error ends the run, since no person reads its error screen. The apps keep their user data in a folder of each app under the folder that the run names, or under the one of the user in the temporary directory of the system.
 int Player::play(const Options& options) {
-    Device device(options.dataDirectory.value_or(std::filesystem::temp_directory_path() / "haylen-headless"));
+    Device device(options.dataDirectory ? *options.dataDirectory : DataFolder::open());
     Process process(device.getRuntime());
     EmbeddingService& embedding = process.getEmbedding();
     if (!platform::Player::loadPlugins(options.plugins) || !embedding.launch(core::EmbeddingClient::Phase::Early) || !embedding.launch(core::EmbeddingClient::Phase::Platform)) {

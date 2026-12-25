@@ -3120,7 +3120,7 @@ endif()
 
 # The headless player runs a package without a window, GPU or audio device on the headless platform that the engine tests play on, with the application that `core::Application::create` of the program makes, which suits automatic runs of apps in continuous integration. The `haylen-headless` program runs any package with the app of the Lua player, such as the test project, and a C++ app that adds the engine from its sources links the headless player next to its own sources. The player is a static library with the headless platform, whose `main` the link of a program takes from it, as the program defines none of its own.
 if(HAYLEN_DESKTOP)
-  add_library(haylen-headless-player STATIC src/runtime/headless/Main.cpp src/runtime/headless/Player.cpp)
+  add_library(haylen-headless-player STATIC src/runtime/headless/Main.cpp src/runtime/headless/Player.cpp src/runtime/headless/${HAYLEN_SYSTEM_API}/DataFolder.cpp)
   add_library(haylen::headless-player ALIAS haylen-headless-player)
   target_include_directories(haylen-headless-player PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-headless-player PUBLIC haylen::headless)
