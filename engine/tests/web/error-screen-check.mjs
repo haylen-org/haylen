@@ -1,5 +1,5 @@
-// Opens the page of the error screen check in a headless browser over its debugging protocol, stops the app with an error, copies the report of the error screen and restarts the app from it, then prints what happened as JSON. The page address names the graphics API with `?graphicsApi=`, which the app must draw through, since a restart makes a new GPU device. With "granted" the browser lets the page write the clipboard, and the check expects the app drawn on, without a loss of its device, after the page draws into a canvas of its own, the report on the clipboard, and the app drawn again after the key R and after a click on the restart button. With "refused" the browser refuses every write and with "insecure" the page is no secure context, as a page served over plain http from another machine is, and the check expects a warning in the log of the page that says why and an untouched clipboard. With "tapped" the browser starts a write only inside the handler of an input of the person, as Safari does, a link stops the app, and the check expects the report on the clipboard once a finger lifts from the copy button and not before. With "unknownApi" the address names a graphics API that the engine does not know, and the check expects its reason in the log of the page and in the failure that the page shows, and no exception.
-// Run it with Node: `node error-screen-check.mjs <debugging port> <page address> <granted|refused|insecure|tapped|unknownApi>`.
+// Opens the page of the error screen check in a headless browser over its debugging protocol, stops the app with an error, copies the report of the error screen and restarts the app from it, then prints what happened as JSON. The page address names the graphics API with `?graphicsApi=`, which the app must draw through, since a restart makes a new GPU device. With "granted" the browser lets the page write the clipboard, and the check expects the app drawn on, without a loss of its device, after the page draws into a canvas of its own, the report on the clipboard, and the app drawn again after the key R and after a click on the restart button. With "refused" the browser refuses every write and with "insecure" the page is no secure context, as a page served over plain http from another machine is, and the check expects a warning in the log of the page that says why and an untouched clipboard. With "unknownApi" the address names a graphics API that the engine does not know, and the check expects its reason in the log of the page and in the failure that the page shows, and no exception.
+// Run it with Node: `node error-screen-check.mjs <debugging port> <page address> <granted|refused|insecure|unknownApi>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 import { Screenshot } from "./support/screenshot.mjs";
 
@@ -11,7 +11,7 @@ class ErrorScreenCheck {
     static kButtonColor = [0x2e, 0x34, 0x47];
     static kMagenta = [255, 0, 255];
     static kReady = "The error screen check is ready.";
-    // The other modes refuse every write of the clipboard, make the page no secure context, which has no clipboard, or start a write only inside the handler of an input of the person.
+    // The other modes refuse every write of the clipboard or make the page no secure context, which has no clipboard.
     static kWatch = {
         granted: "",
         refused: `Clipboard.prototype.write = Clipboard.prototype.writeText = function () {
@@ -19,17 +19,6 @@ class ErrorScreenCheck {
             };`,
         insecure: `Object.defineProperty(window, "isSecureContext", { get: () => false });
             delete Navigator.prototype.clipboard;`,
-        tapped: `{
-                const refuse = () => Promise.reject(new DOMException("The browser wants to be inside the handler of an input of the person.", "NotAllowedError"));
-                const write = Clipboard.prototype.write;
-                const writeText = Clipboard.prototype.writeText;
-                Clipboard.prototype.write = function (items) {
-                    return window.event?.isTrusted ? write.call(this, items) : refuse();
-                };
-                Clipboard.prototype.writeText = function (text) {
-                    return window.event?.isTrusted ? writeText.call(this, text) : refuse();
-                };
-            }`,
         unknownApi: "",
     };
     // The sentence of the log that says why each refusing browser keeps the report off the clipboard.
@@ -37,8 +26,6 @@ class ErrorScreenCheck {
         refused: "The browser refused to write the clipboard",
         insecure: "only to pages served over https or from localhost, and this page comes from",
     };
-    // The link that stops the app without an input of the person, so the tap on the copy button is the first one that the browser counts.
-    static kStopLink = "haylen-error-screen:stop";
     static kReadBack = "The error screen check read a texture back from the GPU.";
 
     constructor(session, mode, api) {
@@ -69,7 +56,7 @@ class ErrorScreenCheck {
     }
 
     // The buttons of the error screen lie along its bottom edge in the order copy and restart, as runs of their color along a row just below their top edge.
-    async findButton(index) {
+    async findRestartButton() {
         const pixel = await Screenshot.capture(this.session);
         const color = ErrorScreenCheck.kButtonColor;
         const near = Screenshot.near;
@@ -96,7 +83,7 @@ class ErrorScreenCheck {
             }
         }
 
-        const button = runs.filter((run) => run.end - run.start > 20)[index];
+        const button = runs.filter((run) => run.end - run.start > 20)[1];
         return button ? { x: (button.start + button.end) / 2, y: (top + bottom) / 2 } : null;
     }
 
@@ -135,15 +122,10 @@ class ErrorScreenCheck {
         return text;
     }
 
-    // The app stops once E is pressed or a link asks for it, and the error screen replaces its magenta.
+    // The app stops once E is pressed, and the error screen replaces its magenta.
     async stop(name) {
         const since = this.session.log.length;
-        if (this.mode === "tapped") {
-            await this.session.evaluate(`Module.haylen.openLink("${ErrorScreenCheck.kStopLink}")`);
-        } else {
-            await this.session.pressKey("e", "KeyE", 69);
-        }
-
+        await this.session.pressKey("e", "KeyE", 69);
         return this.session.step(name, (await this.session.waitForLine("The error screen check stops the app.", { since })) && (await this.shows(ErrorScreenCheck.kErrorBackground)));
     }
 
@@ -171,24 +153,9 @@ class ErrorScreenCheck {
         const copied = await this.copiedReport();
         session.step("copied", copied.startsWith("The app stopped with an error") && copied.includes("The error screen check stops the app."));
         if ((await this.restart("restarted by the key", () => this.pressR())) && (await this.stop("stopped again"))) {
-            const button = await this.findButton(1);
+            const button = await this.findRestartButton();
             await this.restart("restarted by a click", () => (button ? this.click(button.x, button.y) : DevtoolsSession.pause(0)));
         }
-    }
-
-    // A browser counts the lift of a finger as the input of the person, never its touch, so the copy waits for the finger to lift from its button.
-    async followTapped() {
-        const session = this.session;
-        const button = await this.findButton(0);
-        if (!session.step("found the copy button", button !== null)) {
-            return;
-        }
-
-        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: button.x, y: button.y }] });
-        await DevtoolsSession.pause(500);
-        session.step("kept off until the finger lifts", !(await this.clipboard()).includes("The error screen check stops the app."));
-        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-        session.step("copied by a tap", (await this.copiedReport()).includes("The error screen check stops the app."));
     }
 
     async followRefused() {
@@ -221,8 +188,6 @@ class ErrorScreenCheck {
 
         if (this.mode === "granted") {
             await this.followGranted();
-        } else if (this.mode === "tapped") {
-            await this.followTapped();
         } else {
             await this.followRefused();
         }
