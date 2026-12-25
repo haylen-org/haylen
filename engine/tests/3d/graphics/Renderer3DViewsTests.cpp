@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
@@ -1267,31 +1268,46 @@ TEST_F(Renderer3DViewsTest, AnswersWithTheMeshOfTheAppAfterAFrameThatFailedAndAs
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// A cap that the app changes into one that closes no cut shows its sentence on the error screen once the next camera of the view gathers its programs, which the end of a frame asked for, and the view draws on once the app mended the cap.
-TEST_F(Renderer3DViewsTest, ShowsTheRefusalOfAPreparationThatTheEndOfAFrameAskedFor) {
+// A cap that the app changes into one that closes no cut shows its sentence on the error screen once something that comes to the view gathers the programs of its section: another camera, which the end of a frame asks for, an object that joins the section, or an object beside it that gives the view other passes. The error screen fails no more after that, and once the app mended the cap the view draws whole, with the object that came.
+TEST_F(Renderer3DViewsTest, ShowsTheRefusalOfWhatComesToAViewAndDrawsItOnceTheAppMendedIt) {
     Material3D cap = Material3D::create();
     const ClipGroup3D section = world->addClipGroup({.planes = {{.normal = {0.0F, 1.0F, 0.0F}, .distance = -50.0F}}, .cap = cap});
-    world->joinClipGroup(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()), section);
+    std::vector<MeshInstance3D> objects{addAt({0.0F, 0.0F, 0.0F}, Material3D::create())};
+    world->joinClipGroup(objects.front(), section);
     ASSERT_TRUE(showsWorld());
 
-    cap.setOptions({.alphaMode = Material3D::AlphaMode::Blend});
-    fixture.frames(1);
-    ASSERT_EQ(fixture.engine().getError(), nullptr) << "The plane cuts nothing, so no draw reads the cap.";
+    // clang-format off
+    const auto changeCamera = [this] {
+        group.depthPrepass = true;
+    };
+    const auto joinSection = [this, &objects, section] {
+        objects.push_back(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Mask})));
+        world->joinClipGroup(objects.back(), section);
+    };
+    const auto addPasses = [this, &objects] {
+        objects.push_back(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create({.stencil = Material3D::Stencil{}})));
+    };
+    // clang-format on
+    for (const auto& [name, bring] : std::initializer_list<std::pair<std::string_view, std::function<void()>>>{{"a camera", changeCamera}, {"an object of the section", joinSection}, {"an object with passes", addPasses}}) {
+        SCOPED_TRACE(name);
+        cap.setOptions({.alphaMode = Material3D::AlphaMode::Blend});
+        fixture.frames(1);
+        ASSERT_EQ(fixture.engine().getError(), nullptr) << "The plane cuts nothing, so no draw reads the cap.";
 
-    getGpu().holdPipelines(true);
-    group.depthPrepass = true;
-    fixture.frames(2);
-    ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_TRUE(std::string_view(fixture.engine().getError()->what()).starts_with("A cap closes a cut with a solid face")) << fixture.engine().getError()->what();
+        bring();
+        ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().getError() != nullptr; }));
+        EXPECT_TRUE(std::string_view(fixture.engine().getError()->what()).starts_with("A cap closes a cut with a solid face")) << fixture.engine().getError()->what();
+        ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isCapturing(); })) << "The refused preparation fails in every frame of the error screen.";
 
-    fixture.frames(2);
-    EXPECT_FALSE(getRenderer().isCapturing()) << "The refused preparation fails in every frame of the error screen.";
-
-    cap.setOptions({});
-    getGpu().holdPipelines(false);
-    EXPECT_TRUE(fixture.engine().clearError());
-    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().views == 1; }));
-    EXPECT_EQ(fixture.engine().getError(), nullptr);
+        cap.setOptions({});
+        EXPECT_TRUE(fixture.engine().clearError());
+        fixture.frames(3);
+        ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && !getRenderer().isCapturing(); }));
+        EXPECT_EQ(getRenderer().getStats().instances, objects.size());
+        for (const MeshInstance3D object : objects) {
+            EXPECT_FALSE(world->isAwaitingPipelines(object)) << "An object stayed out of the view.";
+        }
+    }
 }
 
 // An app that moves a number of many materials in every frame, an option of the standard surface or a uniform of a shader, draws them without allocating, though the renderer keeps how each one looked.

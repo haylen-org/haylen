@@ -68,7 +68,7 @@ class ViewPreparations3D final {
   private:
     static constexpr int kPreparedFrames = 2;
 
-    void prepareArrivals(RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number);
+    void prepareArrivals(std::size_t buffer, const std::shared_ptr<RenderWorld3D>& programs, std::uint64_t number);
     void finishPreparation(ViewReadiness3D::PreparationJob job, const core::Result<void>& prepared);
     [[nodiscard]] ViewReadiness3D::PreparationJob makePreparation(const ViewState3D& view);
     void gatherAsked();
@@ -79,7 +79,10 @@ class ViewPreparations3D final {
     [[nodiscard]] std::shared_ptr<RenderWorld3D> gatherPrograms(RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places);
     static void copyInstance(RenderWorld3D& into, const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] bool isShown(std::size_t buffer) const;
-    [[nodiscard]] static bool awaitArrival(WorldBuffer3D& buffer, RenderWorld3D& world, MeshInstance3D instance, std::uint64_t signature, std::uint64_t number);
+    static void awaitArrival(WorldBuffer3D& buffer, RenderWorld3D& world, const WorldBuffer3D::Arrival& arrival);
+
+    // Whether a preparation of the arrivals of the number waits or draws, which every arrival has until it shows unless a refusal took it along.
+    [[nodiscard]] bool isPreparing(std::uint64_t arrival) const noexcept;
     void followMaterials(std::span<const Material3D> materials);
 
     // A group of one plane stands for the clip groups of an instance, since the programs follow whether planes cut it and what closes the cut, never where they lie.

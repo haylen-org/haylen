@@ -120,14 +120,16 @@ ViewReadiness3D::PreparationJob ViewPreparations3D::makePreparation(const ViewSt
     return job;
 }
 
-// The instances that joined a world since the last frame show at once where no view shows the world yet, whose first picture waits for them, and where their programs are known. The others wait out of every pass until a preparation readied them, and the programs that no view saw yet prepare once a view shows the world.
+// The instances that joined a world since the last frame show at once where no view shows the world yet, whose first picture waits for them, and where their programs are known. The others wait out of every pass until a preparation readied them, and the programs that no view saw yet prepare once a view shows the world. The programs gather before anything waits for them, so a refusal leaves the lists of the world and of its buffer to the next frame that draws it.
 void ViewPreparations3D::takeArrivals(WorldBuffer3D& buffer, std::size_t index) {
     const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
     const bool shows = isShown(index);
     const RenderWorld3D::Instances instances = world->getInstances();
+    const std::uint64_t number = arrivalNumber + 1;
     std::vector<std::uint32_t> coming;
+    std::vector<WorldBuffer3D::Arrival> waiting;
     if (shows) {
-        for (const MeshInstance3D instance : std::exchange(buffer.unseen, {})) {
+        for (const MeshInstance3D instance : buffer.unseen) {
             if (!world->contains(instance)) {
                 continue;
             }
@@ -139,7 +141,36 @@ void ViewPreparations3D::takeArrivals(WorldBuffer3D& buffer, std::size_t index) 
         }
     }
 
-    const std::uint64_t number = arrivalNumber + 1;
+    // An instance waits for the programs of its signature, which gather for the first one that asks for them.
+    // clang-format off
+    const auto await = [&](MeshInstance3D instance, std::uint64_t signature) {
+        const auto known = std::ranges::find_if(buffer.arrivals, [this, signature](const WorldBuffer3D::Arrival& arrival) { return arrival.signature == signature && isPreparing(arrival.number); });
+        if (known == buffer.arrivals.end() && std::ranges::find(waiting, signature, &WorldBuffer3D::Arrival::signature) == waiting.end()) {
+            coming.push_back(instances.placesOfSlots[instance.slot]);
+        }
+
+        waiting.push_back({.instance = instance, .signature = signature, .number = known == buffer.arrivals.end() ? number : known->number});
+    };
+    // clang-format on
+
+    // A refusal took the preparation of these along, so they come again.
+    for (const WorldBuffer3D::Arrival& arrival : buffer.arrivals) {
+        if (isPreparing(arrival.number) || !world->contains(arrival.instance) || !world->isAwaitingPipelines(arrival.instance)) {
+            continue;
+        }
+
+        const std::uint64_t signature = readiness.getSignature(instances, instances.placesOfSlots[arrival.instance.slot]);
+        if (shows) {
+            await(arrival.instance, signature);
+            continue;
+        }
+
+        world->setAwaitsPipelines(arrival.instance, false);
+        if (buffer.programs.insert(signature).second) {
+            buffer.unseen.push_back(arrival.instance);
+        }
+    }
+
     std::optional<std::uint32_t> before;
     std::uint64_t signature = 0;
     for (const std::uint32_t place : world->getJoined()) {
@@ -169,12 +200,9 @@ void ViewPreparations3D::takeArrivals(WorldBuffer3D& buffer, std::size_t index) 
             continue;
         }
 
-        if (awaitArrival(buffer, *world, instance, signature, number)) {
-            coming.push_back(place);
-        }
+        await(instance, signature);
     }
 
-    world->clearJoined();
     for (const MeshInstance3D instance : world->getRedressed()) {
         // An instance that left the world, or that changed already, waits for nothing.
         if (!world->contains(instance) || !world->isRedressing(instance)) {
@@ -190,16 +218,29 @@ void ViewPreparations3D::takeArrivals(WorldBuffer3D& buffer, std::size_t index) 
             continue;
         }
 
-        if (awaitArrival(buffer, *world, instance, changed, number)) {
-            coming.push_back(place);
-        }
+        await(instance, changed);
     }
 
-    world->clearRedressed();
-    if (!coming.empty()) {
-        arrivalNumber = number;
-        prepareArrivals(*world, index, coming, number);
+    const std::shared_ptr<RenderWorld3D> programs = coming.empty() ? nullptr : gatherPrograms(*world, coming);
+    if (shows) {
+        buffer.unseen.clear();
     }
+
+    world->clearJoined();
+    world->clearRedressed();
+    std::erase_if(buffer.arrivals, [this](const WorldBuffer3D::Arrival& arrival) { return !isPreparing(arrival.number); });
+    for (const WorldBuffer3D::Arrival& arrival : waiting) {
+        awaitArrival(buffer, *world, arrival);
+    }
+
+    if (programs) {
+        arrivalNumber = number;
+        prepareArrivals(index, programs, number);
+    }
+}
+
+bool ViewPreparations3D::isPreparing(std::uint64_t arrival) const noexcept {
+    return std::ranges::find(preparations, arrival, &ViewReadiness3D::PreparationJob::arrival) != preparations.end();
 }
 
 // Whether a view on the screen shows the world of the buffer on a device that compiles its pipelines in the background.
@@ -207,12 +248,12 @@ bool ViewPreparations3D::isShown(std::size_t buffer) const {
     return shared.pipelineWaits.hasWaited() && std::ranges::any_of(std::span(shared.views).first(shared.viewCount), [buffer](const ViewState3D& view) { return view.buffer == buffer && view.shows; });
 }
 
-// Lets an instance wait for the programs of the signature, and returns whether no other instance waits for them yet. An instance that waited for others waits for these instead.
-bool ViewPreparations3D::awaitArrival(WorldBuffer3D& buffer, RenderWorld3D& world, MeshInstance3D instance, std::uint64_t signature, std::uint64_t number) {
-    if (world.isAwaitingPipelines(instance)) {
-        const auto waits = std::ranges::find(buffer.arrivals, instance, &WorldBuffer3D::Arrival::instance);
-        if (waits != buffer.arrivals.end() && waits->signature == signature) {
-            return false;
+// An instance that waited for other programs waits for these instead.
+void ViewPreparations3D::awaitArrival(WorldBuffer3D& buffer, RenderWorld3D& world, const WorldBuffer3D::Arrival& arrival) {
+    if (world.isAwaitingPipelines(arrival.instance)) {
+        const auto waits = std::ranges::find(buffer.arrivals, arrival.instance, &WorldBuffer3D::Arrival::instance);
+        if (waits != buffer.arrivals.end() && waits->signature == arrival.signature) {
+            return;
         }
 
         if (waits != buffer.arrivals.end()) {
@@ -220,11 +261,8 @@ bool ViewPreparations3D::awaitArrival(WorldBuffer3D& buffer, RenderWorld3D& worl
         }
     }
 
-    const auto known = std::ranges::find(buffer.arrivals, signature, &WorldBuffer3D::Arrival::signature);
-    const bool first = known == buffer.arrivals.end();
-    buffer.arrivals.push_back({.instance = instance, .signature = signature, .number = first ? number : known->number});
-    world.setAwaitsPipelines(instance, true);
-    return first;
+    buffer.arrivals.push_back(arrival);
+    world.setAwaitsPipelines(arrival.instance, true);
 }
 
 void ViewPreparations3D::followMaterials(std::span<const Material3D> materials) {
@@ -274,8 +312,7 @@ void ViewPreparations3D::endKept() {
 }
 
 // The arrivals prepare for each way that the views on the screen draw their world.
-void ViewPreparations3D::prepareArrivals(RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number) {
-    const std::shared_ptr<RenderWorld3D> programs = gatherPrograms(world, places);
+void ViewPreparations3D::prepareArrivals(std::size_t buffer, const std::shared_ptr<RenderWorld3D>& programs, std::uint64_t number) {
     std::vector<std::uint64_t> prepared;
     for (std::size_t index = 0; index < shared.viewCount; ++index) {
         const ViewState3D& view = shared.views[index];
@@ -311,8 +348,7 @@ void ViewPreparations3D::finishPreparation(ViewReadiness3D::PreparationJob job, 
             return;
         }
 
-        const bool prepares = std::ranges::any_of(preparations, [&job](const ViewReadiness3D::PreparationJob& other) { return other.arrival == job.arrival; });
-        if (!prepares && buffer != nullptr) {
+        if (!isPreparing(job.arrival) && buffer != nullptr) {
             const auto arrived = std::ranges::stable_partition(buffer->arrivals, [&job](const WorldBuffer3D::Arrival& arrival) { return arrival.number != job.arrival; });
             for (const WorldBuffer3D::Arrival& arrival : arrived) {
                 buffer->programs.insert(arrival.signature);
