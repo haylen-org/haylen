@@ -18,6 +18,7 @@
 #include "3d/graphics/SessionViews3D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/ClipGroup3D.hpp"
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
 #include "haylen/3d/graphics/DecalInstance3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -1263,6 +1264,33 @@ TEST_F(Renderer3DViewsTest, AnswersWithTheMeshOfTheAppAfterAFrameThatFailedAndAs
     EXPECT_FALSE(world->isRedressing(wall));
     EXPECT_EQ(readDrawn(), std::pair(before, AlphaMode::Mask));
     fixture.engine().getFrameComposer().removeSource(source);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A cap that the app changes into one that closes no cut shows its sentence on the error screen once the next camera of the view gathers its programs, which the end of a frame asked for, and the view draws on once the app mended the cap.
+TEST_F(Renderer3DViewsTest, ShowsTheRefusalOfAPreparationThatTheEndOfAFrameAskedFor) {
+    Material3D cap = Material3D::create();
+    const ClipGroup3D section = world->addClipGroup({.planes = {{.normal = {0.0F, 1.0F, 0.0F}, .distance = -50.0F}}, .cap = cap});
+    world->joinClipGroup(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()), section);
+    ASSERT_TRUE(showsWorld());
+
+    cap.setOptions({.alphaMode = Material3D::AlphaMode::Blend});
+    fixture.frames(1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << "The plane cuts nothing, so no draw reads the cap.";
+
+    getGpu().holdPipelines(true);
+    group.depthPrepass = true;
+    fixture.frames(2);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_TRUE(std::string_view(fixture.engine().getError()->what()).starts_with("A cap closes a cut with a solid face")) << fixture.engine().getError()->what();
+
+    fixture.frames(2);
+    EXPECT_FALSE(getRenderer().isCapturing()) << "The refused preparation fails in every frame of the error screen.";
+
+    cap.setOptions({});
+    getGpu().holdPipelines(false);
+    EXPECT_TRUE(fixture.engine().clearError());
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().views == 1; }));
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

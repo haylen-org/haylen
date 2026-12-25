@@ -70,7 +70,10 @@ class ViewPreparations3D final {
 
     void prepareArrivals(RenderWorld3D& world, std::size_t buffer, std::span<const std::uint32_t> places, std::uint64_t number);
     void finishPreparation(ViewReadiness3D::PreparationJob job, const core::Result<void>& prepared);
-    [[nodiscard]] ViewReadiness3D::PreparationJob makePreparation(const ViewState3D& view, std::shared_ptr<RenderWorld3D> world);
+    [[nodiscard]] ViewReadiness3D::PreparationJob makePreparation(const ViewState3D& view);
+    void gatherAsked();
+    static void takePrograms(ViewReadiness3D::PreparationJob& job, std::shared_ptr<RenderWorld3D> programs);
+    void restartQualityJobs();
 
     // A world with one instance for each of the programs that the places draw through, or for every one of the world without places, and the lights that pick programs, so a preparation costs what its programs cost whatever the count of the instances of the world.
     [[nodiscard]] std::shared_ptr<RenderWorld3D> gatherPrograms(RenderWorld3D& world, std::optional<std::span<const std::uint32_t>> places);

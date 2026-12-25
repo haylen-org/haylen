@@ -51,7 +51,7 @@ class ViewReadiness3D final {
         std::uint64_t coming = 0;
         std::uint64_t arrival = 0;
 
-        // The world that the job readies, which its own world stands for where that one holds an instance for each program alone.
+        // The world that the job readies, which its own world stands for where that one holds an instance for each program alone. A job that a view asked for as its frame ended holds no world of its own until the next frame gathers its programs.
         std::weak_ptr<RenderWorld3D> source{};
         std::uint64_t expected = 0;
         std::uint64_t traits = 0;

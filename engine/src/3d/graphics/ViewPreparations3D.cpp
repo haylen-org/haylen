@@ -27,6 +27,10 @@ void ViewPreparations3D::forgetPreparations() {
     }
 
     // The programs that a change of the quality prepared went with the device, so its views prepare again.
+    restartQualityJobs();
+}
+
+void ViewPreparations3D::restartQualityJobs() {
     if (shared.qualityChange) {
         dropQualityJobs();
         shared.qualityChange->collected = false;
@@ -43,7 +47,7 @@ void ViewPreparations3D::dropQualityJobs() {
 }
 
 void ViewPreparations3D::addQualityJob(const ViewState3D& view) {
-    ViewReadiness3D::PreparationJob job = makePreparation(view, gatherPrograms(*view.world, std::nullopt));
+    ViewReadiness3D::PreparationJob job = makePreparation(view);
     job.forQuality = true;
     preparations.push_back(std::move(job));
 }
@@ -74,15 +78,35 @@ void ViewPreparations3D::prepareComing() {
             continue;
         }
 
-        ViewReadiness3D::PreparationJob job = makePreparation(view, gatherPrograms(*view.world, std::nullopt));
+        ViewReadiness3D::PreparationJob job = makePreparation(view);
         job.coming = key;
         preparations.insert(preparations.begin(), std::move(job));
     }
 }
 
-ViewReadiness3D::PreparationJob ViewPreparations3D::makePreparation(const ViewState3D& view, std::shared_ptr<RenderWorld3D> world) {
-    ViewReadiness3D::PreparationJob job{.world = std::move(world), .camera = view.givenCamera, .number = ++shared.captureNumber, .source = view.world};
+// The end of a frame, which cannot fail, asks for a preparation without its programs, which the next frame gathers before it draws any. The refusal of what the app gave the world, such as the cap of a clip group that no longer closes a cut, is an error of the app there. It takes the preparations that wait for their programs along, which the views ask for again as they draw.
+void ViewPreparations3D::gatherAsked() {
+    std::erase_if(preparations, [](const ViewReadiness3D::PreparationJob& job) { return !job.world && job.source.expired(); });
+    try {
+        for (ViewReadiness3D::PreparationJob& job : preparations) {
+            if (!job.world) {
+                takePrograms(job, gatherPrograms(*job.source.lock(), std::nullopt));
+            }
+        }
+    } catch (...) {
+        std::erase_if(preparations, [](const ViewReadiness3D::PreparationJob& job) { return !job.world; });
+        restartQualityJobs();
+        throw;
+    }
+}
+
+void ViewPreparations3D::takePrograms(ViewReadiness3D::PreparationJob& job, std::shared_ptr<RenderWorld3D> programs) {
+    job.world = std::move(programs);
     job.origin = job.world->getOrigin();
+}
+
+ViewReadiness3D::PreparationJob ViewPreparations3D::makePreparation(const ViewState3D& view) {
+    ViewReadiness3D::PreparationJob job{.camera = view.givenCamera, .number = ++shared.captureNumber, .source = view.world};
     job.camera.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
     job.camera.scissor.reset();
     job.camera.stereo.reset();
@@ -261,7 +285,8 @@ void ViewPreparations3D::prepareArrivals(RenderWorld3D& world, std::size_t buffe
         }
 
         prepared.push_back(key);
-        ViewReadiness3D::PreparationJob job = makePreparation(view, programs);
+        ViewReadiness3D::PreparationJob job = makePreparation(view);
+        takePrograms(job, programs);
         job.arrival = number;
         job.expected = view.traitsDigest;
         job.like = ViewReadiness3D::getSurfaceTraits(view);
@@ -279,8 +304,7 @@ void ViewPreparations3D::finishPreparation(ViewReadiness3D::PreparationJob job, 
     WorldBuffer3D* const buffer = worldRecords.findBuffer(job.source);
     if (job.arrival != 0 && source) {
         if (prepared.isOk() && ViewReadiness3D::preparesWhole(job)) {
-            job.world = gatherPrograms(*source, std::nullopt);
-            job.origin = job.world->getOrigin();
+            takePrograms(job, gatherPrograms(*source, std::nullopt));
             job.ready = 0;
             job.whole = true;
             preparations.insert(preparations.begin(), std::move(job));
@@ -468,6 +492,7 @@ void ViewPreparations3D::prepareWorld(std::shared_ptr<RenderWorld3D> world, cons
 
 // A preparation ends in the frame after its last view drew, and the next one starts in the same frame.
 void ViewPreparations3D::drawPreparations(graphics::FrameSource& source) {
+    gatherAsked();
     if (!preparations.empty() && preparations.front().ready >= kPreparedFrames) {
         ViewReadiness3D::PreparationJob job = std::move(preparations.front());
         preparations.erase(preparations.begin());
