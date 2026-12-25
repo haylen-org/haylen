@@ -98,15 +98,15 @@ Splats3D Splats3D::Upload::finish() {
     return Splats3D(std::move(made));
 }
 
-// The order of a cloud and its centers take one texel for each splat of a flat image, so the rows of an image bound the splats of a cloud before the layers of its shapes and harmonics do.
+// The order of a cloud and its centers take one texel for each splat of a flat image, so the rows of an image bound the splats of a cloud before the layers of its shapes and harmonics do. The texels of all the layers of a device pass 32 bits, which is every bit of a size on the web, so they count in 64.
 void Splats3D::checkDevice(const gpu::Device::Capabilities& capabilities, std::size_t count, int harmonicTexels) {
     if (!DeviceSupport3D::holdsSplats(capabilities)) {
         throw std::runtime_error(std::string(DeviceSupport3D::kNoSplats));
     }
 
-    const std::size_t flat = static_cast<std::size_t>(capabilities.maxImageSize) * kImageSize;
-    const std::size_t layered = static_cast<std::size_t>(capabilities.maxArrayLayers) * kImageSize * kImageSize;
-    const std::size_t most = std::min(flat, layered / static_cast<std::size_t>(std::max(harmonicTexels, kShapeTexels)));
+    const std::uint64_t flat = static_cast<std::uint64_t>(capabilities.maxImageSize) * kImageSize;
+    const std::uint64_t layered = static_cast<std::uint64_t>(capabilities.maxArrayLayers) * kImageSize * kImageSize;
+    const std::uint64_t most = std::min(flat, layered / static_cast<std::uint64_t>(std::max(harmonicTexels, kShapeTexels)));
     if (count > most) {
         throw std::runtime_error(std::format("The cloud holds {} splats, past the {} that the images of this device hold for a cloud of its degree. Split the cloud into smaller clouds.", count, most));
     }
