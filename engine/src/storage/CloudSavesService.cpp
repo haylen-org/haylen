@@ -12,6 +12,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/storage/SaveBackendClient.hpp"
 #include "haylen/storage/SaveSlotsClient.hpp"
 #include "haylen/storage/StoredJson.hpp"
@@ -20,10 +21,10 @@
 
 namespace haylen::storage {
 
-void CloudSavesService::start(CloudSaves& saves, const SaveSlots& slots, const core::LifetimesService& owners) noexcept {
+void CloudSavesService::start(CloudSaves& saves, const SaveSlots& slots, const core::Owners& value) noexcept {
     cloud = &saves;
     saveSlots = &slots;
-    lifetimes = &owners;
+    owners = value;
 }
 
 void CloudSavesService::stop() {
@@ -65,7 +66,7 @@ UserStorage::Done<CloudSaves::Synced> CloudSavesService::makeSynced(HaylenHandle
 
 void CloudSavesService::push(std::string_view backend, std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
-    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         ask([&] { cloud->push(backend, std::string(slot), makeSynced(pending), alive.getLifetime()); });
     });
     // clang-format on
@@ -73,7 +74,7 @@ void CloudSavesService::push(std::string_view backend, std::string_view slot, Ha
 
 void CloudSavesService::pull(std::string_view backend, std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
-    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         ask([&] { cloud->pull(backend, std::string(slot), makeSynced(pending), alive.getLifetime()); });
     });
     // clang-format on
@@ -92,7 +93,7 @@ void CloudSavesService::resolve(std::string_view backend, const CloudSavesClient
     }
 
     // clang-format off
-    callbacks.begin(answer, *lifetimes, resolution.owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, resolution.owner, [&](HaylenHandle pending) {
         ask([&] { cloud->resolve(backend, std::string(resolution.slot), std::move(chosen), makeSynced(pending), alive.getLifetime()); });
     });
     // clang-format on
@@ -100,7 +101,7 @@ void CloudSavesService::resolve(std::string_view backend, const CloudSavesClient
 
 void CloudSavesService::readRemote(std::string_view backend, std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
-    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         const auto done = [this, pending, name = std::string(slot)](const core::Result<std::optional<SaveSlots::Stored>>& result) {
             const auto migrated = core::Result<std::optional<std::string>>::attempt([&]() -> std::optional<std::string> {
                 if (!result.isOk() || !result.getValue()) {
@@ -122,7 +123,7 @@ void CloudSavesService::readRemote(std::string_view backend, std::string_view sl
 
 void CloudSavesService::list(std::string_view backend, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
-    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         const auto done = [this, pending](const core::Result<std::vector<std::string>>& result) {
             const auto failure = core::ContractFailure::of(result);
             std::vector<HaylenString> names;
@@ -139,7 +140,7 @@ void CloudSavesService::list(std::string_view backend, HaylenOwner owner, Haylen
 
 void CloudSavesService::remove(std::string_view backend, std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
-    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         ask([&] { cloud->removeRemote(backend, std::string(slot), makeDone(pending), alive.getLifetime()); });
     });
     // clang-format on

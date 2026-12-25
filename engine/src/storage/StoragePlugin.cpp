@@ -1,4 +1,5 @@
 #include "haylen/storage/StoragePlugin.hpp"
+#include "haylen/core/Owners.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -12,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -106,11 +106,11 @@ void StoragePlugin::start(core::Engine& engine) {
     engine.getStorage().setCodec(FileCodecClient(codecObject));
     io::FileSystemsClient(fileSystemsObject).add(StorageFileSystem::kScheme, kId, StorageFileSystem::lend(engine.getStorage()), owner);
     saveSlots = std::make_unique<SaveSlots>(engine.getStorage());
-    filesService->start(engine.getStorage(), engine.getKernel().getLifetimes());
-    slotsService->start(*saveSlots, engine.getKernel().getLifetimes());
+    filesService->start(engine.getStorage(), core::Owners(engine.getKernel()));
+    slotsService->start(*saveSlots, core::Owners(engine.getKernel()));
     saveBackends->start(core::LifetimesClient(lifetimesObject));
     cloudSaves = std::make_unique<CloudSaves>(engine.getJobs(), engine.getStorage(), *saveSlots, *saveBackends);
-    cloudService->start(*cloudSaves, *saveSlots, engine.getKernel().getLifetimes());
+    cloudService->start(*cloudSaves, *saveSlots, core::Owners(engine.getKernel()));
     preferences = std::make_unique<Preferences>(engine.getStorage());
     sections->start(core::LifetimesClient(lifetimesObject), *preferences);
     preferencesService->start(*preferences);

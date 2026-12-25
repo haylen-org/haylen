@@ -1,24 +1,22 @@
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 #include "core/PendingCallbacks.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/storage/CloudSaves.hpp"
 #include "haylen/storage/CloudSavesProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::storage {
 
 // The provider of `haylen.storage.CloudSaves`, which lets plugins of every language move the save slots of the app to the backends that other plugins added, as `storage.pushSlotAsync` and its siblings do.
 class CloudSavesService final : public CloudSavesProvider {
   public:
-    void start(CloudSaves& saves, const SaveSlots& slots, const core::LifetimesService& owners) noexcept;
+    void start(CloudSaves& saves, const SaveSlots& slots, const core::Owners& value) noexcept;
 
     // Releases the callbacks that wait, once the backends left.
     void stop();
@@ -42,7 +40,7 @@ class CloudSavesService final : public CloudSavesProvider {
 
     CloudSaves* cloud = nullptr;
     const SaveSlots* saveSlots = nullptr;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::PendingCallbacks callbacks;
     core::LifetimeSource alive;
 };

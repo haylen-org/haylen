@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -7,19 +8,16 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/storage/SaveSlots.hpp"
 #include "haylen/storage/SaveSlotsProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::storage {
 
 // The provider of `haylen.storage.SaveSlots`, which hands plugins of every language the save slots that the storage plugin owns, with their data as JSON text.
 class SaveSlotsService final : public SaveSlotsProvider {
   public:
-    void start(SaveSlots& saves, const core::LifetimesService& owners) noexcept;
+    void start(SaveSlots& saves, const core::Owners& value) noexcept;
 
     // Releases the callbacks that wait, once the storage finished its operations.
     void stop();
@@ -39,7 +37,7 @@ class SaveSlotsService final : public SaveSlotsProvider {
 
   private:
     SaveSlots* slots = nullptr;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::PendingCallbacks callbacks;
     core::LifetimeSource alive;
 };

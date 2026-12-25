@@ -7,15 +7,16 @@
 
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractFailure.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "storage/ContractRefusal.hpp"
 
 namespace haylen::storage {
 
-void SaveSlotsService::start(SaveSlots& saves, const core::LifetimesService& owners) noexcept {
+void SaveSlotsService::start(SaveSlots& saves, const core::Owners& value) noexcept {
     slots = &saves;
-    lifetimes = &owners;
+    owners = value;
 }
 
 void SaveSlotsService::stop() {
@@ -25,7 +26,7 @@ void SaveSlotsService::stop() {
 
 void SaveSlotsService::write(const SaveSlotsClient::Save& save, HaylenCallback answer) {
     // clang-format off
-    callbacks.begin(answer, *lifetimes, save.owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, save.owner, [&](HaylenHandle pending) {
         ContractRefusal::run([&] {
             core::Json data = StoredJson::parse(save.data, "The data of a save slot");
             core::Json summary = save.summary.empty() ? core::Json::object() : StoredJson::parse(save.summary, "The summary of a save slot");
@@ -42,7 +43,7 @@ void SaveSlotsService::write(const SaveSlotsClient::Save& save, HaylenCallback a
 
 void SaveSlotsService::read(std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
-    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         static_cast<void>(slots->readAsync(std::string(slot), [this, pending](const core::Result<std::optional<core::Json>>& result) {
             const auto failure = core::ContractFailure::of(result);
             const bool found = result.isOk() && result.getValue().has_value();
@@ -55,7 +56,7 @@ void SaveSlotsService::read(std::string_view slot, HaylenOwner owner, HaylenCall
 
 void SaveSlotsService::remove(std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
-    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         static_cast<void>(slots->removeAsync(std::string(slot), [this, pending](const core::Result<bool>& result) {
             const auto failure = core::ContractFailure::of(result);
             callbacks.answer(pending, SaveSlotsClient::Removed{.removed = result.isOk() && result.getValue(), .code = failure.code, .message = failure.message});
@@ -66,7 +67,7 @@ void SaveSlotsService::remove(std::string_view slot, HaylenOwner owner, HaylenCa
 
 void SaveSlotsService::list(HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
-    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         static_cast<void>(slots->listAsync([this, pending](const core::Result<std::vector<SaveSlots::Info>>& result) {
             const auto failure = core::ContractFailure::of(result);
             const std::vector<SaveSlots::Info> found = result.isOk() ? result.getValue() : std::vector<SaveSlots::Info>{};
@@ -87,7 +88,7 @@ void SaveSlotsService::list(HaylenOwner owner, HaylenCallback answer) {
 
 void SaveSlotsService::exportSlot(std::string_view slot, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
-    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         static_cast<void>(slots->exportSlotAsync(std::string(slot), [this, pending](const core::Result<std::optional<std::string>>& result) {
             const auto failure = core::ContractFailure::of(result);
             const bool found = result.isOk() && result.getValue().has_value();
@@ -102,7 +103,7 @@ void SaveSlotsService::importSlot(std::string_view slot, std::span<const std::by
     const SaveSlots::ImportPolicy asked = readPolicy(policy);
     std::string file(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     // clang-format off
-    callbacks.begin(answer, *lifetimes, owner, [&](HaylenHandle pending) {
+    callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         static_cast<void>(slots->importSlotAsync(std::string(slot), std::move(file), asked, [this, pending](const core::Result<SaveSlots::SyncState>& result) {
             const auto failure = core::ContractFailure::of(result);
             const auto state = result.isOk() ? core::ContractEnums::convert<SaveSlotsClient::SyncState>(result.getValue(), "state of a save slot") : SaveSlotsClient::SyncState::Unchanged;

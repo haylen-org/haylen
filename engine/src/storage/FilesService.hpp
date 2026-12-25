@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -8,11 +9,8 @@
 #include "core/PendingCallbacks.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Owners.hpp"
 #include "haylen/storage/FilesProvider.hpp"
-
-namespace haylen::core {
-class LifetimesService;
-}
 
 namespace haylen::storage {
 
@@ -21,7 +19,7 @@ class UserStorage;
 // The provider of `haylen.storage.Files`, which hands plugins of every language the files of the user storage of the app, whose operations it queues with those of the scripts.
 class FilesService final : public FilesProvider {
   public:
-    void start(UserStorage& files, const core::LifetimesService& owners) noexcept;
+    void start(UserStorage& files, const core::Owners& value) noexcept;
 
     // Releases the callbacks that wait, once the storage finished its operations.
     void stop();
@@ -37,7 +35,7 @@ class FilesService final : public FilesProvider {
     [[nodiscard]] static std::string readFolder(std::string_view folder);
 
     UserStorage* storage = nullptr;
-    const core::LifetimesService* lifetimes = nullptr;
+    std::optional<core::Owners> owners;
     core::PendingCallbacks callbacks;
     core::LifetimeSource alive;
 };
