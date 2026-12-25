@@ -631,7 +631,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     input.rowMoves = multiline || leadsList;
     const bool enabled = !context.isDisabled();
     if (enabled) {
-        session.addField(id, bounds, context.getKeyboardLift(), input);
+        session.addField(id, context.getPointerPane(), bounds, context.getKeyboardLift(), input);
     }
 
     editing.setOptions({.multiline = multiline, .secret = secret, .maxLength = static_cast<std::size_t>(std::max(0, options.input.maxLength))});

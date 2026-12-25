@@ -25,7 +25,7 @@ class Panes final {
         Front,
     };
 
-    // A pane takes the pointer in its area unless it takes no input, and its paint is cut to its clip, or to its area without one. An inert pane and every pane inside it take no input, such as the GUIs under a modal presentation and their popups. The rank orders the panes of one stack, the higher on top. A pane of a group draws only when that group replays, such as the GUIs of a view that leaves, which draw into the image of their view, and the panes without a group draw with the frame.
+    // A pane takes the pointer in its area unless it takes no input, and its paint is cut to its clip, or to its area without one. An inert pane and every pane inside it take no input, such as the GUIs under a modal presentation and their popups. The rank orders the panes of one stack, the higher on top. A pane that names another one in `over` draws right over it, under every pane that lies over that one, such as the edit menu of a field over the window that holds the field. A pane of a group draws only when that group replays, such as the GUIs of a view that leaves, which draw into the image of their view, and the panes without a group draw with the frame.
     struct Options {
         Id id = 0;
         math::Rect2D area{};
@@ -35,6 +35,7 @@ class Panes final {
         Stack stack = Stack::Base;
         std::uint64_t rank = 0;
         const void* group = nullptr;
+        std::optional<Id> over{};
     };
 
     // A command of the paint of a pane: a segment of a draw list to replay, a fade or a group of what follows until its pop, or the clip of an effect, with the place of its segment, fade or effect among those of the frame and the clip of the paint where it was recorded, in UI coordinates.
@@ -63,6 +64,10 @@ class Panes final {
         std::uint64_t rank = 0;
         const void* group = nullptr;
         std::size_t order = 0;
+
+        // The pane that this one draws right over, or the pane itself, and its place among the panes over that one, which is 0 for the pane itself.
+        Id base = 0;
+        std::size_t raised = 0;
         bool drawn = false;
         std::vector<Command> commands;
 
@@ -128,9 +133,13 @@ class Panes final {
     // The pane that takes the pointer at a point, the topmost pane with input that drew there in the last frame that drew, or in the frame being built once it drew.
     [[nodiscard]] std::optional<Id> findAt(math::Vec2 point, bool frameActive) const noexcept;
 
+    // The pane that a pane which `findAt` found draws right over, or the pane itself.
+    [[nodiscard]] Id findBase(Id id, bool frameActive) const noexcept;
+
   private:
     struct Shown {
         Id id = 0;
+        Id base = 0;
         math::Rect2D area{};
         bool input = true;
     };

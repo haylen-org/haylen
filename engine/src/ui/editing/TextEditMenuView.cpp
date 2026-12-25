@@ -16,20 +16,21 @@
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/collections/ListRow.hpp"
 
 namespace haylen::ui {
 
-TextEditMenuView::TextEditMenuView(Context& drawingContext, GuiLayer& pointerLayer, TextSession& textSession) : context(drawingContext), layer(pointerLayer), session(textSession) {
+TextEditMenuView::TextEditMenuView(Context& drawingContext, GuiLayer& pointerLayer, TextSession& textSession) : context(drawingContext), layer(pointerLayer), session(textSession), surface(std::make_shared<PointerRegion>()) {
     for (std::shared_ptr<PointerRegion>& region : regions) {
         region = std::make_shared<PointerRegion>();
         region->setInterest({.tap = true});
     }
 }
 
-// The menu draws with the surface, the rows and the highlight of the other menus of the UI, and a screen reader reaches each command as a button.
+// The menu draws with the surface, the rows and the highlight of the other menus of the UI, and a screen reader reaches each command as a button. It draws in a pane of its own right over the pane of its field, so it lies over the window, the sheet or the popup that holds the field, while its shadow crosses the frame that takes the pointer.
 void TextEditMenuView::draw(const math::Rect2D& screen) {
     const std::optional<TextSession::EditMenu>& shown = session.getEditMenu();
     if (!shown) {
@@ -55,6 +56,9 @@ void TextEditMenuView::draw(const math::Rect2D& screen) {
     const math::Rect2D frame = place(screen, content + math::Vec2{padding * 2.0F, padding * 2.0F}, menu);
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
     const std::array<float, 4> rowRadii = Surfaces::getRadii(Surfaces::getInnerRadius(radius, padding));
+    context.beginPane({.id = Panes::makeId("textEditMenu"), .area = frame, .clip = context.getBackend().getDisplayRect(), .over = session.getFieldPane()});
+    layer.showRegion(surface, frame, context.getPointerPane());
+    surface->getState().settle();
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
     Surfaces::drawShadow(painter, context, frame, radius);
@@ -87,6 +91,7 @@ void TextEditMenuView::draw(const math::Rect2D& screen) {
     }
 
     context.play(list);
+    context.endPane();
     session.setEditMenuArea(frame);
     if (!picked) {
         return;

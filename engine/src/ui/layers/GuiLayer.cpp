@@ -403,7 +403,7 @@ bool GuiLayer::handlePointer(const PointerEvent& event) {
 std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const {
     const std::optional<Panes::Id> pane = backend.findPointerPane(point);
     const OverlayCollector& overlays = focus.getOverlays();
-    if (!pane || (!overlays.isEmpty() && !overlays.isOverlayPane(*pane))) {
+    if (!pane || (!overlays.isEmpty() && !overlays.isOverlayPane(*backend.findPointerBase(point)))) {
         return 0;
     }
 
@@ -440,6 +440,12 @@ std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const 
     }
 
     return count;
+}
+
+bool GuiLayer::isOverOverlay(math::Vec2 point) const {
+    const std::optional<Panes::Id> pane = backend.findPointerPane(point);
+    const std::optional<Panes::Id> base = backend.findPointerBase(point);
+    return pane != base && focus.getOverlays().isOverlayPane(*base);
 }
 
 GuiLayer::Press* GuiLayer::findPress(PointerEvent::Device device, std::uint64_t id) noexcept {
@@ -534,10 +540,10 @@ bool GuiLayer::press(const PointerEvent& event) {
         return passOn(event);
     }
 
-    // A press outside every open overlay closes them and presses nothing under them, and a press on an overlay closes the overlays that opened above it.
+    // A press outside every open overlay closes them and presses nothing under them, and a press on an overlay closes the overlays that opened above it. The edit menu and the handles of a field in an overlay belong to it wherever they reach.
     Press& record = *found;
     record = Press{.active = true, .device = event.device, .id = event.id, .button = event.button, .position = event.position, .time = event.time};
-    if (focus.getOverlays().dismissAt(event.position)) {
+    if (!isOverOverlay(event.position) && focus.getOverlays().dismissAt(event.position)) {
         record.taken = true;
         return true;
     }

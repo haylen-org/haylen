@@ -68,6 +68,9 @@ class Backend final {
         return panes.findAt(point, frameActive);
     }
 
+    // The pane that takes the pointer at a point, or the one it draws right over, such as the popup that holds the field whose edit menu lies there.
+    [[nodiscard]] std::optional<Panes::Id> findPointerBase(math::Vec2 point) const;
+
     // Begins a pane that the GUIs paint into until `endPane`, and the pane that the GUIs paint into, which is nothing outside every pane.
     void beginPane(const Panes::Options& options);
     void endPane();
@@ -138,7 +141,7 @@ class Backend final {
     // Whether a pane paints anything in an area in UI coordinates, whichever node or part of the UI painted it, such as a tooltip or the row that the pointer drags.
     [[nodiscard]] bool isPaintingIn(Panes::Id pane, const math::Rect2D& area) const;
 
-    // The area that a floating window, a popup or a message keeps from the pointer of what lies under it, and an empty one for a pane without input and for the panes of the GUIs, whose nodes take the pointer.
+    // The area that a floating window, a popup, a message or the edit menu of a field keeps from the pointer of what lies under it, and an empty one for a pane without input and for the panes of the GUIs, whose nodes take the pointer.
     [[nodiscard]] math::Rect2D getTakenArea(Panes::Id pane) const noexcept;
 
     // Draws the panes of a group that have not drawn yet in the order they stack, such as the GUIs of a scene that leaves through a transition into an image of its own, the GUIs of no scene above a transition or the GUIs of the debug tools in the debug layer.

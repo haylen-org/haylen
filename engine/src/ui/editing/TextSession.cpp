@@ -131,8 +131,8 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
     keyboardOffset = LayoutContext::roundTo(keyboardLift, frameViewport.getPixelsPerUnit().y * uiScale);
 }
 
-void TextSession::addField(ItemStack::Id id, const math::Rect2D& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions, bool fieldTypesTabs) {
-    fields.push_back({.id = id, .bounds = fieldBounds, .lift = lift, .options = fieldOptions, .form = currentForm, .typesTabs = fieldTypesTabs});
+void TextSession::addField(ItemStack::Id id, std::optional<Panes::Id> pane, const math::Rect2D& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions, bool fieldTypesTabs) {
+    fields.push_back({.id = id, .bounds = fieldBounds, .lift = lift, .options = fieldOptions, .form = currentForm, .typesTabs = fieldTypesTabs, .pane = pane});
 
     // The texts outlive the frame in the place of their field, so a field whose text did not grow reuses the storage of the frames before.
     if (fieldTexts.size() < fields.size()) {
@@ -194,6 +194,7 @@ text::Editing::Result TextSession::synchronize(ItemStack::Id id, text::Editing& 
     form = entry->form;
     bounds = entry->bounds;
     fieldLift = entry->lift;
+    fieldPane = entry->pane;
     typesTabs = entry->typesTabs;
     activeThisFrame = true;
 

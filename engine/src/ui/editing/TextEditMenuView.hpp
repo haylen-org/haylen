@@ -33,6 +33,9 @@ class TextEditMenuView final {
     GuiLayer& layer;
     TextSession& session;
     std::array<std::shared_ptr<PointerRegion>, kTexts.size()> regions;
+
+    // The surface of the menu, which takes the presses between the commands and the edge.
+    std::shared_ptr<PointerRegion> surface;
 };
 
 } // namespace haylen::ui

@@ -607,6 +607,11 @@ Backend::Cut Backend::getCut() const {
     return {.pane = pane->id, .command = pane->commands.size()};
 }
 
+std::optional<Panes::Id> Backend::findPointerBase(math::Vec2 point) const {
+    const std::optional<Panes::Id> pane = findPointerPane(point);
+    return pane ? std::optional(panes.findBase(*pane, frameActive)) : std::nullopt;
+}
+
 bool Backend::isPaneOver(Panes::Id pane, Panes::Id under) const noexcept {
     const std::span<const Panes::Id> over = getPanesOver(under);
     return std::ranges::find(over, pane) != over.end();
@@ -638,8 +643,8 @@ bool Backend::isPaintingIn(Panes::Id pane, const math::Rect2D& area) const {
 
 math::Rect2D Backend::getTakenArea(Panes::Id pane) const noexcept {
     const Panes::Pane* drawn = panes.find(pane);
-    const bool takes = drawn != nullptr && drawn->input && drawn->stack != Panes::Stack::Base;
-    return takes ? drawn->area : math::Rect2D{};
+    const bool inFront = drawn != nullptr && (drawn->stack != Panes::Stack::Base || drawn->raised > 0);
+    return inFront && drawn->input ? drawn->area : math::Rect2D{};
 }
 
 // The commands before the cut balance their pushes and pops, so the pushes that are still open at the cut open again first and the pops after the cut close them. The panes go by their ids, since a pane that begins later may move the storage of the panes.

@@ -5,6 +5,7 @@
 #include <optional>
 #include <vector>
 
+#include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
@@ -132,6 +133,27 @@ TEST_F(TextHandlesViewTest, KeepsEditingWhenAFingerTapsAHandle) {
     EXPECT_TRUE(getInput().isEditing());
     EXPECT_EQ(getInput().getPublished().back().selectionStart, caret);
     EXPECT_EQ(getHandles().getShapes().size(), 1U);
+}
+
+// The edit menu of the UI lies over the window that holds its field and takes the pointer there, as it does over a field of the page.
+TEST_F(TextHandlesViewTest, PicksACommandOfTheEditMenuOfAFieldInAWindow) {
+    ui.getFixture().device().setNativeTextInput(false);
+    auto window = ui.mount(R"({"kind": "window", "id": "notes", "title": "Notes", "x": 300, "y": 200, "width": 500, "height": 400, "children": [{"kind": "textField", "id": "note", "value": "Harbor light"}]})");
+    ui.frames(2);
+    const math::Vec2 point = ui.getBounds(*window, "note").getCenter();
+    ui.pointer(platform::Event::Type::MouseMove, point);
+    ui.frames(1);
+    ui.pointer(platform::Event::Type::MouseDown, point, input::MouseButton::Right);
+    ui.frames(1);
+    ui.pointer(platform::Event::Type::MouseUp, point, input::MouseButton::Right);
+    ui.frames(3);
+    ASSERT_TRUE(ui.getUi().getBackend().getTextSession().getEditMenu().has_value());
+
+    ui.click(test::UiFixture::findDrawnText(ui.getUi(), "Select All").origin + math::Vec2{4.0F, 4.0F});
+    ui.frames(2);
+    EXPECT_FALSE(ui.getUi().getBackend().getTextSession().getEditMenu().has_value());
+    EXPECT_EQ(getInput().getPublished().back().selectionStart, 0);
+    EXPECT_EQ(getInput().getPublished().back().selectionEnd, 12);
 }
 
 } // namespace haylen::ui

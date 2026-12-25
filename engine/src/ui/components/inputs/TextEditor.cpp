@@ -751,7 +751,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Multiline, .capitalization = platform::TextInput::Capitalization::None, .autocorrect = false, .choosing = isChoosing(), .rowMoves = true};
     const bool enabled = !context.isDisabled();
     if (!readOnly && enabled) {
-        session.addField(editorId, bounds, context.getKeyboardLift(), input, true);
+        session.addField(editorId, context.getPointerPane(), bounds, context.getKeyboardLift(), input, true);
     }
 
     // A press on the editor, a right click, the navigation or the app start the editing, and a press anywhere else, a focus that moves to another target or an app that disables the editor ends it.

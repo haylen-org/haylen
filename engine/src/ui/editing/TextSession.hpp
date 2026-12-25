@@ -14,6 +14,7 @@
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/input/KeyState.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 #include "input/EditingKeys.hpp"
 #include "text/Editing.hpp"
 #include "text/EditingWindow.hpp"
@@ -142,8 +143,8 @@ class TextSession final {
         return keyboardLift != keyboardTarget;
     }
 
-    // Declares a text field drawn this frame before it edits, with the keyboard lift that moved it up from where its GUI laid it out. A field that `typesTabs` takes the tab key of the native field as an action, and the key moves the focus on from every other field.
-    void addField(ItemStack::Id id, const math::Rect2D& bounds, float lift, const platform::TextInput::Options& options, bool typesTabs = false);
+    // Declares a text field drawn this frame before it edits, with the pane it draws into and the keyboard lift that moved it up from where its GUI laid it out. A field that `typesTabs` takes the tab key of the native field as an action, and the key moves the focus on from every other field.
+    void addField(ItemStack::Id id, std::optional<Panes::Id> pane, const math::Rect2D& bounds, float lift, const platform::TextInput::Options& options, bool typesTabs = false);
 
     // Whether the field being edited types the tab key.
     [[nodiscard]] bool isTypingTabs() const noexcept {
@@ -205,6 +206,11 @@ class TextSession final {
     // The field whose handles show in this frame, or null.
     [[nodiscard]] const LoupeSource* getLoupeSource() const noexcept {
         return loupeSource;
+    }
+
+    // The pane that the field being edited drew into, which its handles and its edit menu draw right over.
+    [[nodiscard]] std::optional<Panes::Id> getFieldPane() const noexcept {
+        return fieldPane;
     }
 
     // Whether a press at a point goes to a handle or to the edit menu of the UI, so it neither ends nor moves the editing.
@@ -272,6 +278,7 @@ class TextSession final {
         platform::TextInput::Options options;
         std::uint64_t form = 0;
         bool typesTabs = false;
+        std::optional<Panes::Id> pane;
     };
 
     // The revisions whose edits may still arrive after the UI replaced them.
@@ -365,6 +372,7 @@ class TextSession final {
     int compositionEnd = -1;
     math::Rect2D bounds;
     float fieldLift = 0.0F;
+    std::optional<Panes::Id> fieldPane;
     math::Rect2D caretRect;
     platform::TextInput::Options options;
     std::uint64_t form = 0;

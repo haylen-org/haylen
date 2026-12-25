@@ -207,6 +207,9 @@ class GuiLayer final : public Layer {
     // Fills the targets under a point, from the innermost out, and returns how many there are: the nodes of the topmost GUI that takes the point in the pane under it, or the topmost region there. A node appears once, with the part the point lies on.
     std::size_t findPath(math::Vec2 point, std::span<Target> found) const;
 
+    // Whether a point lies on a pane that draws right over the pane of an open overlay, such as the edit menu of a field in a popup.
+    [[nodiscard]] bool isOverOverlay(math::Vec2 point) const;
+
     [[nodiscard]] Press* findPress(PointerEvent::Device device, std::uint64_t id) noexcept;
 
     // Whether a target drew in a frame: a node that drew in it, or a region that the UI showed in it.

@@ -2,10 +2,12 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <numbers>
 #include <optional>
 
 #include "haylen/2d/graphics/Shape2D.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Theme.hpp"
@@ -14,6 +16,7 @@
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 #include "ui/editing/LoupeSource.hpp"
 #include "ui/editing/TextSession.hpp"
 
@@ -33,23 +36,26 @@ TextHandles::Style TextHandlesView::findStyle(platform::SystemInfo::Os system) n
     return apple ? TextHandles::Style::Apple : TextHandles::Style::Standard;
 }
 
-// The handles draw over the GUIs in the window that the GUIs draw in, so a popup over the field covers them as it covers the field.
+// Each handle draws in a pane of its own right over the pane of the field, so a popup over the field covers the handles as it covers the field, and the handles of a field in a window, a sheet or a popup lie over it. The pane takes the pointer in the press area of its handle alone, while its paint may cross that area.
 void TextHandlesView::draw(const math::Rect2D& screen) {
     TextHandles& handles = session.getHandles();
     if (session.getLoupeSource() == nullptr || handles.getShapes().empty()) {
         return;
     }
 
-    DrawList& parts = context.getFrameDrawList();
-    Painter painter(parts);
+    const math::Rect2D display = context.getBackend().getDisplayRect();
     for (const TextHandles::Shape& shape : handles.getShapes()) {
+        context.beginPane({.id = Panes::makeId("textHandle", static_cast<std::uint64_t>(shape.handle)), .area = shape.area, .clip = display, .over = session.getFieldPane()});
+        DrawList& parts = context.getFrameDrawList();
+        Painter painter(parts);
         PointerRegion& region = *regions[static_cast<std::size_t>(shape.handle)];
         layer.showRegion(regions[static_cast<std::size_t>(shape.handle)], shape.area, context.getPointerPane());
         follow(shape.handle, region);
         paintHandle(painter, shape);
+        context.play(parts);
+        context.endPane();
     }
 
-    context.play(parts);
     if (const std::optional<TextHandles::Loupe> loupe = handles.getLoupe(screen)) {
         context.requestFrame();
         drawLoupe(*loupe);
@@ -100,6 +106,7 @@ void TextHandlesView::paintHandle(Painter& painter, const TextHandles::Shape& sh
 void TextHandlesView::drawLoupe(const TextHandles::Loupe& loupe) {
     const LoupeSource& source = *session.getLoupeSource();
     const math::Rect2D& frame = loupe.frame;
+    context.beginPane({.id = Panes::makeId("textLoupe"), .area = context.getBackend().getDisplayRect(), .input = false, .over = session.getFieldPane()});
 
     DrawList& under = context.getFrameDrawList();
     Painter back(under);
@@ -123,6 +130,7 @@ void TextHandlesView::drawLoupe(const TextHandles::Loupe& loupe) {
     Painter edge(over);
     edge.drawOutline(frame, loupe.radius, context.getMetric(Theme::Metric::BorderWidth), context.getColor(Theme::Color::Border));
     context.play(over);
+    context.endPane();
 }
 
 } // namespace haylen::ui

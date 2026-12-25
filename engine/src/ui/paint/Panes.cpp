@@ -50,7 +50,22 @@ void Panes::begin(const Options& options) {
     pane.rank = options.rank;
     pane.group = outer != nullptr ? outer->group : options.group;
     pane.order = used;
+    pane.base = options.id;
+    pane.raised = 0;
     pane.drawn = false;
+
+    // The pane takes the place of the one it draws over, unless that one did not begin in this frame or draws with another group.
+    const Pane* base = options.over ? find(*options.over) : nullptr;
+    if (base != nullptr && base->group == pane.group) {
+        pane.inert = pane.inert || base->inert;
+        pane.input = pane.input && !pane.inert;
+        pane.stack = base->stack;
+        pane.rank = base->rank;
+        pane.order = base->order;
+        pane.base = base->base;
+        pane.raised = used;
+    }
+
     open.push_back(used);
     ++used;
 }
@@ -100,14 +115,14 @@ void Panes::takeGroup(const void* group, std::vector<const Pane*>& taken) {
     // The order of each pane is its own, so this sort keeps the order they began in without the buffer that a stable sort allocates.
     // clang-format off
     std::ranges::sort(taken, [](const Pane* lhs, const Pane* rhs) {
-        return std::tie(lhs->stack, lhs->rank, lhs->order) < std::tie(rhs->stack, rhs->rank, rhs->order);
+        return std::tie(lhs->stack, lhs->rank, lhs->order, lhs->raised) < std::tie(rhs->stack, rhs->rank, rhs->order, rhs->raised);
     });
     // clang-format on
 
     // A pane that draws again keeps its place under the pointer, below the panes that opened over it.
     for (const Pane* pane : taken) {
         if (std::ranges::find(drawing, pane->id, &Shown::id) == drawing.end()) {
-            drawing.push_back({.id = pane->id, .area = pane->area, .input = pane->input});
+            drawing.push_back({.id = pane->id, .base = pane->base, .area = pane->area, .input = pane->input});
         }
     }
 }
@@ -121,6 +136,12 @@ std::optional<Panes::Id> Panes::findAt(math::Vec2 point, bool frameActive) const
     }
 
     return std::nullopt;
+}
+
+Panes::Id Panes::findBase(Id id, bool frameActive) const noexcept {
+    const std::vector<Shown>& stacked = frameActive ? shown : drawing;
+    const auto found = std::ranges::find(stacked, id, &Shown::id);
+    return found != stacked.end() ? found->base : id;
 }
 
 } // namespace haylen::ui

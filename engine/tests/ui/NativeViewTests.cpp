@@ -23,6 +23,7 @@
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -283,6 +284,27 @@ TEST_F(NativeViewTest, ShowsATooltipADraggedRowAndAMessageOverAView) {
     frames(kSettleFrames);
     EXPECT_TRUE(isOverlaid()) << "The message shows over the view.";
     EXPECT_EQ(view.getTouchRegions().size(), 1U);
+}
+
+TEST_F(NativeViewTest, LeavesTheEditMenuOfAFieldToTheGui) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "gap": 0, "align": "start", "children": [
+        {"kind": "textField", "id": "place", "value": "Harbor", "width": 300},
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 600, "height": 400}
+    ]})");
+    // clang-format on
+    frames(2);
+    const math::Rect2D place = getBounds(*gui, "place");
+    const math::Vec2 point{place.x + 40.0F, place.getBottom() - 4.0F};
+    pointer(platform::Event::Type::MouseMove, point);
+    frames();
+    pointer(platform::Event::Type::MouseDown, point, input::MouseButton::Right);
+    frames();
+    pointer(platform::Event::Type::MouseUp, point, input::MouseButton::Right);
+    frames(3);
+    EXPECT_EQ(getViews().getLast().getTouchRegions().size(), 1U);
+    ASSERT_EQ(getViews().getOverlays().size(), 1U);
+    EXPECT_TRUE(getViews().getOverlays().front()->getFrame().visible);
 }
 
 TEST_F(NativeViewTest, DrawsTheContentOverAViewIntoAnOverlayRightOverItWhileContentCoversIt) {
