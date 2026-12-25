@@ -23,7 +23,10 @@ class EngineFixture;
 // Draws a world of 3D that uses every feature of the capabilities of the renderer, and every effect and antialiasing that a camera can name, and compares what its views drew with less with what the capabilities told before. It holds the same on a simulated device and on a real one.
 class FeatureViews3D final {
   public:
-    explicit FeatureViews3D(EngineFixture& engine);
+    // Which devices a camera traces its paths on. The program of the paths takes a software GPU minutes to compile, so a test on real devices draws that camera only where the renderer cannot trace, and the tests of the path tracer cover the others.
+    enum class Tracing { Everywhere, WhereUnsupported };
+
+    explicit FeatureViews3D(EngineFixture& engine, Tracing paths = Tracing::Everywhere);
 
     // Draws the views for a few frames and returns a sentence for each feature, effect and antialiasing whose state the views contradict.
     [[nodiscard]] std::vector<std::string> findDisagreements();
@@ -46,6 +49,7 @@ class FeatureViews3D final {
     void addSurfaces();
     void addLights();
     void addCameras();
+    [[nodiscard]] bool hasTracedCamera() const;
     void addSplats();
     void render(core::Engine& engine) const;
     [[nodiscard]] bool isResting() const;
@@ -54,6 +58,7 @@ class FeatureViews3D final {
     static void compare(const std::string& name, const Support& support, const Reduced& reduced, std::vector<std::string>& disagreements);
 
     EngineFixture& fixture;
+    Tracing tracing;
     graphics3d::Capabilities3D capabilities;
     std::shared_ptr<graphics3d::RenderWorld3D> world = std::make_shared<graphics3d::RenderWorld3D>();
     std::vector<graphics3d::Camera3D> cameras;

@@ -30,7 +30,7 @@
 
 namespace haylen::test {
 
-FeatureViews3D::FeatureViews3D(EngineFixture& engine) : fixture(engine), capabilities(engine.engine().getService<graphics3d::Renderer3D>().getCapabilities()) {
+FeatureViews3D::FeatureViews3D(EngineFixture& engine, Tracing paths) : fixture(engine), tracing(paths), capabilities(engine.engine().getService<graphics3d::Renderer3D>().getCapabilities()) {
     target = fixture.engine().getGraphics().createRenderTarget(kSize, kSize);
     addSurfaces();
     addLights();
@@ -145,9 +145,11 @@ void FeatureViews3D::addCameras() {
     features.variableRateShading = true;
     cameras.push_back(features);
 
-    graphics3d::Camera3D traced = camera;
-    traced.pathTracing = graphics3d::PathTracing3D{.samples = kPathSamples};
-    cameras.push_back(traced);
+    if (hasTracedCamera()) {
+        graphics3d::Camera3D traced = camera;
+        traced.pathTracing = graphics3d::PathTracing3D{.samples = kPathSamples};
+        cameras.push_back(traced);
+    }
 
     graphics3d::Camera3D clouded = camera;
     clouded.clear = graphics3d::Camera3D::Clear::Environment;
@@ -172,6 +174,15 @@ void FeatureViews3D::addCameras() {
 
     anchor = std::make_shared<graphics3d::Anchor3D>(cameras.front(), math::Vec3{0.0F, 0.0F, 0.0F}, graphics3d::Anchor3D::Options{.occlusion = graphics3d::Anchor3D::Occlusion::Fade});
     fixture.engine().getService<graphics3d::Renderer3D>().addAnchor(anchor);
+}
+
+bool FeatureViews3D::hasTracedCamera() const {
+    if (tracing == Tracing::Everywhere) {
+        return true;
+    }
+
+    const auto paths = std::ranges::find(capabilities.features, graphics3d::Degradation3D::Kind::PathTracing, &graphics3d::Capabilities3D::Feature::kind);
+    return paths != capabilities.features.end() && paths->support.state != Support::State::Supported;
 }
 
 void FeatureViews3D::addSplats() {

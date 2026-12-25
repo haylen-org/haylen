@@ -11517,7 +11517,7 @@ TEST_P(GpuRenderer3DTest, LightsTheSkinOfAVolumeAndShadesItBehindAWall) {
 
 // What the renderer tells of the device before a view draws is what the views then draw, for every feature, effect and antialiasing.
 TEST_P(GpuRenderer3DTest, DrawsEachFeatureAsTheCapabilitiesTell) {
-    test::FeatureViews3D views(*fixture);
+    test::FeatureViews3D views(*fixture, test::FeatureViews3D::Tracing::WhereUnsupported);
     for (const std::string& disagreement : views.findDisagreements()) {
         ADD_FAILURE() << disagreement;
     }
