@@ -20,6 +20,13 @@ class Swapchain final {
     static constexpr MTLPixelFormat kExtendedFormat = MTLPixelFormatRGBA16Float;
     static constexpr MTLPixelFormat kDepthFormat = MTLPixelFormatDepth32Float_Stencil8;
 
+    // Whether a layer can show light above the white of standard content. The `CAMetalLayer` of tvOS offers no such mode, so its swapchains keep the standard range.
+#if TARGET_OS_TV
+    static constexpr bool kExtendedLayers = false;
+#else
+    static constexpr bool kExtendedLayers = true;
+#endif
+
     // The drawables a layer keeps, the one that the display shows and the one that the next frame draws, so no frame waits to be shown behind another and its input reaches the screen at the next refresh it makes.
     static constexpr NSUInteger kDrawables = 2;
 
@@ -95,6 +102,7 @@ class Swapchain final {
   private:
     using ColorSpace = std::unique_ptr<std::remove_pointer_t<CGColorSpaceRef>, decltype(&CGColorSpaceRelease)>;
 
+    void showExtendedRange() noexcept;
     void startLink();
     void stopLink() noexcept;
     void receive(id<CAMetalDrawable> offered);

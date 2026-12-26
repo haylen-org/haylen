@@ -2963,6 +2963,10 @@ gpu::Device::CaptureSupport Device::getCaptureSupport() const {
 }
 
 gpu::Device::DynamicRange Device::getDynamicRange() const {
+    if constexpr (!Swapchain::kExtendedLayers) {
+        return {.extended = false, .missing = "tvOS shows no extended range in the window of an app."};
+    }
+
     return {.extended = native->swapchain.isExtended()};
 }
 

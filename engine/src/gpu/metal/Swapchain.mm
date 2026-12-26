@@ -11,7 +11,7 @@
 namespace haylen::gpu::metal {
 
 // The swapchain holds the room of its drawable and its two attachments in the retire queue for as long as it lives.
-Swapchain::Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory, bool extendedRange, bool displayP3) : device(metal), retiredObjects(retired), recordingFrame(frame), sampleCount(samples), memoryless(tileMemory), extended(extendedRange), wideGamut(displayP3) {
+Swapchain::Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory, bool extendedRange, bool displayP3) : device(metal), retiredObjects(retired), recordingFrame(frame), sampleCount(samples), memoryless(tileMemory), extended(extendedRange && kExtendedLayers), wideGamut(displayP3) {
     retired.hold(3).keep();
 }
 
@@ -33,7 +33,7 @@ void Swapchain::attach(const Surface& surface) {
     if (extended) {
         const ColorSpace space(CGColorSpaceCreateWithName(kCGColorSpaceExtendedSRGB), &CGColorSpaceRelease);
         layer.colorspace = space.get();
-        layer.wantsExtendedDynamicRangeContent = YES;
+        showExtendedRange();
     } else if (wideGamut) {
         // A layer of standard range shows the encoded colors of Display P3 that the frame composer writes, while the extended sRGB of a layer of extended range already holds them.
         const ColorSpace space(CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3), &CGColorSpaceRelease);
@@ -50,6 +50,14 @@ void Swapchain::attach(const Surface& surface) {
         startLink();
     }
 }
+
+#if TARGET_OS_TV
+void Swapchain::showExtendedRange() noexcept {}
+#else
+void Swapchain::showExtendedRange() noexcept {
+    layer.wantsExtendedDynamicRangeContent = YES;
+}
+#endif
 
 #if TARGET_OS_OSX || TARGET_OS_MACCATALYST
 void Swapchain::setVsync(bool value) noexcept {
