@@ -1,1 +1,1 @@
-{"dimension":3,"name":"palm","prefab":"models/props/palm.glb","children":[{"name":"wall-1","position":[0.0,2.3,0.0],"components":{"body3d":{"type":"static","shape":"cylinder","size":[0.4,4.6,0.4]}}}]}
+{"dimension":3,"name":"palm","prefab":"models/props/palm.glb","children":[{"name":"wall-1","position":[0.0,2.3,0.0],"components":{"body3d":{"type":"static","shape":"cylinder","size":[0.4,4.6,0.4],"friction":0.3}}}]}

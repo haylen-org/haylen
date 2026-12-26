@@ -1,1 +1,1 @@
-{"dimension":3,"name":"clock-tower","prefab":"models/buildings/clock-tower.glb","children":[{"name":"wall-1","position":[0,10.0,0],"components":{"body3d":{"type":"static","shape":"box","size":[7.0,20.0,7.0]}}}]}
+{"dimension":3,"name":"clock-tower","prefab":"models/buildings/clock-tower.glb","children":[{"name":"wall-1","position":[0,10.0,0],"components":{"body3d":{"type":"static","shape":"box","size":[7.0,20.0,7.0],"friction":0.3}}}]}

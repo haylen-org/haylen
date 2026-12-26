@@ -1,1 +1,1 @@
-{"dimension":3,"name":"kiosk","prefab":"models/props/kiosk.glb","children":[{"name":"wall-1","position":[0.0,1.5,0.0],"components":{"body3d":{"type":"static","shape":"box","size":[3.2,3.0,2.6]}}}]}
+{"dimension":3,"name":"kiosk","prefab":"models/props/kiosk.glb","children":[{"name":"wall-1","position":[0.0,1.5,0.0],"components":{"body3d":{"type":"static","shape":"box","size":[3.2,3.0,2.6],"friction":0.3}}}]}

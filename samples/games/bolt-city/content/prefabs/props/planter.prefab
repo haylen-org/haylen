@@ -1,1 +1,1 @@
-{"dimension":3,"name":"planter","prefab":"models/props/planter.glb","children":[{"name":"wall-1","position":[0.0,0.3,0.0],"components":{"body3d":{"type":"static","shape":"box","size":[1.8,0.6,0.6]}}}]}
+{"dimension":3,"name":"planter","prefab":"models/props/planter.glb","children":[{"name":"wall-1","position":[0.0,0.3,0.0],"components":{"body3d":{"type":"static","shape":"box","size":[1.8,0.6,0.6],"friction":0.3}}}]}

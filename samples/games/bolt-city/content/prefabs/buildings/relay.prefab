@@ -1,1 +1,1 @@
-{"dimension":3,"name":"relay","prefab":"models/buildings/relay.glb","children":[{"name":"wall-1","position":[0.0,6.0,0.0],"components":{"body3d":{"type":"static","shape":"cylinder","size":[3.6,12.0,3.6]}}}]}
+{"dimension":3,"name":"relay","prefab":"models/buildings/relay.glb","children":[{"name":"wall-1","position":[0.0,6.0,0.0],"components":{"body3d":{"type":"static","shape":"cylinder","size":[3.6,12.0,3.6],"friction":0.3}}}]}

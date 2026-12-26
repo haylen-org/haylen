@@ -1,1 +1,1 @@
-{"dimension":3,"name":"parasol","prefab":"models/props/parasol.glb","children":[{"name":"wall-1","position":[0.0,1.2,0.0],"components":{"body3d":{"type":"static","shape":"cylinder","size":[0.12,2.4,0.12]}}}]}
+{"dimension":3,"name":"parasol","prefab":"models/props/parasol.glb","children":[{"name":"wall-1","position":[0.0,1.2,0.0],"components":{"body3d":{"type":"static","shape":"cylinder","size":[0.12,2.4,0.12],"friction":0.3}}}]}

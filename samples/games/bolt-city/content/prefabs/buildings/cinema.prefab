@@ -1,1 +1,1 @@
-{"dimension":3,"name":"cinema","prefab":"models/buildings/cinema.glb","children":[{"name":"wall-1","position":[0,5.45,0],"components":{"body3d":{"type":"static","shape":"box","size":[18.2,10.9,15.2]}}}]}
+{"dimension":3,"name":"cinema","prefab":"models/buildings/cinema.glb","children":[{"name":"wall-1","position":[0,5.45,0],"components":{"body3d":{"type":"static","shape":"box","size":[18.2,10.9,15.2],"friction":0.3}}}]}

@@ -18,6 +18,9 @@ from haylen_art.color_mesh import ColorMesh
 class CityWriter:
     """Writes the files of the city from its plan."""
 
+    # The friction of dry asphalt, which gives the tires of the cars their whole grip.
+    ASPHALT: ClassVar[float] = 1.0
+
     CONTENT = Path(__file__).resolve().parents[1] / "content"
 
     # The solid shapes of the props, each a shape, a size and the height of its middle.
@@ -74,9 +77,13 @@ class CityWriter:
     # The prefabs.
 
     @staticmethod
-    def solid(name: str, shape: dict) -> dict:
-        """Returns a node with a static body."""
-        node = {"name": name, "position": CityWriter.rounded(shape["position"]), "components": {"body3d": {"type": "static", "shape": shape["shape"], "size": CityWriter.rounded(shape["size"])}}}
+    def solid(name: str, shape: dict, friction: float = 0.3) -> dict:
+        """Returns a node with a static body. A wall keeps the low friction that lets a car slide along it, and the ground names its own."""
+        node = {
+            "name": name,
+            "position": CityWriter.rounded(shape["position"]),
+            "components": {"body3d": {"type": "static", "shape": shape["shape"], "size": CityWriter.rounded(shape["size"]), "friction": friction}},
+        }
         if "rotation" in shape:
             node["rotation"] = CityWriter.rounded(shape["rotation"])
         return node
@@ -124,7 +131,7 @@ class CityWriter:
     def write_district(self, district: str) -> None:
         ground = CityGround(self.plan, district)
         self.write(f"districts/{district}/ground.glb", ground.near().glb("Ground"))
-        bodies = [CityWriter.solid(f"ground-{index + 1}", shape) for index, shape in enumerate(ground.bodies())]
+        bodies = [CityWriter.solid(f"ground-{index + 1}", shape, CityWriter.ASPHALT) for index, shape in enumerate(ground.bodies())]
         children = [{"name": "ground", "prefab": f"districts/{district}/ground.glb", "children": bodies}]
         for item in self.plan.placed[district]:
             node = {"name": item["name"], "prefab": f"prefabs/{item['prefab']}.prefab", "position": CityWriter.rounded(item["position"])}
