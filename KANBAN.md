@@ -24644,7 +24644,7 @@ O dono aprovou o jogo e reprovou o personagem, cujo sprite está deformado. A fo
 
 - [ ] O herói tem a mesma proporção, o mesmo contorno e o mesmo pivô em todo quadro de cada animação.
 - [ ] Parado, andando, atacando, apanhando, caindo e descansando se leem no tamanho em que o jogo mostra o herói.
-- [ ] O dono aprova uma imagem do herói e a animação de andar antes do resto da folha.
+- [ ] O dono recebe uma imagem do herói e a animação de andar assim que ficam prontas, e o que ele pedir muda na folha.
 - [ ] `haylen_art.sprite_sheets` e `haylen_art.image_edges` passam na folha.
 
 #### Attachments
@@ -24670,7 +24670,7 @@ O dono quer um jogo melhor para provar a rede: uma arena aberta vista de cima, e
 - [ ] Voar, mirar e atirar respondem na hora com toque, teclado, mouse, controle e controle remoto, mesmo com 150 ms de atraso e 5% de perda.
 - [ ] A arena roda no servidor dedicado com predição e aguenta pelo menos 32 aviões, e só chega a cada jogador o que está perto dele.
 - [ ] Um duelo de dois usa rollback, e uma partida com amigos por convite usa o estado replicado, então os três modelos de rede aparecem no jogo.
-- [ ] O mapa, os aviões, os tiros, as explosões e os sons seguem o guia de arte, e o dono aprova uma imagem do mapa com um avião antes do resto.
+- [ ] O mapa, os aviões, os tiros, as explosões e os sons seguem o guia de arte, e o dono recebe uma imagem do mapa com um avião assim que ela fica pronta, e o que ele pedir muda no jogo.
 - [ ] O jogo usa só a API pública, e o que faltar entra na engine.
 
 #### Attachments
@@ -24688,11 +24688,11 @@ O dono quer um jogo melhor para provar a rede: uma arena aberta vista de cima, e
 
 #### Description
 
-O dono reprovou a galeria de esculturas e pediu algo inovador que use os mesmos recursos. A proposta é uma ilha viva em miniatura sobre a mesa da pessoa: ela levanta a terra com as mãos, faz chover, planta, muda a hora do dia e vê água, plantas e bichos responderem. Numa tela comum, o mouse, o toque e o controle fazem o mesmo.
+O dono reprovou a galeria de esculturas e pediu algo inovador que use os mesmos recursos. A ideia aprovada pelo dono é uma ilha viva em miniatura sobre a mesa da pessoa: ela levanta a terra com as mãos, faz chover, planta, muda a hora do dia e vê água, plantas e bichos responderem. Numa tela comum, o mouse, o toque e o controle fazem o mesmo.
 
 #### Acceptance criteria
 
-- [ ] O dono aprova a ideia e uma imagem dela antes do código.
+- [ ] O dono recebe uma imagem da ilha assim que ela fica pronta, e o que ele pedir muda no sample.
 - [ ] O sample usa tudo o que a galeria usa de XR e de 3D, com a lista dos recursos no card, no headset, na sala da pessoa e na tela comum.
 - [ ] A pessoa entende o que fazer em poucos segundos, sem ler instruções.
 - [ ] O sample roda liso num headset e na web.
@@ -24717,7 +24717,7 @@ O dono aprovou o app e reprovou os componentes: botões, controles, cartões e g
 
 #### Acceptance criteria
 
-- [ ] O dono aprova a imagem de uma tela completa antes do código.
+- [ ] O dono recebe a imagem de uma tela completa assim que ela fica pronta, e o que ele pedir muda no desenho.
 - [ ] Botão, chave, controle deslizante, termostato, cartão, lista e gráfico seguem um só desenho, com os estados normal, com foco, apertado e desligado.
 - [ ] As telas ficam boas no celular, no tablet, na TV e no painel de parede, com toque, controle e controle remoto.
 - [ ] O que for falha dos componentes da engine é corrigido na engine, e não no sample.
