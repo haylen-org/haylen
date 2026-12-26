@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (23 tasks) | DOING (16 tasks) | BLOCKED (7 tasks) | REVIEW (1 task) | TESTING (96 tasks) | DONE (620 tasks, 30 days) |
+| TODO (26 tasks) | DOING (16 tasks) | BLOCKED (7 tasks) | REVIEW (1 task) | TESTING (96 tasks) | DONE (620 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-806 · Haylen Bolts se dirige bem, tem mais armas e um menu com a câmera certa](#kb-806)**<br>🔴 critical · `feature` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-795 · Um material recusado pela tampa de um corte mostra a tela de erro em vez de fechar o app](#kb-795)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-808 · Haylen Gallery mostra cada escultura inteira ao trocar de peça](#kb-808)**<br>🔴 critical · `bug` · 5/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
@@ -19,17 +19,17 @@
 | **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟠 high · `feature` · 7/10 | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟡 medium · `task` · 5/10 | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
 | **[KB-816 · Todo sample e todo teste funciona com controle](#kb-816)**<br>🟠 high · `feature` · 6/10 | **[KB-800 · Os acertos pequenos que as revisões anotaram](#kb-800)**<br>🟡 medium · `chore` · 5/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
 | **[KB-820 · A aderência padrão de um corpo 3D é a de um piso comum](#kb-820)**<br>🟠 high · `bug` · 5/10 | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
-| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
-| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | — | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-809 · Um projeto novo em C++ mostra o 3D da engine no lugar do que saiu](#kb-809)**<br>🟡 medium · `feature` · 7/10 | — | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟡 medium · `bug` · 4/10 | — | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
-| **[KB-817 · O gráfico de energia do Haylen Home fica nítido e se entende](#kb-817)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 |
-| — | — | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 |
-| — | — | — | — | **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 |
-| — | — | — | — | **[KB-777 · Um grafo de material iluminado compila só as variantes que o app desenha](#kb-777)**<br>🟠 high · `performance` · 5/10 | **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 |
+| **[KB-821 · Uma IA escreve um app Haylen que funciona lendo um guia curto](#kb-821)**<br>🟠 high · `feature` · 6/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
+| **[KB-823 · Uma chamada de Lua para a engine custa menos](#kb-823)**<br>🟠 high · `perf` · 7/10 | — | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | — | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
+| **[KB-809 · Um projeto novo em C++ mostra o 3D da engine no lugar do que saiu](#kb-809)**<br>🟡 medium · `feature` · 7/10 | — | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
+| **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟡 medium · `bug` · 4/10 | — | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
+| **[KB-817 · O gráfico de energia do Haylen Home fica nítido e se entende](#kb-817)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 |
+| **[KB-822 · A engine toca Opus sem plugin](#kb-822)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | **[KB-777 · Um grafo de material iluminado compila só as variantes que o app desenha](#kb-777)**<br>🟠 high · `performance` · 5/10 | **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 |
 | — | — | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 | **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 |
 | — | — | — | — | **[KB-785 · Os ajudantes e os sentidos da física vivem enquanto o mundo vive](#kb-785)**<br>🟠 high · `fix` · 5/10 | **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 |
 | — | — | — | — | **[KB-786 · Todo modelo oficial do glTF abre e desenha](#kb-786)**<br>🟠 high · `fix` · 5/10 | **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 |
@@ -24633,6 +24633,92 @@ O padrão de `friction` em 3D é 0,2, quase gelo, enquanto em 2D é 0,6. Quem fa
 
 - None
 
+### KB-821
+
+- **Title:** Uma IA escreve um app Haylen que funciona lendo um guia curto
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-021](#kb-021)
+
+#### Description
+
+A referência Lua passa de 900 mil palavras e não existe guia curto, então uma IA não consegue ler o que precisa antes de escrever código e erra os nomes. Este card cria um guia único e pequeno, feito para ser lido por inteiro, que diz o jeito certo de fazer cada coisa e aponta para a página de cada assunto.
+
+#### Acceptance criteria
+
+- [ ] O arquivo `llms.txt` do site e do SDK cabe em cerca de 10 KB e traz a estrutura de um app, os comandos, as regras que mais causam erro, cada uma com o jeito errado e o certo, e os endereços das páginas.
+- [ ] Cerca de vinte receitas completas e curtas cobrem personagem, carro, câmera, menu, som, controle, física, partículas, salvar, animação e luz, em 2D e em 3D.
+- [ ] Cada receita roda sozinha, e a build dos docs falha quando uma delas quebra.
+- [ ] Uma IA que nunca viu a engine, só com o guia, faz três apps pedidos em linguagem comum, um 2D, um 3D e uma interface, e eles abrem sem erro.
+- [ ] A mensagem de erro de um nome errado sugere o nome certo.
+
+#### Testes pendentes
+
+- [ ] **Desktop e web:** Rodar todas as receitas. Esperado: Todas abrem, fazem o que dizem e não escrevem erro.
+
+#### Attachments
+
+- None
+
+### KB-822
+
+- **Title:** A engine toca Opus sem plugin
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Parent:** [KB-021](#kb-021)
+
+#### Description
+
+Os decodificadores da engine leem Ogg Vorbis, WAV, FLAC e MP3. O Opus soa melhor no mesmo tamanho, o que importa na web e no celular, e hoje pede um plugin em C++.
+
+#### Acceptance criteria
+
+- [ ] Um arquivo `.opus` carrega como `sound` em toda plataforma, inteiro ou lido aos poucos, com laço sem emenda.
+- [ ] O decodificador entra pela mesma interface dos outros e é um plugin opcional, então um app que não usa não carrega o código.
+- [ ] O leitor recusa um arquivo danificado com uma frase, e o fuzzer dos sons passa a cobrir Opus.
+- [ ] A página de áudio diz quando usar Opus e quanto ele pesa, com o tamanho e o custo medidos contra o Vorbis.
+
+#### Testes pendentes
+
+- [ ] **Navegador, Android e Apple TV:** Tocar uma música longa e um laço. Esperado: Sem falha e sem emenda audível.
+
+#### Attachments
+
+- None
+
+### KB-823
+
+- **Title:** Uma chamada de Lua para a engine custa menos
+- **Status:** todo
+- **Type:** perf
+- **Priority:** high
+- **Complexity:** 7
+- **Parent:** [KB-021](#kb-021)
+
+#### Description
+
+Cada objeto que o Lua passa para a engine é conferido com `luaL_testudata`, que procura a metatabela do tipo pelo nome em texto a cada argumento de cada chamada. Num jogo com milhares de chamadas por quadro isso pesa, ainda mais num aparelho modesto. O card mede primeiro e só muda o que a medida mostrar.
+
+#### Acceptance criteria
+
+- [ ] O benchmark de scripts mede, por chamada, um método, a leitura e a escrita de uma propriedade, um vetor criado e somado, uma tabela de opções, um callback e um quadro da interface, no Mac, na web e na Apple TV.
+- [ ] O tipo de um objeto é conferido sem procurar um texto, e cada argumento é conferido uma vez só.
+- [ ] Os vetores e as propriedades mais usados não alocam memória no caminho comum, ou o card diz por que não dá.
+- [ ] A mensagem de um tipo errado continua a mesma.
+- [ ] O card guarda os números de antes e de depois, e uma mudança sem ganho que se meça não entra.
+
+#### Testes pendentes
+
+- [ ] **Apple TV do dono:** O benchmark de scripts antes e depois. Esperado: Cada caso igual ou mais rápido.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -24657,7 +24743,7 @@ O padrão de `friction` em 3D é 0,2, quase gelo, enquanto em 2D é 0,6. Quem fa
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-821. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-824. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
