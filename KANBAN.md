@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (29 tasks) | DOING (16 tasks) | BLOCKED (7 tasks) | REVIEW (1 task) | TESTING (96 tasks) | DONE (620 tasks, 30 days) |
+| TODO (29 tasks) | DOING (15 tasks) | BLOCKED (7 tasks) | REVIEW (1 task) | TESTING (96 tasks) | DONE (619 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-802 · Um jogo 3D com rollback volta com a forma errada depois que um corpo trocou de forma](#kb-802)**<br>🔴 critical · `bug` · 6/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-795 · Um material recusado pela tampa de um corte mostra a tela de erro em vez de fechar o app](#kb-795)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-814 · O boneco do esqueleto 2D fica inteiro em todo quadro](#kb-814)**<br>🔴 critical · `bug` · 6/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
@@ -17,9 +17,9 @@
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-804 · Os apps do Android compilam e passam na verificação dentro do CI](#kb-804)**<br>🟠 high · `bug` · 4/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 |
 | **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
 | **[KB-806 · Haylen Bolts se dirige bem, tem mais armas e um menu com a câmera certa](#kb-806)**<br>🟡 medium · `feature` · 9/10 | **[KB-800 · Os acertos pequenos que as revisões anotaram](#kb-800)**<br>🟡 medium · `chore` · 5/10 | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-811 · O tanque vira, e os modelos 3D dos testes ficam bons](#kb-811)**<br>🟡 medium · `bug` · 8/10 | **[KB-807 · Haylen Configurator parece uma vitrine de verdade](#kb-807)**<br>🟡 medium · `bug` · 5/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
-| **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟡 medium · `feature` · 7/10 | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
-| **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
+| **[KB-811 · O tanque vira, e os modelos 3D dos testes ficam bons](#kb-811)**<br>🟡 medium · `bug` · 8/10 | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
+| **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟡 medium · `feature` · 7/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
+| **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
 | **[KB-816 · Todo sample e todo teste funciona com controle](#kb-816)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
 | **[KB-821 · Uma IA escreve um app Haylen que funciona lendo um guia curto](#kb-821)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
 | **[KB-824 · O herói do Haylen Quest tem um sprite bem desenhado](#kb-824)**<br>🟡 medium · `bug` · 4/10 | — | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
@@ -90,17 +90,16 @@
 | — | — | — | — | **[KB-381 · Um dono só das fontes, texto em glyph runs e as telas da engine pelo canvas de tela](#kb-381)**<br>🟡 medium · `refactor` · 7/10 | **[KB-255 · Benchmarks do 3D no haylen engine bench, com suítes novas e as métricas P50, P95 e P99 de CPU e GPU, tempo de…](#kb-255)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | **[KB-416 · O `haylen app run` reabre o app no simulador da Apple sem perder a frente para a tela inicial](#kb-416)**<br>🟡 medium · `bug` · 3/10 | **[KB-248 · Arte 3D das amostras feita para o projeto, com as ferramentas de geração de modelos em tools/ que escrevem…](#kb-248)**<br>🟡 medium · `feature` · 3/10 |
 | — | — | — | — | **[KB-590 · Desenhar na GPU cada arquivo de teste do núcleo do glTF em todas as APIs](#kb-590)**<br>🟡 medium · `test` · 5/10 | **[KB-246 · Uma amostra de XR em samples/xr/ (categoria nova)](#kb-246)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-635 · Alocações por quadro ao enviar fluxos 3D grandes que mudaram](#kb-635)**<br>🟡 medium · `improvement` · 4/10 | **[KB-244 · Um app 3D de produto real com dados falsos em samples/apps/](#kb-244)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-639 · O recorte por alfa de uma superfície 3D difere da referência numa linha de pixels no Mesa de arm64 e na GPU do Mac pelo emulador](#kb-639)**<br>🟡 medium · `bug` · 4/10 | **[KB-213 · Conforto e interface em XR como ajudantes de haylen.xr](#kb-213)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | **[KB-211 · AR de celular por plugin](#kb-211)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-771 · Plugin `push-notifications` com o serviço de push de cada sistema](#kb-771)**<br>🟡 medium · `feature` · 7/10 | **[KB-203 · Splats gaussianos](#kb-203)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-776 · O playground do site usa o contrato do editor da versão atual, com a aba de depuração](#kb-776)**<br>🟡 medium · `feature` · 5/10 | **[KB-175 · Corpos moles](#kb-175)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-780 · Vidro perto da borda de um objeto mostra o fundo errado](#kb-780)**<br>🟡 medium · `bug` · 4/10 | **[KB-167 · Física 3D pela Jolt Physics, como dependência fixada no CMake da engine, com o mesmo cuidado da física 2D](#kb-167)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-799 · Um arquivo solto sobre a janela chega ao app em toda plataforma que tem esse gesto](#kb-799)**<br>🟡 medium · `feature` · 5/10 | **[KB-166 · Texturas de animação de vértices](#kb-166)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | **[KB-165 · Opções de animação na preparação de modelos](#kb-165)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-162 · IK e animação procedural como modificadores de esqueleto em pilha depois da animação](#kb-162)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-153 · Inspetor 3D no desenvolvimento](#kb-153)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | — | **[KB-150 · Grafos de comportamento do glTF (KHR_interactivity), lidos em haylen::gltf e executados em nodes3d](#kb-150)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-635 · Alocações por quadro ao enviar fluxos 3D grandes que mudaram](#kb-635)**<br>🟡 medium · `improvement` · 4/10 | **[KB-213 · Conforto e interface em XR como ajudantes de haylen.xr](#kb-213)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-639 · O recorte por alfa de uma superfície 3D difere da referência numa linha de pixels no Mesa de arm64 e na GPU do Mac pelo emulador](#kb-639)**<br>🟡 medium · `bug` · 4/10 | **[KB-211 · AR de celular por plugin](#kb-211)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | **[KB-203 · Splats gaussianos](#kb-203)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-771 · Plugin `push-notifications` com o serviço de push de cada sistema](#kb-771)**<br>🟡 medium · `feature` · 7/10 | **[KB-175 · Corpos moles](#kb-175)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-776 · O playground do site usa o contrato do editor da versão atual, com a aba de depuração](#kb-776)**<br>🟡 medium · `feature` · 5/10 | **[KB-167 · Física 3D pela Jolt Physics, como dependência fixada no CMake da engine, com o mesmo cuidado da física 2D](#kb-167)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-780 · Vidro perto da borda de um objeto mostra o fundo errado](#kb-780)**<br>🟡 medium · `bug` · 4/10 | **[KB-166 · Texturas de animação de vértices](#kb-166)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-799 · Um arquivo solto sobre a janela chega ao app em toda plataforma que tem esse gesto](#kb-799)**<br>🟡 medium · `feature` · 5/10 | **[KB-165 · Opções de animação na preparação de modelos](#kb-165)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | **[KB-162 · IK e animação procedural como modificadores de esqueleto em pilha depois da animação](#kb-162)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-153 · Inspetor 3D no desenvolvimento](#kb-153)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-150 · Grafos de comportamento do glTF (KHR_interactivity), lidos em haylen::gltf e executados em nodes3d](#kb-150)**<br>🟡 medium · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-147 · Integração com as cenas de hoje (core::Scene)](#kb-147)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-146 · Cenas e prefabs 3D](#kb-146)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-132 · Arame e coordenadas baricêntricas](#kb-132)**<br>🟡 medium · `feature` · 3/10 |
@@ -7429,41 +7428,6 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - [ ] **macOS, Windows, Linux, simuladores de iPhone, iPad e Apple TV, emulador Android e navegador:** Com 6464fb8e0e, abrir o jogo, falar, dirigir a van, atirar, abrir o mapa e a pausa, trocar idioma e imagem e voltar ao título, com mouse e teclado, toque, controle e o controle remoto da TV. Esperado: Todo caminho funciona em cada aparelho, o mouse volta livre nos menus e as dicas mostram o botão certo.
 - [ ] **iPhone 13, moto g8 e Apple TV 4K do dono:** Com 6464fb8e0e, medir o tempo de quadro no centro com trânsito e pessoas, na chuva à noite e ao dirigir de um distrito para outro, com a imagem Rápida e a Bonita. Esperado: 60 quadros por segundo com a imagem padrão do aparelho e nenhum engasgo quando um distrito carrega. Se faltar, ajustar os valores de setDetail e nunca esconder a perda.
 - [ ] **Qualquer aparelho com som, e uma pessoa jogando a tempestade do parque:** Com 6464fb8e0e, ouvir a música com e sem ataque, cada distrito, o mar, a chuva, o motor, os tiros e os robôs. Jogar a tempestade uma vez como quem nunca jogou. Esperado: Volumes equilibrados, laços sem emenda e sons que vêm do lugar certo, ninguém ouviu os sons ainda. A tempestade cansa sem parecer injusta: no script o jogador comum perdeu 1 coração em seis lutas e o lento 10 em seis, sem desmaio.
-
-#### Attachments
-
-- None
-
-### KB-244
-
-- **Title:** Um app 3D de produto real com dados falsos em samples/apps/
-- **Status:** done
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 5
-- **Finished:** 2026-12-23
-- **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-
-#### Description
-
-Etapa: Amostras.
-
-Um app 3D de produto real com dados falsos em `samples/apps/`: um configurador de produto (por exemplo móveis ou tênis) com órbita, troca de variantes de material, ambiente HDR, anotações em GUIs no mundo, exportação de GLB e, com um plugin de AR, a visualização no ambiente, seguindo a navegação de `haylen.ui` das amostras de app. Pronto em todas as plataformas.
-
-A complexidade é uma estimativa provisória pelo tamanho do item.
-
-#### Acceptance criteria
-
-- [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Mac, Windows e Linux:** `haylen app run samples/apps/product-configurator`. Girar, aproximar, trocar tecido, pernas e braços e abrir a revisão. Tocar em `Save as a 3D file`, uma vez com braços e outra com `Armless`, copiar o caminho com `Copy the path` e abrir o arquivo no validador de glTF da Khronos e no Blender. Repetir com a pasta `exports` sem permissão de escrita. Esperado: A cadeira gira lisa, as variantes trocam na hora e a revisão mostra o que foi escolhido. A folha mostra o giro enquanto grava e depois o caminho inteiro do arquivo, que quebra dentro da folha. O validador não mostra erro, e a cadeira aparece em pé, em tamanho real, com o tecido e os metais escolhidos, e sem braços no segundo arquivo. Sem permissão, a folha diz que a cadeira não foi salva e oferece `Try again`.
-- [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/apps/product-configurator --target web`, com `?graphicsApi=webGpu` e `webGl2`. Esperado: O modelo e a interface aparecem iguais nas duas APIs.
-- [ ] **Simuladores do iOS e da Apple TV, emulador Android e navegador:** `haylen app run samples/apps/product-configurator --target ios-simulator`, `--target tvos-simulator`, `--target android` e `--target web`, com o aparelho em pé e deitado. Tocar em `Save as a 3D file` em cada um, e fechar a folha pelo botão, pelo voltar e pelo toque fora dela. Esperado: A interface cabe na área segura e o dedo gira o modelo sem rolar a tela. A folha confirma a gravação e diz que o arquivo fica no espaço do app, que outro app não abre, sem mostrar caminho nem o botão de copiar. O foco fica no botão `Done`.
-- [ ] **Celular Android com Chrome:** `haylen app run samples/apps/product-configurator --target web`, abrir a página pelo endereço seguro e tocar na opção de ver no ambiente. Esperado: A cadeira aparece no chão em tamanho real.
-- [ ] **Mac com Metal e web com WebGPU e WebGL2:** `haylen app run samples/apps/product-configurator`. Escolher `Black steel` e `Brushed brass` nas pernas e `In the finish of the legs` nos braços, e girar a câmera em volta da cadeira. Na web, abrir com `?graphicsApi=webGpu` e com `webGl2`. Esperado: O metal espelha a janela à esquerda, a luz do teto e a faixa de luz à direita, e o reflexo anda quando a câmera gira. Os tecidos continuam com a cor das suas amostras, e o fundo continua o papel do app.
-- [ ] **Player sem tela do SDK de desktop:** `haylen-headless samples/apps/product-configurator`. Esperado: O passeio automático passa por todos os passos, salva a cadeira sem braços em `exports/dune-lounge-chair.glb` e termina sem erro.
 
 #### Attachments
 
@@ -24292,35 +24256,6 @@ As ruas ganharam a aderência do asfalto em 26 de dezembro, e a medida da físic
 
 - None
 
-### KB-807
-
-- **Title:** Haylen Configurator parece uma vitrine de verdade
-- **Status:** doing
-- **Type:** bug
-- **Priority:** medium
-- **Complexity:** 5
-- **Parent:** [KB-021](#kb-021)
-
-#### Description
-
-As linhas das notas ficavam na tela depois que as notas saíam e as sombras ficavam serrilhadas, o que já está corrigido e conferido no player da web. Falta o resto: as amostras de tecido e de pernas aparecem pretas em vez da cor escolhida, a nota de cima entra debaixo da barra, e o móvel é simples demais.
-
-#### Acceptance criteria
-
-- [ ] Desligar as notas tira os cartões e as linhas.
-- [ ] As sombras não mostram degraus em 1280 por 800 nem em tela de alta densidade.
-- [ ] Cada amostra mostra a cor do seu material.
-- [ ] Nenhuma nota fica debaixo das barras.
-- [ ] A poltrona tem costura, dobra e textura de tecido e madeira que se veem de perto.
-
-#### Testes pendentes
-
-- [ ] **Navegador e Apple TV:** Trocar todas as opções e girar. Esperado: Tudo legível e sem serrilhado.
-
-#### Attachments
-
-- None
-
 ### KB-809
 
 - **Title:** Um projeto novo em C++ mostra o 3D da engine no lugar do que saiu
@@ -26421,6 +26356,76 @@ Ao clicar em outra escultura, como Slow Tide, a tela fica toda verde: a câmera 
 #### Testes pendentes
 
 - [ ] **Navegador, iPhone, Apple TV e um headset simulado:** Passar pelas quatro peças duas vezes. Esperado: Cada peça aparece inteira.
+
+#### Attachments
+
+- None
+
+### KB-807
+
+- **Title:** Haylen Configurator parece uma vitrine de verdade
+- **Status:** doing
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 5
+- **Archived:** 2026-12-26
+- **Closed as:** canceled
+- **Progress:** O dono pediu a saída do sample.
+- **Parent:** [KB-021](#kb-021)
+
+#### Description
+
+As linhas das notas ficavam na tela depois que as notas saíam e as sombras ficavam serrilhadas, o que já está corrigido e conferido no player da web. Falta o resto: as amostras de tecido e de pernas aparecem pretas em vez da cor escolhida, a nota de cima entra debaixo da barra, e o móvel é simples demais.
+
+#### Acceptance criteria
+
+- [ ] Desligar as notas tira os cartões e as linhas.
+- [ ] As sombras não mostram degraus em 1280 por 800 nem em tela de alta densidade.
+- [ ] Cada amostra mostra a cor do seu material.
+- [ ] Nenhuma nota fica debaixo das barras.
+- [ ] A poltrona tem costura, dobra e textura de tecido e madeira que se veem de perto.
+
+#### Testes pendentes
+
+- [ ] **Navegador e Apple TV:** Trocar todas as opções e girar. Esperado: Tudo legível e sem serrilhado.
+
+#### Attachments
+
+- None
+
+### KB-244
+
+- **Title:** Um app 3D de produto real com dados falsos em samples/apps/
+- **Status:** done
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Archived:** 2026-12-26
+- **Closed as:** canceled
+- **Progress:** O dono pediu a saída do sample. A escrita de GLB segue na engine com os seus testes.
+- **Finished:** 2026-12-23
+- **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+
+#### Description
+
+Etapa: Amostras.
+
+Um app 3D de produto real com dados falsos em `samples/apps/`: um configurador de produto (por exemplo móveis ou tênis) com órbita, troca de variantes de material, ambiente HDR, anotações em GUIs no mundo, exportação de GLB e, com um plugin de AR, a visualização no ambiente, seguindo a navegação de `haylen.ui` das amostras de app. Pronto em todas as plataformas.
+
+A complexidade é uma estimativa provisória pelo tamanho do item.
+
+#### Acceptance criteria
+
+- [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Testes pendentes
+
+- [ ] **Mac, Windows e Linux:** `haylen app run samples/apps/product-configurator`. Girar, aproximar, trocar tecido, pernas e braços e abrir a revisão. Tocar em `Save as a 3D file`, uma vez com braços e outra com `Armless`, copiar o caminho com `Copy the path` e abrir o arquivo no validador de glTF da Khronos e no Blender. Repetir com a pasta `exports` sem permissão de escrita. Esperado: A cadeira gira lisa, as variantes trocam na hora e a revisão mostra o que foi escolhido. A folha mostra o giro enquanto grava e depois o caminho inteiro do arquivo, que quebra dentro da folha. O validador não mostra erro, e a cadeira aparece em pé, em tamanho real, com o tecido e os metais escolhidos, e sem braços no segundo arquivo. Sem permissão, a folha diz que a cadeira não foi salva e oferece `Try again`.
+- [ ] **Web, WebGPU e WebGL2:** `haylen app run samples/apps/product-configurator --target web`, com `?graphicsApi=webGpu` e `webGl2`. Esperado: O modelo e a interface aparecem iguais nas duas APIs.
+- [ ] **Simuladores do iOS e da Apple TV, emulador Android e navegador:** `haylen app run samples/apps/product-configurator --target ios-simulator`, `--target tvos-simulator`, `--target android` e `--target web`, com o aparelho em pé e deitado. Tocar em `Save as a 3D file` em cada um, e fechar a folha pelo botão, pelo voltar e pelo toque fora dela. Esperado: A interface cabe na área segura e o dedo gira o modelo sem rolar a tela. A folha confirma a gravação e diz que o arquivo fica no espaço do app, que outro app não abre, sem mostrar caminho nem o botão de copiar. O foco fica no botão `Done`.
+- [ ] **Celular Android com Chrome:** `haylen app run samples/apps/product-configurator --target web`, abrir a página pelo endereço seguro e tocar na opção de ver no ambiente. Esperado: A cadeira aparece no chão em tamanho real.
+- [ ] **Mac com Metal e web com WebGPU e WebGL2:** `haylen app run samples/apps/product-configurator`. Escolher `Black steel` e `Brushed brass` nas pernas e `In the finish of the legs` nos braços, e girar a câmera em volta da cadeira. Na web, abrir com `?graphicsApi=webGpu` e com `webGl2`. Esperado: O metal espelha a janela à esquerda, a luz do teto e a faixa de luz à direita, e o reflexo anda quando a câmera gira. Os tecidos continuam com a cor das suas amostras, e o fundo continua o papel do app.
+- [ ] **Player sem tela do SDK de desktop:** `haylen-headless samples/apps/product-configurator`. Esperado: O passeio automático passa por todos os passos, salva a cadeira sem braços em `exports/dune-lounge-chair.glb` e termina sem erro.
 
 #### Attachments
 
