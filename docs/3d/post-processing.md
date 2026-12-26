@@ -436,7 +436,7 @@ camera.post = {effects = {'scanlines'}, scanlines = {strength = 0.3}}
 
 A uniform block named `scene_<collection>` or `view_<collection>` reads the [parameters that materials share](surfaces.md#parameters-that-materials-share) instead of values of the material, such as the rain of the scene that wets the lens and the grass alike.
 
-In C++, a `graphics3d::PostMaterial3D` takes the shader, the stage and the passes in its options, and `Renderer3D::addPostEffect` offers it to the views under a name, with an owner that ends it. The sample `samples/cpp/retro-screen` adds one from a plugin of the app in C++, so its scene draws through a pass of its own.
+In C++, a `graphics3d::PostMaterial3D` takes the shader, the stage and the passes in its options, and `Renderer3D::addPostEffect` offers it to the views under a name, with an owner that ends it.
 
 ### The G-buffer in post materials
 

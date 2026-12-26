@@ -63,7 +63,7 @@ end
 function Showroom:light()
     local room = assets.texture('environments/showroom.hdr', {filter = 'linear'})
     self.world.environment = lighting3d.newEnvironment({sky = 'panorama', texture = room, intensity = Showroom.roomIntensity})
-    self.world:addLight({type = 'directional', color = m.color('#FFFFF6EA'), intensity = Showroom.keyIntensity, direction = Showroom.keyDirection, castsShadows = true, shadowCascades = 1, shadowDistance = 8, sourceAngle = 0.03})
+    self.world:addLight({type = 'directional', color = m.color('#FFFFF6EA'), intensity = Showroom.keyIntensity, direction = Showroom.keyDirection, castsShadows = true, shadowMapSize = 2048, shadowCascades = 2, shadowDistance = 8, sourceAngle = 0.03})
 end
 
 function Showroom:addFloor()
@@ -109,7 +109,8 @@ end
 function Showroom:showNotes()
     for _, view in ipairs(self.noteViews) do
         local visible = self.notesShown and not self.away and not (view.part == 'arms' and Product.selection.arms == 'none')
-        view.gui:set('note', {visible = visible})
+        -- The whole GUI hides, since the line down to the chair belongs to its anchor and not to the card.
+        view.gui.visible = visible
         view.gui:set('value', {text = Product.chosen(view.part).name})
     end
 end
