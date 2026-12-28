@@ -163,21 +163,27 @@ HaylenResult NativeDemoEngine::addHandler(HaylenError* error) {
     return services.add(kMethods, {}, parts, error);
 }
 
-HaylenResult NativeDemoEngine::handleCall(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError*) {
-    auto* plugin = static_cast<NativeDemoEngine*>(self);
-    const std::string_view method = Contract::view(call->method);
-    if (method == "native-demo.addArRuntime") {
-        plugin->addArRuntime(call->id);
-    } else if (method == "native-demo.removeArRuntime") {
-        plugin->removeArRuntime(call->id);
-    } else if (method == "native-demo.windowHandles") {
-        plugin->services.resolve(call->id, true, plugin->describeWindow());
-    } else {
-        const nlohmann::json info{{"part", "engine"}, {"language", "C++"}, {"engine", plugin->engine}};
-        plugin->services.resolve(call->id, true, info.dump());
-    }
+HaylenResult NativeDemoEngine::handleCall(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error) {
+    // clang-format off
+    return Contract::guard(error, [&] {
+        static_cast<NativeDemoEngine*>(self)->answer(*call);
+        return HAYLEN_RESULT_OK;
+    });
+    // clang-format on
+}
 
-    return HAYLEN_RESULT_OK;
+void NativeDemoEngine::answer(const HaylenPlatformNativeCallsCall& call) {
+    const std::string_view method = Contract::view(call.method);
+    if (method == "native-demo.addArRuntime") {
+        addArRuntime(call.id);
+    } else if (method == "native-demo.removeArRuntime") {
+        removeArRuntime(call.id);
+    } else if (method == "native-demo.windowHandles") {
+        services.resolve(call.id, true, describeWindow());
+    } else {
+        const nlohmann::json info{{"part", "engine"}, {"language", "C++"}, {"engine", engine}};
+        services.resolve(call.id, true, info.dump());
+    }
 }
 
 std::string NativeDemoEngine::describeWindow() const {

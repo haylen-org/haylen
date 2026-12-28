@@ -38,6 +38,7 @@ class NativeDemoEngine final {
 
     static HaylenResult handleCall(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error);
     static void cancelCall(void* self, std::uint64_t id);
+    void answer(const HaylenPlatformNativeCallsCall& call);
 
     // The window system of the app and the names of the native handles of its window that the engine hands the part, as JSON, on the frame thread.
     [[nodiscard]] std::string describeWindow() const;
