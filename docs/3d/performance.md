@@ -172,6 +172,8 @@ The guide of the [art styles](art-styles.md) shows how to design such models, fr
 
 Read `triangles` of [`graphics3d.stats`](../lua-api/graphics3d.md#graphics3dstats) for what a view draws, and use the debug view `overdraw` to see where small triangles pile up. The [levels of detail](#draw-distances-and-levels-of-detail) lower the count further with the distance, and they help a light model too, but they never make a heavy one light from close by.
 
+A large blended surface, such as water, costs several times more over 4 samples than over one on some GPUs that draw in tiles, as [blended draws over several samples](../graphics/rhi.md#blended-draws-over-several-samples) shows. Lighting the water of a game once in an image of its own and covering the samples from it would take its view on the first Apple TV 4K from 109 milliseconds to between 51 and 70 by an estimate from its parts, while one sample took 40 and `fxaa` 1.5 more, so the engine has no such step and one sample is the answer there.
+
 ## Which tool fits which problem
 
 | What the frame has too much of | What helps |
