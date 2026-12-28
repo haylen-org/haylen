@@ -755,7 +755,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | `ALG-017` | Mazes | Perfect mazes of hedges from the recursive backtracker, Prim and Kruskal, solved with A* for a runner. |  |
 | `ALG-018` | Voronoi and Delaunay | A kingdom of Voronoi cells, one for each house, with the Delaunay triangulation of the houses and the Lloyd relaxation that evens their lands out. |  |
 | `ALG-019` | Autotiling | Tiles picked from their neighbors with 4-bit masks, 47-tile blob masks and a Wang set. |  |
-| `ALG-020` | Polygon booleans | Union, difference, intersection, exclusion, offsets and convex decomposition of polygons with holes. |  |
+| `ALG-020` | Polygon booleans | Union, difference, intersection, exclusion, offsets and convex decomposition of cookie dough with holes. |  |
 | `ALG-021` | Marching squares | Outlines traced from a field you paint, simplified with Ramer-Douglas-Peucker. |  |
 | `ALG-022` | Splines | Catmull-Rom, Bezier and B-spline curves walked at a steady speed. |  |
 | `ALG-023` | Behavior trees | Guards that patrol, chase what they see and rest, driven by behavior trees. |  |

@@ -1,4 +1,4 @@
--- Polygon booleans and offsets: a ring you drag over a star, combined by union, difference, intersection or exclusion, grown or shrunk with a corner style and split into convex pieces.
+-- Polygon booleans and offsets on cookie dough: a ring you drag over a star, combined by union, difference, intersection or exclusion, grown or shrunk with a corner style and split into convex pieces.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -6,10 +6,10 @@ local profiler = require('haylen.debug')
 local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
+local Art = require('categories.algorithms.art')
+local Cover = require('categories.algorithms.cover')
 
 local Polygons = haylen.class('Polygons', AlgorithmTest)
-
-Polygons.fill = '#FF2F86F6'
 
 Polygons.code = [[
 local ring = {outside, inside}  -- An outline and a hole wound the other way.
@@ -45,7 +45,7 @@ end
 
 function Polygons:enter()
     self:frame{
-        hint = 'Drag with the pointer to move the ring over the star, whose outlines show dashed. The result fills blue, with white outlines around it and yellow ones around its holes. The offset grows it or shrinks it, and shrinking can split it apart.',
+        hint = 'Drag with the pointer to move the ring over the star, whose outlines show dashed. The dough is the result of the operation, with white outlines around it and blue ones around its holes. The offset grows it or shrinks it, and shrinking can split it apart.',
         code = Polygons.code,
         controls = {
             ui.formField{label = 'Operation', ui.radioGroup{id = 'operation', items = kOperations, selected = 'subtract', onChange = function(event) self:change('operation', event.value) end}},
@@ -56,9 +56,11 @@ function Polygons:enter()
         focus = 'operation',
     }
     self.options = {operation = 'subtract', offset = 0, join = 'round', pieces = false}
-    self.star = Polygons.star(-120, 0, 7, 320, 150)
-    self.starStroke = Polygons.flat(self.star)
-    self.center = {180, 40}
+    self.art = Art()
+    self.table, self.dough = Cover('planks'), Cover('dough')
+    self.star = Polygons.star(-130, 0, 7, 372, 186)
+    self.starStroke = Cover.flat(self.star)
+    self.center = {210, 40}
     self:combine()
 end
 
@@ -69,34 +71,26 @@ end
 
 function Polygons:combine()
     local options = self.options
-    self.ring = Polygons.ring(self.center[1], self.center[2], 220, 110)
-    self.ringStrokes = {Polygons.flat(self.ring[1]), Polygons.flat(self.ring[2])}
+    self.ring = Polygons.ring(self.center[1], self.center[2], 250, 124)
+    self.ringStrokes = {Cover.flat(self.ring[1]), Cover.flat(self.ring[2])}
     profiler.beginScope('polygonBooleans')
     local result = m.polygon[options.operation](self.star, self.ring)
     if options.offset ~= 0 then
         result = m.polygon.offset(result, options.offset, {join = options.join})
     end
     self.result = result
+    self.dough:clear()
+    self.dough:addOutlines(result)
     self.pieces = #result > 0 and m.polygon.decompose(result) or {}
     profiler.endScope()
     self.pieceColors = {}
     for index in ipairs(self.pieces) do
-        self.pieceColors[index] = m.fromHsv((index * 0.618) % 1, 0.45, 0.9)
+        self.pieceColors[index] = m.fromHsv((index * 0.618) % 1, 0.55, 1, 0.55)
     end
     self.outlines = {}
     for index, outline in ipairs(self.result) do
-        self.outlines[index] = {points = Polygons.flat(outline), hole = m.polygonSignedArea(outline) < 0}
+        self.outlines[index] = {points = Cover.flat(outline), hole = m.polygonSignedArea(outline) < 0}
     end
-end
-
--- Turns a list of points into the flat list of coordinates that strokes take.
-function Polygons.flat(points)
-    local flat = {}
-    for _, point in ipairs(points) do
-        flat[#flat + 1] = point.x
-        flat[#flat + 1] = point.y
-    end
-    return flat
 end
 
 function Polygons:update(dt)
@@ -108,24 +102,32 @@ function Polygons:update(dt)
     self:status(string.format('The result has %d outlines, an area of %.0f square units and %d convex pieces, combined in %s.', #self.result, m.polygon.area(self.result), #self.pieces, AlgorithmTest.milliseconds(self:timing('polygonBooleans'))))
 end
 
+-- The result lies on the kitchen table as one sheet of dough with its holes open, tinted by its convex pieces when they show, under the dashed outlines of the two shapes it comes from.
 function Polygons:draw(area)
-    local dashed = {width = 3, color = '#99FFFFFF', closed = true, join = 'round', cap = 'round', dashes = {14, 10}, layer = 4}
-    graphics2d.drawStroke(self.starStroke, dashed)
-    for _, outline in ipairs(self.ringStrokes) do
-        graphics2d.drawStroke(outline, dashed)
-    end
-    -- The result fills as one shape with its holes open, or as its convex pieces in colors of their own.
+    self.table:spread(-10)
+    self.dough:draw(0, {height = 12, side = '#FFC98F4E', lineWidth = 4, line = '#FF6B3A1A', shadow = 12})
     if self.options.pieces then
         for index, piece in ipairs(self.pieces) do
-            graphics2d.drawPolygon(piece, self.pieceColors[index], {layer = 1})
-            graphics2d.drawStroke(Polygons.flat(piece), {width = 2, color = '#CC15172A', closed = true, join = 'round', layer = 2})
+            graphics2d.drawPolygon(piece, self.pieceColors[index], {layer = 3})
+            graphics2d.drawStroke(Cover.flat(piece), {width = 3, color = Art.outline, closed = true, join = 'round', layer = 4})
         end
-    else
-        graphics2d.drawPolygon(self.result, Polygons.fill, {layer = 1})
     end
     for _, outline in ipairs(self.outlines) do
-        graphics2d.drawStroke(outline.points, {width = 4, color = outline.hole and '#FFFFC93C' or '#FFF2F3FF', closed = true, join = 'round', layer = 3})
+        graphics2d.drawStroke(outline.points, {width = 5, color = outline.hole and '#FF2F9BFF' or '#FFFFFFFF', closed = true, join = 'round', layer = 5})
     end
+
+    self:drawShape(self.starStroke, '#FFF0473E')
+    for _, outline in ipairs(self.ringStrokes) do
+        self:drawShape(outline, '#FF1F6FE0')
+    end
+    self.art:label('Star', -130, -398, 28, '#FFFFB0A8', 8)
+    self.art:label('Ring', self.center[1], self.center[2] - 250, 28, '#FFA8D0FF', 8)
+end
+
+-- Draws the dashed outline of a shape that the operation takes, over a pale line that sets it apart from the dough and the table.
+function Polygons:drawShape(points, color)
+    graphics2d.drawStroke(points, {width = 9, color = '#90FFF6E0', closed = true, join = 'round', layer = 6})
+    graphics2d.drawStroke(points, {width = 5, color = color, closed = true, join = 'round', cap = 'round', dashes = {18, 14}, layer = 7})
 end
 
 return Polygons
