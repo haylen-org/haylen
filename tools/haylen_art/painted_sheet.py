@@ -17,49 +17,49 @@ class PaintedSheet:
     # How strong the magenta of a pixel is where the painting shows nothing else. A painted background is never quite even, so this lies a little under the pure magenta.
     FULL_MAGENTA = 235
 
+    # The coverage up to which a pixel shows nothing of the subject.
+    EMPTY = 0.02
+
     # A pixel whose red and blue stay under this belongs to the dark outline, since the magenta behind an edge would light it up.
     OUTLINE = 90
 
     @staticmethod
-    def coverage(red: int, green: int, blue: int) -> float:
-        """Returns how much of a pixel is the painted subject rather than the magenta behind it."""
-        return min(1.0, max(0.0, 1.0 - (min(red, blue) - green - 30) / (PaintedSheet.FULL_MAGENTA - 30)))
-
-    @staticmethod
-    def unmixed(red: int, green: int, blue: int, alpha: float) -> bytes:
-        """Returns the pixel without the share of magenta that its coverage says it holds, with that coverage as its alpha."""
-        colors = [min(255, max(0, round((value - (1 - alpha) * magenta) / alpha))) for value, magenta in ((red, 255), (green, 0), (blue, 255))]
-        return bytes((*colors, round(alpha * 255)))
+    def unmixed(painted: Image) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Returns how much of each pixel is the painted subject rather than the magenta behind it, and the pixels without the share of magenta that this coverage says they hold, with the coverage as their alpha."""
+        colors = numpy.frombuffer(bytes(painted.pixels), numpy.uint8).reshape(-1, 4)[:, :3].astype(numpy.float64)
+        magenta = numpy.minimum(colors[:, 0], colors[:, 2]) - colors[:, 1] - 30
+        coverage = numpy.clip(1.0 - magenta / (PaintedSheet.FULL_MAGENTA - 30), 0.0, 1.0)
+        alphas = coverage[:, None]
+        shown = alphas > PaintedSheet.EMPTY
+        subject = (colors - (1 - alphas) * (255, 0, 255)) / numpy.where(shown, alphas, 1.0)
+        pixels = numpy.where(shown, numpy.concatenate([numpy.rint(subject).clip(0, 255), numpy.rint(alphas * 255)], axis=1), 0)
+        return coverage, pixels.astype(numpy.uint8)
 
     @staticmethod
     def key(painted: Image) -> Image:
         """Turns the magenta of every pixel of a painting into transparency, unmixing it from the colors of the edges."""
-        colors = numpy.frombuffer(bytes(painted.pixels), numpy.uint8).reshape(-1, 4)[:, :3].astype(numpy.float64)
-        magenta = numpy.minimum(colors[:, 0], colors[:, 2]) - colors[:, 1] - 30
-        alphas = numpy.clip(1.0 - magenta / (PaintedSheet.FULL_MAGENTA - 30), 0.0, 1.0)[:, None]
-        shown = alphas > 0.02
-        unmixed = (colors - (1 - alphas) * (255, 0, 255)) / numpy.where(shown, alphas, 1.0)
-        keyed = numpy.where(shown, numpy.concatenate([numpy.rint(unmixed).clip(0, 255), numpy.rint(alphas * 255)], axis=1), 0)
-        return Image(painted.width, painted.height, bytearray(keyed.astype(numpy.uint8).tobytes()))
+        _, pixels = PaintedSheet.unmixed(painted)
+        return Image(painted.width, painted.height, bytearray(pixels.tobytes()))
 
     @staticmethod
     def key_around(painted: Image) -> Image:
         """Makes the magenta around the subject and in its gaps transparent, and unmixes it from the pixels that border it, so the colors near magenta inside the outline, such as a purple or a pink of the subject, stay whole, also when the outline itself is a dark purple."""
         width, height = painted.width, painted.height
         result = Image(width, height, bytearray(painted.pixels))
+        coverage, pixels = PaintedSheet.unmixed(painted)
+        alphas = coverage.tolist()
         seen = bytearray(width * height)
         edge = (index for index in range(width * height) if index % width in (0, width - 1) or index // width in (0, height - 1))
-        enclosed = (index for index in range(width * height) if PaintedSheet.coverage(*painted.pixels[index * 4 : index * 4 + 3]) <= 0.02)
+        enclosed = (index for index in range(width * height) if alphas[index] <= PaintedSheet.EMPTY)
         queue = deque({*edge, *enclosed})
         for index in queue:
             seen[index] = 1
         while queue:
             index = queue.popleft()
-            red, green, blue = painted.pixels[index * 4 : index * 4 + 3]
-            alpha = PaintedSheet.coverage(red, green, blue)
-            if alpha >= 0.98 or max(red, blue) < PaintedSheet.OUTLINE:
+            red, _, blue = painted.pixels[index * 4 : index * 4 + 3]
+            if alphas[index] >= 0.98 or max(red, blue) < PaintedSheet.OUTLINE:
                 continue
-            result.pixels[index * 4 : index * 4 + 4] = bytes(4) if alpha <= 0.02 else PaintedSheet.unmixed(red, green, blue, alpha)
+            result.pixels[index * 4 : index * 4 + 4] = pixels[index].tobytes()
             x, y = index % width, index // width
             for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
                 if 0 <= nx < width and 0 <= ny < height and not seen[ny * width + nx]:

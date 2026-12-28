@@ -1,4 +1,6 @@
+import functools
 import math
+from collections.abc import Callable
 
 from haylen_art.mesh_shape import MeshShape
 from haylen_art.vector_math import VectorMath
@@ -155,15 +157,17 @@ class ToyParts:
     @staticmethod
     def lattice(length: float, height: float, width: float, bays: int, taper: float = 1.0) -> dict:
         """Returns a truss along `x` from the origin: four chords, which close in by `taper` at the far end, with crossing braces between them."""
-
-        def corner(share: float, up: int, side: int) -> tuple:
-            scale = 1 + (taper - 1) * share
-            return (length * share, up * height / 2 * scale, side * width / 2 * scale)
-
+        corner = functools.partial(ToyParts.truss_corner, length, height, width, taper)
         return MeshShape.merge(*[ToyParts.rod(*ends, thick, 8) for ends, thick in ToyParts.truss(corner, bays)])
 
     @staticmethod
-    def truss(corner: object, bays: int) -> list:
+    def truss_corner(length: float, height: float, width: float, taper: float, share: float, up: int, side: int) -> tuple:
+        """Returns the corner of a truss at the share of its length, above or below its axis by the sign of `up` and on a side by the sign of `side`."""
+        scale = 1 + (taper - 1) * share
+        return (length * share, up * height / 2 * scale, side * width / 2 * scale)
+
+    @staticmethod
+    def truss(corner: Callable[[float, int, int], tuple], bays: int) -> list:
         """Returns the ends and the radius of every bar of a truss, whose corners the function `corner` places."""
         bars = [((corner(0.0, up, side), corner(1.0, up, side)), 0.024) for up in (-1, 1) for side in (-1, 1)]
         for bay in range(bays):
