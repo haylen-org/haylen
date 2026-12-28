@@ -63,9 +63,24 @@ void Body3D::requireFinite(std::string_view what, math::Vec3 value) {
     }
 }
 
-void Body3D::requirePositive(std::string_view what, math::Vec3 value) {
-    if (!value.isFinite() || value.x <= 0.0F || value.y <= 0.0F || value.z <= 0.0F) {
-        throw std::invalid_argument(std::format("The {} of a 3D body must be a vector of three finite numbers above zero.", what));
+void Body3D::requirePlace(std::string_view what, math::Vec3 value) {
+    const bool inside = std::abs(value.x) <= kMaxCoordinate && std::abs(value.y) <= kMaxCoordinate && std::abs(value.z) <= kMaxCoordinate;
+    if (!inside) {
+        throw std::invalid_argument(std::format("The {} of a 3D body must be a point of three finite numbers within a billion kilometers of the origin.", what));
+    }
+}
+
+void Body3D::requireMass(float value) {
+    const bool inside = value >= kMinMass && value <= kMaxMass;
+    if (!inside) {
+        throw std::invalid_argument("The mass of a 3D body must be a number from 1e-9 to 1e15 kilograms.");
+    }
+}
+
+void Body3D::requireInertia(math::Vec3 value) {
+    const auto inside = [](float axis) { return axis >= kMinInertia && axis <= kMaxInertia; };
+    if (!inside(value.x) || !inside(value.y) || !inside(value.z)) {
+        throw std::invalid_argument("The inertia of a 3D body must be a vector of three numbers from 1e-20 to 1e20.");
     }
 }
 
@@ -83,7 +98,7 @@ void Body3D::requireSpeed(math::Vec3 velocity, float limit, std::string_view wha
 }
 
 void Body3D::requireTransform(const Transform& value) {
-    requireFinite("position", value.position);
+    requirePlace("position", value.position);
     requireRotation("rotation", value.rotation);
 }
 
@@ -118,16 +133,16 @@ void Body3D::Options::validate(std::string_view backend) const {
     }
 
     requireFreeAxis(locks, type);
-    if (mass && (!std::isfinite(*mass) || *mass <= 0.0F)) {
-        throw std::invalid_argument("The mass of a 3D body must be a finite number above zero.");
+    if (mass) {
+        requireMass(*mass);
     }
 
     if (inertia) {
-        requirePositive("inertia", *inertia);
+        requireInertia(*inertia);
     }
 
     if (centerOfMass) {
-        requireFinite("center of mass", *centerOfMass);
+        requirePlace("center of mass", *centerOfMass);
     }
 
     requireNonNegative("max linear speed", maxLinearSpeed);
@@ -357,10 +372,7 @@ float Body3D::getMass() const {
 
 void Body3D::setMass(float value) {
     Simulation3D& simulation = checkedWorld().changeSimulation();
-    if (!std::isfinite(value) || value <= 0.0F) {
-        throw std::invalid_argument("The mass of a 3D body must be a finite number above zero.");
-    }
-
+    requireMass(value);
     simulation.setBodyValue(id, Value::Mass, value);
 }
 
@@ -370,7 +382,7 @@ math::Vec3 Body3D::getInertia() const {
 
 void Body3D::setInertia(math::Vec3 value) {
     Simulation3D& simulation = checkedWorld().changeSimulation();
-    requirePositive("inertia", value);
+    requireInertia(value);
     simulation.setBodyVector(id, Vector::Inertia, value);
 }
 
@@ -380,7 +392,7 @@ math::Vec3 Body3D::getCenterOfMass() const {
 
 void Body3D::setCenterOfMass(math::Vec3 value) {
     Simulation3D& simulation = checkedWorld().changeSimulation();
-    requireFinite("center of mass", value);
+    requirePlace("center of mass", value);
     simulation.setBodyVector(id, Vector::CenterOfMass, value);
 }
 

@@ -40,6 +40,13 @@ class Body3D final {
     // The friction of a body that names none, that of a common floor, such as wood or concrete, as in 2D physics.
     static constexpr float kDefaultFriction = 0.6F;
 
+    // The bounds of the place of a body and of its center of mass along an axis in meters, of its mass in kilograms and of its inertia, past which the numbers of a step overflow.
+    static constexpr float kMaxCoordinate = 1.0e12F;
+    static constexpr float kMinMass = 1.0e-9F;
+    static constexpr float kMaxMass = 1.0e15F;
+    static constexpr float kMinInertia = 1.0e-20F;
+    static constexpr float kMaxInertia = 1.0e20F;
+
     // How the friction or restitution of two touching bodies combine. Of the rules of the two bodies, the one that comes later in this list wins.
     enum class CombineRule : std::uint8_t {
         Average,
@@ -319,7 +326,9 @@ class Body3D final {
     static void requireNonNegative(std::string_view what, float value);
     static void requireFinite(std::string_view what, float value);
     static void requireFinite(std::string_view what, math::Vec3 value);
-    static void requirePositive(std::string_view what, math::Vec3 value);
+    static void requirePlace(std::string_view what, math::Vec3 value);
+    static void requireMass(float value);
+    static void requireInertia(math::Vec3 value);
     static void requireRotation(std::string_view what, const math::Quat& value);
     static void requireSpeed(math::Vec3 velocity, float limit, std::string_view what, std::string_view option);
     static void requireTransform(const Transform& value);

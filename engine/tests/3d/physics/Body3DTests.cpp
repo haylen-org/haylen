@@ -493,7 +493,7 @@ TEST_F(PhysicsBody3DTest, RefusesBodiesThatTheirShapeOrOptionsDoNotSuit) {
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.type = Body3D::Type::Static, .shape = ball, .linearVelocity = {1.0F, 0.0F, 0.0F}}); }), "A static 3D body never moves, so it takes no velocity. Make it kinematic to move it.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.shape = ball, .linearDamping = -1.0F}); }), "The linear damping of a 3D body must be a finite number of zero or more.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.shape = ball, .rotation = {0.0F, 0.0F, 0.0F, 0.0F}}); }), "The rotation of a 3D body must be a rotation, a quaternion of length one.");
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.shape = ball, .mass = 0.0F}); }), "The mass of a 3D body must be a finite number above zero.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.shape = ball, .mass = 0.0F}); }), "The mass of a 3D body must be a number from 1e-9 to 1e15 kilograms.");
 
     Body3D ground = world.addBody({.type = Body3D::Type::Static, .shape = floor});
     EXPECT_EQ(ground.getMass(), 0.0F);

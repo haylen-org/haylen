@@ -3283,11 +3283,12 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `A step of a 3D physics world found more contacts than "maxContactConstraints" holds, so it left contacts out. Raise "maxContactConstraints" in the "physics3d" section of "haylen.json" or in the options of the world.` | Reported by `world:step` of a crowded world. |
 | `The shape of a 3D physics query was made by the 3D physics backend "<name>", and the world takes only shapes of its own backend "<name>".` | A query got a shape of another backend. |
 | `The <value> of a 3D body must be a finite number.` | An option or a property of a body, such as its gravity scale, is not finite. |
-| `The <value> of a 3D body must be a vector of three finite numbers.` | An option or a property of a body, such as its position or its velocity, is not finite. |
-| `The <value> of a 3D body must be a vector of three finite numbers above zero.` | The inertia of a body has an axis of zero or less. |
+| `The <value> of a 3D body must be a vector of three finite numbers.` | An option or a property of a body, such as its velocity, is not finite. |
+| `The <value> of a 3D body must be a point of three finite numbers within a billion kilometers of the origin.` | The position or the center of mass of a body is not finite or too far away for the numbers of a step. |
+| `The inertia of a 3D body must be a vector of three numbers from 1e-20 to 1e20.` | The inertia of a body has an axis of zero or less, or one that overflows the numbers of a step. |
 | `The <value> of a 3D body must be a rotation, a quaternion of length one.` | The rotation of a body has no length or another length. |
 | `The <velocity> of a 3D body is faster than its <option> of <limit>. Raise the <option> or give a slower velocity.` | A body got a velocity above its `maxLinearSpeed` or `maxAngularSpeed`. |
-| `The mass of a 3D body must be a finite number above zero.` | The `mass` of a body is zero, negative or not finite. |
+| `The mass of a 3D body must be a number from 1e-9 to 1e15 kilograms.` | The `mass` of a body is zero, negative, not finite or overflows the numbers of a step. |
 | `A static 3D body never moves. Make it kinematic to move it to a transform.` | A static body moves to a transform. |
 | `A 3D body floats for a time above zero seconds.` | The time of the buoyancy of a body is zero or less. |
 | `Only a 3D body whose shape is a mutable compound has children of its own.` | A method of the children of a body ran on a body of another shape. |
