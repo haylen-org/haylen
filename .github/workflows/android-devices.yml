@@ -139,6 +139,9 @@ jobs:
         if: always()
       - name: Save the caches
         uses: ./.github/actions/caches
+        if: ${{ !cancelled() }}
+        with:
+          outcome: ${{ job.status }}
 
   # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button, the UI test of the engine part of the test project, PLG-030, on the binaries of the part that `haylen plugin package` builds in place of its source, and the UI test of Haylen Home, whose home stays as the person left it once Android ends the app.
   android-ui:
@@ -210,6 +213,9 @@ jobs:
         if: always()
       - name: Save the caches
         uses: ./.github/actions/caches
+        if: ${{ !cancelled() }}
+        with:
+          outcome: ${{ job.status }}
 
   # The signed protected release of the starter app and the starter C++ app, whose C++ code Gradle compiles for every ABI against the Android SDK of the run.
   android-apps:
@@ -247,3 +253,6 @@ jobs:
         if: always()
       - name: Save the caches
         uses: ./.github/actions/caches
+        if: ${{ !cancelled() }}
+        with:
+          outcome: ${{ job.status }}

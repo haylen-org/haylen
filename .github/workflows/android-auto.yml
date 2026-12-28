@@ -134,3 +134,6 @@ jobs:
         if: always()
       - name: Save the caches
         uses: ./.github/actions/caches
+        if: ${{ !cancelled() }}
+        with:
+          outcome: ${{ job.status }}

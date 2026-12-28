@@ -12,7 +12,7 @@ inputs:
     description: The tools whose caches the job saves, from "sccache", "shader-compiler", "xcodegen", "emscripten" and "gradle", one job for each tool and system, which saves them with the action "caches" at its end, in any run of the repository for a tool that a pinned SHA-256 checks and in the runs of the default branch for Emscripten, while the other jobs that use them only read them.
     default: ""
   gradle:
-    description: The name of the Android dependencies that the Gradle builds of the job download, such as "android-sdk", for a job that builds with Gradle. The job restores them with the pinned Gradle before it builds and, in any run of the repository, saves them with the action "caches" at its end when the bucket lacks them, since Gradle checks every artifact and every POM against the SHA-256 of its verification metadata.
+    description: The name of the Android dependencies that the Gradle builds of the job download, such as "android-sdk", for a job that builds with Gradle. The job restores them with the pinned Gradle before it builds and, in any run of the repository, saves those that the bucket lacks with the action "caches" at its end, since Gradle checks every artifact and every POM against the SHA-256 of its verification metadata.
     default: ""
   xcodegen:
     description: Whether the job generates Xcode projects with XcodeGen.
@@ -230,10 +230,10 @@ runs:
         if [ "${{ inputs.emscripten }}" = "true" ]; then
           bash "$caches" restore "tools/emscripten-$system-${{ steps.machine.outputs.emscripten }}" "$(builds "${{ contains(inputs.save-tools, 'emscripten') }}")" .tools/emsdk
         fi
-        # The Android dependencies of a job are the artifacts and the metadata that Gradle downloaded from the Maven repositories, whose versions the build scripts of the engine, its templates and the plugins pin and whose SHA-256 their verification metadata pins, so any run saves the key that the bucket lacks. Gradle never copies the artifacts of a local repository there, such as the Android libraries of the engine SDK.
+        # The Android dependencies of a job are the artifacts and the metadata that Gradle downloaded from the Maven repositories, whose versions the build scripts of the engine, its templates and the plugins pin and whose SHA-256 their verification metadata pins, so any run saves those that the bucket lacks, also one that failed. Gradle never copies the artifacts of a local repository there, such as the Android libraries of the engine SDK.
         if [ -n "${{ inputs.gradle }}" ]; then
           bash "$caches" restore "tools/gradle-$system-${{ hashFiles('tools/haylen/toolchains/gradle.py') }}" "$(downloads "${{ contains(inputs.save-tools, 'gradle') }}")" ".tools/gradle-*"
-          bash "$caches" restore "dependencies/gradle-${{ inputs.gradle }}-$system-${{ hashFiles('**/*.gradle.kts', '**/plugin.json', '**/verification-metadata.xml', 'tools/haylen/toolchains/gradle.py') }}" "$(downloads true)" .cache/gradle/caches/modules-2/files-2.1 ".cache/gradle/caches/modules-2/metadata-*"
+          python "${{ github.action_path }}/../caches/artifacts.py" restore "${{ inputs.gradle }}" "$system" "${{ hashFiles('**/*.gradle.kts', '**/plugin.json', '**/verification-metadata.xml', 'tools/haylen/toolchains/gradle.py') }}"
         fi
 
     # The stages that the shader compiler made live under the prefix `shaders/`, one layer for each kind and each pin of the compiler, and the compiler finds a stage by the code that it compiles from, so the stages of an earlier commit spare every stage whose code stayed the same and never give another one.
