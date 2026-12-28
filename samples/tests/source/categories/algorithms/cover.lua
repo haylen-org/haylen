@@ -13,6 +13,7 @@ Cover.grounds = {
     soil = {path = 'physics-2d/soil.png', span = 300},
     rock = {path = 'physics-2d/rock.png', span = 340},
     stone = {path = 'lighting-2d/courtyard.png', span = 300},
+    cave = {path = 'procedural-2d/cave-rock.png', span = 620},
     hedge = {path = 'algorithms/hedge.png', span = 190},
     water = {path = 'tiled/images/sea.png', span = 150},
     sand = {path = 'tiled/tiles/terrain.png', area = {496, 16, 128, 128}, span = 120},

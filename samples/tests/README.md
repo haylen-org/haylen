@@ -751,7 +751,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | `ALG-012` | Scatter | Objects spread by area and density inside polygons, with exclusions, biomes and weights. |  |
 | `ALG-014` | Cellular caves | Caves grown by a cellular automaton, or dug by drunkard walkers, on a worker thread. |  |
 | `ALG-015` | Wave Function Collapse | Tile maps that follow adjacency rules, with tiles you pin in place. |  |
-| `ALG-016` | Dungeons | Rooms and corridors from binary space partitioning or from random placement. |  |
+| `ALG-016` | Dungeons | Rooms and corridors under the ground from binary space partitioning or random placement, with a runner who crosses from the first room to the treasure. |  |
 | `ALG-017` | Mazes | Perfect mazes from the recursive backtracker, Prim and Kruskal, solved with A*. |  |
 | `ALG-018` | Voronoi and Delaunay | Voronoi cells, the Delaunay triangulation and Lloyd relaxation of points you add. |  |
 | `ALG-019` | Autotiling | Tiles picked from their neighbors with 4-bit masks, 47-tile blob masks and a Wang set. |  |
