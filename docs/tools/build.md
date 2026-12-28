@@ -1012,6 +1012,10 @@ In the main-thread mode of the web, SDL hands the app the pointer events of the 
 
 SDL listens for every drop on the canvas of a page and copies the files into the memory of the page, also while the app turns the events of drops off with `SDL_SetEventEnabled`. It reports the end of the drop before the browser read the files, so no file has the point where it fell. The patch adds these listeners only while the events of drops are on. The runtime turns them off on the web, and its page side takes the files of a drop the same way on the page and in the Worker mode.
 
+#### sdl-web-quit.patch
+
+SDL ends an app on the web with `exit` after it stopped its frames. The page keeps the module after the app quit, for the writes of its storage that still run, and disposes of it itself, so `exit` never ended the runtime, and in a Debug build it logged an error to the console for every app that quit as it should. The patch stops the frames alone, as the runtime of the Worker mode does, and the page tells the end of the app with its status through `onStopped`.
+
 #### box2d-material-contacts.patch
 
 Box2D recycles a contact between two shapes that moved less than about 5 centimeters or 11 degrees against each other since its last update. A recycled contact keeps its points and also the friction, restitution, rolling resistance and tangent speed it mixed from the shapes then. So a crate at rest on a belt that starts to run, or on a ramp that turns to ice, never feels the new material. The patch makes `b2Shape_SetFriction`, `b2Shape_SetRestitution` and `b2Shape_SetSurfaceMaterial` clear the recycling of every contact of the shape, so the next step updates those contacts with the new material.

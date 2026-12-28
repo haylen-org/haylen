@@ -1,0 +1,13 @@
+Ends the app on the web by stopping its frames alone, since the page keeps the module after the app quit, for the writes of its storage and for its next run, and disposes of it. The call of exit left the runtime alive all the same, and in a Debug build it logged an error for every app that quit as it should.
+
+--- a/src/main/emscripten/SDL_sysmain_callbacks.c
++++ b/src/main/emscripten/SDL_sysmain_callbacks.c
+@@ -82,7 +82,7 @@
+     if (rc != SDL_APP_CONTINUE) {
+         SDL_QuitMainCallbacks(rc);
+         emscripten_cancel_main_loop();  // kill" the mainloop, so it stops calling back into it.
+-        exit((rc == SDL_APP_FAILURE) ? 1 : 0);  // hopefully this takes down everything else, too.
++        /* The page keeps the module, whose writes to the storage may still run, and disposes of it, so the process never exits here. */
+     }
+ }
+ 
