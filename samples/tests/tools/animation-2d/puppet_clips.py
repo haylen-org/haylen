@@ -3,6 +3,8 @@ from typing import ClassVar
 
 from puppet_rig import PuppetRig
 
+from haylen.core.errors.invalid_option_error import InvalidOptionError
+
 
 class PuppetClips:
     """The clips of the cutout puppet. The feet follow paths over the ground, from which the thighs, the shins and the feet take their turns, so a foot that stands never slides, and everything else follows the steps and the breath. Each clip holds its values at even times, close enough that the straight way between them shows no corner."""
@@ -54,7 +56,7 @@ class PuppetClips:
         x, y = ankle[0] - rig.HIPS[side], ankle[1] + rig.hip - drop
         distance = math.hypot(x, y)
         if distance > rig.thigh + rig.shin:
-            raise ValueError(f"The {side} leg is too short by {distance - rig.thigh - rig.shin:.1f} units.")
+            raise InvalidOptionError(f"The {side} leg is too short by {distance - rig.thigh - rig.shin:.1f} units. Bring its foot closer to the hips or lower them.")
 
         toward = math.atan2(y, x)
         at_hip = math.acos((rig.thigh**2 + distance**2 - rig.shin**2) / (2 * rig.thigh * distance))
