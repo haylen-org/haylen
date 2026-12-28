@@ -6807,7 +6807,7 @@ class HaylenWorkerBridge {
         this.refusal = "";
         this.mixer = {};
         this.paused = false;
-        this.gamepads = { revision: 0, key: "", sent: "", pads: [] };
+        this.gamepads = { revision: 0, key: "", sent: "", pads: [], presses: new Map() };
     }
 
     // What the page posts before the worker started waits for it, and an ended worker hears nothing more.
@@ -6934,8 +6934,8 @@ class HaylenWorkerBridge {
         this.call("haylen_worker_key", null, ["string", "number", "number", "number"], [event.code, event.type === "keydown" ? 1 : 0, event.repeat ? 1 : 0, HaylenPageInput.readModifiers(event)]);
     }
 
-    // The state of a controller, whose presses count on from the last one that the page read while it stays connected, so a frame of the worker that comes late still hears every press.
-    static readPad(pad, last) {
+    // The state of a controller, whose presses count on from the last ones of its place, also after a controller left it, so a frame of the worker that comes late hears every press and takes no new count for one.
+    static readPad(pad, last, counts) {
         const buttons = Array.from({ length: HaylenWorkerBridge.kGamepadButtons }, (_, place) => {
             const button = pad.buttons[place];
             return button === undefined ? 0 : place === 6 || place === 7 ? button.value : button.pressed ? 1 : 0;
@@ -6944,7 +6944,7 @@ class HaylenWorkerBridge {
         const presses = buttons.map((value, place) => {
             const wasDown = last !== undefined && last.buttons[place] >= HaylenWorkerBridge.kGamepadDownPoint;
             const pressed = value >= HaylenWorkerBridge.kGamepadDownPoint && !wasDown;
-            return (last === undefined ? 0 : last.presses[place]) + (pressed ? 1 : 0);
+            return (counts === undefined ? 0 : counts[place]) + (pressed ? 1 : 0);
         });
         return { index: pad.index, id: pad.id, buttons, presses, axes };
     }
@@ -6956,7 +6956,11 @@ class HaylenWorkerBridge {
             return;
         }
         const last = new Map(this.gamepads.pads.map((pad) => [pad.index, pad]));
-        const pads = connected.filter((pad) => pad && pad.connected && pad.mapping === "standard").map((pad) => HaylenWorkerBridge.readPad(pad, last.get(pad.index)));
+        const pads = connected.filter((pad) => pad && pad.connected && pad.mapping === "standard").map((pad) => HaylenWorkerBridge.readPad(pad, last.get(pad.index), this.gamepads.presses.get(pad.index)));
+        for (const pad of pads) {
+            this.gamepads.presses.set(pad.index, pad.presses);
+        }
+
         this.gamepads.pads = pads;
         const key = pads.map((pad) => pad.index + ":" + pad.id).join("\n");
         if (key !== this.gamepads.key) {
