@@ -13,6 +13,7 @@
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Mat3.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics3d {
 
@@ -424,7 +425,13 @@ void Ragdoll3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
     hash.mix(static_cast<std::uint64_t>(parts.size()));
 }
 
-// The parts of the ragdoll are bodies and joints of the world, whose state the hash of the simulation holds.
-void Ragdoll3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
+void Ragdoll3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    physics::StateBytes::mix(hash, {motorStrength, goalSeconds});
+    hash.mix(kinematic ? 1U : 0U);
+    hash.mix(static_cast<std::uint64_t>(goals.size()));
+    for (const auto& [position, rotation] : goals) {
+        physics::StateBytes::mix(hash, {position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w});
+    }
+}
 
 } // namespace haylen::physics3d

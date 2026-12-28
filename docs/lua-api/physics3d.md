@@ -469,7 +469,7 @@ Returns a table that tells what the world holds and what its last step cost.
 
 ### world:stateHash()
 
-Returns an integer that hashes the whole state that the steps advance, bit for bit. Two worlds that receive the same bodies and the same steps give the same hash on every platform, which checks that a replay or a lockstep game stays in step.
+Returns an integer that hashes the whole state that the steps advance, bit for bit: the bodies with their contacts and joints, and what every character, vehicle, boat, articulation, ragdoll, chain, grabber and force field keeps besides them, such as its input, its targets and the settings that change while it runs. A setting of a body, such as its friction, shows in the hash with the first step that it changes. Two worlds that receive the same bodies and the same steps give the same hash on every platform, which checks that a replay or a lockstep game stays in step.
 
 ```lua
 local hash = world:stateHash()

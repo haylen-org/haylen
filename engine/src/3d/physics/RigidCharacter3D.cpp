@@ -12,6 +12,7 @@
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
 #include "haylen/math/AngleLimit.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics3d {
 
@@ -169,7 +170,8 @@ void RigidCharacter3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
     hash.mix(kStateKind);
 }
 
-// The body of the character is a body of the world, whose state the hash of the simulation holds.
-void RigidCharacter3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
+void RigidCharacter3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    physics::StateBytes::mix(hash, {options.up.x, options.up.y, options.up.z, options.maxSlopeAngle});
+}
 
 } // namespace haylen::physics3d

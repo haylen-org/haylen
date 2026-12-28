@@ -8,6 +8,7 @@
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics3d {
 
@@ -183,7 +184,10 @@ void Grabber3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
     hash.mix(kStateKind);
 }
 
-// A grabber advances nothing of its own: the app moves its target and the body that it holds is a body of the world.
-void Grabber3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
+void Grabber3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    physics::StateBytes::mix(hash, {options.strength, options.hertz, options.dampingRatio, anchor.x, anchor.y, anchor.z, target.x, target.y, target.z});
+    hash.mix(options.mask);
+    hash.mix(held ? held->getId() : kNothing);
+}
 
 } // namespace haylen::physics3d

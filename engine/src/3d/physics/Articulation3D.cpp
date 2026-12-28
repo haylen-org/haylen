@@ -18,6 +18,7 @@
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Mat3.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics3d {
 
@@ -780,19 +781,8 @@ void Articulation3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
 }
 
 void Articulation3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
-    for (const std::span<const float> values : {dynamics->getPositions(), dynamics->getVelocities()}) {
-        for (const float value : values) {
-            hash.mix(std::bit_cast<std::uint32_t>(value));
-        }
-    }
-
-    for (const math::Vec3 given : {givenLinear, givenAngular}) {
-        hash.mix(std::bit_cast<std::uint32_t>(given.x));
-        hash.mix(std::bit_cast<std::uint32_t>(given.y));
-        hash.mix(std::bit_cast<std::uint32_t>(given.z));
-    }
-
-    hash.mix(std::bit_cast<std::uint32_t>(sleepTime));
+    dynamics->hashState(hash);
+    physics::StateBytes::mix(hash, {givenLinear.x, givenLinear.y, givenLinear.z, givenAngular.x, givenAngular.y, givenAngular.z, sleepTime});
     hash.mix(static_cast<std::uint64_t>(awake));
 }
 

@@ -8,6 +8,7 @@
 #include "3d/physics/ArticulationSolver3D.hpp"
 #include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics3d {
 
@@ -684,6 +685,21 @@ bool ArticulationDynamics3D::restoreState(WorldState3D::Reader& state) {
 
     update();
     return true;
+}
+
+void ArticulationDynamics3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    for (const std::span<const float> values : {getPositions(), getVelocities(), getTargets()}) {
+        for (const float value : values) {
+            physics::StateBytes::mix(hash, {value});
+        }
+    }
+
+    for (const auto& [force, torque] : loads) {
+        physics::StateBytes::mix(hash, {force.x, force.y, force.z, torque.x, torque.y, torque.z});
+    }
+
+    const math::Vec3 root = joints.front().anchorInParent;
+    physics::StateBytes::mix(hash, {root.x, root.y, root.z});
 }
 
 } // namespace haylen::physics3d

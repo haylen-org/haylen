@@ -13,11 +13,16 @@
 #include "3d/physics/ContractBackend3D.hpp"
 #include "3d/physics/LentBackend3D.hpp"
 #include "3d/physics/jolt/Backend3D.hpp"
+#include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/physics/Articulation3D.hpp"
 #include "haylen/3d/physics/Boat3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
+#include "haylen/3d/physics/Grabber3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/Ragdoll3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
@@ -475,6 +480,62 @@ TEST_F(PhysicsWorldState3DTest, TakesBodiesThatEnteredOrLeftTheSimulationSinceTh
     EXPECT_EQ(scene.world.computeStateHash(), saved);
     scene.run(30);
     EXPECT_EQ(scene.world.computeStateHash(), ahead);
+}
+
+// The players of a match compare the hashes of their worlds, so what one of them told a helper shows in the hash at once, before a step moves anything by it, and going back takes it out again.
+TEST_F(PhysicsWorldState3DTest, HashesWhatTheAppToldTheHelpersOfTheWorld) {
+    PhysicsWorld3D world({}, backend);
+    const std::shared_ptr<const CollisionShape3D> box = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 0.5F, 2.0F}}});
+    const std::shared_ptr<const CollisionShape3D> standing = backend.createShape({.geometry = CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F}});
+    const std::shared_ptr<const CollisionShape3D> crouched = backend.createShape({.geometry = CollisionShape3D::Capsule{.height = 0.8F, .radius = 0.3F}});
+    ForceField3D sea(world, {.kind = ForceField3D::Kind::Buoyancy, .position = {0.0F, -5.0F, 0.0F}, .size = {40.0F, 10.0F, 40.0F}});
+    Boat3D boat(world, sea, {.body = world.addBody({.shape = box})});
+    Grabber3D hand(world, {});
+    hand.grab(world.addBody({.shape = box, .position = {10.0F, 5.0F, 0.0F}}), {10.0F, 5.0F, 0.0F});
+    Character3D walker(world, {.shape = standing, .position = {20.0F, 5.0F, 0.0F}});
+    RigidCharacter3D guard(world, {.shape = standing, .position = {25.0F, 5.0F, 0.0F}});
+    Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box, .position = {30.0F, 5.0F, 0.0F}, .point = {30.0F, 5.0F, 1.0F}, .axis = {1.0F, 0.0F, 0.0F}, .stiffness = 10.0F}}});
+    const auto skeleton = std::make_shared<const animation3d::Skeleton3D>(std::vector<animation3d::Skeleton3D::Bone>{{.name = "hip"}});
+    Ragdoll3D ragdoll(world, {.skeleton = skeleton, .parts = {{.bone = "hip", .shape = box}}, .placement = {.position = {35.0F, 5.0F, 0.0F}}});
+    ragdoll.setKinematic(true);
+
+    WorldState3D state;
+    world.save(state);
+    const std::uint64_t saved = world.computeStateHash();
+
+    // clang-format off
+    const std::vector<std::pair<std::string_view, std::function<void()>>> orders{
+        {"the input of a boat", [&] { boat.setInput({.forward = 1.0F}); }},
+        {"the target of a grabber", [&] { hand.moveTo({10.0F, 6.0F, 0.0F}); }},
+        {"the strength of a grabber", [&] { hand.setOptions({.strength = 5.0F}); }},
+        {"the waves of a sea", [&] {
+            ForceField3D::Options stormy = sea.getOptions();
+            stormy.waves = math::GerstnerWaves3D({{.amplitude = 1.0F}});
+            sea.setOptions(stormy);
+        }},
+        {"the step height of a character", [&] {
+            Character3D::Options climbing = walker.getOptions();
+            climbing.stepHeight = 0.1F;
+            walker.setOptions(climbing);
+        }},
+        {"the shape of a character", [&] { ASSERT_TRUE(walker.setShape(crouched)); }},
+        {"the slope of a rigid character", [&] {
+            RigidCharacter3D::Options careful = guard.getOptions();
+            careful.maxSlopeAngle = 0.2F;
+            guard.setOptions(careful);
+        }},
+        {"the target of an articulation", [&] { arm.setJointTarget(0, 0.5F); }},
+        {"the pose that a ragdoll moves to", [&] { ragdoll.moveToPose(animation3d::Pose3D(skeleton), {.position = {36.0F, 5.0F, 0.0F}}, 0.5F); }},
+    };
+    // clang-format on
+
+    for (const auto& [name, order] : orders) {
+        order();
+        EXPECT_NE(world.computeStateHash(), saved) << "The hash leaves out " << name << ".";
+
+        world.restore(state);
+        EXPECT_EQ(world.computeStateHash(), saved) << "After a change of " << name << ".";
+    }
 }
 
 TEST_F(PhysicsWorldState3DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndStaysAsItWas) {

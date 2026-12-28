@@ -8,6 +8,7 @@
 
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics3d {
 
@@ -287,7 +288,9 @@ void Chain3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
     hash.mix(static_cast<std::uint64_t>(cut));
 }
 
-// The links of the chain are bodies and joints of the world, whose state the hash of the simulation holds.
-void Chain3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
+void Chain3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    physics::StateBytes::mix(hash, {first.local.x, first.local.y, first.local.z, last.local.x, last.local.y, last.local.z});
+    hash.mix(tethered ? 1U : 0U);
+}
 
 } // namespace haylen::physics3d

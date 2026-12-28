@@ -9,6 +9,7 @@
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics3d {
 
@@ -148,7 +149,9 @@ void Boat3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
     hash.mix(kStateKind);
 }
 
-// A boat advances nothing of its own: the app gives its input and its hull is a body of the world.
-void Boat3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
+void Boat3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    physics::StateBytes::mix(hash, {input.forward, input.right});
+    hash.mix(inWater ? 1U : 0U);
+}
 
 } // namespace haylen::physics3d

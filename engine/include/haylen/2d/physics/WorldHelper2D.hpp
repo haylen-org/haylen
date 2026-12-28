@@ -27,7 +27,7 @@ class WorldHelper2D {
     // Mixes what a state needs to match before it restores, such as the kind of the helper, into the layout of the world.
     virtual void hashLayout(core::Fnv1a<std::uint64_t>& hash) const = 0;
 
-    // Mixes the state bit for bit into the state hash of the world.
+    // Mixes everything that the helper keeps and saves besides the bodies and joints of the world, such as its input, its targets and the settings that change while it runs, bit for bit into the state hash of the world, so the worlds of two players hash apart in the step that told their helpers different things.
     virtual void hashState(core::Fnv1a<std::uint64_t>& hash) const = 0;
 };
 

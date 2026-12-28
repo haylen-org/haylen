@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics3d {
 
@@ -217,7 +219,7 @@ void ForceField3D::setOptions(const Options& value) {
     wake();
     options = std::move(changed);
     options.rotation = options.rotation.getNormalized();
-    savedOptions.reset();
+    shared.reset();
     wake();
 }
 
@@ -390,7 +392,7 @@ void ForceField3D::wake() {
 
 // The area and the exclusions without a body lie in the world, so they move with its origin.
 void ForceField3D::shift(math::Vec3 offset) {
-    savedOptions.reset();
+    shared.reset();
     for (Exclusion& exclusion : options.exclusions) {
         if (!exclusion.body) {
             exclusion.position -= offset;
@@ -400,35 +402,70 @@ void ForceField3D::shift(math::Vec3 offset) {
     options.position -= offset;
 }
 
-void ForceField3D::saveState(WorldState3D::Writer& state) const {
-    if (savedOptions == nullptr) {
-        savedOptions = std::make_shared<const Options>(options);
+const std::shared_ptr<const ForceField3D::Shared>& ForceField3D::share() const {
+    if (shared == nullptr) {
+        shared = std::make_shared<const Shared>(Shared{.options = options, .hash = computeHash(options)});
     }
 
-    state.share(savedOptions);
+    return shared;
+}
+
+std::uint64_t ForceField3D::computeHash(const Options& value) {
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(static_cast<std::uint64_t>(value.kind));
+    hash.mix(static_cast<std::uint64_t>(value.falloff));
+    hash.mix(value.mask);
+    hash.mix((value.acceleration ? 1U : 0U) | (value.replaceGravity ? 2U : 0U) | (value.enabled ? 4U : 0U));
+    physics::StateBytes::mix(hash, {value.position.x, value.position.y, value.position.z, value.rotation.x, value.rotation.y, value.rotation.z, value.rotation.w});
+    physics::StateBytes::mix(hash, {value.radius, value.size.x, value.size.y, value.size.z, value.strength, value.direction.x, value.direction.y, value.direction.z, value.minDistance});
+    physics::StateBytes::mix(hash, {value.linearDrag, value.angularDrag, value.airDrag, value.density, value.flow.x, value.flow.y, value.flow.z});
+
+    const std::span<const math::GerstnerWaves3D::Wave> waves = value.waves.getWaves();
+    hash.mix(static_cast<std::uint64_t>(waves.size()));
+    for (const math::GerstnerWaves3D::Wave& wave : waves) {
+        physics::StateBytes::mix(hash, {wave.direction.x, wave.direction.y, wave.wavelength, wave.amplitude, wave.steepness, wave.phase});
+    }
+
+    hash.mix(static_cast<std::uint64_t>(value.flowMap.size()));
+    hash.mix(static_cast<std::uint64_t>(value.flowMapColumns));
+    for (const math::Vec2 flow : value.flowMap) {
+        physics::StateBytes::mix(hash, {flow.x, flow.y});
+    }
+
+    hash.mix(static_cast<std::uint64_t>(value.exclusions.size()));
+    for (const auto& [body, position, rotation, size] : value.exclusions) {
+        hash.mix(body ? body->getId() : 0);
+        physics::StateBytes::mix(hash, {position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w, size.x, size.y, size.z});
+    }
+
+    return hash.getValue();
+}
+
+void ForceField3D::saveState(WorldState3D::Writer& state) const {
+    state.share(share());
     state.write(time);
     state.write(static_cast<std::uint64_t>(bodyCount));
 }
 
 // The exclusions of a state of another world name the bodies of that world, which hold the same ids here.
 bool ForceField3D::restoreState(WorldState3D::Reader& state) {
-    std::shared_ptr<const Options> saved;
+    std::shared_ptr<const Shared> saved;
     std::uint64_t bodies = 0;
     if (!state.take(saved) || !state.read(time) || !state.read(bodies)) {
         return false;
     }
 
     bodyCount = static_cast<std::size_t>(bodies);
-    if (saved == savedOptions) {
+    if (saved == shared) {
         return true;
     }
 
-    options = *saved;
-    savedOptions = std::move(saved);
+    options = saved->options;
+    shared = std::move(saved);
     for (Exclusion& exclusion : options.exclusions) {
         if (exclusion.body && exclusion.body->getWorldKey() != world.getKey()) {
             exclusion.body = Body3D(&world, world.getKey(), exclusion.body->getId());
-            savedOptions.reset();
+            shared.reset();
         }
     }
 
@@ -440,7 +477,9 @@ void ForceField3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
 }
 
 void ForceField3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(share()->hash);
     hash.mix(std::bit_cast<std::uint64_t>(time));
+    hash.mix(static_cast<std::uint64_t>(bodyCount));
 }
 
 } // namespace haylen::physics3d

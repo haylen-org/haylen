@@ -144,6 +144,14 @@ class ForceField3D final : public WorldHelper3D {
     // The name of the helper in the layout of a world.
     static constexpr std::string_view kStateKind = "forceField3d";
 
+    // One copy of the options with their hash, so the states of the steps between two changes hold the waves and the flow map once, and a hash of the world reads them once.
+    struct Shared {
+        Options options{};
+        std::uint64_t hash = 0;
+    };
+
+    [[nodiscard]] const std::shared_ptr<const Shared>& share() const;
+    [[nodiscard]] static std::uint64_t computeHash(const Options& value);
     void check(const Options& value) const;
     // The current at a point of the water, its flow with the flow map there and without the motion of its waves.
     [[nodiscard]] math::Vec3 getCurrent(math::Vec3 point) const;
@@ -163,8 +171,8 @@ class ForceField3D final : public WorldHelper3D {
     PhysicsWorld3D& world;
     Options options;
 
-    // The options as the last save shared them, so the states of the steps between two changes hold one copy of its waves and its flow map.
-    mutable std::shared_ptr<const Options> savedOptions;
+    // The options as the saves and the hashes since their last change share them, or nothing after a change.
+    mutable std::shared_ptr<const Shared> shared;
     core::Connection hook;
     core::Connection originHook;
     bool destroyed = false;

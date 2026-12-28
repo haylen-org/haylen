@@ -13,6 +13,7 @@
 #include "haylen/3d/physics/CharacterMotion3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/AngleLimit.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/physics/StateBytes.hpp"
 
@@ -243,6 +244,13 @@ void Character3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
 void Character3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
     const auto [position, rotation] = motion->getTransform();
     physics::StateBytes::mix(hash, {position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w, velocity.x, velocity.y, velocity.z});
+    physics::StateBytes::mix(hash, {options.up.x, options.up.y, options.up.z, options.maxSlopeAngle, options.stepHeight, options.floorDistance, options.mass, options.strength, options.recoverySpeed});
+    hash.mix(options.mask);
+    hash.mix((options.gravity ? 1U : 0U) | (options.enabled ? 2U : 0U));
+
+    // The shape shows in its size, as when the character crouches.
+    const math::Box3D bounds = options.shape->getBounds();
+    physics::StateBytes::mix(hash, {bounds.min.x, bounds.min.y, bounds.min.z, bounds.max.x, bounds.max.y, bounds.max.z, options.shape->getVolume()});
 }
 
 Character3D::Settings Character3D::Settings::of(const Options& options) noexcept {
