@@ -1,6 +1,6 @@
 """Cuts the painted sheet of icons into the images of the interface, `content/ui/<name>.png`, each 128 pixels square with its middle in the middle.
 
-The sheet holds twelve icons on flat magenta in four columns and three rows, painted with the prompt that the README of the sample gives. Run it from the repository with the sheet as its argument:
+The sheet holds twelve icons on flat magenta in four columns and three rows, painted by the `codex` command line in the look that the README of the sample gives the interface. Run it from the repository with the sheet as its argument:
 
 `uv run samples/xr/tabletop-island/tools/pack-icons.py <sheet.png>`
 """

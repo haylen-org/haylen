@@ -233,7 +233,8 @@ function Water:settle()
     local loss, flood = Water.loss, Water.flood
     for _, cell in ipairs(Grid.inside) do
         if isSea[cell] then
-            local full = -heights[cell]
+            -- A hand may have raised the bed over the sea since the step began.
+            local full = math.max(0, -heights[cell])
             local depth = depths[cell]
             depths[cell] = depth > full and full or depth + (full - depth) * flood
         elseif depths[cell] > 0 or changes[cell] ~= 0 then

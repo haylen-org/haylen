@@ -1,4 +1,4 @@
-// The rain under the cloud: drops that fall from it onto the ground wherever it hangs, one after the other, with no work for the scripts. The first texture coordinate is the seed of a drop and the second one runs along it, and the position of a vertex is its place in the disc of the cloud.
+// The rain under the cloud: drops that fall from it onto the ground wherever it hangs, one after the other, with no work for the scripts. The first texture coordinate is the seed of a drop and the second one runs along it, and the second pair of texture coordinates is its place in the disc of the cloud.
 @include haylen/3d/surface3d.glsl
 @include library/fields.glsl
 
@@ -20,7 +20,7 @@ void haylen_vertex(inout HaylenVertex v) {
     float height = mix(rain_cloud.y, ground, fall);
     float shown = step(seed, rain_strength.x) * step(0.02, rain_cloud.y - ground);
     float along = (v.uv.y - 0.5) * 0.013 * smoothstep(0.0, 0.15, fall);
-    vec3 side = v.right * v.object_position.x + v.up * 0.0;
+    vec3 side = v.right * v.object_position.x;
     v.world_position = vec3(point.x, max(height + along, ground), point.y) + side;
     v.world_position = mix(vec3(rain_cloud.x, rain_cloud.y, rain_cloud.z), v.world_position, shown);
     v.world_normal = vec3(0.0, 1.0, 0.0);

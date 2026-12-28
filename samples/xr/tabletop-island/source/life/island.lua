@@ -1,4 +1,4 @@
--- The life of the island in steps of a twelfth of a second. Each step is cut into parts that the frames share, so no frame carries a whole one, and the same hands at the same steps always make the same island.
+-- The life of the island in steps of a twelfth of a second. Each step is cut into parts that the frames share, so no frame carries a whole one, and the same hands at the same steps always make the same land with the same plants and cottages, where the animals move with the frames.
 local haylen = require('haylen')
 
 local Clock = require('life.clock')

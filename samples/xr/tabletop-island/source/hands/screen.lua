@@ -154,6 +154,7 @@ function Screen:followKeys(dt)
         local aim = {point = self:ringPoint()}
         if tool == 'time' then
             self.island.clock:set(self.island.clock.hour + 3 * dt)
+            self.grip.on('time', aim.point)
         elseif self.keyTool ~= tool then
             self.grip:grab({kind = 'land', point = aim.point}, tool, aim)
         else

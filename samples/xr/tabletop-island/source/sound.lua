@@ -10,7 +10,7 @@ local Sound = haylen.class('Sound')
 Sound.loops = {'sea', 'birds', 'crickets', 'rain', 'earth'}
 
 -- How loud each sound plays once.
-Sound.effects = {grab = 0.5, seed = 0.5, sow = 0.6, lift = 0.7, drop = 0.6, splash = 0.6, sheep = 0.55, duck = 0.5, spout = 0.5, build = 0.6, welcome = 0.7, time = 0.25}
+Sound.effects = {grab = 0.5, seed = 0.5, sow = 0.6, lift = 0.7, drop = 0.6, splash = 0.6, sheep = 0.55, duck = 0.5, spout = 0.5, build = 0.6, welcome = 0.7}
 
 function Sound:init()
     self.voices, self.levels = {}, {}

@@ -40,7 +40,7 @@ function Whale:update(dt)
     self.x, self.z = math.cos(self.angle) * Whale.radius, math.sin(self.angle) * Whale.radius
     local bed = self.island.land:heightAt(self.x, self.z)
     self.isHidden = bed > -0.03
-    self.shown = math.max(0, math.min(1, self.shown + (self.isHidden and -1.5 or 0.8) * dt))
+    self.shown = math.max(0, math.min(1, self.shown + ((self.isHidden or self.isLeaving) and -1.5 or 0.8) * dt))
     self.y = Whale.deep + Whale.rise * arc
     self.turn = math.atan(-math.sin(self.angle), math.cos(self.angle))
     self.pitch = since < 4 and -0.32 * math.cos(math.pi * since / 4) or 0

@@ -114,10 +114,9 @@ function Light.shine(halo, darkness, share)
     halo.sprite.color = color
 end
 
--- The place on the arch of a share of the way from its left foot to its right one, or on a wider arch for `radius`.
-function Light.onArch(course, radius)
-    local angle, lean = math.pi * course, Light.arch.lean
-    radius = radius or Light.arch.radius
+-- The place on the arch of a share of the way from its left foot to its right one.
+function Light.onArch(course)
+    local angle, lean, radius = math.pi * course, Light.arch.lean, Light.arch.radius
     local up = math.sin(angle) * radius
     return m.vec3(-math.cos(angle) * radius, up * math.cos(lean), -up * math.sin(lean))
 end

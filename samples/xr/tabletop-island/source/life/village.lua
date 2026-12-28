@@ -1,5 +1,6 @@
 -- The cottages: people move in by themselves where trees and fresh water are near, on flat green ground with room around it, one after the other. A cottage leaves when its ground drowns.
 local haylen = require('haylen')
+local m = require('haylen.math')
 
 local Grid = require('life.grid')
 
@@ -15,7 +16,7 @@ Village.leaving = 0.5
 
 function Village:init(island)
     self.island = island
-    self.random = island.residents.random
+    self.random = m.random(47)
     self.list = {}
     self.untilNext = Village.every
     self.revision = 0

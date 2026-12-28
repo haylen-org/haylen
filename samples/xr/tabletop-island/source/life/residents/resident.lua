@@ -6,7 +6,8 @@ local Resident = haylen.class('Resident')
 
 function Resident:init(island, x, z)
     self.island = island
-    self.random = island.residents.random
+    -- The animals move with the frames, so each one draws from a seed of its own and never changes who comes next.
+    self.random = m.random(island.residents.random:integer(1, 1000000))
     self.x, self.y, self.z = x, 0, z
     self.turn = self.random:range(0, 2 * math.pi)
     self.pitch = 0

@@ -83,10 +83,15 @@ function Sheep:sleep(dt, ground)
     self.goal = nil
 end
 
--- Walks from one green place to the next and rests between them.
+-- Walks from one green place to the next and rests between them. In the rain it runs to a shelter and waits there.
 function Sheep:graze(dt)
     local rain = self.island.rain
     local isWet = rain and (rain.x - self.x) ^ 2 + (rain.z - self.z) ^ 2 < (rain.radius * 1.2) ^ 2
+    self.isSheltered = isWet and self.isSheltered
+    if self.isSheltered then
+        self:ease(0, dt)
+        return
+    end
     if isWet and not self.isRunning then
         self.isRunning = true
         self.goal = self:findShelter()
@@ -99,6 +104,7 @@ function Sheep:graze(dt)
     end
     self.goal = self.goal or self:findMeadow()
     if not self.goal or self:distanceTo(self.goal.x, self.goal.z) < 0.008 then
+        self.isSheltered = self.isRunning
         self.goal, self.isRunning = nil, false
         self.rest = self.random:range(1.5, 6)
         return

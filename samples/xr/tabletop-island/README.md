@@ -54,7 +54,7 @@ In a headset the right stick turns in steps of 30 degrees or smoothly, and the e
 
 | Part | Where | What it shows |
 | --- | --- | --- |
-| The life | `source/life/` | A simulation in Lua without a word about drawing: 64 by 64 cells, twelve steps a second, each step cut into five parts that the frames share. The same acts at the same steps always make the same island. |
+| The life | `source/life/` | A simulation in Lua without a word about drawing: 64 by 64 cells, twelve steps a second, each step cut into five parts that the frames share. The same acts at the same steps always make the same land with the same plants and cottages, while the animals move with the frames. |
 | The fields | `source/view/block.lua`, `content/shaders/library/fields.glsl` | The heights, the water and the soil reach the shaders as textures whose texels hold the bytes of a float, so a hand that shapes the land rebuilds no mesh. The scripts and the shaders read a point through the same smooth curve. |
 | The grass | `content/shaders/grass.glsl` | One batch of 2,600 tufts that never changes. Each tuft reads the soil under it and grows by itself. |
 | Plants and animals | `source/view/garden.lua`, `source/view/menagerie.lua` | A batch for each kind. The models carry how their legs, wings and tails move in their texture coordinates, so no animal needs a skeleton. |
