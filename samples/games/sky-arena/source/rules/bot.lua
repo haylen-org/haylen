@@ -72,10 +72,10 @@ function Bot:hunt(plane, prey, distance)
     local time = distance / (Guns.speed + plane.speed)
     local x = prey.x + m.cos(prey.angle) * prey.speed * time - plane.x
     local y = prey.y + m.sin(prey.angle) * prey.speed * time - plane.y
-    self.sway = self.sway * 0.8 + (self:random() - 0.5) * 0.14
+    self.sway = self.sway * 0.8 + (self:random() - 0.5) * 0.26
     local angle = m.atan2(y, x) + self.sway
     local off = math.abs(Plane.wrap(angle - plane.angle))
-    return self:turnTo(angle, distance < Bot.range and off < 0.2 and self:random() < 0.72, distance > 900 and off < 0.4)
+    return self:turnTo(angle, distance < Bot.range and off < 0.2 and self:random() < 0.55, distance > 900 and off < 0.4)
 end
 
 function Bot:wander(state, plane)
