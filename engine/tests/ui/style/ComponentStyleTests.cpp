@@ -63,6 +63,21 @@ class ComponentStyleTest : public ::testing::Test, public test::UiFixture {
         // clang-format on
         getUi().setTheme("styled");
     }
+
+    // Adds and shows a theme whose class `roomy` sets the height of the controls and the color role `accent`, and whose cards make their controls 70 units high.
+    void useRoles(int controlHeight, const std::string& accent) {
+        const core::Json card = {{"metrics", {{"controlHeight", 70}}}};
+        const core::Json roomy = {{"metrics", {{"controlHeight", controlHeight}}}, {"colors", {{"accent", accent}}}};
+        getUi().addTheme(getEngine(), core::JsonReader({{"name", "roles"}, {"components", {{"card", card}}}, {"classes", {{"roomy", roomy}}}}, "theme.json"));
+        getUi().setTheme("roles");
+    }
+
+    // Runs frames and returns what they allocated.
+    [[nodiscard]] std::size_t trackFrames(int count) {
+        const test::AllocationTracker tracker;
+        frames(count);
+        return tracker.getTotal();
+    }
 };
 
 // The layers apply from the defaults of the kind up to the style of the node, so the own background of a hovered node shows over the hover of the theme, and a class shows over the theme.
@@ -84,6 +99,33 @@ TEST_F(ComponentStyleTest, AppliesTheLayersOfTheDesignInOrder) {
     hover(*gui, "own");
     EXPECT_EQ(getBackground(*gui, "own"), kOwn.toRgba8());
     EXPECT_NE(getBackground(*gui, "plain"), kTheme.toRgba8());
+}
+
+// The theme roles of a component style and of a class reach the node and the nodes inside it, under the roles of its own style, follow a theme that changes a class alone and allocate nothing at rest.
+TEST_F(ComponentStyleTest, AppliesTheThemeRolesOfEveryLayer) {
+    frames(10);
+    const std::size_t empty = trackFrames(10);
+    useRoles(90, "#FF0000C8");
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 100, "gap": 40, "children": [
+        {"kind": "column", "class": "roomy", "children": [{"kind": "button", "id": "classed", "text": "Classed"}, {"kind": "label", "text": "Inner", "style": {"color": "accent"}}]},
+        {"kind": "column", "class": "roomy", "style": {"metrics": {"controlHeight": 60}}, "children": [{"kind": "button", "id": "own", "text": "Own"}, {"kind": "label", "text": "Mixed", "style": {"color": "accent"}}]},
+        {"kind": "card", "children": [{"kind": "button", "id": "carded", "text": "Carded"}]}
+    ]})");
+    // clang-format on
+    frames(10);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "classed").height, 90.0F);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "own").height, 60.0F);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "carded").height, 70.0F);
+    EXPECT_EQ(findDrawnText(getUi(), "Inner").style.color.toRgba8(), kClass.toRgba8());
+    EXPECT_EQ(findDrawnText(getUi(), "Mixed").style.color.toRgba8(), kClass.toRgba8());
+    EXPECT_EQ(trackFrames(10), empty);
+
+    useRoles(120, "#FFC8C800");
+    frames(2);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "classed").height, 120.0F);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "own").height, 60.0F);
+    EXPECT_EQ(findDrawnText(getUi(), "Inner").style.color.toRgba8(), kOther.toRgba8());
 }
 
 TEST_F(ComponentStyleTest, AppliesABlockWhileEveryStateOfItsKeyHolds) {

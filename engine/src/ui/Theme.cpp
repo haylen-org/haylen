@@ -904,8 +904,25 @@ void Theme::applyForcedColors(const platform::SystemColors& system) noexcept {
     }
 }
 
-bool Theme::isSameStyle(const std::shared_ptr<const ComponentStyle>& first, const std::shared_ptr<const ComponentStyle>& second) noexcept {
-    return first == second || (first != nullptr && second != nullptr && first->getDefinition() == second->getDefinition());
+Invalidation Theme::compareStyle(const std::shared_ptr<const ComponentStyle>& first, const std::shared_ptr<const ComponentStyle>& second) {
+    const bool same = first == second || (first != nullptr && second != nullptr && first->getDefinition() == second->getDefinition());
+    return same ? Invalidation::kNone : ComponentStyle::compare(first.get(), second.get());
+}
+
+Invalidation Theme::compareStyles(const NamedStyles& first, const NamedStyles& second) {
+    Invalidation changed;
+    for (const auto& [styleName, style] : first) {
+        const auto match = second.find(styleName);
+        changed |= compareStyle(style, match != second.end() ? match->second : nullptr);
+    }
+
+    for (const auto& [styleName, style] : second) {
+        if (!first.contains(styleName)) {
+            changed |= compareStyle(nullptr, style);
+        }
+    }
+
+    return changed;
 }
 
 bool Theme::isSameImage(const std::optional<Image>& first, const std::optional<Image>& second) noexcept {
@@ -1022,29 +1039,23 @@ Theme::Changes Theme::compare(const Theme& from, const Theme& to) {
     const auto [repeated, end] = std::ranges::unique(kinds);
     kinds.erase(repeated, end);
     static const KindStyles& none = *new const KindStyles();
+    Invalidation styleChange;
     for (const std::string_view kind : kinds) {
         const auto first = from.componentStyles.find(kind);
         const auto second = to.componentStyles.find(kind);
         const KindStyles& one = first != from.componentStyles.end() ? first->second : none;
         const KindStyles& other = second != to.componentStyles.end() ? second->second : none;
-        bool same = isSameStyle(one.style, other.style) && one.variants.size() == other.variants.size();
-        for (auto variant = one.variants.begin(); same && variant != one.variants.end(); ++variant) {
-            const auto match = other.variants.find(variant->first);
-            same = match != other.variants.end() && isSameStyle(variant->second, match->second);
-        }
-
-        if (!same) {
+        const Invalidation kindChange = compareStyle(one.style, other.style) | compareStyles(one.variants, other.variants);
+        if (!kindChange.isEmpty()) {
             changes.kinds.emplace_back(kind);
+            styleChange |= kindChange;
         }
     }
 
-    bool sameClasses = from.classes.size() == to.classes.size();
-    for (auto entry = from.classes.begin(); sameClasses && entry != from.classes.end(); ++entry) {
-        const auto match = to.classes.find(entry->first);
-        sameClasses = match != to.classes.end() && isSameStyle(entry->second, match->second);
-    }
-
-    changes.classes = !sameClasses;
+    const Invalidation classChange = compareStyles(from.classes, to.classes);
+    styleChange |= classChange;
+    changes.classes = !classChange.isEmpty();
+    changes.layout = styleChange.has(Invalidation::kLayout | Invalidation::kStyle);
     changes.images = from.imageFilter != to.imageFilter;
     return changes;
 }

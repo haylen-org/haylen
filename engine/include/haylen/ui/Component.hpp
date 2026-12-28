@@ -1019,6 +1019,7 @@ class Component {
 
     // Forgets the resolved styles of the node, and of every node inside it for a change that they read too, such as the theme roles of a style.
     void clearStyles(bool subtree);
+    void clearInnerStyles();
     [[nodiscard]] static const ResolvedStyle& getEmptyStyle() noexcept;
 
     void readNeighbor(PropertyReader& reader, std::string_view name, Invalidation what);
@@ -1028,6 +1029,9 @@ class Component {
     // Lets the node take a property that the inspector or a tween wrote, as a change of its GUI does.
     void settleChange(const KindDescriptor::Property& property);
     [[nodiscard]] bool pushWriting(Context& context) const;
+    // Forgets the styles that a change of the themes changed, and reads the theme roles that the layers of the style of the node set again once one of them may have changed.
+    void followThemes(const Context& context);
+    [[nodiscard]] bool readRoles(const Context& context);
     // Pushes the theme and the roles of the node, resolves its style and pushes the roles of its text, and returns how many layers it pushed, which `popStyles` takes off.
     [[nodiscard]] int pushStyle(Context& context, bool drawing, bool measuring);
     static void popStyles(Context& context, int count);

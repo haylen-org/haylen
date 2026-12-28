@@ -351,7 +351,7 @@ void Context::changeTheme(const Theme::Changes& changes, ComponentRegistry& comp
         ++classRevision;
     }
 
-    if (changes.tokens.getLayout().any()) {
+    if (changes.layout || changes.tokens.getLayout().any()) {
         ++layoutRevision;
     }
 

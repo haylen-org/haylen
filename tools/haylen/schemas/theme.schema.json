@@ -127,7 +127,7 @@
             }
         },
         "components": {"type": "object", "propertyNames": {"minLength": 1}, "additionalProperties": {"$ref": "#/$defs/componentStyle"}, "description": "Kinds of components mapped to their styles, each with the styles of its variants in \"variants\"."},
-        "classes": {"type": "object", "propertyNames": {"minLength": 1}, "additionalProperties": {"$ref": "#/$defs/styleTable"}, "description": "Class names mapped to the styles that the nodes which name the class in \"class\" take, over the component styles of the theme and under their own style."},
+        "classes": {"type": "object", "propertyNames": {"minLength": 1}, "additionalProperties": {"$ref": "#/$defs/styleTable"}, "description": "Class names mapped to the styles that the nodes which name the class in \"class\" take, over the component styles of the theme and under their own style. The theme roles of a class reach the nodes inside those nodes too."},
         "forcedColors": {
             "type": "object",
             "description": "Color roles mapped to the colors that the system forces while it asks for forced colors, such as the contrast themes of Windows and \"forced-colors\" of browsers.",
@@ -996,7 +996,7 @@
         },
         "styleTable": {
             "type": "object",
-            "description": "A style: style values, sections of theme roles, blocks of states and conditions, and the parts of the kind by their names.",
+            "description": "A style: style values, sections of theme roles, blocks of states and conditions, and the parts of the kind by their names. The theme roles of every layer apply in the order of the layers, so the own style of a node wins over its classes, and these over the component styles of the theme.",
             "additionalProperties": {"$ref": "#/$defs/part"},
             "properties": {
                 "background": {"$ref": "#/$defs/paints", "description": "The paint of the box, or a list of paints that lay one over another from the first: a color, a gradient or a theme surface."},

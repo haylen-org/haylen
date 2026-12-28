@@ -43,7 +43,7 @@ void GuiInspector::collectNodes(Context& context, const Gui& gui, std::vector<No
 void GuiInspector::collectNode(Context& context, const Component& node, std::size_t depth, std::span<const Drawn* const> records, std::vector<Node>& out) {
     const Component::CommonProperties& common = node.getCommon();
     const bool writing = node.pushWriting(context);
-    const bool themed = pushTheme(context, node);
+    const int pushed = pushTheme(context, node);
     Node& entry = out.emplace_back();
     entry.depth = depth;
     entry.kind = node.getKind();
@@ -69,24 +69,30 @@ void GuiInspector::collectNode(Context& context, const Component& node, std::siz
         collectNode(context, *child, depth + 1, records, out);
     }
 
-    if (themed) {
-        context.popStyle();
-    }
+    Component::popStyles(context, pushed);
 
     if (writing) {
         context.popWriting();
     }
 }
 
-bool GuiInspector::pushTheme(Context& context, const Component& node) {
+int GuiInspector::pushTheme(Context& context, const Component& node) {
+    int pushed = 0;
     const Component::CommonProperties& common = node.getCommon();
-    const Style* roles = common.style != nullptr ? common.style->getRoles().get() : nullptr;
-    if (common.theme.empty() && roles == nullptr) {
-        return false;
+    if (!common.theme.empty()) {
+        context.pushStyle(common.theme, nullptr, false);
+        ++pushed;
     }
 
-    context.pushStyle(common.theme, roles, false);
-    return true;
+    const ComponentStyle defaults;
+    const StyleResolver::Layers layers(defaults, node.getKindDescriptor(), context.getTheme(), common.variant, common.classes, common.style.get());
+    // clang-format off
+    layers.visitRoles([&](const std::shared_ptr<const Style>& roles) {
+        context.pushStyle({}, roles.get(), false);
+        ++pushed;
+    });
+    // clang-format on
+    return pushed;
 }
 
 // The style resolves under the themes and roles that the nodes around the node push, so the layers and the defaults of its kind read the theme the node draws in.
@@ -98,7 +104,7 @@ GuiInspector::NodeStyle GuiInspector::inspectStyle(Context& context, const Compo
 
     int pushed = 0;
     for (auto level = around.rbegin(); level != around.rend(); ++level) {
-        pushed += pushTheme(context, **level) ? 1 : 0;
+        pushed += pushTheme(context, **level);
     }
 
     NodeStyle style{.key = node.styleKey.getName()};
@@ -107,10 +113,7 @@ GuiInspector::NodeStyle GuiInspector::inspectStyle(Context& context, const Compo
         collectStyleValues(context, node, part, style.values);
     }
 
-    for (int index = 0; index < pushed; ++index) {
-        context.popStyle();
-    }
-
+    Component::popStyles(context, pushed);
     markApplied(style.values);
     if (node.motions == nullptr) {
         return style;

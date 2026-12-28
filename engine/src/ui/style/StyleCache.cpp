@@ -33,12 +33,17 @@ ResolvedStyle& StyleCache::store(StyleKey key, std::uint64_t revision) noexcept 
     return oldest->style;
 }
 
-void StyleCache::clear() noexcept {
+void StyleCache::clearStyles() noexcept {
     for (Entry& entry : entries) {
         entry.valid = false;
     }
 
     current = false;
+}
+
+void StyleCache::clear() noexcept {
+    clearStyles();
+    rolesCurrent = false;
 }
 
 } // namespace haylen::ui

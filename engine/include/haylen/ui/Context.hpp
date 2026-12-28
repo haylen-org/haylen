@@ -249,7 +249,7 @@ class Context final {
         layers.front().theme = &value;
     }
 
-    // Takes what changed in the theme that the active theme or a registered theme became: only the kinds that read a changed token, or whose component style changed, resolve their styles and record their paint again, the nodes that name a class do so when a class changed, and layout runs again when a changed token takes room. A new filter of pictures records every paint again.
+    // Takes what changed in the theme that the active theme or a registered theme became: only the kinds that read a changed token, or whose component style changed, resolve their styles and record their paint again, the nodes that name a class do so when a class changed, and layout runs again when a changed token or a value of a changed style takes room. A new filter of pictures records every paint again.
     void changeTheme(const Theme::Changes& changes, ComponentRegistry& components);
 
     // While a node is measured, arranged or drawn, every token it reads from the theme joins the tokens its kind reads, which a change of the theme compares with what it changes.

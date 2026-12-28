@@ -3,14 +3,17 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <vector>
 
+#include "haylen/ui/Style.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
 
 namespace haylen::ui {
 
-// The resolved styles of one node by the states and conditions they were resolved for, in storage that keeps its capacity, so a node that goes back to a set of states it had, such as a button that the pointer leaves, finds its style again without resolving or allocating. It also keeps the defaults of the kind of the node and the states and conditions that its style names, for the paint revision of the context they were made in.
+// The resolved styles of one node by the states and conditions they were resolved for, in storage that keeps its capacity, so a node that goes back to a set of states it had, such as a button that the pointer leaves, finds its style again without resolving or allocating. It also keeps the defaults of the kind of the node, the states and conditions that its style names and the theme roles that its layers set, for the paint revision of the context they were made in.
 class StyleCache final {
   public:
     static constexpr std::size_t kCapacity = 8;
@@ -22,6 +25,9 @@ class StyleCache final {
     [[nodiscard]] ResolvedStyle& store(StyleKey key, std::uint64_t revision) noexcept;
 
     // Forgets every style and the defaults, and keeps their storage.
+    void clearStyles() noexcept;
+
+    // Forgets the theme roles too, which stay in place until the node reads its layers again, so it tells whether they changed.
     void clear() noexcept;
 
     // The defaults of the kind and the names that every layer of the style holds, which the cache keeps for one revision.
@@ -40,6 +46,18 @@ class StyleCache final {
         return keys;
     }
 
+    // The theme roles that the layers of the node set, in the order they apply, which the cache keeps for one revision.
+    [[nodiscard]] bool hasCurrentRoles(std::uint64_t revision) const noexcept {
+        return rolesCurrent && rolesRevision == revision;
+    }
+    void setCurrentRoles(std::uint64_t revision) noexcept {
+        rolesCurrent = true;
+        rolesRevision = revision;
+    }
+    [[nodiscard]] std::vector<std::shared_ptr<const Style>>& getRoles() noexcept {
+        return roles;
+    }
+
   private:
     struct Entry {
         StyleKey key;
@@ -55,6 +73,9 @@ class StyleCache final {
     StyleKey keys;
     std::uint64_t defaultsRevision = 0;
     bool current = false;
+    std::vector<std::shared_ptr<const Style>> roles;
+    std::uint64_t rolesRevision = 0;
+    bool rolesCurrent = false;
 };
 
 } // namespace haylen::ui

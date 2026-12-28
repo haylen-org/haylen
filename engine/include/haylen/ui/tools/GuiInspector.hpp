@@ -161,8 +161,8 @@ class GuiInspector final {
     [[nodiscard]] static const Drawn* findDrawn(std::span<const Drawn* const> records, const Component& node) noexcept;
     static void collectNode(Context& context, const Component& node, std::size_t depth, std::span<const Drawn* const> records, std::vector<Node>& out);
 
-    // Pushes the theme and the roles of the text that a node gives itself and the nodes in it, and returns whether the context keeps them until its next `popStyle`.
-    [[nodiscard]] static bool pushTheme(Context& context, const Component& node);
+    // Pushes the theme and the theme roles that a node gives itself and the nodes in it, and returns how many layers the context keeps until `popStyle` takes each one off.
+    [[nodiscard]] static int pushTheme(Context& context, const Component& node);
     static void collectStyleValues(Context& context, const Component& node, std::string_view part, std::vector<StyleValue>& out);
     static void addStyleBlock(const StyleBlock& block, const StyleValue& origin, std::vector<StyleValue>& out);
     static void markApplied(std::vector<StyleValue>& values);

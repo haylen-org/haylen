@@ -63,6 +63,17 @@ class StyleResolver final {
             }
         }
 
+        // Calls the visitor with the theme roles of each layer that sets some, in the order they apply.
+        template <typename Visitor> void visitRoles(Visitor&& visitor) const {
+            // clang-format off
+            visit([&](const ComponentStyle& style) {
+                if (style.getRoles() != nullptr) {
+                    visitor(style.getRoles());
+                }
+            });
+            // clang-format on
+        }
+
         // The kind of the node, which names the parts and the style properties that the layers set.
         [[nodiscard]] const KindDescriptor& getKind() const noexcept {
             return kind;

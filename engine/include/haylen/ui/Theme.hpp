@@ -24,6 +24,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextCurve.hpp"
+#include "haylen/ui/Invalidation.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
 
 namespace haylen::ui {
@@ -501,11 +502,12 @@ class Theme final {
         std::bitset<kCount> bits;
     };
 
-    // What changes from one theme to another: the tokens whose values differ, the kinds whose component styles differ, whether any class differs, and whether the filter of the pictures differs, which loads every picture again.
+    // What changes from one theme to another: the tokens whose values differ, the kinds whose component styles differ, whether any class differs, whether a style that differs takes room or sets theme roles, and whether the filter of the pictures differs, which loads every picture again.
     struct Changes {
         Tokens tokens;
         std::vector<std::string> kinds{};
         bool classes = false;
+        bool layout = false;
         bool images = false;
 
         [[nodiscard]] bool isEmpty() const noexcept {
@@ -669,10 +671,12 @@ class Theme final {
     [[nodiscard]] const ComponentStyle* findClass(std::string_view className) const noexcept;
     void setClass(std::string className, std::shared_ptr<const ComponentStyle> style);
 
+    using NamedStyles = std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>>;
+
     // The style of a kind and the styles of its variants by their names.
     struct KindStyles {
         std::shared_ptr<const ComponentStyle> style;
-        std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>> variants;
+        NamedStyles variants;
 
         // Reads the styles that a kind added while the app runs brings: nothing, or an object with the `style` of the kind and its `variants` by name, in the form of the component styles of a theme. Throws `std::invalid_argument` for any other value.
         [[nodiscard]] static KindStyles fromJson(const core::Json& styles, std::string_view kind);
@@ -685,7 +689,7 @@ class Theme final {
     [[nodiscard]] const std::map<std::string, KindStyles, std::less<>>& getComponentStyles() const noexcept {
         return componentStyles;
     }
-    [[nodiscard]] const std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>>& getClasses() const noexcept {
+    [[nodiscard]] const NamedStyles& getClasses() const noexcept {
         return classes;
     }
 
@@ -939,7 +943,9 @@ class Theme final {
     [[nodiscard]] static std::bitset<kMetricCount> makeDensityMetrics();
     [[nodiscard]] static std::array<ForcedColor, kColorCount> makeForcedColors();
     static void mapForced(std::array<ForcedColor, kColorCount>& mapped, std::initializer_list<Color> roles, platform::SystemColors::Role color, float alpha) noexcept;
-    [[nodiscard]] static bool isSameStyle(const std::shared_ptr<const ComponentStyle>& first, const std::shared_ptr<const ComponentStyle>& second) noexcept;
+    // What the nodes that take a style, or one of the styles by their names, work out again, which is nothing between styles read from the same table.
+    [[nodiscard]] static Invalidation compareStyle(const std::shared_ptr<const ComponentStyle>& first, const std::shared_ptr<const ComponentStyle>& second);
+    [[nodiscard]] static Invalidation compareStyles(const NamedStyles& first, const NamedStyles& second);
     [[nodiscard]] static bool isSameImage(const std::optional<Image>& first, const std::optional<Image>& second) noexcept;
     [[nodiscard]] static float lerpNumber(float from, float to, float share) noexcept;
     [[nodiscard]] static Cast lerpCast(const Cast& from, const Cast& to, float share) noexcept;
@@ -953,7 +959,7 @@ class Theme final {
     std::array<std::optional<Cue>, kSoundCount> sounds{};
     std::map<std::string, std::string, std::less<>> fontFiles;
     std::map<std::string, KindStyles, std::less<>> componentStyles;
-    std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>> classes;
+    NamedStyles classes;
     graphics::Texture::Filter imageFilter = graphics::Texture::Filter::Nearest;
     ScrollPhysics scrollPhysics = ScrollPhysics::Platform;
     std::map<std::string, math::Color, std::less<>> palette;

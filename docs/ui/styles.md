@@ -321,11 +321,34 @@ A group costs the image of the node in a pass of its own, and a blur or a blurre
 
 A style also takes the sections of a theme file, `colors`, `metrics`, `fonts`, `surfaces` and `sounds`. They replace the roles of the theme for the node and every node inside it, as a theme of its own would, so the look of each kind follows them.
 
+Every [layer](#layers) of a style can set them: the style of a kind and of its variants, the component styles and the classes of a theme, and the own style of the node. The roles apply in the order of the layers, each over the one before, so a class sets roles over the component style of the theme, and the own style of the node wins over its classes. A role that no layer sets comes from the nodes around the node, or from the theme.
+
 ```lua
 local ui = require('haylen.ui')
 
 ui.mount(ui.row{style = {colors = {accent = '#FF2E9E62'}, metrics = {controlRadius = 40}},
     ui.button{text = 'Greener and rounder', variant = 'primary'},
+})
+```
+
+A class of a theme gives the same roles to every area that names it:
+
+```json
+{
+    "name": "shop",
+    "classes": {
+        "sale": {"colors": {"accent": "#FFD64545"}, "metrics": {"controlHeight": 72}}
+    }
+}
+```
+
+```lua
+local ui = require('haylen.ui')
+
+ui.setTheme(ui.loadTheme('themes/shop.json', 'light'))
+ui.mount(ui.column{gap = 16,
+    ui.row{class = 'sale', ui.button{text = 'Red and tall', variant = 'primary'}},
+    ui.row{class = 'sale', style = {metrics = {controlHeight = 48}}, ui.button{text = 'Red and low', variant = 'primary'}},
 })
 ```
 

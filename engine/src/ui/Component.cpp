@@ -479,12 +479,17 @@ void Component::settleChange(const KindDescriptor::Property& property) {
     invalidate(property.getInvalidation());
 }
 
-// The theme and the roles of the node come first, since its style resolves with the colors they give, and the roles of its text go over them for the node and the nodes inside it.
+// The theme and the roles of the layers of the node come first, each over the one before, since its style resolves with the colors they give, and the roles of its text go over them for the node and the nodes inside it.
 int Component::pushStyle(Context& context, bool drawing, bool measuring) {
     int count = 0;
-    const Style* roles = common.style != nullptr ? common.style->getRoles().get() : nullptr;
-    if (!common.theme.empty() || roles != nullptr) {
-        context.pushStyle(common.theme, roles, drawing);
+    if (!common.theme.empty()) {
+        context.pushStyle(common.theme, nullptr, drawing);
+        ++count;
+    }
+
+    followThemes(context);
+    for (const std::shared_ptr<const Style>& roles : styleCache->getRoles()) {
+        context.pushStyle({}, roles.get(), drawing);
         ++count;
     }
 
@@ -1869,13 +1874,12 @@ void Component::writeDefaultStyle(Context& context, ComponentStyle& style) const
     ring.outline = BoxStyle::Outline{.width = context.getMetric(Theme::Metric::FocusWidth), .color = Theme::Color::Focus, .offset = context.getMetric(Theme::Metric::FocusGap)};
 }
 
-// The cache keeps the defaults of the kind and the names that the layers hold for one paint revision, since both follow the theme, and a key holds only the states and conditions that some layer names, so a state that no layer names never resolves the style again.
-void Component::updateStyle(Context& context, bool measuring) {
+// A change of theme that reaches the kind, or a change of a class the node names, forgets the styles the node resolved and records its paint again, and the nodes inside, which read the roles of the node, do so once these change.
+void Component::followThemes(const Context& context) {
     if (styleCache == nullptr) {
         styleCache = std::make_unique<StyleCache>();
     }
 
-    // A change of theme that reaches the kind, or a change of a class the node names, forgets the styles the node resolved and records its paint again.
     const std::uint64_t kindRevision = getKindDescriptor().getThemeUse().revision;
     const bool classesChanged = !common.classes.empty() && classRevision != context.getClassRevision();
     if (kindRevision != themeRevision || classesChanged) {
@@ -1891,10 +1895,48 @@ void Component::updateStyle(Context& context, bool measuring) {
     }
 
     const std::uint64_t revision = context.getPaintRevision();
+    if (styleCache->hasCurrentRoles(revision)) {
+        return;
+    }
+
+    if (readRoles(context)) {
+        clearInnerStyles();
+    }
+
+    styleCache->setCurrentRoles(revision);
+}
+
+// Returns whether the roles differ from those that the node read before, whose storage they take.
+bool Component::readRoles(const Context& context) {
+    std::vector<std::shared_ptr<const Style>>& roles = styleCache->getRoles();
+    const StyleResolver::Layers layers(styleCache->getDefaults(), getKindDescriptor(), context.getTheme(), common.variant, common.classes, common.style.get());
+    std::size_t count = 0;
+    bool changed = false;
+
+    // clang-format off
+    layers.visitRoles([&](const std::shared_ptr<const Style>& found) {
+        if (count == roles.size()) {
+            roles.push_back(nullptr);
+        }
+
+        changed = changed || roles[count] != found;
+        roles[count] = found;
+        ++count;
+    });
+    // clang-format on
+
+    changed = changed || count != roles.size();
+    roles.resize(count);
+    return changed;
+}
+
+// The cache keeps the defaults of the kind and the names that the layers hold for one paint revision, since both follow the theme, and a key holds only the states and conditions that some layer names, so a state that no layer names never resolves the style again.
+void Component::updateStyle(Context& context, bool measuring) {
+    const std::uint64_t revision = context.getPaintRevision();
     ComponentStyle& defaults = styleCache->getDefaults();
     const StyleResolver::Layers layers(defaults, getKindDescriptor(), context.getTheme(), common.variant, common.classes, common.style.get());
     if (!styleCache->isCurrent(revision)) {
-        styleCache->clear();
+        styleCache->clearStyles();
         defaults = ComponentStyle{};
         writeDefaultStyle(context, defaults);
         styleCache->setCurrent(revision, layers.getKeys());
@@ -2011,10 +2053,12 @@ void Component::clearStyles(bool subtree) {
     resolvedStyle = nullptr;
     paintDirty = true;
     highlightDirty = true;
-    if (!subtree) {
-        return;
+    if (subtree) {
+        clearInnerStyles();
     }
+}
 
+void Component::clearInnerStyles() {
     for (const std::unique_ptr<Component>& child : children) {
         child->clearStyles(true);
     }
