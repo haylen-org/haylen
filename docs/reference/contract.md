@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 503 of the contract.
+The engine follows version 504 of the contract.
 
 ## The context ai
 
@@ -14317,8 +14317,8 @@ Where a wheel of a vehicle stands and what it touches.
 | `suspensionLength` | `f32` | The length of the suspension. |
 | `angularVelocity` | `f32` | The angular velocity. |
 | `steerAngle` | `f32` | The steer. |
-| `longitudinalSlip` | `f32` | The slip along the wheel. |
-| `lateralSlip` | `f32` | The slip across the wheel. |
+| `longitudinalSlip` | `f32` | The slip ratio of the tire as the step left it, how much faster or slower it turns than the ground passes under it, 0 while it holds and 1 once it is locked. |
+| `lateralSlip` | `f32` | The slip angle of the tire as the step left it, how far the ground passes under it across its direction, in radians. |
 
 #### The struct `WheeledVehicleMotion3D.VehicleEngine` of physics3d
 

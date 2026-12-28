@@ -37,6 +37,12 @@ class WheeledConstraint3D final : public WheeledVehicleMotion3D {
         float ground = 0.0F;
     };
 
+    // The speed over the ground in meters per second under which a slip counts as at this speed.
+    static constexpr float kSlowestSlip = 0.1F;
+
+    // Reads how much the tire of a wheel on the ground slips, with its center in the world.
+    void readSlip(const JPH::Wheel& wheel, JPH::Vec3Arg center, VehicleWheelState3D& state) const;
+
     static constexpr float kDegreesPerRadian = 180.0F / math::Math::kPi;
 
     static void setCurve(JPH::LinearCurve& target, const std::vector<math::Vec2>& points, float slipScale);

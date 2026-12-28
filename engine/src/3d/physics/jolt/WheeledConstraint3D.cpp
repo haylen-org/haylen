@@ -142,13 +142,34 @@ void WheeledConstraint3D::setGear(int value) {
     getController().GetTransmission().Set(value, 1.0F);
 }
 
-// A tire slips along and across its direction, which the wheels of tracks do not report.
 VehicleWheelState3D WheeledConstraint3D::getWheel(std::size_t index) const {
     VehicleWheelState3D state = VehicleConstraintBuilder3D::readWheel(*constraint, index);
-    const auto& wheel = static_cast<const JPH::WheelWV&>(*constraint->GetWheel(static_cast<JPH::uint>(index)));
-    state.longitudinalSlip = wheel.mLongitudinalSlip;
-    state.lateralSlip = wheel.mLateralSlip;
+    if (state.contact) {
+        readSlip(*constraint->GetWheel(static_cast<JPH::uint>(index)), Converter3D::toJolt(state.transform.position), state);
+    }
+
     return state;
+}
+
+// Jolt works its slips out before the engine and the ground act on the wheel, so the state reads them again from how the step left the wheel and its ground, on the scales of the friction curves. A slip is a share of the speed over the ground, which tells nothing about a wheel that all but stands, so it counts from a slowest speed on.
+void WheeledConstraint3D::readSlip(const JPH::Wheel& wheel, JPH::Vec3Arg center, VehicleWheelState3D& state) const {
+    JPH::Vec3 forward;
+    JPH::Vec3 up;
+    JPH::Vec3 right;
+    constraint->GetWheelLocalBasis(&wheel, forward, up, right);
+
+    const JPH::Body& chassis = *constraint->GetVehicleBody();
+    const JPH::Vec3 normal = wheel.GetContactNormal();
+    const JPH::Vec3 along = normal.Cross(chassis.GetRotation() * right).NormalizedOr(wheel.GetContactLongitudinal());
+    const float radius = wheel.GetSettings()->mRadius;
+    const JPH::Vec3 moved = chassis.GetPointVelocity(center - normal * radius) - wheel.GetContactPointVelocity();
+    const JPH::Vec3 passed = moved - normal * normal.Dot(moved);
+    const float rolled = passed.Dot(along);
+    const float slid = passed.Dot(along.Cross(normal));
+
+    const float speed = std::max(std::abs(rolled), kSlowestSlip);
+    state.longitudinalSlip = std::abs(wheel.GetAngularVelocity() * radius - rolled) / speed;
+    state.lateralSlip = math::Math::atan2(std::abs(slid), speed);
 }
 
 } // namespace haylen::physics3d::jolt

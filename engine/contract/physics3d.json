@@ -1040,12 +1040,12 @@
             {
               "name": "longitudinalSlip",
               "type": "f32",
-              "documentation": "The slip along the wheel."
+              "documentation": "The slip ratio of the tire as the step left it, how much faster or slower it turns than the ground passes under it, 0 while it holds and 1 once it is locked."
             },
             {
               "name": "lateralSlip",
               "type": "f32",
-              "documentation": "The slip across the wheel."
+              "documentation": "The slip angle of the tire as the step left it, how far the ground passes under it across its direction, in radians."
             }
           ]
         },
