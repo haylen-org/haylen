@@ -641,6 +641,24 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         finishScene(*scene);
     }
 
+    // Draws the world in `kSettleFrames` frames while `put` moves something a tenth of a meter in each, about one pixel and a half, from the left toward the right, and answers the place of the last frame, which the target keeps. A frame that the engine did not complete draws again from the same place, as the scene counts it.
+    float slide(const std::function<void(float)>& put) {
+        float place = -2.0F;
+        bool drew = false;
+        // clang-format off
+        playScene([this, &put, &place, &drew](core::Engine& engine) {
+            const bool repeats = drew && !engine.isFrameComplete();
+            place += repeats ? 0.0F : 0.1F;
+            drew = true;
+            put(place);
+            engine.getFrameComposer().beginCapture(target);
+            engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            engine.getFrameComposer().endCapture();
+        }, kSettleFrames);
+        // clang-format on
+        return place;
+    }
+
     // Plays frames of a scene that draws in every frame until the engine completes one, since a device that compiles pipelines in the background shows a view only once they compiled, and until a view that already shows takes the effects and the antialiasing that its camera names now, which it does once their programs are prepared.
     void waitForView() {
         const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
@@ -4343,36 +4361,16 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindASurfaceThatMovesUnderTemporalAntia
     camera.samples = 1;
     camera.antialiasing = "temporal";
 
-    // The box moves a tenth of a meter, about one pixel and a half, in each frame, from the left toward the right.
-    float place = -2.0F;
-    // clang-format off
-    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &place, box](core::Engine& engine) {
-        place += 0.1F;
-        world->setTransform(box, math::Mat4::compose({place, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
-        engine.getFrameComposer().beginCapture(target);
-        engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
-        engine.getFrameComposer().endCapture();
-    }));
-    // clang-format on
-    fixture->frames(kSettleFrames);
+    const float place = slide([this, box](float x) { world->setTransform(box, math::Mat4::compose({x, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})); });
+    const graphics::Image image = readTarget(target);
 
-    std::optional<graphics::Image> image;
-    const core::LifetimeSource reading;
-    // clang-format off
-    fixture->engine().getGraphics().readTarget(target, [&image](core::Result<graphics::Image> read) {
-        image = std::move(read).getValue();
-    }, reading.getLifetime());
-    // clang-format on
-    ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
-
-    // The box moved on while the read waited, so the points it checks hold for the few frames before the place it holds now.
     const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     const math::Vec3 behind = camera.project({place - 1.5F, 0.0F, 0.4F}, destination);
     const math::Vec3 start = camera.project({-1.5F, 0.0F, 0.4F}, destination);
-    expectColor(*image, static_cast<int>(behind.x), kSize / 2, math::Color::black());
-    expectColor(*image, static_cast<int>(start.x), kSize / 2, math::Color::black());
+    expectColor(image, static_cast<int>(behind.x), kSize / 2, math::Color::black());
+    expectColor(image, static_cast<int>(start.x), kSize / 2, math::Color::black());
     const math::Vec3 inside = camera.project({place - 0.1F, 0.0F, 0.4F}, destination);
-    expectColor(*image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
+    expectColor(image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
 }
 
 // A floor and a cube under a sun with shadows and temporal antialiasing look the same in the frame that follows a move of the origin of their world by a kilometer, once the camera moved with it: nothing jumps, the shadow stays and the smooth edges keep the frames they gathered, as they do when nothing happened.
@@ -9452,38 +9450,21 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindAMeshThatItsPaletteMovesUnderTempor
     camera.samples = 1;
     camera.antialiasing = "temporal";
 
-    float place = -2.0F;
     // clang-format off
-    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &place, figure](core::Engine& engine) {
-        place += 0.1F;
-        const std::array palette{math::Mat4::compose({place, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})};
+    const float place = slide([this, figure](float x) {
+        const std::array palette{math::Mat4::compose({x, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})};
         world->setPalette(figure, palette);
-        engine.getFrameComposer().beginCapture(target);
-        engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
-        engine.getFrameComposer().endCapture();
-    }));
+    });
     // clang-format on
-    fixture->frames(kSettleFrames);
+    const graphics::Image image = readTarget(target);
 
-    std::optional<graphics::Image> image;
-    const core::LifetimeSource reading;
-    // clang-format off
-    fixture->engine().getGraphics().readTarget(target, [&image](core::Result<graphics::Image> read) {
-        image = std::move(read).getValue();
-    }, reading.getLifetime());
-    // clang-format on
-
-    // The next frame copies the image, and the bar moves on in every frame that the read then takes to arrive, so the points hold for the place of that frame.
-    fixture->frames(1);
-    const float shown = place;
-    ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
     const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
-    const math::Vec3 behind = camera.project({shown - 1.5F, 0.0F, 0.0F}, destination);
+    const math::Vec3 behind = camera.project({place - 1.5F, 0.0F, 0.0F}, destination);
     const math::Vec3 start = camera.project({-1.5F, 0.0F, 0.0F}, destination);
-    expectColor(*image, static_cast<int>(behind.x), kSize / 2, math::Color::black());
-    expectColor(*image, static_cast<int>(start.x), kSize / 2, math::Color::black());
-    const math::Vec3 inside = camera.project({shown - 0.1F, 0.0F, 0.0F}, destination);
-    expectColor(*image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
+    expectColor(image, static_cast<int>(behind.x), kSize / 2, math::Color::black());
+    expectColor(image, static_cast<int>(start.x), kSize / 2, math::Color::black());
+    const math::Vec3 inside = camera.project({place - 0.1F, 0.0F, 0.0F}, destination);
+    expectColor(image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
 }
 
 // Every effect of the screen that measures its light with noise that turns from frame to frame, and the temporal antialiasing over it, gather every pattern of the noise and every offset of the jitter of a still view and then keep its image, so a still view shows a still image.
