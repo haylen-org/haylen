@@ -47,7 +47,12 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// The plinth reads the normals of its mesh alone, in the views, the G-buffer and the shadow maps, and takes the shadows of every filter, the soft ones of PCSS and the moments of the variance filters included.
+// The plinth reads the normals of its mesh alone, in the views, the G-buffer, the shadow maps and the outline of a test that picks it, and takes the shadows of every filter, the soft ones of PCSS and the moments of the variance filters included. The lines of `stereo` draw both eyes of a headset in one pass.
 @variants surface3d (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
 @variants surface3d (gbuffer) (normal) [motion] [logdepth]
+@variants surface3d (outline) (normal) [logdepth]
 @variants surface3d (caster)
+@variants surface3d (stereo) (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (stereo) (gbuffer) (normal) [motion] [logdepth]
+@variants surface3d (stereo) (outline) (normal) [logdepth]
+@variants surface3d (stereo) (caster)
