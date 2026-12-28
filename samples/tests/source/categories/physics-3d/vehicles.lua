@@ -37,7 +37,7 @@ end
 -- The rear tires of the car hold a little more across the wheel than the front ones, as the wider rear tires of a road car do, so the car slides wide at the limit instead of swinging its driven rear out.
 Vehicles.rearTire = {{0, 0}, {0.05, 1.4}, {0.35, 1.2}}
 
--- The vehicles of nodes: the model of the chassis and of its wheels in `content/physics-3d/vehicles.glb`, where the chassis starts, the properties of its `vehicle3d` component and its wheels, each at `x`, `z` under the chassis with whether it steers, is driven or runs in a track and the lateral friction of its tire. A car of 1.3 tonnes with its mass low and its rear wheels driven on tires that grip more, a motorcycle of 300 kilograms with its rider, whose mass lies at the bottom of its chassis, so its lean holds it upright while it stands, and a tank of 12 tonnes.
+-- The vehicles of nodes: the model of the chassis and of its wheels in `content/physics-3d/vehicles.glb`, where the chassis starts, the properties of its `vehicle3d` component and its wheels, each at `x`, `z` under the chassis with whether it steers, is driven or runs in a track and the lateral friction of its tire. A car of 1.3 tonnes with its mass low and its rear wheels driven on tires that grip more, a motorcycle of 300 kilograms with its rider, whose mass lies at the bottom of its chassis, so its lean holds it upright while it stands, and a tank of 12 tonnes, whose tracks slide sideways as easily as steel does, so its engine turns it on the spot.
 Vehicles.kinds = {
     car = {
         model = 'Car', wheelModel = 'CarWheel', start = {-10, 0.8, -8.5},
@@ -54,10 +54,13 @@ Vehicles.kinds = {
     tank = {
         model = 'Tank', wheelModel = 'TankWheel', start = {-9, 1.2, -3.2},
         vehicle = {size = m.vec3(3.4, 1, 6.4), mass = 12000, centerOfMass = m.vec3(0, -0.3, 0), maxTorque = 1500, drive = 'tracks'},
-        wheel = {height = -0.3, radius = 0.4, width = 0.42, suspensionMinLength = 0.2, suspensionMaxLength = 0.4},
+        wheel = {height = -0.3, radius = 0.4, width = 0.42, suspensionMinLength = 0.2, suspensionMaxLength = 0.4, trackLateralFriction = 1},
         wheels = Vehicles.trackWheels(),
     },
 }
+
+-- How the tank turns: under the throttle its inner track runs this share slower, which draws a wide arc, and without throttle its tracks run against each other, with as much gas as holds the turning rate in radians per second.
+Vehicles.tankTurn = {throttle = 0.2, slower = 0.45, rate = 1.1, gain = 2}
 
 -- The motorboat of 900 kilograms over a box of its hull, which floats with its keel about 0.2 meters under the water, and the propeller under its stern.
 Vehicles.boat = {start = {-6, -0.1, 7}, size = {1.5, 0.6, 3.9}, center = {0, -0.05, 0}, mass = 900, thrustPoint = {0, -0.3, 1.9}, maxThrust = 3000}
@@ -181,7 +184,7 @@ function Vehicles:addRide(name)
         wheel:addComponent('vehicleWheel3d', {
             radius = kind.wheel.radius, width = kind.wheel.width,
             suspensionMinLength = kind.wheel.suspensionMinLength, suspensionMaxLength = kind.wheel.suspensionMaxLength,
-            maxSteerAngle = place.steer or 0, driven = place.driven or false, track = place.track or 'none', lateralFriction = place.lateralFriction,
+            maxSteerAngle = place.steer or 0, driven = place.driven or false, track = place.track or 'none', lateralFriction = place.lateralFriction, trackLateralFriction = kind.wheel.trackLateralFriction,
         })
         self:showNode(wheel:add({name = 'model'}), kind.wheelModel, looks.Wheel)
     end
@@ -392,7 +395,21 @@ function Vehicles:stopAt(heading)
     return far - reach
 end
 
--- The car and the motorcycle steer their front wheels, the tank runs its tracks against each other to turn, spinning on the spot without throttle, and the boat turns its rudder. The vehicles that the person does not drive keep their brakes on.
+-- Drives the tank by its two tracks: it bends its way under the throttle, and turns on the spot without it.
+function Vehicles:driveTank(drive, throttle, steer)
+    local turn = Vehicles.tankTurn
+    local inner = 1 - turn.slower * math.abs(steer)
+    if math.abs(throttle) < turn.throttle and steer ~= 0 and drive.body then
+        local rate = -drive.body.angularVelocity.y * (steer < 0 and -1 or 1)
+        throttle = m.saturate((turn.rate * math.abs(steer) - rate) * turn.gain)
+        inner = -1
+    end
+    drive.forward = throttle
+    drive.leftRatio = steer < 0 and inner or 1
+    drive.rightRatio = steer > 0 and inner or 1
+end
+
+-- The car and the motorcycle steer their front wheels, the tank its tracks and the boat its rudder. The vehicles that the person does not drive keep their brakes on.
 function Vehicles:fixedUpdate(step)
     self.clock = self.clock + step
     local throttle, steer, brake = self:driving()
@@ -401,9 +418,7 @@ function Vehicles:fixedUpdate(step)
         local picked = name == self.picked
         drive.brake = picked and brake or 1
         if name == 'tank' then
-            drive.forward = picked and (math.abs(throttle) >= math.abs(steer) and throttle or math.abs(steer)) or 0
-            drive.leftRatio = picked and steer < 0 and -1 or 1
-            drive.rightRatio = picked and steer > 0 and -1 or 1
+            self:driveTank(drive, picked and throttle or 0, picked and steer or 0)
         else
             drive.forward = picked and throttle or 0
             drive.right = picked and steer or 0
@@ -437,7 +452,7 @@ function Vehicles:codeText()
     local kind = Vehicles.kinds[self.picked]
     local spec = kind.vehicle
     local first = kind.wheels[1]
-    local wheel = string.format("wheel:addComponent('vehicleWheel3d', {radius = %g, %s})", kind.wheel.radius, first.track and "track = 'left', driven = true" or 'maxSteerAngle = ' .. first.steer)
+    local wheel = string.format("wheel:addComponent('vehicleWheel3d', {radius = %g, %s})", kind.wheel.radius, first.track and "track = 'left', trackLateralFriction = 1" or 'maxSteerAngle = ' .. first.steer)
     if self.picked == 'car' then
         local points = {}
         for _, point in ipairs(Vehicles.rearTire) do
@@ -452,7 +467,7 @@ function Vehicles:codeText()
         wheel,
         'local drive = physics3d.vehicle(chassis)',
         steering,
-        self.picked == 'tank' and 'drive.forward, drive.leftRatio = -y, x < 0 and -1 or 1' or 'drive.forward, drive.right = -y, x',
+        self.picked == 'tank' and 'drive.forward, drive.leftRatio, drive.rightRatio = -y, x < 0 and 1 + 0.45 * x or 1, x > 0 and 1 - 0.45 * x or 1' or 'drive.forward, drive.right = -y, x',
         grip,
     }, '\n')
 end

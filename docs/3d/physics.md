@@ -650,14 +650,18 @@ function Scene:fixedUpdate(seconds)
 end
 ```
 
-A [`TrackedVehicle3D`](../lua-api/physics3d.md#trackedvehicle3d), which `world:addTrackedVehicle` makes, runs on two tracks, such as a tank or a bulldozer. Each track lists its wheels and names the driven wheel, which the engine turns through the gearbox, and the track turns its other wheels at the same speed. A track grips the ground under all of its wheels with much more friction than a tire, so a tracked vehicle climbs slopes that a car of the same mass cannot. It has no steering wheels: it steers by running its tracks at different speeds. The inputs `leftRatio` and `rightRatio` set how fast each track runs as a share of the speed the engine gives it, so `0.5` on one side turns toward that side, and a ratio of `-1` on one side with the throttle open turns the vehicle on the spot.
+A [`TrackedVehicle3D`](../lua-api/physics3d.md#trackedvehicle3d), which `world:addTrackedVehicle` makes, runs on two tracks, such as a tank or a bulldozer. Each track lists its wheels and names the driven wheel, which the engine turns through the gearbox, and the track turns its other wheels at the same speed. A track grips the ground under all of its wheels with much more friction than a tire, so a tracked vehicle climbs slopes that a car of the same mass cannot. It has no steering wheels: it steers by running its tracks at different speeds. The inputs `leftRatio` and `rightRatio` set how fast each track runs as a share of the speed the engine gives it, so `0.5` on one side turns toward that side, and a ratio of `-1` on one side with the throttle open turns the vehicle on the spot. A turn drags the tracks sideways over the ground, and the longer the tracks and the more they hold sideways, the more force it takes. A heavy tank that stands almost still in such a turn needs a lower `lateralFriction` of its wheels, such as `1`, or an engine with more torque.
 
 ```lua
 function Scene:fixedUpdate(seconds)
-    local steer = input.value('steer')
-    tank.forward = math.max(input.value('throttle'), math.abs(steer))
-    tank.leftRatio = steer < 0 and -1 or 1
-    tank.rightRatio = steer > 0 and -1 or 1
+    local throttle, steer = input.value('throttle'), input.value('steer')
+    local inner = 1 - 0.5 * math.abs(steer)
+    if throttle == 0 and steer ~= 0 then
+        throttle, inner = math.abs(steer), -1
+    end
+    tank.forward = throttle
+    tank.leftRatio = steer < 0 and inner or 1
+    tank.rightRatio = steer > 0 and inner or 1
     self.world:step(seconds)
 end
 ```
