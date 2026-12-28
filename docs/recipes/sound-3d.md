@@ -1,6 +1,6 @@
 # 📻 A sound with a place in 3D
 
-A radio flies around the camera, and its sound comes from where it is, louder when it is near.
+A radio flies in a circle before the camera, and its sound comes from where it is: from the left, from the right, and louder when it is near.
 
 ```lua
 local audio = require('haylen.audio')
@@ -37,7 +37,7 @@ end
 
 function Room:update(dt)
     local angle = haylen.elapsed() * 0.8
-    local place = m.vec3(math.sin(angle) * 5, 1, math.cos(angle) * 5)
+    local place = m.vec3(math.sin(angle) * 3, 1, math.cos(angle) * 3)
     self.radio.transform = m.compose(place, m.fromAxisAngle(m.up(), angle))
 
     -- The voice moves with the radio, and the camera is the ear.

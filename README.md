@@ -200,7 +200,7 @@ Put the root of the repository on `PATH` to run `haylen` from any folder, the wa
 Coding agents write correct apps with Haylen, because they can look everything up and check what they made:
 
 - The short guide [`docs/llms.txt`](docs/llms.txt), which every engine SDK holds too, says what an app is made of, the rules that cause most mistakes and where each subject is. An agent reads it whole before it writes an app.
-- The [recipes](docs/recipes/README.md) are whole small apps to start from, in 2D, in 3D and of interface.
+- The [recipes](docs/recipes/README.md) are whole small apps to start from, in 2D, in 3D and of interface, and the tests of the engine play every one.
 - The C++ and Lua APIs share one vocabulary, and every Lua module has a complete reference with examples.
 - An error says what was wrong and what is expected.
 - One command, `haylen`, builds, runs, checks and tests everything, and the headless player runs a whole app without a window.

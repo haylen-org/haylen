@@ -4,7 +4,7 @@ Each recipe is a small app that does one thing people often want, such as a char
 
 To try one, make an app with `haylen app new my-app`, put the code of the page in its `source/main.lua` in the place of what is there and start it with `haylen app run my-app`. For a recipe of 3D, first remove the key `graphics3d` from the `haylen.json` of the new app, whose empty list `features` leaves 3D out. Then change one thing at a time: a saved file reloads in the running app.
 
-The file [`llms.txt`](../llms.txt) is a short guide for an AI that writes apps, and it starts from these recipes.
+The tests of the engine play every recipe and fail when one raises an error, as the [testing guide](../tools/testing.md#the-recipes-of-the-docs) describes. The file [`llms.txt`](../llms.txt) is a short guide for an AI that writes apps, and it starts from these recipes.
 
 ## 2D
 
@@ -30,7 +30,7 @@ The file [`llms.txt`](../llms.txt) is a short guide for an AI that writes apps, 
 | 💡 Light | A sun, a lamp and a spot with shadows, each with a key. | [`light-3d.md`](light-3d.md) |
 | 🎆 Particles | A campfire that lights the ground, and bursts of sparks. | [`particles-3d.md`](particles-3d.md) |
 | 🧱 Physics | A wall of crates that a thrown ball breaks. | [`physics-3d.md`](physics-3d.md) |
-| 📻 Sound | A radio that flies around the camera and sounds from its place. | [`sound-3d.md`](sound-3d.md) |
+| 📻 Sound | A radio that flies in a circle and sounds from its place. | [`sound-3d.md`](sound-3d.md) |
 
 ## Every app
 

@@ -1,13 +1,13 @@
 name: CI
 
-# The workflow builds and tests the engine on Linux, Windows, macOS and the web, and only tests: it publishes nothing, and tags and releases start no run. A push to `main` or a pull request runs the engine tests, the GPU tests and the SDK of each of the four platforms. A run started by hand takes the input `platform`, one of the four or `all`, and a run of `linux` or `all` also runs the sanitizers, the check of GCC, the rules of the code, the fuzzers, the ports and the proof of glTF. The static checks of the code run in the workflow `Code Checks`, and the tests of each family of devices, such as `Apple Devices`, `Android Devices` or `CarPlay`, in a workflow of their own that runs only by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
+# The workflow builds and tests the engine on Linux, Windows, macOS and the web, and only tests: it publishes nothing, and tags and releases start no run. A push to `main` or a pull request runs the engine tests, the GPU tests and the SDK of each of the four platforms. A run started by hand takes the input `platform`, one of the four or `all`, and a run of `linux` or `all` also runs the sanitizers, the check of GCC, the rules of the code, the fuzzers, the ports and the proof of glTF. The static checks of the code run in the workflow `Code Checks`, and the tests of each family of devices, such as `Apple Devices`, `Android Devices` or `CarPlay`, in a workflow of their own that runs only by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit, besides a change of the recipes or of the guide for an AI, whose apps the engine tests play.
 on:
   # A push to any other branch runs nothing, since each line of work checks its fixes on its own machines before the coordinator of the lines joins them onto `main`.
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "extras/**"]
+    paths: ["**", "!**.md", "!docs/**", "!extras/**", "docs/recipes/**", "docs/llms.txt"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "extras/**"]
+    paths: ["**", "!**.md", "!docs/**", "!extras/**", "docs/recipes/**", "docs/llms.txt"]
   workflow_dispatch:
     inputs:
       platform:

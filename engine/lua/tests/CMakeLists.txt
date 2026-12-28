@@ -277,6 +277,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   toolkit/ContractValuesTests.cpp
   toolkit/ObjectEventsTests.cpp
   toolkit/PluginModulesTests.cpp
+  toolkit/RecipeTests.cpp
   toolkit/ReferenceTests.cpp
   toolkit/ToolkitTests.cpp
   ui/accessibility/AccessibilityTreeTests.cpp
