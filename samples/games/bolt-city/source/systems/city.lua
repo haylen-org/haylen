@@ -121,8 +121,8 @@ function City:restore(saved)
         car:load(saved.cars[index])
     end
     self.player.hearts = saved.hearts
-    self.robots.beaten = saved.beaten or 0
-    self.arsenal:select(saved.weapon or 1)
+    self.robots.beaten = saved.beaten
+    self.arsenal:take(saved.weapon)
     self.player:wakeAt(saved.place[1], saved.place[2] + 0.1, saved.place[3], saved.angle)
 end
 

@@ -31,15 +31,20 @@ function Arsenal:newBubble()
     return self.city.world:add({mesh = look.mesh, materials = look.materials, castsShadows = false})
 end
 
--- Takes the weapon at a place of the list into the hand.
+-- Changes to the weapon at a place of the list, unless it is in the hand.
 function Arsenal:select(index)
     if index == self.index or not self.weapons[index] then
         return
     end
+    self:take(index)
+    sound.play('swap', self.city.player.position)
+end
+
+-- Puts a weapon into the hand without a sound, such as the one of a saved game.
+function Arsenal:take(index)
     self:current():release()
     self.index = index
     self.city.player:hold(self:current().name)
-    sound.play('swap', self.city.player.position)
 end
 
 -- Takes the next weapon for 1 or the one before for -1.

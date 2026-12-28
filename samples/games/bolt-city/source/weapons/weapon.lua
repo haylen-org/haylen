@@ -68,7 +68,7 @@ end
 function Weapon.release()
 end
 
--- Sends a sphere with a look on its way. The table `flight` holds the look, the speed, the share of gravity, the seconds that it flies at most, and the kind of particles and of size that it leaves behind.
+-- Sends a sphere with a look on its way. The table `flight` holds the look, the speed, the share of gravity and the seconds that it flies at most, next to what its weapon keeps for itself.
 function Weapon:fly(flight, muzzle, direction)
     local city = self.city
     flight.body = city.physics:addBody({
