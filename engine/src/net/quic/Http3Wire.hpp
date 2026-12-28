@@ -118,12 +118,10 @@ class Http3Wire final {
     // Reads the payload of the frame of the settings of the other side, ignoring the settings it does not know, and throws `Error` for a setting that repeats, one of HTTP/2 or a value that a setting does not take.
     [[nodiscard]] static Settings readSettings(std::span<const std::byte> payload);
 
-    static void writeGoaway(std::vector<std::byte>& output, std::uint64_t id);
-
     // Reads the stream or push ID of a frame that ends the connection, and throws `Error` for a payload that holds other than one integer.
     [[nodiscard]] static std::uint64_t readGoaway(std::span<const std::byte> payload);
 
-    // The draft that a connection speaks with a peer that announced these settings, the newest that both sides speak, of which draft 17 needs `RESET_STREAM_AT` of QUIC on the connection, or none for a peer without WebTransport or datagrams.
+    // The draft that a connection speaks with a peer that announced these settings, the newest that both sides speak, or none for a peer without WebTransport or datagrams.
     [[nodiscard]] static std::optional<Draft> chooseDraft(const Settings& peer) noexcept;
 
   private:
