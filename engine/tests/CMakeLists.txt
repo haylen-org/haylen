@@ -340,6 +340,7 @@ set(HAYLEN_TEST_SOURCES
   3d/particles/ContractHarbor3DTests.cpp
   3d/particles/ParticleEffect3DTests.cpp
   3d/particles/ParticleEmitter3DTests.cpp
+  3d/particles/Particles3DPluginTests.cpp
   3d/particles/Emitters3DServiceTests.cpp
   3d/particles/FluidSolver3DTests.cpp
   3d/particles/GpuSimulation3DTests.cpp

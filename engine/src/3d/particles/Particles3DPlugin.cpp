@@ -119,7 +119,7 @@ void Particles3DPlugin::addEffectType(core::Engine& engine) {
                     return manager.load<graphics::Texture>("texture", path, assetOptions({.type = "texture", .path = path, .options = options}, request.options));
                 },
                 .model = [&](const std::string& path) { return manager.load<graphics3d::Model3D>("model3d", path); },
-                .sound = [&](const std::string& path) { return manager.load<audio::Sound>("sound", path); },
+                .sound = [&](const std::string& path) { return audio::Sound(manager.load<std::shared_ptr<audio::SoundData>>("sound", path)); },
             });
             return effect;
         },
