@@ -151,6 +151,9 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
         QuicWebTransports& transports;
         core::ContractCallback listener;
         core::LifetimeSource lifetime;
+
+        // Why the socket failed last, which ends the session once the socket ends.
+        std::string socketFailure = "The UDP socket of the WebTransport session closed.";
         State state = State::Resolving;
         Target target;
         NetworkAddress address;

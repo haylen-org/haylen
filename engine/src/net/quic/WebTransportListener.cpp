@@ -47,7 +47,7 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
         std::vector<std::byte> early;
     };
 
-    Connections(WebTransportServer& value, std::unique_ptr<QuicTls> serverTls, std::size_t limit, float silence, WebTransportServer::Clock time) : server(value), tls(std::move(serverTls)), maxConnections(limit), keepAlive(silence), clock(std::move(time)) {}
+    Connections(core::JobSystem& jobSystem, WebTransportServer& value, std::unique_ptr<QuicTls> serverTls, const WebTransportServer::Options& options) : jobs(jobSystem), server(value), tls(std::move(serverTls)), maxConnections(options.maxConnections), keepAlive(options.keepAlive), clock(options.clock ? options.clock : &WebTransportListener::getSteadySeconds), host(options.host), port(options.port), failureHint(options.failureHint) {}
 
     // The connections end before the routes that they remove.
     ~Connections() override {
@@ -60,8 +60,10 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
     void addRoute(std::span<const std::uint8_t> id, QuicConnection& connection) override;
     void removeRoute(std::span<const std::uint8_t> id) override;
 
-    void receive(std::span<const std::uint8_t> datagram, std::string_view host, int port);
-    void send(std::string_view host, int port, std::span<const std::byte> packet);
+    void open();
+    void recover();
+    void receive(std::span<const std::uint8_t> datagram, std::string_view from, int fromPort);
+    void send(std::string_view to, int toPort, std::span<const std::byte> packet);
     void flush();
     void endLate();
     void removeClosed();
@@ -70,13 +72,19 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
     // Whether the server asks a new client to confirm its address before it takes a place.
     [[nodiscard]] bool isCrowded() const noexcept;
 
+    core::JobSystem& jobs;
     WebTransportServer& server;
     QuicRetry retry;
     std::unique_ptr<QuicTls> tls;
     std::size_t maxConnections = 0;
     float keepAlive = 0.0F;
     WebTransportServer::Clock clock;
+    std::string host;
+    int port = 0;
+    std::string failureHint;
     std::unique_ptr<UdpSocket> socket;
+    bool socketOpened = false;
+    bool socketEnded = false;
     std::map<std::string, QuicConnection*, std::less<>> routes;
     std::map<std::uint32_t, Session*> players;
     std::vector<std::unique_ptr<Session>> sessions;
@@ -85,22 +93,8 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
 WebTransportListener::WebTransportListener(core::JobSystem& jobs, const WebTransportServer::Options& options, WebTransportServer& owner) {
     const bool development = options.certificate == WebTransportServer::Certificate::Development;
     std::unique_ptr<QuicTls> tls = development ? QuicTls::makeDevelopmentServer() : QuicTls::makeServer(options.certificateFile, options.keyFile);
-    connections = std::make_unique<Connections>(owner, std::move(tls), options.maxConnections, options.keepAlive, options.clock ? options.clock : &WebTransportListener::getSteadySeconds);
-    UdpSocket::Options settings;
-    settings.host = options.host;
-    settings.port = options.port;
-    settings.failureHint = options.failureHint;
-    connections->socket = std::make_unique<UdpSocket>(jobs, std::move(settings));
-
-    Connections& held = *connections;
-    // clang-format off
-    std::ignore = held.socket->received.connect([&held](std::span<const std::uint8_t> datagram, std::string_view host, int port) {
-        held.receive(datagram, host, port);
-    });
-    std::ignore = held.socket->failed.connect([&held](std::string_view text) {
-        held.server.fail(text);
-    });
-    // clang-format on
+    connections = std::make_unique<Connections>(jobs, owner, std::move(tls), options);
+    connections->open();
 }
 
 double WebTransportListener::getSteadySeconds() {
@@ -133,6 +127,7 @@ std::string WebTransportListener::getCertificateHash() const {
 
 void WebTransportListener::pump() {
     connections->socket->pump();
+    connections->recover();
     connections->endLate();
     connections->flush();
     connections->removeClosed();
@@ -193,6 +188,39 @@ void WebTransportListener::detach() noexcept {
     connections.reset();
 }
 
+void WebTransportListener::Connections::open() {
+    UdpSocket::Options settings;
+    settings.host = host;
+    settings.port = port;
+    settings.failureHint = failureHint;
+    socketOpened = false;
+    socketEnded = false;
+    socket = std::make_unique<UdpSocket>(jobs, std::move(settings));
+
+    // clang-format off
+    std::ignore = socket->opened.connect([this] {
+        socketOpened = true;
+        port = socket->getPort();
+    });
+    std::ignore = socket->received.connect([this](std::span<const std::uint8_t> datagram, std::string_view sender, int senderPort) {
+        receive(datagram, sender, senderPort);
+    });
+    std::ignore = socket->failed.connect([this](std::string_view text) {
+        server.fail(text);
+    });
+    std::ignore = socket->closed.connect([this] {
+        socketEnded = true;
+    });
+    // clang-format on
+}
+
+// A socket that failed to receive opens again on its port, and its connections go on, since QUIC names them by their IDs and not by the socket, while a socket that never bound told the server why.
+void WebTransportListener::Connections::recover() {
+    if (socketEnded && socketOpened) {
+        open();
+    }
+}
+
 void WebTransportListener::Connections::addRoute(std::span<const std::uint8_t> id, QuicConnection& connection) {
     routes.insert_or_assign(std::string(reinterpret_cast<const char*>(id.data()), id.size()), &connection);
 }
@@ -204,16 +232,16 @@ void WebTransportListener::Connections::removeRoute(std::span<const std::uint8_t
 }
 
 // A datagram goes to the connection that its destination ID names, and the first datagram of a client starts a connection. A datagram that names no connection and starts none, such as one of a connection that ended, is let go, as QUIC asks.
-void WebTransportListener::Connections::receive(std::span<const std::uint8_t> datagram, std::string_view host, int port) {
+void WebTransportListener::Connections::receive(std::span<const std::uint8_t> datagram, std::string_view from, int fromPort) {
     const std::span<const std::byte> bytes = std::as_bytes(datagram);
     std::span<const std::uint8_t> id;
-    const std::optional<NetworkAddress> sender = NetworkAddress::parse(host);
+    const std::optional<NetworkAddress> sender = NetworkAddress::parse(from);
     if (!sender || !QuicConnection::readDestination(bytes, id)) {
         return;
     }
 
     if (const auto found = routes.find(std::string_view(reinterpret_cast<const char*>(id.data()), id.size())); found != routes.end()) {
-        found->second->receive(*sender, port, bytes);
+        found->second->receive(*sender, fromPort, bytes);
         return;
     }
 
@@ -222,19 +250,19 @@ void WebTransportListener::Connections::receive(std::span<const std::uint8_t> da
         return;
     }
 
-    const std::optional<QuicRetry::Reading> reading = retry.read(*sender, port, bytes);
+    const std::optional<QuicRetry::Reading> reading = retry.read(*sender, fromPort, bytes);
     if (!reading || reading->token == QuicRetry::Reading::Token::Refused) {
         return;
     }
 
     const bool confirmed = reading->token == QuicRetry::Reading::Token::Confirmed;
     if (!confirmed && isCrowded()) {
-        send(host, port, retry.write(*sender, port, bytes));
+        send(from, fromPort, retry.write(*sender, fromPort, bytes));
         return;
     }
 
     auto session = std::make_unique<Session>(*this, clock());
-    session->http = Http3Connection::accept(*tls, *sender, port, bytes, *session, *this, confirmed ? &reading->original : nullptr);
+    session->http = Http3Connection::accept(*tls, *sender, fromPort, bytes, *session, *this, confirmed ? &reading->original : nullptr);
     if (session->http) {
         session->http->getQuic().setKeepAlive(keepAlive);
         sessions.push_back(std::move(session));
@@ -247,17 +275,17 @@ bool WebTransportListener::Connections::isCrowded() const noexcept {
     return 2 * unconfirmed + 1 >= maxConnections - (sessions.size() - unconfirmed);
 }
 
-void WebTransportListener::Connections::send(std::string_view host, int port, std::span<const std::byte> packet) {
+void WebTransportListener::Connections::send(std::string_view to, int toPort, std::span<const std::byte> packet) {
     if (socket->getState() == UdpSocket::State::Open) {
-        socket->send(host, port, std::span(reinterpret_cast<const std::uint8_t*>(packet.data()), packet.size()));
+        socket->send(to, toPort, std::span(reinterpret_cast<const std::uint8_t*>(packet.data()), packet.size()));
     }
 }
 
 void WebTransportListener::Connections::flush() {
     for (const std::unique_ptr<Session>& session : sessions) {
         // clang-format off
-        session->http->getQuic().flush([this](std::string_view host, int port, std::span<const std::byte> packet) {
-            send(host, port, packet);
+        session->http->getQuic().flush([this](std::string_view to, int toPort, std::span<const std::byte> packet) {
+            send(to, toPort, packet);
         });
         // clang-format on
     }

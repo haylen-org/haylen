@@ -75,7 +75,6 @@ void Http3Connection::opened() {
         .maxFieldSectionSize = kMaxFieldSectionSize,
         .enableConnectProtocol = role == Role::Server,
         .datagrams = true,
-        .webTransportEnabled = true,
         .webTransportMaxSessions = 1,
         .enableWebTransport = true,
     };
@@ -211,7 +210,7 @@ void Http3Connection::readControl(Incoming& arrival) {
             arrival.sawSettings = true;
             const Http3Wire::Settings settings = Http3Wire::readSettings(frame.payload);
             const bool connects = role == Role::Server || settings.enableConnectProtocol;
-            draft = connects ? Http3Wire::chooseDraft(settings, false) : std::nullopt;
+            draft = connects ? Http3Wire::chooseDraft(settings) : std::nullopt;
             if (!draft) {
                 fail(Http3Wire::kSettingsError, "The other side does not speak WebTransport over HTTP/3.");
                 return;

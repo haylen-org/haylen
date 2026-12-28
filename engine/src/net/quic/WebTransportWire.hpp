@@ -84,9 +84,7 @@ class WebTransportWire final {
 
     static constexpr std::uint64_t kUnidirectionalStreamType = 0x54;
     static constexpr std::uint64_t kBidirectionalSignal = 0x41;
-    static constexpr std::uint64_t kDatagramCapsule = 0x00;
     static constexpr std::uint64_t kCloseSessionCapsule = 0x2843;
-    static constexpr std::uint64_t kDrainSessionCapsule = 0x78AE;
     static constexpr std::size_t kMaxCloseReason = 1024;
     // The error codes of HTTP/3 that carry the application error codes of WebTransport, in which every 31st code is left for greasing.
     static constexpr std::uint64_t kFirstApplicationError = 0x52E4A40FA8DB;

@@ -46,7 +46,6 @@ TEST_F(Http3WireTest, TheSettingsOfTheEngineReadBackWithTheMarkersOfEveryDraft) 
     settings.maxFieldSectionSize = 16384;
     settings.enableConnectProtocol = true;
     settings.datagrams = true;
-    settings.webTransportEnabled = true;
     settings.webTransportMaxSessions = 1;
     settings.enableWebTransport = true;
     settings.webTransportMaxStreamsUnidirectional = 100;
@@ -65,7 +64,6 @@ TEST_F(Http3WireTest, TheSettingsOfTheEngineReadBackWithTheMarkersOfEveryDraft) 
     EXPECT_EQ(read.maxFieldSectionSize, std::optional<std::uint64_t>(16384));
     EXPECT_TRUE(read.enableConnectProtocol);
     EXPECT_TRUE(read.datagrams);
-    EXPECT_TRUE(read.webTransportEnabled);
     EXPECT_EQ(read.webTransportMaxSessions, 1U);
     EXPECT_TRUE(read.enableWebTransport);
     EXPECT_EQ(read.webTransportMaxStreamsUnidirectional, 100U);
@@ -87,7 +85,7 @@ TEST_F(Http3WireTest, IgnoresUnknownSettingsAndRefusesRepeatedOnesThoseOfHttp2An
 TEST_F(Http3WireTest, FindsFramesInPiecesAndRefusesTypesOfHttp2AndFramesPastTheLargest) {
     std::vector<std::byte> stream;
     Http3Wire::writeFrame(stream, Http3Wire::kHeadersFrame, bytesOf({1, 2, 3}));
-    Http3Wire::writeGoaway(stream, 8);
+    Http3Wire::writeFrame(stream, Http3Wire::kGoawayFrame, bytesOf({8}));
 
     Http3Wire::FrameReader reader(64);
     Http3Wire::Frame frame;
@@ -122,20 +120,16 @@ TEST_F(Http3WireTest, FindsFramesInPiecesAndRefusesTypesOfHttp2AndFramesPastTheL
 TEST_F(Http3WireTest, PicksTheNewestDraftThatBothSidesSpeak) {
     Http3Wire::Settings peer;
     peer.datagrams = true;
-    EXPECT_EQ(Http3Wire::chooseDraft(peer, true), std::nullopt);
+    EXPECT_EQ(Http3Wire::chooseDraft(peer), std::nullopt);
 
     peer.enableWebTransport = true;
-    EXPECT_EQ(Http3Wire::chooseDraft(peer, true), Http3Wire::Draft::Draft02);
+    EXPECT_EQ(Http3Wire::chooseDraft(peer), Http3Wire::Draft::Draft02);
 
     peer.webTransportMaxSessions = 4;
-    EXPECT_EQ(Http3Wire::chooseDraft(peer, true), Http3Wire::Draft::Draft07);
-
-    peer.webTransportEnabled = true;
-    EXPECT_EQ(Http3Wire::chooseDraft(peer, false), Http3Wire::Draft::Draft07);
-    EXPECT_EQ(Http3Wire::chooseDraft(peer, true), Http3Wire::Draft::Draft17);
+    EXPECT_EQ(Http3Wire::chooseDraft(peer), Http3Wire::Draft::Draft07);
 
     peer.datagrams = false;
-    EXPECT_EQ(Http3Wire::chooseDraft(peer, true), std::nullopt);
+    EXPECT_EQ(Http3Wire::chooseDraft(peer), std::nullopt);
 }
 
 } // namespace haylen::net

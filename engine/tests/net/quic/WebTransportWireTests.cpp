@@ -84,9 +84,11 @@ TEST_F(WebTransportWireTest, DatagramsCarryTheQuarterOfTheirSession) {
 }
 
 TEST_F(WebTransportWireTest, CapsulesArriveInPiecesAndRefuseAPayloadLargerThanTheLargest) {
+    // A capsule that the engine knows nothing of, such as the one that asks a session to drain.
+    constexpr std::uint64_t kOtherCapsule = 0x78AE;
     std::vector<std::byte> stream;
     WebTransportWire::writeClose(stream, {.code = 0x01020304, .reason = "Bye."});
-    WebTransportWire::writeCapsule(stream, WebTransportWire::kDrainSessionCapsule, {});
+    WebTransportWire::writeCapsule(stream, kOtherCapsule, {});
 
     WebTransportWire::CapsuleReader reader(64);
     WebTransportWire::Capsule capsule;
@@ -102,7 +104,7 @@ TEST_F(WebTransportWireTest, CapsulesArriveInPiecesAndRefuseAPayloadLargerThanTh
             }
         }
     }
-    EXPECT_EQ(types, (std::vector<std::uint64_t>{WebTransportWire::kCloseSessionCapsule, WebTransportWire::kDrainSessionCapsule}));
+    EXPECT_EQ(types, (std::vector<std::uint64_t>{WebTransportWire::kCloseSessionCapsule, kOtherCapsule}));
 
     WebTransportWire::CapsuleReader small(4);
     small.append(bytesOf({0x00, 0x05}));

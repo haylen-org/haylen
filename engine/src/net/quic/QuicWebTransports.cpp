@@ -186,7 +186,7 @@ void QuicWebTransports::Connection::hearResolved(bool found, const std::vector<s
     fail(transports.failureHint.empty() ? sentence : sentence + " " + transports.failureHint);
 }
 
-// The socket binds a port that the system picks, on the family of the address of the server.
+// The socket binds a port that the system picks, on the family of the address of the server. A datagram that the system refuses, such as while a phone changes its network, is lost as one that the network loses, so only the end of the socket ends the session, with the last reason that it told.
 void QuicWebTransports::Connection::bind(const NetworkAddress& value) {
     address = value;
     state = State::Binding;
@@ -203,10 +203,10 @@ void QuicWebTransports::Connection::bind(const NetworkAddress& value) {
         receive(datagram, host, port);
     });
     std::ignore = socket->failed.connect([this](std::string_view text) {
-        fail(text);
+        socketFailure = text;
     });
     std::ignore = socket->closed.connect([this] {
-        fail("The UDP socket of the WebTransport session closed.");
+        fail(socketFailure);
     });
     // clang-format on
 }

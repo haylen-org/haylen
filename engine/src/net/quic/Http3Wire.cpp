@@ -85,7 +85,6 @@ void Http3Wire::writeSettings(std::vector<std::byte>& output, const Settings& se
 
     writeSetting(payload, kEnableConnectProtocol, settings.enableConnectProtocol ? 1 : 0);
     writeSetting(payload, kH3Datagram, settings.datagrams ? 1 : 0);
-    writeSetting(payload, kWebTransportEnabled, settings.webTransportEnabled ? 1 : 0);
     writeSetting(payload, kWebTransportMaxSessions, settings.webTransportMaxSessions);
     writeSetting(payload, kEnableWebTransport, settings.enableWebTransport ? 1 : 0);
     writeSetting(payload, kWebTransportInitialMaxStreamsUnidirectional, settings.webTransportMaxStreamsUnidirectional);
@@ -133,9 +132,6 @@ Http3Wire::Settings Http3Wire::readSettings(std::span<const std::byte> payload) 
         case kH3Datagram:
             settings.datagrams = readFlag(value);
             break;
-        case kWebTransportEnabled:
-            settings.webTransportEnabled = readFlag(value);
-            break;
         case kWebTransportMaxSessions:
             settings.webTransportMaxSessions = value;
             break;
@@ -159,12 +155,6 @@ Http3Wire::Settings Http3Wire::readSettings(std::span<const std::byte> payload) 
     return settings;
 }
 
-void Http3Wire::writeGoaway(std::vector<std::byte>& output, std::uint64_t id) {
-    std::vector<std::byte> payload;
-    QuicVarint::write(payload, id);
-    writeFrame(output, kGoawayFrame, payload);
-}
-
 std::uint64_t Http3Wire::readGoaway(std::span<const std::byte> payload) {
     std::uint64_t id = 0;
     const std::size_t size = QuicVarint::read(payload, id);
@@ -175,13 +165,9 @@ std::uint64_t Http3Wire::readGoaway(std::span<const std::byte> payload) {
     return id;
 }
 
-std::optional<Http3Wire::Draft> Http3Wire::chooseDraft(const Settings& peer, bool resetStreamAt) noexcept {
+std::optional<Http3Wire::Draft> Http3Wire::chooseDraft(const Settings& peer) noexcept {
     if (!peer.datagrams) {
         return std::nullopt;
-    }
-
-    if (peer.webTransportEnabled && resetStreamAt) {
-        return Draft::Draft17;
     }
 
     if (peer.webTransportMaxSessions > 0) {
