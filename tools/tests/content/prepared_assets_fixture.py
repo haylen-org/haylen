@@ -15,7 +15,7 @@ from tests.support.tooling_fixture import ToolingFixture
 
 
 class PreparedAssetsFixture:
-    """An app in a folder of its own with a model tool of the tests, which writes the options it received and the bytes of the image or the model as its result, records each run and refuses a file that holds "bad" as the real tool refuses a damaged one. A `.gltf` file that names buffers takes one beside it with their bytes, a model that holds "layers" keeps its first image and a model with the option of the shaders gets the material graph of its first material."""
+    """An app in a folder of its own with a model tool of the tests, which writes the options it received and the bytes of the image or the model as its result, records each run and refuses a file that holds "bad" as the real tool refuses a damaged one. A `.gltf` file that names buffers takes one beside it with their bytes, a model that holds "layers" keeps its first image and a model with the option of the shaders gets the material graph of its first material. The sounds that a `.gltf` file names lie beside it as in the app, as the real tool reads them."""
 
     TOOL = """
 import json, pathlib, sys, urllib.parse
@@ -37,7 +37,10 @@ if data == b"bad":
     sys.exit(f'Error: The file "{source if image else given["--model"]}" is damaged.')
 output.write_bytes(" ".join(options).encode() + b" " + data)
 if output.suffix == ".gltf":
-    buffers = [(source.parent / urllib.parse.unquote(buffer["uri"])).read_bytes() for buffer in json.loads(data).get("buffers", [])]
+    document = json.loads(data)
+    for sound in document.get("extensions", {}).get("KHR_audio_emitter", {}).get("audio", []):
+        (source.parent / sound["uri"]).read_bytes()
+    buffers = [(source.parent / urllib.parse.unquote(buffer["uri"])).read_bytes() for buffer in document.get("buffers", [])]
     if buffers:
         output.with_name(output.name + ".bin").write_bytes(b"".join(buffers))
 if "--procedural-shaders" in options:

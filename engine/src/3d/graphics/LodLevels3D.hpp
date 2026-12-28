@@ -5,6 +5,7 @@
 #include <span>
 #include <vector>
 
+#include "3d/graphics/LodLimit3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 
 namespace haylen::graphics3d {
@@ -43,6 +44,13 @@ class LodLevels3D final {
         friend bool operator==(const Shown&, const Shown&) = default;
     };
 
+    // How large a view shows a mesh: the share of its narrower side that the sphere of the mesh covers, the pixels of that side and the pixels that the quality gives a triangle.
+    struct Sight {
+        float share = 0.0F;
+        float pixels = 1.0F;
+        float trianglePixels = 1.0F;
+    };
+
     // Forgets every level, for a view of another world.
     void reset() noexcept;
 
@@ -60,12 +68,21 @@ class LodLevels3D final {
     // Whether a level changes or waits for its programs, so the view needs its next frame.
     [[nodiscard]] bool isChanging() const noexcept;
 
-    // The level of an instance that covers the share of the view: a level draws while the share is below its screen size, with the margin around it.
-    [[nodiscard]] static std::uint32_t pick(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept;
+    // The limits of the levels of a mesh, in their order.
+    [[nodiscard]] static std::vector<LodLimit3D> measure(std::span<const MeshData3D::Submesh> submeshes, std::span<const MeshData3D::Lod> lods);
+
+    // The level of an instance in sight: a level draws while the instance is smaller than the limit of the level, with the margin around it. A level that knows its error waits until the triangles before it are smaller than the quality asks for and its own error hides within `kErrorPixels`.
+    [[nodiscard]] static std::uint32_t pick(std::span<const LodLimit3D> limits, const Sight& sight, std::uint32_t current) noexcept;
     [[nodiscard]] static std::uint32_t pick(std::span<const float> screenSizes, float share, std::uint32_t current) noexcept;
 
   private:
-    template <typename Level> [[nodiscard]] static std::uint32_t pickLevel(std::span<const Level> levels, float share, std::uint32_t current, float (*getSize)(const Level&)) noexcept;
+    // The pixels that the surface of a level may lie away from that of the mesh, which nobody sees move.
+    static constexpr float kErrorPixels = 1.0F;
+
+    // The area of a circle as a share of the square around it. A mesh covers half of its circle on average with the half of its triangles that face the view.
+    static constexpr float kCircleShare = 0.785F;
+
+    template <typename Level, typename GetSize> [[nodiscard]] static std::uint32_t pickLevel(std::span<const Level> levels, float share, std::uint32_t current, const GetSize& getSize) noexcept;
 
     struct State {
         std::uint64_t frame = 0;

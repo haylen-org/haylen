@@ -110,6 +110,17 @@ struct Quality3D {
         friend bool operator==(const Clouds&, const Clouds&) = default;
     };
 
+    // When a mesh whose levels of detail know their errors, as those that the build of an app makes, gives way to its next level: once its triangles cover fewer pixels each than `trianglePixels`, from `kMinPixels` to `kMaxPixels`, and only while the error of the next level hides within a pixel. A higher value draws fewer triangles, which modest devices draw faster, and the pixels are those that the view renders, after its resolution scale.
+    struct Levels {
+        static constexpr std::array<std::string_view, 1> kKeys{"trianglePixels"};
+        static constexpr float kMinPixels = 1.0F;
+        static constexpr float kMaxPixels = 256.0F;
+
+        float trianglePixels = 8.0F;
+
+        friend bool operator==(const Levels&, const Levels&) = default;
+    };
+
     // How the renderer lowers the quality while the GPU takes longer for the frames than their budget, and gives it back once there is room. It takes a few steps in the order in which a person sees them least: views down to four fifths of their size on each side, half the steps through the clouds with a body, one face of the reflection probes in a frame, half the texels on a side of the shadows of spot and point lights and then of the directional light, and at last views down to the smallest scale. It never changes a value that a light or a probe sets itself, nor the filter of the shadows, and captures always draw the whole quality.
     struct Adaptive {
         static constexpr std::array<std::string_view, 8> kKeys{"budget", "minimumScale", "resolution", "clouds", "shadows", "probes", "thermal", "powerSaving"};
@@ -133,7 +144,7 @@ struct Quality3D {
         friend bool operator==(const Adaptive&, const Adaptive&) = default;
     };
 
-    static constexpr std::array<std::string_view, 12> kKeys{"preset", "shadows", "lights", "reflectionProbes", "lightProbes", "voxels", "fog", "clouds", "antialiasing", "samples", "resolutionScale", "adaptive"};
+    static constexpr std::array<std::string_view, 13> kKeys{"preset", "shadows", "lights", "reflectionProbes", "lightProbes", "voxels", "fog", "clouds", "levels", "antialiasing", "samples", "resolutionScale", "adaptive"};
 
     Shadows shadows{};
 
@@ -144,6 +155,7 @@ struct Quality3D {
     Voxels voxels{};
     Fog fog{};
     Clouds clouds{};
+    Levels levels{};
 
     // What a new camera starts from: the name of its antialiasing, empty for none, and its resolution scale, which a camera that an app made keeps when the quality changes. The samples, 0 for the count that suits the device, are those of every camera that names none, at every moment.
     std::string antialiasing{};
@@ -181,6 +193,7 @@ struct Quality3D {
     void readVoxels(const core::JsonReader& reader);
     void readFog(const core::JsonReader& reader);
     void readClouds(const core::JsonReader& reader);
+    void readDetailLevels(const core::JsonReader& reader);
     void readAdaptive(const core::JsonReader& reader);
 };
 

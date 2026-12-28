@@ -33,6 +33,9 @@ class GltfVertices3D final {
     // Reads a primitive with these sets of texture coordinates of the file, against a skin of `jointCount` joints or none for 0, and adds all the influences of its vertices to `influences` unless it is null. The vertices follow the order in which the triangles first name them, while a primitive that draws every vertex keeps them as they are. A primitive without normals is flat shaded, as glTF asks of a reader. Throws as `ModelData3D::fromGltf` does.
     [[nodiscard]] MeshData3D read(std::size_t mesh, std::size_t primitive, std::array<std::uint32_t, 2> coordinateSets, std::size_t jointCount, Influences* influences);
 
+    // Returns the corners of a primitive among the vertices that `read` gives another one with the same attributes and targets, so a level of detail takes the vertices of the mesh, or nothing when it names a vertex that the other one leaves out.
+    [[nodiscard]] std::optional<std::vector<std::uint32_t>> share(std::size_t mesh, std::size_t primitive, std::size_t otherMesh, std::size_t otherPrimitive);
+
   private:
     // The influences of the vertices of the primitive read last, for the primitives after it with the same joints and weights.
     struct HeldSkin {
@@ -45,6 +48,8 @@ class GltfVertices3D final {
 
     [[nodiscard]] static std::vector<std::uint32_t> readTriangles(const gltf::GltfDocument3D& document, const gltf::GltfMesh3D::Primitive& primitive, std::size_t vertices);
     [[nodiscard]] static std::vector<std::string> readTargetNames(const gltf::GltfMesh3D& mesh);
+
+    void release(const gltf::GltfMesh3D::Primitive& primitive);
 
     // Whether every attribute and target of a primitive holds a value for each of the vertices, which a document that code changed may break.
     [[nodiscard]] bool hasOneCount(const gltf::GltfMesh3D::Primitive& primitive, std::size_t vertices) const;

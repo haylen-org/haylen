@@ -100,7 +100,7 @@ void ModelMerger3D::visit(std::size_t node, std::size_t scene, const math::Mat4&
     }
 }
 
-// A joined mesh holds no skin, morph targets or levels of detail, and it draws in one place of the order of its view, so the surfaces that let light through stay apart, and an impostor keeps the space of its own mesh that its views lie in. A mesh whose materials change with the variants of the file stays too.
+// A joined mesh holds no skin, morph targets or levels of detail, so a mesh whose levels the build of the app made joins with its finest one and any other mesh with levels stays, and it draws in one place of the order of its view, so the surfaces that let light through stay apart, and an impostor keeps the space of its own mesh that its views lie in. A mesh whose materials change with the variants of the file stays too.
 bool ModelMerger3D::isMergeable(const ModelData3D::Node& node) const {
     if (!node.mesh || node.skin || !node.copies.empty() || nodesOfMeshes[*node.mesh] != 1) {
         return false;
@@ -108,7 +108,7 @@ bool ModelMerger3D::isMergeable(const ModelData3D::Node& node) const {
 
     const ModelData3D::Mesh& mesh = model.meshes[*node.mesh];
     const MeshData3D& data = mesh.data;
-    if (data.submeshes.empty() || mesh.splats || mesh.lines || mesh.points || mesh.cloud || mesh.skinWeights || !data.joints.empty() || !data.morphTargets.empty() || !data.lods.empty() || data.getVertexCount() > kMaxVertices) {
+    if (data.submeshes.empty() || mesh.splats || mesh.lines || mesh.points || mesh.cloud || mesh.skinWeights || !data.joints.empty() || !data.morphTargets.empty() || std::ranges::any_of(data.lods, [](const MeshData3D::Lod& lod) { return lod.error == 0.0F; }) || data.getVertexCount() > kMaxVertices) {
         return false;
     }
 

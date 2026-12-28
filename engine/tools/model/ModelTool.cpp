@@ -201,6 +201,7 @@ void ModelTool::runPrepare(common::CommandLine& arguments) {
     request.output = target ? std::filesystem::path(*target) : request.app / "content" / std::filesystem::path(request.model);
     request.source = arguments.takeOptional("source").value_or(request.model);
     request.options = arguments.takeOptions<ModelPreparer::Options>();
+    request.automaticLevels = arguments.takeFlag("automatic-levels");
     request.levels = arguments.takeDecimals("levels");
     request.octreeAbove = arguments.takeOptionalNumber("octree-above");
     request.clips = arguments.takeOptions<ClipPreparer::Options>();
@@ -224,6 +225,12 @@ void ModelTool::runPrepare(common::CommandLine& arguments) {
         const std::string levelsText = mesh.levels == 0 ? "" : std::format(", with {} levels of detail", mesh.levels);
         const std::string lightmapText = mesh.lightmapWidth == 0 ? "" : std::format(", with a lightmap of {} by {} texels", mesh.lightmapWidth, mesh.lightmapHeight);
         output << std::format("Prepared the mesh {} from {} to {} vertices and from {} to {} triangles{}{}.\n", mesh.mesh, mesh.verticesBefore, mesh.vertices, mesh.trianglesBefore, mesh.triangles, levelsText, lightmapText);
+    }
+
+    // One line tells of the heaviest mesh, since the person who made the model changes the model.
+    const auto heaviest = std::ranges::max_element(result.meshes, {}, &ModelPreparer::Mesh::heavy);
+    if (heaviest != result.meshes.end() && heaviest->heavy > 0) {
+        output << std::format("Heavy from far away: the mesh {} keeps {} triangles at every distance, since each simpler shape of it would show. Make the model with fewer triangles.\n", heaviest->mesh, heaviest->heavy);
     }
 
     for (const PointPreparer::Cloud& cloud : result.clouds) {

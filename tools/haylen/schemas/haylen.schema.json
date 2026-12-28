@@ -292,6 +292,14 @@
                                         "lightSteps": {"type": "integer", "minimum": 1, "maximum": 16, "description": "The steps from each of those steps toward the sun and the moon."}
                                     }
                                 },
+                                "levels": {
+                                    "type": "object",
+                                    "description": "The levels of detail that the build of the app gives its models.",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "trianglePixels": {"type": "number", "minimum": 1, "maximum": 256, "description": "The pixels that a triangle of a mesh covers on average before the mesh gives way to its next level."}
+                                    }
+                                },
                                 "antialiasing": {"type": ["string", "null"], "description": "The antialiasing that every camera starts with, or null for none."},
                                 "samples": {"enum": [0, 1, 2, 4, 8], "description": "The samples of each pixel of every camera that names none, or 0 for the count that suits the device."},
                                 "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."},
@@ -568,7 +576,7 @@
                 "quantize": {"type": "boolean", "description": "Whether the vertices keep their values in fewer bits."},
                 "compress": {"enum": ["none", "meshopt"], "description": "The compression of the buffers of the model."},
                 "tangents": {"type": "boolean", "description": "Whether the meshes that lack tangents gain them."},
-                "levels": {"type": "array", "uniqueItems": true, "items": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}, "description": "The shares of the triangles of each coarser level of detail, such as [0.5, 0.25]."},
+                "levels": {"anyOf": [{"type": "boolean"}, {"type": "array", "uniqueItems": true, "items": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}}], "description": "The coarser levels of detail of the meshes: true, as without the key, for those that the build finds by the geometry of each mesh, false for none, or the share of the triangles of each level, such as [0.5, 0.25]."},
                 "stream": {"type": "boolean", "description": "Whether each level of \"levels\" gets vertices of its own, so a model loaded with the option \"stream\" reads its coarse levels alone. The file grows by the vertices of those levels."},
                 "lightmapUvs": {
                     "anyOf": [

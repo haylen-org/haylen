@@ -1,6 +1,8 @@
 #include "3d/graphics/LodLevels3D.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <numeric>
 
 namespace haylen::graphics3d {
 
@@ -58,15 +60,37 @@ bool LodLevels3D::isChanging() const noexcept {
     return changing;
 }
 
-std::uint32_t LodLevels3D::pick(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept {
-    return pickLevel<MeshData3D::Lod>(lods, share, current, [](const MeshData3D::Lod& lod) { return lod.screenSize; });
+std::vector<LodLimit3D> LodLevels3D::measure(std::span<const MeshData3D::Submesh> submeshes, std::span<const MeshData3D::Lod> lods) {
+    // clang-format off
+    const auto countTriangles = [](std::span<const MeshData3D::Submesh> level) {
+        return std::accumulate(level.begin(), level.end(), std::uint64_t{0}, [](std::uint64_t sum, const MeshData3D::Submesh& submesh) { return sum + submesh.indexCount / 3; });
+    };
+    // clang-format on
+    std::vector<LodLimit3D> limits;
+    limits.reserve(lods.size());
+    std::uint64_t triangles = countTriangles(submeshes);
+    for (const MeshData3D::Lod& lod : lods) {
+        limits.push_back({.screenSize = lod.screenSize, .crowding = std::sqrt(static_cast<float>(lod.trianglesBefore != 0 ? lod.trianglesBefore : triangles) / kCircleShare), .error = lod.error});
+        triangles = countTriangles(lod.submeshes);
+    }
+
+    return limits;
+}
+
+std::uint32_t LodLevels3D::pick(std::span<const LodLimit3D> limits, const Sight& sight, std::uint32_t current) noexcept {
+    const float spread = std::sqrt(sight.trianglePixels);
+    // clang-format off
+    return pickLevel(limits, sight.share, current, [&sight, spread](const LodLimit3D& limit) {
+        return limit.error > 0.0F ? std::min(limit.crowding * spread, kErrorPixels / limit.error) / sight.pixels : limit.screenSize;
+    });
+    // clang-format on
 }
 
 std::uint32_t LodLevels3D::pick(std::span<const float> screenSizes, float share, std::uint32_t current) noexcept {
-    return pickLevel<float>(screenSizes, share, current, [](const float& size) { return size; });
+    return pickLevel(screenSizes, share, current, [](float size) { return size; });
 }
 
-template <typename Level> std::uint32_t LodLevels3D::pickLevel(std::span<const Level> levels, float share, std::uint32_t current, float (*getSize)(const Level&)) noexcept {
+template <typename Level, typename GetSize> std::uint32_t LodLevels3D::pickLevel(std::span<const Level> levels, float share, std::uint32_t current, const GetSize& getSize) noexcept {
     auto level = std::min<std::size_t>(current, levels.size());
     while (level < levels.size() && share < getSize(levels[level]) * (1.0F - kMargin)) {
         ++level;

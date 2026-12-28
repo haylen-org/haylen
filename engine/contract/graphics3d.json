@@ -1559,6 +1559,11 @@
               "documentation": "The share of the narrower side of the view below which each level after the first one draws, from the largest, one for each level that the submeshes name."
             },
             {
+              "name": "levelErrors",
+              "type": "list<f32>",
+              "documentation": "How far the surface of each level after the first one lies from that of the mesh, as a share of the diameter of the sphere around the mesh, one for each of `screenSizes`, so the levels change by the pixels of the view, or nothing for levels that change by their share of it."
+            },
+            {
               "name": "morphTargets",
               "type": "list<struct<MorphTarget>>",
               "documentation": "The shapes that the weights of an instance blend."

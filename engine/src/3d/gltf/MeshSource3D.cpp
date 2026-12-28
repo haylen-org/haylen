@@ -193,6 +193,19 @@ std::vector<MeshSource3D::Levels> MeshSource3D::listLevels(const GltfDocument3D&
     return levels;
 }
 
+std::vector<bool> MeshSource3D::findLevelMeshes(const GltfDocument3D& document) {
+    const std::vector<Levels> levels = listLevels(document);
+    const std::vector<bool> alone = findDrawnAlone(document, levels);
+    std::vector<bool> brought(document.meshes.size(), false);
+    for (const Levels& entry : levels) {
+        for (const std::size_t mesh : entry.meshes) {
+            brought[mesh] = !alone[mesh];
+        }
+    }
+
+    return brought;
+}
+
 // The meshes that a node draws as they are. The node of a lower level only names its mesh, unless a scene or another node places it too.
 std::vector<bool> MeshSource3D::findDrawnAlone(const GltfDocument3D& document, std::span<const Levels> levels) {
     std::vector<bool> placed(document.nodes.size(), true);

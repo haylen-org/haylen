@@ -430,7 +430,7 @@ TEST_F(Model3DTest, FindsTheRootsOfTheScenesAndNamesClips) {
     EXPECT_EQ(morph.clips[0]->getName(), "animation 0");
 }
 
-// The option `mergeStatic` draws the meshes that share a material and never move in one mesh, whose triangles lie where their nodes placed them and keep their front, while a door that a clip moves and panes that blend stay with their nodes.
+// The option `mergeStatic` draws the meshes that share a material and never move in one mesh, also one with levels that a build added, whose triangles lie where their nodes placed them and keep their front, while a door that a clip moves and panes that blend stay with their nodes.
 TEST_F(Model3DTest, JoinsTheMeshesThatNeverMove) {
     test::GltfFiles::File file = test::GltfFiles::triangle();
     const std::array<float, 2> times{0.0F, 1.0F};
@@ -443,7 +443,7 @@ TEST_F(Model3DTest, JoinsTheMeshesThatNeverMove) {
     document["materials"] = {{{"name", "Wood"}}, {{"name", "Glass"}, {"alphaMode", "BLEND"}}};
     const core::Json mesh = document["meshes"][0];
     document["meshes"] = core::Json::array();
-    for (const int material : {0, 0, 0, 1, 1}) {
+    for (const int material : {0, 0, 0, 1, 1, 0}) {
         document["meshes"].push_back(mesh);
         document["meshes"].back()["primitives"][0]["material"] = material;
     }
@@ -451,13 +451,15 @@ TEST_F(Model3DTest, JoinsTheMeshesThatNeverMove) {
     // clang-format off
     document["nodes"] = core::Json::parse(R"([
         {"name": "House", "translation": [10, 0, 0], "children": [1, 2, 3, 4, 5]},
-        {"name": "Left", "mesh": 0, "translation": [-2, 0, 0]},
+        {"name": "Left", "mesh": 0, "translation": [-2, 0, 0], "extras": {"MSFT_screencoverage": [0.01]}, "extensions": {"MSFT_lod": {"ids": [6]}, "HAYLEN_lod_errors": {"errors": [0.01]}}},
         {"name": "Right", "mesh": 1, "translation": [2, 0, 0], "scale": [-1, 1, 1]},
         {"name": "Door", "mesh": 2},
         {"name": "Pane", "mesh": 3},
-        {"name": "Skylight", "mesh": 4}
+        {"name": "Skylight", "mesh": 4},
+        {"name": "Left LOD 1", "mesh": 5}
     ])");
     // clang-format on
+    document["extensionsUsed"] = {"MSFT_lod", "HAYLEN_lod_errors"};
     document["animations"] = {{{"name", "Open"}, {"samplers", {{{"input", input}, {"output", output}}}}, {"channels", {{{"sampler", 0}, {"target", {{"node", 3}, {"path", "translation"}}}}}}}};
 
     EXPECT_EQ(make(file).meshes.size(), 5U);
@@ -1014,12 +1016,12 @@ TEST_F(Model3DTest, PlacesTheVisibilityOfNodesAndKeepsTheMetadataOfTheFile) {
     EXPECT_TRUE(load("cube.glb").getMetadata().is_null());
 }
 
-// A node of `MSFT_lod` draws a mesh of its own whose levels are the meshes of its levels, each level below the square root of the share of the screen of the file with the level of the same place of its material, and the share past its levels leaves the mesh for nothing.
+// A node of `MSFT_lod` draws one mesh in the place of its own, whose levels are the meshes of its levels, which leave the list of the model, each level below the square root of the share of the screen of the file with the level of the same place of its material, and the share past its levels leaves the mesh for nothing.
 TEST_F(Model3DTest, DrawsTheLevelsOfANodeAsTheLevelsOfItsMesh) {
     const Model3D model = load("lod.glb");
-    ASSERT_EQ(model.getMeshes().size(), 4U);
-    ASSERT_EQ(model.getNodes()[0].mesh, std::optional<std::size_t>{3});
-    const Mesh3D& rock = model.getMeshes()[3];
+    ASSERT_EQ(model.getMeshes().size(), 1U);
+    ASSERT_EQ(model.getNodes()[0].mesh, std::optional<std::size_t>{0});
+    const Mesh3D& rock = model.getMeshes()[0];
     ASSERT_EQ(rock.getSubmeshes().size(), 1U);
     EXPECT_EQ(rock.getSubmeshes()[0].indexCount, 36U);
 
@@ -1035,11 +1037,51 @@ TEST_F(Model3DTest, DrawsTheLevelsOfANodeAsTheLevelsOfItsMesh) {
     EXPECT_TRUE(lods[2].submeshes.empty());
 
     // Every level draws the material of the file, and a far level its lower level of that material.
-    const std::span<const Material3D> slots = model.getMeshMaterials(3);
+    const std::span<const Material3D> slots = model.getMeshMaterials(0);
     const std::span<const Material3D> materials = model.getMaterials();
     EXPECT_TRUE(slots[rock.getSubmeshes()[0].material] == materials[0]);
     EXPECT_TRUE(slots[lods[0].submeshes[0].material] == materials[1]);
     EXPECT_TRUE(slots[lods[1].submeshes[0].material] == materials[2]);
+}
+
+// The levels that a build adds name the vertices of their mesh, which the mesh then holds once, and each level draws the corners that the file gives it with the material slots of the mesh, so the materials that an app gives the mesh reach every level. A mesh that a node draws alone keeps its place beside the one with levels.
+TEST_F(Model3DTest, SharesTheVerticesOfAMeshWithItsLevels) {
+    test::GltfFiles::File file = unpack("lod.glb");
+    core::Json& meshes = file.document["meshes"];
+    for (const std::size_t level : {1U, 2U}) {
+        meshes[level]["primitives"][0]["attributes"] = meshes[0]["primitives"][0]["attributes"];
+    }
+    file.document["materials"][0].erase("extensions");
+    for (core::Json& mesh : meshes) {
+        mesh["primitives"].push_back(mesh["primitives"][0]);
+        mesh["primitives"][1]["material"] = 1;
+    }
+    file.document["nodes"][0]["extensions"]["HAYLEN_lod_errors"]["errors"] = {0.001, 0.02};
+    file.document["extensionsUsed"].push_back("HAYLEN_lod_errors");
+
+    const ModelData3D data = make(file);
+    ASSERT_EQ(data.meshes.size(), 1U);
+    const MeshData3D& rock = data.meshes[0].data;
+    EXPECT_EQ(rock.getVertexCount(), 48U);
+    ASSERT_EQ(rock.lods.size(), 3U);
+    EXPECT_EQ(rock.indices.size(), 150U);
+    EXPECT_FLOAT_EQ(rock.lods[1].error, 0.02F);
+    EXPECT_EQ(rock.lods[1].trianglesBefore, 24U);
+    EXPECT_EQ(data.meshes[0].materials, (std::vector<std::optional<std::size_t>>{0, 1}));
+    for (const std::size_t level : {0U, 1U}) {
+        ASSERT_EQ(rock.lods[level].submeshes.size(), 2U);
+        EXPECT_EQ(rock.lods[level].submeshes[0].material, 0U);
+        EXPECT_EQ(rock.lods[level].submeshes[1].material, 1U);
+    }
+    EXPECT_EQ(rock.lods[1].submeshes[0].indexCount, 3U);
+    EXPECT_LT(rock.getCorner(rock.lods[1].submeshes[0].firstIndex + 2), 24U);
+
+    file.document["nodes"].push_back({{"name", "Alone"}, {"mesh", 0}});
+    file.document["scenes"][0]["nodes"].push_back(3);
+    const ModelData3D both = make(file);
+    ASSERT_EQ(both.meshes.size(), 2U);
+    EXPECT_TRUE(both.meshes[both.nodes[3].mesh.value()].data.lods.empty());
+    EXPECT_EQ(both.meshes[both.nodes[0].mesh.value()].data.lods.size(), 3U);
 }
 
 // The shares of the screen of a file are a hint, so a node whose shares are too few, out of order or not below 1 loads and draws its first level at every distance, as one without shares does, and the log names the file and the node.

@@ -90,10 +90,14 @@ LodLevels3D::Instance DetailLevels3D::getLevelsInstance(const RenderWorld3D::Ins
     return {.slot = slot, .generation = instances.generations[slot], .mesh = instances.meshes[place].getId()};
 }
 
-std::uint32_t DetailLevels3D::pickLevel(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
+std::uint32_t DetailLevels3D::pickLevel(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place) const noexcept {
     const float share = ViewState3D::getShare(view, instances.bounds[place], ViewState3D::getProjectionScale(view)) * instances.lodBiases[place];
     const std::uint32_t current = view.levels.getLevel(getLevelsInstance(instances, place), std::as_const(*view.world).getLodLevels()[place]);
-    return LodLevels3D::pick(instances.meshes[place].getLods(), share, current);
+    return LodLevels3D::pick(instances.meshes[place].getLodLimits(), getSight(view, share), current);
+}
+
+LodLevels3D::Sight DetailLevels3D::getSight(const ViewState3D& view, float share) const noexcept {
+    return {.share = share, .pixels = static_cast<float>(std::min(view.tile.width, view.tile.height)), .trianglePixels = shared.quality.levels.trianglePixels};
 }
 
 std::uint32_t DetailLevels3D::pickGroupLevel(const ViewState3D& view, std::uint32_t slot) noexcept {

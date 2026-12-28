@@ -122,6 +122,7 @@ class DocumentParser3D final {
 
     // Reads the shares of the screen of `MSFT_screencoverage` in the extras of a node with levels of detail: the share below which each level but the lowest gives way to the next, from the highest, and one more below which the lowest gives way to nothing, each below 1 and below the one before it, down to 0 for a level that never gives way. The extension calls the shares a hint, so shares of another count or order stay out as a whole, as if the file held none, and the log says so.
     [[nodiscard]] std::vector<float> readCoverages(const GltfNode3D& node, const std::string& owner);
+    [[nodiscard]] std::vector<float> readLodErrors(const GltfNode3D& node, const std::string& owner);
 
     // The object of an extension of the document itself, such as its lights or the variants of its materials, or null when the document lacks it.
     [[nodiscard]] const core::Json* findDocumentExtension(std::string_view name) const;

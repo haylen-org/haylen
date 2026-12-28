@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -49,11 +50,22 @@ class GltfMeshReader3D final {
         std::array<std::uint32_t, 2> coordinateSets{0, 1};
     };
 
+    // A part of a lower level that draws the vertices of a part of the finest one: its place among the parts of all levels, the place of that part and its corners.
+    struct SharedPart {
+        std::size_t place = 0;
+        std::size_t owner = 0;
+        std::vector<std::uint32_t> corners;
+    };
+
     // The levels of detail of a node as the document tells them before their vertices are read: what messages name them, the parts of each level from the finest on, the screen sizes of the levels after the first, the joints of the skin, whether some level gives its vertices more influences than the vertices of a mesh hold, and the sets of texture coordinates that some part holds, so each level read alone holds the attributes of all of them.
     struct Levels {
         std::string owner{};
         std::vector<std::vector<Part>> parts{};
         std::vector<float> screenSizes{};
+        std::vector<float> errors{};
+
+        // The triangles of each level, which a mesh that loads only its lower levels does not hold.
+        std::vector<std::uint32_t> triangles{};
         std::size_t jointCount = 0;
         bool wideSkin = false;
 
@@ -63,11 +75,17 @@ class GltfMeshReader3D final {
         bool uv1 = false;
     };
 
-    // Lays out the meshes of the levels of detail of `MSFT_lod` on a node as one mesh, with its name, its materials and its weights in the result: the primitives of the first mesh are its submeshes and those of each mesh after it the submeshes of a level of detail with the screen size at its place, a screen size past the meshes adds a level that draws nothing, and each level draws a material with lower levels of `MSFT_lod` with its level of the same place. Throws as `read` does, and for a mesh that draws no triangles.
-    [[nodiscard]] static Levels planLevels(const gltf::GltfDocument3D& document, std::size_t node, std::span<const std::size_t> meshes, std::span<const float> screenSizes, std::size_t jointCount, std::span<const ModelData3D::Material> materials, Result& into);
+    // Lays out the meshes of the levels of detail of `MSFT_lod` on a node as one mesh, with its name, its materials and its weights in the result: the primitives of the first mesh are its submeshes and those of each mesh after it the submeshes of a level of detail with the screen size at its place, a screen size past the meshes adds a level that draws nothing, and each level draws a material with lower levels of `MSFT_lod` with its level of the same place, in the slot of the finest level that holds the same material. Throws as `read` does, and for a mesh that draws no triangles.
+    [[nodiscard]] static Levels planLevels(const gltf::GltfDocument3D& document, std::size_t node, std::span<const std::size_t> meshes, std::span<const float> screenSizes, std::span<const float> errors, std::size_t jointCount, std::span<const ModelData3D::Material> materials, Result& into);
 
     // Reads the vertices that the levels from the one at `first` on draw into the mesh, and gives the levels before it what that one draws, so a mesh of its lower levels alone draws them wherever a finer one is due. Throws as `read` does.
     static void readLevels(const gltf::GltfDocument3D& document, const Levels& levels, std::size_t first, ModelData3D::Mesh& into);
+
+    // Whether two parts hold the same vertices, as the levels that a build adds to a mesh do. A flat one gives each of its corners a vertex of its own, so it shares none.
+    [[nodiscard]] static bool sharesVertices(const gltf::GltfDocument3D& document, const Part& part, const Part& other);
+
+    // The triangles that a mesh of the document draws, in lists, strips and fans.
+    [[nodiscard]] static std::uint32_t countTriangles(const gltf::GltfDocument3D& document, std::size_t mesh);
 
   private:
     [[nodiscard]] static bool hasWideSkin(const gltf::GltfDocument3D& document, std::span<const std::size_t> meshes, std::size_t jointCount);
@@ -76,10 +94,21 @@ class GltfMeshReader3D final {
 
     // The sets of texture coordinates of the file that a primitive gives its part, which every material that draws it, in every variant and level of detail, takes alike.
     [[nodiscard]] static std::array<std::uint32_t, 2> findCoordinateSets(const gltf::GltfDocument3D& document, std::size_t mesh, std::size_t primitive, std::span<const ModelData3D::Material> materials);
-    static void lowerMaterials(const gltf::GltfDocument3D& document, std::size_t level, ModelData3D::Mesh& mesh, std::vector<Part>& parts);
 
-    // Lists the primitives of triangles of a mesh with a slot for the material of each, without the primitives of points and lines.
-    [[nodiscard]] static std::vector<Part> listParts(const gltf::GltfDocument3D& document, std::size_t mesh, std::span<const ModelData3D::Material> materials, Result& into);
+    // The material that a part draws and the one of each variant.
+    struct Look {
+        std::optional<std::size_t> material{};
+        std::vector<std::optional<std::size_t>> variants{};
+    };
+
+    [[nodiscard]] static Look findLook(const gltf::GltfDocument3D& document, const Part& part, std::size_t level);
+
+    // A slot for the look of a part, and the slot of the mesh that already holds the look of a part of a lower level, so the materials that an app gives the parts of the finest level reach every level.
+    [[nodiscard]] static std::uint32_t addSlot(const Look& look, ModelData3D::Mesh& mesh);
+    [[nodiscard]] static std::optional<std::uint32_t> findSlot(const gltf::GltfDocument3D& document, std::span<const Part> finest, const Part& part, const Look& look, const ModelData3D::Mesh& mesh);
+
+    // Lists the primitives of triangles of a mesh, whose materials have no slot yet, without the primitives of points and lines.
+    [[nodiscard]] static std::vector<Part> listParts(const gltf::GltfDocument3D& document, std::size_t mesh, std::span<const ModelData3D::Material> materials);
     [[nodiscard]] static bool anyHasSet(const gltf::GltfDocument3D& document, const Levels& levels, std::size_t set);
     [[nodiscard]] static MeshData3D join(std::vector<MeshData3D>& parts, std::span<const Part> sources, bool firstSet, bool secondSet, const std::string& owner);
     static void appendTargets(MeshData3D& joined, std::span<MeshData3D::MorphTarget> sources, std::size_t count, const std::vector<bool>& normals, const std::vector<bool>& tangents);

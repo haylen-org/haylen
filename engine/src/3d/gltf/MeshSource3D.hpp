@@ -38,6 +38,9 @@ class MeshSource3D final {
     };
     [[nodiscard]] static Finer findFiner(const GltfDocument3D& document);
 
+    // Whether each mesh draws only as a level of detail of a node, whose mesh brings its triangles.
+    [[nodiscard]] static std::vector<bool> findLevelMeshes(const GltfDocument3D& document);
+
     // Lets the accessors that only the meshes and the points with a source read go of their bytes, so the document no longer reads them.
     static void release(GltfDocument3D& document);
 

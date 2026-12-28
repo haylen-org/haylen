@@ -15,6 +15,8 @@
 #include "haylen/io/Path.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "model/GltfFileWriter.hpp"
+#include "model/LevelAppender.hpp"
+#include "model/LevelBuilder.hpp"
 #include "model/MeshRepacker.hpp"
 #include "model/ModelMetadata.hpp"
 
@@ -44,6 +46,10 @@ ModelPreparer::Result ModelPreparer::prepare(const Request& request) {
     checkLevels(request.levels);
 
     const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
+    if (isUnprepared(request)) {
+        return addLevelsAlone(*package, request);
+    }
+
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, request.model);
     GltfFileWriter original(*package, request.model);
     GltfRepacker repacker(document, original.getJson());
@@ -74,6 +80,25 @@ ModelPreparer::Result ModelPreparer::prepare(const Request& request) {
     return result;
 }
 
+// A model that asks for nothing but the levels that every model gains keeps its file as it is around them.
+bool ModelPreparer::isUnprepared(const Request& request) noexcept {
+    const Options& options = request.options;
+    const bool changes = options.weld || options.optimize || options.quantize || options.tangents || options.lightmapUvs || options.stream || options.proceduralShaders || options.compress != Compression::None;
+    return request.automaticLevels && !changes && !request.octreeAbove && !request.images && !request.clips.changesClips();
+}
+
+ModelPreparer::Result ModelPreparer::addLevelsAlone(const io::Package& package, const Request& request) {
+    Result result;
+    result.bytesBefore = package.getAssetSize(request.model);
+    for (const LevelAppender::Mesh& mesh : LevelAppender::append(package, request.model, request.output)) {
+        const std::size_t triangles = mesh.triangles.empty() ? 0 : mesh.triangles.front();
+        result.meshes.push_back({.mesh = mesh.mesh, .verticesBefore = mesh.vertices, .vertices = mesh.vertices, .trianglesBefore = triangles, .triangles = triangles, .levels = mesh.triangles.empty() ? 0 : mesh.triangles.size() - 1, .kept = mesh.kept, .heavy = mesh.isHeavy() ? mesh.triangles.back() : 0});
+    }
+
+    result.bytes = std::filesystem::file_size(request.output);
+    return result;
+}
+
 void ModelPreparer::checkLevels(std::span<const double> levels) {
     double previous = 1.0;
     for (const double share : levels) {
@@ -86,7 +111,7 @@ void ModelPreparer::checkLevels(std::span<const double> levels) {
 
 bool ModelPreparer::changesMeshes(const Request& request) noexcept {
     const Options& options = request.options;
-    return options.weld || options.optimize || options.quantize || options.tangents || options.lightmapUvs || !request.levels.empty();
+    return options.weld || options.optimize || options.quantize || options.tangents || options.lightmapUvs || !request.levels.empty() || request.automaticLevels;
 }
 
 std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Request& request, Result& result) {
@@ -108,7 +133,7 @@ std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const
 
         const graphics3d::MeshData3D before = graphics3d::GltfMeshReader3D::read(document, mesh, MeshRepacker::findJointCount(document, mesh), {}).mesh.data;
         const std::string label = std::format("mesh \"{}\" of the model \"{}\"", document.meshes[mesh].name.empty() ? std::to_string(mesh) : document.meshes[mesh].name, request.source.empty() ? request.model : request.source);
-        const Prepared prepared = transform(mesh, before, request.options, request.levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value(), label);
+        const Prepared prepared = transform(mesh, before, request, SkinPoses(document, mesh), !LevelAppender::hasLevels(document, mesh), document.meshes[mesh].manifold.has_value(), label);
         if (prepared.data.positions.empty()) {
             result.meshes.push_back({.mesh = mesh, .verticesBefore = 0, .vertices = 0, .trianglesBefore = 0, .triangles = 0, .levels = 0, .kept = "none of its triangles has an area"});
             continue;
@@ -130,24 +155,10 @@ std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const
     return written;
 }
 
-// A mesh of a node that already has levels of detail, or of a node that is a level of another, keeps the levels of the file.
-bool ModelPreparer::hasLevels(const gltf::GltfDocument3D& document, std::size_t mesh) {
-    std::set<std::size_t> levels;
-    for (const gltf::GltfNode3D& node : document.nodes) {
-        levels.insert(node.lods.begin(), node.lods.end());
-    }
-
-    for (std::size_t node = 0; node < document.nodes.size(); ++node) {
-        if (document.nodes[node].mesh == mesh && (!document.nodes[node].lods.empty() || levels.contains(node))) {
-            return true;
-        }
-    }
-    return false;
-}
-
 // Many models keep their meshes tiny and scale them up in their nodes, so the tolerance of a weld follows the size of a mesh up to the one that hides in a mesh of a meter or more. The vertices of a manifold mesh weld only where every value is the same, since a weld within a tolerance could close a triangle of the solid into a line.
-ModelPreparer::Prepared ModelPreparer::transform(std::size_t mesh, graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold, std::string_view label) {
+ModelPreparer::Prepared ModelPreparer::transform(std::size_t mesh, graphics3d::MeshData3D data, const Request& request, const SkinPoses& poses, bool levelsAllowed, bool manifold, std::string_view label) {
     using graphics3d::MeshTools3D;
+    const Options& options = request.options;
     Prepared prepared{.mesh = mesh};
     if (options.weld) {
         constexpr MeshTools3D::WeldOptions kLargest;
@@ -169,8 +180,10 @@ ModelPreparer::Prepared ModelPreparer::transform(std::size_t mesh, graphics3d::M
     if (options.optimize) {
         data = MeshTools3D::optimize(data);
     }
-    if (!levels.empty() && levelsAllowed) {
-        addLevels(data, levels);
+    if (levelsAllowed && request.automaticLevels) {
+        LevelBuilder::add(data, poses.bend(data));
+    } else if (levelsAllowed && !request.levels.empty()) {
+        addLevels(data, request.levels);
     }
 
     prepared.data = std::move(data);
@@ -263,6 +276,7 @@ std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const 
     }
 
     core::Json coverages = core::Json::array();
+    core::Json errors = core::Json::array();
     for (std::size_t level = 0; level < prepared.data.lods.size(); ++level) {
         core::Json mesh = original;
         mesh["name"] = std::format("{} LOD {}", original.value("name", std::format("Mesh {}", prepared.mesh)), level + 1);
@@ -282,6 +296,9 @@ std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const 
         json["meshes"].push_back(std::move(mesh));
         const float side = prepared.data.lods[level].screenSize;
         coverages.push_back(side * side);
+        if (prepared.data.lods[level].error > 0.0F) {
+            errors.push_back(prepared.data.lods[level].error);
+        }
     }
 
     for (std::size_t node = 0; node < document.nodes.size(); ++node) {
@@ -303,8 +320,14 @@ std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const 
         }
         json["nodes"][node]["extensions"]["MSFT_lod"] = {{"ids", std::move(ids)}};
         json["nodes"][node]["extras"]["MSFT_screencoverage"] = coverages;
+        if (!errors.empty()) {
+            json["nodes"][node]["extensions"]["HAYLEN_lod_errors"] = {{"errors", errors}};
+        }
     }
     GltfRepacker::markExtension(json, "MSFT_lod", false);
+    if (!errors.empty()) {
+        GltfRepacker::markExtension(json, "HAYLEN_lod_errors", false);
+    }
     return meshes;
 }
 

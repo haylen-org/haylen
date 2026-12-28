@@ -44,6 +44,15 @@ Oaks.land = {left = -150, right = 150, back = -190, front = 70}
 Oaks.spacing = 5
 Oaks.height = 18
 
+-- The triangles that a mesh draws while it is large on the screen, without those of its levels of detail, which its indices hold too.
+function Oaks.countTriangles(mesh)
+    local corners = 0
+    for _, submesh in ipairs(mesh.submeshes) do
+        corners = corners + submesh.indexCount
+    end
+    return corners // 3
+end
+
 function Oaks:enter()
     self.time = 0
     self.walks = true
@@ -56,7 +65,7 @@ function Oaks:enter()
 
     local model = assets.load('graphics-3d/oak.glb')
     local impostor = assets.load('graphics-3d/oak-impostor.glb')
-    self.triangles = model.meshes[1].indexCount // 3
+    self.triangles = Oaks.countTriangles(model.meshes[1])
     self.oak = tree:add({name = 'oak'})
     self.levels = self.oak:addComponent('lodGroup3d', {screenSizes = {0.3}})
     model:instantiate(self.oak)

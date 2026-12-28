@@ -326,7 +326,7 @@ void ViewCulling3D::cull(ViewState3D& view) const {
 LodLevels3D::Shown ViewCulling3D::showLevel(ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, bool holds) const {
     const LodLevels3D::Instance instance = DetailLevels3D::getLevelsInstance(instances, place);
     const Mesh3D& mesh = instances.meshes[place];
-    const std::uint32_t picked = DetailLevels3D::pickLevel(view, instances, place);
+    const std::uint32_t picked = detailLevels.pickLevel(view, instances, place);
     mesh.requestLevel(picked);
     const LodLevels3D::Shown shown = view.levels.choose(instance, std::max(picked, mesh.getLoadedLevel()), instances.teleported[place] != 0);
     if (shown.wanted == shown.level || holds) {
@@ -412,7 +412,7 @@ LodLevels3D::Shown ViewCulling3D::showBlockLevel(ViewState3D& view, const Render
     LodLevels3D& levels = view.blockLevels.at(instances.slots[place]).levels;
     const LodLevels3D::Instance instance{.slot = block, .generation = copies.getGeneration(), .mesh = mesh.getId()};
     const float share = ViewState3D::getShare(view, largest, ViewState3D::getProjectionScale(view)) * instances.lodBiases[place];
-    const std::uint32_t picked = LodLevels3D::pick(mesh.getLods(), share, levels.getLevel(instance, entry.level));
+    const std::uint32_t picked = LodLevels3D::pick(mesh.getLodLimits(), detailLevels.getSight(view, share), levels.getLevel(instance, entry.level));
     const LodLevels3D::Shown shown = levels.choose(instance, std::max(picked, mesh.getLoadedLevel()), instances.teleported[place] != 0);
     if (shown.wanted == shown.level || holds) {
         return shown;
@@ -500,7 +500,7 @@ LodPrograms3D::Readiness ViewCulling3D::askGroup(ViewState3D& view, const Render
     for (const std::uint32_t member : group.instances) {
         const std::uint32_t place = instances.placesOfSlots[member];
         if (instances.members[member].level == level && instances.visible[place] != 0 && instances.shadowOnly[place] == 0 && (instances.layers[place] & layers) != 0) {
-            readiness = LodPrograms3D::join(readiness, askLevel(view, instances, place, std::max(DetailLevels3D::pickLevel(view, instances, place), instances.meshes[place].getLoadedLevel()), shadowed));
+            readiness = LodPrograms3D::join(readiness, askLevel(view, instances, place, std::max(detailLevels.pickLevel(view, instances, place), instances.meshes[place].getLoadedLevel()), shadowed));
         }
     }
 

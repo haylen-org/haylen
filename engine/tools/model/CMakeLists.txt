@@ -73,6 +73,9 @@ add_library(haylen-model-tool STATIC
   ImpostorBaker.cpp
   ImpostorFile.cpp
   ImpostorRasterizer.cpp
+  LevelAppender.cpp
+  LevelBuilder.cpp
+  LevelPreview.cpp
   LightSampling.cpp
   LightTracer.cpp
   LightmapBaker.cpp
@@ -96,6 +99,7 @@ add_library(haylen-model-tool STATIC
   SampleSequence.cpp
   ShaderGraphBuilder.cpp
   ShadowChannels.cpp
+  SkinPoses.cpp
   StillNodes.cpp
   TextureEncoder.cpp
   TextureLevels.cpp

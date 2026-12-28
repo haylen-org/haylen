@@ -143,8 +143,12 @@ void Meshes3DService::readIndices(MeshData3D& data, gpu::IndexType indexType, st
 }
 
 void Meshes3DService::readSubmeshes(MeshData3D& data, const Meshes3DClient::Options& options) {
-    for (const float screenSize : options.screenSizes) {
-        data.lods.push_back({.screenSize = screenSize, .submeshes = {}});
+    if (!options.levelErrors.empty() && options.levelErrors.size() != options.screenSizes.size()) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A mesh names the errors of {} levels and the screen sizes of {}. Give one of each for every level after the first one, or no errors.", options.levelErrors.size(), options.screenSizes.size()));
+    }
+
+    for (std::size_t level = 0; level < options.screenSizes.size(); ++level) {
+        data.lods.push_back({.screenSize = options.screenSizes[level], .submeshes = {}, .error = options.levelErrors.empty() ? 0.0F : options.levelErrors[level]});
     }
 
     for (const HaylenGraphics3DMeshes3DSubmesh& given : options.submeshes) {

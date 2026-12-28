@@ -129,6 +129,10 @@ Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start
         quality.readClouds(*values);
     }
 
+    if (const std::optional<core::JsonReader> values = reader.find("levels")) {
+        quality.readDetailLevels(*values);
+    }
+
     if (const std::optional<core::JsonReader> name = reader.find("antialiasing")) {
         quality.antialiasing = name->getValue().is_null() ? std::string{} : name->readText();
     }
@@ -268,6 +272,13 @@ void Quality3D::readClouds(const core::JsonReader& reader) {
     }
 }
 
+void Quality3D::readDetailLevels(const core::JsonReader& reader) {
+    reader.requireObject(Levels::kKeys);
+    if (const std::optional<core::JsonReader> pixels = reader.find("trianglePixels")) {
+        levels.trianglePixels = pixels->readFloat(Levels::kMinPixels, Levels::kMaxPixels);
+    }
+}
+
 int Quality3D::readSamples(const core::JsonReader& reader) {
     const int count = reader.readWhole<int>();
     if (count != 1 && count != 2 && count != 4 && count != 8) {
@@ -320,6 +331,10 @@ void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
 
     if (fog.slices < Fog::kMinSlices || fog.slices > Fog::kMaxSlices) {
         throw std::invalid_argument(std::format("The fog of a quality of 3D takes from {} to {} slices, not {}.", Fog::kMinSlices, Fog::kMaxSlices, fog.slices));
+    }
+
+    if (!(levels.trianglePixels >= Levels::kMinPixels && levels.trianglePixels <= Levels::kMaxPixels)) {
+        throw std::invalid_argument(std::format("The triangles of the levels of detail of a quality of 3D take from {} to {} pixels.", Levels::kMinPixels, Levels::kMaxPixels));
     }
 
     if (!Clouds::isResolution(clouds.resolution)) {

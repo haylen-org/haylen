@@ -34,6 +34,7 @@ class ModelTool:
         "lightmapUvs": "--lightmap-uvs",
         "stream": "--stream",
         "proceduralShaders": "--procedural-shaders",
+        "automaticLevels": "--automatic-levels",
     }
     LIGHTMAP_VALUES: ClassVar[dict[str, str]] = {"resolution": "--lightmap-resolution", "padding": "--lightmap-padding", "density": "--lightmap-density"}
     ANIMATION_VALUES: ClassVar[dict[str, str]] = {"sampleRate": "--sample-rate", "maxError": "--max-error"}
@@ -100,8 +101,10 @@ class ModelTool:
             arguments += ["--texture-formats", ",".join(textures["formats"]), *ModelTool.values(ModelTool.IMAGE_VALUES, textures)]
 
         report = self.write(["prepare", "--app", app.resolve(), "--model", model, "--output", output.resolve(), *arguments], Path(model), ModelTool.MODEL_SECONDS)
+        # A model that nobody asked to prepare says nothing of the meshes that gain no levels of detail.
+        asked = profile.keys() != {"automaticLevels"}
         for line in report.splitlines():
-            if line.startswith("Kept "):
+            if (line.startswith("Kept ") and asked) or line.startswith("Heavy "):
                 self.context.terminal.note(f"In `{model}`: {line}")
             elif line.startswith("Left out "):
                 self.context.terminal.warning(f"In `{model}`: {line}")

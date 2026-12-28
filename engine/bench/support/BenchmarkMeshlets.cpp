@@ -172,6 +172,11 @@ BenchmarkMeshlets::Count BenchmarkMeshlets::count(std::span<const Copy> copies, 
 
     // The copies in the view draw the level that their share of it picks, as the renderer picks it.
     Count result{};
+    std::vector<std::vector<graphics3d::LodLimit3D>> limits;
+    for (const Mesh& mesh : meshes) {
+        limits.push_back(graphics3d::LodLevels3D::measure({}, mesh.lods));
+    }
+
     std::vector<Shown> shown;
     DepthImage image(size);
     for (const Copy& copy : copies) {
@@ -183,7 +188,7 @@ BenchmarkMeshlets::Count BenchmarkMeshlets::count(std::span<const Copy> copies, 
         }
 
         const float share = sphere.radius * scale / std::max(math::Vec3::distance(sphere.center, camera.position), camera.nearPlane);
-        shown.push_back({.copy = &copy, .mesh = &mesh, .level = graphics3d::LodLevels3D::pick(mesh.lods, share, 0), .sphere = sphere});
+        shown.push_back({.copy = &copy, .mesh = &mesh, .level = graphics3d::LodLevels3D::pick(limits.at(copy.mesh), {.share = share}, 0), .sphere = sphere});
         draw(image, shown.back(), viewProjection);
     }
 

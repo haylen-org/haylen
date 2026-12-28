@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 516 of the contract.
+The engine follows version 517 of the contract.
 
 ## The context ai
 
@@ -8175,6 +8175,7 @@ What a mesh is made of and how it changes. A struct with vertices alone makes a 
 | `indices` | `bytes` | The indices, three for each triangle, whose front sides turn counter-clockwise. |
 | `submeshes` | `list<struct<Submesh>>` | The ranges of the materials, those of each level one after another, or nothing for the whole mesh with one material. |
 | `screenSizes` | `list<f32>` | The share of the narrower side of the view below which each level after the first one draws, from the largest, one for each level that the submeshes name. |
+| `levelErrors` | `list<f32>` | How far the surface of each level after the first one lies from that of the mesh, as a share of the diameter of the sphere around the mesh, one for each of `screenSizes`, so the levels change by the pixels of the view, or nothing for levels that change by their share of it. |
 | `morphTargets` | `list<struct<MorphTarget>>` | The shapes that the weights of an instance blend. |
 | `generateNormals` | `bool` | Whether the mesh takes normals made from its triangles in place of those of its vertices. |
 | `smoothingAngle` | `f32` | The largest angle in radians between two triangles that the made normals round, and 0 for flat triangles. |

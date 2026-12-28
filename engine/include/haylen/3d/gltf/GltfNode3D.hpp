@@ -87,6 +87,9 @@ struct GltfNode3D {
     std::vector<std::size_t> lods;
     std::vector<float> lodCoverages;
 
+    // How far the surface of each lower level lies from that of the mesh, as a share of the diameter of the sphere of the mesh, as `HAYLEN_lod_errors` gives it, one above 0 for each level, or empty for levels that change by their shares of the screen.
+    std::vector<float> lodErrors;
+
     // Whether the node and its descendants show, as `KHR_node_visibility` gives it, and whether a person may select it and hover over it, as `KHR_node_selectability` and `KHR_node_hoverability` give them, each true without its extension.
     bool visible = true;
     bool selectable = true;

@@ -169,9 +169,11 @@ int MeshData3DBinding::lods(lua_State* L) {
     const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
     lua_createtable(L, static_cast<int>(data.lods.size()), 0);
     for (std::size_t level = 0; level < data.lods.size(); ++level) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         lua::Stack::push(L, data.lods[level].screenSize);
         lua_setfield(L, -2, "screenSize");
+        lua::Stack::push(L, data.lods[level].error);
+        lua_setfield(L, -2, "error");
         Mesh3DBinding::pushSubmeshes(L, data.lods[level].submeshes);
         lua_setfield(L, -2, "submeshes");
         lua_rawseti(L, -2, static_cast<lua_Integer>(level + 1));

@@ -43,22 +43,67 @@ std::size_t GltfFileWriter::addVectors(std::span<const math::Vec3> vectors) {
         }
     }
 
-    const std::size_t view = json["bufferViews"].size();
-    json["bufferViews"].push_back({{"buffer", json.value("buffers", core::Json::array()).size()}, {"byteOffset", offset}, {"byteLength", vectors.size() * 12}});
+    const std::size_t view = addView(offset);
     const std::size_t accessor = json["accessors"].size();
     json["accessors"].push_back({{"bufferView", view}, {"componentType", 5126}, {"count", vectors.size()}, {"type", "VEC3"}, {"min", {low.x, low.y, low.z}}, {"max", {high.x, high.y, high.z}}});
     return accessor;
 }
 
-void GltfFileWriter::write(const std::filesystem::path& app, std::string_view output) {
-    json["buffers"].push_back({{"byteLength", data.size()}, {"uri", "data:application/octet-stream;base64," + core::Base64::encode(data)}});
-    OutputFile::write(app / "content" / std::filesystem::path(output), pack());
+std::size_t GltfFileWriter::addIndices(std::span<const std::uint32_t> corners, std::size_t vertices) {
+    const bool narrow = vertices <= std::numeric_limits<std::uint16_t>::max();
+    const std::size_t offset = data.size();
+    for (const std::uint32_t corner : corners) {
+        if (narrow) {
+            data.push_back(static_cast<std::uint8_t>(corner & 0xFFU));
+            data.push_back(static_cast<std::uint8_t>(corner >> 8U));
+        } else {
+            appendWord(data, corner);
+        }
+    }
+
+    const std::size_t view = addView(offset);
+    json["bufferViews"][view]["target"] = 34963;
+    data.resize((data.size() + 3) / 4 * 4);
+    const std::size_t accessor = json["accessors"].size();
+    json["accessors"].push_back({{"bufferView", view}, {"componentType", narrow ? 5123 : 5125}, {"count", corners.size()}, {"type", "SCALAR"}});
+    return accessor;
 }
 
-// A GLB file keeps its binary chunk after the new JSON, and a `.gltf` file is the JSON alone.
+std::size_t GltfFileWriter::addView(std::size_t offset) {
+    const bool chunk = !binary.empty();
+    const std::size_t view = json["bufferViews"].size();
+    json["bufferViews"].push_back({{"buffer", chunk ? 0 : json.value("buffers", core::Json::array()).size()}, {"byteOffset", offset + (chunk ? getDataStart() : 0)}, {"byteLength", data.size() - offset}});
+    return view;
+}
+
+std::size_t GltfFileWriter::getDataStart() const noexcept {
+    return (binary.size() + 3) / 4 * 4;
+}
+
+void GltfFileWriter::write(const std::filesystem::path& app, std::string_view output) {
+    write(app / "content" / std::filesystem::path(output));
+}
+
+void GltfFileWriter::write(const std::filesystem::path& path) {
+    if (binary.empty()) {
+        json["buffers"].push_back({{"byteLength", data.size()}, {"uri", "data:application/octet-stream;base64," + core::Base64::encode(data)}});
+    } else {
+        json["buffers"][0]["byteLength"] = getDataStart() + data.size();
+    }
+
+    OutputFile::write(path, pack());
+}
+
+// A GLB file keeps its binary chunk, with the added data after it, behind the new JSON, and a `.gltf` file is the JSON alone.
 std::vector<std::uint8_t> GltfFileWriter::pack() const {
     if (glb) {
-        return gltf::GltfWriter3D::pack(json, binary);
+        std::vector<std::uint8_t> chunk(binary.begin(), binary.end());
+        if (!chunk.empty()) {
+            chunk.resize(getDataStart());
+            chunk.insert(chunk.end(), data.begin(), data.end());
+        }
+
+        return gltf::GltfWriter3D::pack(json, chunk);
     }
 
     const std::string text = json.dump(2) + "\n";

@@ -89,7 +89,7 @@ warehouse:instantiate(tree)
 Each joined mesh draws at a node of its own at the root of its scene, named `merged` with its number, such as `merged 0`, and the nodes that it draws for stay with their names, places, lights and data, without a mesh. Moving or hiding such a node from code therefore moves no triangles, so load a model whose parts the app moves by itself without the option. A mesh stays with its node when:
 
 - a clip or physics moves the node or one above it, or the node is a bone, is hidden or cannot be selected or hovered,
-- it has a skin, morph targets, levels of detail, copies, points, lines or gaussian splats, or more than 65535 vertices,
+- it has a skin, morph targets, levels of detail of its own, copies, points, lines or gaussian splats, or more than 65535 vertices,
 - its material blends, lets light through, shows the views of an impostor or changes with the variants of the file,
 - several nodes draw it, since they share one draw already, or several scenes show its node,
 - no other mesh shares its material and its attributes.
@@ -222,7 +222,7 @@ A file exported from a modeling tool is rarely ready for a GPU. Its vertices rep
 }
 ```
 
-A rule gives the models whose asset paths match its pattern a profile, and the first rule that matches a model decides. The pattern reads as in the [delivery settings](../content/content.md#delivery). The suffix of a file matches in any case, so `*.glb` also takes `Ship.GLB`. The build names a rule that fits no file of the app. A rule without a profile keeps its models as they are. So does a model that no rule matches, unless it holds a [large cloud of points](#clouds-of-points). A model of [another format](#models-in-the-content) converts first, and its profile then prepares the GLB file.
+A rule gives the models whose asset paths match its pattern a profile, and the first rule that matches a model decides. The pattern reads as in the [delivery settings](../content/content.md#delivery). The suffix of a file matches in any case, so `*.glb` also takes `Ship.GLB`. The build names a rule that fits no file of the app. A rule without a profile keeps its models as they are. A model that no rule matches gains [levels of detail](#levels-of-detail-that-a-build-adds) where they help and an octree for a [large cloud of points](#clouds-of-points), and stays as it is otherwise. A model of [another format](#models-in-the-content) converts first, and its profile then prepares the GLB file.
 
 A prepared model keeps the path of its file, so no code changes when a profile does:
 
@@ -243,7 +243,7 @@ A `.glb` file stays one file. A `.gltf` file gets one buffer beside it, named af
 
 ### Meshes
 
-Each step is off until the profile asks for it:
+Each step but `levels` is off until the profile asks for it:
 
 | Key | What it does |
 | --- | --- |
@@ -253,10 +253,10 @@ Each step is off until the profile asks for it:
 | `compress` | With `"meshopt"`, compresses the buffers through `KHR_meshopt_compression`. |
 | `tangents` | Gives the meshes without tangents those of their normal maps. |
 | `lightmapUvs` | Gives the meshes without a second set of texture coordinates the coordinates of a lightmap, as [lightmap coordinates](#lightmap-coordinates) explains. |
-| `levels` | Adds a coarser [level of detail](#levels-of-detail-of-gltf) for each share of the triangles, such as `[0.5, 0.25]`. |
+| `levels` | The coarser [levels of detail](#levels-of-detail-that-a-build-adds) of the meshes. The value `true` finds them by the geometry of each mesh, as every build does without the key, `false` adds none, and a list adds one for each share of the triangles, such as `[0.5, 0.25]`. |
 | `stream` | Gives each of those levels vertices of its own, so a [streamed model](#streaming-a-model) reads its coarse levels alone. The file grows by the vertices of those levels. |
 
-Each level becomes a mesh of its own on a node that `MSFT_lod` names, with the share of the screen below which it draws, half the side of the view of the level before it. Positions and the offsets of morph targets keep their full precision, so a mesh never moves or cracks.
+Each level of a list becomes a mesh of its own on a node that `MSFT_lod` names, with the share of the screen below which it draws, half the side of the view of the level before it. Positions and the offsets of morph targets keep their full precision, so a mesh never moves or cracks.
 
 A mesh of `EXT_mesh_manifold`, a closed solid that an app reads through `haylen.gltf`, stays closed. Its vertices weld only where every value is the same. Its manifold follows the prepared vertices with the merges that join the vertices of each position, the indices of its primitives share one buffer view as the extension asks, and its levels of detail are plain meshes.
 
@@ -403,7 +403,7 @@ haylen-model prepare --app . --model models/rock.glb --output build/rock.glb --w
 haylen-model prepare --app . --model models/people/guide.glb --output build/guide.glb --clips walk:0:1.2,wave:1.2:3 --in-place --max-error 0.001 --quantize-clips
 ```
 
-The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs` with `--lightmap-resolution`, `--lightmap-padding` and `--lightmap-density`, `--levels` and `--stream` for the meshes, `--octree-above` with a count of points for the clouds of more points than it, `--procedural-shaders` for the materials, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, the nodes of each octree, and what became of each image and of each material with procedural graphs. With `--procedural-shaders` it writes the material graphs beside the model, such as `rock.glb.material-0.materialgraph`, and leaves their compilation to the build of the app.
+The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs` with `--lightmap-resolution`, `--lightmap-padding` and `--lightmap-density`, `--levels` or `--automatic-levels` and `--stream` for the meshes, `--octree-above` with a count of points for the clouds of more points than it, `--procedural-shaders` for the materials, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, the nodes of each octree, and what became of each image and of each material with procedural graphs. With `--procedural-shaders` it writes the material graphs beside the model, such as `rock.glb.material-0.materialgraph`, and leaves their compilation to the build of the app.
 
 An extension that the reader of Haylen does not know stops the tool, since it could name data that the preparation moves.
 
@@ -635,9 +635,43 @@ local house = assets.load('models/house.glb'):instantiate(tree)
 graphics3d.behavior(house:component('behavior3d')):emit('door:open')
 ```
 
+## Levels of detail that a build adds
+
+Far from the camera, the triangles of a mesh shrink until each covers less than a pixel, and the GPU then shades the same pixel again for every one of them. So every build of an app gives its models levels of detail by itself: simpler versions of each mesh that take its place as it gets smaller on the screen. An app writes nothing for them.
+
+The build decides by the geometry of each mesh:
+
+- A mesh of fewer than 400 triangles gains none, since it has little to save.
+- The build goes down the sizes that a mesh takes on the screen. At each one it draws small images of the mesh and of a simpler shape from six sides, with their colors and with three lights, and compares them. The shape becomes a level only when no more than 2.5 percent of the pixels change. This is what the outline of a model of 160 pixels gives when it moves by half a pixel. So nobody sees a level come, and a color or a part never goes missing.
+- Each level keeps half to three quarters of the triangles of the one before it, down to a few dozen. It knows the largest size at which it hides, and it never draws above that size.
+- The edges between two materials, two colors or two parts of a texture stay, and so do the vertices that a morph target moves. No crack opens, and a face keeps its expressions. No loose part of a mesh, such as a board of a crate, ever leaves. A mesh with a skin is compared bent at every joint as well as at rest, so an elbow keeps the rings that it bends with. A mesh with a skin or morph targets is also compared at twice its size, since a clip moves its vertices further than any pose that the build knows.
+- A mesh whose simpler shapes all show keeps the triangles that it has. The build tells once for each model when these are still more than 1,000, since only a lighter model helps then.
+- A mesh that already has levels, that Draco holds or that draws lines, points or strips stays as it is. So does a file that requires an extension that only the code of the app reads.
+
+The levels bring only the corners of their triangles and share the vertices of the mesh, so a model grows by the indices of its levels. The rest of the file stays as the modeling tool wrote it, also the extensions that Haylen does not read. The colliders, the picks and the bounds of the model keep using the whole mesh.
+
+When a view changes a level is a value of the [quality](rendering.md#quality), `levels.trianglePixels`, as [performance](performance.md#draw-distances-and-levels-of-detail) explains. The key `levels` of a profile takes over for some models or turns the levels off:
+
+```json
+{
+  "models": {
+    "profiles": {
+      "whole": {"levels": false},
+      "scenery": {"levels": [0.4, 0.1]}
+    },
+    "rules": [
+      {"match": "models/statues/**", "profile": "whole"},
+      {"match": "models/scenery/**", "profile": "scenery"}
+    ]
+  }
+}
+```
+
+The levels of a list change by their share of the view alone, half the side of the view of the level before each, whatever their error is.
+
 ## Levels of detail of glTF
 
-A node of a file that uses `MSFT_lod` names the nodes of its lower levels of detail, each simpler than the one before it, and the `MSFT_screencoverage` of its `extras` gives the share of the screen below which each level gives way to the next. Such a node draws a mesh of its own: its mesh is the first level and the mesh of each lower node a [level of detail](meshes.md) of it, with the materials of that node. A level takes the square root of its share of the screen as its `screenSize`, the share of the narrower side of the view, since the file measures the area of the screen and the renderer one side of the view. A share past the lower levels, such as the last of `[0.25, 0.04, 0.0025]` for two lower levels, makes a last level that draws nothing, so a far rock disappears instead of drawing a few pixels, and a last share of 0 keeps the lowest level at any distance. The mesh of a lower level takes the place of the mesh of the node, so the transform of a lower node counts for nothing, and a lower node with children, copies, a camera, a light or another skin than the node fails to load with a sentence that names it. A material with lower levels of `MSFT_lod` follows the levels of the node: each level of detail draws its primitives with the level of the same place of their material, or its lowest level past its levels, so a far rock draws with a lighter material too, while the model loads every material before it draws. A node without `MSFT_screencoverage` draws its first level at every distance with the full materials, since the file gives no share to switch at. So does a node whose shares are too few or too many, out of order or not below 1, and the log then names the file, the node and why its shares were left out. The levels stay in the `lods` and `lodCoverages` of the node and the `lods` of the material in the document of [`haylen.gltf`](../lua-api/gltf.md#nodes).
+A node of a file that uses `MSFT_lod` names the nodes of its lower levels of detail, each simpler than the one before it, and the `MSFT_screencoverage` of its `extras` gives the share of the screen below which each level gives way to the next. Such a node draws one mesh with all of its levels: its mesh is the first level and the mesh of each lower node a [level of detail](meshes.md) of it, with the materials of that node. A level takes the square root of its share of the screen as its `screenSize`, the share of the narrower side of the view, since the file measures the area of the screen and the renderer one side of the view. A share past the lower levels, such as the last of `[0.25, 0.04, 0.0025]` for two lower levels, makes a last level that draws nothing, so a far rock disappears instead of drawing a few pixels, and a last share of 0 keeps the lowest level at any distance. The mesh of a lower level takes the place of the mesh of the node, so the transform of a lower node counts for nothing, and a lower node with children, copies, a camera, a light or another skin than the node fails to load with a sentence that names it. A material with lower levels of `MSFT_lod` follows the levels of the node: each level of detail draws its primitives with the level of the same place of their material, or its lowest level past its levels, so a far rock draws with a lighter material too, while the model loads every material before it draws. A level draws a material that the mesh of the node also draws in the same material slot, so the materials that an app gives the model reach every level. A node without `MSFT_screencoverage` draws its first level at every distance with the full materials, since the file gives no share to switch at. So does a node whose shares are too few or too many, out of order or not below 1, and the log then names the file, the node and why its shares were left out. The extension `HAYLEN_lod_errors` of the node, which a build writes, gives each level its error as a share of the diameter of the sphere around the mesh, and such levels change by the pixels of the view in place of the shares. The mesh with its levels takes the place of the mesh of the node in the `meshes` of the model, and the meshes that draw only as lower levels leave that list, so an app that goes through it finds each shape once. The levels stay in the `lods`, `lodCoverages` and `lodErrors` of the node and the `lods` of the material in the document of [`haylen.gltf`](../lua-api/gltf.md#nodes).
 
 ```lua
 local gltf = require('haylen.gltf')

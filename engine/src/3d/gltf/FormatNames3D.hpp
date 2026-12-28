@@ -193,6 +193,7 @@ class FormatNames3D final {
     static constexpr std::string_view kLightProbes = "HAYLEN_light_probes";
     static constexpr std::string_view kReflectionProbe = "HAYLEN_reflection_probe";
     static constexpr std::string_view kLod = "MSFT_lod";
+    static constexpr std::string_view kLodErrors = "HAYLEN_lod_errors";
     static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
     static constexpr std::string_view kImageLights = "EXT_lights_image_based";
     static constexpr std::string_view kLightProfiles = "EXT_lights_ies";

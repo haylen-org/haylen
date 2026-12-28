@@ -50,11 +50,11 @@ class MeshLevels3DTest : public ::testing::Test {
 TEST_F(MeshLevels3DTest, LoadsTheLevelThatTheViewShowsAndGivesItBackToTheBudget) {
     ASSERT_TRUE(fixture.readShaders3D());
     const Model3D model = fixture.engine().getAssets().load<Model3D>("model3d", "lod.glb", core::Json{{"stream", true}});
-    const Mesh3D& rock = model.getMeshes()[3];
+    const Mesh3D& rock = model.getMeshes()[0];
     ASSERT_TRUE(rock.isStreamed());
     EXPECT_FLOAT_EQ(rock.getBox().max.z, 0.5F);
 
-    const std::span<const Material3D> materials = model.getMeshMaterials(3);
+    const std::span<const Material3D> materials = model.getMeshMaterials(0);
     const MeshInstance3D instance = world->add({.mesh = rock, .materials = {materials.begin(), materials.end()}, .transform = placeAt(10.0F)});
     draw();
     fixture.frames(20);
@@ -74,11 +74,11 @@ TEST_F(MeshLevels3DTest, LoadsTheLevelThatTheViewShowsAndGivesItBackToTheBudget)
 TEST_F(MeshLevels3DTest, BoundsTheJointsThatOnlyAFinerLevelMoves) {
     ASSERT_TRUE(fixture.readShaders3D());
     const Model3D model = fixture.engine().getAssets().load<Model3D>("model3d", "skinned-lod.glb", core::Json{{"stream", true}});
-    const Mesh3D& body = model.getMeshes()[2];
+    const Mesh3D& body = model.getMeshes()[0];
     ASSERT_TRUE(body.isStreamed());
     ASSERT_EQ(body.getLoadedLevel(), 1U);
 
-    const std::span<const Material3D> materials = model.getMeshMaterials(2);
+    const std::span<const Material3D> materials = model.getMeshMaterials(0);
     const MeshInstance3D instance = world->add({.mesh = body, .materials = {materials.begin(), materials.end()}, .transform = placeAt(1.0F)});
     const std::array<math::Mat4, 2> raised{math::Mat4{}, math::Mat4::compose({0.0F, 4.0F, 0.0F}, {}, {1.0F, 1.0F, 1.0F})};
     world->setPalette(instance, raised);

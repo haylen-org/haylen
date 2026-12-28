@@ -57,6 +57,12 @@ class AppModelsTest:
         primitive = {"mode": 0, "attributes": {"POSITION": 0}, "extensions": {name: {} for name in extensions}}
         return json.dumps({"asset": {"version": "2.0"}, "accessors": [{"count": points}], "meshes": [{"primitives": [primitive]}]}).encode()
 
+    @staticmethod
+    def mesh(triangles: int) -> bytes:
+        """A mesh of two parts that draw this many triangles together."""
+        primitives = [{"attributes": {"POSITION": 0}, "indices": 1}, {"attributes": {"POSITION": 0}, "indices": 2, "mode": 5}]
+        return json.dumps({"asset": {"version": "2.0"}, "accessors": [{"count": 99}, {"count": triangles * 3 - 30}, {"count": 12}], "meshes": [{"primitives": primitives}]}).encode()
+
     def test_the_first_rule_that_matches_gives_a_model_its_profile(self, tmp_path, monkeypatch):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, AppModelsTest.MANIFEST)
         plugin = fixture.tooling.plugin(fixture.app, "kit", {})
@@ -193,6 +199,47 @@ class AppModelsTest:
             ("all/large.gltf", "--octree-above", "0"),
             ("all/small.gltf", "--octree-above", "0"),
         }
+
+    def test_a_model_gains_levels_of_detail_unless_its_profile_or_its_rule_keeps_it(self, tmp_path, monkeypatch):
+        profiles = {"on": {"levels": True}, "off": {"levels": False}, "shares": {"levels": [0.5]}, "welded": {"weld": True}, "scaled": {"scale": 2}}
+        rules = [{"match": "raw/**"}, *({"match": f"{name}/**", "profile": name} for name in profiles)]
+        fixture = PreparedAssetsFixture(tmp_path, monkeypatch, {"models": {"profiles": profiles, "rules": rules}})
+        for folder in ("", "raw/", *(f"{name}/" for name in profiles)):
+            fixture.file(f"{folder}rock.gltf", AppModelsTest.mesh(400))
+            fixture.file(f"{folder}pebble.gltf", AppModelsTest.mesh(399))
+
+        layout = fixture.layout()
+        fixture.assets.update(layout)
+        automatic = ["--automatic-levels", "--compress", "none"]
+        assert sorted(fixture.taken()) == [
+            ["on/rock.gltf", *automatic],
+            ["rock.gltf", *automatic],
+            ["scaled/rock.gltf", *automatic],
+            ["shares/pebble.gltf", "--compress", "none", "--levels", "0.5"],
+            ["shares/rock.gltf", "--compress", "none", "--levels", "0.5"],
+            ["welded/pebble.gltf", "--weld", "--compress", "none"],
+            ["welded/rock.gltf", "--weld", *automatic],
+        ]
+        files = layout.files()
+        assert files["content/rock.gltf"] == layout.prepared / "content" / "rock.gltf"
+        assert files["content/pebble.gltf"] == fixture.app / "content" / "pebble.gltf"
+
+        # An app that draws nothing in 3D prepares no model that asks for nothing.
+        fixture.file("rock.gltf", AppModelsTest.mesh(500))
+        fixture.assets_with(ShaderFeatures(False, ())).update(layout)
+        assert not any(run[0] == "rock.gltf" or "--automatic-levels" in run for run in fixture.taken())
+
+    def test_a_gltf_file_that_only_gains_levels_keeps_its_buffers_and_brings_what_it_names(self, tmp_path, monkeypatch):
+        fixture = PreparedAssetsFixture(tmp_path, monkeypatch, {})
+        sounds = {"KHR_audio_emitter": {"audio": [{"uri": "../audio/rumble.ogg"}]}}
+        document = {**json.loads(AppModelsTest.mesh(900)), "buffers": [{"uri": "rock.bin"}], "extensions": sounds}
+        fixture.file("audio/rumble.ogg", b"sound")
+        fixture.file("models/rock.gltf", json.dumps(document).encode())
+        buffer = fixture.file("models/rock.bin", b"vertices")
+
+        layout = fixture.layout()
+        assert fixture.assets.update(layout) == ["content/models/rock.gltf"]
+        assert layout.files()["content/models/rock.bin"] == buffer
 
     def test_reads_the_files_that_a_model_names_beside_it(self, tmp_path: Path):
         document = json.loads(AppModelsTest.gltf("data:application/octet-stream;base64,AAAA", "a.bin", "a.bin", "../b%20c.bin"))

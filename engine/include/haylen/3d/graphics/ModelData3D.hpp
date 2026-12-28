@@ -330,9 +330,10 @@ class ModelData3D final {
     void readSkins(const gltf::GltfDocument3D& document, ModelMeter3D& meter);
 
     // Returns the clouds of points of each mesh past the first one, which its mesh holds.
-    [[nodiscard]] std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> readMeshes(const gltf::GltfDocument3D& document, ModelMeter3D& meter);
-    void readLevels(const gltf::GltfDocument3D& document, const Options& options, const gpu::Device::Capabilities* device, ModelMeter3D& meter);
-    void countHiddenStrokes(const gltf::GltfDocument3D& document);
+    [[nodiscard]] std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> readMeshes(const gltf::GltfDocument3D& document, const std::vector<bool>& leveled, ModelMeter3D& meter);
+    std::vector<bool> readLevels(const gltf::GltfDocument3D& document, const std::vector<bool>& leveled, const Options& options, const gpu::Device::Capabilities* device, ModelMeter3D& meter);
+    void countHiddenStrokes(const gltf::GltfDocument3D& document, const std::vector<bool>& leveled);
+    void dropLevelMeshes(const std::vector<bool>& leveled, const std::vector<bool>& drawn, std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>>& clouds);
 
     // Returns the nodes that draw each mesh.
     [[nodiscard]] std::vector<std::vector<std::size_t>> listUsers() const;

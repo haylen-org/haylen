@@ -67,10 +67,14 @@ class MeshData3D final {
         std::vector<math::Vec3> tangents{};
     };
 
-    // A simpler level of the mesh, which draws while the mesh covers less than its share of the narrower side of the view, with submeshes over the indices of the mesh. The last level may have no submeshes, so the mesh draws nothing and casts no shadow while it covers less than its share, and a last level with a share of 0 never takes the place of the level before it.
+    // A simpler level of the mesh, which draws while the mesh covers less than its share of the narrower side of the view, with submeshes over the indices of the mesh. The last level may have no submeshes, so the mesh draws nothing and casts no shadow while it covers less than its share, and a last level with a share of 0 never takes the place of the level before it. A level that knows its error, how far its surface lies from that of the mesh as a share of the diameter of the sphere of the mesh, draws by the pixels of the view instead, as `Quality3D::Levels` describes, and its `screenSize` serves only the programs that read no errors.
     struct Lod {
         float screenSize = 0.5F;
         std::vector<Submesh> submeshes{};
+        float error = 0.0F;
+
+        // The triangles of the level before it, which a mesh that streams its levels has not loaded yet, or 0 to count those of the submeshes.
+        std::uint32_t trianglesBefore = 0;
     };
 
     // How a height image moves the vertices: the distance in meters that white moves a vertex along its normal, the height that leaves a vertex in place, from 0 to 1, and the set of texture coordinates that reads the image.

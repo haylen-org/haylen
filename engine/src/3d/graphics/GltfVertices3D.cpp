@@ -72,13 +72,7 @@ MeshData3D GltfVertices3D::read(std::size_t mesh, std::size_t primitive, std::ar
         readSkin(mesh, primitive, jointCount, chosen, part);
     }
 
-    // clang-format off
-    visitAccessors(source, [this](std::size_t accessor) {
-        if (--uses[accessor] == 0) {
-            values.erase(accessor);
-        }
-    });
-    // clang-format on
+    release(source);
 
     // A flat primitive whose vertices hold more than four influences gives each corner a vertex of its own first, so its influences follow its corners.
     const bool flat = part.normals.empty();
@@ -94,6 +88,45 @@ MeshData3D GltfVertices3D::read(std::size_t mesh, std::size_t primitive, std::ar
     }
 
     return part;
+}
+
+std::optional<std::vector<std::uint32_t>> GltfVertices3D::share(std::size_t mesh, std::size_t primitive, std::size_t otherMesh, std::size_t otherPrimitive) {
+    const gltf::GltfMesh3D::Primitive& source = document.meshes[mesh].primitives[primitive];
+    const gltf::GltfMesh3D::Primitive& other = document.meshes[otherMesh].primitives[otherPrimitive];
+    const auto vertices = static_cast<std::size_t>(document.accessors.at(*source.findAttribute("POSITION")).count);
+    std::vector<std::uint32_t> corners = readTriangles(document, source, vertices);
+    std::vector<std::uint32_t> held = readTriangles(document, other, vertices);
+    const std::vector<std::uint32_t> chosen = hasOneCount(other, vertices) ? selectVertices(held, vertices) : std::vector<std::uint32_t>();
+    if (!chosen.empty()) {
+        places.resize(std::max(places.size(), vertices), kUnplaced);
+        for (std::uint32_t place = 0; place < chosen.size(); ++place) {
+            places[chosen[place]] = place;
+        }
+
+        const bool holds = std::ranges::all_of(corners, [this, vertices](std::uint32_t corner) { return corner < vertices && places[corner] != kUnplaced; });
+        if (holds) {
+            std::ranges::transform(corners, corners.begin(), [this](std::uint32_t corner) { return places[corner]; });
+        }
+
+        std::ranges::for_each(chosen, [this](std::uint32_t vertex) { places[vertex] = kUnplaced; });
+        if (!holds) {
+            return std::nullopt;
+        }
+    }
+
+    release(source);
+    return corners;
+}
+
+// Lets go of the numbers of the accessors that no later primitive reads.
+void GltfVertices3D::release(const gltf::GltfMesh3D::Primitive& primitive) {
+    // clang-format off
+    visitAccessors(primitive, [this](std::size_t accessor) {
+        if (--uses[accessor] == 0) {
+            values.erase(accessor);
+        }
+    });
+    // clang-format on
 }
 
 // Strips and fans become lists of triangles that keep the winding of their first triangle, as glTF orders their corners.

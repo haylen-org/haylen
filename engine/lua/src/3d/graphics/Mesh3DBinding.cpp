@@ -245,6 +245,7 @@ MeshData3D Mesh3DBinding::readSource(lua_State* L, int index, const lua::Options
             const lua::Options lodFields(L, -1, {kLodFields});
             MeshData3D::Lod lod;
             lodFields.read("screenSize", lod.screenSize);
+            lodFields.read("error", lod.error);
             lua_getfield(L, -1, "submeshes");
             lod.submeshes = readSubmeshes(L, lua_gettop(L));
             data.lods.push_back(std::move(lod));
@@ -594,9 +595,11 @@ int Mesh3DBinding::getLods(lua_State* L) {
     const std::span<const MeshData3D::Lod> lods = lua::Userdata::check<Mesh3D>(L, 1).getLods();
     lua_createtable(L, static_cast<int>(lods.size()), 0);
     for (std::size_t level = 0; level < lods.size(); ++level) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         lua::Stack::push(L, lods[level].screenSize);
         lua_setfield(L, -2, "screenSize");
+        lua::Stack::push(L, lods[level].error);
+        lua_setfield(L, -2, "error");
         pushSubmeshes(L, lods[level].submeshes);
         lua_setfield(L, -2, "submeshes");
         lua_rawseti(L, -2, static_cast<lua_Integer>(level + 1));

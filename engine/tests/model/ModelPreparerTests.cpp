@@ -5,12 +5,16 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <iterator>
 #include <memory>
+#include <numbers>
+#include <optional>
 #include <set>
 #include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "3d/graphics/PointOctree3D.hpp"
@@ -18,6 +22,7 @@
 #include "haylen/3d/gltf/AccessorReader3D.hpp"
 #include "haylen/3d/gltf/GltfMaterial3D.hpp"
 #include "haylen/3d/gltf/GltfReader3D.hpp"
+#include "haylen/3d/spatial/MeshBvh3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
@@ -73,6 +78,197 @@ class ModelPreparerTest : public ::testing::Test {
         return file;
     }
 
+    // A ball of `rings` times twice as many quads, whose top quarter takes a second material.
+    [[nodiscard]] static test::GltfFiles::File makeBall(int rings) {
+        std::vector<float> positions;
+        std::vector<float> normals;
+        std::array<std::vector<std::uint16_t>, 2> parts;
+        // clang-format off
+        const auto addShell = [&positions, &normals, &parts, rings](float radius, int from, int to) {
+            const auto first = static_cast<int>(positions.size() / 3);
+            const int across = rings * 2;
+            for (int ring = from; ring <= to; ++ring) {
+                for (int column = 0; column <= across; ++column) {
+                    const float down = std::numbers::pi_v<float> * static_cast<float>(ring) / static_cast<float>(rings);
+                    const float around = 2.0F * std::numbers::pi_v<float> * static_cast<float>(column % across) / static_cast<float>(across);
+                    const math::Vec3 normal{std::sin(down) * std::cos(around), std::cos(down), std::sin(down) * std::sin(around)};
+                    normals.insert(normals.end(), {normal.x, normal.y, normal.z});
+                    positions.insert(positions.end(), {normal.x * radius, normal.y * radius, normal.z * radius});
+                }
+            }
+            for (int ring = 0; ring < to - from; ++ring) {
+                for (int column = 0; column < across; ++column) {
+                    const int corner = first + ring * (across + 1) + column;
+                    std::vector<std::uint16_t>& part = parts.at(from + ring < rings / 4 ? 1 : 0);
+                    for (const int vertex : {corner, corner + 1, corner + across + 1, corner + 1, corner + across + 2, corner + across + 1}) {
+                        part.push_back(static_cast<std::uint16_t>(vertex));
+                    }
+                }
+            }
+        };
+        // clang-format on
+        addShell(1.0F, 0, rings);
+
+        test::GltfFiles::File file{.document = {{"asset", {{"version", "2.0"}}}, {"buffers", core::Json::array({core::Json::object()})}}, .binary = {}};
+        const std::size_t vertices = positions.size() / 3;
+        addPositions(file, positions);
+        test::GltfFiles::addAccessor(file, normals, "VEC3", vertices);
+        core::Json primitives = core::Json::array();
+        for (const std::vector<std::uint16_t>& part : parts) {
+            const std::uint32_t offset = test::GltfFiles::append(file.binary, part);
+            file.document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", part.size() * 2}});
+            file.document["accessors"].push_back({{"bufferView", file.document["bufferViews"].size() - 1}, {"componentType", 5123}, {"count", part.size()}, {"type", "SCALAR"}});
+            primitives.push_back({{"attributes", {{"POSITION", 0}, {"NORMAL", 1}}}, {"indices", file.document["accessors"].size() - 1}, {"material", primitives.size()}});
+        }
+        file.document["buffers"][0]["byteLength"] = file.binary.size();
+        file.document["materials"] = {{{"name", "Skin"}}, {{"name", "Cap"}}};
+        file.document["meshes"] = {{{"name", "Ball"}, {"primitives", primitives}}};
+        file.document["nodes"] = {{{"name", "Ball"}, {"mesh", 0}}, {{"name", "Other"}, {"mesh", 0}}};
+        file.document["scenes"] = {{{"nodes", {0, 1}}}};
+        file.document["scene"] = 0;
+        return file;
+    }
+
+    // A straight arm of two bones along the x axis, whose skin turns its half past the middle and whose rings share the turn close to it.
+    [[nodiscard]] static test::GltfFiles::File makeArm() {
+        std::vector<float> positions;
+        std::vector<float> normals;
+        std::vector<std::uint16_t> joints;
+        std::vector<float> weights;
+        std::vector<std::uint16_t> indices;
+        for (int ring = 0; ring <= kArmRings; ++ring) {
+            const float along = static_cast<float>(ring) / kArmRings * 2.0F - 1.0F;
+            const float share = std::clamp(along * 4.0F + 0.5F, 0.0F, 1.0F);
+            for (int column = 0; column < kArmColumns; ++column) {
+                const float around = 2.0F * std::numbers::pi_v<float> * static_cast<float>(column) / kArmColumns;
+                normals.insert(normals.end(), {0.0F, std::cos(around), std::sin(around)});
+                positions.insert(positions.end(), {along, std::cos(around) * 0.15F, std::sin(around) * 0.15F});
+                joints.insert(joints.end(), {0, 1, 0, 0});
+                weights.insert(weights.end(), {1.0F - share, share, 0.0F, 0.0F});
+                if (ring < kArmRings) {
+                    const int corner = ring * kArmColumns + column;
+                    const int next = ring * kArmColumns + (column + 1) % kArmColumns;
+                    for (const int vertex : {corner, next, corner + kArmColumns, next, next + kArmColumns, corner + kArmColumns}) {
+                        indices.push_back(static_cast<std::uint16_t>(vertex));
+                    }
+                }
+            }
+        }
+
+        test::GltfFiles::File file{.document = {{"asset", {{"version", "2.0"}}}, {"buffers", core::Json::array({core::Json::object()})}}, .binary = {}};
+        const std::size_t vertices = positions.size() / 3;
+        addPositions(file, positions);
+        test::GltfFiles::addAccessor(file, normals, "VEC3", vertices);
+        test::GltfFiles::addAccessor(file, weights, "VEC4", vertices);
+        std::uint32_t offset = test::GltfFiles::append(file.binary, joints);
+        file.document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", joints.size() * 2}});
+        file.document["accessors"].push_back({{"bufferView", 3}, {"componentType", 5123}, {"count", vertices}, {"type", "VEC4"}});
+        offset = test::GltfFiles::append(file.binary, indices);
+        file.document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", indices.size() * 2}});
+        file.document["accessors"].push_back({{"bufferView", 4}, {"componentType", 5123}, {"count", indices.size()}, {"type", "SCALAR"}});
+        file.document["buffers"][0]["byteLength"] = file.binary.size();
+        // clang-format off
+        file.document["meshes"] = core::Json::parse(R"([{"name": "Arm", "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "WEIGHTS_0": 2, "JOINTS_0": 3}, "indices": 4}]}])");
+        file.document["skins"] = core::Json::parse(R"([{"joints": [1, 2]}])");
+        file.document["nodes"] = core::Json::parse(R"([{"name": "Arm", "mesh": 0, "skin": 0}, {"name": "Shoulder", "children": [2]}, {"name": "Elbow"}])");
+        file.document["scenes"] = core::Json::parse(R"([{"nodes": [0, 1]}])");
+        // clang-format on
+        file.document["scene"] = 0;
+        return file;
+    }
+
+    // The places of the vertices of the arm once its elbow bends by an angle in radians.
+    [[nodiscard]] static std::vector<float> bendArm(std::span<const float> positions, std::span<const float> weights, float angle) {
+        std::vector<float> bent;
+        for (std::size_t vertex = 0; vertex < positions.size() / 3; ++vertex) {
+            const float x = positions[vertex * 3];
+            const float y = positions[vertex * 3 + 1];
+            const float share = weights[vertex * 4 + 1];
+            bent.insert(bent.end(), {x * (1.0F - share) + (x * std::cos(angle) - y * std::sin(angle)) * share, y * (1.0F - share) + (x * std::sin(angle) + y * std::cos(angle)) * share, positions[vertex * 3 + 2]});
+        }
+        return bent;
+    }
+
+    // Adds the accessor of the positions with the bounds that glTF asks of it.
+    static void addPositions(test::GltfFiles::File& file, const std::vector<float>& positions) {
+        std::array<float, 3> least{positions[0], positions[1], positions[2]};
+        std::array<float, 3> most = least;
+        for (std::size_t value = 0; value < positions.size(); ++value) {
+            least.at(value % 3) = std::min(least.at(value % 3), positions[value]);
+            most.at(value % 3) = std::max(most.at(value % 3), positions[value]);
+        }
+
+        core::Json& accessor = file.document["accessors"][test::GltfFiles::addAccessor(file, positions, "VEC3", positions.size() / 3)];
+        accessor["min"] = least;
+        accessor["max"] = most;
+    }
+
+    // Boards of a dense grid on each side, which stand beside each other before a light box, the last of them.
+    [[nodiscard]] static test::GltfFiles::File makeCrate() {
+        std::vector<float> positions;
+        std::vector<float> normals;
+        std::vector<float> colors;
+        std::vector<std::uint16_t> indices;
+        for (int board = 0; board < kBoards; ++board) {
+            const bool box = board + 1 == kBoards;
+            const math::Vec3 middle = box ? math::Vec3{} : math::Vec3{static_cast<float>(board) * 0.5F - 0.75F, 0.0F, 1.1F};
+            const math::Vec3 half = box ? math::Vec3{1.0F, 1.0F, 1.0F} : math::Vec3{0.22F, 1.0F, 0.08F};
+            for (int face = 0; face < 6; ++face) {
+                const float side = face % 2 == 0 ? 1.0F : -1.0F;
+                const std::array<math::Vec3, 3> axes{{{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}}};
+                const math::Vec3 normal = axes.at(static_cast<std::size_t>(face / 2)) * side;
+                const math::Vec3 along = axes.at(static_cast<std::size_t>((face / 2 + 1) % 3));
+                const math::Vec3 up = math::Vec3::cross(normal, along);
+                const auto first = static_cast<std::uint16_t>(positions.size() / 3);
+                for (int row = 0; row <= kBoardCells; ++row) {
+                    for (int column = 0; column <= kBoardCells; ++column) {
+                        const math::Vec3 place = middle + (normal + along * (static_cast<float>(column) * 2.0F / kBoardCells - 1.0F) + up * (static_cast<float>(row) * 2.0F / kBoardCells - 1.0F)) * half;
+                        const float color = box ? 1.0F : 0.1F;
+                        positions.insert(positions.end(), {place.x, place.y, place.z});
+                        normals.insert(normals.end(), {normal.x, normal.y, normal.z});
+                        colors.insert(colors.end(), {color, color, color});
+                    }
+                }
+                for (int cell = 0; cell < kBoardCells * kBoardCells; ++cell) {
+                    const int corner = first + cell / kBoardCells * (kBoardCells + 1) + cell % kBoardCells;
+                    for (const int vertex : {corner, corner + 1, corner + kBoardCells + 1, corner + 1, corner + kBoardCells + 2, corner + kBoardCells + 1}) {
+                        indices.push_back(static_cast<std::uint16_t>(vertex));
+                    }
+                }
+            }
+        }
+
+        test::GltfFiles::File file{.document = {{"asset", {{"version", "2.0"}}}, {"buffers", core::Json::array({core::Json::object()})}}, .binary = {}};
+        const std::size_t vertices = positions.size() / 3;
+        addPositions(file, positions);
+        test::GltfFiles::addAccessor(file, normals, "VEC3", vertices);
+        test::GltfFiles::addAccessor(file, colors, "VEC3", vertices);
+        const std::uint32_t offset = test::GltfFiles::append(file.binary, indices);
+        file.document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", offset}, {"byteLength", indices.size() * 2}});
+        file.document["accessors"].push_back({{"bufferView", file.document["bufferViews"].size() - 1}, {"componentType", 5123}, {"count", indices.size()}, {"type", "SCALAR"}});
+        file.document["buffers"][0]["byteLength"] = file.binary.size();
+        file.document["meshes"] = {{{"name", "Crate"}, {"primitives", {{{"attributes", {{"POSITION", 0}, {"NORMAL", 1}, {"COLOR_0", 2}}}, {"indices", 3}}}}}};
+        file.document["nodes"] = {{{"name", "Crate"}, {"mesh", 0}}};
+        file.document["scenes"] = {{{"nodes", {0}}}};
+        file.document["scene"] = 0;
+        return file;
+    }
+
+    // The triangles of each level of the first node, from the finest on.
+    [[nodiscard]] static std::vector<std::size_t> countLevels(const gltf::GltfDocument3D& document) {
+        std::vector<std::size_t> meshes{*document.nodes[0].mesh};
+        std::ranges::transform(document.nodes[0].lods, std::back_inserter(meshes), [&document](std::size_t level) { return *document.nodes[level].mesh; });
+        std::vector<std::size_t> triangles;
+        for (const std::size_t mesh : meshes) {
+            std::size_t corners = 0;
+            for (const gltf::GltfMesh3D::Primitive& primitive : document.meshes[mesh].primitives) {
+                corners += document.accessors[*primitive.indices].count;
+            }
+            triangles.push_back(corners / 3);
+        }
+        return triangles;
+    }
+
     void save(const test::GltfFiles::File& file) const {
         const std::vector<std::uint8_t> glb = test::GltfFiles::glb(file);
         app.write("content/models/grid.glb", std::string(glb.begin(), glb.end()));
@@ -100,6 +296,11 @@ class ModelPreparerTest : public ::testing::Test {
     }
 
     static constexpr int kCells = 8;
+    static constexpr int kArmRings = 40;
+    static constexpr int kArmColumns = 16;
+    static constexpr int kBoards = 5;
+    static constexpr int kBoardCells = 6;
+    static constexpr std::uint32_t kBoardVertices = 6 * (kBoardCells + 1) * (kBoardCells + 1);
     static constexpr std::size_t kVertices = kCells * kCells * 4;
     static constexpr std::size_t kWelded = (kCells + 1) * (kCells + 1);
 
@@ -180,6 +381,171 @@ TEST_F(ModelPreparerTest, AddsLevelsOfDetailThatTheReaderReadsAsTheLevelsOfTheNo
     const std::size_t level = document.accessors[*document.meshes[*document.nodes[node.lods[0]].mesh].primitives.front().indices].count;
     EXPECT_LT(level, base);
     EXPECT_EQ(document.meshes[*document.nodes[node.lods[0]].mesh].primitives.front().material, 0U);
+}
+
+// A build gives every model levels, whose triangles about halve while their errors grow, and leaves the rest of the file as it is: the accessors, the vertices and an extension that names a part of the file by its place.
+TEST_F(ModelPreparerTest, FindsTheLevelsOfAModelAndLeavesTheRestOfItsFileAsItIs) {
+    test::GltfFiles::File file = makeBall(24);
+    file.document["extensionsUsed"] = {"ACME_marks"};
+    file.document["extensions"]["ACME_marks"] = {{"accessor", 3}, {"node", 1}};
+    save(file);
+    ASSERT_EQ(run({"--automatic-levels"}), 0) << errors.str();
+
+    const gltf::GltfDocument3D document = read();
+    const std::vector<std::size_t> levels = countLevels(document);
+    const std::vector<float>& moved = document.nodes[0].lodErrors;
+    ASSERT_GE(levels.size(), 3U);
+    ASSERT_EQ(moved.size(), levels.size() - 1);
+    EXPECT_TRUE(std::ranges::is_sorted(moved));
+    for (std::size_t level = 1; level < levels.size(); ++level) {
+        EXPECT_LE(levels[level] * 4, levels[level - 1] * 3) << level;
+    }
+    EXPECT_LT(moved.front(), 0.01F);
+    EXPECT_EQ(document.nodes[1].lodErrors, moved);
+
+    const std::vector<std::uint8_t> glb = test::TestFiles::read(getPath("models/grid.glb"));
+    const test::GltfFiles::File written = test::GltfFiles::unpack(glb);
+    EXPECT_TRUE(std::equal(file.binary.begin(), file.binary.end(), written.binary.begin()));
+    EXPECT_EQ(written.document["extensions"], file.document["extensions"]);
+    for (std::size_t accessor = 0; accessor < file.document["accessors"].size(); ++accessor) {
+        EXPECT_EQ(written.document["accessors"][accessor], file.document["accessors"][accessor]);
+    }
+    for (const std::size_t level : document.nodes[0].lods) {
+        EXPECT_EQ(document.meshes[*document.nodes[level].mesh].primitives.front().findAttribute("POSITION"), std::optional<std::size_t>(0));
+    }
+}
+
+// The edge between two materials keeps every vertex, since each side simplifies alone and a moved vertex would open a crack.
+TEST_F(ModelPreparerTest, KeepsTheEdgeBetweenTheMaterialsOfALevelClosed) {
+    save(makeBall(16));
+    ASSERT_EQ(run({"--automatic-levels"}), 0) << errors.str();
+
+    const gltf::GltfDocument3D document = read();
+    const std::vector<float> positions = gltf::AccessorReader3D::readFloats(document, 0);
+    // clang-format off
+    const auto findEdge = [&document, &positions](std::size_t mesh, std::size_t primitive) {
+        const float height = std::cos(std::numbers::pi_v<float> * 0.25F);
+        std::set<std::pair<float, float>> edge;
+        for (const std::uint32_t corner : gltf::AccessorReader3D::readUnsigned(document, *document.meshes[mesh].primitives[primitive].indices)) {
+            if (std::abs(positions[corner * 3 + 1] - height) < 1.0e-5F) {
+                edge.emplace(positions[corner * 3], positions[corner * 3 + 2]);
+            }
+        }
+        return edge;
+    };
+    // clang-format on
+    ASSERT_FALSE(document.nodes[0].lods.empty());
+    for (const std::size_t level : document.nodes[0].lods) {
+        const std::size_t mesh = *document.nodes[level].mesh;
+        EXPECT_EQ(findEdge(mesh, 0).size(), 32U);
+        EXPECT_EQ(findEdge(mesh, 0), findEdge(mesh, 1));
+    }
+}
+
+// An arm is straight at rest, where its middle needs no vertex, and each of its levels still bends at the elbow as the arm does, within two pixels of the size that the level starts to draw at.
+TEST_F(ModelPreparerTest, BendsTheLevelsOfASkinnedModelAsItsFinestShape) {
+    save(makeArm());
+    ASSERT_EQ(run({"--automatic-levels"}), 0) << errors.str();
+
+    const gltf::GltfDocument3D document = read();
+    const std::vector<float> bent = bendArm(gltf::AccessorReader3D::readFloats(document, 0), gltf::AccessorReader3D::readFloats(document, 2), 1.2F);
+    const gltf::GltfNode3D& arm = document.nodes[0];
+    ASSERT_FALSE(arm.lods.empty());
+    for (std::size_t level = 0; level < arm.lods.size(); ++level) {
+        const gltf::GltfNode3D& node = document.nodes[arm.lods[level]];
+        EXPECT_EQ(node.skin, arm.skin);
+        const spatial3d::MeshBvh3D shape(bent, gltf::AccessorReader3D::readUnsigned(document, *document.meshes[*node.mesh].primitives[0].indices));
+        float moved = 0.0F;
+        for (std::size_t vertex = 0; vertex < bent.size(); vertex += 3) {
+            const math::Vec3 place{bent[vertex], bent[vertex + 1], bent[vertex + 2]};
+            moved = std::max(moved, math::Vec3::distance(shape.closestPoint(place).value().point, place));
+        }
+        const float pixel = arm.lodErrors[level] * 2.0F;
+        EXPECT_LE(moved, pixel * 2.0F) << level;
+    }
+}
+
+// A morph target may raise a shape out of vertices that the mesh at rest can spare, so every level keeps each vertex that a target moves, with the targets.
+TEST_F(ModelPreparerTest, KeepsEveryVertexThatAMorphTargetMoves) {
+    test::GltfFiles::File file = makeBall(24);
+    const std::vector<float> positions = gltf::AccessorReader3D::readFloats(gltf::GltfReader3D::read(test::GltfFiles::glb(file), "ball.glb"), 0);
+    std::vector<float> offsets(positions.size(), 0.0F);
+    for (std::size_t vertex = 0; vertex < positions.size(); vertex += 3) {
+        offsets[vertex + 1] = positions[vertex] > 0.8F ? 0.5F : 0.0F;
+    }
+    const std::size_t target = test::GltfFiles::addAccessor(file, offsets, "VEC3", offsets.size() / 3);
+    file.document["accessors"][target]["min"] = {0.0F, 0.0F, 0.0F};
+    file.document["accessors"][target]["max"] = {0.0F, 0.5F, 0.0F};
+    for (core::Json& primitive : file.document["meshes"][0]["primitives"]) {
+        primitive["targets"] = {{{"POSITION", target}}};
+    }
+    save(file);
+    ASSERT_EQ(run({"--automatic-levels"}), 0) << errors.str();
+
+    const gltf::GltfDocument3D document = read();
+    // clang-format off
+    const auto findMoved = [&document, &offsets](std::size_t mesh) {
+        std::set<std::uint32_t> moved;
+        for (const gltf::GltfMesh3D::Primitive& primitive : document.meshes[mesh].primitives) {
+            EXPECT_EQ(primitive.targets.size(), 1U);
+            for (const std::uint32_t corner : gltf::AccessorReader3D::readUnsigned(document, *primitive.indices)) {
+                if (offsets[corner * 3 + 1] > 0.0F) {
+                    moved.insert(corner);
+                }
+            }
+        }
+        return moved;
+    };
+    // clang-format on
+    ASSERT_FALSE(document.nodes[0].lods.empty());
+    ASSERT_FALSE(findMoved(0).empty());
+    for (const std::size_t level : document.nodes[0].lods) {
+        EXPECT_EQ(findMoved(*document.nodes[level].mesh), findMoved(0));
+    }
+}
+
+// A crate of dark boards with hard edges around a light box keeps every board in its levels, since the box would shine through the place of one that is gone, and a level that no board leaves still takes most of the triangles away.
+TEST_F(ModelPreparerTest, KeepsEveryLoosePartOfAMeshInItsLevels) {
+    save(makeCrate());
+    ASSERT_EQ(run({"--automatic-levels"}), 0) << errors.str();
+
+    const gltf::GltfDocument3D document = read();
+    const std::vector<std::size_t> levels = countLevels(document);
+    ASSERT_GE(levels.size(), 3U);
+    EXPECT_LE(levels.back() * 4, levels.front());
+
+    const std::vector<float> positions = gltf::AccessorReader3D::readFloats(document, 0);
+    for (const std::size_t level : document.nodes[0].lods) {
+        std::set<int> boards;
+        for (const std::uint32_t corner : gltf::AccessorReader3D::readUnsigned(document, *document.meshes[*document.nodes[level].mesh].primitives.front().indices)) {
+            boards.insert(static_cast<int>(corner / kBoardVertices));
+        }
+        EXPECT_EQ(boards.size(), static_cast<std::size_t>(kBoards)) << level;
+    }
+}
+
+TEST_F(ModelPreparerTest, LeavesAModelThatIsWorthNoLevelsByteForByte) {
+    // clang-format off
+    const auto keeps = [this](const test::GltfFiles::File& file) {
+        save(file);
+        const std::string before = test::TestFiles::readText(getPath("models/grid.glb"));
+        EXPECT_EQ(run({"--automatic-levels"}), 0) << errors.str();
+        return test::TestFiles::readText(getPath("models/grid.glb")) == before;
+    };
+    // clang-format on
+    EXPECT_TRUE(keeps(makeBall(8)));
+
+    test::GltfFiles::File leveled = makeBall(16);
+    leveled.document["nodes"].push_back({{"name", "Lower"}, {"mesh", 0}});
+    leveled.document["nodes"][0]["extensions"]["MSFT_lod"]["ids"] = {2};
+    leveled.document["extensionsUsed"] = {"MSFT_lod"};
+    EXPECT_TRUE(keeps(leveled));
+
+    // Only the code of an app reads this extension, so the build neither changes nor refuses the file.
+    test::GltfFiles::File foreign = makeBall(16);
+    foreign.document["extensionsUsed"] = {"ACME_packed"};
+    foreign.document["extensionsRequired"] = {"ACME_packed"};
+    EXPECT_TRUE(keeps(foreign));
 }
 
 // A streamed model reads its coarse level alone, so that level names no vertex of the finer ones.

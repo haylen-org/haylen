@@ -16,6 +16,8 @@
 #include <tuple>
 
 #include "3d/graphics/FrustumCut3D.hpp"
+#include "3d/graphics/LodLevels3D.hpp"
+#include "3d/graphics/LodLimit3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshMotion3D.hpp"
 #include "3d/graphics/MeshPicking3D.hpp"
@@ -56,6 +58,7 @@ struct Mesh3D::State final : graphics::Device::Content {
     graphics::Buffer drawArguments;
     std::vector<MeshData3D::Submesh> submeshes;
     std::vector<MeshData3D::Lod> lods;
+    std::vector<LodLimit3D> lodLimits;
     math::Box3D box;
     math::Sphere3D sphere;
     std::uint64_t boundsChange = 0;
@@ -159,6 +162,7 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
 
     state->submeshes = data.getSubmeshes();
     state->lods = data.lods;
+    state->lodLimits = LodLevels3D::measure(state->submeshes, state->lods);
     std::tie(state->box, state->sphere) = options.bounds ? measureBox(*options.bounds) : MeshData3D::computeBounds(data.positions);
     if (!options.dynamic) {
         state->repeatSizes = RepeatSizes3D(data);
@@ -750,6 +754,10 @@ std::span<const MeshData3D::Lod> Mesh3D::getLods() const noexcept {
     return state->lods;
 }
 
+std::span<const LodLimit3D> Mesh3D::getLodLimits() const noexcept {
+    return state->lodLimits;
+}
+
 std::span<const MeshData3D::Submesh> Mesh3D::getSubmeshes(std::size_t level) const noexcept {
     if (level == 0 || state->lods.empty()) {
         return state->submeshes;
@@ -829,6 +837,7 @@ void Mesh3D::exchange(const Mesh3D& other, std::uint32_t level) const {
     std::swap(state->indexBuffer, theirs.indexBuffer);
     std::swap(state->submeshes, theirs.submeshes);
     std::swap(state->lods, theirs.lods);
+    std::swap(state->lodLimits, theirs.lodLimits);
     std::swap(state->repeatSizes, theirs.repeatSizes);
     std::swap(state->contourNormals, theirs.contourNormals);
     std::swap(state->barycentrics, theirs.barycentrics);

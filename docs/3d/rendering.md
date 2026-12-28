@@ -137,6 +137,7 @@ The quality says how much the renderer spends on light and shadow, and what new 
 | `clouds.resolution` | `0.5` | `0.25` | `0.5` | The size of the image of those clouds against the view on each side, 1, 0.5 or 0.25. |
 | `clouds.steps` | `64` | `32` | `64` | The most steps along the ray of a pixel of that image, from 8 to 256. |
 | `clouds.lightSteps` | `6` | `3` | `6` | The steps from each of them toward the sun and the moon, from 1 to 16. |
+| `levels.trianglePixels` | `8` | `8` | `8` | The pixels that a triangle of a model covers on average before the model gives way to its next [level of detail](performance.md#draw-distances-and-levels-of-detail), from 1 to 256. A higher value draws fewer triangles. |
 | `antialiasing` | none | `'fxaa'` | `'temporal'` | The [antialiasing](#antialiasing) of a new camera, where an empty name, or `null` in `haylen.json`, means none. |
 | `samples` | `1` | `1` | `0` | The samples of each pixel of every camera that names none, 1, 2, 4 or 8, or 0 for the count that suits the device. |
 | `resolutionScale` | `0.75` | `1` | `1` | The [resolution scale](#resolution-scale) of a new camera. |

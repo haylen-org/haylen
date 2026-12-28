@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
+#include <limits>
 #include <numeric>
 #include <optional>
 #include <ranges>
@@ -34,7 +36,8 @@ GltfMeshReader3D::Result GltfMeshReader3D::read(const gltf::GltfDocument3D& docu
     result.mesh.name = source.name;
     result.mesh.variantMaterials.resize(document.variants.size());
 
-    const std::vector<Part> sources = listParts(document, mesh, materials, result);
+    std::vector<Part> sources = listParts(document, mesh, materials);
+    std::ranges::for_each(sources, [&document, &result](Part& part) { part.slot = addSlot(findLook(document, part, 0), result.mesh); });
     GltfVertices3D::Influences influences;
     const bool wide = hasWideSkin(document, std::span(&mesh, 1), jointCount);
     std::vector<MeshData3D> parts;
@@ -64,28 +67,57 @@ GltfMeshReader3D::Result GltfMeshReader3D::read(const gltf::GltfDocument3D& docu
     return result;
 }
 
-GltfMeshReader3D::Levels GltfMeshReader3D::planLevels(const gltf::GltfDocument3D& document, std::size_t node, std::span<const std::size_t> meshes, std::span<const float> screenSizes, std::size_t jointCount, std::span<const ModelData3D::Material> materials, Result& into) {
+GltfMeshReader3D::Levels GltfMeshReader3D::planLevels(const gltf::GltfDocument3D& document, std::size_t node, std::span<const std::size_t> meshes, std::span<const float> screenSizes, std::span<const float> errors, std::size_t jointCount, std::span<const ModelData3D::Material> materials, Result& into) {
     const gltf::GltfMesh3D& finest = document.meshes.at(meshes.front());
     into.mesh.name = finest.name;
     into.mesh.variantMaterials.resize(document.variants.size());
     into.mesh.weights = finest.weights;
     into.mesh.weights.resize(finest.getTargetCount(), 0.0F);
 
-    Levels levels{.owner = std::format("levels of detail of node {} of the glTF file \"{}\"", node, document.file), .screenSizes = {screenSizes.begin(), screenSizes.end()}, .jointCount = jointCount, .wideSkin = hasWideSkin(document, meshes, jointCount)};
+    Levels levels{.owner = std::format("levels of detail of node {} of the glTF file \"{}\"", node, document.file), .screenSizes = {screenSizes.begin(), screenSizes.end()}, .errors = {errors.begin(), errors.end()}, .jointCount = jointCount, .wideSkin = hasWideSkin(document, meshes, jointCount)};
     for (const std::size_t mesh : meshes) {
-        levels.parts.push_back(listParts(document, mesh, materials, into));
-        if (levels.parts.back().empty()) {
+        const std::size_t level = levels.parts.size();
+        std::vector<Part> parts = listParts(document, mesh, materials);
+        if (parts.empty()) {
             throw gltf::GltfReadError3D(gltf::GltfReadError3D::Problem::InvalidValue, std::format("The mesh {} of the {} draws no triangles, so its level draws nothing. Give every level a mesh of triangles.", mesh, levels.owner));
         }
-    }
 
-    for (std::size_t level = 1; level < levels.parts.size(); ++level) {
-        lowerMaterials(document, level, into.mesh, levels.parts[level]);
+        for (Part& part : parts) {
+            const Look look = findLook(document, part, level);
+            const std::optional<std::uint32_t> shared = level == 0 ? std::nullopt : findSlot(document, levels.parts.front(), part, look, into.mesh);
+            part.slot = shared ? *shared : addSlot(look, into.mesh);
+        }
+
+        levels.parts.push_back(std::move(parts));
+        levels.triangles.push_back(countTriangles(document, mesh));
     }
 
     levels.uv0 = anyHasSet(document, levels, 0);
     levels.uv1 = anyHasSet(document, levels, 1);
     return levels;
+}
+
+bool GltfMeshReader3D::sharesVertices(const gltf::GltfDocument3D& document, const Part& part, const Part& other) {
+    const gltf::GltfMesh3D::Primitive& own = document.meshes[part.mesh].primitives[part.primitive];
+    const gltf::GltfMesh3D::Primitive& theirs = document.meshes[other.mesh].primitives[other.primitive];
+    const auto same = [](std::span<const gltf::GltfMesh3D::Attribute> lhs, std::span<const gltf::GltfMesh3D::Attribute> rhs) { return std::ranges::equal(lhs, rhs, [](const auto& left, const auto& right) { return left.name == right.name && left.accessor == right.accessor; }); };
+    return own.findAttribute("NORMAL") && part.coordinateSets == other.coordinateSets && same(own.attributes, theirs.attributes) && std::ranges::equal(own.targets, theirs.targets, same);
+}
+
+// The lists of triangles of a mesh as the file counts them, whose strips and fans hold one triangle for each index past the second.
+std::uint32_t GltfMeshReader3D::countTriangles(const gltf::GltfDocument3D& document, std::size_t mesh) {
+    std::uint64_t triangles = 0;
+    for (const gltf::GltfMesh3D::Primitive& primitive : document.meshes[mesh].primitives) {
+        const std::uint64_t corners = document.accessors[primitive.indices.value_or(*primitive.findAttribute("POSITION"))].count;
+        const bool chained = primitive.mode == gltf::GltfMesh3D::Primitive::Mode::TriangleStrip || primitive.mode == gltf::GltfMesh3D::Primitive::Mode::TriangleFan;
+        if (primitive.mode == gltf::GltfMesh3D::Primitive::Mode::Triangles) {
+            triangles += corners / 3;
+        } else if (chained && corners > 2) {
+            triangles += corners - 2;
+        }
+    }
+
+    return static_cast<std::uint32_t>(std::min<std::uint64_t>(triangles, std::numeric_limits<std::uint32_t>::max()));
 }
 
 void GltfMeshReader3D::readLevels(const gltf::GltfDocument3D& document, const Levels& levels, std::size_t first, ModelData3D::Mesh& into) {
@@ -102,12 +134,36 @@ void GltfMeshReader3D::readLevels(const gltf::GltfDocument3D& document, const Le
     GltfVertices3D vertices(document, meshes);
     GltfVertices3D::Influences influences;
     std::vector<MeshData3D> parts;
-    parts.reserve(sources.size());
-    for (const Part& part : sources) {
+    std::vector<Part> whole;
+    std::vector<std::uint32_t> firstVertices;
+    std::vector<SharedPart> shared;
+    std::uint32_t count = 0;
+    const std::span<const Part> finest = levels.parts[first];
+    for (std::size_t place = 0; place < sources.size(); ++place) {
+        const Part& part = sources[place];
+        const auto owner = place < finest.size() ? finest.end() : std::ranges::find_if(finest, [&document, &part](const Part& other) { return sharesVertices(document, part, other); });
+        if (owner != finest.end()) {
+            if (std::optional<std::vector<std::uint32_t>> corners = vertices.share(part.mesh, part.primitive, owner->mesh, owner->primitive)) {
+                shared.push_back({.place = place, .owner = static_cast<std::size_t>(owner - finest.begin()), .corners = std::move(*corners)});
+                continue;
+            }
+        }
+
         parts.push_back(vertices.read(part.mesh, part.primitive, part.coordinateSets, levels.jointCount, levels.wideSkin ? &influences : nullptr));
+        whole.push_back(part);
+        firstVertices.push_back(count);
+        count += static_cast<std::uint32_t>(parts.back().positions.size());
     }
 
-    into.data = join(parts, sources, levels.uv0, levels.uv1, levels.owner);
+    into.data = join(parts, whole, levels.uv0, levels.uv1, levels.owner);
+
+    // The parts that share the vertices of the finest level follow with their corners alone, at the places that they have among the parts.
+    for (const SharedPart& part : shared) {
+        const auto firstIndex = static_cast<std::uint32_t>(into.data.indices.size());
+        std::ranges::transform(part.corners, std::back_inserter(into.data.indices), [offset = firstVertices[part.owner]](std::uint32_t corner) { return corner + offset; });
+        into.data.submeshes.insert(into.data.submeshes.begin() + static_cast<std::ptrdiff_t>(part.place), {.firstIndex = firstIndex, .indexCount = static_cast<std::uint32_t>(part.corners.size()), .material = sources[part.place].slot});
+    }
+
     into.skinWeights.reset();
     placeInfluences(into, std::move(influences), GltfVertices3D::kWideInfluences, levels.jointCount);
     if (levels.separateSkin) {
@@ -125,15 +181,16 @@ void GltfMeshReader3D::readLevels(const gltf::GltfDocument3D& document, const Le
     // clang-format on
     into.data.submeshes = draw(0);
     for (std::size_t level = 1; level <= levels.screenSizes.size(); ++level) {
-        into.data.lods.push_back({.screenSize = levels.screenSizes[level - 1], .submeshes = level < levels.parts.size() ? draw(level) : std::vector<MeshData3D::Submesh>{}});
+        const bool measured = level <= levels.errors.size();
+        into.data.lods.push_back({.screenSize = levels.screenSizes[level - 1], .submeshes = level < levels.parts.size() ? draw(level) : std::vector<MeshData3D::Submesh>{}, .error = measured ? levels.errors[level - 1] : 0.0F, .trianglesBefore = measured ? levels.triangles[level - 1] : 0});
     }
 }
 
-// A material with lower levels of `MSFT_lod` draws a level of detail of the node with its own level of the same place, or its lowest past its levels, so a far node draws with its lighter materials. Each lowered part takes a slot of its own, in every variant of the materials too.
-void GltfMeshReader3D::lowerMaterials(const gltf::GltfDocument3D& document, std::size_t level, ModelData3D::Mesh& mesh, std::vector<Part>& parts) {
+// A material with lower levels of `MSFT_lod` draws a level of detail of the node with its own level of the same place, or its lowest past its levels, in every variant of the materials too, so a far node draws with its lighter materials.
+GltfMeshReader3D::Look GltfMeshReader3D::findLook(const gltf::GltfDocument3D& document, const Part& part, std::size_t level) {
     // clang-format off
     const auto lower = [&document, level](std::optional<std::size_t> material) -> std::optional<std::size_t> {
-        if (!material || document.materials[*material].lods.empty()) {
+        if (level == 0 || !material || document.materials[*material].lods.empty()) {
             return material;
         }
 
@@ -142,36 +199,52 @@ void GltfMeshReader3D::lowerMaterials(const gltf::GltfDocument3D& document, std:
     };
     // clang-format on
 
-    for (Part& part : parts) {
-        const std::optional<std::size_t> material = mesh.materials[part.slot];
-        if (lower(material) == material) {
-            continue;
-        }
-
-        const auto slot = static_cast<std::uint32_t>(mesh.materials.size());
-        mesh.materials.push_back(lower(material));
-        for (std::vector<std::optional<std::size_t>>& variant : mesh.variantMaterials) {
-            variant.push_back(lower(variant[part.slot]));
-        }
-
-        part.slot = slot;
+    const gltf::GltfMesh3D::Primitive& primitive = document.meshes[part.mesh].primitives[part.primitive];
+    Look look{.material = lower(primitive.material), .variants = {}};
+    for (std::size_t variant = 0; variant < document.variants.size(); ++variant) {
+        look.variants.push_back(lower(primitive.findMaterial(variant)));
     }
+
+    return look;
+}
+
+std::uint32_t GltfMeshReader3D::addSlot(const Look& look, ModelData3D::Mesh& mesh) {
+    mesh.materials.push_back(look.material);
+    for (std::size_t variant = 0; variant < look.variants.size(); ++variant) {
+        mesh.variantMaterials[variant].push_back(look.variants[variant]);
+    }
+
+    return static_cast<std::uint32_t>(mesh.materials.size() - 1);
+}
+
+// The part of the finest level with the same places comes first, since two parts of a mesh may draw one material that an app then replaces in one slot alone.
+std::optional<std::uint32_t> GltfMeshReader3D::findSlot(const gltf::GltfDocument3D& document, std::span<const Part> finest, const Part& part, const Look& look, const ModelData3D::Mesh& mesh) {
+    // clang-format off
+    const auto matches = [&look, &mesh](std::uint32_t slot) {
+        return mesh.materials[slot] == look.material && std::ranges::equal(mesh.variantMaterials, look.variants, [slot](const auto& variant, const auto& material) { return variant[slot] == material; });
+    };
+    const auto places = [&document](const Part& of) { return document.meshes[of.mesh].primitives[of.primitive].findAttribute("POSITION"); };
+    const auto twin = std::ranges::find_if(finest, [&places, &matches, &part](const Part& other) { return places(other) == places(part) && matches(other.slot); });
+    // clang-format on
+    if (twin != finest.end()) {
+        return twin->slot;
+    }
+
+    for (std::uint32_t slot = 0; slot < mesh.materials.size(); ++slot) {
+        if (matches(slot)) {
+            return slot;
+        }
+    }
+    return std::nullopt;
 }
 
 // The cloud of the mesh draws the points of gaussian splats, which count as no primitive that stays out.
-std::vector<GltfMeshReader3D::Part> GltfMeshReader3D::listParts(const gltf::GltfDocument3D& document, std::size_t mesh, std::span<const ModelData3D::Material> materials, Result& into) {
+std::vector<GltfMeshReader3D::Part> GltfMeshReader3D::listParts(const gltf::GltfDocument3D& document, std::size_t mesh, std::span<const ModelData3D::Material> materials) {
     std::vector<Part> parts;
     const std::vector<gltf::GltfMesh3D::Primitive>& primitives = document.meshes.at(mesh).primitives;
     for (std::size_t primitive = 0; primitive < primitives.size(); ++primitive) {
-        const gltf::GltfMesh3D::Primitive& entry = primitives[primitive];
-        if (!isPart(entry)) {
-            continue;
-        }
-
-        parts.push_back({.mesh = mesh, .primitive = primitive, .slot = static_cast<std::uint32_t>(into.mesh.materials.size()), .coordinateSets = findCoordinateSets(document, mesh, primitive, materials)});
-        into.mesh.materials.push_back(entry.material);
-        for (std::size_t variant = 0; variant < document.variants.size(); ++variant) {
-            into.mesh.variantMaterials[variant].push_back(entry.findMaterial(variant));
+        if (isPart(primitives[primitive])) {
+            parts.push_back({.mesh = mesh, .primitive = primitive, .coordinateSets = findCoordinateSets(document, mesh, primitive, materials)});
         }
     }
 

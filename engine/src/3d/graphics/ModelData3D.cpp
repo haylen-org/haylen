@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/gltf/MeshSource3D.hpp"
 #include "3d/graphics/GltfClouds3D.hpp"
 #include "3d/graphics/GltfEnvironment3D.hpp"
 #include "3d/graphics/GltfMaterialReader3D.hpp"
@@ -144,9 +145,11 @@ void ModelData3D::readShapes(const gltf::GltfDocument3D& document, const Options
     ModelMeter3D meter(document, options.limits);
     readSkins(document, meter);
     readNodes(document, meter);
-    const std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> clouds = readMeshes(document, meter);
-    readLevels(document, options, device, meter);
-    countHiddenStrokes(document);
+    const std::vector<bool> leveled = gltf::MeshSource3D::findLevelMeshes(document);
+    std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> clouds = readMeshes(document, leveled, meter);
+    const std::vector<bool> drawn = readLevels(document, leveled, options, device, meter);
+    countHiddenStrokes(document, leveled);
+    dropLevelMeshes(leveled, drawn, clouds);
     const std::vector<std::vector<std::size_t>> users = listUsers();
     splitSplats(users, meter);
     splitClouds(users, clouds, meter);
@@ -375,8 +378,8 @@ lighting3d::Light3D ModelData3D::readLight(const gltf::GltfLight3D& light) {
     return options;
 }
 
-// A mesh that a node bends with a skin takes the joints and weights of its vertices against the largest skin that bends it. A mesh whose bytes stay in the file draws only as a level of a node, whose mesh brings it.
-std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::readMeshes(const gltf::GltfDocument3D& document, ModelMeter3D& meter) {
+// A mesh that a node bends with a skin takes the joints and weights of its vertices against the largest skin that bends it. A mesh that draws only as a level of a node leaves its place to the mesh of that node, which brings it.
+std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::readMeshes(const gltf::GltfDocument3D& document, const std::vector<bool>& leveled, ModelMeter3D& meter) {
     std::vector<std::size_t> jointCounts(document.meshes.size(), 0);
     for (const gltf::GltfNode3D& node : document.nodes) {
         if (node.mesh && node.skin) {
@@ -386,7 +389,7 @@ std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::r
 
     std::vector<std::size_t> whole;
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
-        if (!document.meshes[mesh].source) {
+        if (!document.meshes[mesh].source && !leveled[mesh]) {
             whole.push_back(mesh);
         }
     }
@@ -395,7 +398,7 @@ std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::r
     std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> others(document.meshes.size());
     meshes.reserve(document.meshes.size());
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
-        if (document.meshes[mesh].source) {
+        if (document.meshes[mesh].source || leveled[mesh]) {
             meshes.push_back({.variantMaterials = std::vector<std::vector<std::optional<std::size_t>>>(document.variants.size()), .name = document.meshes[mesh].name});
             continue;
         }
@@ -414,9 +417,10 @@ std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::r
     return others;
 }
 
-// A node of `MSFT_lod` with the shares of the screen of its levels draws one mesh of its own, whose levels of detail are the meshes of the nodes of its levels in the place of its mesh. A level takes the share of the side of the view whose square is the share of the screen of the file. Nodes with the same levels, such as the trees of a forest, share one mesh.
-void ModelData3D::readLevels(const gltf::GltfDocument3D& document, const Options& options, const gpu::Device::Capabilities* device, ModelMeter3D& meter) {
-    std::map<std::tuple<std::vector<std::size_t>, std::vector<float>, std::size_t>, std::size_t> made;
+// A node of `MSFT_lod` with the shares of the screen of its levels draws one mesh of its own, whose levels of detail are the meshes of the nodes of its levels in the place of its mesh. A level takes the share of the side of the view whose square is the share of the screen of the file. Nodes with the same levels, such as the trees of a forest, share one mesh, which takes the place of the finest one in the file while no node draws that one alone. Returns the places that a mesh with levels took.
+std::vector<bool> ModelData3D::readLevels(const gltf::GltfDocument3D& document, const std::vector<bool>& leveled, const Options& options, const gpu::Device::Capabilities* device, ModelMeter3D& meter) {
+    std::map<std::tuple<std::vector<std::size_t>, std::vector<float>, std::vector<float>, std::size_t>, std::size_t> made;
+    std::vector<bool> drawn(document.meshes.size(), false);
     for (std::size_t index = 0; index < document.nodes.size(); ++index) {
         const gltf::GltfNode3D& source = document.nodes[index];
         if (source.lodCoverages.empty()) {
@@ -434,7 +438,9 @@ void ModelData3D::readLevels(const gltf::GltfDocument3D& document, const Options
         }
 
         const std::size_t jointCount = source.skin ? document.skins[*source.skin].joints.size() : 0;
-        const auto [place, added] = made.try_emplace({levelMeshes, screenSizes, jointCount}, meshes.size());
+        const std::size_t finest = levelMeshes.front();
+        const bool takesPlace = leveled[finest] && !drawn[finest];
+        const auto [place, added] = made.try_emplace({levelMeshes, screenSizes, source.lodErrors, jointCount}, takesPlace ? finest : meshes.size());
         nodes[index].mesh = place->second;
         if (!added) {
             continue;
@@ -443,19 +449,51 @@ void ModelData3D::readLevels(const gltf::GltfDocument3D& document, const Options
         std::ranges::for_each(levelMeshes, [&meter](std::size_t mesh) { meter.takeMesh(mesh); });
         const std::shared_ptr<const gltf::MeshSource3D>& stored = document.meshes[levelMeshes.front()].source;
         GltfMeshReader3D::Result read;
-        GltfMeshReader3D::Levels levels = GltfMeshReader3D::planLevels(document, index, levelMeshes, screenSizes, jointCount, materials, read);
+        GltfMeshReader3D::Levels levels = GltfMeshReader3D::planLevels(document, index, levelMeshes, screenSizes, source.lodErrors, jointCount, materials, read);
         levels.separateSkin = stored != nullptr;
         GltfMeshReader3D::readLevels(document, levels, stored ? levelMeshes.size() - 1 : 0, read.mesh);
         if (stored) {
             read.mesh.stream = std::make_shared<const MeshStream3D>(document, MeshStream3D::Options{.source = stored, .meshes = std::move(levelMeshes), .levels = std::move(levels), .contours = options.contours, .barycentrics = options.barycentrics, .preskins = device != nullptr && MeshDeformation3D::preskins(*device)});
         }
 
-        meshes.push_back(std::move(read.mesh));
+        if (takesPlace) {
+            drawn[finest] = true;
+            meshes[finest] = std::move(read.mesh);
+        } else {
+            meshes.push_back(std::move(read.mesh));
+        }
+    }
+
+    return drawn;
+}
+
+// The meshes that no mesh with levels took the place of drew only as its lower levels, so they leave the model, and an app that goes through its meshes finds each shape once.
+void ModelData3D::dropLevelMeshes(const std::vector<bool>& leveled, const std::vector<bool>& drawn, std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>>& clouds) {
+    std::vector<std::optional<std::size_t>> places(meshes.size());
+    std::vector<Mesh> kept;
+    std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> keptClouds;
+    for (std::size_t mesh = 0; mesh < meshes.size(); ++mesh) {
+        const bool stored = mesh < leveled.size();
+        if (stored && leveled[mesh] && !drawn[mesh]) {
+            continue;
+        }
+
+        places[mesh] = kept.size();
+        kept.push_back(std::move(meshes[mesh]));
+        if (stored) {
+            keptClouds.push_back(std::move(clouds[mesh]));
+        }
+    }
+
+    meshes = std::move(kept);
+    clouds = std::move(keptClouds);
+    for (Node& node : nodes) {
+        node.mesh = node.mesh ? places[*node.mesh] : std::nullopt;
     }
 }
 
 // The levels of detail of a node and the copies of a mesh draw triangles alone, so the lines, the points and the clouds of the meshes behind them stay out.
-void ModelData3D::countHiddenStrokes(const gltf::GltfDocument3D& document) {
+void ModelData3D::countHiddenStrokes(const gltf::GltfDocument3D& document, const std::vector<bool>& leveled) {
     std::vector<bool> hidden(document.meshes.size(), false);
     for (const gltf::GltfNode3D& node : document.nodes) {
         if (node.mesh && (!node.lodCoverages.empty() || !node.instanceAttributes.empty())) {
@@ -464,12 +502,12 @@ void ModelData3D::countHiddenStrokes(const gltf::GltfDocument3D& document) {
     }
 
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
-        const bool counted = !document.meshes[mesh].source && !meshes[mesh].lines && !meshes[mesh].points;
+        const bool counted = !document.meshes[mesh].source && !leveled[mesh] && !meshes[mesh].lines && !meshes[mesh].points;
         if (hidden[mesh] && !counted) {
             skippedPrimitives += GltfStrokes3D::count(document, mesh);
         }
 
-        if (hidden[mesh] && (document.meshes[mesh].source || meshes[mesh].cloud)) {
+        if (hidden[mesh] && (document.meshes[mesh].source || leveled[mesh] || meshes[mesh].cloud)) {
             skippedPrimitives += GltfClouds3D::count(document, mesh);
         }
     }

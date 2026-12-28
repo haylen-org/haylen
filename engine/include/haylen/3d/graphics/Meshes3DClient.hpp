@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `b3b538e5f5ce060469362414e104291d373747f2848c653a60e1c0a20ab603c4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fdbc2f40130bbc4d4bd4d164805394f4e6420786a69bfd39d2e7a97b71e5480c`.
 #pragma once
 
 #include <array>
@@ -169,6 +169,7 @@ class Meshes3DClient final {
         std::span<const std::byte> indices{};
         std::span<const HaylenGraphics3DMeshes3DSubmesh> submeshes{};
         std::span<const float> screenSizes{};
+        std::span<const float> levelErrors{};
         std::span<const HaylenGraphics3DMeshes3DMorphTarget> morphTargets{};
         bool generateNormals{};
         float smoothingAngle{};
@@ -198,6 +199,8 @@ class Meshes3DClient final {
             result.submeshesCount = value.submeshes.size();
             result.screenSizes = value.screenSizes.data();
             result.screenSizesCount = value.screenSizes.size();
+            result.levelErrors = value.levelErrors.data();
+            result.levelErrorsCount = value.levelErrors.size();
             result.morphTargets = value.morphTargets.data();
             result.morphTargetsCount = value.morphTargets.size();
             result.generateNormals = value.generateNormals;
@@ -223,6 +226,7 @@ class Meshes3DClient final {
             result.indices = haylen::core::ContractValues::fromC(value.indices);
             result.submeshes = value.submeshesCount == 0 ? std::span<const HaylenGraphics3DMeshes3DSubmesh>() : std::span<const HaylenGraphics3DMeshes3DSubmesh>(value.submeshes, value.submeshesCount);
             result.screenSizes = value.screenSizesCount == 0 ? std::span<const float>() : std::span<const float>(value.screenSizes, value.screenSizesCount);
+            result.levelErrors = value.levelErrorsCount == 0 ? std::span<const float>() : std::span<const float>(value.levelErrors, value.levelErrorsCount);
             result.morphTargets = value.morphTargetsCount == 0 ? std::span<const HaylenGraphics3DMeshes3DMorphTarget>() : std::span<const HaylenGraphics3DMeshes3DMorphTarget>(value.morphTargets, value.morphTargetsCount);
             result.generateNormals = value.generateNormals;
             result.smoothingAngle = value.smoothingAngle;

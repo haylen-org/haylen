@@ -352,6 +352,10 @@ void DocumentWriter3D::writeNodeExtensions(core::Json& extensions, const GltfNod
         (*levels)["ids"] = node.lods;
     }
 
+    if (core::Json* errors = ObjectWriter3D::open(extensions, FormatNames3D::kLodErrors, !node.lodErrors.empty())) {
+        (*errors)["errors"] = ObjectWriter3D::numbers(node.lodErrors);
+    }
+
     if (core::Json* light = ObjectWriter3D::open(extensions, FormatNames3D::kLightsPunctual, node.light.has_value())) {
         (*light)["light"] = *node.light;
     }

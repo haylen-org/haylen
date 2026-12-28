@@ -16,11 +16,13 @@
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/io/Package.hpp"
 #include "model/ClipPreparer.hpp"
 #include "model/GltfRepacker.hpp"
 #include "model/ImagePreparer.hpp"
 #include "model/MaterialShaderWriter.hpp"
 #include "model/PointPreparer.hpp"
+#include "model/SkinPoses.hpp"
 
 namespace haylen::tools::model {
 
@@ -61,6 +63,9 @@ class ModelPreparer final {
         int lightmapWidth = 0;
         int lightmapHeight = 0;
         std::string kept;
+
+        // The triangles that a mesh with automatic levels keeps however far it is, when they are still many, or 0.
+        std::size_t heavy = 0;
     };
 
     struct Request {
@@ -74,6 +79,8 @@ class ModelPreparer final {
         Options options;
         // The shares of the triangles of each mesh that its coarser levels keep, in order, such as 0.5 and then 0.25.
         std::vector<double> levels;
+        // Whether each mesh gains the levels of detail that `LevelBuilder` finds for it, in place of those of `levels`.
+        bool automaticLevels = false;
         // The count of points above which a cloud of points gains an octree, or none to leave every cloud as it is.
         std::optional<std::uint64_t> octreeAbove;
         ClipPreparer::Options clips;
@@ -105,12 +112,13 @@ class ModelPreparer final {
         int lightmapHeight = 0;
     };
 
+    [[nodiscard]] static bool isUnprepared(const Request& request) noexcept;
+    [[nodiscard]] static Result addLevelsAlone(const io::Package& package, const Request& request);
     static void checkLevels(std::span<const double> levels);
     [[nodiscard]] static bool changesMeshes(const Request& request) noexcept;
     // Prepares the meshes of the document into the file of the repacker, and returns the meshes that name their new accessors.
     [[nodiscard]] static std::set<std::size_t> prepareMeshes(GltfRepacker& repacker, const gltf::GltfDocument3D& document, const Request& request, Result& result);
-    [[nodiscard]] static bool hasLevels(const gltf::GltfDocument3D& document, std::size_t mesh);
-    [[nodiscard]] static Prepared transform(std::size_t mesh, graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold, std::string_view label);
+    [[nodiscard]] static Prepared transform(std::size_t mesh, graphics3d::MeshData3D data, const Request& request, const SkinPoses& poses, bool levelsAllowed, bool manifold, std::string_view label);
     // Gives the mesh the coordinates of a lightmap, or fails with a sentence that names the mesh by its label and says what to change in the app.
     [[nodiscard]] static graphics3d::MeshTools3D::Unwrapped unwrap(const graphics3d::MeshData3D& data, const Options& options, std::string_view label);
     static void addLevels(graphics3d::MeshData3D& data, std::span<const double> levels);

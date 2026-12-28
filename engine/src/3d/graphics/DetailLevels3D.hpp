@@ -28,7 +28,10 @@ class DetailLevels3D final {
 
     void askLevels(const ViewState3D& view, const TexturedSurface& surface, const Material3D& material) const;
     void askCutoutLevels(const Material3D& material) const;
-    [[nodiscard]] static std::uint32_t pickLevel(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
+    [[nodiscard]] std::uint32_t pickLevel(const ViewState3D& view, const RenderWorld3D::Instances& instances, std::uint32_t place) const noexcept;
+
+    // How large the view shows a mesh whose sphere covers a share of it, in the pixels that the view renders, or those of the whole image for a view of a part of it.
+    [[nodiscard]] LodLevels3D::Sight getSight(const ViewState3D& view, float share) const noexcept;
     [[nodiscard]] static LodLevels3D::Instance getLevelsInstance(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static std::uint32_t pickGroupLevel(const ViewState3D& view, std::uint32_t slot) noexcept;
     [[nodiscard]] static std::optional<int> getMemberStep(const ViewState3D& view, std::uint32_t group, std::uint32_t level) noexcept;

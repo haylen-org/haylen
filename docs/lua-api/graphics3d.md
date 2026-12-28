@@ -1799,6 +1799,7 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 | `voxels` | table | The [volumes of voxels](../3d/post-processing.md#global-illumination-of-the-voxels) around the cameras: `resolution`, a multiple of 16 from 32 to 128, the voxels along the width of each level, and `blocksPerFrame`, from 1 to 64, the most blocks whose surfaces change in a frame. |
 | `fog` | table | The grids that the views gather their [volumetric fog](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) in: `resolution`, the cells in each pixel of the area of a view along both of its sides, from 1/32 to 1/8, whatever the resolution scale, and `slices`, the slices of the distance that the fog reaches, from 32 to 128. |
 | `clouds` | table | The [clouds with a body](../3d/environment.md#clouds-with-a-body): `volumes`, whether they stand in the world or show the flat form of their layer, `resolution`, 1, 0.5 or 0.25, the size of their image against the view, `steps`, from 8 to 256, along the ray of a pixel of that image, and `lightSteps`, from 1 to 16, from each of them toward the sun and the moon. |
+| `levels` | table | The [levels of detail that a build adds](../3d/models.md#levels-of-detail-that-a-build-adds): `trianglePixels`, from 1 to 256, the pixels that a triangle covers on average before a mesh gives way to its next level. |
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
 | `samples` | integer | The samples of every camera that names none, or 0 for the count that suits the device. |
 | `resolutionScale` | number | The resolution scale that a new camera starts with. |
@@ -3063,7 +3064,7 @@ A mesh on the GPU. Its properties read, and `drawRange` also writes:
 | Property | Type | Meaning |
 | --- | --- | --- |
 | `vertexCount` | integer | The count of its vertices. |
-| `indexCount` | integer | The count of its indices. |
+| `indexCount` | integer | The count of its indices, with those of its levels of detail. |
 | `indexType` | string | `'uint16'` or `'uint32'`. |
 | `layout` | string | `'interleaved'` or `'separatePositions'`. |
 | `dynamic` | boolean | Whether it takes new vertices and indices. |
@@ -3076,7 +3077,7 @@ A mesh on the GPU. Its properties read, and `drawRange` also writes:
 | `pool` | [`MeshPool3D`](#meshpool3d) or `nil` | The pool whose buffers hold it. |
 | `attributes` | list of strings | The attributes it has on the GPU, such as `{'position', 'normal', 'uv0'}`. |
 | `submeshes` | list of tables | Its submeshes, with `firstIndex`, `indexCount` and `material`. |
-| `lods` | list of tables | Its levels of detail after the first, with `screenSize` and `submeshes`. |
+| `lods` | list of tables | Its levels of detail after the first, with `screenSize`, `submeshes` and `error`, which is `0` for a level that changes by its `screenSize`. |
 | `box` | `Box3D` | The box around its vertices. |
 | `sphere` | `Sphere3D` | The sphere around its vertices. |
 | `jointCount` | integer | The joints of its skin, one more than the last joint that a vertex names, or `0` without a skin. |
@@ -3113,7 +3114,7 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `indices` | list of integers or bytes | none | The three vertices of each triangle. A list counts the vertices from 1, and bytes count them from 0 in integers of the size of `indexType`, 32 bits when it is not set. Without indices the triangles take the vertices three by three. |
 | `indexType` | string | by the vertex count | `'uint16'` or `'uint32'`, the size of the indices on the GPU and of bytes of indices. Without it, the GPU takes 16 bits for up to 65536 vertices and 32 bits for more. |
 | `submeshes` | list of tables | one over every index | Ranges of triangles, each with `firstIndex`, counted from 1, `indexCount` and `material`, the material slot counted from 1. |
-| `lods` | list of tables | none | The levels of detail after the first, each with `screenSize`, the share of the narrower side of the view below which it draws, and its `submeshes`, which only the last level may leave empty to draw nothing. |
+| `lods` | list of tables | none | The levels of detail after the first, each with `screenSize`, the share of the narrower side of the view below which it draws, and its `submeshes`, which only the last level may leave empty to draw nothing. A level with an `error` above 0, how far its surface lies from that of the mesh as a share of the diameter of the sphere around it, changes by the [pixels of the view](../3d/performance.md#draw-distances-and-levels-of-detail) instead. |
 | `removeDegenerateTriangles` | boolean | `false` | Takes out the triangles that repeat a vertex or whose corners lie on one line. |
 | `generateNormals` | number | none | Generates the normals with this smoothing angle in radians, from 0 to pi. |
 | `generateTangents` | boolean | `false` | Generates the tangents in the MikkTSpace convention, from the normals and `uv0`. |
@@ -3341,7 +3342,7 @@ A mesh on the CPU: the vertices and triangles of a mesh in meters, which code re
 | `indexCount` | integer | The count of the corners of its triangles, the count of its vertices when it has no indices. |
 | `morphTargetCount` | integer | The count of its morph targets. |
 | `submeshes` | list of tables | Its submeshes, with `firstIndex`, counted from 1, `indexCount` and `material`, one over every index when it names none. |
-| `lods` | list of tables | Its levels of detail after the first, with `screenSize` and `submeshes`. |
+| `lods` | list of tables | Its levels of detail after the first, with `screenSize`, `submeshes` and `error`, which is `0` for a level that changes by its `screenSize`. |
 | `box` | `Box3D` | The box around its positions. |
 | `sphere` | `Sphere3D` | The sphere around its positions. |
 

@@ -112,7 +112,7 @@ class Mesh3DBinding final {
     static constexpr std::array<std::string_view, 3> kVerticesFields{"data", "stride", "attributes"};
     static constexpr std::array<std::string_view, 2> kStreamFields{"offset", "format"};
     static constexpr std::array<std::string_view, 3> kSubmeshFields{"firstIndex", "indexCount", "material"};
-    static constexpr std::array<std::string_view, 2> kLodFields{"screenSize", "submeshes"};
+    static constexpr std::array<std::string_view, 3> kLodFields{"screenSize", "submeshes", "error"};
     static constexpr std::array<std::string_view, 2> kDrawRangeFields{"firstIndex", "indexCount"};
 
     // Reads the attributes and the interleaved vertices of the table at the index into the data.

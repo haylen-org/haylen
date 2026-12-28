@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `2adc41bfcea14be7cb9f29f9936a9d4a733841fecf1088708f501815fd1f8de1`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `58c05d68a00cb20dd2f73cd61e3625795f1eaa57ddaf564c7d6fc8d21f5faf7b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -566,6 +566,8 @@ typedef struct HaylenGraphics3DMeshes3DOptions {
     size_t submeshesCount;
     const float* screenSizes;
     size_t screenSizesCount;
+    const float* levelErrors;
+    size_t levelErrorsCount;
     const HaylenGraphics3DMeshes3DMorphTarget* morphTargets;
     size_t morphTargetsCount;
     bool generateNormals;

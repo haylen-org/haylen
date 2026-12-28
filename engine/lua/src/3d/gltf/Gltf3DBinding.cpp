@@ -1465,6 +1465,7 @@ void Gltf3DBinding::fillNode(lua_State* L, int graph, const haylen::gltf::GltfNo
 
     setIndices(L, graph, "lods", "nodes", node.lods);
     set(L, "lodCoverages", node.lodCoverages);
+    set(L, "lodErrors", node.lodErrors);
     set(L, "visible", node.visible);
     set(L, "selectable", node.selectable);
     set(L, "hoverable", node.hoverable);

@@ -424,7 +424,7 @@ TEST_F(Gltf3DTest, StreamsAModelThatRequiresAnExtensionOfAScript) {
 
     test::LuaFixture fixture(package);
     fixture.runLua("require('haylen.gltf').addExtension('TEST_wind', {read = function(data) return data end}) model = require('haylen.assets').load('windy.glb', 'model3d', {stream = true})");
-    EXPECT_EQ(fixture.lua("return model.meshes[4].streamed"), "true");
+    EXPECT_EQ(fixture.lua("return model.meshes[1].streamed"), "true");
 }
 
 // A read and the decode of an image give their call up when the owner ends or the cancellation is cancelled first, so the read brings and opens nothing more, and the app goes on.

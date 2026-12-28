@@ -1468,6 +1468,7 @@ void DocumentParser3D::readNodes() {
         node.reflectionProbe = readReflectionProbe(node.extensions, owner);
         node.lods = readLevels(node.extensions, owner, index, counts.nodes, "node");
         node.lodCoverages = readCoverages(node, owner);
+        node.lodErrors = readLodErrors(node, owner);
         if (const core::Json* light = findObject(node.extensions, FormatNames3D::kLightsPunctual, owner)) {
             node.light = readOptionalIndex(*light, "light", Diagnostics3D::key(FormatNames3D::kLightsPunctual, owner), counts.lights, "light");
             if (!node.light) {
@@ -2078,6 +2079,21 @@ std::vector<float> DocumentParser3D::readCoverages(const GltfNode3D& node, const
     const std::string reason = counted ? "they do not go down from below 1 to 0" : std::format("they are {} for {} levels of detail", coverages.size(), node.lods.size() + 1);
     core::Log::warning("The shares of the screen in \"{}\" of {} of the glTF file \"{}\" were left out, since {}, so the node draws its first level of detail at every distance.", FormatNames3D::kScreenCoverage, owner, diagnostics.getFile(), reason);
     return {};
+}
+
+std::vector<float> DocumentParser3D::readLodErrors(const GltfNode3D& node, const std::string& owner) {
+    const core::Json* object = findObject(node.extensions, FormatNames3D::kLodErrors, owner);
+    if (object == nullptr) {
+        return {};
+    }
+
+    const std::string errorsOwner = Diagnostics3D::key(FormatNames3D::kLodErrors, owner);
+    std::vector<float> errors = readFloats(*object, "errors", errorsOwner, node.lods.size());
+    if (errors.empty() || std::ranges::any_of(errors, [](float error) { return !(error > 0.0F && error < 1.0F); })) {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics3D::key("errors", errorsOwner) + " needs one share of the size of the mesh above 0 and below 1 for each lower level of detail");
+    }
+
+    return errors;
 }
 
 GltfAnimation3D DocumentParser3D::readAnimation(const core::Json& object, const std::string& owner) {

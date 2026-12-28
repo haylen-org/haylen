@@ -232,6 +232,7 @@ void ModelScene3D::addLevels(std::size_t place, const MeshComponent3D::Entry& en
     const std::span<const MeshData3D::Lod> lods = entry.mesh.getLods();
     std::vector<std::size_t> levels;
     std::vector<float> coverages;
+    std::vector<float> errors;
     float above = 1.0F;
     for (std::size_t level = 0; level < lods.size(); ++level) {
         const float coverage = lods[level].screenSize * lods[level].screenSize;
@@ -245,6 +246,10 @@ void ModelScene3D::addLevels(std::size_t place, const MeshComponent3D::Entry& en
         const std::optional<std::size_t> mesh = makeMesh(entry, level + 1, skinned);
         if (!mesh) {
             break;
+        }
+
+        if (lods[level].error > 0.0F) {
+            errors.push_back(lods[level].error);
         }
 
         levels.push_back(plan.document.nodes.size());
@@ -261,6 +266,10 @@ void ModelScene3D::addLevels(std::size_t place, const MeshComponent3D::Entry& en
     if (levels.empty() && !coverages.empty()) {
         plan.warnings.insert("A glTF file hides a small mesh only after its simpler levels, so a mesh without them shows at every size in the file.");
         return;
+    }
+
+    if (errors.size() == levels.size()) {
+        plan.document.nodes[place].lodErrors = std::move(errors);
     }
 
     plan.document.nodes[place].lods = std::move(levels);

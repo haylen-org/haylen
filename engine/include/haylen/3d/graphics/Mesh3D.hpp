@@ -38,6 +38,8 @@ class Device;
 
 namespace haylen::graphics3d {
 
+struct LodLimit3D;
+
 class MeshPool3D;
 class MeshStream3D;
 class StreamedMesh3D;
@@ -260,6 +262,9 @@ class Mesh3D final {
 
     [[nodiscard]] std::span<const MeshData3D::Submesh> getSubmeshes() const noexcept;
     [[nodiscard]] std::span<const MeshData3D::Lod> getLods() const noexcept;
+
+    // When the mesh gives way to each of its levels, which the views pick a level by.
+    [[nodiscard]] std::span<const LodLimit3D> getLodLimits() const noexcept;
 
     // The submeshes of a level of detail, 0 for the first and the levels after it in the order of `getLods`, or the last level for a level past it.
     [[nodiscard]] std::span<const MeshData3D::Submesh> getSubmeshes(std::size_t level) const noexcept;
