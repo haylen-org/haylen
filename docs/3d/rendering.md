@@ -668,12 +668,12 @@ Where the size of the area is not a whole number of times the size of the view, 
 
 ### Adaptive quality
 
-A scene costs more in some moments than in others, such as an explosion that covers the screen, and a phone gets slower as it gets hot. The adaptive quality keeps the frame rate through both: it measures the time that the GPU takes for each frame, gives up a little of the [quality](#quality) while that time passes a budget, and takes it back once there is room. It is off until the app asks for it, and it suits phones and tablets best.
+A scene costs more in some moments than in others, such as an explosion that covers the screen, and a phone gets slower as it gets hot. The adaptive quality keeps the frame rate through both: it measures the time that the GPU takes for each frame, gives up a little of the [quality](#quality) while that time passes a budget, and takes it back once there is room. It is on from the start of every app, so a game that is too heavy for a modest phone, a TV box or a 4K screen stays smooth without any work of the app. A device with room to spare draws the whole quality. An app that wants the same image at any cost turns it off:
 
 ```json
 {
     "graphics3d": {
-        "quality": {"preset": "medium", "adaptive": true}
+        "quality": {"preset": "medium", "adaptive": false}
     }
 }
 ```
@@ -693,7 +693,7 @@ camera.upscaling = 'temporal'
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `budget` | none | The seconds of the GPU that a frame may take. Without it a frame takes nine tenths of the time between two frames, which comes from the refresh of the display and the [`window.frameRate`](../lua-api/window.md#windowframerate) of the app, or from the runtime of a session of [XR](../xr/xr.md) that tells its rate. |
+| `budget` | none | The seconds of the GPU that a frame may take. Without it a frame takes nine tenths of the time between two frames at the [`window.frameRate`](../lua-api/window.md#windowframerate) that the app asks for, or at 60 frames in a second for an app that asks for none, and never less than the refresh of the display leaves. In a session of [XR](../xr/xr.md) the time comes from the rate that its runtime tells. |
 | `minimumScale` | `0.5` | The smallest scale of the views, from 0.25 to 1. |
 | `resolution` | `true` | Whether the views may draw fewer pixels. |
 | `clouds` | `true` | Whether the views may march through the [clouds with a body](environment.md#clouds-with-a-body) in fewer steps. |
@@ -723,7 +723,7 @@ The renderer takes its steps in this order, so a person sees the first ones leas
 
 A device whose [thermal state](../lua-api/system.md#systemthermalstate) is `serious` keeps eight tenths of the budget and one that is `critical` six tenths, and a device that saves power keeps eight tenths. Windows, Linux, browsers and older versions of Android do not tell how hot the device is, so there only the time of the GPU counts.
 
-A device that does not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, follows the heat and the power saving alone: `serious` and power saving take the first three steps, and `critical` takes all of them. The log says so once.
+A device that does not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, follows the heat and the power saving alone: `serious` and power saving take the first three steps, and `critical` takes all of them.
 
 The function [`graphics3d.qualityAdaptation`](../lua-api/graphics3d.md#graphics3dqualityadaptation) tells the step of the moment with its reason, and the log names each kind of step as it comes. In C++, the member `adaptive` of `Quality3D` holds the options, and `Renderer3D::getQualityAdaptation` tells the step:
 

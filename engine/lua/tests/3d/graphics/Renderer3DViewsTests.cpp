@@ -269,9 +269,9 @@ TEST_F(Renderer3DViewsTest, ChangesTheQualityWhileTheAppRuns) {
     EXPECT_EQ(lua("local own = sun.shadowCascades sun.shadowCascades = nil return own .. ' ' .. sun.shadowMapSize .. ' ' .. tostring(sun.shadowCascades) .. ' ' .. tostring(sun.shadowFilter)"), "2 2048 nil nil");
 }
 
-// An adaptive quality reads back as it was given, a preset leaves it on, and the adaptation tells the step that the heat of a device without the time of the GPU takes.
+// The quality of an app adapts from the start. An adaptive quality reads back as it was given, a preset leaves it on, and the adaptation tells the step that the heat of a device without the time of the GPU takes.
 TEST_F(Renderer3DViewsTest, AdaptsTheQualityToTheDevice) {
-    EXPECT_EQ(lua("return tostring(graphics3d.quality().adaptive) .. ' ' .. tostring(graphics3d.qualityAdaptation())"), "false nil");
+    EXPECT_EQ(lua("return string.format('%.1f %s', graphics3d.quality().adaptive.minimumScale, graphics3d.qualityAdaptation().step)"), "0.5 none");
     fixture.runLua("graphics3d.setQualityAsync({reflectionProbes = {facesPerFrame = 2}, adaptive = {budget = 0.25, minimumScale = 0.6, shadows = false}})");
     fixture.frames(1);
     fixture.runLua("graphics3d.setQualityAsync(graphics3d.quality())");

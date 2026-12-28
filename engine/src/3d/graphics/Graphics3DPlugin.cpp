@@ -827,7 +827,7 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     visibility->beginFrame();
 }
 
-// The app plays a frame at every refresh of its display, or at the frame rate that it asks for where that is slower. A display that tells no refresh counts as one of 60 hertz. A session of XR that runs paces the frames instead, at the rate of its runtime where it tells one.
+// The time that a frame should fit in: the one of the frame rate that the app asks for, or of 60 frames in a second, so a fast display never costs a view its pixels unless the app wants every refresh, and never less than the time between two refreshes. A display that tells no refresh counts as one of 60 hertz. A session of XR that runs paces the frames instead, at the rate of its runtime where it tells one.
 double Graphics3DPlugin::getFrameInterval(core::Engine& engine) {
     if (const xr::Xr* xr = engine.findService<xr::Xr>()) {
         for (const std::shared_ptr<xr::Session>& session : xr->getSessions()) {
@@ -839,9 +839,9 @@ double Graphics3DPlugin::getFrameInterval(core::Engine& engine) {
     }
 
     const float refresh = engine.getDisplays().getWindowDisplay().refreshRate;
-    const double shown = refresh > 0.0F ? static_cast<double>(refresh) : 60.0;
+    const double shown = refresh > 0.0F ? static_cast<double>(refresh) : kSmoothFrameRate;
     const int asked = engine.getWindow().getFrameRate();
-    return 1.0 / (asked > 0 ? std::min(shown, static_cast<double>(asked)) : shown);
+    return 1.0 / std::min(shown, asked > 0 ? static_cast<double>(asked) : kSmoothFrameRate);
 }
 
 math::Vec2 Graphics3DPlugin::getViewSize(core::Engine& engine, const Camera3D& camera, const math::Rect2D& destination) {

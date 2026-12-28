@@ -52,7 +52,6 @@ class QualityChanges3D final {
     ViewPreparations3D& viewPreparations;
     QualityController3D qualityController;
     QualityController3D::Uses qualityUses;
-    bool untimedNoted = false;
 };
 
 } // namespace haylen::graphics3d

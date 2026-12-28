@@ -50,8 +50,11 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
     }
 
     headlessDevice.setNativeParts(options.nativeParts);
+
+    // A test compares the images of a real GPU at the whole quality, however long the GPU takes for them.
     if (options.gpuDevice) {
         headlessDevice.setGpuDeviceMaker(std::move(options.gpuDevice));
+        files.try_emplace("haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "graphics3d": {"quality": {"adaptive": false}}})");
     }
 
     files.try_emplace("haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests"})");

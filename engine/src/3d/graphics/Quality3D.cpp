@@ -53,11 +53,13 @@ Quality3D Quality3D::getPreset(Preset preset) {
 }
 
 Quality3D Quality3D::getDefault(const gpu::Device::Capabilities& device) {
-    if (!device.mobileGpu) {
-        return {};
+    Quality3D quality;
+    if (device.mobileGpu) {
+        quality = getPreset(DeviceSupport3D(device).getTier() == Tier3D::Modern ? Preset::Medium : Preset::Low);
     }
 
-    return getPreset(DeviceSupport3D(device).getTier() == Tier3D::Modern ? Preset::Medium : Preset::Low);
+    quality.adaptive = Adaptive{};
+    return quality;
 }
 
 Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start, std::uint32_t budget) {

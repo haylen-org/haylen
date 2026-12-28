@@ -114,7 +114,7 @@ struct Quality3D {
     struct Adaptive {
         static constexpr std::array<std::string_view, 8> kKeys{"budget", "minimumScale", "resolution", "clouds", "shadows", "probes", "thermal", "powerSaving"};
 
-        // The seconds of the GPU that a frame may take, or none for nine tenths of the time between two frames of the app.
+        // The seconds of the GPU that a frame may take, or none for nine tenths of the time between two frames, those of 60 in a second at the shortest unless the app asks the window for more.
         std::optional<float> budget{};
 
         // The smallest scale of the views, from 0.25 to 1, which multiplies the resolution scale of the cameras.
@@ -150,13 +150,13 @@ struct Quality3D {
     int samples = 0;
     float resolutionScale = 1.0F;
 
-    // How the quality follows the time of the GPU, or none to hold it, the default.
+    // How the quality follows the time of the GPU, or none to hold it. An app starts with it on, as `getDefault` gives it.
     std::optional<Adaptive> adaptive{};
 
     // The values of a preset, which says nothing of `adaptive`.
     [[nodiscard]] static Quality3D getPreset(Preset preset);
 
-    // The values that an app without the key `quality` starts with on a device: those of `medium` on a mobile GPU of the modern tier, those of `low` on one of the portable tier, and on every other device those of this struct, which are the ones of `high` without its antialiasing.
+    // The values that an app without the key `quality` starts with on a device: those of `medium` on a mobile GPU of the modern tier, those of `low` on one of the portable tier, and on every other device those of this struct, which are the ones of `high` without its antialiasing, each with the adaptation on.
     [[nodiscard]] static Quality3D getDefault(const gpu::Device::Capabilities& device);
 
     // Reads the name of a preset, or an object that starts from its `preset`, or from the given values without one, and sets the values it names. A preset keeps the `adaptive` of the given values. Throws `std::invalid_argument` with the key for an unknown key, a wrong value and more lights than the budget.

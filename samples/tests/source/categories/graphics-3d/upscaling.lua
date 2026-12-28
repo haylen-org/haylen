@@ -54,6 +54,7 @@ function Upscaling:enter()
     self:look({bounds = Upscaling.bounds, yaw = Upscaling.yaw, pitch = Upscaling.pitch})
     self:ground()
     self.wheels = {}
+    self.adaptation = graphics3d.quality().adaptive
     local parts = self:makeParts()
     for index = 1, 2 do
         self:build(self:renderWorld(index), parts)
@@ -76,9 +77,9 @@ function Upscaling:enter()
     self:apply()
 end
 
--- The quality belongs to the renderer, which the other tests share, so its adaptation leaves with the test.
+-- The quality belongs to the renderer, which the other tests share, so its adaptation comes back as it was.
 function Upscaling:exit()
-    graphics3d.setQualityAsync({adaptive = false})
+    graphics3d.setQualityAsync({adaptive = self.adaptation})
     Upscaling.super.exit(self)
 end
 

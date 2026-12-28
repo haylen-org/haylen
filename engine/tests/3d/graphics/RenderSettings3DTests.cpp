@@ -62,7 +62,7 @@ TEST_F(RenderSettings3DTest, StartsTheCameraFromTheQualityAndThenFromEachKey) {
     EXPECT_TRUE(read("{}").camera == Camera3D{});
 }
 
-// A mobile GPU starts with a preset below the one of a desktop, by its tier, the keys of the section change its values, and a preset takes their place. A device of the portable tier that is not mobile, such as a page of WebGL2, starts as a desktop does.
+// A mobile GPU starts with a preset below the one of a desktop, by its tier, the keys of the section change its values, and a preset takes their place. A device of the portable tier that is not mobile, such as a page of WebGL2, starts as a desktop does. Every one of them adapts from the start.
 TEST_F(RenderSettings3DTest, StartsWithTheQualityThatSuitsTheDevice) {
     struct Case {
         bool mobile = false;
@@ -90,7 +90,9 @@ TEST_F(RenderSettings3DTest, StartsWithTheQualityThatSuitsTheDevice) {
         };
         // clang-format on
         test::EngineFixture fixture({{"haylen.json", std::string(R"({"graphics3d": )") + sample.section + "}"}}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
-        EXPECT_EQ(fixture.engine().getService<Renderer3D>().getQuality(), sample.expected) << sample.section << ' ' << sample.mobile << ' ' << sample.storage;
+        Quality3D expected = sample.expected;
+        expected.adaptive = Quality3D::Adaptive{};
+        EXPECT_EQ(fixture.engine().getService<Renderer3D>().getQuality(), expected) << sample.section << ' ' << sample.mobile << ' ' << sample.storage;
     }
 }
 

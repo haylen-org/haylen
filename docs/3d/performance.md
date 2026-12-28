@@ -184,7 +184,7 @@ end
 Quality.apply(graphics3d.newCamera(), 'medium')
 ```
 
-The [adaptive quality](rendering.md#adaptive-quality) lowers that choice by itself in the moments that cost too much and on a device that gets hot, which fits most apps on phones.
+The [adaptive quality](rendering.md#adaptive-quality) lowers that choice by itself in the moments that cost too much and on a device that gets hot. It is on from the start, and a measure of what a scene costs turns it off first, so the numbers compare the same work.
 
 ## What a frame costs
 

@@ -1802,7 +1802,7 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
 | `samples` | integer | The samples that a new camera starts with, or 0 for the count that suits the device. |
 | `resolutionScale` | number | The resolution scale that a new camera starts with. |
-| `adaptive` | table or boolean | The options of the [adaptive quality](../3d/rendering.md#adaptive-quality), `budget` in seconds or `nil`, `minimumScale` from 0.25 to 1 and the booleans `resolution`, `clouds`, `shadows`, `probes`, `thermal` and `powerSaving`, or `false` while it is off. |
+| `adaptive` | table or boolean | The options of the [adaptive quality](../3d/rendering.md#adaptive-quality), `budget` in seconds or `nil`, `minimumScale` from 0.25 to 1 and the booleans `resolution`, `clouds`, `shadows`, `probes`, `thermal` and `powerSaving`, or `false` while it is off. An app starts with it on. |
 
 ```lua
 local quality = graphics3d.quality()

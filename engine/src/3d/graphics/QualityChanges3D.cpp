@@ -70,10 +70,6 @@ void QualityChanges3D::finishQualityChange() {
 void QualityChanges3D::startAdaptation() {
     qualityController.start(shared.quality.adaptive);
     takeAdaptation();
-    if (qualityController.isRunning() && !shared.device.getGpu().getCapabilities().gpuTiming && !untimedNoted) {
-        untimedNoted = true;
-        core::Log::info("This device does not measure the time that the GPU takes for a frame, so the adaptive quality of 3D follows the heat and the power saving of the device alone.");
-    }
 }
 
 // The log names each kind of step once as it comes, and not every scale of the views.

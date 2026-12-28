@@ -296,14 +296,14 @@
                                 "samples": {"enum": [0, 1, 2, 4, 8], "description": "The samples of each pixel that every camera starts with, or 0 for the count that suits the device."},
                                 "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."},
                                 "adaptive": {
-                                    "description": "Whether the renderer lowers the quality while the GPU takes longer for the frames than their budget: true with the defaults, false, or an object with the options that differ from them.",
+                                    "description": "Whether the renderer lowers the quality while the GPU takes longer for the frames than their budget: true with the defaults, false, or an object with the options that differ from them. It is on without the key.",
                                     "anyOf": [
                                         {"type": "boolean"},
                                         {
                                             "type": "object",
                                             "additionalProperties": false,
                                             "properties": {
-                                                "budget": {"type": "number", "exclusiveMinimum": 0, "description": "The seconds of the GPU that a frame may take, nine tenths of the time between two frames without it."},
+                                                "budget": {"type": "number", "exclusiveMinimum": 0, "description": "The seconds of the GPU that a frame may take. Without it a frame takes nine tenths of the time between two frames at the frame rate that the app asks for, or at 60 in a second."},
                                                 "minimumScale": {"type": "number", "minimum": 0.25, "maximum": 1, "default": 0.5, "description": "The smallest scale of the views, which multiplies the resolution scale of the cameras."},
                                                 "resolution": {"type": "boolean", "default": true, "description": "Whether the views may draw fewer pixels."},
                                                 "clouds": {"type": "boolean", "default": true, "description": "Whether the views may march through the clouds in fewer steps."},

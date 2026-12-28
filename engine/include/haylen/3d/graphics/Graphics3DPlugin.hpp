@@ -515,6 +515,9 @@ class Graphics3DPlugin final : public core::Plugin {
 
     // The hold of the start of the app while the index of the shader packages of 3D is on its way, and the longest it lasts.
     static constexpr double kIndexSeconds = 15.0;
+
+    // The frames in a second that look smooth, which the adaptive quality keeps for an app that asks for no frame rate.
+    static constexpr double kSmoothFrameRate = 60.0;
     std::unique_ptr<core::LifetimeSource> indexHold;
     Renderer3D renderer;
     std::unique_ptr<GuiPanels3DService> guiPanelsService;
