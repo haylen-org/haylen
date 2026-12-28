@@ -738,7 +738,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `ALG-001` | A* on a grid | A* with its four heuristics, weighted A* and jump point search run side by side through a garden of hedges that you plant. |  |
-| `ALG-002` | Hex and isometric grids | Paths on hexagonal, isometric and staggered grids laid out like Tiled maps. |  |
+| `ALG-002` | Hex and isometric grids | Paths over a land of painted tiles on hexagonal, isometric and staggered grids laid out like Tiled maps, around the water that you dig. |  |
 | `ALG-003` | Waypoint graph | A* and Dijkstra over waypoints with weights, and doors that close. |  |
 | `ALG-004` | Flow field | Hundreds of units heading to the pointer through one field computed on a worker thread. |  |
 | `ALG-005` | Dijkstra and flee maps | Monsters that chase the player downhill on a Dijkstra map and others that flee on its flee map. |  |

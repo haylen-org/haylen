@@ -1,4 +1,5 @@
--- Paths on the grid layouts of Tiled: hexagonal maps that shift rows or columns, isometric maps and staggered isometric maps, each with the topology `navigation2d` reads.
+-- Paths over a land of painted tiles on the grid layouts of Tiled, where the way around the water turns into sand: hexagonal maps that shift rows or columns, isometric maps and staggered isometric maps, each with the topology `navigation2d` reads.
+local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -8,69 +9,82 @@ local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
+local Runner = require('categories.algorithms.runner')
 
 local HexIso = haylen.class('HexIso', AlgorithmTest)
 
 HexIso.code = [[
-local hexes = navigation2d.newGrid(18, 14, {topology = 'hexagonal'})  -- Shifted rows.
-local columns = navigation2d.newGrid(22, 12, {topology = 'hexagonal', staggerX = true})
-local diamonds = navigation2d.newGrid(12, 26, {topology = 'staggered'})
+local hexes = navigation2d.newGrid(18, 12, {topology = 'hexagonal'})  -- Shifted rows.
+local columns = navigation2d.newGrid(20, 9, {topology = 'hexagonal', staggerX = true})
+local diamonds = navigation2d.newGrid(12, 24, {topology = 'staggered'})
 local isometric = navigation2d.newGrid(14, 14)  -- Isometric maps step like square ones.
-local path, cost = hexes:findPath({0, 0}, {17, 13})  -- Steps through the six sides.]]
+local path, cost = hexes:findPath({0, 0}, {17, 11})  -- Steps through the six sides.
+hexes:setWalkable({4, 6}, false)  -- Water, which the path goes around.]]
 
 local kRadius = 26
 local kSqrt3 = math.sqrt(3)
 local kTile = 72
 local kPickDistance = 40
+-- The land drops this far at its edges, in the units of a layout, and its soil shows there.
+local kDepth = 9
+local kSoil, kSoilLine = '#FF8A4B22', '#FF4A2412'
+-- The water rises where the noise passes this height, which leaves lakes with land between them.
+local kWater = 0.16
+-- The runner stands this tall and crosses this many world units a second.
+local kRunnerHeight, kRunnerSpeed = 84, 230
 
--- Each layout gives the grid size, its topology and where the center and the corners of a cell are, with odd rows or columns shifted like Tiled's default stagger index.
+-- The painted tiles: the image of each shape, the size of one tile in it and the column of each ground.
+local kHexTiles = {path = 'tiled/tiles/hexagons.png', width = 256, height = 288}
+local kDiamondTiles = {path = 'tiled/tiles/diamonds.png', width = 288, height = 160}
+local kGrounds = {grass = 0, water = 1, sand = 2}
+
+-- Each layout gives the grid size, its topology, where the center and the corners of a cell are, with odd rows or columns shifted like Tiled's default stagger index, and the tiles it draws, which a grid of shifted columns turns by a quarter.
 local kLayouts = {
-    hexRows = {columns = 18, rows = 14, layout = {topology = 'hexagonal'}, center = function(column, row)
+    hexRows = {columns = 18, rows = 12, layout = {topology = 'hexagonal'}, tiles = kHexTiles, tileWidth = kSqrt3 * kRadius, tileHeight = kRadius * 2, center = function(column, row)
         return column * kSqrt3 * kRadius + (row % 2) * kSqrt3 * kRadius / 2, row * 1.5 * kRadius
     end, corner = function(index) return math.cos(math.rad(60 * index - 90)) * kRadius, math.sin(math.rad(60 * index - 90)) * kRadius end},
-    hexColumns = {columns = 22, rows = 12, layout = {topology = 'hexagonal', staggerX = true}, center = function(column, row)
+    hexColumns = {columns = 20, rows = 9, layout = {topology = 'hexagonal', staggerX = true}, tiles = kHexTiles, tileWidth = kSqrt3 * kRadius, tileHeight = kRadius * 2, turn = math.pi / 2, center = function(column, row)
         return column * 1.5 * kRadius, row * kSqrt3 * kRadius + (column % 2) * kSqrt3 * kRadius / 2
     end, corner = function(index) return math.cos(math.rad(60 * index)) * kRadius, math.sin(math.rad(60 * index)) * kRadius end},
-    isometric = {columns = 14, rows = 14, layout = {topology = 'square'}, center = function(column, row)
+    isometric = {columns = 14, rows = 14, layout = {topology = 'square'}, tiles = kDiamondTiles, tileWidth = kTile, tileHeight = kTile / 2, center = function(column, row)
         return (column - row) * kTile / 2, (column + row) * kTile / 4
     end, corner = function(index) return ({0, kTile / 2, 0, -kTile / 2})[index + 1], ({-kTile / 4, 0, kTile / 4, 0})[index + 1] end, corners = 4},
-    staggered = {columns = 12, rows = 26, layout = {topology = 'staggered'}, center = function(column, row)
+    staggered = {columns = 12, rows = 24, layout = {topology = 'staggered'}, tiles = kDiamondTiles, tileWidth = kTile, tileHeight = kTile / 2, center = function(column, row)
         return column * kTile + (row % 2) * kTile / 2, row * kTile / 4
     end, corner = function(index) return ({0, kTile / 2, 0, -kTile / 2})[index + 1], ({-kTile / 4, 0, kTile / 4, 0})[index + 1] end, corners = 4},
 }
 
 function HexIso:enter()
     self:frame{
-        hint = 'Tap or click cells with the selected brush. The path steps through six sides on hexagons and through sides and corners on diamonds. R or the X button places new walls.',
+        hint = 'Tap or click cells with the selected brush. The path steps through six sides on hexagons and through sides and corners on diamonds, and turns to sand where it goes. Water blocks the way. R or the X button makes a new land.',
         code = HexIso.code,
         controls = {
             ui.formField{label = 'Grid', ui.radioGroup{id = 'layout', items = {{id = 'hexRows', text = 'Hex, shifted rows'}, {id = 'hexColumns', text = 'Hex, shifted columns'}, {id = 'isometric', text = 'Isometric'}, {id = 'staggered', text = 'Staggered isometric'}}, selected = 'hexRows', onChange = function(event) self:build(event.value) end}},
-            ui.formField{label = 'Brush', ui.radioGroup{id = 'brush', items = {{id = 'wall', text = 'Toggle walls'}, {id = 'start', text = 'Move the start'}, {id = 'goal', text = 'Move the goal'}}, selected = 'wall', onChange = function(event) self.brush = event.value end}},
-            ui.button{id = 'random', text = 'Random walls', onClick = function() self:build(self.name) end},
+            ui.formField{label = 'Brush', ui.radioGroup{id = 'brush', items = {{id = 'wall', text = 'Dig or fill water'}, {id = 'start', text = 'Move the start'}, {id = 'goal', text = 'Move the goal'}}, selected = 'wall', onChange = function(event) self.brush = event.value end}},
+            ui.button{id = 'random', text = 'New land', onClick = function() self:build(self.name) end},
         },
         focus = 'layout',
     }
     self.brush = 'wall'
     self.random = m.random(46)
     self.art = Art()
+    self.runner = Runner(self.art, kRunnerHeight, kRunnerSpeed)
+    self.tiles = {}
+    for _, tiles in ipairs({kHexTiles, kDiamondTiles}) do
+        self.tiles[tiles] = assets.texture(tiles.path, {filter = 'linear', mipmaps = true})
+    end
+    self.tileOptions = {source = {0, 0, 0, 0}, width = 0, height = 0, rotation = 0, layer = 0}
     self:build('hexRows')
 end
 
 function HexIso:build(name)
     self.name, self.shape = name, kLayouts[name]
     local shape = self.shape
-    self.grid = navigation2d.newGrid(shape.columns, shape.rows, shape.layout)
-    self.walls = {}
-    for row = 0, shape.rows - 1 do
-        for column = 0, shape.columns - 1 do
-            if self.random:chance(0.22) then
-                self:setWall(column, row, true)
-            end
-        end
-    end
     self.start, self.goal = {0, 0}, {shape.columns - 1, shape.rows - 1}
-    self:setWall(0, 0, false)
-    self:setWall(shape.columns - 1, shape.rows - 1, false)
+    -- A land whose lakes part the start from the goal gives way to the next one.
+    repeat
+        self:flood()
+    until self.grid:findPath(self.start, self.goal)
 
     -- The grid is centered on the stage from the extent of its cell centers.
     local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
@@ -85,6 +99,24 @@ function HexIso:build(name)
     self.scale = math.min(1500 / width, 780 / height)
     self.offset = {-(left + right) / 2, -(top + bottom) / 2}
     self:search()
+end
+
+-- Makes a land with lakes where the noise rises, but under neither end of the path.
+function HexIso:flood()
+    local shape = self.shape
+    local noise = m.noise2d(self.random:integer(1, 9999))
+    self.grid = navigation2d.newGrid(shape.columns, shape.rows, shape.layout)
+    self.walls = {}
+    for row = 0, shape.rows - 1 do
+        for column = 0, shape.columns - 1 do
+            local x, y = shape.center(column, row)
+            if noise:fractal(x / 210, y / 160, 2) > kWater then
+                self:setWall(column, row, true)
+            end
+        end
+    end
+    self:setWall(self.start[1], self.start[2], false)
+    self:setWall(self.goal[1], self.goal[2], false)
 end
 
 function HexIso:setWall(column, row, wall)
@@ -114,6 +146,14 @@ end
 
 function HexIso:search()
     self.path, self.cost = self.grid:findPath({self.start[1], self.start[2]}, {self.goal[1], self.goal[2]})
+    self.onPath, self.trail = {}, {}
+    for _, cell in ipairs(self.path or {{x = self.start[1], y = self.start[2]}}) do
+        self.onPath[cell.y * self.shape.columns + cell.x] = true
+        local x, y = self:center(cell.x, cell.y)
+        self.trail[#self.trail + 1] = x
+        self.trail[#self.trail + 1] = y
+    end
+    self.runner:follow(self.trail)
 end
 
 function HexIso:update(dt)
@@ -133,44 +173,52 @@ function HexIso:update(dt)
             self:search()
         end
     end
-    self:status(string.format('The topology "%s" staggers its %s, %s.', self.grid.topology, self.grid.staggerX and 'columns' or 'rows', self.path and string.format('with a path of %d cells and a cost of %.1f', #self.path, self.cost) or 'with no path between the flags'))
+    self.runner:update(dt)
+    local layout = self.grid.topology == 'square' and 'keeps its rows straight' or self.grid.staggerX and 'shifts every other column' or 'shifts every other row'
+    self:status(string.format('The topology "%s" %s, %s.', self.grid.topology, layout, self.path and string.format('with a path of %d cells and a cost of %.1f', #self.path, self.cost) or 'with no path between the flags'))
 end
 
-function HexIso:drawCell(column, row, color, order)
+-- Draws the outline of a cell filled with a color, grown by `scale` and moved down by `drop`.
+function HexIso:drawOutline(column, row, scale, drop, color, layer)
     local x, y = self:center(column, row)
     local points = {}
     for index = 0, (self.shape.corners or 6) - 1 do
         local dx, dy = self.shape.corner(index)
-        points[#points + 1] = {x + dx * 0.92 * self.scale, y + dy * 0.92 * self.scale}
+        points[#points + 1] = {x + dx * scale * self.scale, y + (dy * scale + drop) * self.scale}
     end
-    graphics2d.drawPolygon(points, color, order)
+    graphics2d.drawPolygon(points, color, {layer = layer})
 end
 
+-- Draws a cell with the painted tile of its ground, a little smaller than the cell, so the grid shows between the tiles.
+function HexIso:drawTile(column, row, ground, layer)
+    local shape, options, source = self.shape, self.tileOptions, self.tileOptions.source
+    local tiles = shape.tiles
+    local x, y = self:center(column, row)
+    source[1], source[2], source[3], source[4] = kGrounds[ground] * tiles.width, 0, tiles.width, tiles.height
+    options.width, options.height = shape.tileWidth * 0.96 * self.scale, shape.tileHeight * 0.96 * self.scale
+    options.rotation, options.layer = shape.turn or 0, layer
+    graphics2d.draw(self.tiles[tiles], x, y, options)
+end
+
+-- The land is a slab of soil under its tiles: grass, lakes where the walls are and sand along the path.
 function HexIso:draw(area)
-    local onPath = {}
-    for _, cell in ipairs(self.path or {}) do
-        onPath[cell.y * self.shape.columns + cell.x] = true
-    end
-    for row = 0, self.shape.rows - 1 do
-        for column = 0, self.shape.columns - 1 do
-            local index = row * self.shape.columns + column
-            local color = self.walls[index] and '#FF7C8AAB' or (onPath[index] and '#FF5A4E2E' or '#FF2B3448')
-            self:drawCell(column, row, color)
+    local shape = self.shape
+    for row = 0, shape.rows - 1 do
+        for column = 0, shape.columns - 1 do
+            local index = row * shape.columns + column
+            self:drawOutline(column, row, 1.1, kDepth, kSoilLine, 0)
+            self:drawOutline(column, row, 1, kDepth * 0.7, kSoil, 1)
+            self:drawOutline(column, row, 1.02, 0, '#FF3F7F33', 2)
+            self:drawTile(column, row, self.walls[index] and 'water' or self.onPath[index] and 'sand' or 'grass', 3)
         end
     end
-    if self.path then
-        local points = {}
-        for _, cell in ipairs(self.path) do
-            local x, y = self:center(cell.x, cell.y)
-            points[#points + 1] = x
-            points[#points + 1] = y
-        end
-        graphics2d.drawStroke(points, {width = 7, color = '#FFFFC93C', join = 'round', cap = 'round', layer = 2})
-    end
+    Art.trail(self.trail, 9, 4)
+
     local sx, sy = self:center(self.start[1], self.start[2])
     local gx, gy = self:center(self.goal[1], self.goal[2])
-    self.art:start(sx, sy + 8, 48, 10)
-    self.art:goal(gx, gy + 8, 48, 10)
+    self.art:start(sx, sy + 8, 64, 10)
+    self.art:goal(gx, gy + 8, 72, 14)
+    self.runner:draw(12)
 end
 
 return HexIso
