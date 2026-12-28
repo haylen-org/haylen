@@ -80,6 +80,9 @@ bool Socket::pump() {
     core::FailureList failures;
     std::vector<SocketTransport::Event>& events = inbox->delivering;
     events.swap(inbox->events);
+    if (transport) {
+        transport->resume();
+    }
 
     for (const SocketTransport::Event& event : events) {
         switch (event.kind) {

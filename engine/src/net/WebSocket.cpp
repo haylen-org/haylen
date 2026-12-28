@@ -162,6 +162,7 @@ Peer WebSocket::addPeer() {
         throw std::logic_error("The WebSocket to \"" + url + "\" carries one peer, which it already has.");
     }
 
+    carriedPeer = true;
     peer = std::make_unique<WebSocketPeer>(shared_from_this());
     return Peer(peer->getClient());
 }
@@ -209,6 +210,10 @@ bool WebSocket::pump() {
         events.swap(inbox->events);
     }
 
+    if (transport) {
+        transport->resume();
+    }
+
     bool finished = false;
     for (std::size_t index = 0; index < events.size() && !finished; ++index) {
         const WebSocketTransport::Event& event = events[index];
@@ -229,7 +234,7 @@ bool WebSocket::pump() {
         case WebSocketTransport::Event::Kind::Received:
             if (peer) {
                 failures.attempt([&] { peer->hear(event.text, event.binary); });
-            } else {
+            } else if (!carriedPeer) {
                 failures.add(received.emitCollecting(event.text, event.binary));
             }
 

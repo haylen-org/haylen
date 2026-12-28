@@ -84,8 +84,12 @@ void NativeSocket::receive(const std::shared_ptr<Link>& target) {
             return;
         }
 
+        target->held += data.size();
         target->sink({.kind = Event::Kind::Received, .data = std::move(data)});
-        receive(target);
+        target->paused = target->held >= kMaxHeldBytes;
+        if (!target->paused) {
+            receive(target);
+        }
     });
     // clang-format on
 }
@@ -113,7 +117,6 @@ void NativeSocket::shutdownSend() {
         return;
     }
 
-    link->localEnded = true;
     // clang-format off
     link->socket->shutdownSendAsync([target = link](bool ok, const varn::socket::Error& error) {
         if (target->finished) {
@@ -125,11 +128,19 @@ void NativeSocket::shutdownSend() {
             return;
         }
 
+        target->localEnded = true;
         if (target->remoteEnded) {
             finish(*target);
         }
     });
     // clang-format on
+}
+
+void NativeSocket::resume() {
+    link->held = 0;
+    if (std::exchange(link->paused, false) && !link->finished) {
+        receive(link);
+    }
 }
 
 void NativeSocket::close() {

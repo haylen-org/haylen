@@ -41,7 +41,7 @@ class WebSocketPeer final : public PeerProvider {
     // Reads the IDs and the largest message of the session, and throws `std::invalid_argument` with the sentence that says what is wrong with them.
     void readWelcome(std::string_view text);
 
-    // Ends the connection of a server that broke the form of the messages, and nothing of it reaches the peer after.
+    // Ends the connection of a server that broke the form of the messages.
     void refuse(std::string_view sentence);
 
     void checkServer(std::uint32_t player) const;
@@ -55,7 +55,9 @@ class WebSocketPeer final : public PeerProvider {
     std::uint64_t sentBytes = 0;
     std::uint64_t receivedBytes = 0;
     bool joined = false;
-    bool refused = false;
+
+    // Whether the peer ended the connection itself, after which nothing that still arrives reaches it.
+    bool ended = false;
 };
 
 } // namespace haylen::net

@@ -96,6 +96,9 @@ class UdpSocket final {
     // The bound of the bytes that wait to be sent, which only an app that sends far faster than its network carries reaches.
     static constexpr std::size_t kMaxQueuedBytes = 64U * 1024U * 1024U;
 
+    // The bytes that arrived and wait for a pump at most, past which the socket reads no more until it is pumped.
+    static constexpr std::size_t kMaxHeldBytes = 4U * 1024U * 1024U;
+
     static void receive(const std::shared_ptr<Binding>& target);
     static void fail(Binding& target, const std::string& reason);
     static void finish(Binding& target);

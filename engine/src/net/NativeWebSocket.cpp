@@ -65,6 +65,13 @@ void NativeWebSocket::close(int code, std::string reason) {
     // clang-format on
 }
 
+void NativeWebSocket::resume() {
+    connection->held = 0;
+    if (std::exchange(connection->paused, false) && !connection->finished) {
+        receive(connection);
+    }
+}
+
 std::size_t NativeWebSocket::getBufferedAmount() const noexcept {
     return connection->buffered;
 }
@@ -89,12 +96,17 @@ void NativeWebSocket::start(const std::shared_ptr<Connection>& target, float con
     // clang-format on
 
     const WebSocketProtocol::Address& address = target->address;
+    std::shared_ptr<varn::socket::ConnectAttempt> attempt;
     if (address.secure) {
-        target->attempt = varn::socket::SocketTransport::connectTlsAsync(target->scheduler, address.host, address.port, timeoutMs, true, kMaxQueuedBytes, std::move(connected));
-        return;
+        attempt = varn::socket::SocketTransport::connectTlsAsync(target->scheduler, address.host, address.port, timeoutMs, true, kMaxQueuedBytes, std::move(connected));
+    } else {
+        attempt = varn::socket::SocketTransport::connectAsync(target->scheduler, address.host, address.port, timeoutMs, kMaxQueuedBytes, std::move(connected));
     }
 
-    target->attempt = varn::socket::SocketTransport::connectAsync(target->scheduler, address.host, address.port, timeoutMs, kMaxQueuedBytes, std::move(connected));
+    // A connection that settled at once, such as one to a number without a network, has no attempt left to cancel.
+    if (!target->finished && !target->socket) {
+        target->attempt = std::move(attempt);
+    }
 }
 
 // An empty piece is the end of the stream, which ends an open connection without a close frame as an abnormal closure, and as a failure when it cuts a frame or a message short.
@@ -126,6 +138,7 @@ void NativeWebSocket::receive(const std::shared_ptr<Connection>& target) {
             return;
         }
 
+        target->held += data.size();
         target->incoming += data;
         if (target->opened) {
             readFrames(target);
@@ -133,7 +146,8 @@ void NativeWebSocket::receive(const std::shared_ptr<Connection>& target) {
             readHead(target);
         }
 
-        if (!target->finished) {
+        target->paused = target->held >= kMaxHeldBytes;
+        if (!target->finished && !target->paused) {
             receive(target);
         }
     });

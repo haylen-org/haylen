@@ -57,6 +57,7 @@ PeerClient::Stats WebSocketPeer::getStats(std::uint32_t player) {
 
 void WebSocketPeer::disconnect(std::uint32_t player) {
     checkServer(player);
+    ended = true;
     hearEnd();
     socket->close();
 }
@@ -69,7 +70,7 @@ void WebSocketPeer::release() noexcept {
 
 // The first message of a server is its welcome in text, and every later one a binary message of a channel.
 void WebSocketPeer::hear(std::string_view message, bool binary) {
-    if (refused) {
+    if (ended) {
         return;
     }
 
@@ -150,7 +151,7 @@ void WebSocketPeer::readWelcome(std::string_view text) {
 
 // The socket tells the app why it closes, and the peer hears its end as the server leaving.
 void WebSocketPeer::refuse(std::string_view sentence) {
-    refused = true;
+    ended = true;
     hearEnd();
     socket->refuse(Failure::Code::BadData, sentence);
 }

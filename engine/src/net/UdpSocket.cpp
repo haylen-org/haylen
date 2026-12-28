@@ -35,7 +35,9 @@ struct UdpSocket::Binding {
     std::vector<Event> delivering{};
     std::shared_ptr<varn::socket::UdpSocket> socket{};
     std::size_t waiting = 0;
+    std::size_t held = 0;
     int port = 0;
+    bool paused = false;
     bool closing = false;
     bool finished = false;
 };
@@ -95,7 +97,7 @@ UdpSocket::~UdpSocket() {
     }
 }
 
-// A failed read leaves the socket unable to receive, so it ends the socket, while a failed send ends only its datagram.
+// A failed read leaves the socket unable to receive, so it ends the socket, while a failed send ends only its datagram. A socket that nobody pumps, such as one of a minimized window, stops reading once it holds its bound, and the system drops the datagrams after them, as the network would. A datagram from the port 0 has no sender that an answer reaches, so it never arrives.
 void UdpSocket::receive(const std::shared_ptr<Binding>& target) {
     // clang-format off
     target->socket->receiveManyAsync(kReadBatch, kReadSize, [target](bool ok, std::vector<varn::socket::UdpDatagram> datagrams, const varn::socket::Error& error) {
@@ -110,14 +112,23 @@ void UdpSocket::receive(const std::shared_ptr<Binding>& target) {
         }
 
         for (varn::socket::UdpDatagram& datagram : datagrams) {
+            if (datagram.port == 0) {
+                continue;
+            }
+
+            target->held += datagram.data.size() + sizeof(Binding::Event);
             target->events.push_back({.kind = Binding::Event::Kind::Received, .data = std::move(datagram.data), .host = std::move(datagram.host), .port = datagram.port});
         }
 
-        receive(target);
+        target->paused = target->held >= kMaxHeldBytes;
+        if (!target->paused) {
+            receive(target);
+        }
     });
     // clang-format on
 }
 
+// A socket that ended in this turn of the event loop sends nothing, and its closed event is on its way to the next pump, until which it still counts as open.
 void UdpSocket::send(std::string_view toHost, int toPort, std::span<const std::uint8_t> bytes) {
     if (state != State::Open || closeRequested) {
         throw Failure::makeError(Failure::Code::NotOpen, "The UDP socket on \"" + binding->address + "\" is not open.");
@@ -135,13 +146,21 @@ void UdpSocket::send(std::string_view toHost, int toPort, std::span<const std::u
         throw Failure::makeError(Failure::Code::TooLarge, std::format("A datagram carries at most 65507 bytes, and {} bytes do not fit in one.", bytes.size()));
     }
 
+    if (binding->finished) {
+        return;
+    }
+
     const std::size_t size = bytes.size();
     binding->waiting += size;
     bufferedAmount += size;
     // clang-format off
     binding->socket->sendToAsync(std::string(toHost), toPort, std::string(bytes.begin(), bytes.end()), [target = binding, size](bool ok, const varn::socket::Error& error) {
+        if (target->finished) {
+            return;
+        }
+
         target->waiting -= size;
-        if (!ok && !target->finished) {
+        if (!ok) {
             fail(*target, error.message);
         }
 
@@ -188,6 +207,10 @@ bool UdpSocket::pump() {
     core::FailureList failures;
     std::vector<Binding::Event>& events = binding->delivering;
     events.swap(binding->events);
+    binding->held = 0;
+    if (std::exchange(binding->paused, false) && !binding->finished) {
+        receive(binding);
+    }
 
     for (const Binding::Event& event : events) {
         switch (event.kind) {

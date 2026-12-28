@@ -182,6 +182,9 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     std::shared_ptr<Inbox> inbox;
     std::unique_ptr<WebSocketTransport> transport;
     std::unique_ptr<WebSocketPeer> peer;
+
+    // Whether the socket carries the messages of a session, whose framing never reaches the listeners of the app, also after its peer left.
+    bool carriedPeer = false;
     double nextAttemptAt = 0.0;
     double attemptStartedAt = 0.0;
     std::optional<std::string> pendingPing;

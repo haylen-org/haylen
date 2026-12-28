@@ -31,6 +31,7 @@ class NativeWebSocket final : public WebSocketTransport {
     void send(std::string data, bool binary) override;
     void ping(std::string payload) override;
     void close(int code, std::string reason) override;
+    void resume() override;
     [[nodiscard]] std::size_t getBufferedAmount() const noexcept override;
 
   private:
@@ -50,6 +51,8 @@ class NativeWebSocket final : public WebSocketTransport {
         bool messageBinary = false;
         bool messageStarted = false;
         std::size_t buffered = 0;
+        std::size_t held = 0;
+        bool paused = false;
         bool opened = false;
         bool closing = false;
         bool finished = false;
@@ -59,6 +62,9 @@ class NativeWebSocket final : public WebSocketTransport {
     // The bound of the bytes that wait to be written, which only an app that sends far faster than its connection carries reaches.
     static constexpr std::size_t kMaxQueuedBytes = 1024U * 1024U * 1024U;
     static constexpr int kReadSize = 64 * 1024;
+
+    // The bytes that arrived and wait for the owner of the sink at most, past which the socket reads no more, so the network holds the server back.
+    static constexpr std::size_t kMaxHeldBytes = 4U * 1024U * 1024U;
     static constexpr long long kCloseTimeoutMs = 5000;
 
     static void start(const std::shared_ptr<Connection>& target, float connectTimeout);

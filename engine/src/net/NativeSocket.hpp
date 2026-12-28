@@ -30,6 +30,7 @@ class NativeSocket final : public SocketTransport {
     void send(std::string bytes) override;
     void shutdownSend() override;
     void close() override;
+    void resume() override;
     [[nodiscard]] std::size_t getBufferedAmount() const noexcept override;
 
   private:
@@ -39,12 +40,17 @@ class NativeSocket final : public SocketTransport {
         std::shared_ptr<varn::socket::ConnectAttempt> attempt{};
         std::shared_ptr<varn::socket::TcpConnection> socket{};
         std::size_t waiting = 0;
+        std::size_t held = 0;
+        bool paused = false;
         bool remoteEnded = false;
         bool localEnded = false;
         bool finished = false;
     };
 
     static constexpr int kReadSize = 64 * 1024;
+
+    // The bytes that arrived and wait for the owner of the sink at most, past which the socket reads no more, so the network holds the server back.
+    static constexpr std::size_t kMaxHeldBytes = 4U * 1024U * 1024U;
 
     // The bound of the bytes that wait to be written, which only an app that sends far faster than its connection carries reaches.
     static constexpr std::size_t kMaxQueuedBytes = 1024U * 1024U * 1024U;
