@@ -39,11 +39,15 @@ function World.removePilot(state, slot)
     state.roster[slot], state.planes[slot] = nil, nil
 end
 
+-- Starts the next life of a plane. One that its own player flies stays down until the host hears that the player started it.
 function World.launch(state, slot)
     local plane = state.planes[slot]
     plane.lives = (plane.lives + 1) % 256
     local x, y, angle = Sky.start(World.rules(state), slot, plane.lives)
     Plane.launch(plane, x, y, angle, Ranks[Ranks.of(state.roster[slot].score)].health)
+    if plane.flown then
+        plane.fallen, plane.late = 1, true
+    end
 end
 
 -- Returns a number from 0 up to 1, the same on every machine for the same seed.

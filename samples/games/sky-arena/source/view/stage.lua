@@ -79,9 +79,10 @@ function Stage:watch(slot, plane, pilot, dt)
 
     self:place(plane, pose.shown)
     self.shown[slot] = pose.shown
-    if self:grew(pose, 'lives', plane.lives, dt) then
-        pose.angle, pose.trail, pose.sunk = pose.shown.angle, {}, false
+    if self:grew(pose, 'lives', plane.lives, dt) or (pose.down and plane.fallen == 0) then
+        pose.angle, pose.trail = pose.shown.angle, {}
     end
+    pose.down = plane.fallen > 0
     if self:grew(pose, 'shots', plane.shots, dt) and plane.fallen == 0 then
         self:fire(plane, pilot, pose)
     end
@@ -153,11 +154,11 @@ end
 function Stage:smoke(plane, pilot, pose, dt)
     local shown, health = pose.shown, Ranks[Ranks.of(pilot.score)].health
     local falling = plane.fallen > 0 and Plane.fallTime - plane.fallen < Planes.sink
-    if plane.fallen > 0 and not falling and not pose.sunk then
-        pose.sunk = true
+    if pose.falling and plane.fallen > 0 and not falling then
         self.effects:splash(shown.x, shown.y)
         self:play('splash', shown)
     end
+    pose.falling = falling
 
     pose.smoke = pose.smoke + dt
     if (falling and pose.smoke > 0.04) or (plane.fallen == 0 and plane.health < health * 0.45 and pose.smoke > 0.09) then
