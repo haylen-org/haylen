@@ -3156,6 +3156,7 @@ if(HAYLEN_DESKTOP)
     src/runtime/server/Metrics.cpp
     src/runtime/server/Options.cpp
     src/runtime/server/Player.cpp
+    src/runtime/server/TickClock.cpp
     src/runtime/server/${HAYLEN_SYSTEM_API}/EnvironmentVariables.cpp
     src/runtime/server/${HAYLEN_SYSTEM_API}/StopSignals.cpp
   )

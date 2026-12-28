@@ -1001,7 +1001,7 @@ endif()
 target_link_libraries(haylen-tests PRIVATE haylen-test-support haylen::test haylen-built-in-plugins haylen::headless haylen-system-readers haylen-cldr haylen-model-tool)
 # The tests of the dedicated server run where the server builds, on the desktops.
 if(TARGET haylen-server-runtime)
-  target_sources(haylen-tests PRIVATE runtime/server/MetricsTests.cpp runtime/server/OptionsTests.cpp)
+  target_sources(haylen-tests PRIVATE runtime/server/MetricsTests.cpp runtime/server/OptionsTests.cpp runtime/server/TickClockTests.cpp)
   target_link_libraries(haylen-tests PRIVATE haylen-server-runtime)
 endif()
 # The tests of the backend of Jolt build bodies with the API of Jolt itself.

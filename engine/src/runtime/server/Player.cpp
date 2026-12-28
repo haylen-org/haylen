@@ -11,10 +11,12 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/content/BundledPackage.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/Event.hpp"
@@ -30,6 +32,7 @@
 #include "runtime/server/HealthServer.hpp"
 #include "runtime/server/Metrics.hpp"
 #include "runtime/server/StopSignals.hpp"
+#include "runtime/server/TickClock.hpp"
 
 namespace haylen::platform::server {
 
@@ -81,6 +84,8 @@ int Player::play(const Options& options) {
     };
     // clang-format on
 
+    // Whether the app that plays drew its first complete frame. A later frame that still loads something leaves the players of the server where they are, while another app starts anew.
+    bool played = false;
     Process process(runtime);
     signals->listen();
     EmbeddingService& embedding = process.getEmbedding();
@@ -106,15 +111,22 @@ int Player::play(const Options& options) {
         arguments.push_back(core::ContractValues::toC(std::string_view(argument)));
     }
 
+    // clang-format off
+    embedding.listen(core::ContractCallback::make<core::EmbeddingClient::Report>([&played](const core::EmbeddingClient::Report& report) {
+        if (report.kind == core::EmbeddingClient::ReportKind::Started || report.kind == core::EmbeddingClient::ReportKind::Stopped) {
+            played = false;
+        }
+    }), {.owner = process.getKernel().getOwner()});
+    // clang-format on
+
     embedding.create({.arguments = arguments, .canHaltFrames = true});
     embedding.start();
 
     const bool development = options.development || options.developmentServer.has_value();
     int handledSignals = 0;
-    bool played = false;
     bool stopped = false;
     std::optional<std::chrono::steady_clock::time_point> stopDeadline;
-    auto next = std::chrono::steady_clock::now();
+    TickClock clock(std::chrono::steady_clock::now());
     while (!device.isClosed()) {
         // The first stop signal asks the app to quit and the second one stops the server at once.
         const int received = signals->getCount();
@@ -145,7 +157,6 @@ int Player::play(const Options& options) {
             break;
         }
 
-        // A later frame that still loads something leaves the players of the server where they are.
         played = engine != nullptr && (played || engine->isFrameComplete());
         metrics.setPlaying(played && !failed);
 
@@ -160,17 +171,11 @@ int Player::play(const Options& options) {
         }
 
         const auto ended = std::chrono::steady_clock::now();
-        next += period;
-        metrics.recordTick(ended - started, ended > next);
+        const TickClock::Tick tick = clock.end(ended, period);
+        metrics.recordTick(ended - started, tick.late);
+        metrics.addSkipped(tick.skipped);
 
-        // A server that fell too far behind drops the ticks it missed instead of running them all back to back.
-        if (ended - next > kMaxBehind) {
-            metrics.addSkipped((ended - next) / period);
-            next = ended;
-            continue;
-        }
-
-        std::this_thread::sleep_until(next);
+        std::this_thread::sleep_until(clock.getNext());
     }
 
     embedding.destroy();
