@@ -1,4 +1,4 @@
--- A*, weighted A* and jump point search on the same grid, side by side, with walls, mud and both ends painted by the player.
+-- A*, weighted A* and jump point search through the same garden, side by side: a runner follows the path of each one between hedges, mud and both ends that the player paints, and a bar shows how much of the garden the search looked at.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -10,50 +10,60 @@ local ui = require('haylen.ui')
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
 local Board = require('categories.algorithms.board')
-local picture = require('categories.algorithms.picture')
+local Cover = require('categories.algorithms.cover')
+local Runner = require('categories.algorithms.runner')
 
 local AStar = haylen.class('AStar', AlgorithmTest)
 
 AStar.code = [[
-local grid = navigation2d.newGrid(30, 36)
-grid:setWalkable({4, 7}, false)
+local grid = navigation2d.newGrid(20, 25)
+grid:setWalkable({4, 7}, false)  -- A hedge.
 grid:setCost({5, 7}, 5)  -- Mud that costs 5.
-local path, cost = grid:findPath({2, 2}, {27, 33}, {heuristic = 'octile', diagonal = true})
-local quick = grid:findPath({2, 2}, {27, 33}, {weight = 2})  -- Weighted A*.
-local jumped = grid:findPath({2, 2}, {27, 33}, {jumpPoint = true})  -- Needs grid.uniformCost.]]
+local path, cost = grid:findPath({1, 1}, {18, 23}, {heuristic = 'octile', diagonal = true})
+print(#path, cost, grid.expandedCount)  -- The cells that the search looked at.
+local quick = grid:findPath({1, 1}, {18, 23}, {weight = 2})  -- Weighted A*.
+local jumped = grid:findPath({1, 1}, {18, 23}, {jumpPoint = true})  -- Needs grid.uniformCost.]]
 
-local kColumns, kRows, kCell = 30, 36, 16
+local kColumns, kRows, kCell = 20, 25, 25
 local kMudCost = 5
-local kColors = {floor = '#FF2B3240', wall = '#FF90A4AE', mud = '#FF6D4C41'}
 local kPanels = {
-    {name = 'A*', scope = 'aStar', x = -540},
+    {name = 'A*', scope = 'aStar', x = -536},
     {name = 'Weighted A*', scope = 'weighted', x = 0},
-    {name = 'Jump point search', scope = 'jumpPoint', x = 540},
+    {name = 'Jump point search', scope = 'jumpPoint', x = 536},
 }
+-- The gardens stand a little above the middle, which leaves the room of the bars and the numbers under them.
+local kGardenY = -18
+-- The hedges grow in rows of these lengths until they cover this share of the garden.
+local kHedge = {shortest = 2, longest = 6, share = 0.26}
+-- The first garden shows weighted A* taking a longer way after it looked at far fewer cells.
+local kSeed = 347
+-- The runners stand this tall and cross this many world units a second.
+local kRunnerHeight, kRunnerSpeed = 62, 190
 
 function AStar:enter()
     self:frame{
-        hint = 'Paint on any of the three grids with the selected brush, and R or the X button paints new random walls. Every search runs again at once and shows its path, cost and time.',
+        hint = 'Paint on any of the three gardens with the selected brush, and R or the X button plants new hedges. Every search runs again at once and shows its path, its cost and how many cells it looked at to find it. The gardens are one grid, and mud slows the runners down.',
         code = AStar.code,
         controls = {
-            ui.radioGroup{id = 'brush', items = {{id = 'wall', text = 'Paint walls'}, {id = 'mud', text = 'Paint mud that costs 5'}, {id = 'floor', text = 'Erase'}, {id = 'start', text = 'Move the start'}, {id = 'goal', text = 'Move the goal'}}, selected = 'wall', onChange = function(event) self.brush = event.value end},
+            ui.radioGroup{id = 'brush', items = {{id = 'wall', text = 'Plant hedges'}, {id = 'mud', text = 'Paint mud that costs 5'}, {id = 'floor', text = 'Erase'}, {id = 'start', text = 'Move the start'}, {id = 'goal', text = 'Move the goal'}}, selected = 'wall', onChange = function(event) self.brush = event.value end},
             ui.formField{label = 'Heuristic', ui.combo{id = 'heuristic', items = {{id = 'octile', text = 'Octile'}, {id = 'manhattan', text = 'Manhattan'}, {id = 'euclidean', text = 'Euclidean'}, {id = 'chebyshev', text = 'Chebyshev'}}, selected = 'octile', onChange = function(event) self:setOption('heuristic', event.value) end}},
             ui.formField{label = 'Weight of weighted A*', ui.slider{id = 'weight', value = 2, min = 1, max = 5, step = 0.25, showValue = true, onChange = function(event) self:setOption('weight', event.value) end}},
             ui.checkbox{id = 'diagonal', text = 'Diagonal steps', checked = true, onChange = function(event) self:setOption('diagonal', event.checked) end},
-            ui.row{gap = 12, alignItems = 'stretch', ui.button{id = 'random', text = 'Random walls', grow = 1, onClick = function() self:randomize() end}, ui.button{id = 'clear', text = 'Clear', grow = 1, onClick = function() self:clear() end}},
+            ui.row{gap = 12, alignItems = 'stretch', ui.button{id = 'random', text = 'New hedges', grow = 1, onClick = function() self:randomize() end}, ui.button{id = 'clear', text = 'Clear', grow = 1, onClick = function() self:clear() end}},
         },
         focus = 'brush',
     }
     self.brush = 'wall'
     self.options = {heuristic = 'octile', weight = 2, diagonal = true}
-    self.random = m.random(41)
+    self.random = m.random(kSeed)
     self.art = Art()
+    self.lawn, self.hedges, self.mud = Cover('lawn'), Cover('hedge'), Cover('soil')
     self.grid = navigation2d.newGrid(kColumns, kRows)
     self.cells = {}
-    self.start, self.goal = {2, 2}, {kColumns - 3, kRows - 3}
+    self.start, self.goal = {1, 1}, {kColumns - 2, kRows - 2}
     self.panels = {}
     for index, panel in ipairs(kPanels) do
-        self.panels[index] = {name = panel.name, scope = panel.scope, x = panel.x, board = Board(kColumns, kRows, kCell, panel.x, 0)}
+        self.panels[index] = {name = panel.name, scope = panel.scope, x = panel.x, board = Board(kColumns, kRows, kCell, panel.x, kGardenY), runner = Runner(self.art, kRunnerHeight, kRunnerSpeed)}
     end
     self:randomize()
 end
@@ -63,8 +73,13 @@ function AStar:setOption(name, value)
     self.dirty = true
 end
 
+-- Whether a cell holds the start or the goal, which nothing covers.
+function AStar:isEnd(column, row)
+    return (column == self.start[1] and row == self.start[2]) or (column == self.goal[1] and row == self.goal[2])
+end
+
 function AStar:paint(column, row, kind)
-    if (column == self.start[1] and row == self.start[2]) or (column == self.goal[1] and row == self.goal[2]) then
+    if self:isEnd(column, row) then
         return
     end
     self.cells[row * kColumns + column] = kind
@@ -73,13 +88,20 @@ function AStar:paint(column, row, kind)
     self.dirty = true
 end
 
+-- Plants straight hedges, each a row of cells along one of the axes, until they cover their share of the garden.
 function AStar:randomize()
     self:clear()
-    for row = 0, kRows - 1 do
-        for column = 0, kColumns - 1 do
-            if self.random:chance(0.28) then
+    local random = self.random
+    local planted = 0
+    while planted < kHedge.share * kColumns * kRows do
+        local column, row = random:integer(0, kColumns - 1), random:integer(0, kRows - 1)
+        local across = random:chance(0.5)
+        for _ = 1, random:integer(kHedge.shortest, kHedge.longest) do
+            if column < kColumns and row < kRows and self.cells[row * kColumns + column] ~= 'wall' and not self:isEnd(column, row) then
                 self:paint(column, row, 'wall')
+                planted = planted + 1
             end
+            column, row = column + (across and 1 or 0), row + (across and 0 or 1)
         end
     end
 end
@@ -92,30 +114,52 @@ function AStar:clear()
     end
 end
 
+-- Runs one search and returns its path with its cost and the cells it looked at.
+function AStar:findPath(options)
+    local path, cost = self.grid:findPath(self.start, self.goal, options)
+    return {path = path, cost = cost, looked = self.grid.expandedCount}
+end
+
 -- Runs the three searches in their own profiler scopes, so each panel shows its own time.
 function AStar:search()
-    local sx, sy, gx, gy = self.start[1], self.start[2], self.goal[1], self.goal[2]
     local options = self.options
-    local results = {}
-    profiler.beginScope('aStar')
-    results[1] = {self.grid:findPath({sx, sy}, {gx, gy}, {heuristic = options.heuristic, diagonal = options.diagonal})}
-    profiler.endScope()
-    profiler.beginScope('weighted')
-    results[2] = {self.grid:findPath({sx, sy}, {gx, gy}, {heuristic = options.heuristic, diagonal = options.diagonal, weight = options.weight})}
-    profiler.endScope()
-    if self.grid.uniformCost then
-        profiler.beginScope('jumpPoint')
-        results[3] = {self.grid:findPath({sx, sy}, {gx, gy}, {diagonal = options.diagonal, jumpPoint = true})}
-        profiler.endScope()
-    else
-        results[3] = {nil, nil, 'Jump point search needs cells that all cost 1, so erase the mud.'}
-    end
+    local searches = {
+        {heuristic = options.heuristic, diagonal = options.diagonal},
+        {heuristic = options.heuristic, diagonal = options.diagonal, weight = options.weight},
+        {diagonal = options.diagonal, jumpPoint = true},
+    }
     for index, panel in ipairs(self.panels) do
-        panel.path, panel.cost, panel.note = results[index][1], results[index][2], results[index][3]
+        if searches[index].jumpPoint and not self.grid.uniformCost then
+            panel.result = {looked = 0, note = 'It needs cells that all cost 1, so erase the mud'}
+        else
+            profiler.beginScope(panel.scope)
+            panel.result = self:findPath(searches[index])
+            profiler.endScope()
+        end
+        panel.trail = panel.board:points(panel.result.path or {self.start})
+        panel.runner:follow(panel.trail)
     end
-    self.picture = picture.cells(kColumns, kRows, function(column, row)
-        return kColors[self.cells[row * kColumns + column] or 'floor']
-    end)
+    self:plant()
+end
+
+-- Lays the hedges and the mud of the grid on the three gardens, and counts the cells a runner can stand on.
+function AStar:plant()
+    self.hedges:clear()
+    self.mud:clear()
+    for _, panel in ipairs(self.panels) do
+        self.hedges:addCells(panel.board, function(column, row) return self.cells[row * kColumns + column] == 'wall' end)
+        self.mud:addCells(panel.board, function(column, row) return self.cells[row * kColumns + column] == 'mud' end)
+    end
+    self.open = 0
+    for index = 0, kColumns * kRows - 1 do
+        self.open = self.open + (self.cells[index] == 'wall' and 0 or 1)
+    end
+end
+
+-- Whether a runner stands in mud, which slows it down by its cost.
+function AStar:inMud(panel)
+    local column, row = panel.board:cellAt(panel.runner.x, panel.runner.y)
+    return self.cells[row * kColumns + column] == 'mud'
 end
 
 function AStar:update(dt)
@@ -140,26 +184,45 @@ function AStar:update(dt)
     end
     local times = {}
     for _, panel in ipairs(self.panels) do
+        panel.runner:update(dt, self:inMud(panel) and 1 / kMudCost or 1)
         panel.milliseconds = self:timing(panel.scope)
-        times[#times + 1] = string.format('%s in %s', panel.name, AlgorithmTest.milliseconds(panel.path and panel.milliseconds or 0))
+        times[#times + 1] = string.format('%s in %s', panel.name, AlgorithmTest.milliseconds(panel.result.path and panel.milliseconds or 0))
     end
     self:status('The searches took ' .. table.concat(times, ', ', 1, #times - 1) .. ' and ' .. times[#times] .. '.')
+end
+
+-- Draws the bar that fills with the share of the open cells that a search looked at, over its numbers.
+function AStar:drawNumbers(panel)
+    local board, result = panel.board, panel.result
+    local top = board.top + board.height + 34
+    local share = math.min(1, result.looked / self.open)
+    graphics2d.drawShape({board.left, top, board.width, 18}, {radius = 9, color = '#FF2C3147'})
+    if share > 0 then
+        graphics2d.drawShape({board.left, top, math.max(18, board.width * share), 18}, {radius = 9, color = '#FF6FB7FF'})
+    end
+    local looked = result.note or string.format('Looked at %d of %d cells', result.looked, self.open)
+    local walked = result.path and string.format('%d steps at a cost of %.1f', #result.path - 1, result.cost) or (result.note and '' or 'No path between the flags')
+    graphics2d.drawText(nil, looked, panel.x, top + 28, {size = 27, color = '#FFBFE0FF', anchor = {0.5, 0}})
+    graphics2d.drawText(nil, walked, panel.x, top + 62, {size = 25, color = '#FFE8EAF2', anchor = {0.5, 0}})
 end
 
 function AStar:draw(area)
     for _, panel in ipairs(self.panels) do
         local board = panel.board
-        graphics2d.drawShape({board.left - 5, board.top - 5, board.width + 10, board.height + 10}, {radius = 8, color = '#FF151A24', borderWidth = 2, borderColor = '#FF3A4560', layer = -1})
-        board:drawPicture(self.picture)
-        board:drawPath(panel.path, 6, '#FFFFC93C', {layer = 2})
+        self.lawn:paint(board.left, board.top, board.width, board.height, 0)
+        Art.frame(board:bounds(), 40)
+        Art.trail(panel.trail, 6, 4)
+
         local sx, sy = board:center(self.start[1], self.start[2])
         local gx, gy = board:center(self.goal[1], self.goal[2])
-        self.art:start(sx, sy + kCell * 0.4, 34, 10)
-        self.art:goal(gx, gy + kCell * 0.4, 34, 10)
-        graphics2d.drawText(nil, panel.name, panel.x, board.top - 18, {size = 32, anchor = {0.5, 1}})
-        local summary = panel.note or (panel.path and string.format('%d cells, a cost of %.1f, in %s', #panel.path, panel.cost, AlgorithmTest.milliseconds(panel.milliseconds)) or 'No path between the flags')
-        graphics2d.drawText(nil, summary, panel.x, board.top + board.height + 16, {size = 24, color = '#FFAAB4CC', anchor = {0.5, 0}, align = 'center', maxWidth = board.width + 40})
+        self.art:start(sx, sy + kCell * 0.4, 46, 20)
+        self.art:goal(gx + 6, gy + kCell * 0.4, 50, 28)
+        panel.runner:draw(24)
+        graphics2d.drawText(nil, panel.name, panel.x, board.top - 26, {size = 34, anchor = {0.5, 1}})
+        self:drawNumbers(panel)
     end
+    self.mud:draw(1, {lineWidth = 3, line = '#FF4A2412'})
+    self.hedges:draw(10, {height = 7, side = '#FF2C6B33', lineWidth = 3, line = Art.outline, shadow = 6})
 end
 
 return AStar

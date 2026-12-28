@@ -1,4 +1,4 @@
--- The art the algorithm tests share: the painted tiles and props of the Tiled tests, the adventurer whose outfit takes the colors of a team through its part mask, flags for the ends of a path, and labels on a dark pill that stay readable over any map.
+-- The art the algorithm tests share: the painted tiles and props of the Tiled tests, the adventurer whose outfit takes the colors of a team through its part mask, a runner who follows a path, flags for the ends of a path, and labels on a dark pill that stay readable over any map.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -15,6 +15,11 @@ Art.pill = '#E01A1E2B'
 -- The adventurer stands on the bottom of its 512 pixel image, with its feet on this share of the height.
 Art.personFeet = 0.96
 
+-- The runner of the walker sheet: cells of 256 pixels in eight columns, whose second row is a run, with the feet on this share of the height of a cell.
+Art.runnerCell = 256
+Art.runnerFeet = 248 / 256
+Art.runnerRate = 14
+
 -- Team colors of the adventurer, for the hat, the shirt, the trousers and the boots.
 Art.teams = {
     blue = {red = '#FF2F86F6', green = '#FF7FB8FF', blue = '#FF2B3F8F', yellow = '#FF5A3A22'},
@@ -30,6 +35,7 @@ function Art:init()
     self.terrain = assets.texture('tiled/tiles/terrain.png', linear)
     self.person = assets.texture('sprites/images/outfit-base.png', linear)
     self.personMask = assets.texture('sprites/images/outfit-mask.png', linear)
+    self.runnerSheet = assets.texture('sprites/sheets/walker.png', linear)
     self.sources = {}
     for name, id in pairs(Art.tileIds) do
         self.sources[name] = {16 + id % 8 * 160, 16 + id // 8 * 160, Art.tileSize, Art.tileSize}
@@ -38,6 +44,8 @@ function Art:init()
     self.tileOptions = {source = nil, width = 0, height = 0, pivotX = 0, pivotY = 0, layer = 0, color = nil}
     self.propOptions = {source = nil, width = 0, height = 0, pivotX = 0.5, pivotY = 1, layer = 0, flipHorizontal = false, color = nil}
     self.personOptions = {width = 0, height = 0, pivotX = 0.5, pivotY = Art.personFeet, layer = 0, flipHorizontal = false, partMask = self.personMask, partColors = nil}
+    self.runnerSource = {0, Art.runnerCell, Art.runnerCell, Art.runnerCell}
+    self.runnerOptions = {source = self.runnerSource, width = 0, height = 0, pivotX = 0.5, pivotY = Art.runnerFeet, layer = 0, flipHorizontal = false}
     self.textStyle = {size = 22, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = 0}
     self.pillShape = {radius = 0, color = Art.pill, layer = 0}
 end
@@ -71,6 +79,15 @@ function Art:character(x, y, height, team, layer, flip)
     graphics2d.draw(self.person, x, y, options)
 end
 
+-- Draws the runner standing on `x`, `y`, `height` units tall, at the moment `time` of the run in seconds, or standing still without one.
+function Art:runner(x, y, height, time, layer, flip)
+    local options, cell = self.runnerOptions, Art.runnerCell
+    local frame = time and math.floor(time * Art.runnerRate) % 8 or 0
+    self.runnerSource[1], self.runnerSource[2] = frame * cell, time and cell or 0
+    options.width, options.height, options.layer, options.flipHorizontal = height, height, layer or 0, flip or false
+    graphics2d.draw(self.runnerSheet, x, y, options)
+end
+
 -- Draws a shadow under something that stands on `x`, `y`.
 function Art.shadow(x, y, width, layer)
     graphics2d.drawEllipse(x, y, width / 2, width / 7, '#50000000', {layer = layer or 0})
@@ -86,6 +103,23 @@ function Art:label(text, x, y, size, color, layer)
     shape.radius, shape.layer = height / 2 + padY, layer or 10
     graphics2d.drawShape({x - width / 2 - padX, y - height / 2 - padY, width + padX * 2, height + padY * 2}, shape)
     graphics2d.drawText(nil, text, x, y, style)
+end
+
+-- Draws the wooden frame around a garden, a pond or a room that fills `rect`.
+function Art.frame(rect, layer)
+    local x, y, width, height = rect[1], rect[2], rect[3], rect[4]
+    graphics2d.drawShape({x - 14, y - 14, width + 28, height + 28}, {radius = 16, color = '#00000000', borderWidth = 18, borderColor = Art.outline, layer = layer})
+    graphics2d.drawShape({x - 11, y - 11, width + 22, height + 22}, {radius = 13, color = '#00000000', borderWidth = 12, borderColor = '#FFB8783F', layer = layer})
+    graphics2d.drawShape({x - 11, y - 11, width + 22, height + 22}, {radius = 13, color = '#00000000', borderWidth = 4, borderColor = '#FFD9A05F', layer = layer})
+end
+
+-- Draws a trail along a flat list of points as gold dashes on a dark band, which reads over any ground.
+function Art.trail(points, width, layer)
+    if #points < 4 then
+        return
+    end
+    graphics2d.drawStroke(points, {width = width * 1.9, color = '#A0402A14', join = 'round', cap = 'round', layer = layer})
+    graphics2d.drawStroke(points, {width = width, color = '#FFFFD84A', join = 'round', cap = 'round', dashes = {width * 1.6, width * 1.7}, layer = layer + 1})
 end
 
 -- Marks the start of a path with a green pin and its goal with a red flag, both standing on `x`, `y`.

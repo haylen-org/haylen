@@ -4,7 +4,7 @@ return {
     title = 'Algorithms',
     description = 'Path finding, spatial queries, procedural generation, geometry, game AI and conversations, each on a world you paint, drag or aim at.',
     tests = {
-        {code = 'ALG-001', dimension = '2d', title = 'A* on a grid', description = 'A* with its four heuristics, weighted A* and jump point search side by side on walls you paint.', module = 'astar'},
+        {code = 'ALG-001', dimension = '2d', title = 'A* on a grid', description = 'A* with its four heuristics, weighted A* and jump point search run side by side through a garden of hedges that you plant.', module = 'astar'},
         {code = 'ALG-002', dimension = '2d', title = 'Hex and isometric grids', description = 'Paths on hexagonal, isometric and staggered grids laid out like Tiled maps.', module = 'hex-iso'},
         {code = 'ALG-003', dimension = '2d', title = 'Waypoint graph', description = 'A* and Dijkstra over waypoints with weights, and doors that close.', module = 'waypoints'},
         {code = 'ALG-004', dimension = '2d', title = 'Flow field', description = 'Hundreds of units heading to the pointer through one field computed on a worker thread.', module = 'flow-field'},
