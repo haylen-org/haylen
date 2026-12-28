@@ -5,7 +5,7 @@ local viewport = require('haylen.viewport')
 local Modes = require('rules.modes')
 local Sky = require('rules.sky')
 
-local Radar = {size = 118, outline = '#FF1E1B33', colors = {own = '#FFFFFFFF', other = '#FFFF6B62', base = '#FF9FD8FF', crown = '#FFFFD23F'}, arrows = 4}
+local Radar = {size = 118, outline = '#FF1E1B33', colors = {own = '#FFFFFFFF', other = '#FFFF6B62', base = '#FF9FD8FF', crown = '#FFFFD23F'}, arrows = 4, far = {{}, {}, {}, {}}, corners = {{0, 0}, {0, 0}, {0, 0}}}
 
 function Radar.draw(match, stage)
     local world, own = match.world, stage.shown[match.slot]
@@ -79,33 +79,54 @@ function Radar.crown(match, stage)
 end
 
 function Radar.drawPointer(x, y, angle, size, color)
-    for _, layer in ipairs({{size * 1.5, Radar.outline}, {size, color}}) do
-        local reach = layer[1]
-        local frontX, frontY = math.cos(angle) * reach, math.sin(angle) * reach
-        graphics2d.drawPolygon({{x + frontX, y + frontY}, {x - frontX * 0.7 - frontY * 0.75, y - frontY * 0.7 + frontX * 0.75}, {x - frontX * 0.7 + frontY * 0.75, y - frontY * 0.7 - frontX * 0.75}}, layer[2])
-    end
+    Radar.drawTriangle(x, y, angle, size * 1.5, Radar.outline)
+    Radar.drawTriangle(x, y, angle, size, color)
+end
+
+function Radar.drawTriangle(x, y, angle, reach, color)
+    local frontX, frontY = math.cos(angle) * reach, math.sin(angle) * reach
+    local tip, left, right = Radar.corners[1], Radar.corners[2], Radar.corners[3]
+    tip[1], tip[2] = x + frontX, y + frontY
+    left[1], left[2] = x - frontX * 0.7 - frontY * 0.75, y - frontY * 0.7 + frontX * 0.75
+    right[1], right[2] = x - frontX * 0.7 + frontY * 0.75, y - frontY * 0.7 - frontX * 0.75
+    graphics2d.drawPolygon(Radar.corners, color)
 end
 
 -- Points at the closest planes that the screen does not show, and at the leader wherever it flies.
 function Radar.drawArrows(match, stage, own)
-    local far = {}
+    local count = 0
     for slot, place in pairs(stage.shown) do
         local plane = match.world.planes[slot]
         if slot ~= match.slot and slot ~= match.world.crown and plane and plane.fallen == 0 and not stage.isInside(stage.view, place) then
-            far[#far + 1] = {x = place.x, y = place.y, away = (place.x - own.x) ^ 2 + (place.y - own.y) ^ 2}
+            count = Radar.noteFar(count, place.x - own.x, place.y - own.y)
         end
     end
-    table.sort(far, function(first, second)
-        return first.away < second.away
-    end)
 
-    for index = 1, math.min(Radar.arrows, #far) do
-        Radar.drawArrow(far[index].x - own.x, far[index].y - own.y, Radar.colors.other)
+    for index = 1, count do
+        Radar.drawArrow(Radar.far[index].x, Radar.far[index].y, Radar.colors.other)
     end
     local crownX, crownY = Radar.crown(match, stage)
     if crownX and not stage.isInside(stage.view, {x = crownX, y = crownY}) then
         Radar.drawArrow(crownX - own.x, crownY - own.y, Radar.colors.crown)
     end
+end
+
+-- Keeps the ways to the closest planes, the nearest one first, and returns how many there are.
+function Radar.noteFar(count, x, y)
+    local far, away = Radar.far, x * x + y * y
+    if count == Radar.arrows and far[count].away <= away then
+        return count
+    end
+
+    local index = math.min(count + 1, Radar.arrows)
+    local way = far[index]
+    count = index
+    while index > 1 and far[index - 1].away > away do
+        far[index] = far[index - 1]
+        index = index - 1
+    end
+    far[index], way.x, way.y, way.away = way, x, y, away
+    return count
 end
 
 -- Draws an arrow on the way to a place, on an oval that stays clear of everything that the HUD keeps at the edges.

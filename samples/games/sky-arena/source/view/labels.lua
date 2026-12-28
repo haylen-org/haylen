@@ -2,55 +2,60 @@
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 
+local Art = require('view.art')
+local Modes = require('rules.modes')
 local Ranks = require('rules.ranks')
 
 local Labels = {above = 104, bar = 20, space = 6, pace = 16, layer = 8}
 Labels.__index = Labels
 
 function Labels.new()
-    return setmetatable({widths = {}, lifts = {}, places = {}}, Labels)
+    return setmetatable({widths = {}, lifts = {}, places = {}, boxes = {}}, Labels)
 end
 
 -- Finds the place of every name. The own plane keeps its own, and the others follow in the order of their slots, which stays the same from frame to frame.
 function Labels:arrange(world, shown, own, size, dt)
-    local slots, places = {}, {}
-    for slot in pairs(shown) do
-        if world.planes[slot] and world.roster[slot] and world.planes[slot].fallen == 0 then
-            slots[#slots + 1] = slot
-        else
-            self.lifts[slot], self.places[slot] = nil, nil
+    local count = own and self:arrangeOne(world, shown, own, 0, size, dt) or 0
+    for slot = 1, Modes[world.mode].slots do
+        if slot ~= own then
+            count = self:arrangeOne(world, shown, slot, count, size, dt)
         end
-    end
-    table.sort(slots, function(first, second)
-        if (first == own) ~= (second == own) then
-            return first == own
-        end
-        return first < second
-    end)
-
-    for _, slot in ipairs(slots) do
-        local place = {x = shown[slot].x, y = shown[slot].y - Labels.above, width = self:width(world.roster[slot].name, size), height = size + Labels.bar}
-        local wanted = shown[slot].y - Labels.above - Labels.free(place, places)
-        local lift = self.lifts[slot] or wanted
-        self.lifts[slot] = lift + (wanted - lift) * math.min(1, dt * Labels.pace)
-        places[#places + 1] = place
-        self.places[slot] = shown[slot].y - Labels.above - self.lifts[slot]
     end
 end
 
--- Moves a place up until it touches none of the places before it, and returns its new height on the map.
-function Labels.free(place, places)
+-- Finds the place of one name over the `count` boxes before it, and returns how many boxes there are then.
+function Labels:arrangeOne(world, shown, slot, count, size, dt)
+    local plane, pilot, place = world.planes[slot], world.roster[slot], shown[slot]
+    if not (plane and pilot and place) or plane.fallen > 0 then
+        self.lifts[slot], self.places[slot] = nil, nil
+        return count
+    end
+
+    local box, base = self.boxes[count + 1] or {}, place.y - Labels.above
+    self.boxes[count + 1] = box
+    box.x, box.y, box.width, box.height = place.x, base, self:width(pilot.name, size), size + Labels.bar
+
+    local wanted = base - self:free(box, count)
+    local lift = self.lifts[slot] or wanted
+    self.lifts[slot] = lift + (wanted - lift) * math.min(1, dt * Labels.pace)
+    self.places[slot] = base - self.lifts[slot]
+    return count + 1
+end
+
+-- Moves a box up until it touches none of the `count` boxes before it, and returns its new height on the map.
+function Labels:free(box, count)
     local moved = true
     while moved do
         moved = false
-        for _, other in ipairs(places) do
-            local near = math.abs(place.x - other.x) < (place.width + other.width) / 2 + Labels.space
-            if near and place.y > other.y - other.height and place.y - place.height < other.y then
-                place.y, moved = other.y - other.height, true
+        for index = 1, count do
+            local other = self.boxes[index]
+            local near = math.abs(box.x - other.x) < (box.width + other.width) / 2 + Labels.space
+            if near and box.y > other.y - other.height and box.y - box.height < other.y then
+                box.y, moved = other.y - other.height, true
             end
         end
     end
-    return place.y
+    return box.y
 end
 
 function Labels:width(name, size)
@@ -73,14 +78,14 @@ function Labels:draw(plane, pilot, x, size, own, clear)
         return
     end
 
-    local outline, layer = string.format('#%02X1E1B33', alpha), Labels.layer
-    graphics2d.drawText(Labels.font(), pilot.name, x, top, {size = size, color = string.format('#%02X%s', alpha, own and 'FFC93C' or 'FFFFFF'), outlineWidth = size * 0.16, outlineColor = outline, anchor = {0.5, 1}, layer = layer})
+    local outline, layer = Art.tint('1E1B33', alpha), Labels.layer
+    graphics2d.drawText(Labels.font(), pilot.name, x, top, {size = size, color = Art.tint(own and 'FFC93C' or 'FFFFFF', alpha), outlineWidth = size * 0.16, outlineColor = outline, anchor = {0.5, 1}, layer = layer})
 
     local health = Ranks[Ranks.of(pilot.score)].health
     if plane.health < health and not own then
         local width, color = size * 3.3, plane.health * 3 < health and 'FF6B4A' or '5CC8FF'
         graphics2d.drawShape({x - width / 2 - 3, top + 3, width + 6, 13}, {radius = 6, color = outline, layer = layer})
-        graphics2d.drawShape({x - width / 2, top + 6, width * plane.health / health, 7}, {radius = 3, color = string.format('#%02X%s', alpha, color), layer = layer})
+        graphics2d.drawShape({x - width / 2, top + 6, width * plane.health / health, 7}, {radius = 3, color = Art.tint(color, alpha), layer = layer})
     end
 end
 

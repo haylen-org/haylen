@@ -7,7 +7,7 @@ local Effects = {layer = 7, blastFrames = 8}
 Effects.__index = Effects
 
 function Effects.new()
-    return setmetatable({pieces = {}}, Effects)
+    return setmetatable({pieces = {}, options = {}}, Effects)
 end
 
 function Effects:add(piece)
@@ -70,17 +70,19 @@ function Effects:update(dt)
 end
 
 function Effects:draw()
+    local options = self.options
     for _, piece in ipairs(self.pieces) do
         local left = 1 - piece.age / piece.life
-        local color = string.format('#%02XFFFFFF', math.floor(255 * piece.alpha * math.min(1, left * 2.2)))
-        local layer = piece.layer or Effects.layer
+        local color = Art.tint('FFFFFF', 255 * piece.alpha * math.min(1, left * 2.2))
+        options.rotation, options.layer, options.color = piece.turn, piece.layer or Effects.layer, color
         if piece.kind == 'ring' then
-            graphics2d.drawRing(piece.x, piece.y, piece.scale, 16 * left + 1, color, {layer = layer})
+            graphics2d.drawRing(piece.x, piece.y, piece.scale, 16 * left + 1, color, {layer = options.layer})
         elseif piece.kind == 'blast' then
             local frame = math.min(Effects.blastFrames, 1 + math.floor((1 - left) * Effects.blastFrames))
-            Art.draw('blast-' .. frame, piece.x, piece.y, piece.scale, {rotation = piece.turn, layer = layer})
+            options.color = nil
+            Art.draw('blast-' .. frame, piece.x, piece.y, piece.scale, options)
         else
-            Art.draw(piece.name, piece.x, piece.y, piece.scale, {rotation = piece.turn, color = color, layer = layer})
+            Art.draw(piece.name, piece.x, piece.y, piece.scale, options)
         end
     end
 end

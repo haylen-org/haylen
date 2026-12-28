@@ -77,7 +77,7 @@ function Stage:watch(slot, plane, pilot, dt)
         self.poses[slot] = pose
     end
 
-    pose.shown = self:place(plane, pose)
+    self:place(plane, pose.shown)
     self.shown[slot] = pose.shown
     if self:grew(pose, 'lives', plane.lives, dt) then
         pose.angle, pose.trail, pose.sunk = pose.shown.angle, {}, false
@@ -169,13 +169,14 @@ function Stage:smoke(plane, pilot, pose, dt)
     end
 end
 
--- Returns where a plane shows: between its last two steps, and next to its place while a correction fades. One that fell glides on along its course.
-function Stage:place(plane, pose)
+-- Finds where a plane shows: between its last two steps, and next to its place while a correction fades. One that fell glides on along its course and keeps the angle that it showed last.
+function Stage:place(plane, shown)
     local x, y, angle = plane.x, plane.y, plane.angle
     if plane.fallen > 0 then
         local steps = math.min(Planes.sink, Plane.fallTime - plane.fallen)
         local glide = steps * (1 - steps / Planes.sink * 0.5) * 6
-        return {x = x + math.cos(angle) * glide, y = y + math.sin(angle) * glide, angle = pose.shown and pose.shown.angle or angle}
+        shown.x, shown.y = x + math.cos(angle) * glide, y + math.sin(angle) * glide
+        return
     end
 
     if not plane.replicated then
@@ -183,7 +184,7 @@ function Stage:place(plane, pose)
         x, y, angle = x - math.cos(angle) * plane.speed * back, y - math.sin(angle) * plane.speed * back, angle - plane.turn * back
     end
     local offset = self.match.smoothing and self.match.smoothing.offsets[plane.slot]
-    return {x = x + (offset and offset.x or 0), y = y + (offset and offset.y or 0), angle = angle}
+    shown.x, shown.y, shown.angle = x + (offset and offset.x or 0), y + (offset and offset.y or 0), angle
 end
 
 -- Notes when each piece of loot and each balloon came and went. A piece that goes while a plane is near was gathered by it.

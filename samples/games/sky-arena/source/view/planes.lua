@@ -5,14 +5,16 @@ local Art = require('view.art')
 local Plane = require('rules.plane')
 local Ranks = require('rules.ranks')
 
--- The frames hold rolls of these angles, and `size` is the share of the painted size that a plane shows at, about 155 units from the nose to the tail.
+-- The frames hold rolls of these angles, and `size` is the share of the painted size that a plane shows at, about 155 units from the nose to the tail. Every trail draws through the same `points` and `stroke`.
 local Planes = {
     liveries = {'comet', 'admiral', 'bumble', 'swallow', 'plum', 'heron'},
     frames = {0, 0.436, 0.873}, steepest = 1, size = 0.72, layer = 6, trail = 12, sink = 70,
+    points = {}, stroke = {widths = {}, colors = {}, join = 'round', layer = 5},
 }
 
 function Planes.newPose(plane)
-    return {time = plane.slot * 0.7, roll = 0, angle = plane.angle, hits = plane.hits, shots = plane.shots, lives = plane.lives, behind = {}, flash = 0, trail = {}, smoke = 0}
+    local shown = {x = plane.x, y = plane.y, angle = plane.angle}
+    return {shown = shown, time = plane.slot * 0.7, roll = 0, angle = plane.angle, hits = plane.hits, shots = plane.shots, lives = plane.lives, behind = {}, flash = 0, trail = {}, smoke = 0}
 end
 
 -- Rolls a plane into its turn, which shows in how its angle changes, and keeps the way of its wing tips.
@@ -66,7 +68,7 @@ function Planes.drawBody(livery, roll, x, y, angle, size, color, layer, flash)
 
     local options = {rotation = angle, scaleY = math.cos(steep) / math.cos(Planes.frames[frame]), flipVertical = roll < 0, color = color, layer = layer}
     if flash and flash > 0 then
-        options.flash = string.format('#%02XFFFFFF', math.floor(flash * 200))
+        options.flash = Art.tint('FFFFFF', flash * 200)
     end
     Art.draw(Planes.liveries[livery] .. '-' .. frame, x, y, size, options)
 end
@@ -83,24 +85,36 @@ end
 
 -- The wing tips draw white lines into the air in a tight turn and with the boost.
 function Planes.drawTrail(pose)
-    local trail = pose.trail
-    if #trail < 3 then
+    local trail, points, stroke = pose.trail, Planes.points, Planes.stroke
+    local strongest = 0
+    for index, point in ipairs(trail) do
+        local strength = math.min(1, point.strength) * index / #trail
+        stroke.widths[index], stroke.colors[index] = 2 + 5 * strength, Art.tint('FFFFFF', strength * 170)
+        strongest = math.max(strongest, strength)
+    end
+    if #trail < 3 or strongest <= 0.05 then
         return
     end
 
+    Planes.shorten(#trail)
     for side = -1, 1, 2 do
-        local points, widths, colors, seen = {}, {}, {}, false
         for index, point in ipairs(trail) do
-            local reach = 74 * side
-            points[#points + 1] = point.x - math.sin(point.angle) * reach - math.cos(point.angle) * 14
-            points[#points + 1] = point.y + math.cos(point.angle) * reach - math.sin(point.angle) * 14
-            local strength = math.min(1, point.strength) * index / #trail
-            widths[index], colors[index] = 2 + 5 * strength, string.format('#%02XFFFFFF', math.floor(strength * 170))
-            seen = seen or strength > 0.05
+            local reach, cos, sin = 74 * side, math.cos(point.angle), math.sin(point.angle)
+            points[index * 2 - 1] = point.x - sin * reach - cos * 14
+            points[index * 2] = point.y + cos * reach - sin * 14
         end
-        if seen then
-            graphics2d.drawStroke(points, {widths = widths, colors = colors, join = 'round', layer = 5})
-        end
+        graphics2d.drawStroke(points, stroke)
+    end
+end
+
+-- Takes out what a longer trail left behind the last point.
+function Planes.shorten(count)
+    local points, widths, colors = Planes.points, Planes.stroke.widths, Planes.stroke.colors
+    for index = #widths, count + 1, -1 do
+        widths[index], colors[index] = nil, nil
+    end
+    for index = #points, count * 2 + 1, -1 do
+        points[index] = nil
     end
 end
 
