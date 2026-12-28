@@ -14,6 +14,8 @@ Cover.grounds = {
     rock = {path = 'physics-2d/rock.png', span = 340},
     stone = {path = 'lighting-2d/courtyard.png', span = 300},
     cave = {path = 'procedural-2d/cave-rock.png', span = 620},
+    dough = {path = 'algorithms/dough.png', span = 330},
+    planks = {path = 'algorithms/planks.png', span = 520},
     hedge = {path = 'algorithms/hedge.png', span = 190},
     water = {path = 'tiled/images/sea.png', span = 150},
     sand = {path = 'tiled/tiles/terrain.png', area = {496, 16, 128, 128}, span = 120},
@@ -66,6 +68,16 @@ end
 function Cover.rounded(rect, radius)
     local left, top, right, bottom = rect[1] + radius, rect[2] + radius, rect[1] + rect[3] - radius, rect[2] + rect[4] - radius
     return m.polygon.offset({{left, top}, {right, top}, {right, bottom}, {left, bottom}}, radius)
+end
+
+-- Returns a list of points as the flat list of coordinates that strokes take.
+function Cover.flat(points)
+    local flat = {}
+    for _, point in ipairs(points) do
+        flat[#flat + 1] = point.x or point[1]
+        flat[#flat + 1] = point.y or point[2]
+    end
+    return flat
 end
 
 -- Adds the cells of a board that `inside(column, row)` picks, joined into areas whose corners round off, and returns their outlines.

@@ -1,4 +1,4 @@
--- Voronoi cells and the Delaunay triangulation of points the player adds, and Lloyd relaxation on a worker thread that evens their spacing out step by step.
+-- A kingdom of Voronoi cells: every house owns the land that lies nearer to it than to any other, the Delaunay triangulation links the houses whose lands touch, and Lloyd relaxation, which glides every house to the middle of its land, evens the lands out.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -8,11 +8,16 @@ local profiler = require('haylen.debug')
 local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
+local Art = require('categories.algorithms.art')
+local Cover = require('categories.algorithms.cover')
+local Props = require('categories.algorithms.props')
 
 local Voronoi = haylen.class('Voronoi', AlgorithmTest)
 
--- The cells take soft tones of one family in turn, so neighboring cells read apart without loud colors.
-Voronoi.tones = {'#FF35587A', '#FF3F6E5A', '#FF6E5A3A', '#FF574A7A', '#FF2F6B70', '#FF6E4554', '#FF4F6A3A', '#FF4A5578'}
+-- The lands take soft tones over the lawn in turn, so neighbors read apart.
+Voronoi.tones = {'#70FFE27A', '#701F8F5A', '#70FF9A5C', '#7068C8F0', '#40FFFFFF', '#70F08AB0', '#60307A30', '#70B490F0'}
+-- The houses of the lands in turn, and how tall each draws.
+Voronoi.houses = {{'cabin', 74}, {'tavern', 74}, {'cottage', 64}, {'keep-blue', 72}, {'cabin', 74}, {'well', 58}, {'keep-red', 72}, {'cottage', 64}}
 
 Voronoi.code = [[
 local mesh = procedural2d.delaunay(points)  -- Three point positions per triangle in mesh.triangles.
@@ -23,29 +28,39 @@ local cell = mesh:findNearest({120, 40})  -- The cell that holds a position.]]
 local kBounds = {-740, -400, 1480, 800}
 local kGlide = 0.35
 -- Points keep this far inside the bounds, so none sits on the frame.
-local kInset = 36
+local kInset = 48
+-- A new kingdom starts with this many houses, this far from each other at least, so none stands on another.
+local kHouses, kApart = 44, 92
 
 function Voronoi:enter()
     self:frame{
-        hint = 'Tap or click to add a point. Relax moves every point to the center of its cell, which evens the cells out after a few steps. R or the X button relaxes once.',
+        hint = 'Tap or click to build a house. Its land is the cell of everything nearer to it than to any other house. Relax moves every house to the center of its cell, which evens the lands out after a few steps. R or the X button relaxes once.',
         code = Voronoi.code,
         controls = {
             ui.button{id = 'relax', text = 'Relax once', onClick = function() self:relax() end},
             ui.checkbox{id = 'cells', text = 'Voronoi cells', checked = true, onChange = function(event) self.showCells = event.checked end},
             ui.checkbox{id = 'triangles', text = 'Delaunay triangles', checked = true, onChange = function(event) self.showTriangles = event.checked end},
-            ui.button{id = 'scatter', text = 'New points', onClick = function() self:scatter() end},
+            ui.button{id = 'scatter', text = 'New houses', onClick = function() self:scatter() end},
         },
         focus = 'relax',
     }
     self.showCells, self.showTriangles = true, true
     self.random = m.random(89)
+    self.lawn, self.props = Cover('lawn'), Props()
     self:scatter()
 end
 
 function Voronoi:scatter()
     self.points = {}
-    for index = 1, 70 do
-        self.points[index] = {self.random:range(kBounds[1] + kInset, kBounds[1] + kBounds[3] - kInset), self.random:range(kBounds[2] + kInset, kBounds[2] + kBounds[4] - kInset)}
+    while #self.points < kHouses do
+        local x, y = self.random:range(kBounds[1] + kInset, kBounds[1] + kBounds[3] - kInset), self.random:range(kBounds[2] + kInset, kBounds[2] + kBounds[4] - kInset)
+        local free = true
+        for _, point in ipairs(self.points) do
+            free = free and m.vec2(x, y):distance(point) > kApart
+        end
+        if free then
+            self.points[#self.points + 1] = {x, y}
+        end
     end
     self.moves, self.relaxations = nil, 0
     self:rebuild()
@@ -109,15 +124,19 @@ function Voronoi:update(dt)
         self.points[#self.points + 1] = {m.clamp(self.pointer.worldX, kBounds[1] + kInset, kBounds[1] + kBounds[3] - kInset), m.clamp(self.pointer.worldY, kBounds[2] + kInset, kBounds[2] + kBounds[4] - kInset)}
         self:rebuild()
     end
-    self:status(string.format('%d points make %d triangles after %d relaxations, triangulated in %s.', #self.points, #self.mesh.triangles // 3, self.relaxations, AlgorithmTest.milliseconds(self:timing('delaunay'))))
+    self:status(string.format('%d houses make %d triangles after %d relaxations, triangulated in %s.', #self.points, #self.mesh.triangles // 3, self.relaxations, AlgorithmTest.milliseconds(self:timing('delaunay'))))
 end
 
 function Voronoi:draw(area)
+    self.lawn:paint(kBounds[1], kBounds[2], kBounds[3], kBounds[4], 0)
+    Art.frame(kBounds, 2000)
     if self.showCells and self.cells then
         for index, cell in ipairs(self.cells) do
             if #cell >= 3 then
-                graphics2d.drawPolygon(cell, Voronoi.tones[(index - 1) % #Voronoi.tones + 1])
-                graphics2d.drawStroke(Voronoi.flat(cell), {width = 3, color = '#FF151A24', closed = true, join = 'round', layer = 1})
+                local border = Cover.flat(cell)
+                graphics2d.drawPolygon(cell, Voronoi.tones[(index - 1) % #Voronoi.tones + 1], {layer = 1})
+                graphics2d.drawStroke(border, {width = 13, color = '#FF6B3F1D', closed = true, join = 'round', layer = 2})
+                graphics2d.drawStroke(border, {width = 7, color = '#FFF3D58D', closed = true, join = 'round', layer = 3})
             end
         end
     end
@@ -125,21 +144,16 @@ function Voronoi:draw(area)
         local triangles = self.mesh.triangles
         for index = 1, #triangles, 3 do
             local a, b, c = self.points[triangles[index]], self.points[triangles[index + 1]], self.points[triangles[index + 2]]
-            graphics2d.drawStroke({a[1], a[2], b[1], b[2], c[1], c[2]}, {width = 2, color = '#99FFFFFF', closed = true, join = 'round', layer = 2})
+            graphics2d.drawStroke({a[1], a[2], b[1], b[2], c[1], c[2]}, {width = 3.5, color = '#FFFFFFFF', closed = true, join = 'round', layer = 4})
         end
     end
-    for _, point in ipairs(self.points) do
-        graphics2d.drawShape({point[1] - 7, point[2] - 7, 14, 14}, {kind = 'ellipse', color = '#FFFFC93C', borderWidth = 2, borderColor = '#FF15172A', layer = 3})
-    end
-end
 
-function Voronoi.flat(points)
-    local flat = {}
-    for _, point in ipairs(points) do
-        flat[#flat + 1] = point.x or point[1]
-        flat[#flat + 1] = point.y or point[2]
+    -- Each house stands on its point, and the ones lower on the map cover the ones behind them.
+    for index, point in ipairs(self.points) do
+        local house = Voronoi.houses[(index - 1) % #Voronoi.houses + 1]
+        Art.shadow(point[1], point[2] + 14, house[2] * 1.1, 5)
+        self.props:draw(house[1], point[1], point[2] + 18, house[2], Art.depth(point[2]))
     end
-    return flat
 end
 
 return Voronoi
