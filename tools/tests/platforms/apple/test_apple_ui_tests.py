@@ -297,6 +297,17 @@ class AppleUiTestsTest:
         watch = {"udid": "WATCH", "name": "Apple Watch Series 11", "state": "Booted"}
         return json.dumps({"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-27-2": [phone], "com.apple.CoreSimulator.SimRuntime.watchOS-27-2": [watch]}})
 
+    def test_a_build_without_a_watch_app_leaves_the_tests_of_the_watch_out_unless_the_run_names_them(self, tmp_path):
+        """A build profile may bring the watch app, so a build without it runs the tests of the phone and says which ones it left out, on the Apple TV and the Vision Pro too, while a run that names a class of the watch stops."""
+        for platform in AppleUiTests.PLATFORMS:
+            AppleUiTests.require_watch_app(platform, None, ())
+        AppleUiTests.require_watch_app("ios-simulator", tmp_path / "Tests Watch.app", ("WatchMessageTests",))
+        with pytest.raises(InvalidManifestError, match='"WatchMessageTests" drive the watch app.*"--profile"'):
+            AppleUiTests.require_watch_app("ios-simulator", None, ("WatchMessageTests",))
+
+        assert "embeds no watch app" in AppleUiTests.left_out_watch_tests("ios-simulator", tmp_path)
+        assert '"--target ios-simulator"' in AppleUiTests.left_out_watch_tests("tvos-simulator", tmp_path)
+
     def test_the_watch_app_of_a_companion_runs_its_tests_on_the_watch_simulator_paired_with_the_iphone_simulator(self, tmp_path, monkeypatch):
         monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / "engine")
         monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")

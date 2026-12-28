@@ -146,10 +146,7 @@ class AppleUiTests:
         if request.device_farm:
             return self.run_on_farm(product, runner, request.device_farm, UiTestFolder.farm_output(folder, "device-farm-ios"))
         watch_app = WatchApp.embedded(product.path)
-        if watch_tests is not None and watch_app is None:
-            raise InvalidManifestError(
-                f'The app `{Repository.shown(folder)}` has UI tests of a watch app in `{Repository.shown(watch_tests)}`, while it embeds no watch app. Add the plugin whose "companionApp" brings the watch app, or remove the folder.'
-            )
+        AppleUiTests.require_watch_app(platform, watch_app, watch_classes)
         runs = {**dict.fromkeys(AppleUiTests.DEVICES, self.run_on_device), **dict.fromkeys(AppleUiTests.MACS, self.run_on_mac)}
         run = runs.get(platform, self.run_on_simulator)
         result: dict[str, object] = {"app": str(folder), "target": platform, "screenshots": str(output)}
@@ -159,16 +156,31 @@ class AppleUiTests:
                 self.context.terminal.info(f"The screenshots of the UI tests are in `{Repository.shown(output)}`.")
             self.context.terminal.success(f'The UI tests passed on "{name}".')
             result["device"] = name
-        if watch_tests is None or watch_app is None or (request.classes and not watch_classes):
+        if watch_tests is None or (request.classes and not watch_classes):
             return result
-        if platform != AppleUiTests.WATCH_PHONE:
-            self.context.terminal.info(
-                f'The UI tests of the watch app in `{Repository.shown(watch_tests)}` run on the watch simulator paired with an iPhone simulator, so they run with "--target {AppleUiTests.WATCH_PHONE}".'
-            )
+        if platform != AppleUiTests.WATCH_PHONE or watch_app is None:
+            self.context.terminal.info(AppleUiTests.left_out_watch_tests(platform, watch_tests))
             return result
         watch = self.run_watch_on_simulator(product, watch_app, request.device, request.watch, watch_tests, watch_classes)
         self.context.terminal.success(f'The UI tests of the watch app passed on "{watch}".')
         return {**result, "watch": watch}
+
+    @staticmethod
+    def require_watch_app(platform: str, watch_app: Path | None, classes: Sequence[str]) -> None:
+        """Stops a run on an iPhone simulator that names classes of the tests of the watch app when the build of the app embeds none."""
+        if classes and platform == AppleUiTests.WATCH_PHONE and watch_app is None:
+            names = ", ".join(f'"{name}"' for name in classes)
+            raise InvalidManifestError(
+                f'The UI tests {names} drive the watch app, and this build of the app embeds none. Name the build profile whose plugins bring it with "--profile", or add the plugin whose "companionApp" does to "plugins" of "haylen.json".'
+            )
+
+    @staticmethod
+    def left_out_watch_tests(platform: str, tests: Path) -> str:
+        """The sentence that tells why a run left the tests of the watch app out and how to run them."""
+        folder = Repository.shown(tests)
+        if platform != AppleUiTests.WATCH_PHONE:
+            return f'The UI tests of the watch app in `{folder}` run on the watch simulator paired with an iPhone simulator, so they run with "--target {AppleUiTests.WATCH_PHONE}".'
+        return f'The UI tests of the watch app in `{folder}` did not run, since this build of the app embeds no watch app. Name the build profile whose plugins bring it with "--profile".'
 
     def run_watch_on_simulator(self, product: BuildProduct, watch_app: Path, device: str | None, requested: str | None, tests: Path, classes: Sequence[str]) -> str:
         """Runs the UI tests of the watch app of a companion on the watch simulator that `--watch` names among the watch simulators paired with the iPhone simulator, or else the one of its active pair, with the iPhone app installed on the iPhone simulator, since the watch app talks to it, such as with a message that wakes it. The runner of watchOS builds with the tests of `ui-tests/watchos` and drives the watch app by its bundle identifier. The run keeps the results of a failure as the other runs do, uninstalls the apps and the runner, and shuts down the simulators that it booted."""
