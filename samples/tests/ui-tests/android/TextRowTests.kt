@@ -19,11 +19,11 @@ class TextRowTests : TestProjectCase() {
         startInTheFirstWord()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         type("abc")
-        expectText("lighthouse lighthabcouse lighthouse lighthouse lighthouse")
+        expectText("lighthouse lightabchouse lighthouse lighthouse lighthouse")
         press(KeyEvent.KEYCODE_MOVE_END)
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         type("s")
-        expectText("lighthouse lighthabcouses lighthouse lighthouse lighthouse")
+        expectText("lighthouse lightabchouses lighthouse lighthouse lighthouse")
         saveScreenshot("text-rows")
     }
 

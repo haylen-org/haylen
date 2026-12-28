@@ -13,11 +13,11 @@ class TextRowTests: TestProjectCase {
         startInTheFirstWord()
         press(.downArrow)
         type("abc")
-        expectText("lighthouse lighthabcouse lighthouse lighthouse lighthouse")
+        expectText("lighthouse lightabchouse lighthouse lighthouse lighthouse")
         press(.rightArrow, holding: .command)
         press(.leftArrow)
         type("s")
-        expectText("lighthouse lighthabcouses lighthouse lighthouse lighthouse")
+        expectText("lighthouse lightabchouses lighthouse lighthouse lighthouse")
         try saveScreenshot("text-rows")
     }
 

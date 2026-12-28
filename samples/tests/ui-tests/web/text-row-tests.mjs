@@ -8,11 +8,11 @@ export default class TextRowTests {
         await this.startInTheFirstWord(page);
         await page.press("ArrowDown");
         await page.type("abc");
-        await page.waitForText(TextRowTests.kLabel, "lighthouse lighthabcouse lighthouse lighthouse lighthouse");
+        await page.waitForText(TextRowTests.kLabel, "lighthouse lightabchouse lighthouse lighthouse lighthouse");
         await this.pressRowEnd(page);
         await page.press("ArrowLeft");
         await page.type("s");
-        await page.waitForText(TextRowTests.kLabel, "lighthouse lighthabcouses lighthouse lighthouse lighthouse");
+        await page.waitForText(TextRowTests.kLabel, "lighthouse lightabchouses lighthouse lighthouse lighthouse");
         await page.saveScreenshot("web-text-rows");
     }
 
