@@ -14,7 +14,7 @@ local Leg = require('categories.procedural-2d.leg')
 local Spider = haylen.class('Spider', AlgorithmTest)
 
 Spider.code = [[
-local leg = animation2d.newChain({x = hipX, y = hipY, lengths = {60, 66}})  -- Thigh and shin, down to the ankle over the foot.
+local leg = animation2d.newChain({x = hipX, y = hipY, lengths = {54, 58}})  -- Thigh and shin, down to the ankle over the foot.
 leg:reach(ankleX, ankleY, {pole = {hipX + normalX * 100 + tangentX * 60, hipY + normalY * 100 + tangentY * 60}})  -- High knees that lean out.
 crawler:setTarget(x, y)  -- Traces the outline of the rock and takes the shorter way around.
 Leg.wave(legs, crawler.travelled, stride, 0.45, crawler.velocity, land)  -- Each leg steps at its phase of the stride.
