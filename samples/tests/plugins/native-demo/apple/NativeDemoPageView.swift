@@ -15,8 +15,8 @@ final class NativeDemoPageView: NSObject, HaylenView, WKScriptMessageHandler, WK
         <title>A page of the native demo</title>
         <style>
         html, body { height: 100%; margin: 0; }
-        body { display: flex; flex-direction: column; gap: 12px; padding: 20px; box-sizing: border-box; background: #fff8e7; color: #1e1b33; font: 16px -apple-system, sans-serif; }
-        h1 { margin: 0; font: 700 24px -apple-system, sans-serif; }
+        body { display: flex; flex-direction: column; gap: 8px; padding: 12px; box-sizing: border-box; background: #fff8e7; color: #1e1b33; font: 16px -apple-system, sans-serif; }
+        h1 { margin: 0; font: 700 20px -apple-system, sans-serif; }
         p { margin: 0; }
         button { align-self: flex-start; font: 600 16px -apple-system, sans-serif; padding: 10px 24px; border: 3px solid #1e1b33; border-radius: 12px; background: #ffc93c; color: #1e1b33; }
         input { font: 16px -apple-system, sans-serif; padding: 8px 12px; border: 2px solid #1e1b33; border-radius: 10px; }
@@ -24,9 +24,9 @@ final class NativeDemoPageView: NSObject, HaylenView, WKScriptMessageHandler, WK
         </head>
         <body>
         <h1>A page of the plugin</h1>
-        <p>This page lies in a web view that the app places where the node of the view lies, so it scrolls, clips and fades with the GUI around it.</p>
         <button id="tap" onclick="window.webkit.messageHandlers.tapped.postMessage(null)">Tap the page</button>
         <input id="note" placeholder="Type here, and the app hears none of these keys">
+        <p>This page lies in a web view that the app places where the node of the view lies, so it scrolls, clips and fades with the GUI around it.</p>
         <p>The keys typed here stay with the page, and the tab key moves the focus through the page and back to the GUI.</p>
         <p>A drag across this page along the list around it scrolls the list, and a drag along the other axis stays with the page.</p>
         </body>
