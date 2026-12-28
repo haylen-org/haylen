@@ -30,9 +30,17 @@ function game:enter()
         potion = function() self.quest:drinkPotion() end,
         mode = function() self.desktop:toggle() end,
         quit = function() haylen.quit() end,
+        leave = function() self:leave() end,
     })
     self.quest = quest.new(self, images, self.effects, self.hud, self.stage.lane)
     input.on('mouseDown', function(event) self:grabStrip(event) end, {owner = self})
+end
+
+-- Escape and the east button of a gamepad quit the window mode, while the strip leaves them to the app in front.
+function game:leave()
+    if not self.desktop.strip and haylen.canQuit() then
+        haylen.quit()
+    end
 end
 
 -- A press on the ground or the grip drags the window of a desktop, which has to start while the button is still down.
@@ -46,16 +54,15 @@ function game:grabStrip(event)
 end
 
 function game:update(dt)
-    if input.pressed('quit') and not self.desktop.strip and haylen.canQuit() then
-        haylen.quit()
-        return
-    end
-
     local area = self.desktop:area()
     self.stage:layout(area)
     self.hud:place(area)
     if input.pressed('strike') then
         self.quest:strikeAt(input.mousePosition())
+    end
+    -- The strip leaves the keyboard and the gamepad to the app in front, so only the window mode hears them.
+    if input.pressed('strikeNearest') and not self.desktop.strip then
+        self.quest:strikeNearest()
     end
     self.quest:update(dt, self.stage.lane)
     self.effects:update(dt)

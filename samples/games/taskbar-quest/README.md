@@ -6,10 +6,10 @@ The game shows the desktop windows of the engine. The strip has no title bar, le
 
 ## What to try
 
-- Click a slime or a mushroom to strike it, click a coin to collect it at once, and click the hero to say hello.
+- Click a slime or a mushroom to strike it, click a coin to collect it at once, and click the hero to say hello. In window mode, the west button of a gamepad or F strikes the nearest enemy, or collects the nearest coin once no enemy is left.
 - Drag the strip by the ground or by the grip at its left end.
 - Click the empty space above the ground: the click reaches the window or the desktop behind the strip.
-- Press Window to turn the strip into a normal opaque window in the middle of the screen, and Strip to send it back above the taskbar, transparent again. In window mode, the keyboard and a gamepad reach the buttons too and Escape quits, and the cross quits in both modes. A web page always shows the window mode, as the [platforms](#platforms) tell.
+- Press Window to turn the strip into a normal opaque window in the middle of the screen, and Strip to send it back above the taskbar, transparent again. In window mode, the keyboard and a gamepad reach the buttons too, Escape and the east button quit, and the cross quits in both modes. A web page always shows the window mode, as the [platforms](#platforms) tell.
 
 ## Running it
 

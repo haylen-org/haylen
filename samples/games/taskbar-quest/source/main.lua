@@ -5,7 +5,7 @@ local ui = require('haylen.ui')
 
 input.loadActions({actions = {
     {name = 'strike', type = 'button', bindings = {'mouse:left'}},
-    {name = 'quit', type = 'button', bindings = {'key:escape'}},
+    {name = 'strikeNearest', type = 'button', bindings = {'key:f', 'button:west'}},
 }})
 ui.setTheme(ui.loadTheme('ui/theme.json'))
 

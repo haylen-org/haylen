@@ -54,10 +54,15 @@ end
 
 -- Returns the nearest living enemy the sword reaches, on either side of the hero.
 function quest:enemyInReach()
-    local nearest, best = nil, config.hero.reach
-    for _, candidate in ipairs(self.enemies) do
+    return self:nearest(self.enemies, config.hero.reach)
+end
+
+-- Returns what is nearest to the hero in a list, no farther than `reach`, without what is gone and the coins on their way to the counter.
+function quest:nearest(list, reach)
+    local nearest, best = nil, reach
+    for _, candidate in ipairs(list) do
         local distance = math.abs(candidate.x - self.hero.x)
-        if not candidate.gone and distance <= best then
+        if not candidate.gone and not candidate.flying and distance <= best then
             nearest, best = candidate, distance
         end
     end
@@ -85,12 +90,31 @@ end
 
 function quest:strikeAt(x, y)
     local target, kind = self:targetAt(x, y)
+    if target then
+        self:strike(target, kind, x, y)
+    end
+end
+
+-- Strikes what a player without a pointer means: the enemy nearest the hero, or the nearest coin on the grass once no enemy is left, or the hero, who says hello.
+function quest:strikeNearest()
+    local target, kind = self:nearest(self.enemies, math.huge), 'enemy'
+    if target == nil then
+        target, kind = self:nearest(self.coins, math.huge), 'coin'
+    end
+    if target == nil then
+        target, kind = self.hero, 'hero'
+    end
+    local center = target:bounds():center()
+    self:strike(target, kind, center.x, center.y)
+end
+
+function quest:strike(target, kind, x, y)
     if kind == 'enemy' then
         self.effects:burst('sparks', x, y, 10)
         self:damage(target, self.sword)
     elseif kind == 'coin' then
         target:grab()
-    elseif kind == 'hero' then
+    else
         target:cheer()
     end
 end

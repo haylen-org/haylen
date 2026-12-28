@@ -1,5 +1,6 @@
 -- The counters in the top left corner of the safe area and the buttons in its top right corner.
 local haylen = require('haylen')
+local input = require('haylen.input')
 local m = require('haylen.math')
 local tween = require('haylen.tween')
 local ui = require('haylen.ui')
@@ -12,8 +13,9 @@ hud.__index = hud
 
 -- The button of the modes shows only where the strip exists, and the button that quits only where a quit closes the app.
 function hud.new(owner, canStrip, actions)
-    local self = setmetatable({shown = {}}, hud)
+    local self = setmetatable({shown = {}, canStrip = canStrip}, hud)
     self.gui = ui.mount(ui.stack{
+        onCancel = actions.leave,
         ui.panel{
             id = 'stats',
             anchor = 'topLeft',
@@ -78,6 +80,19 @@ function hud:refresh(quest, strip)
         icon = strip and 'images/icon-window.png' or 'images/icon-strip.png',
         tooltip = strip and 'Show the quest in a normal window' or 'Send the quest back above the taskbar',
     })
+    if not strip and input.lastDevice() == 'gamepad' and ui.focusOwner() == 'none' then
+        self:focusFirst({{'sword', canUpgrade}, {'potion', canDrink}, {'mode', self.canStrip}, {'quit', haylen.canQuit()}})
+    end
+end
+
+-- Gives a player of a gamepad the first button that can be pressed, since the buttons of the shop come and go with the gold.
+function hud:focusFirst(buttons)
+    for _, button in ipairs(buttons) do
+        if button[2] then
+            self.gui:command(button[1], 'focus')
+            return
+        end
+    end
 end
 
 -- Keeps the panels inside the area the quest plays in, whose distances from the edges of the visible area turn into margins in the units of the interface, 8 units inside it.
