@@ -13,7 +13,7 @@ return {
         {code = 'ALG-007', dimension = '2d', title = 'Navigation mesh', description = 'A navigation mesh of a village in tiles with funnel paths, an agent radius and crates that rebuild only the tiles they touch.', module = 'navmesh'},
         {code = 'ALG-008', dimension = '2d', title = 'Crowd', description = 'Two crowds of hundreds that cross a square and avoid each other with ORCA without a navigation mesh, with separation, alignment and cohesion.', module = 'crowd'},
         {code = 'ALG-009', dimension = '2d', title = 'Spatial structures', description = 'A spatial hash, a quadtree, an AABB tree and a k-d tree that hold the fish of a pond and answer queries under the pointer.', module = 'spatial'},
-        {code = 'ALG-010', dimension = '2d', title = 'Field of view', description = 'Symmetric shadowcasting on a grid, Bresenham lines and circles, and a visibility polygon.', module = 'field-of-view'},
+        {code = 'ALG-010', dimension = '2d', title = 'Field of view', description = 'Symmetric shadowcasting through a castle at night, Bresenham lines and circles, and a visibility polygon that lights a garden.', module = 'field-of-view'},
         {code = 'ALG-011', dimension = '2d', title = 'Flood fill and regions', description = 'The paint bucket and the connected regions of a map, with union-find joining islands.', module = 'flood-fill'},
         {code = 'ALG-012', dimension = '2d', title = 'Scatter', description = 'Objects spread by area and density inside polygons, with exclusions, biomes and weights.', module = 'scatter'},
         {code = 'ALG-014', dimension = '2d', title = 'Cellular caves', description = 'Caves grown by a cellular automaton, or dug by drunkard walkers, on a worker thread.', module = 'caves'},
