@@ -89,7 +89,7 @@ A line at the bottom names what the action button does at that moment. The game 
 | Map | `source/ui/chart.lua` | One picture for the round map and the full one. |
 | Screens | `source/scenes/`, `source/ui/` | One scene owns the city and shows the title, the game and the ending over it. |
 
-The setting Picture has two values. The value Rich draws at the full resolution with three shadow cascades, ambient occlusion and bloom, 22 street lamps, 14 cars and 26 people. The value Fast draws at three quarters of the resolution with two cascades, 8 lamps, 8 cars and 14 people. Android devices and browsers start with Fast, and every other platform with Rich.
+The setting Picture has two values. The value Rich draws at the full resolution with three shadow cascades, ambient occlusion and bloom, 22 street lamps, 14 cars and 26 people. The value Fast draws at three quarters of the resolution with two cascades, 8 lamps, 8 cars and 14 people. Phones, tablets, televisions and browsers start with Fast, and computers with Rich.
 
 The goal is 60 frames per second on foot and at the wheel with the picture that each device starts with, and no frame over 33 milliseconds while a district loads.
 

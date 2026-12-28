@@ -16,9 +16,9 @@ function Preferences.isDesktop()
     return Preferences.desktops[haylen.platform] == true
 end
 
--- The rich picture suits the graphics of a computer, a television box or an iPhone. Android devices and browsers start with the plain one, which the settings change.
+-- The rich picture suits the graphics of a computer. Phones, tablets, televisions and browsers start with the plain one, which the settings change.
 function Preferences.defaultDetail()
-    return (haylen.platform == 'android' or haylen.platform == 'web') and 'plain' or 'rich'
+    return Preferences.isDesktop() and 'rich' or 'plain'
 end
 
 function Preferences.get(key)
