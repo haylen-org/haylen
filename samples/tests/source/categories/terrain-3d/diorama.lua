@@ -48,7 +48,10 @@ end
 
 -- The grass of the diorama, drawn with the surface of the plinth, whose lines every meter drape over the hills and show their shape.
 function diorama.material()
-    return graphics3d.newMaterial({shader = assets.shader('shaders/stage-ground.shader'), baseColor = m.color(diorama.grass), roughness = 0.9})
+    local material = graphics3d.newMaterial({shader = assets.shader('shaders/stage-ground.shader')})
+    local light = m.color(diorama.grass):linear()
+    material:set('ground_color', {light.r, light.g, light.b, 1})
+    return material
 end
 
 -- A flat ring of a radius of 1 meter that faces up, which a test scales to the radius of its brush.
