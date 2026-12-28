@@ -1,7 +1,7 @@
 import XCTest
 
 #if os(iOS)
-// INP-015: the virtual controller of GameController drives a gamepad of the app through the same reading of controllers as the Apple TV. Its stick moves the focus of a compass up, down, left and right, a push up with a little sideways lean moves it up, and its south button presses the focused button. The controller connects again in the gamepad it had, a gamepad that the simulator connects of its own stays still while the virtual one acts, and the view of the app hands the buttons of controllers to GameController alone, so UIKit turns B into no escape. The virtual controller sends UIKit no presses on a simulator, so the test reads that setup of the view instead of pressing B. iOS lets an app connect one virtual controller at a time, so the virtual controllers of SDL in the engine tests check several gamepads at once, and tvOS has no virtual controller, so the remote and the engine tests of the focus cover it there.
+// INP-015: the virtual controller of GameController drives a gamepad of the app through the same reading of controllers as the Apple TV. Its stick moves the focus of a compass up, down, left and right, a push up with a little sideways lean moves it up, and its south button presses the focused button, also with a press shorter than a frame. The controller connects again in the gamepad it had, a gamepad that the simulator connects of its own stays still while the virtual one acts, and the view of the app hands the buttons of controllers to GameController alone, so UIKit turns B into no escape. The virtual controller sends UIKit no presses on a simulator, so the test reads that setup of the view instead of pressing B. iOS lets an app connect one virtual controller at a time, so the virtual controllers of SDL in the engine tests check several gamepads at once, and tvOS has no virtual controller, so the remote and the engine tests of the focus cover it there.
 class StickFocusTests: TestProjectCase {
     // How far a push leans the stick, past the press threshold of the focus, and how long it holds there.
     static let lean: CGFloat = 0.8
@@ -29,6 +29,14 @@ class StickFocusTests: TestProjectCase {
 
         waitFor(element("The focus rests on Middle."))
         waitFor(element("virtual-south")).press(forDuration: Self.hold)
+        waitFor(element("The south button pressed Middle."), timeout: 10)
+    }
+
+    // The quick button presses the south button and lets it go in one turn of the main thread, between two frames, as a short press does while a frame is late.
+    func testAPressShorterThanAFrameReachesTheApp() throws {
+        waitFor(element(startingWith: "The virtual controller \""))
+        waitFor(element("The focus rests on Middle."))
+        waitFor(element("virtual-south-quick")).tap()
         waitFor(element("The south button pressed Middle."), timeout: 10)
     }
 

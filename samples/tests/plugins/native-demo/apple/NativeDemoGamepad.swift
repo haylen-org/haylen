@@ -5,7 +5,7 @@ import GameController
 import UIKit
 #endif
 
-// The virtual controller of GameController on an iPhone or an iPad, with a left stick and the south button, which the app reads as one more gamepad. The plugin draws the stick and the button over the app and hands their touches to the controller, as GameController asks of an app that draws its own controls, so the UI tests of the test project find them by their identifiers and drive a gamepad on a simulator. It also tells whether the view of the app hands the buttons of controllers to GameController alone, which UIKit then turns into no press of a key. The system lets an app connect one virtual controller at a time, and Mac Catalyst, tvOS, visionOS and the Mac have none.
+// The virtual controller of GameController on an iPhone or an iPad, with a left stick and the south button, which the app reads as one more gamepad. The plugin draws the stick, the button and a quick button over the app, whose touch presses the south button and lets it go before the next frame, and hands their touches to the controller, as GameController asks of an app that draws its own controls, so the UI tests of the test project find them by their identifiers and drive a gamepad on a simulator. It also tells whether the view of the app hands the buttons of controllers to GameController alone, which UIKit then turns into no press of a key. The system lets an app connect one virtual controller at a time, and Mac Catalyst, tvOS, visionOS and the Mac have none.
 @MainActor
 final class NativeDemoGamepad {
     struct Shown: Encodable {
@@ -60,8 +60,20 @@ final class NativeDemoGamepad {
         controller = virtual
 
         let stick = Stick { position in virtual.setPosition(position, forDirectionPadElement: GCInputLeftThumbstick) }
-        let button = Button { value in virtual.setValue(value, forButtonElement: GCInputButtonA) }
-        items = [context.overlay.add(stick, placement: Self.placement(.left, size: Stick.size)), context.overlay.add(button, placement: Self.placement(.right, size: Button.size))]
+        let button = Button("virtual-south", label: "Virtual south button") { value in virtual.setValue(value, forButtonElement: GCInputButtonA) }
+        let quick = Button("virtual-south-quick", label: "Quick virtual south button") { value in
+            guard value > 0 else {
+                return
+            }
+
+            virtual.setValue(1, forButtonElement: GCInputButtonA)
+            virtual.setValue(0, forButtonElement: GCInputButtonA)
+        }
+        items = [
+            context.overlay.add(stick, placement: Self.placement(.left, size: Stick.size)),
+            context.overlay.add(button, placement: Self.placement(.right, size: Button.size)),
+            context.overlay.add(quick, placement: Self.placement(.bottomRight, size: Button.size)),
+        ]
         let alone = Self.isGameControllerAlone(context.viewController?.view)
         return Shown(name: virtual.controller?.vendorName ?? "Virtual controller", elements: elements, language: language, gameControllerAlone: alone)
         #else
@@ -143,20 +155,20 @@ final class NativeDemoGamepad {
         }
     }
 
-    // The south button, pressed while a finger holds it.
+    // A button of the controller, which tells when a finger presses it and when the finger lifts.
     private final class Button: UIView {
         static let size: CGFloat = 96
 
         private let press: (CGFloat) -> Void
 
-        init(press: @escaping (CGFloat) -> Void) {
+        init(_ identifier: String, label: String, press: @escaping (CGFloat) -> Void) {
             self.press = press
             super.init(frame: .zero)
             backgroundColor = UIColor(white: 1, alpha: 0.18)
             layer.cornerRadius = Self.size / 2
             isAccessibilityElement = true
-            accessibilityIdentifier = "virtual-south"
-            accessibilityLabel = "Virtual south button"
+            accessibilityIdentifier = identifier
+            accessibilityLabel = label
         }
 
         required init?(coder: NSCoder) {
