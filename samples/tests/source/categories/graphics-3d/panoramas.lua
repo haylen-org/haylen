@@ -1,4 +1,5 @@
--- Panoramas: a terrace with a table and a lamp under the sky of a valley that a 2D canvas paints into a render target in every frame, with clouds that drift and a balloon that floats in front of the hills, shown around the camera by the background of the camera, as a panorama of the whole turn or of the half turn in front, or on the inside of a dome that the world holds. The panorama holds one image or an image for each eye, top and bottom, whose half the eye of the camera reads, so the balloon shifts against the hills between the eyes. The person looks around with the keys, the sticks, the remote, the mouse or a finger.
+-- Panoramas: a stone terrace with a table and a lamp high over a painted valley, which a 2D canvas paints into a render target in every frame from the scenery of the project, with clouds that drift and a balloon that floats in front of the mountains, shown around the camera by the background of the camera, as a panorama of the whole turn or of the half turn in front, or on the inside of a dome that the world holds. The panorama holds one image or an image for each eye, top and bottom, whose half the eye of the camera reads, so the balloon shifts against the mountains between the eyes. The person looks around with the keys, the sticks, the remote, the mouse or a finger.
+local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -17,8 +18,8 @@ Panoramas.layouts = {{id = 'mono', text = 'One image'}, {id = 'topAndBottom', te
 Panoramas.eyes = {{id = 'left', text = 'Left eye'}, {id = 'right', text = 'Right eye'}}
 
 -- The size in pixels of the image of one eye, twice as wide as it is tall as an equirectangular image is, and the radius of the dome in meters.
-Panoramas.width = 1024
-Panoramas.height = 512
+Panoramas.width = 2048
+Panoramas.height = 1024
 Panoramas.domeRadius = 30
 
 -- The height of the eyes, the turn of a full stick in radians each second, the turn for each point the pointer travels, and the farthest the camera looks up or down, in radians.
@@ -27,12 +28,34 @@ Panoramas.stickTurn = 1.4
 Panoramas.pointerTurn = 0.005
 Panoramas.lookLimit = 1.3
 
--- How far in pixels the balloon shifts between the two eyes, as a thing a few meters away does against the far hills.
-Panoramas.parallax = 10
+-- How far in pixels the balloon shifts between the two eyes, as a thing a few meters away does against the far mountains.
+Panoramas.parallax = 22
 
--- The colors of the valley, from the top of the sky to the ground under the camera.
-Panoramas.skyBands = {'#FF3E6FB5', '#FF5A87C6', '#FF7CA3D6', '#FFA4C3E4', '#FFCFE0EF'}
-Panoramas.groundBands = {'#FF7EA35A', '#FF6C9150', '#FF5C7F46', '#FF4E6E3C'}
+-- The light of the sky from straight up to the horizon, and the grass from the feet of the hills to straight down.
+Panoramas.sky = {{0, '#FF2F74C8'}, {0.55, '#FF6BB4EA'}, {1, '#FFD8F1FB'}}
+Panoramas.grass = {{0, '#FF40813A'}, {1, '#FF2C5F2E'}}
+
+-- The painted strips along the horizon from the farthest: how many times each one goes around the whole turn, which keeps its ends together, how far in pixels its top lies over the horizon and how much of its height shows, since the hills cover the feet of the mountains.
+Panoramas.strips = {
+    {path = 'camera-2d/mountains.png', turns = 4, top = 104, share = 0.6},
+    {path = 'camera-2d/hills.png', turns = 5, top = 118, share = 1},
+}
+Panoramas.hillsFoot = 80
+
+-- The clouds by the area of each in its strip, with the place across the image, the height over the horizon and the scale of each, which drift this many pixels a second.
+Panoramas.clouds = {
+    {source = {92, 95, 214, 139}, at = 0.04, height = 210, scale = 0.8},
+    {source = {467, 71, 263, 172}, at = 0.21, height = 160, scale = 0.62},
+    {source = {742, 124, 153, 103}, at = 0.36, height = 250, scale = 0.9},
+    {source = {467, 71, 263, 172}, at = 0.47, height = 190, scale = 0.7},
+    {source = {320, 119, 135, 98}, at = 0.6, height = 150, scale = 0.8},
+    {source = {92, 95, 214, 139}, at = 0.72, height = 230, scale = 0.7},
+    {source = {742, 124, 153, 103}, at = 0.87, height = 170, scale = 0.8},
+}
+Panoramas.drift = 7
+
+-- The rail of the terrace: its radius and its height in meters and the count of its posts.
+Panoramas.rail = {radius = 2.8, height = 0.86, posts = 20}
 
 -- The compass letters at their place across the image, north in its middle along negative z and east three quarters across it.
 Panoramas.compass = {{text = 'N', at = 0.5}, {text = 'E', at = 0.75}, {text = 'S', at = 0}, {text = 'S', at = 1}, {text = 'W', at = 0.25}}
@@ -47,12 +70,15 @@ Panoramas.lookActions = {
 function Panoramas:enter()
     self.time = 0
     self.lookYaw = 0
-    self.lookPitch = 0.05
+    self.lookPitch = -0.03
     self.dragged = nil
     self.show = 'equirect360'
     self.layout = 'mono'
-    self.single = graphics.newRenderTarget(Panoramas.width, Panoramas.height)
-    self.stacked = graphics.newRenderTarget(Panoramas.width, Panoramas.height * 2)
+    self:loadValley()
+    -- The images repeat across, so the two ends of the whole turn join behind the camera.
+    local smooth = {filter = 'linear', wrapU = 'repeat'}
+    self.single = graphics.newRenderTarget(Panoramas.width, Panoramas.height, smooth)
+    self.stacked = graphics.newRenderTarget(Panoramas.width, Panoramas.height * 2, smooth)
     self.canvasCamera = graphics2d.newCamera()
     self.canvasCamera.x = Panoramas.width / 2
     self.canvasCamera.y = Panoramas.height / 2
@@ -67,7 +93,7 @@ function Panoramas:enter()
     self.backdrop = self.viewer.background
     self:choose()
     self:frame({
-        hint = 'The valley lies around the terrace whichever way the camera looks. A half turn leaves the backdrop of the test behind the camera, and the dome draws the valley as a mesh of the world. With an image for each eye, the balloon shifts against the hills between the left and the right eye.',
+        hint = 'The valley lies around the terrace whichever way the camera looks. A half turn leaves the backdrop of the test behind the camera, and the dome draws the valley as a mesh of the world. With an image for each eye, the balloon shifts against the mountains between the left and the right eye.',
         move = false,
         orbit = {stick = false, triggers = false},
         actions = Panoramas.lookActions,
@@ -80,17 +106,59 @@ function Panoramas:enter()
     })
 end
 
--- The terrace that the camera stands on, a round stone floor with a wooden table and a lamp whose shadows fall on it, and the dome around it, which shows only when the test picks it.
+-- The painted pictures of the valley and the gradients of its sky and its grass.
+function Panoramas:loadValley()
+    local linear = {filter = 'linear', mipmaps = true}
+    for _, strip in ipairs(Panoramas.strips) do
+        strip.texture = assets.texture(strip.path, linear)
+    end
+    self.cloudStrip = assets.texture('camera-2d/clouds.png', linear)
+    self.sunDisc = assets.texture('effects/sun.png', linear)
+    self.balloon = assets.texture('graphics-3d/balloon.png', linear)
+    self.sky, self.grass = Panoramas.gradient(Panoramas.sky), Panoramas.gradient(Panoramas.grass)
+end
+
+function Panoramas.gradient(stops)
+    local image = graphics.newImage(4, 256)
+    image:fillGradient({angle = math.pi / 2, stops = stops})
+    return graphics.newTexture(image, {filter = 'linear'})
+end
+
+-- The terrace that the camera stands on, a round floor of cobbles inside a wooden rail, with a table that holds a lamp and an apple, whose shadows fall on it, and the dome around it, which shows only when the test picks it.
 function Panoramas:buildTerrace(world)
     local primitives = graphics3d.primitives
-    world:add({mesh = graphics3d.newMesh(primitives.cylinder({topRadius = 3, bottomRadius = 3, height = 0.12, radialSegments = 64})), materials = {self:material('stone')}, transform = m.compose({0, -0.06, 0})})
-    local wood = self:material('wood')
-    world:add({mesh = graphics3d.newMesh(primitives.cylinder({topRadius = 0.55, bottomRadius = 0.55, height = 0.05, radialSegments = 48})), materials = {wood}, transform = m.compose({0.4, 0.75, -2})})
-    world:add({mesh = graphics3d.newMesh(primitives.cylinder({topRadius = 0.05, bottomRadius = 0.07, height = 0.72, radialSegments = 24})), materials = {wood}, transform = m.compose({0.4, 0.36, -2})})
-    world:add({mesh = graphics3d.newMesh(primitives.cylinder({topRadius = 0.22, bottomRadius = 0.25, height = 0.04, radialSegments = 32})), materials = {wood}, transform = m.compose({0.4, 0.02, -2})})
-    world:add({mesh = graphics3d.newMesh(primitives.cylinder({topRadius = 0.06, bottomRadius = 0.1, height = 0.3, radialSegments = 32})), materials = {self:material('metal')}, transform = m.compose({0.55, 0.92, -2.1})})
-    world:add({mesh = graphics3d.newMesh(primitives.sphere({radius = 0.1, widthSegments = 32, heightSegments = 16})), materials = {self:material('accent', {emissive = 6})}, transform = m.compose({0.55, 1.14, -2.1}), castsShadows = false})
-    world:add({mesh = graphics3d.newMesh(primitives.sphere({radius = 0.14, widthSegments = 32, heightSegments = 16})), materials = {self:material('bad')}, transform = m.compose({0.2, 0.92, -1.9})})
+    local wood, rail = self:material('wood'), Panoramas.rail
+    local function add(shape, material, x, y, z, options)
+        local instance = {mesh = graphics3d.newMesh(shape), materials = {material}, transform = m.compose({x, y, z})}
+        for key, value in pairs(options or {}) do
+            instance[key] = value
+        end
+        world:add(instance)
+    end
+
+    local cobbles = assets.texture('materials-3d/cobbles.png', {filter = 'linear', wrap = 'repeat', mipmaps = true})
+    add(primitives.cylinder({topRadius = 3, bottomRadius = 3, height = 0.2, radialSegments = 96}), graphics3d.newMaterial({baseColorTexture = cobbles, roughness = 0.85}), 0, -0.1, 0)
+
+    local post = graphics3d.newMesh(primitives.cylinder({topRadius = 0.045, bottomRadius = 0.055, height = rail.height, radialSegments = 24}))
+    for index = 1, rail.posts do
+        local angle = index / rail.posts * m.tau
+        world:add({mesh = post, materials = {wood}, transform = m.compose({math.sin(angle) * rail.radius, rail.height / 2, math.cos(angle) * rail.radius})})
+    end
+    for _, bar in ipairs({{height = rail.height, tube = 0.06}, {height = rail.height * 0.45, tube = 0.03}}) do
+        world:add({mesh = graphics3d.newMesh(primitives.torus({radius = rail.radius, tube = bar.tube, radialSegments = 24, tubularSegments = 128})), materials = {wood}, transform = m.compose({0, bar.height, 0})})
+    end
+
+    add(primitives.cylinder({topRadius = 0.55, bottomRadius = 0.52, height = 0.06, radialSegments = 48}), wood, 0.4, 0.95, -2)
+    add(primitives.cylinder({topRadius = 0.06, bottomRadius = 0.09, height = 0.92, radialSegments = 24}), wood, 0.4, 0.46, -2)
+    add(primitives.cylinder({topRadius = 0.24, bottomRadius = 0.3, height = 0.06, radialSegments = 32}), wood, 0.4, 0.03, -2)
+    local metal = self:material('metal')
+    add(primitives.cylinder({topRadius = 0.09, bottomRadius = 0.12, height = 0.05, radialSegments = 32}), metal, 0.6, 1.005, -2.1)
+    add(primitives.sphere({radius = 0.085, widthSegments = 32, heightSegments = 16}), self:material('accent', {emissive = 6}), 0.6, 1.11, -2.1, {castsShadows = false})
+    add(primitives.cylinder({topRadius = 0.02, bottomRadius = 0.11, height = 0.07, radialSegments = 32}), metal, 0.6, 1.225, -2.1)
+    add(primitives.torus({radius = 0.045, tube = 0.01, radialSegments = 16, tubularSegments = 32}), metal, 0.6, 1.3, -2.1, {transform = m.compose({0.6, 1.29, -2.1}, m.fromAxisAngle(m.vec3(1, 0, 0), math.pi / 2))})
+    add(primitives.sphere({radius = 0.085, widthSegments = 32, heightSegments = 16}), self:material('bad'), 0.2, 1.06, -1.9)
+    add(primitives.cylinder({topRadius = 0.008, bottomRadius = 0.006, height = 0.06, radialSegments = 12}), wood, 0.2, 1.16, -1.9)
+
     local dome = graphics3d.newMesh(primitives.sphere({radius = Panoramas.domeRadius, widthSegments = 96, heightSegments = 48, inward = true}))
     self.dome = world:add({mesh = dome, materials = {self.screen}, castsShadows = false})
 end
@@ -115,8 +183,8 @@ end
 
 -- The card shows the calls of the panorama as the test picks it.
 function Panoramas:showCode()
-    local size = self.layout == 'topAndBottom' and '1024, 1024' or '1024, 512'
-    local lines = {string.format('local valley = graphics.newRenderTarget(%s)', size), "graphics2d.beginTarget(valley, canvasCamera)  -- Every frame, in render."}
+    local size = self.layout == 'topAndBottom' and '2048, 2048' or '2048, 1024'
+    local lines = {string.format("local valley = graphics.newRenderTarget(%s, {filter = 'linear', wrapU = 'repeat'})", size), "graphics2d.beginTarget(valley, canvasCamera)  -- Every frame, in render."}
     if self.show == 'dome' then
         lines[#lines + 1] = 'local dome = graphics3d.primitives.sphere({radius = 30, inward = true})'
         lines[#lines + 1] = string.format("world:add({mesh = graphics3d.newMesh(dome), materials = {graphics3d.newMaterial({model = 'unlit', baseColorTexture = valley.texture, imageLayout = '%s'})}})", self.layout)
@@ -169,49 +237,49 @@ function Panoramas:update(dt)
     self:status(string.format('Heading %d degrees, %s eye', heading, self.viewer.stereoEye))
 end
 
--- Paints the valley of one eye into the canvas that is open, with its top at `top`: the sky and the ground in bands, the hills along the horizon, the sun, the clouds that drift with the time, the compass letters and the balloon, shifted by the eye.
+-- Paints the valley of one eye into the canvas that is open, with its top at `top`: the sky and the grass, the sun, the clouds that drift with the time, the mountains and the hills along the horizon, the letters of the compass on their signs and the balloon, shifted by the eye.
 function Panoramas:paint(top, shift)
-    local width, height = Panoramas.width, Panoramas.height
-    local horizon = top + height / 2
-    local bands = Panoramas.skyBands
-    for index, color in ipairs(bands) do
-        local start = top + (index - 1) * height / 2 / #bands
-        graphics2d.drawRect(m.rect2d(0, start, width, height / 2 / #bands + 1), color)
+    local width, half = Panoramas.width, Panoramas.height / 2
+    local horizon = top + half
+    local corner = {pivotX = 0, pivotY = 0, width = width, height = half}
+    graphics2d.draw(self.sky, 0, top, corner)
+    corner.height = half - Panoramas.hillsFoot
+    graphics2d.draw(self.grass, 0, horizon + Panoramas.hillsFoot, corner)
+    graphics2d.draw(self.sunDisc, width * 0.66, horizon - 230, {width = 110, height = 110})
+
+    -- A cloud that leaves the image at one end comes in at the other.
+    for _, cloud in ipairs(Panoramas.clouds) do
+        local source = cloud.source
+        local options = {source = source, width = source[3] * cloud.scale, height = source[4] * cloud.scale}
+        local x = (cloud.at * width + self.time * Panoramas.drift) % width
+        for _, copy in ipairs({x, x - width, x + width}) do
+            graphics2d.draw(self.cloudStrip, copy, horizon - cloud.height, options)
+        end
     end
-    for index, color in ipairs(Panoramas.groundBands) do
-        local start = horizon + (index - 1) * height / 2 / #Panoramas.groundBands
-        graphics2d.drawRect(m.rect2d(0, start, width, height / 2 / #Panoramas.groundBands + 1), color)
+
+    for _, strip in ipairs(Panoramas.strips) do
+        local across = width / strip.turns
+        local source = {0, 0, strip.texture.width, strip.texture.height * strip.share}
+        local tall = across * source[4] / source[3]
+        for turn = 0, strip.turns - 1 do
+            graphics2d.draw(strip.texture, turn * across, horizon - strip.top, {source = source, pivotX = 0, pivotY = 0, width = across + 0.5, height = tall})
+        end
     end
-    local hills = {m.vec2(0, horizon + 2)}
-    for step = 0, 64 do
-        local x = step * width / 64
-        local rise = 22 + 14 * math.sin(x / width * math.pi * 6) + 9 * math.sin(x / width * math.pi * 14 + 1)
-        hills[#hills + 1] = m.vec2(x, horizon - rise)
-    end
-    hills[#hills + 1] = m.vec2(width, horizon + 2)
-    graphics2d.drawPolygon(hills, '#FF557A48')
-    graphics2d.drawCircle(width * 0.62, top + height * 0.2, 22, '#FFFFF1C4')
-    for index = 0, 5 do
-        local x = (index * width / 6 + self.time * 12) % width
-        local y = top + height * (0.12 + 0.05 * (index % 3))
-        graphics2d.drawCircle(x, y, 16, '#E6FFFFFF')
-        graphics2d.drawCircle(x + 18, y + 4, 12, '#E6FFFFFF')
-        graphics2d.drawCircle(x - 16, y + 5, 11, '#E6FFFFFF')
-    end
+
     for _, letter in ipairs(Panoramas.compass) do
-        graphics2d.drawText(nil, letter.text, letter.at * width, horizon - 70, {size = 28, color = '#FF1E1B33', anchor = m.vec2(0.5, 0.5)})
+        local x, y = letter.at * width, horizon - 84
+        graphics2d.drawShape({x - 20, y - 20, 40, 40}, {kind = 'ellipse', color = '#FFFFFFFF', borderWidth = 4, borderColor = '#FF1E1B33'})
+        graphics2d.drawText(nil, letter.text, x, y, {size = 26, color = '#FFF0473E', anchor = m.vec2(0.5, 0.5)})
     end
-    local balloon = width * 0.5 + 60 + shift
-    local float = top + height * 0.36 + math.sin(self.time * 0.8) * 6
-    graphics2d.drawCircle(balloon, float, 20, '#FFF0473E')
-    graphics2d.drawRect(m.rect2d(balloon - 6, float + 26, 12, 9), '#FF8A5A32')
+    local tall = 88
+    graphics2d.draw(self.balloon, width * 0.5 + 118 + shift, horizon - 66 + math.sin(self.time * 0.8) * 5, {width = tall * self.balloon.width / self.balloon.height, height = tall, rotation = math.sin(self.time * 0.6) * 0.04})
 end
 
 -- Paints both images of the valley in every frame, so the panorama is a live texture, then draws the terrace through the camera over the play area.
 function Panoramas:drawViews()
-    graphics2d.beginTarget(self.single, self.canvasCamera, {clear = '#FF3E6FB5'})
+    graphics2d.beginTarget(self.single, self.canvasCamera, {clear = '#FF2F74C8'})
     self:paint(0, 0)
-    graphics2d.beginTarget(self.stacked, self.stackedCamera, {clear = '#FF3E6FB5'})
+    graphics2d.beginTarget(self.stacked, self.stackedCamera, {clear = '#FF2F74C8'})
     self:paint(0, Panoramas.parallax / 2)
     self:paint(Panoramas.height, -Panoramas.parallax / 2)
 
