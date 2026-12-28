@@ -242,6 +242,13 @@ class LobbyConnectionTest : public ::testing::Test {
         return names;
     }
 
+    // Changes the data of the lobby until its bytes pass what the smallest server carries for a player.
+    static void flood(Lobby& lobby) {
+        for (int index = 0; index < 1000; ++index) {
+            lobby.replaceData(core::Variant::fromMap({{"text", core::Variant::fromString(std::string(1900, 'x'))}}));
+        }
+    }
+
     // Moves the messages of one channel that a peer received to the end of the list.
     static void take(const Peer& peer, Peer::Channel channel, std::vector<std::string>& messages) {
         std::vector<PeerHarness::Received> events;
@@ -375,7 +382,7 @@ TEST_F(LobbyConnectionTest, DropsAPlayerThatBreaksTheProtocolAndKeepsTheOthers) 
     Venue venue({});
     LobbyConnection& connection = *venue.connect("Ana", false);
     const std::shared_ptr<Lobby> lobby = venue.host(connection, {});
-    const std::string_view hello("\x01\x01\x00", 3);
+    const std::string_view hello("\x01\x00\x02\x00", 4);
     const std::vector<std::vector<std::string_view>> attempts{
         // No message, a kind that no protocol has and a request before the greeting.
         {std::string_view()},
@@ -383,10 +390,10 @@ TEST_F(LobbyConnectionTest, DropsAPlayerThatBreaksTheProtocolAndKeepsTheOthers) 
         {std::string_view("\x05\x01", 2)},
         // A second greeting, a message that only the server sends, a name that ends past the message and bytes after the end of one.
         {hello, hello},
-        {hello, std::string_view("\x0D\x01", 2)},
-        {std::string_view("\x01\x01\x7F"
+        {hello, std::string_view("\x0D\x01\x00", 3)},
+        {std::string_view("\x01\x00\x02\x7F"
                           "a",
-                          4)},
+                          5)},
         {hello, std::string_view("\x05\x01\x00", 3)},
     };
 
@@ -408,7 +415,8 @@ TEST_F(LobbyConnectionTest, DropsAPlayerThatBreaksTheProtocolAndKeepsTheOthers) 
     EXPECT_EQ(lobby->getState(), Lobby::State::Entered);
 }
 
-TEST_F(LobbyConnectionTest, EndsThePlaceOfAPlayerThatSendsMoreThanTheServerCarries) {
+// The connection keeps to the rate of the server by itself, through what waits after a call that is refused too, and nothing is lost.
+TEST_F(LobbyConnectionTest, CarriesAllThatItTookAtTheRateOfTheServer) {
     Venue venue({.maxBytesPerSecond = LobbyServer::kMinBytesPerSecond});
     LobbyConnection& first = *venue.connect("Ana", false);
     LobbyConnection& second = *venue.connect("Bruno", false);
@@ -418,13 +426,69 @@ TEST_F(LobbyConnectionTest, EndsThePlaceOfAPlayerThatSendsMoreThanTheServerCarri
     const Peer client = Venue::openPeer(second, *guest, Peer::Role::Client);
     venue.run(20);
 
-    const std::vector<std::byte> data(200000);
-    client.send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, data);
-    client.send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, data);
-    EXPECT_TRUE(venue.waitUntil([&guest] { return guest->getState() == Lobby::State::Closed; }));
-    EXPECT_EQ(guest->getMessage(), "The player sent more bytes than the lobby server carries for one player, so it left the lobby.");
-    EXPECT_TRUE(venue.waitUntil([&host] { return host->getMembers().size() == 1; }));
-    EXPECT_EQ(second.getState(), LobbyConnection::State::Connected);
+    std::vector<std::string> sent;
+    std::string refusal;
+    while (refusal.empty() && sent.size() < 100) {
+        const std::string message = std::to_string(sent.size()) + std::string(200000, 'x');
+        refusal = test::ContractFailure::codeOf([&] { client.send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf(message)); });
+        if (refusal.empty()) {
+            sent.push_back(message);
+        }
+    }
+
+    EXPECT_EQ(refusal, "busy");
+    std::vector<std::string> received;
+    // clang-format off
+    EXPECT_TRUE(venue.waitUntil([&] {
+        take(server, Peer::Channel::ReliableOrdered, received);
+        return received.size() == sent.size();
+    }));
+    // clang-format on
+    EXPECT_TRUE(received == sent);
+    EXPECT_EQ(guest->getState(), Lobby::State::Entered);
+}
+
+// A direct connection carries more than the server does, so what it loses at its end goes through the server at the rate of the server.
+TEST_F(LobbyConnectionTest, RecoversMoreThanTheServerCarriesInASecondFromALostDirectConnection) {
+    Venue venue({.maxBytesPerSecond = LobbyServer::kMinBytesPerSecond});
+    LobbyConnection& first = *venue.connect("Ana", true);
+    LobbyConnection& second = *venue.connect("Bruno", true);
+    const std::shared_ptr<Lobby> host = venue.host(first, {});
+    const std::shared_ptr<Lobby> guest = venue.join(second, host->getId());
+    const Peer server = Venue::openPeer(first, *host, Peer::Role::Server);
+    const Peer client = Venue::openPeer(second, *guest, Peer::Role::Client);
+    venue.run(100);
+    ASSERT_FALSE(client.getStats(server.getLocalPlayer()).relayed);
+
+    std::vector<std::string> sent;
+    for (int index = 0; index < 10; ++index) {
+        sent.push_back(std::to_string(index) + std::string(200000, 'x'));
+        client.send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf(sent.back()));
+    }
+
+    venue.getPeerConnections().cut();
+    std::vector<std::string> received;
+    // clang-format off
+    EXPECT_TRUE(venue.waitUntil([&] {
+        take(server, Peer::Channel::ReliableOrdered, received);
+        return received.size() == sent.size();
+    }));
+    // clang-format on
+    EXPECT_TRUE(received == sent);
+    EXPECT_EQ(guest->getState(), Lobby::State::Entered);
+}
+
+TEST_F(LobbyConnectionTest, EndsThePlaceOfAPlayerThatSendsMoreThanTheServerCarries) {
+    Venue venue({.maxRequestsPerSecond = 10000.0, .maxBytesPerSecond = LobbyServer::kMinBytesPerSecond});
+    LobbyConnection& connection = *venue.connect("Ana", false);
+    const std::shared_ptr<Lobby> host = venue.host(connection, {});
+    const std::shared_ptr<Lobby> guest = venue.join(*venue.connect("Bruno", false), host->getId());
+
+    flood(*host);
+    EXPECT_TRUE(venue.waitUntil([&host] { return host->getState() == Lobby::State::Closed; }));
+    EXPECT_EQ(host->getMessage(), "The player sent more bytes than the lobby server carries for one player, so it left the lobby.");
+    EXPECT_TRUE(venue.waitUntil([&guest] { return guest->getMembers().size() == 1; }));
+    EXPECT_EQ(connection.getState(), LobbyConnection::State::Connected);
 }
 
 // A message that one peer carries and another one refuses, or an answer that no message of a peer holds, would end a player that did nothing wrong.
@@ -473,7 +537,7 @@ TEST_F(LobbyConnectionTest, RefusesTheJoinsOfAPlayerAndOfAnAddressThatGuessCodes
 
 // The owner of a match hears later than the others that the server took its place, and its direct connections still work until then.
 TEST_F(LobbyConnectionTest, NobodyHearsAnOwnerAfterTheServerNamedTheNextOne) {
-    Venue venue({.maxBytesPerSecond = LobbyServer::kMinBytesPerSecond}, {.secondLatency = 0.3});
+    Venue venue({.maxRequestsPerSecond = 10000.0, .maxBytesPerSecond = LobbyServer::kMinBytesPerSecond}, {.secondLatency = 0.3});
     LobbyConnection& far = *venue.connect("Ana", true, 1);
     LobbyConnection& near = *venue.connect("Bruno", true);
     LobbyConnection& relayed = *venue.connect("Caio", false);
@@ -482,13 +546,10 @@ TEST_F(LobbyConnectionTest, NobodyHearsAnOwnerAfterTheServerNamedTheNextOne) {
     const std::shared_ptr<Lobby> other = venue.join(relayed, owner->getId());
     const Peer server = Venue::openPeer(far, *owner, Peer::Role::Server);
     const Peer client = Venue::openPeer(near, *next, Peer::Role::Client);
-    const Peer third = Venue::openPeer(relayed, *other, Peer::Role::Client);
     venue.run(200);
     ASSERT_FALSE(server.getStats(client.getLocalPlayer()).relayed);
 
-    const std::vector<std::byte> flood(200000);
-    server.send(third.getLocalPlayer(), Peer::Channel::ReliableOrdered, flood);
-    server.send(third.getLocalPlayer(), Peer::Channel::ReliableOrdered, flood);
+    flood(*owner);
 
     std::vector<PeerHarness::Received> events;
     int sentAfter = 0;
@@ -503,6 +564,22 @@ TEST_F(LobbyConnectionTest, NobodyHearsAnOwnerAfterTheServerNamedTheNextOne) {
     EXPECT_GT(sentAfter, 0);
     ASSERT_FALSE(events.empty());
     EXPECT_EQ(events.back().kind, Peer::EventKind::Left);
+}
+
+// The peer of a transport stays silent about a server that it never reached, so the connection keeps the time itself.
+TEST_F(LobbyConnectionTest, ClosesWhenNoServerAnswersInTime) {
+    const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({});
+    const Peer silent = network->addPeer(Peer::Role::Server);
+    const std::shared_ptr<LobbyConnection> connection = LobbyConnection::create(network->addPeer(Peer::Role::Client), {.playerName = "Ana", .timeout = 2.0});
+    const std::shared_ptr<Lobby> lobby = Lobby::join(connection->getMatchmaker(), "K7QX4M");
+    static_cast<void>(connection->update(100.0));
+    static_cast<void>(connection->update(101.9));
+    EXPECT_EQ(connection->getState(), LobbyConnection::State::Connecting);
+
+    static_cast<void>(connection->update(102.0));
+    EXPECT_EQ(connection->getState(), LobbyConnection::State::Closed);
+    EXPECT_EQ(lobby->getState(), Lobby::State::Failed);
+    EXPECT_EQ(lobby->getMessage(), "The lobby server did not answer.");
 }
 
 // Whoever holds a lobby, a peer or a search of a connection hears that it ended.

@@ -1,6 +1,7 @@
 #include "haylen/net/LobbyConnection.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <iterator>
 #include <stdexcept>
@@ -9,9 +10,10 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/FailureList.hpp"
-#include "haylen/core/Log.hpp"
 #include "haylen/core/Utf8.hpp"
+#include "haylen/net/Failure.hpp"
 #include "net/LobbyMatchmaker.hpp"
+#include "net/LobbyOutbox.hpp"
 #include "net/LobbyPeer.hpp"
 #include "net/LobbyPlace.hpp"
 #include "net/LobbyProtocol.hpp"
@@ -32,10 +34,17 @@ std::shared_ptr<LobbyConnection> LobbyConnection::create(Peer peer, const Option
         throw std::invalid_argument("Every ICE server of a lobby connection needs one address or more in \"urls\".");
     }
 
+    if (!std::isfinite(options.timeout) || options.timeout <= 0.0) {
+        throw std::invalid_argument("The option \"timeout\" of a lobby connection is a number of seconds above 0.");
+    }
+
     return std::shared_ptr<LobbyConnection>(new LobbyConnection(std::move(peer), options));
 }
 
-LobbyConnection::LobbyConnection(Peer value, const Options& settings) : options(settings), matchmaker(std::make_unique<LobbyMatchmaker>(*this)), transport(std::make_unique<LobbyTransport>(*this)), peer(std::move(value)) {}
+LobbyConnection::LobbyConnection(Peer value, const Options& settings) : options(settings), matchmaker(std::make_unique<LobbyMatchmaker>(*this)), transport(std::make_unique<LobbyTransport>(*this)), peer(std::move(value)), outbox(std::make_unique<LobbyOutbox>()) {
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Hello, .count = LobbyProtocol::kVersion, .text = options.playerName});
+    sendWritten();
+}
 
 LobbyConnection::~LobbyConnection() = default;
 
@@ -54,6 +63,7 @@ bool LobbyConnection::update(double now) {
 
     const std::shared_ptr<LobbyConnection> held = shared_from_this();
     updating = true;
+    time = now;
     bool heard = false;
     core::FailureList raised;
     // clang-format off
@@ -65,10 +75,13 @@ bool LobbyConnection::update(double now) {
     });
     // clang-format on
 
+    endWait();
     if (!ending) {
         for (std::size_t index = 0; index < lobbyPeers.size(); ++index) {
             raised.attempt([this, index, now] { lobbyPeers[index]->update(now); });
         }
+
+        outbox->flush(now);
     }
 
     updating = false;
@@ -83,11 +96,27 @@ bool LobbyConnection::update(double now) {
     return heard || hasEvents();
 }
 
+// The peer of a transport tells nothing of a server that it never reached, whatever its own limits are.
+void LobbyConnection::endWait() {
+    if (state != State::Connecting || ending) {
+        return;
+    }
+
+    connectingSince = connectingSince.value_or(time);
+    if (time - *connectingSince >= options.timeout) {
+        ending = "The lobby server did not answer.";
+    }
+}
+
 bool LobbyConnection::hasEvents() const noexcept {
     return std::ranges::any_of(lobbyPeers, [](const std::unique_ptr<LobbyPeer>& held) { return held->hasEvents(); });
 }
 
 void LobbyConnection::close() {
+    if (state == State::Connected) {
+        outbox->flush(time);
+    }
+
     finish("The app closed the connection to the lobby server.");
 }
 
@@ -98,17 +127,8 @@ void LobbyConnection::hear(const Peer::Event& event) {
 
     switch (event.kind) {
     case Peer::EventKind::Joined:
-        server = event.player;
         state = State::Connected;
-        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Hello, .count = LobbyProtocol::kVersion, .text = options.playerName});
-        sendWritten();
-        for (const std::vector<std::byte>& bytes : waiting) {
-            writer.clear();
-            writer.writeBytes(bytes);
-            sendWritten();
-        }
-
-        waiting.clear();
+        outbox->open(*peer, event.player);
         return;
     case Peer::EventKind::Left:
         ending = state == State::Connecting ? "The lobby server did not answer." : "The connection to the lobby server ended.";
@@ -147,6 +167,10 @@ void LobbyConnection::read(std::span<const std::byte> data, Peer::Channel channe
 
             answerSearch(received.place, lobbies, {});
             return;
+        }
+
+        if (received.kind == LobbyProtocol::Kind::Entered) {
+            outbox->setRate(received.bytesPerSecond, time);
         }
 
         if (const auto place = places.find(received.place); place != places.end()) {
@@ -192,8 +216,8 @@ void LobbyConnection::finish(std::string reason) {
     const std::shared_ptr<LobbyConnection> held = shared_from_this();
     state = State::Closed;
     message = std::move(reason);
+    outbox->close();
     peer.reset();
-    waiting.clear();
     updating = true;
     while (!searches.empty()) {
         answerSearch(searches.begin()->first, {}, message);
@@ -342,31 +366,18 @@ void LobbyConnection::removePeer(LobbyPeer& lobbyPeer) noexcept {
     }
 }
 
-// The connection may have ended without this side having read it, and then its peer takes nothing and tells the end at the next update.
 void LobbyConnection::sendWritten() {
-    if (state == State::Connecting) {
-        const std::span<const std::byte> bytes = writer.getBytes();
-        waiting.emplace_back(bytes.begin(), bytes.end());
-        return;
-    }
-
-    sendTo(Peer::Channel::ReliableOrdered);
+    outbox->sendRequest(writer.getBytes());
 }
 
 void LobbyConnection::relay(std::uint32_t place, std::uint32_t station, Peer::Channel channel, std::span<const std::byte> header, std::span<const std::byte> data) {
     LobbyProtocol::writeRelay(writer, place, station, header, data);
-    sendTo(channel);
+    outbox->sendCarried(channel, writer.getBytes());
 }
 
-void LobbyConnection::sendTo(Peer::Channel channel) {
-    if (state != State::Connected || ending) {
-        return;
-    }
-
-    try {
-        peer->send(server, channel, writer.getBytes());
-    } catch (const core::ContractError& error) {
-        core::Log::debug("A message to the lobby server was lost: {}", error.what());
+void LobbyConnection::requireRoom() const {
+    if (!outbox->hasRoom()) {
+        throw Failure::makeError(Failure::Code::Busy, std::format("More than {} bytes wait for the lobby server, which carries a bounded number of bytes for each player in a second, so it takes another message only once some of them left.", LobbyOutbox::kMaxWaitingBytes));
     }
 }
 

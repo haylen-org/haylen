@@ -153,6 +153,10 @@ void NetPlugin::findLobbies(std::string_view matchmaker, const core::Variant& fi
 
 // The two entries share an owner of their own, which ends as soon as the connection closes.
 std::shared_ptr<LobbyConnection> NetPlugin::connectLobbies(std::string_view name, Peer peer, LobbyConnection::Options options, const core::Lifetime& owner) {
+    if (stopping) {
+        throw std::logic_error("The app stops, so it connects to no other lobby server.");
+    }
+
     options.peerConnections = peerConnections;
     if (DirectSession::isSupported()) {
         options.makeDirectSession = [this](DirectSession::Options settings) { return createDirectSession(std::move(settings)); };
@@ -333,6 +337,7 @@ void NetPlugin::publishEvents(WebSocket& socket) {
 }
 
 void NetPlugin::stop(core::Engine&) {
+    stopping = true;
     core::FailureList failures;
     for (const std::shared_ptr<LobbyConnection>& connection : lobbyConnections) {
         failures.attempt([&connection] { connection->close(); });

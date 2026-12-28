@@ -31,6 +31,7 @@
 namespace haylen::net {
 
 class LobbyMatchmaker;
+class LobbyOutbox;
 class LobbyPeer;
 class LobbyPlace;
 class LobbyTransport;
@@ -38,12 +39,13 @@ class LobbyTransport;
 // The connection of one player to a `LobbyServer` over a client peer of any transport. It is a matchmaker, whose lobbies are those of the server, and a transport, whose peers join the members of a lobby, so a game that names them reaches the lobbies of its own server as it reaches those of a store. A peer of a lobby reaches the others through the server at once and moves each of them to a direct connection once one opens, without losing or reordering a message, where the networks of the two players allow it.
 class LobbyConnection final : public std::enable_shared_from_this<LobbyConnection> {
   public:
-    // The name that the other members of a lobby see, whether the peers look for direct connections and the STUN and TURN servers that help them. Two apps with UDP sockets connect over UDP, through the STUN servers that both name, and WebRTC reaches a page of a browser. With `localAddresses` the members of a lobby learn the addresses of this player in its own network, over either way, so two players of one house reach each other where their router sends no packet back into its own network. The network plugin gives what opens the connections: the function that makes a session over UDP, which is empty on a platform without UDP sockets, and the service of the platform for WebRTC.
+    // The name that the other members of a lobby see, whether the peers look for direct connections and the STUN and TURN servers that help them. Two apps with UDP sockets connect over UDP, through the STUN servers that both name, and WebRTC reaches a page of a browser. With `localAddresses` the members of a lobby learn the addresses of this player in its own network, over either way, so two players of one house reach each other where their router sends no packet back into its own network. A server that the peer did not reach within `timeout` seconds of the first update closes the connection, over any transport. The network plugin gives what opens the connections: the function that makes a session over UDP, which is empty on a platform without UDP sockets, and the service of the platform for WebRTC.
     struct Options {
         std::string playerName{};
         bool direct = true;
         std::vector<WebRtcSession::IceServer> iceServers{};
         bool localAddresses = false;
+        double timeout = 10.0;
         std::function<std::shared_ptr<DirectSession>(DirectSession::Options)> makeDirectSession{};
         platform::PeerConnectionsClient peerConnections{};
     };
@@ -58,7 +60,7 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     static constexpr std::uint64_t kMaxReliableSize = 262123;
     static constexpr std::uint64_t kMaxUnreliableSize = 1024;
 
-    // Takes the peer over, which may still connect. Throws `std::invalid_argument` for a peer that is not the client of its session, a name that is too long and an ICE server without addresses.
+    // Takes the peer over, which may still connect. Throws `std::invalid_argument` for a peer that is not the client of its session, a name that is too long, an ICE server without addresses and a timeout that is not above 0 or not finite.
     [[nodiscard]] static std::shared_ptr<LobbyConnection> create(Peer peer, const Options& options);
 
     LobbyConnection(const LobbyConnection&) = delete;
@@ -113,6 +115,7 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     void removePeer(LobbyPeer& lobbyPeer) noexcept;
 
     void hear(const Peer::Event& event);
+    void endWait();
     void read(std::span<const std::byte> data, Peer::Channel channel);
     void answerSearch(std::uint32_t request, std::span<const HaylenNetMatchmakerLobbyInfo> lobbies, std::string_view failure);
     void finish(std::string reason);
@@ -122,12 +125,14 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     void report(const core::ContractCallback& listener, const HaylenStruct& arguments);
     void raiseFailures();
 
-    // Sends the message that the writer holds, or keeps it until the server answers.
+    // Sends the message that the writer holds, which waits until the server answers.
     void sendWritten();
 
     // Sends a message to another peer of the lobby through the server, whose header the peer on the other side reads.
     void relay(std::uint32_t place, std::uint32_t station, Peer::Channel channel, std::span<const std::byte> header, std::span<const std::byte> data);
-    void sendTo(Peer::Channel channel);
+
+    // Throws the failure `busy` while more waits for the server than the connection keeps.
+    void requireRoom() const;
     [[nodiscard]] std::uint64_t getMaxMessageSize(Peer::Channel channel) const noexcept;
 
     Options options;
@@ -136,9 +141,10 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     std::unique_ptr<LobbyMatchmaker> matchmaker;
     std::unique_ptr<LobbyTransport> transport;
     std::optional<Peer> peer;
-    std::uint32_t server = 0;
     core::ByteWriter writer;
-    std::vector<std::vector<std::byte>> waiting;
+    std::unique_ptr<LobbyOutbox> outbox;
+    double time = 0.0;
+    std::optional<double> connectingSince;
     std::uint32_t nextNumber = 1;
     std::map<std::uint32_t, std::unique_ptr<LobbyPlace>> places;
     std::map<std::uint32_t, core::ContractCallback> searches;

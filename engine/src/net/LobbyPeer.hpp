@@ -115,6 +115,7 @@ class LobbyPeer final : public PeerProvider {
         std::uint64_t receivedBytes = 0;
         double roundTrip = 0.0;
         double pingedAt = 0.0;
+        double answeredAt = 0.0;
         double confirmedAt = 0.0;
     };
 
@@ -140,6 +141,7 @@ class LobbyPeer final : public PeerProvider {
     [[nodiscard]] std::map<std::uint32_t, Link>::iterator findStation(std::uint32_t other) noexcept;
     [[nodiscard]] bool isLeaving(std::uint32_t other) const noexcept;
     [[nodiscard]] Link& getLink(std::uint32_t other);
+    void sendReliable(Link& link, Peer::Channel channel, std::span<const std::byte> data);
     void writeHeader(Kind kind, std::uint64_t number);
     void relay(const Link& link, Kind kind, Peer::Channel channel, std::uint64_t number, std::span<const std::byte> data);
     void sendDirectly(const Link& link, Kind kind, Peer::Channel channel, std::uint64_t number, std::span<const std::byte> data);
@@ -147,6 +149,8 @@ class LobbyPeer final : public PeerProvider {
 
     // Reads a message that came either way, and tells whether it kept the form that every peer writes.
     [[nodiscard]] bool read(std::uint32_t other, Link& link, Peer::Channel channel, std::span<const std::byte> data);
+    void answerPing(Link& link, std::span<const std::byte> content);
+    [[nodiscard]] static double readTime(std::span<const std::byte> content);
     [[nodiscard]] bool take(std::uint32_t other, Link& link, Peer::Channel channel, std::uint64_t number, std::span<const std::byte> content);
     static void confirm(Stream& stream, std::uint64_t arrived);
 

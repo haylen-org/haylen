@@ -19,7 +19,7 @@ namespace haylen::net {
 // The messages that a lobby server and its players exchange over a peer. Each one starts with its kind, a byte, and holds only the fields of that kind, integers of variable length, texts after their length and the data of a lobby as a map. A place is the number that a player gives its place in one lobby, a member is the number of a player in a lobby, and a station is the number of the peer that a member opened there, which no later peer of the lobby takes again, so nothing that was sent to a peer reaches the next one. The reader treats every byte as hostile and throws `std::invalid_argument` for a message that breaks its form.
 class LobbyProtocol final {
   public:
-    static constexpr std::uint32_t kVersion = 1;
+    static constexpr std::uint32_t kVersion = 2;
 
     // The largest text of a name, an ID or an invite code, the largest signal of a direct connection, the largest data of a lobby and the most lobbies that one search answers, which together fit in one message.
     static constexpr std::size_t kMaxTextSize = 128;
@@ -80,6 +80,9 @@ class LobbyProtocol final {
         std::uint32_t station = 0;
         std::uint32_t count = 0;
         std::uint32_t ways = 0;
+
+        // The bytes that the server carries for the player in a second.
+        std::uint32_t bytesPerSecond = 0;
         Peer::Role role = Peer::Role::Member;
         MatchmakerClient::Visibility visibility = MatchmakerClient::Visibility::Public;
         LobbyRefusal refusal = LobbyRefusal::NotFound;

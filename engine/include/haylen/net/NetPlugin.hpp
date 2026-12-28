@@ -219,6 +219,9 @@ class NetPlugin final : public core::Plugin {
     std::vector<std::weak_ptr<UdpSession>> udpSessions;
     std::vector<std::weak_ptr<Lobby>> lobbies;
     std::vector<std::shared_ptr<LobbyConnection>> lobbyConnections;
+
+    // What hears that its lobby closed as the plugin stops may ask for another connection, which finds none.
+    bool stopping = false;
     std::vector<std::weak_ptr<LobbyServer>> lobbyServers;
     std::shared_ptr<PeerWatch> watch;
     core::LiveObjects<StateReplicator> replicators;

@@ -881,6 +881,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/Lobby.cpp
   src/net/LobbyConnection.cpp
   src/net/LobbyMatchmaker.cpp
+  src/net/LobbyOutbox.cpp
   src/net/LobbyPeer.cpp
   src/net/LobbyPlace.cpp
   src/net/LobbyProtocol.cpp

@@ -47,7 +47,6 @@ void LobbyPeer::send(std::uint32_t to, PeerClient::Channel channel, std::span<co
     }
 
     Link& link = getLink(to);
-    link.sentBytes += data.size();
     if (link.sendsDirectly && !reachesDirectly(link)) {
         fallBack(link);
     }
@@ -58,26 +57,31 @@ void LobbyPeer::send(std::uint32_t to, PeerClient::Channel channel, std::span<co
         } else {
             relay(link, Kind::Message, channel, 0, data);
         }
-
-        return;
+    } else {
+        sendReliable(link, channel, data);
     }
 
-    Stream& stream = channel == Peer::Channel::ReliableOrdered ? link.ordered : link.unordered;
-    ++stream.sent;
-    if (!link.sendsDirectly) {
-        relay(link, Kind::Message, channel, stream.sent, data);
-        return;
-    }
-
-    stream.kept.push_back({.number = stream.sent, .data = {data.begin(), data.end()}});
-    stream.keptBytes += data.size() + kEntryCost;
-    if (stream.keptBytes > kMaxKeptBytes) {
+    link.sentBytes += data.size();
+    if (link.ordered.keptBytes + link.unordered.keptBytes > kMaxKeptBytes) {
         core::Log::warning("The player {} confirmed none of the last {} megabytes of reliable messages, so its connection ended.", to, kMaxKeptBytes / kBytesPerMegabyte);
         disconnect(to);
-        return;
+    }
+}
+
+// A message that finds no room takes no number, since the other side would wait for it forever.
+void LobbyPeer::sendReliable(Link& link, Peer::Channel channel, std::span<const std::byte> data) {
+    Stream& stream = channel == Peer::Channel::ReliableOrdered ? link.ordered : link.unordered;
+    const std::uint64_t number = stream.sent + 1;
+    if (link.sendsDirectly) {
+        sendDirectly(link, Kind::Message, channel, number, data);
+        stream.kept.push_back({.number = number, .data = {data.begin(), data.end()}});
+        stream.keptBytes += data.size() + kEntryCost;
+    } else {
+        connection->requireRoom();
+        relay(link, Kind::Message, channel, number, data);
     }
 
-    sendDirectly(link, Kind::Message, channel, stream.sent, data);
+    stream.sent = number;
 }
 
 void LobbyPeer::receive(HaylenSink sink) noexcept {
@@ -238,17 +242,44 @@ bool LobbyPeer::read(std::uint32_t other, Link& link, Peer::Channel channel, std
 
             return true;
         case Kind::Ping:
-            relay(link, Kind::Pong, Peer::Channel::Unreliable, 0, content);
+            answerPing(link, content);
             return true;
-        case Kind::Pong:
-            link.roundTrip = std::max(0.0, updatedAt - core::ByteReader(content).readDouble());
-            return true;
+        case Kind::Pong: {
+            const double pingedAt = readTime(content);
+            if (pingedAt >= 0.0 && pingedAt <= updatedAt) {
+                link.roundTrip = updatedAt - pingedAt;
+                return true;
+            }
+
+            return false;
+        }
         default:
             return false;
         }
     } catch (const std::invalid_argument&) {
         return false;
     }
+}
+
+// The answer goes through the server at the cost of this player, so one that asks more often than a player does gets none.
+void LobbyPeer::answerPing(Link& link, std::span<const std::byte> content) {
+    static_cast<void>(readTime(content));
+    if (updatedAt - link.answeredAt < kPingInterval / 2.0) {
+        return;
+    }
+
+    link.answeredAt = updatedAt;
+    relay(link, Kind::Pong, Peer::Channel::Unreliable, 0, content);
+}
+
+double LobbyPeer::readTime(std::span<const std::byte> content) {
+    core::ByteReader reader(content);
+    const double time = reader.readDouble();
+    if (reader.getRemaining() > 0) {
+        throw std::invalid_argument("A ping of a lobby holds more than its time.");
+    }
+
+    return time;
 }
 
 // A message that comes twice went directly and then again through the server.
@@ -347,7 +378,7 @@ void LobbyPeer::measure(Link& link, double now) {
     relay(link, Kind::Ping, Peer::Channel::Unreliable, 0, time.getBytes());
 }
 
-// Only what went directly waits for a confirmation, since the server loses nothing.
+// Only what went directly waits for a confirmation, since the server loses nothing. A connection that has no room for it yet takes it later.
 void LobbyPeer::sendConfirmation(Link& link, double now) {
     const bool news = link.ordered.arrived != link.ordered.confirmed || link.unordered.arrived != link.unordered.confirmed;
     if (!news || now - link.confirmedAt < kConfirmationInterval || !reachesDirectly(link)) {
@@ -355,12 +386,21 @@ void LobbyPeer::sendConfirmation(Link& link, double now) {
     }
 
     link.confirmedAt = now;
-    link.ordered.confirmed = link.ordered.arrived;
-    link.unordered.confirmed = link.unordered.arrived;
     core::ByteWriter counts;
     counts.writeVarint(link.ordered.arrived);
     counts.writeVarint(link.unordered.arrived);
-    sendDirectly(link, Kind::Confirmation, Peer::Channel::ReliableUnordered, 0, counts.getBytes());
+    try {
+        sendDirectly(link, Kind::Confirmation, Peer::Channel::ReliableUnordered, 0, counts.getBytes());
+    } catch (const core::ContractError& error) {
+        if (!Failure::hasCode(error, Failure::Code::Busy)) {
+            throw;
+        }
+
+        return;
+    }
+
+    link.ordered.confirmed = link.ordered.arrived;
+    link.unordered.confirmed = link.unordered.arrived;
 }
 
 // The session names the players by their stations. A direct connection that opens after its player left or fell back is of no use.

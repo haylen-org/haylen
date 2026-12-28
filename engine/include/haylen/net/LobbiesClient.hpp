@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `463fc4568562858f3c6692c086c720f8bcd91edffb64f3f4742b7e8c300289bb`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `fa1c67cf8ec07f1261e030344136d5166b611b52edb6aa7879d15dca34758fbb`.
 #pragma once
 
 #include <cstdint>
@@ -28,6 +28,7 @@ class LobbiesClient final {
         bool relayedOnly{};
         std::span<const HaylenNetSessionsIceServer> iceServers{};
         bool localAddresses{};
+        double timeout{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetLobbiesConnectOptions toC(const ConnectOptions& value) noexcept {
@@ -39,6 +40,7 @@ class LobbiesClient final {
             result.iceServers = value.iceServers.data();
             result.iceServersCount = value.iceServers.size();
             result.localAddresses = value.localAddresses;
+            result.timeout = value.timeout;
             return result;
         }
         [[nodiscard]] static ConnectOptions fromC(const HaylenNetLobbiesConnectOptions& value) noexcept {
@@ -47,6 +49,7 @@ class LobbiesClient final {
             result.relayedOnly = value.relayedOnly;
             result.iceServers = value.iceServersCount == 0 ? std::span<const HaylenNetSessionsIceServer>() : std::span<const HaylenNetSessionsIceServer>(value.iceServers, value.iceServersCount);
             result.localAddresses = value.localAddresses;
+            result.timeout = value.timeout;
             result.next = value.header.next;
             return result;
         }

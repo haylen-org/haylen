@@ -5,6 +5,7 @@
 #include <cmath>
 #include <format>
 #include <functional>
+#include <limits>
 #include <stdexcept>
 
 #include "haylen/contract/HaylenContract.h"
@@ -104,7 +105,7 @@ void LobbyServer::hear(ClientKey key, const Peer::Event& event) {
     if (event.kind == Peer::EventKind::Joined) {
         Client& client = clients[key];
         client.requests = std::make_unique<RateLimit>(options.maxRequestsPerSecond, now);
-        client.bytes = std::make_unique<RateLimit>(options.maxBytesPerSecond, now);
+        client.bytes = std::make_unique<RateLimit>(RateLimit::withBurst(options.maxBytesPerSecond, options.maxBytesPerSecond * kBurstSeconds, now));
         client.failedJoins = std::make_unique<RateLimit>(RateLimit::withBurst(options.maxFailedJoinsPerMinute / kSecondsPerMinute, options.maxFailedJoinsPerMinute, now));
         client.address = event.address;
         return;
@@ -280,7 +281,7 @@ void LobbyServer::enter(ClientKey key, Client& client, std::uint32_t place, Lobb
         lobby.owner = number;
     }
 
-    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Entered, .place = place, .member = number, .count = lobby.maxMembers, .text = lobby.id, .code = lobby.code, .data = lobby.data});
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Entered, .place = place, .member = number, .count = lobby.maxMembers, .bytesPerSecond = getRate(), .text = lobby.id, .code = lobby.code, .data = lobby.data});
     send(key, Peer::Channel::ReliableOrdered);
     LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::OwnerChanged, .place = place, .member = lobby.owner});
     send(key, Peer::Channel::ReliableOrdered);
@@ -485,9 +486,12 @@ void LobbyServer::relay(ClientKey key, Client& client, Peer::Channel channel, st
     }
 
     LobbyProtocol::writeRelay(writer, other->place, member.station.number, {}, message.data);
-    const bool fits = writer.size() <= peers[other->client.first].getMaxMessageSize(channel);
-    if (!fits && channel == Peer::Channel::Unreliable) {
-        return;
+    if (writer.size() > peers[other->client.first].getMaxMessageSize(channel)) {
+        if (channel == Peer::Channel::Unreliable) {
+            return;
+        }
+
+        throw std::invalid_argument("The player sent a message without room for the headers of the lobby server.");
     }
 
     send(other->client, channel);
@@ -511,6 +515,11 @@ void LobbyServer::send(ClientKey key, Peer::Channel channel) {
     } catch (const core::ContractError&) {
         client->second.ended = true;
     }
+}
+
+// The players keep to the rate by themselves, so the message that enters one tells it.
+std::uint32_t LobbyServer::getRate() const noexcept {
+    return static_cast<std::uint32_t>(std::min(options.maxBytesPerSecond, static_cast<double>(std::numeric_limits<std::uint32_t>::max())));
 }
 
 // A player that leaves tells the members of its lobbies, whose connections may turn out to have ended too, so the walk repeats until none ended.

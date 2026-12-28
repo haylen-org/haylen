@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac4ae0de6dbe468641f0e46d86ab869cd0ef4859115085db3fda7bfe6042a310`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d73cabda093a1c1ebcb26e8ce666d1464611c413891d866161bbaa8673e358d9`.
 #pragma once
 
 #include <cstddef>
@@ -74,7 +74,7 @@ class ScriptedLobbiesProvider final : public haylen::net::LobbiesProvider, publi
 
   private:
     static void pushNetLobbiesConnectOptions(lua_State* L, const haylen::net::LobbiesClient::ConnectOptions& value) {
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.playerName);
         lua_setfield(L, -2, "playerName");
         haylen::lua::Stack::push(L, value.relayedOnly);
@@ -83,6 +83,8 @@ class ScriptedLobbiesProvider final : public haylen::net::LobbiesProvider, publi
         lua_setfield(L, -2, "iceServers");
         haylen::lua::Stack::push(L, value.localAddresses);
         lua_setfield(L, -2, "localAddresses");
+        haylen::lua::Stack::push(L, value.timeout);
+        lua_setfield(L, -2, "timeout");
     }
 
     static void pushNetLobbiesServerOptions(lua_State* L, const haylen::net::LobbiesClient::ServerOptions& value) {

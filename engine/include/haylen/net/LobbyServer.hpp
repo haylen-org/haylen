@@ -24,7 +24,7 @@ enum class LobbyRefusal : std::uint8_t;
 // The meeting place of the players of a game, which a dedicated server or an app runs over the server peers that it is given, such as the ones of a WebSocket server for pages and of a UDP session for native apps, so players of every platform share its lobbies. A player reaches it with a `LobbyConnection`, hosts a lobby, joins one by its ID or its invite code or searches the public ones by their data. The member that entered first after the owner left owns the lobby, and a lobby that its last member left ends. The server carries the signals of the direct connections between the members of a lobby, and the messages of those that no direct connection joins, within the bytes that each player may send. It keeps everything in memory, holds no account of a player and closes no peer but its own.
 class LobbyServer final {
   public:
-    // What one server takes: its lobbies, the members of each lobby, the lobbies that one player is in at once, the requests that a player makes in a second, where a search counts as ten, and the bytes that the server carries for a player in a second. A message or a signal counts its bytes and the data of a lobby its bytes for each member. A message without a guarantee and a signal beyond those bytes are lost, and a player that sends a reliable message or new data beyond them leaves its lobby.
+    // What one server takes: its lobbies, the members of each lobby, the lobbies that one player is in at once, the requests that a player makes in a second, where a search counts as ten, and the bytes that the server carries for a player in a second. A message or a signal counts its bytes and the data of a lobby its bytes for each member. The connections of the players keep to those bytes by themselves. A player that passes them for longer than a few seconds loses its signals and its messages without a guarantee, and leaves its lobby with a reliable message or new data.
     // The joins that name no lobby are counted for each player and for each address, so nobody finds a private lobby by trying invite codes over many connections. Both are the joins at once and those of a minute after, and the server then refuses every join until time makes room. The players behind one router or one proxy share an address.
     struct Options {
         std::uint32_t maxLobbies = 1000;
@@ -121,6 +121,9 @@ class LobbyServer final {
     static constexpr double kSearchCost = 10.0;
     static constexpr double kSecondsPerMinute = 60.0;
 
+    // The seconds of bytes that a player may send at once, since a network that stood still hands over what it held together.
+    static constexpr double kBurstSeconds = 4.0;
+
     explicit LobbyServer(const Options& value);
 
     void hear(ClientKey key, const Peer::Event& event);
@@ -147,6 +150,7 @@ class LobbyServer final {
     [[nodiscard]] static Member& getMember(Lobby& lobby, ClientKey key);
     [[nodiscard]] static Member* findStation(Lobby& lobby, std::uint32_t station) noexcept;
     [[nodiscard]] Lobby* findLobby(std::string_view name) noexcept;
+    [[nodiscard]] std::uint32_t getRate() const noexcept;
     [[nodiscard]] std::string makeId() const;
     [[nodiscard]] std::string makeCode() const;
 

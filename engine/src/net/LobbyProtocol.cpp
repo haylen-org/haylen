@@ -216,6 +216,7 @@ template <typename Archive, typename Subject> void LobbyProtocol::visit(Archive&
     case Kind::Entered:
         archive.number(message.member);
         archive.number(message.count);
+        archive.number(message.bytesPerSecond);
         archive.text(message.text, kMaxTextSize);
         archive.text(message.code, kMaxTextSize);
         archive.data(message.data);

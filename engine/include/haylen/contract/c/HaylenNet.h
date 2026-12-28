@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `f7e745b5cd4fcc0627b7c9cd56c34669c81d04fd2df2183dc59d7ce64846f9ad`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `db7b0438047059c9f4e1684ed716839b9907048c0bd31d532e997d113f3ee9f7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -451,6 +451,7 @@ typedef struct HaylenNetLobbiesConnectOptions {
     const HaylenNetSessionsIceServer* iceServers;
     size_t iceServersCount;
     bool localAddresses;
+    double timeout;
 } HaylenNetLobbiesConnectOptions;
 
 // The id of the type of `HaylenNetLobbiesConnectOptions`, the hash of `haylen.net.Lobbies.ConnectOptions`.

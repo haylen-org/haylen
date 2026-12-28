@@ -637,7 +637,7 @@ Makes a [`LobbyServer`](#lobbyserver), the meeting place of the players of a gam
 | `maxMembers` | integer | `64` | The members that one lobby may ask for. |
 | `maxLobbiesPerPlayer` | integer | `4` | The lobbies that one player is in at once. |
 | `maxRequestsPerSecond` | number | `100` | The requests that one player makes in a second, `10` or more, where a search counts as ten. A player that asks for more loses its connection. |
-| `maxBytesPerSecond` | number | `1048576` | The bytes that the server carries for one player in a second, `262144` or more. A message and a signal of a direct connection count their bytes, and new data of a lobby counts its bytes once for each member. Beyond them an unreliable message or a signal is lost, and a player that sends a reliable message or new data leaves its lobby. |
+| `maxBytesPerSecond` | number | `1048576` | The bytes that the server carries for one player in a second, `262144` or more. A message and a signal of a direct connection count their bytes, and new data of a lobby counts its bytes once for each member. The peers of the players keep to them by themselves: a reliable message waits for its turn and an unreliable one is lost, and once more than 4 MB wait, `peer:send` fails with the code `busy`. New data has no such brake, so an owner that changes it for seconds on end beyond them leaves its lobby. |
 | `maxFailedJoinsPerMinute` | number | `10` | The joins of one player that name no lobby, `1` or more, at once and then in each minute. Beyond them the server refuses every join of the player until time makes room. |
 | `maxAddressFailedJoinsPerMinute` | number | `60` | The same limit for all the players of one address together, so nobody tries invite codes over many connections. The addresses of one IPv6 network count as one, and players behind one router or one proxy share an address. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the server. |
@@ -661,6 +661,7 @@ Connects the player to a lobby server and returns a [`LobbyConnection`](#lobbyco
 | `direct` | boolean | `true` | Whether the peers of a lobby look for a direct connection to each player, over UDP between two native apps and over WebRTC when one of them runs in a page. With `false` the server carries every message, and no player learns the address of another one. |
 | `iceServers` | table | none | The STUN and TURN servers that help direct connections open, as in [`net.newWebRtcSession`](#netnewwebrtcsessionoptions). Native apps ask those that start with `stun:`, such as the UDP session of the lobby server itself, and without one they connect directly only through `localAddresses`. |
 | `localAddresses` | boolean | `false` | Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly. |
+| `timeout` | number | `10` | The seconds within which `peer` has to reach the server, above `0`, over any transport. After them the connection closes with the message `The lobby server did not answer.`. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the connection. |
 
 The transport takes the option `lobby` with the ID of a lobby that the player entered. Any member opens a peer with the role `'member'`, which reaches every other one, or the owner opens the `'server'` and the others the `'client'`. The ID of each player is the number of its member, so `peer.localPlayer` is `tonumber(lobby.localMember)`. A message goes through the server until a direct connection to its player opens, and again if that connection ends, without being lost or reordered.
@@ -2547,7 +2548,7 @@ Read-only string with the reason of a connection that closed, or an empty string
 
 | Sentence | Cause |
 | --- | --- |
-| `The lobby server did not answer.` | The peer never reached a server. |
+| `The lobby server did not answer.` | The peer reached no server within `timeout`. |
 | `The lobby server runs another version of Haylen. Build the server and the app with the same one.` | The two speak different versions of the protocol of lobbies. |
 | `The lobby server sent a message that this version of Haylen does not understand.` | The server of the address is no lobby server. |
 
@@ -2617,7 +2618,7 @@ end
 | Code | Cause |
 | --- | --- |
 | `badData` | The other side sent bytes that break the form of its protocol, or that no session of players or state replicator of the same types sends, or the bytes of `net.newReplay` are no recording. |
-| `busy` | The other side takes nothing more until it caught up, such as a server that allows no more streams at once or a UDP server that acknowledged nothing of a client for a while. The same call works later. The peer of a server never fails with it, since [a client that does not keep up leaves](../network/architecture.md#a-client-that-does-not-keep-up). |
+| `busy` | The other side takes nothing more until it caught up, such as a server that allows no more streams at once or a UDP server that acknowledged nothing of a client for a while. The same call works later. The peer of a lobby fails with it while more than 4 MB wait for the lobby server. Any other peer of a server never fails with it, since [a client that does not keep up leaves](../network/architecture.md#a-client-that-does-not-keep-up). |
 | `cancelled` | The owner or the cancellation of a call ended first, or the player turned the sign-in down. |
 | `failed` | Any other failure, such as a refused connection, a host that does not resolve or a port that another program holds. |
 | `invalid` | The call got a value that it does not take, such as an unknown option, an address of another scheme or broken bytes of MessagePack, or it does not fit the state of its object, such as a second peer of a session that holds one. |
@@ -2744,6 +2745,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A local network holds a server with its clients or members, never both.` | The method `network:addPeer` mixes members with a server or clients. |
 | `The player <id> does not reach the player <other>.` | The methods `peer:send`, `peer:stats` or `peer:disconnect`, or the method `session:tokenData` of a UDP session, name a player that the peer does not reach. |
 | `A message of <size> bytes is larger than the <largest> bytes that the channel "<channel>" carries.` | The data of `peer:send` is larger than `peer:maxMessageSize` of its channel. |
+| `More than <count> bytes wait for the lobby server, which carries a bounded number of bytes for each player in a second, so it takes another message only once some of them left.` | The method `peer:send` of a peer of a lobby sent more on the reliable channels than the lobby server carries, with the code `busy`. Send it again in a later frame. |
 | `The connection holds <count> pieces of messages that wait for the other side to acknowledge them, so it takes the <count> pieces of this message only once the other side acknowledged more.` | The method `peer:send` of the client of a UDP session or of a direct session sent more on the reliable channels than the network carries, with the code `busy`. Send it again in a later frame. |
 | `The peer is closed.` | A method of a peer ran after `peer:close`. |
 | `A WebSocket server needs the address to listen on in "host", such as "0.0.0.0" for every network of the machine.` | The option `host` of `net.newWebSocketServer` is empty. |
@@ -2798,6 +2800,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The options "maxLobbies", "maxMembers" and "maxLobbiesPerPlayer" of a lobby server are above 0.` | An option of `net.newLobbyServer` is `0`. |
 | `The option "maxRequestsPerSecond" of a lobby server is a number of 10 or more.` | The option is below `10` or not finite. |
 | `The option "maxBytesPerSecond" of a lobby server is a number of 262144 or more.` | The option is below the largest message or not finite. |
+| `The option "timeout" of a lobby connection is a number of seconds above 0.` | The option is not above `0` or not finite. |
 | `The options "maxFailedJoinsPerMinute" and "maxAddressFailedJoinsPerMinute" of a lobby server are numbers of 1 or more.` | One of the options is below `1` or not finite. |
 | `A lobby server serves its lobbies on the peer of a server, such as the one of "net.newWebSocketServer".` | The method `server:addPeer` of a lobby server got a peer with another role. |
 | `A lobby server needs a peer with a "maxMessageSize" of 109407 or more, which the answer of a search takes at most, and this one has <size>.` | The session of the peer of `server:addPeer` takes smaller messages. |

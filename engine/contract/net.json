@@ -1673,7 +1673,8 @@
             {"name": "playerName", "type": "string", "documentation": "The name of the player that the other members of a lobby see, up to 128 bytes."},
             {"name": "relayedOnly", "type": "bool", "documentation": "Whether the server carries every message and no player learns the address of another one, instead of the direct connections that the peers of a lobby look for."},
             {"name": "iceServers", "type": "list<struct<Sessions.IceServer>>", "documentation": "The STUN and TURN servers that help direct connections open."},
-            {"name": "localAddresses", "type": "bool", "documentation": "Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly."}
+            {"name": "localAddresses", "type": "bool", "documentation": "Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly."},
+            {"name": "timeout", "type": "f64", "documentation": "The seconds within which the peer has to reach the server, or the connection closes, above 0, where 0 takes the 10 of the default."}
           ]
         },
         {
