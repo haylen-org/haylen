@@ -1,4 +1,4 @@
--- The hero walks along the lane, turns around at its ends and swings the sword at the nearest enemy within reach.
+-- The hero walks along the lane, turns around at its ends and swings the sword at the nearest enemy within reach. Without health it falls, sleeps for a moment and gets up again.
 local animation2d = require('haylen.animation2d')
 local graphics2d = require('haylen.graphics2d')
 local m = require('haylen.math')
@@ -17,18 +17,25 @@ local bodyHeight = 20 * config.pixel
 function hero.new(quest, x)
     local self = setmetatable({quest = quest, x = x, y = quest.lane.ground, facing = 1, lift = 0, health = config.hero.health, cooldown = 0, resting = false}, hero)
     local art = quest.art.hero
-    self.sprite = graphics2d.newSprite(art.texture, {scaleX = config.pixel / config.detail, scaleY = config.pixel / config.detail, layer = config.layer.hero})
+    self.sprite = graphics2d.newSprite(art.texture, {scaleX = config.pixel / config.heroDetail, scaleY = config.pixel / config.heroDetail, layer = config.layer.hero})
     self.animator = animation2d.newSpriteAnimator(self.sprite)
-    for _, name in ipairs({'idle', 'walk', 'attack', 'hurt'}) do
-        self.animator:add(name, art[name])
+    for name, clip in pairs(art.clips) do
+        self.animator:add(name, clip)
     end
     -- Every frame stands its body in the middle of its cell, so the pivot holds when the frame flips.
     self.animator.pivotX, self.animator.pivotY = 0.5, 1
 
-    -- The second frame of the swing is the one where the blade reaches forward.
+    -- The third frame of the swing is the one where the blade reaches forward.
     self.animator:on('frame', function(event)
-        if event.name == 'attack' and event.frame == 2 then
+        if event.name == 'attack' and event.frame == 3 then
             quest:heroStrikes()
+        end
+    end, {owner = quest.owner})
+    self.animator:on('complete', function(event)
+        if event.name == 'fall' then
+            self.animator:play('rest')
+        elseif event.name == 'rise' then
+            self.resting = false
         end
     end, {owner = quest.owner})
     self.animator:play('walk')
@@ -39,8 +46,10 @@ function hero:bounds()
     return m.rect2d(self.x - bodyWidth / 2, self.y + self.lift - bodyHeight, bodyWidth, bodyHeight)
 end
 
-function hero:attacking()
-    return self.animator.current == 'attack' and not self.animator.finished
+-- Tells whether a swing or a flinch still plays, which walking and standing wait for.
+function hero:busy()
+    local clip = self.animator.current
+    return (clip == 'attack' or clip == 'hurt') and not self.animator.finished
 end
 
 function hero:update(dt, lane)
@@ -48,18 +57,21 @@ function hero:update(dt, lane)
     self.y = lane.ground
     self.x = m.clamp(self.x, lane.left, lane.right)
 
-    local target = self.quest:enemyInReach()
+    self.animator:update(dt)
     if self.resting then
-        self.animator:play('hurt')
-    elseif target then
+        return
+    end
+
+    local target = self.quest:enemyInReach()
+    if target then
         self.facing = target.x >= self.x and 1 or -1
         if self.cooldown == 0 then
             self.cooldown = config.hero.attackInterval
             self.animator:play('attack', true)
-        elseif not self:attacking() then
+        elseif not self:busy() then
             self.animator:play('idle')
         end
-    elseif not self:attacking() then
+    elseif not self:busy() then
         self.x = self.x + self.facing * config.hero.speed * dt
         if self.x >= lane.right or self.x <= lane.left then
             self.x = m.clamp(self.x, lane.left, lane.right)
@@ -67,8 +79,6 @@ function hero:update(dt, lane)
         end
         self.animator:play('walk')
     end
-
-    self.animator:update(dt)
 end
 
 function hero:hurt(damage)
@@ -77,14 +87,17 @@ function hero:hurt(damage)
     tween.to(self.sprite, 0.3, {flash = '#00FF4040'}, {overwrite = true, owner = self.quest.owner})
     if self.health == 0 then
         self:rest()
+    elseif not self:busy() then
+        self.animator:play('hurt', true)
     end
 end
 
--- A defeated hero sits down for a moment and gets up again with full health.
+-- A defeated hero falls, sleeps for a moment and gets up again with full health.
 function hero:rest()
     self.resting = true
+    self.animator:play('fall', true)
     timer.after(config.hero.restTime, function()
-        self.resting = false
+        self.animator:play('rise', true)
         self:heal(config.hero.health)
     end, {owner = self.quest.owner})
 end
@@ -122,7 +135,6 @@ function hero:draw()
     sprite.x = self.x
     sprite.y = self.y + self.lift
     sprite.flipHorizontal = self.facing < 0
-    sprite.color = self.resting and '#99FFFFFF' or '#FFFFFFFF'
     sprite:draw()
 end
 
