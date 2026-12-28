@@ -21,9 +21,9 @@ class ShaderStages:
 
     The command "restore <kind> <compiler> <sources>" restores the set of the hash of the shader sources, or else the newest one of the kind, which names the system or the slice of the job and its configuration, since a stage of another one never serves it. It takes only sets of the hash of the pin of the compiler, since no compiler takes a stage of another one, which would only fill the folder. The command "save <outcome>" uploads a set once the job made a stage, and otherwise nothing. A save only creates keys and never replaces an object, and the compiler finds a stage by the code that it compiles from, so no archive gives a build a stage of other code.
 
-    The bucket takes an object of 5 GiB at most in one request, while the stages of Windows, whose packages carry the most languages, take more than that compressed. So a set is one archive or several, whose names differ only in their number, and the name of a stage alone decides which of them holds it, so jobs that hold the same stages write the same archives. Each archive holds whole stages and serves without the others.
+    The bucket takes an object of 5 GiB at most in one request, while the stages of Windows, whose packages carry the most languages, take more than that compressed. So a set is one archive or several, whose names tell their number and the count of all, and the name of a stage alone decides which of them holds it, so jobs that hold the same stages write the same archives. Each archive holds whole stages and serves without the others.
 
-    The compiler dates a stage each time it takes or makes it, and the restore dates the stages it brings long before the job, so the dates tell the stages that the builds of the job used. A step that compiled the shaders and succeeded used every stage of them, and the set of its job, whose name starts with "whole-", holds those alone, so the stages of code that no longer exists leave the bucket. A step that failed or ran out of time used only some of them, and the set, whose name starts with "part-", also holds the restored ones that it did not come to, which the next job may need. A restore takes a whole set before any part of the same sources.
+    The compiler dates a stage each time it takes or makes it, and the restore dates the stages it brings long before the job, so the dates tell the stages that the builds of the job used. A step that compiled the shaders and succeeded used every stage of them, and the set of its job, whose name starts with "whole-", holds those alone, so the stages of code that no longer exists leave the bucket. A step that failed or ran out of time used only some of them, and the set, whose name starts with "part-", also holds the restored ones that it did not come to, which the next job may need. A restore takes a whole set that has all of its archives before any part of the same sources.
 
     The compiler keeps each stage as a frame of Zstandard of its own, and the stages of one shader share most of their bytes, so an archive holds them unpacked and compresses them together, and the restore packs each one again. The variants of a shader have about the same size, so an archive orders the stages of each stretch of time by their size, which puts those that share the most next to each other and takes about a third off the archive of a cold job.
 
@@ -101,7 +101,8 @@ class ShaderStages:
         for key, item in objects.items():
             sets.setdefault(ShaderStages.set_of(key), {})[key] = item
         exact = [name for name in sets if name.startswith(f"{ShaderStages.PREFIX}/{kind}/{sources}/")]
-        whole = [name for name in exact if name.rpartition("/")[2].startswith(ShaderStages.WHOLE)]
+        # A save that stopped between two archives left a set that lacks some, which serves as a part.
+        whole = [name for name in exact if name.rpartition("/")[2].startswith(ShaderStages.WHOLE) and len(sets[name]) == ShaderStages.count_of(next(iter(sets[name])))]
         if exact:
             # The parts of the same sources grow from one job that stopped to the next one, so the largest holds the most.
             chosen = max(whole or exact, key=lambda name: sum(item.size for item in sets[name].values()))
@@ -197,7 +198,7 @@ class ShaderStages:
 
             name = ShaderStages.name(start, written)
             for number, (archive, sizes) in enumerate(zip(archives, written, strict=True), start=1):
-                key = f"{name}.{number}{ShaderStages.SUFFIX}"
+                key = f"{name}.{number}-of-{len(archives)}{ShaderStages.SUFFIX}"
                 measure = f"{len(sizes)} stages, {sum(sizes.values())} bytes unpacked and {archive.stat().st_size} bytes compressed"
                 if self.bucket.create(archive, key):
                     print(f'Saved {measure}, as "{key}", {time.monotonic() - begun:.0f} seconds after the save began.')
@@ -276,6 +277,11 @@ class ShaderStages:
         """The name of the set that an archive belongs to, its key without its number."""
         folder, _, name = key.rpartition("/")
         return f"{folder}/{name.partition('.')[0]}"
+
+    @staticmethod
+    def count_of(key: str) -> int:
+        """How many archives the set of an archive has, which the key of each one tells."""
+        return int(key.removesuffix(ShaderStages.SUFFIX).rpartition("-of-")[2])
 
 
 if __name__ == "__main__":
