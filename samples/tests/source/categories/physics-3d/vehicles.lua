@@ -60,7 +60,7 @@ Vehicles.kinds = {
 }
 
 -- How the tank turns: under the throttle its inner track runs this share slower, which draws a wide arc, and without throttle its tracks run against each other, with as much gas as holds the turning rate in radians per second.
-Vehicles.tankTurn = {throttle = 0.2, slower = 0.45, rate = 1.1, gain = 2}
+Vehicles.tankTurn = {throttle = 0.2, slower = 0.65, rate = 1.1, gain = 2}
 
 -- The motorboat of 900 kilograms over a box of its hull, which floats with its keel about 0.2 meters under the water, and the propeller under its stern.
 Vehicles.boat = {start = {-6, -0.1, 7}, size = {1.5, 0.6, 3.9}, center = {0, -0.05, 0}, mass = 900, thrustPoint = {0, -0.3, 1.9}, maxThrust = 3000}
@@ -467,7 +467,7 @@ function Vehicles:codeText()
         wheel,
         'local drive = physics3d.vehicle(chassis)',
         steering,
-        self.picked == 'tank' and 'drive.forward, drive.leftRatio, drive.rightRatio = -y, x < 0 and 1 + 0.45 * x or 1, x > 0 and 1 - 0.45 * x or 1' or 'drive.forward, drive.right = -y, x',
+        self.picked == 'tank' and 'drive.forward, drive.leftRatio, drive.rightRatio = -y, x < 0 and 1 + 0.65 * x or 1, x > 0 and 1 - 0.65 * x or 1' or 'drive.forward, drive.right = -y, x',
         grip,
     }, '\n')
 end
