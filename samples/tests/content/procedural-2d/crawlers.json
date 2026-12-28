@@ -1,0 +1,99 @@
+{
+    "frames": {
+        "spider-abdomen": {
+            "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 369,
+                "h": 354
+            }
+        },
+        "spider-head": {
+            "frame": {
+                "x": 376,
+                "y": 0,
+                "w": 216,
+                "h": 210
+            }
+        },
+        "spider-thigh": {
+            "frame": {
+                "x": 376,
+                "y": 214,
+                "w": 138,
+                "h": 59
+            }
+        },
+        "spider-shin": {
+            "frame": {
+                "x": 660,
+                "y": 266,
+                "w": 106,
+                "h": 43
+            }
+        },
+        "spider-foot": {
+            "frame": {
+                "x": 520,
+                "y": 275,
+                "w": 86,
+                "h": 38
+            }
+        },
+        "centipede-head": {
+            "frame": {
+                "x": 596,
+                "y": 0,
+                "w": 173,
+                "h": 147
+            }
+        },
+        "centipede-segment": {
+            "frame": {
+                "x": 776,
+                "y": 0,
+                "w": 129,
+                "h": 140
+            }
+        },
+        "centipede-tail": {
+            "frame": {
+                "x": 776,
+                "y": 144,
+                "w": 163,
+                "h": 127
+            }
+        },
+        "centipede-antenna": {
+            "frame": {
+                "x": 596,
+                "y": 151,
+                "w": 168,
+                "h": 61
+            }
+        },
+        "centipede-thigh": {
+            "frame": {
+                "x": 660,
+                "y": 216,
+                "w": 94,
+                "h": 46
+            }
+        },
+        "centipede-shin": {
+            "frame": {
+                "x": 520,
+                "y": 216,
+                "w": 135,
+                "h": 55
+            }
+        }
+    },
+    "meta": {
+        "image": "crawlers.png",
+        "size": {
+            "w": 1024,
+            "h": 354
+        }
+    }
+}

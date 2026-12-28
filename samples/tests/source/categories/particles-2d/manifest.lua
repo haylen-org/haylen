@@ -26,5 +26,7 @@ return {
         {code = 'PRT-031', dimension = '2d', title = 'Lights and shading', description = 'A night scene lit by a flickering fire, glowing embers and fireflies, with emission, unshaded particles and an unlit canvas.', module = 'lights-shading'},
         {code = 'PRT-032', dimension = '2d', title = 'Trails and ribbons', description = 'Neon sparks that draw ribbons behind them and a blade ribbon that follows the cursor.', module = 'trails-ribbons'},
         {code = 'PRT-033', dimension = '2d', title = 'Pixel art effects', description = 'Pixel effects snapped to their grid, turned by quarter turns and held in their palette, next to the same effects without them.', module = 'pixel-art'},
+        {code = 'PRT-036', dimension = '2d', title = 'Fire', description = 'A torch of flames, embers and smoke from three emitters, each with its switch, that follows the cursor in its own glow.', module = 'fire'},
+        {code = 'PRT-037', dimension = '2d', title = 'Fireworks', description = 'Rockets with trails over a sleeping village that burst into balls, rings and golden willows of stars and light it up.', module = 'fireworks'},
     },
 }
