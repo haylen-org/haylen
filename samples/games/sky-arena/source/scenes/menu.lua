@@ -14,7 +14,7 @@ local Menu = {}
 Menu.__index = Menu
 
 function Menu.new()
-    return setmetatable({}, Menu)
+    return setmetatable({last = 'arena'}, Menu)
 end
 
 function Menu:load(context)
@@ -39,35 +39,35 @@ function Menu:enter()
         },
     }, {owner = self})
     hangar.gui = self.gui
-    self.gui:command('arena', 'focus')
+    self.gui:command(self.last, 'focus')
 end
 
 -- The first button flies at once into the arena, where the player meets everyone else.
 function Menu:buttons()
     local buttons = {
-        Menu.button('arena', 'menu.fly', function()
+        self:button('arena', 'menu.fly', function()
             Menu.play('enter')
         end, {sound = 'confirm'}),
         ui.row{gap = 16, self:opener('duel'), self:opener('squad')},
         ui.row{
             gap = 16,
-            Menu.button('training', 'menu.training', function()
+            self:button('training', 'menu.training', function()
                 Menu.play('practice')
             end, {variant = 'default', sound = 'confirm'}),
-            Menu.button('settings', 'menu.settings', function()
+            self:button('settings', 'menu.settings', function()
                 scene.push(require('scenes.settings').new(self))
             end, {variant = 'default'}),
         },
     }
     if haylen.canQuit() then
-        buttons[#buttons + 1] = Menu.button('quit', 'menu.quit', haylen.quit, {variant = 'default'})
+        buttons[#buttons + 1] = self:button('quit', 'menu.quit', haylen.quit, {variant = 'default'})
     end
     return buttons
 end
 
 -- A match with friends asks first who invites whom.
 function Menu:opener(mode)
-    return Menu.button(mode, 'modes.' .. mode .. '.title', function()
+    return self:button(mode, 'modes.' .. mode .. '.title', function()
         scene.push(require('scenes.start').new(mode, self))
     end, {})
 end
@@ -76,9 +76,13 @@ function Menu.play(way)
     scene.push(require('scenes.match').new({mode = 'arena', way = way}), {duration = 0.5, color = '#FF1E1B33'})
 end
 
-function Menu.button(id, key, action, options)
+-- Makes a button that has the focus again once the screen that it opened closes, so a gamepad or a remote goes on from there.
+function Menu:button(id, key, action, options)
     options.grow = 1
-    return widgets.button(id, key, action, options)
+    return widgets.button(id, key, function()
+        self.last = id
+        action()
+    end, options)
 end
 
 -- The screens over the menu are transparent, so it hides its own buttons under them.
@@ -89,6 +93,7 @@ end
 function Menu:resume()
     window.setBackLeavesApp(true)
     self.gui.visible = true
+    self.gui:command(self.last, 'focus')
 end
 
 -- Moves the fight on, also for the screens that show over it.
