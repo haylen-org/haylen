@@ -3,15 +3,18 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/NetworkConditions.hpp"
 #include "haylen/net/PeerWatch.hpp"
+#include "haylen/test/FakeNetPeer.hpp"
 #include "net/PeerContractTest.hpp"
 #include "net/PeerMembersContractTest.hpp"
 #include "support/AllocationTracker.hpp"
@@ -215,6 +218,37 @@ TEST_F(PeerWatchTest, MeasuresTheConnectionToEveryPlayer) {
     step(0.1);
     static_cast<void>(read(0));
     EXPECT_TRUE(readConnections().empty());
+}
+
+// A transport that has no room keeps the messages of that player waiting in their order, while those to the other players go on.
+TEST_F(PeerWatchTest, HoldsTheMessagesThatABusyTransportRefuses) {
+    test::FakeNetPeer transport;
+    std::vector<std::string> carried;
+    std::size_t room = 1;
+    transport.answers.getMaxMessageSize = [](Peer::Channel) { return std::uint64_t{1024}; };
+    // clang-format off
+    transport.answers.send = [&carried, &room](std::uint32_t player, Peer::Channel, std::span<const std::byte> data) {
+        if (player == 2 && room == 0) {
+            throw Failure::makeError(Failure::Code::Busy, "The transport has no room.");
+        }
+
+        room -= player == 2 ? 1 : 0;
+        carried.emplace_back(reinterpret_cast<const char*>(data.data()), data.size());
+    };
+    // clang-format on
+    const Peer peer = watch->watch(Peer(transport.getClient()));
+    watch->setConditions({.latency = 0.1});
+    for (const std::string_view text : {"First", "Second", "Third"}) {
+        peer.send(2, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf(text));
+    }
+    peer.send(3, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Other"));
+
+    step(0.2);
+    EXPECT_EQ(carried, (std::vector<std::string>{"First", "Other"}));
+
+    room = 2;
+    step(0.01);
+    EXPECT_EQ(carried, (std::vector<std::string>{"First", "Other", "Second", "Third"}));
 }
 
 // The peer that carries the session of a lobby neither waits nor counts, since the peers of the matches over it do.

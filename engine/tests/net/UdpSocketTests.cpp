@@ -199,6 +199,60 @@ TEST_F(UdpSocketTest, ReportsNothingOnceDetached) {
     EXPECT_EQ(seen.events, (std::vector<std::string>{"opened"}));
 }
 
+// A socket that nobody pumps, such as one of a minimized window, holds a bounded number of bytes, and it reads on once it is pumped.
+TEST_F(UdpSocketTest, HoldsABoundedNumberOfBytesUntilItIsPumped) {
+    static constexpr std::size_t kDatagrams = 1024;
+    static constexpr std::size_t kDatagramsPerRound = 4;
+    static constexpr std::size_t kDatagramSize = 8192;
+    static constexpr std::size_t kMegabyte = std::size_t{1024} * 1024;
+    UdpSocket sender(jobs, {.host = "127.0.0.1"});
+    UdpSocket receiver(jobs, {.host = "127.0.0.1"});
+    ASSERT_TRUE(pumpUntil({&sender, &receiver}, [&] { return sender.getState() == UdpSocket::State::Open && receiver.getState() == UdpSocket::State::Open; }));
+
+    std::size_t delivered = 0;
+    std::string last;
+    // clang-format off
+    std::ignore = receiver.received.connect([&delivered, &last](std::span<const std::uint8_t> bytes, std::string_view, int) {
+        delivered += bytes.size();
+        last.assign(bytes.begin(), bytes.end());
+    });
+    // clang-format on
+
+    const std::vector<std::uint8_t> datagram(kDatagramSize, 1);
+    for (std::size_t sent = 0; sent < kDatagrams; sent += kDatagramsPerRound) {
+        for (std::size_t index = 0; index < kDatagramsPerRound; ++index) {
+            sender.send("127.0.0.1", receiver.getPort(), datagram);
+        }
+
+        ASSERT_TRUE(pumpUntil({&sender}, [&] { return sender.getBufferedAmount() == 0; }));
+    }
+
+    // The 8 MiB that were sent pass the bound of 4 MiB by far, and one read of the event loop may pass it by its batch.
+    receiver.pump();
+    EXPECT_GT(delivered, 3 * kMegabyte);
+    EXPECT_LT(delivered, 5 * kMegabyte);
+
+    std::ignore = settle(receiver);
+    sender.send("127.0.0.1", receiver.getPort(), bytesOf("after"));
+    EXPECT_TRUE(pumpUntil({&sender, &receiver}, [&] { return last == "after"; }));
+}
+
+// The system refuses a datagram to every machine of the network from a socket that did not ask for it, which loses that datagram alone.
+TEST_F(UdpSocketTest, StaysOpenOnceTheSystemRefusesADatagram) {
+    UdpSocket socket(jobs);
+    Seen seen;
+    record(socket, seen);
+    ASSERT_TRUE(pumpUntil({&socket}, [&] { return socket.getState() == UdpSocket::State::Open; }));
+
+    socket.send("255.255.255.255", socket.getPort(), bytesOf("everyone"));
+    ASSERT_TRUE(pumpUntil({&socket}, [&] { return !seen.failure.empty(); }));
+    EXPECT_EQ(socket.getState(), UdpSocket::State::Open);
+
+    socket.send("127.0.0.1", socket.getPort(), bytesOf("still here"));
+    ASSERT_TRUE(pumpUntil({&socket}, [&] { return !seen.datagrams.empty(); }));
+    EXPECT_EQ(seen.datagrams[0].data, "still here");
+}
+
 // Options and sends that UDP cannot carry fail at once with a sentence that says what the socket takes.
 TEST_F(UdpSocketTest, RefusesWhatUdpCannotCarry) {
     EXPECT_THROW(UdpSocket(jobs, {.host = ""}), std::invalid_argument);

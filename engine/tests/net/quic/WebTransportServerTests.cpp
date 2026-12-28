@@ -180,6 +180,35 @@ TEST_F(WebTransportServerTest, RefusesAClientThatTrustsAnotherCertificate) {
     EXPECT_FALSE(harness.getServer().hasEvents());
 }
 
+// The system refuses every datagram to the address of every machine, as a phone refuses them while it changes its network, and QUIC sends them again instead of ending the session.
+TEST_F(WebTransportServerTest, KeepsTheSessionOfAClientWhoseDatagramsTheSystemRefuses) {
+    using Event = platform::WebTransportsClient::Event;
+    std::vector<platform::WebTransportsClient::EventKind> heard;
+    const HaylenCallback listener = core::ContractCallback::make<Event>([&heard](const Event& event) { heard.push_back(event.kind); });
+    const platform::WebTransportConnectionClient connection = harness.getTransports().open({.url = "https://255.255.255.255:4433/match"}, listener);
+
+    UdpSocket witness(harness.getJobs());
+    bool refused = false;
+    std::ignore = witness.failed.connect([&refused](std::string_view) { refused = true; });
+    // clang-format off
+    harness.stepUntil([&witness] {
+        witness.pump();
+        return witness.getState() == UdpSocket::State::Open;
+    });
+    witness.send("255.255.255.255", 4433, std::vector<std::uint8_t>{1});
+    harness.stepUntil([&witness, &refused] {
+        witness.pump();
+        return refused;
+    });
+    // clang-format on
+    for (int index = 0; index < PeerHarness::kSettleSteps; ++index) {
+        harness.step();
+    }
+
+    EXPECT_TRUE(heard.empty());
+    connection.release();
+}
+
 TEST_F(WebTransportServerTest, TellsAClientOfItsEndOnceWhenTheListenerOfTheFailureFails) {
     using Event = platform::WebTransportsClient::Event;
     using EventKind = platform::WebTransportsClient::EventKind;
