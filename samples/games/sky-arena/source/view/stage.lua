@@ -6,6 +6,7 @@ local window = require('haylen.window')
 
 local Art = require('view.art')
 local Effects = require('view.effects')
+local Labels = require('view.labels')
 local Plane = require('rules.plane')
 local Planes = require('view.planes')
 local Ranks = require('rules.ranks')
@@ -24,7 +25,7 @@ function Stage.new(match, options)
     local camera = graphics2d.newCamera()
     camera.maxShakeAngle = 0.012
     return setmetatable({
-        match = match, quiet = options.quiet, shift = options.shift or 0, camera = camera, sea = Sea.new(match.world.mode), effects = Effects.new(), tracers = Tracers.new(),
+        match = match, quiet = options.quiet, shift = options.shift or 0, camera = camera, sea = Sea.new(match.world.mode), effects = Effects.new(), tracers = Tracers.new(), labels = Labels.new(),
         poses = {}, shown = {}, loot = {}, balloons = {}, covers = {}, time = 0, radius = match.world.radius, reach = 1,
     }, Stage)
 end
@@ -64,6 +65,7 @@ function Stage:update(dt)
     end)
     self.effects:update(dt)
     self:follow(dt)
+    self.labels:arrange(world, self.shown, self.match.slot, self:letterSize(), dt)
 end
 
 -- Compares a plane with the last frame. A duel that rolls back may take a shot away again and bring it a moment later, which shows only once.
@@ -252,16 +254,15 @@ function Stage:play(name, place, volume)
     end
 end
 
--- Returns how the names of the planes show in this frame.
-function Stage:label(own)
-    local zoom = self.camera.zoom.x
-    return {
-        own = own,
-        size = math.max(Stage.letters, Stage.points * window.dpiScale() / (viewport.pixelsPerUnit() * zoom)),
-        clear = function(x, y)
-            return self:clearance(self.camera:worldToScreen(x, y - 110))
-        end,
-    }
+-- Returns the size of the names in units of the map, which grows where the screen is small.
+function Stage:letterSize()
+    return math.max(Stage.letters, Stage.points * window.dpiScale() / (viewport.pixelsPerUnit() * self.camera.zoom.x))
+end
+
+function Stage:drawLabel(slot, size)
+    local world, x = self.match.world, self.shown[slot].x
+    local clear = self:clearance(self.camera:worldToScreen(x, self.shown[slot].y - 110))
+    self.labels:draw(world.planes[slot], world.roster[slot], x, size, slot == self.match.slot, clear)
 end
 
 -- Returns 1 for a place of the screen away from the HUD, 0 for one under it and the way between them over a short distance.
@@ -287,17 +288,19 @@ function Stage:draw()
     self.sea:drawStorm(wide, self.radius)
     self:drawBalloons(world, wide)
     self:drawLoot(world, wide)
-    local label = self:label(false)
+    local size = self:letterSize()
     for slot, plane in pairs(world.planes) do
         local pose, pilot = self.poses[slot], world.roster[slot]
         if pose and pilot and slot ~= self.match.slot and Sea.shows(wide, pose.shown.x, pose.shown.y, 260) then
-            Planes.draw(plane, pilot, pose, label)
+            Planes.draw(plane, pilot, pose)
+            self:drawLabel(slot, size)
         end
     end
 
     local own = self.match.slot
     if own and self.poses[own] and world.roster[own] then
-        Planes.draw(world.planes[own], world.roster[own], self.poses[own], self:label(true))
+        Planes.draw(world.planes[own], world.roster[own], self.poses[own])
+        self:drawLabel(own, size)
     end
     self.tracers:draw(own)
     self.effects:draw()

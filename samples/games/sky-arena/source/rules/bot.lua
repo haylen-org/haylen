@@ -6,6 +6,7 @@ local Guns = require('rules.guns')
 local Modes = require('rules.modes')
 local Plane = require('rules.plane')
 local Sky = require('rules.sky')
+local World = require('rules.world')
 
 -- A bot looks around every `beat` steps, up to `sight` units far, and fires from closer than `range`.
 local Bot = {
@@ -89,7 +90,7 @@ function Bot:wander(state, plane)
     end
 
     if not self.goal or (self.goal.x - plane.x) ^ 2 + (self.goal.y - plane.y) ^ 2 < 90000 then
-        local angle, reach = self:random() * m.tau, math.sqrt(self:random()) * state.radius * 0.8
+        local angle, reach = self:random() * m.tau, math.sqrt(self:random()) * state.radius * World.busy
         self.goal = {x = m.cos(angle) * reach, y = m.sin(angle) * reach}
     end
     return self:goTo(plane, self.goal.x, self.goal.y)

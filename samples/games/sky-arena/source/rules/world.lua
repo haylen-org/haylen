@@ -8,8 +8,8 @@ local Plane = require('rules.plane')
 local Ranks = require('rules.ranks')
 local Sky = require('rules.sky')
 
--- The kinds of what falls from planes and balloons, by their numbers, and the sizes and times of a match in units and steps.
-local World = {star = 1, wrench = 2, fan = 3, rapid = 4, shield = 5, lootReach = 86, lootLife = 1500, balloonReach = 62, balloonHealth = 30, balloonSpace = 900, powerTime = 720, shieldSize = 60, calmTime = 100, mostFired = 3}
+-- The kinds of what falls from planes and balloons, by their numbers, and the sizes and times of a match in units and steps. The balloons rise within the share `busy` of the sky, so the fight stays away from the storm.
+local World = {star = 1, wrench = 2, fan = 3, rapid = 4, shield = 5, lootReach = 86, lootLife = 1500, balloonReach = 62, balloonHealth = 30, balloonSpace = 900, busy = 0.7, powerTime = 720, shieldSize = 60, calmTime = 100, mostFired = 3}
 
 function World.new(mode, seed)
     local rules = Modes[mode]
@@ -274,7 +274,7 @@ end
 -- Raises a balloon at the first of a few random places that lies far from every other one.
 function World.raiseBalloon(state, balloon)
     for _ = 1, 12 do
-        local angle, reach = World.random(state) * m.tau, math.sqrt(World.random(state)) * state.radius * 0.88
+        local angle, reach = World.random(state) * m.tau, math.sqrt(World.random(state)) * state.radius * World.busy
         balloon.x, balloon.y = m.cos(angle) * reach, m.sin(angle) * reach
         if World.isAlone(state, balloon) then
             break

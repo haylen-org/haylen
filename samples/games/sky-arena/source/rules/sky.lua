@@ -1,7 +1,7 @@
 -- The places of the map that the rules know: the air bases, where planes start and mend, on a ring around the middle.
 local m = require('haylen.math')
 
-local Sky = {baseReach = 330, ring = 0.58}
+local Sky = {baseReach = 330, ring = 0.48}
 
 -- Returns the place of a base of a sky and the angle that its runway points to. The picture of a base shows a level runway, so planes leave to the right from the bases on the left and to the left from the others.
 function Sky.base(rules, index)

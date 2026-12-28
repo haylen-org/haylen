@@ -122,9 +122,9 @@ function Sea:drawStorm(view, radius)
         return
     end
 
-    graphics2d.drawRing(0, 0, radius + 1500, 2800, '#8C16203F', {layer = Sea.layers.storm})
+    graphics2d.drawRing(0, 0, radius + 1750, 2800, '#8C16203F', {layer = Sea.layers.storm})
     for ring = 0, 3 do
-        local out = radius + 170 + ring * 330
+        local out = radius + 500 + ring * 330
         local count = math.floor(out * math.pi * 2 / 420)
         local turn = self.time * (0.016 + ring * 0.004) * (ring % 2 == 0 and 1 or -1)
         for index = 1, count do

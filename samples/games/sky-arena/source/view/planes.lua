@@ -1,5 +1,4 @@
 -- Draws the planes. A plane rolls through three painted frames, whose mirror images roll to the other side, and turns its propeller, its shadow and its trails by code.
-local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 
 local Art = require('view.art')
@@ -35,7 +34,7 @@ function Planes.pose(plane, pose, dt)
     end
 end
 
-function Planes.draw(plane, pilot, pose, label)
+function Planes.draw(plane, pilot, pose)
     local x, y, angle = pose.shown.x, pose.shown.y, pose.shown.angle
     if plane.fallen > 0 then
         Planes.drawFalling(plane, pilot, pose, x, y, angle)
@@ -54,7 +53,6 @@ function Planes.draw(plane, pilot, pose, label)
         graphics2d.drawCircle(x, y, swell, '#332EA8FF', {layer = Planes.layer})
         graphics2d.drawRing(x, y, swell, 5, '#D9BFE6FF', {layer = Planes.layer})
     end
-    Planes.drawName(plane, pilot, rank, x, y, label)
 end
 
 -- Draws the frame whose roll is the closest, squeezed to the exact roll, so a plane rolls without a jump between its frames.
@@ -117,25 +115,6 @@ function Planes.drawFalling(plane, pilot, pose, x, y, angle)
     local size, turn = Planes.size * (1 - share * 0.55), angle + share * share * 9
     Planes.drawBody(pilot.livery, 0.6, x + 74 * (1 - share), y + 96 * (1 - share), turn, size * 0.86, '#47001A3C', 3)
     Planes.drawBody(pilot.livery, 0.6, x, y, turn, size, '#FF8A86A0', 5)
-end
-
--- Writes the name over a plane, with its strength once it lost some. A small screen shows the letters larger, and `clear` tells how much of them the HUD leaves free.
-function Planes.drawName(plane, pilot, rank, x, y, label)
-    local alpha = math.floor(label.clear(x, y) * 255)
-    if alpha == 0 then
-        return
-    end
-
-    local top, size, outline = y - 104, label.size, string.format('#%02X1E1B33', alpha)
-    local font = assets.font('fonts/lilita-one-regular.ttf')
-    graphics2d.drawText(font, pilot.name, x, top, {size = size, color = string.format('#%02X%s', alpha, label.own and 'FFC93C' or 'FFFFFF'), outlineWidth = size * 0.16, outlineColor = outline, anchor = {0.5, 1}, layer = 8})
-
-    local health = Ranks[rank].health
-    if plane.health < health and not label.own then
-        local width, color = size * 3.3, plane.health * 3 < health and 'FF6B4A' or '5CC8FF'
-        graphics2d.drawShape({x - width / 2 - 3, top + 3, width + 6, 13}, {radius = 6, color = outline, layer = 8})
-        graphics2d.drawShape({x - width / 2, top + 6, width * plane.health / health, 7}, {radius = 3, color = string.format('#%02X%s', alpha, color), layer = 8})
-    end
 end
 
 return Planes
