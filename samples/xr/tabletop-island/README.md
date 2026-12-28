@@ -33,8 +33,8 @@ These launch arguments open one moment, for a capture or a UI test:
 | Rain | Hold the cloud | Hold the trigger on the cloud | Pick `Rain` and hold the land, or drag the cloud | `Rain` and Space | `Rain` and the south button | `Rain` and Select |
 | Plant | Take a seed from the bowl and let it go | The trigger on the bowl | Pick `Plant` and press the land, or drag a seed out of the bowl | `Plant` and Space | `Plant` and the south button | `Plant` and Select |
 | Move the hour | Hold the sun or the moon and take it along the arch | The trigger on the sun | Drag the sun, or pick `Time` and drag | `Time` and Space | `Time` and the south button | `Time` and Select |
-| Pick up an animal | Pinch it | The trigger on it | Drag it | None | None | None |
-| Look around | Walk, the sticks | The sticks, or the trigger held on the floor to step there | A drag beside the island, two fingers, the wheel | None | The right stick | None |
+| Pick up an animal | Pinch it | The trigger on it | Drag it | Hold `F` with the ring beside it | Hold the north button with the ring beside it | None |
+| Look around | Walk, the sticks | The sticks, or the trigger held on the floor to step there | A drag beside the island, two fingers, the wheel | `Z` and `X` to go away and come nearer | The right stick, and a press of either stick to go away or come nearer | None |
 | Next tool | None | None | The bar | `E` and `Q` | The shoulders | Play and pause |
 
 In a headset the right stick turns in steps of 30 degrees or smoothly, and the edges of the views darken while the person walks or turns smoothly. A wooden sign on the table shows who lives on the island and holds the turning, a switch for people who sit and the way out. In the room of the person the island follows their gaze over the surfaces that the device finds until they put it down, and an anchor keeps it there.

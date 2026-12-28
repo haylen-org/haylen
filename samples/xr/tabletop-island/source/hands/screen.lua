@@ -16,6 +16,10 @@ local Screen = haylen.class('Screen')
 Screen.ringSpeed = 0.24
 Screen.turnSpeed = 520
 
+-- How far from the ring an animal may stand to be taken, in meters, and how many notches of a wheel a second of the zoom of the keys counts as.
+Screen.takeReach = 0.06
+Screen.zoomSpeed = 8
+
 -- How long the ring of the keys shows after its last move, in seconds. On a television, which has no pointer, it always shows.
 Screen.linger = system.info().deviceKind == 'tv' and math.huge or 6
 
@@ -25,6 +29,8 @@ function Screen.defineActions()
     input.defineAction({name = 'lift', type = 'button', bindings = {'axis:rightTrigger+'}})
     input.defineAction({name = 'sink', type = 'button', bindings = {'axis:leftTrigger+'}})
     input.defineAction({name = 'turn', type = 'vector', bindings = {'stick:right'}})
+    input.defineAction({name = 'take', type = 'button', bindings = {'key:f', 'button:north'}})
+    input.defineAction({name = 'zoom', type = 'axis', positive = {'key:x', 'button:rightStick'}, negative = {'key:z', 'button:leftStick'}})
     input.defineAction({name = 'nextTool', type = 'button', bindings = {'key:e', 'button:rightShoulder', 'key:pause'}})
     input.defineAction({name = 'previousTool', type = 'button', bindings = {'key:q', 'button:leftShoulder'}})
 end
@@ -35,6 +41,7 @@ function Screen:init(world, island, things, cloud, camera, orbit, heightField, t
     self.grip = Grip(island, cloud, on)
     self.marker = Marker(world, heightField)
     self.ring = m.vec3(0.05, 0, 0.12)
+    self.taking = false
     self.shownFor = Screen.linger == math.huge and Screen.linger or 0
 end
 
@@ -63,6 +70,7 @@ function Screen:update(dt)
     end
     if Screen.holdsKeys() and not self.pointer then
         turn = turn + self:followKeys(dt)
+        zoom = zoom + input.value('zoom') * Screen.zoomSpeed * dt
     end
     self.orbit:update(dt, {rotate = turn, zoom = zoom})
     self:mark(fingers)
@@ -130,7 +138,7 @@ function Screen:follow(x, y, began, isDown, moved, dt)
     return m.vec2(0, 0)
 end
 
--- The ring that the keys, the left stick or a remote move, which acts under itself, and the right stick, which turns the table.
+-- The ring that the keys, the left stick or a remote move, which acts under itself or carries the animal that it took, and the right stick, which turns the table.
 function Screen:followKeys(dt)
     local x, y = input.vector('ring')
     if x ~= 0 or y ~= 0 then
@@ -139,10 +147,11 @@ function Screen:followKeys(dt)
     end
     self.shownFor = math.max(0, self.shownFor - dt)
 
-    local tool = input.down('act') and self.tool() or input.down('lift') and 'raise' or input.down('sink') and 'lower' or nil
+    local taken = self:followTake(dt)
+    local tool = not taken and self:keyToolDown() or nil
     if tool then
         self.shownFor = Screen.linger
-        local aim = {point = m.vec3(self.ring.x, math.max(0, self.island.land:heightAt(self.ring.x, self.ring.z)), self.ring.z)}
+        local aim = {point = self:ringPoint()}
         if tool == 'time' then
             self.island.clock:set(self.island.clock.hour + 3 * dt)
         elseif self.keyTool ~= tool then
@@ -157,6 +166,38 @@ function Screen:followKeys(dt)
 
     local turnX, turnY = input.vector('turn')
     return m.vec2(turnX, turnY) * (Screen.turnSpeed * dt)
+end
+
+-- The tool that the keys and the buttons hold down, or nil.
+function Screen:keyToolDown()
+    if input.down('act') then
+        return self.tool()
+    end
+    return input.down('lift') and 'raise' or input.down('sink') and 'lower' or nil
+end
+
+-- Where the ring lies on the land or on the sea.
+function Screen:ringPoint()
+    return m.vec3(self.ring.x, math.max(0, self.island.land:heightAt(self.ring.x, self.ring.z)), self.ring.z)
+end
+
+-- Takes the animal nearest to the ring as the button goes down, carries it with the ring and lets it go with the button. It answers whether the ring carries one.
+function Screen:followTake(dt)
+    if input.pressed('take') and not self.grip.kind then
+        local thing = self.things:residentNear(self.ring, Screen.takeReach)
+        if thing then
+            self.taking = true
+            self.grip:grab(thing, nil, {point = self:ringPoint() + m.vec3(0, Grip.hanging, 0)})
+        end
+    end
+    if self.taking and not input.down('take') then
+        self.taking = false
+        self.grip:release()
+    elseif self.taking then
+        self.shownFor = Screen.linger
+        self.grip:move({point = self:ringPoint() + m.vec3(0, Grip.hanging, 0)}, dt)
+    end
+    return self.taking
 end
 
 -- Moves the ring as the person sees the table, up the screen away from them, and keeps it on the block.
@@ -192,6 +233,7 @@ end
 -- Lets go of everything, such as when a session of XR takes the island.
 function Screen:rest()
     self.pointer, self.keyTool, self.hover = nil, nil, nil
+    self.taking = false
     self.grip:release()
     self.marker:hide()
 end

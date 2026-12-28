@@ -62,8 +62,30 @@ function Tour.run()
     island.clock:set(22)
     Tour.waitFor('the night came', 2, function() return island.clock:darkness() == 1 end)
     Tour.waitFor('animals live on the island', 20, function() return #island.residents.list > 1 end)
+    Tour.carry()
     log.info('The tour finished.')
     haylen.quit()
+end
+
+-- Takes an animal with a gamepad, carries it with the left stick and lets it go.
+function Tour.carry()
+    local screen, pad = Tour.atoll.screen, input.addGamepad({name = 'Tour', owner = Tour})
+    local animal
+    Tour.waitFor('an animal stands on the land', 10, function()
+        local thing = screen.things:residentNear(m.vec3(0, 0, 0), 1)
+        animal = thing and thing.resident
+        return animal ~= nil
+    end)
+
+    screen.ring = m.vec3(animal.x, 0, animal.z)
+    pad:write({buttons = {north = true}})
+    Tour.waitFor('the gamepad took the animal', 1, function() return animal.held end)
+    local x, z = animal.x, animal.z
+    pad:write({buttons = {north = true}, axes = {leftX = x > 0 and -1 or 1}})
+    Tour.waitFor('the stick carried the animal', 2, function() return (animal.x - x) ^ 2 + (animal.z - z) ^ 2 > 0.05 ^ 2 end)
+    pad:write({})
+    Tour.waitFor('the animal stands again', 1, function() return not animal.held end)
+    pad:remove()
 end
 
 function Tour.cellAt(x, z)

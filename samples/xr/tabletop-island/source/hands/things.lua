@@ -60,6 +60,19 @@ function Things:alongRay(ray, landOnly)
     return best
 end
 
+-- The animal nearest to a point of the table seen from above, no farther than `reach`, or nil.
+function Things:residentNear(point, reach)
+    local best
+    self:each(function(thing, middle)
+        local distance = math.sqrt((middle.x - point.x) ^ 2 + (middle.z - point.z) ^ 2)
+        if thing.kind == 'resident' and distance <= (best and best.distance or reach) then
+            thing.distance, thing.point, thing.middle = distance, middle, middle
+            best = thing
+        end
+    end)
+    return best
+end
+
 -- The thing that a pinch at a point holds, or nil.
 function Things:near(point)
     local best
