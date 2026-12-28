@@ -15,6 +15,9 @@ navigation.transition = {effect = 'fade', duration = 0.3, color = '#FF101418'}
 -- The View button of gamepads and the Play/Pause button of TV remotes, which the remotes report as the pause key, move the focus between a test and its controls, next to Tab on keyboards.
 navigation.focusAction = {name = 'uiFocus', type = 'button', bindings = {'button:back', 'key:pause'}}
 
+-- Going back while a scene without a GUI covers a test, such as one that the test pushed to show a transition, since no GUI hears the cancel then.
+navigation.leaveAction = {name = 'leaveCovered', type = 'button', bindings = {'key:escape', 'button:east'}}
+
 -- Gives the app the action map of the project: the actions a test loads, or none, plus the action that moves the focus between a test and its controls.
 function navigation.useActions(document)
     if document then
@@ -126,6 +129,14 @@ end
 
 function navigation.back()
     scene.pop(navigation.transition)
+end
+
+-- Leaves the scenes that cover the test `test` together with the test once the person goes back, also when they did while a transition played. A scene without a GUI that covers a test calls it from its update, and the test loads `navigation.leaveAction` and keeps the size of the stack as it entered in `depth`.
+function navigation.followLeave(test)
+    test.leaving = test.leaving or input.pressed('leaveCovered')
+    if test.leaving and not scene.transitioning() then
+        scene.popTo(test.depth - 1, navigation.transition)
+    end
 end
 
 -- Opens the menu with the test list of the category of `test` on top, focused on the test, the way the project comes back from the error screen.

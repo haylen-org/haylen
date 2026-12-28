@@ -8,6 +8,7 @@ local ui = require('haylen.ui')
 local LoadingView = require('categories.scenes.loading-view')
 local Village = require('categories.scenes.village')
 local Stage3D = require('harness.stage3d')
+local navigation = require('harness.navigation')
 
 local Scene3D = haylen.class('Scene3D', Stage3D)
 
@@ -31,6 +32,7 @@ end
 scene.push(Village(), {effect = 'crossFade', duration = 0.8, loading = LoadingView('Village'), loadingDelay = 0})]]
 
 function Scene3D:enter()
+    self.depth = scene.size()
     self:look({bounds = Scene3D.bounds, yaw = Scene3D.yaw, pitch = Scene3D.pitch})
     self:ground()
     self:plot('The plot of the windmill', Village.millAt, 5.2)
@@ -42,6 +44,7 @@ function Scene3D:enter()
     self.waited = 0
     self:frame({
         hint = 'Open pushes the scene of the village, which loads its models behind the loading view and stands them on the plots. Its sails stop while another scene covers it, and its pop takes its world away with every node and light.',
+        actions = {navigation.leaveAction},
         controls = {
             ui.formField{label = 'Transition', ui.stepper{id = 'effect', items = Scene3D.effects, selected = self.effect, wrap = true, onChange = function(event) self.effect = event.value end}},
             ui.toggle{id = 'auto', text = 'Open by itself', checked = true, onChange = function(event) self.auto = event.checked end},

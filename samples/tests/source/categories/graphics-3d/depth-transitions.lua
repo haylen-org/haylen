@@ -7,6 +7,7 @@ local ui = require('haylen.ui')
 
 local OrbitView = require('harness.orbit-view')
 local Stage3D = require('harness.stage3d')
+local navigation = require('harness.navigation')
 
 local DepthTransitions = haylen.class('DepthTransitions', Stage3D)
 
@@ -22,6 +23,7 @@ DepthTransitions.effects = {{id = 'depthBlend', text = 'Depth blend'}, {id = 'de
 DepthTransitions.colors = {{id = '#FFFFC870', text = 'Warm'}, {id = '#FF70D8FF', text = 'Cold'}, {id = '#FFFFFFFF', text = 'White'}}
 
 function DepthTransitions:enter()
+    self.depth = scene.size()
     self:look({bounds = DepthTransitions.bounds, yaw = DepthTransitions.yaw, pitch = DepthTransitions.pitch})
     self:ground()
     local world = self:renderWorld()
@@ -45,6 +47,7 @@ function DepthTransitions:enter()
     self:showCode()
     self:frame({
         hint = 'Play pushes a scene with the ring, the cone and the tall block through the chosen transition of 3D and pops back with it after a moment. The views of both scenes write their depth into the images of the change, so each set comes in from its nearest surfaces to its farthest ones, and the backdrop comes last.',
+        actions = {navigation.leaveAction},
         controls = {
             ui.formField{label = 'Transition', ui.stepper{id = 'effect', items = DepthTransitions.effects, selected = self.chosen.effect, wrap = true, onChange = function(event) self:choose('effect', event.value) end}},
             ui.formField{label = 'Edge of the wipe', ui.stepper{id = 'color', items = DepthTransitions.colors, selected = self.chosen.color, wrap = true, onChange = function(event) self:choose('color', event.value) end}},
@@ -63,7 +66,7 @@ function DepthTransitions:transition()
     return {effect = self.chosen.effect, color = self.chosen.color, duration = DepthTransitions.duration, ease = 'sineInOut'}
 end
 
--- Pushes the scene of the second set, which draws the plinth and the second set through a twin of the stage camera and pops itself once the visit ends.
+-- Pushes the scene of the second set, which draws the plinth and the second set through a twin of the stage camera and pops itself once the visit ends, or leaves with the test when the person goes back.
 function DepthTransitions:play()
     if scene.transitioning() or scene.top() ~= self then
         return
@@ -77,6 +80,7 @@ function DepthTransitions:play()
     local visit = {elapsed = 0}
     function visit.update(_, dt)
         visit.elapsed = visit.elapsed + dt
+        navigation.followLeave(test)
         if visit.elapsed >= leaving and not scene.transitioning() then
             leaving = math.huge
             scene.pop(test:transition())

@@ -1,4 +1,4 @@
--- The base of the scene tests, which push cards, overlays and menus above themselves: the action map that pops them, and a way back to the list only while the test itself is on top, so a cancel that reaches its frame under them does nothing.
+-- The base of the scene tests, which push cards, overlays and menus above themselves: the action map that pops them, and a way back that starts from the top: the frame of the test keeps the focus under a card or an overlay that covers only its play area, so the cancel that reaches it closes the scene on top, and only the test itself goes back to the list.
 local haylen = require('haylen')
 local scene = require('haylen.scene')
 
@@ -17,8 +17,11 @@ function SceneTest:frame(options)
 end
 
 function SceneTest:cancel()
-    if scene.top() == self then
+    local top = scene.top()
+    if top == self then
         SceneTest.super.cancel(self)
+    else
+        top:close()
     end
 end
 

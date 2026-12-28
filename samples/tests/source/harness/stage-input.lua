@@ -68,6 +68,7 @@ function StageInput:init(test)
     self.aimShown = true
     self.moves = true
     self.acts = false
+    self.picks = false
     self.tour = nil
     self.pressAt = nil
     self.selected = nil
@@ -603,9 +604,9 @@ function StageInput:update(dt)
         return
     end
 
-    if input.pressed('stageNext') then
+    if self.picks and input.pressed('stageNext') then
         self:pickNext(1)
-    elseif input.pressed('stagePrevious') then
+    elseif self.picks and input.pressed('stagePrevious') then
         self:pickNext(-1)
     end
     local x, y = input.vector('stageMove')

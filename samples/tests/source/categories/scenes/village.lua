@@ -9,6 +9,7 @@ local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 
 local OrbitView = require('harness.orbit-view')
+local navigation = require('harness.navigation')
 
 local Village = haylen.class('Village')
 
@@ -35,12 +36,18 @@ assets.defineGroups({groups = {village = {'models-3d/windmill.glb', 'models-3d/c
 -- The overlay that covers the village and lets it keep rendering.
 local Cover = haylen.class('Cover')
 
-function Cover:init()
+-- The `test` leaves with the scenes that cover it.
+function Cover:init(test)
+    self.test = test
     self.transparent = true
 end
 
 function Cover:enter()
     timer.after(Village.covered, function() scene.pop() end, {owner = self})
+end
+
+function Cover:update()
+    navigation.followLeave(self.test)
 end
 
 function Cover:render()
@@ -85,7 +92,7 @@ function Village:enterTransitionFinished()
     end
 
     self.wasCovered = true
-    timer.after(Village.before, function() scene.push(Cover(), {effect = 'crossFade', duration = 0.3}) end, {owner = self})
+    timer.after(Village.before, function() scene.push(Cover(self.test), {effect = 'crossFade', duration = 0.3}) end, {owner = self})
 end
 
 function Village:pause()
@@ -106,6 +113,7 @@ function Village:unload()
 end
 
 function Village:update(dt)
+    navigation.followLeave(self.test)
     self.turned = self.turned + dt * Village.speed
     self.sails.rotation = m.fromAxisAngle(m.vec3(0, 0, 1), self.turned)
 end

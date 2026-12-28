@@ -49,7 +49,8 @@ function SelectionOutlines:enter()
 
     self:legend({{SelectionOutlines.seen, 'In sight'}, {SelectionOutlines.hidden, 'Behind the wall'}})
     self:frame({
-        hint = 'Tap a pawn to mark it alone. The line keeps its width on the screen at every distance, and its part behind the wall takes a color of its own.',
+        act = 'Mark a pawn alone',
+        hint = 'The line keeps its width on the screen at every distance, and its part behind the wall takes a color of its own.',
         controls = {
             ui.formField{label = 'Marked', ui.stepper{id = 'picked', items = SelectionOutlines.picks, selected = '0', wrap = true, onChange = function(event) self:change('picked', tonumber(event.value)) end}},
             ui.formField{label = 'Width', ui.slider{id = 'width', min = 1, max = 8, step = 1, value = self.width, showValue = true, onChange = function(event) self:change('width', event.value) end}},

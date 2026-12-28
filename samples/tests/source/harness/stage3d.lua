@@ -234,8 +234,9 @@ function Stage3D:frame(options)
     stageInput.moves = options.move ~= false
     stageInput.acts = options.act ~= nil
     stageInput.moving = stageInput.acts and 'aim' or 'camera'
+    stageInput.picks = stageInput.moves and (#stageInput.handles > 0 or stageInput.acts)
     local controls = {}
-    if (#stageInput.handles > 0 or stageInput.acts) and stageInput.moves then
+    if stageInput.picks then
         controls[1] = ui.formField{label = 'Move', ui.stepper{id = 'stageMoving', items = stageInput:moveItems(), selected = stageInput.moving, wrap = true, onChange = function(event) stageInput:pick(event.value) end}}
     end
     for _, control in ipairs(options.controls or {}) do
@@ -249,20 +250,23 @@ function Stage3D:frame(options)
     end
     options.controls = #controls > 0 and controls or nil
     options.hint = self:hint(options)
+    options.actions = Test.joinActions(Test.joinActions(stageInput.moves and StageInput.actions, options.actions), OrbitView.actions(options.orbit))
     Stage3D.super.frame(self, options)
-
-    local actions = {}
-    for _, list in ipairs({stageInput.moves and StageInput.actions or {}, options.actions or {}, OrbitView.actions(options.orbit)}) do
-        for _, action in ipairs(list) do
-            actions[#actions + 1] = action
-        end
-    end
-    self:loadActions({actions = actions})
 end
 
--- The hint of the test followed by one sentence of how the device that the person last used acts on the scene.
+-- The hint of the test followed by how the device that opened the test, a gamepad or any other, acts on the scene.
 function Stage3D:hint(options)
     local parts = {options.hint}
+    if input.lastDevice() == 'gamepad' and self.input.moves then
+        if #self.input.handles > 0 then
+            parts[#parts + 1] = 'The shoulder buttons pick a marker, the left stick moves what it marks, and the east button lets it go.'
+        end
+        if options.act then
+            parts[#parts + 1] = options.act .. ' with the south button at the aim cursor, which the left stick moves.'
+        end
+        parts[#parts + 1] = 'The right stick turns the view, the triggers zoom, and a press of the right stick frames it again.'
+        return table.concat(parts, ' ')
+    end
     if #self.input.handles > 0 then
         parts[#parts + 1] = 'Tap a marker to select it and drag it or its arrows, or pick it under Move and steer it, to move what it marks, and tap elsewhere or press Back to let it go.'
     end

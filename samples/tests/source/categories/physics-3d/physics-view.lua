@@ -40,6 +40,7 @@ PhysicsView3D.lineRadius = 0.025
 PhysicsView3D.ballRadius = 0.2
 PhysicsView3D.ballDensity = 2000
 PhysicsView3D.ballSpeed = 25
+PhysicsView3D.ballSpeedLimit = 500
 PhysicsView3D.leastFlight = 0.15
 PhysicsView3D.throwAhead = 0.6
 PhysicsView3D.throwRight = 0.15
@@ -117,7 +118,7 @@ function PhysicsView3D:act(ray, pane)
         self:flashRing(reach, target * scale)
     end
 
-    local ball = reach.world:addBody({shape = reach.ball, position = start, linearVelocity = velocity, linearDamping = 0, motionQuality = 'linearCast'})
+    local ball = reach.world:addBody({shape = reach.ball, position = start, linearVelocity = velocity, maxLinearSpeed = PhysicsView3D.ballSpeedLimit / scale, linearDamping = 0, motionQuality = 'linearCast'})
     reach.balls[#reach.balls + 1] = ball
     self:show(ball, {shape = reach.ball, color = 'accent', pane = pane, scale = scale})
     self.touched = true

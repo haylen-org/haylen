@@ -81,17 +81,19 @@ end
 function Card:enterTransitionFinished()
     self:report('enterTransitionFinished')
     if self.stay then
-        timer.after(self.stay, function()
-            if scene.top() == self and not scene.transitioning() then
-                scene.pop(self.leave)
-            end
-        end, {owner = self})
+        timer.after(self.stay, function() self:close() end, {owner = self})
     end
 end
 
 function Card:update(dt)
     self.scenery:update(dt)
-    if input.pressed('back') and not scene.transitioning() then
+    if input.pressed('back') then
+        self:close()
+    end
+end
+
+function Card:close()
+    if scene.top() == self and not scene.transitioning() then
         scene.pop(self.leave)
     end
 end
