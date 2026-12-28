@@ -251,6 +251,12 @@ function Visit:standing()
     return m.vec3(head.x, config.stand.floor, head.z)
 end
 
+-- Where the person looks from in the world.
+function Visit:eye()
+    local viewer = self.session.viewer and self.rig:viewer(self.session)
+    return viewer and viewer.position or Visit.start
+end
+
 -- Darkens the edges of the views while the person moves without walking themselves.
 function Visit:darken()
     local vignette = self.rig.vignette

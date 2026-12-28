@@ -182,7 +182,7 @@ end
 
 function Atoll:live(dt)
     local darkness = self.island.clock:darkness()
-    self.cloud:update(dt)
+    self.cloud:update(dt, self.visiting and self.visit:eye() or self.camera.position)
     if self.island.rain then
         self.hud:done('rain')
     end

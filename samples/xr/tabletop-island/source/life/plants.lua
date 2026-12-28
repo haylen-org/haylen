@@ -12,7 +12,7 @@ Plants.kinds = {
     tree = {most = 60, room = 0.017, smallest = 0.7, largest = 1.15, sway = 0.8},
     palm = {most = 24, room = 0.016, smallest = 0.75, largest = 1.1, sway = 1.3},
     pine = {most = 30, room = 0.0135, smallest = 0.6, largest = 1.05, sway = 0.45},
-    flowers = {most = 36, room = 0.0095, smallest = 0.8, largest = 1.2, sway = 1.2},
+    flowers = {most = 28, room = 0.0095, smallest = 0.8, largest = 1.2, sway = 1.2},
     lily = {most = 8, room = 0.017, smallest = 0.8, largest = 1.15, sway = 0},
     cactus = {most = 16, room = 0.015, smallest = 0.7, largest = 1.1, sway = 0},
     coral = {most = 14, room = 0.034, smallest = 0.7, largest = 1.25, sway = 0},

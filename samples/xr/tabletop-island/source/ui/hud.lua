@@ -1,7 +1,6 @@
 -- The interface over the island on a flat screen: who lives here in the corner, the bar with the five tools at the bottom, one line that names a thing to try and the ways into a headset and onto the table of the person.
 local events = require('haylen.events')
 local haylen = require('haylen')
-local system = require('haylen.system')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 local xr = require('haylen.xr')
@@ -12,11 +11,11 @@ local Style = require('style')
 local Hud = haylen.class('Hud')
 
 Hud.tools = {
-    {id = 'raise', text = 'Raise', hint = 'Press the land and hold to raise it'},
-    {id = 'rain', text = 'Rain', hint = 'Hold the cloud over dry land'},
-    {id = 'plant', text = 'Plant', hint = 'Drop seeds on the land or in the water'},
-    {id = 'lower', text = 'Lower', hint = 'Dig a bay and let the sea in'},
-    {id = 'time', text = 'Time', hint = 'Drag the sun along its arch'},
+    {id = 'raise', text = 'Raise', hint = 'Press and hold to raise the land'},
+    {id = 'rain', text = 'Rain', hint = 'Press and hold where it should rain'},
+    {id = 'plant', text = 'Plant', hint = 'Press to drop seeds on land or in water'},
+    {id = 'lower', text = 'Lower', hint = 'Press and hold to dig a bay'},
+    {id = 'time', text = 'Time', hint = 'Press and hold to move the sun'},
 }
 
 -- What each kind asks for, which its picture tells.
@@ -48,7 +47,6 @@ function Hud:init(owner, features, met, on)
     self.owner, self.features, self.met, self.on = owner, features, met, on
     self.tool = 'raise'
     self.tried, self.ways = {}, {}
-    self.isTv = system.info().deviceKind == 'tv'
     self:fit()
     self:offer('vr', 'immersiveVr')
     self:offer('ar', 'immersiveAr')
@@ -80,14 +78,14 @@ end
 function Hud:parts()
     local tools, faces = {}, {}
     for _, tool in ipairs(Hud.tools) do
-        tools[#tools + 1] = ui.button{id = tool.id, text = tool.text, icon = 'ui/' .. tool.id .. '.png', iconColor = false, iconPlacement = 'top', variant = 'toolbar', grow = 1, align = 'stretch', autofocus = self.isTv and tool.id == 'raise', onClick = function() self:pick(tool.id) end}
+        tools[#tools + 1] = ui.button{id = tool.id, text = tool.text, icon = 'ui/' .. tool.id .. '.png', iconColor = false, iconPlacement = 'top', variant = 'toolbar', grow = 1, align = 'stretch', onClick = function() self:pick(tool.id) end}
     end
     for _, name in ipairs(Residents.names) do
         faces[#faces + 1] = ui.button{id = 'face-' .. name, icon = 'ui/' .. name .. '.png', iconColor = false, variant = 'icon', style = {opacity = 0.35}, accessibilityLabel = Hud.wishes[name], onClick = function() self:say(self.met[name] and Hud.greetings[name] or Hud.wishes[name]) end}
     end
     local space = Style.space
     return {
-        stage = ui.playArea{id = 'stage', anchor = 'stretch', anchorTo = 'screen', autofocus = not self.isTv, accessibilityLabel = 'The island on its table. Press the land to use the tool, and drag beside it to turn the table.'},
+        stage = ui.playArea{id = 'stage', anchor = 'stretch', anchorTo = 'screen', autofocus = true, accessibilityLabel = 'The island on its table. Press the land to use the tool, and drag beside it to turn the table.'},
         faces = ui.row{anchor = 'topLeft', margin = space.s, ui.card{id = 'faces', ui.row{gap = space.xs, children = faces}}},
         sound = ui.button{id = 'sound', icon = 'ui/sound.png', iconColor = false, accessibilityLabel = 'Sound', onClick = function() self.on('sound') end},
         hint = ui.card{id = 'hint-card', ui.label{id = 'hint', text = '', textAlign = 'center'}},

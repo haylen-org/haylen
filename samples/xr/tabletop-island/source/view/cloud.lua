@@ -92,7 +92,8 @@ function Cloud:letGo()
     self.goal = nil
 end
 
-function Cloud:update(dt)
+-- Lets the seconds of a frame pass. The point `eye` is where the person looks from, whom the rainbow faces from behind the island.
+function Cloud:update(dt, eye)
     self.time = self.time + dt
     local goal = self.goal or {x = -0.17 + 0.05 * math.sin(self.time * 0.13), z = -0.09 + 0.04 * math.cos(self.time * 0.17)}
     local share = math.min(1, (self.goal and Cloud.follow or 0.7) * dt)
@@ -108,7 +109,7 @@ function Cloud:update(dt)
         self.island.water:rain(self.x, self.z, Cloud.rainRadius, Cloud.rainDepth * dt)
     end
     self:show()
-    self:arch(dt, isRaining)
+    self:arch(dt, isRaining, eye)
 end
 
 function Cloud:show()
@@ -125,7 +126,7 @@ function Cloud:show()
 end
 
 -- Shows the rainbow behind the island as a rain ends while the sun shines.
-function Cloud:arch(dt, isRaining)
+function Cloud:arch(dt, isRaining, eye)
     local bow = Cloud.bow
     if isRaining then
         self.isDue = self.rained > bow.after
@@ -133,6 +134,8 @@ function Cloud:arch(dt, isRaining)
         self.isDue, self.rained = false, 0
         if self.island.clock:darkness() < 0.35 then
             self.shine = bow.seconds
+            local turn = m.fromAxisAngle(m.up(), math.atan(eye.x, eye.z))
+            self.bow.transform = m.compose(turn:rotate(m.vec3(0.03, -0.01, -0.2)), turn)
         end
     end
     self.shine = math.max(0, self.shine - dt)
@@ -140,7 +143,6 @@ function Cloud:arch(dt, isRaining)
     self.bow.visible = share > 0
     if share > 0 then
         self.bowMaterial.baseColor = m.color(1, 1, 1, 0.8 * share)
-        self.bow.transform = m.compose({0.03, -0.01, -0.2})
     end
 end
 

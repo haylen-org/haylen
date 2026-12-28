@@ -60,7 +60,7 @@ In a headset the right stick turns in steps of 30 degrees or smoothly, and the e
 | Plants and animals | `source/view/garden.lua`, `source/view/menagerie.lua` | A batch for each kind. The models carry how their legs, wings and tails move in their texture coordinates, so no animal needs a skeleton. |
 | The light | `source/view/light.lua` | One light that casts shadows from where the sun or the moon hangs on the arch, and a sky in the colors of the hour. The brass of the arch mirrors the terrace, which the app captures once as it loads. |
 | The rays | `source/view/touch-sheet.lua` | Coarse sheets on a layer that no camera sees, so the beam of a controller ends on the land and the arc of a step on the floor. |
-| The hands | `source/hands/` | One `Grip` for every kind of hand. A pinch hands it a point, and a controller, the mouse and a finger hand it a ray. |
+| The hands | `source/hands/` | One `Grip` for every kind of hand. A pinch and the ring of the keys hand it a point, and a controller, the mouse and a finger hand it a ray. |
 
 ## Art
 
@@ -95,3 +95,10 @@ Blender writes the models from the scripts of `tools/`, the painted icons come f
 ## Verify
 
 The headless player runs the app with a tour by itself: it raises land with the mouse, lets it rain until the soil turns green, plants a seed, brings the night, waits for the animals, logs every step and quits. A step that takes too long fails the run.
+
+The UI tests press the island and the tools and read the line over the bar:
+
+```sh
+haylen app test samples/xr/tabletop-island --target web
+haylen app test samples/xr/tabletop-island --target ios-simulator
+```

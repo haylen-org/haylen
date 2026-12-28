@@ -8,7 +8,7 @@ class LandTests: HaylenUiTestCase {
     }
 
     func testAFingerOnTheLandRaisesItAndTheBarNamesTheNextThing() throws {
-        waitFor(element("Press the land and hold to raise it"))
+        waitFor(element("Press and hold to raise the land"))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.5)
         waitFor(element("Now pick Rain"))
         try saveScreenshot("raised")
@@ -16,7 +16,7 @@ class LandTests: HaylenUiTestCase {
 
     func testTheRainToolTakesTheCloudToTheFinger() throws {
         tap("Rain")
-        waitFor(element("Hold the cloud over dry land"))
+        waitFor(element("Press and hold where it should rain"))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5)).press(forDuration: 3)
         waitFor(element("Now pick Raise"))
         try saveScreenshot("rained")

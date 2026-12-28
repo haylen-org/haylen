@@ -71,18 +71,18 @@ class ResidentModels:
         lumps = [((0, 0.001, 0.0145), 0.0078), ((0, -0.0055, 0.0150), 0.0066), ((0, 0.0075, 0.0145), 0.0064)]
         lumps += [((side * 0.0045, along, 0.0140 + 0.001 * (index % 2)), 0.0055) for index, along in enumerate((-0.005, 0.002, 0.008)) for side in (-1, 1)]
         lumps += [((side * 0.0026, along, 0.0202), 0.0044) for along in (-0.0055, 0.001, 0.0072) for side in (-1, 1)]
-        fleece = ToyMesh.grown([ToyMesh.ball(center, radius) for center, radius in lumps], 0.0008, 620, 3)
+        fleece = ToyMesh.grown([ToyMesh.ball(center, radius) for center, radius in lumps], 0.0008, 440, 3)
         toy.add(fleece, ToyMesh.two_tone(ResidentModels.WOOL, ResidentModels.WOOL_DARK, 0.007, 0.024))
         toy.add(ToyMesh.ball((0, 0.0142, 0.0165), (0.0024, 0.0026, 0.0026), 10, 6), ResidentModels.WOOL)
         toy.add(
-            ToyMesh.ball((0, -0.0138, 0.0182), (0.0048, 0.0052, 0.0050), 14, 10, Matrix.Rotation(0.25, 4, "X")),
+            ToyMesh.ball((0, -0.0138, 0.0182), (0.0048, 0.0052, 0.0050), 12, 8, Matrix.Rotation(0.25, 4, "X")),
             ToyMesh.two_tone(ToyMesh.blend(ResidentModels.FACE, (1, 1, 1), 0.10), ResidentModels.FACE, 0.013, 0.023),
         )
         toy.add(ToyMesh.ball((0, -0.0120, 0.0228), (0.0042, 0.0038, 0.0028), 10, 7), ResidentModels.WOOL)
         for side in (-1, 1):
             toy.add(ToyMesh.ball((side * 0.0062, -0.0125, 0.0188), (0.0031, 0.0013, 0.0016), 8, 6, Matrix.Rotation(side * 0.45, 4, "Y")), ResidentModels.FACE)
             for along, phase in ((-0.0060, 0.0 if side > 0 else 0.5), (0.0070, 0.5 if side > 0 else 0.0)):
-                toy.add(BlenderModel.cylinder(0.0017, 0.0095, 8, Matrix.Translation((side * 0.0038, along, 0.00475)), 0.0004, 0.0016), ResidentModels.FACE, ResidentModels.leg(0.0095, 0.0036, phase))
+                toy.add(BlenderModel.cylinder(0.0017, 0.0095, 7, Matrix.Translation((side * 0.0038, along, 0.00475)), 0, 0.0016), ResidentModels.FACE, ResidentModels.leg(0.0095, 0.0036, phase))
         ResidentModels.add_eyes(toy, 0.0027, -0.0184, 0.0192, 0.0014)
         return toy
 
@@ -96,7 +96,7 @@ class ResidentModels:
             ((0, -0.0048, 0.0050), (0.0027, 0.0028, 0.0050)),
             ((0, -0.0056, 0.0098), (0.0036, 0.0038, 0.0036)),
         ]
-        body = ToyMesh.grown([ToyMesh.ball(center, radii) for center, radii in lumps], 0.0006, 520, 3)
+        body = ToyMesh.grown([ToyMesh.ball(center, radii) for center, radii in lumps], 0.0006, 340, 3)
 
         def wag(point: Vector) -> tuple:
             return (0.0, 0.0, 0.0, max(point.y - 0.005, 0.0) * 0.35)

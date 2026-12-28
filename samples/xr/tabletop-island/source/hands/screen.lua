@@ -2,6 +2,7 @@
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local system = require('haylen.system')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 
@@ -15,8 +16,8 @@ local Screen = haylen.class('Screen')
 Screen.ringSpeed = 0.24
 Screen.turnSpeed = 520
 
--- How long the ring of the keys shows after its last move, in seconds.
-Screen.linger = 6
+-- How long the ring of the keys shows after its last move, in seconds. On a television, which has no pointer, it always shows.
+Screen.linger = system.info().deviceKind == 'tv' and math.huge or 6
 
 function Screen.defineActions()
     input.defineAction({name = 'ring', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left'}})
@@ -34,7 +35,7 @@ function Screen:init(world, island, things, cloud, camera, orbit, heightField, t
     self.grip = Grip(island, cloud, on)
     self.marker = Marker(world, heightField)
     self.ring = m.vec3(0.05, 0, 0.12)
-    self.shownFor = 0
+    self.shownFor = Screen.linger == math.huge and Screen.linger or 0
 end
 
 -- Whether the keys and the sticks belong to the island and not to the bar.

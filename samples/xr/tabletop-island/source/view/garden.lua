@@ -9,6 +9,9 @@ local Plants = require('life.plants')
 
 local Garden = haylen.class('Garden')
 
+-- The kinds that lie too low for a shadow that anyone would miss.
+Garden.low = {flowers = true, lily = true, coral = true}
+
 function Garden:init(world, island)
     self.world, self.island = world, island
     self.material = graphics3d.newMaterial({shader = assets.shader('shaders/plant.shader')})
@@ -18,7 +21,7 @@ function Garden:init(world, island)
         -- A plant that leaves still stands for a moment beside the one that took its place.
         local most = Plants.kinds[name].most * 2
         self.beds[name] = {
-            instance = world:add({mesh = assets.load('models/' .. name .. '.glb').meshes[1], materials = {self.material}}),
+            instance = world:add({mesh = assets.load('models/' .. name .. '.glb').meshes[1], materials = {self.material}, castsShadows = not Garden.low[name]}),
             most = most,
             matrices = collections.newFloatBuffer(16 * most),
             data = collections.newFloatBuffer(4 * most),

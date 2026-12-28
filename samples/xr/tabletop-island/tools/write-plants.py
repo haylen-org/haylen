@@ -60,7 +60,7 @@ class PlantModels:
         """A round tree 46 millimeters tall: a short trunk with two roots of branches and a crown of soft lumps."""
         toy = ToyMesh()
         toy.add(
-            BlenderModel.tube([(0, 0, -0.004), (0.0004, 0, 0.006), (-0.0004, 0, 0.014), (0, 0, 0.022)], [0.0042, 0.0028, 0.0024, 0.0022], 8),
+            BlenderModel.tube([(0, 0, -0.004), (0.0004, 0, 0.006), (-0.0004, 0, 0.014), (0, 0, 0.022)], [0.0042, 0.0028, 0.0024, 0.0022], 6),
             ToyMesh.two_tone(PlantModels.TRUNK, PlantModels.TRUNK_DARK, 0, 0.02),
         )
         lumps = [
@@ -71,7 +71,7 @@ class PlantModels:
             ((0.001, 0.0085, 0.028), 0.0082),
             ((-0.002, 0.0, 0.040), 0.0078),
         ]
-        crown = ToyMesh.grown([ToyMesh.ball(center, radius) for center, radius in lumps], 0.0013, 520)
+        crown = ToyMesh.grown([ToyMesh.ball(center, radius) for center, radius in lumps], 0.0013, 300)
         toy.add(crown, ToyMesh.two_tone(PlantModels.LEAF, PlantModels.LEAF_DARK, 0.017, 0.044))
         return toy
 
@@ -81,7 +81,7 @@ class PlantModels:
         toy = ToyMesh()
         path = [(0.011 * (step / 10) ** 1.8, 0, -0.004 + 0.046 * step / 10) for step in range(11)]
         radii = [0.0034 - 0.0014 * step / 10 + (0.0003 if step % 2 else 0) for step in range(11)]
-        toy.add(BlenderModel.tube(path[::2], radii[::2], 8), lambda point, normal: ToyMesh.blend(PlantModels.PALM_TRUNK, PlantModels.TRUNK, math.floor(point.z / 0.0035) % 2 * 0.55))
+        toy.add(BlenderModel.tube(path[::2], radii[::2], 6), lambda point, normal: ToyMesh.blend(PlantModels.PALM_TRUNK, PlantModels.TRUNK, math.floor(point.z / 0.0035) % 2 * 0.55))
         crown = Vector(path[-1])
         for frond in range(7):
             angle = math.tau * frond / 7 + 0.15 * (frond % 2)
@@ -123,7 +123,7 @@ class PlantModels:
             root = Vector((math.cos(angle) * 0.0062, math.sin(angle) * 0.0062, 0)) if index else Vector((0, 0, 0))
             height = 0.0165 if index == 0 else chance.uniform(0.0095, 0.0135)
             head = root * 1.25 + Vector((0, 0, height))
-            toy.add(BlenderModel.tube([tuple(root + Vector((0, 0, -0.002))), tuple(root * 1.1 + Vector((0, 0, height * 0.5))), tuple(head)], [0.00055, 0.0005, 0.0004], 5), PlantModels.LEAF_DARK)
+            toy.add(BlenderModel.tube([tuple(root + Vector((0, 0, -0.002))), tuple(root * 1.1 + Vector((0, 0, height * 0.5))), tuple(head)], [0.00055, 0.0005, 0.0004], 3), PlantModels.LEAF_DARK)
             PlantModels.add_bloom(toy, head, color, 0.0037, 6)
         for index in range(6):
             angle = math.tau * index / 6 + 0.1
@@ -138,9 +138,9 @@ class PlantModels:
         shade = ToyMesh.blend(color, (0.55, 0.25, 0.45), 0.25)
         for petal in range(petals):
             turn = Matrix.Rotation(math.tau * petal / petals, 4, "Z") @ Matrix.Rotation(-0.35, 4, "Y")
-            shape = BlenderModel.ball(1.0, Matrix.Translation(head) @ turn @ Matrix.Translation((reach * 0.62, 0, 0)) @ Matrix.Diagonal((reach * 0.52, reach * 0.40, reach * 0.13, 1)), 6, 3)
+            shape = BlenderModel.ball(1.0, Matrix.Translation(head) @ turn @ Matrix.Translation((reach * 0.62, 0, 0)) @ Matrix.Diagonal((reach * 0.52, reach * 0.40, reach * 0.13, 1)), 6, 2)
             toy.add(shape, lambda point, normal: ToyMesh.blend(shade, color, normal.z * 1.5 + 0.4))
-        toy.add(ToyMesh.ball(tuple(head + Vector((0, 0, reach * 0.12))), (reach * 0.34, reach * 0.34, reach * 0.24), 6, 4), PlantModels.YELLOW)
+        toy.add(ToyMesh.ball(tuple(head + Vector((0, 0, reach * 0.12))), (reach * 0.34, reach * 0.34, reach * 0.24), 6, 3), PlantModels.YELLOW)
 
     @staticmethod
     def lily() -> ToyMesh:
@@ -159,7 +159,7 @@ class PlantModels:
             for petal in range(count):
                 turn = Matrix.Rotation(math.tau * (petal + ring * 0.5) / count, 4, "Z") @ Matrix.Rotation(-tilt, 4, "Y")
                 shape = BlenderModel.ball(
-                    1.0, Matrix.Translation((0.001, 0, 0.0018)) @ turn @ Matrix.Translation((reach * 0.55, 0, 0)) @ Matrix.Diagonal((reach * 0.55, reach * 0.27, reach * 0.10, 1)), 6, 4
+                    1.0, Matrix.Translation((0.001, 0, 0.0018)) @ turn @ Matrix.Translation((reach * 0.55, 0, 0)) @ Matrix.Diagonal((reach * 0.55, reach * 0.27, reach * 0.10, 1)), 6, 3
                 )
                 toy.add(shape, lambda point, normal: ToyMesh.blend(PlantModels.PINK, PlantModels.CREAM, point.z * 170 - 0.25))
         toy.add(ToyMesh.ball((0.001, 0, 0.0034), (0.0013, 0.0013, 0.0016), 8, 5), PlantModels.YELLOW)
@@ -176,7 +176,7 @@ class PlantModels:
         for points, radii in body:
             parts.append(BlenderModel.tube(points, radii, 12))
             parts.append(ToyMesh.ball(points[-1], radii[-1] * 1.02, 10, 8))
-        skin = ToyMesh.grown(parts, 0.0008, 620, 3)
+        skin = ToyMesh.grown(parts, 0.0008, 400, 3)
         toy.add(skin, PlantModels.cactus_paint)
         PlantModels.add_bloom(toy, Vector((0.0002, 0, 0.0332)), PlantModels.PINK, 0.0042, 6)
         return toy
@@ -202,7 +202,7 @@ class PlantModels:
                 tip = fork + way * 0.0036 + across * 0.0030 + Vector((0, 0, chance.uniform(0.0055, 0.0085)))
                 parts.append(BlenderModel.tube([tuple(fork), tuple((fork + tip) / 2 + across * 0.0008), tuple(tip)], [0.0015, 0.0014, 0.0014], 8))
                 parts.append(ToyMesh.ball(tuple(tip), 0.0018, 8, 6))
-        toy.add(ToyMesh.grown(parts, 0.0007, 760, 3), lambda point, normal: ToyMesh.blend(PlantModels.CORAL, PlantModels.CORAL_LIGHT, point.z * 95 - 0.7))
+        toy.add(ToyMesh.grown(parts, 0.0007, 440, 3), lambda point, normal: ToyMesh.blend(PlantModels.CORAL, PlantModels.CORAL_LIGHT, point.z * 95 - 0.7))
         return toy
 
     @staticmethod
