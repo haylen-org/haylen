@@ -11,6 +11,8 @@ class MatchCheck {
     static kSeconds = 60;
     static kNative = "The native app: ";
     static kWaits = "The match check waits at ";
+    // The delay in milliseconds that the browser gives each packet of the page. A browser counts a round trip in whole milliseconds, and one between two programs of this machine may take less than one, which it tells as 0.
+    static kDelay = 10;
 
     constructor(session, player, app, link, connecting) {
         this.session = session;
@@ -36,6 +38,8 @@ class MatchCheck {
             address.searchParams.append("argument", argument);
         }
 
+        await this.session.send("Network.enable");
+        await this.session.send("Network.emulateNetworkConditions", { offline: false, latency: MatchCheck.kDelay, downloadThroughput: -1, uploadThroughput: -1 });
         await this.session.navigate(address.href);
     }
 
