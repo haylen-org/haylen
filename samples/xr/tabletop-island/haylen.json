@@ -1,0 +1,39 @@
+{
+    "name": "Haylen Atoll",
+    "identifier": "com.haylen.app.atoll",
+    "version": "1.0.0",
+    "category": "entertainment",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Atoll",
+        "width": 1280,
+        "height": 820,
+        "resizable": true,
+        "maxPixelDensity": 2,
+        "statusBar": "dark"
+    },
+    "design": {
+        "width": 1280,
+        "height": 820,
+        "scaling": "none"
+    },
+    "ui": {
+        "scaleMode": "physical"
+    },
+    "splash": {
+        "background": "#FFCDEBF5"
+    },
+    "clearColor": "#FFCDEBF5",
+    "graphics3d": {
+        "features": ["materialExtensions", "shadows", "stereoViews", "vertexColors"]
+    },
+    "xr": {
+        "modes": ["immersiveVr", "immersiveAr"],
+        "openXr": true
+    },
+    "platforms": {
+        "visionos": {
+            "minimumSystemVersion": "26.0"
+        }
+    }
+}
