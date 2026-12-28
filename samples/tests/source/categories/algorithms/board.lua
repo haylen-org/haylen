@@ -5,6 +5,9 @@ local spatial2d = require('haylen.spatial2d')
 
 local Board = haylen.class('Board')
 
+-- The steps to the cells beside one, its corners last.
+Board.steps = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}}
+
 -- The board is centered on `x`, `y`, the world origin by default.
 function Board:init(columns, rows, cellSize, x, y)
     self.columns, self.rows, self.cellSize = columns, rows, cellSize
@@ -18,7 +21,7 @@ end
 
 -- Returns the column and the row of a cell beside another one, its corners last, that `open(column, row)` picks, so what fills the open cells runs on under the round corners of the walls.
 function Board:openNeighbor(column, row, open)
-    for _, step in ipairs({{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}}) do
+    for _, step in ipairs(Board.steps) do
         local x, y = column + step[1], row + step[2]
         if self:contains(x, y) and open(x, y) then
             return x, y

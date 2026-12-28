@@ -27,7 +27,12 @@ local kTile = 72
 local kPickDistance = 40
 -- The land drops this far at its edges, in the units of a layout, and its soil shows there.
 local kDepth = 9
-local kSoil, kSoilLine = '#FF8A4B22', '#FF4A2412'
+-- The coats of the slab under the tiles from the lowest: how far each cell grows, how far it moves down, its color and its layer.
+local kSlab = {
+    {scale = 1.1, drop = kDepth, color = '#FF4A2412', layer = 0},
+    {scale = 1, drop = kDepth * 0.7, color = '#FF8A4B22', layer = 1},
+    {scale = 1.02, drop = 0, color = '#FF3F7F33', layer = 2},
+}
 -- The water rises where the noise passes this height, which leaves lakes with land between them.
 local kWater = 0.16
 -- The runner stands this tall and crosses this many world units a second.
@@ -98,6 +103,7 @@ function HexIso:build(name)
     local width, height = right - left + kTile * 1.2, bottom - top + kTile * 1.2
     self.scale = math.min(1500 / width, 780 / height)
     self.offset = {-(left + right) / 2, -(top + bottom) / 2}
+    self:buildSlab()
     self:search()
 end
 
@@ -178,15 +184,29 @@ function HexIso:update(dt)
     self:status(string.format('The topology "%s" %s, %s.', self.grid.topology, layout, self.path and string.format('with a path of %d cells and a cost of %.1f', #self.path, self.cost) or 'with no path between the flags'))
 end
 
--- Draws the outline of a cell filled with a color, grown by `scale` and moved down by `drop`.
-function HexIso:drawOutline(column, row, scale, drop, color, layer)
+-- Builds the outlines of the slab of soil under the tiles once, since only another layout or another land changes them.
+function HexIso:buildSlab()
+    self.slab = {}
+    for _, coat in ipairs(kSlab) do
+        local outlines = {}
+        for row = 0, self.shape.rows - 1 do
+            for column = 0, self.shape.columns - 1 do
+                outlines[#outlines + 1] = self:outline(column, row, coat.scale, coat.drop)
+            end
+        end
+        self.slab[#self.slab + 1] = {outlines = outlines, color = coat.color, options = {layer = coat.layer}}
+    end
+end
+
+-- Returns the outline of a cell, grown by `scale` and moved down by `drop`.
+function HexIso:outline(column, row, scale, drop)
     local x, y = self:center(column, row)
     local points = {}
     for index = 0, (self.shape.corners or 6) - 1 do
         local dx, dy = self.shape.corner(index)
         points[#points + 1] = {x + dx * scale * self.scale, y + (dy * scale + drop) * self.scale}
     end
-    graphics2d.drawPolygon(points, color, {layer = layer})
+    return points
 end
 
 -- Draws a cell with the painted tile of its ground, a little smaller than the cell, so the grid shows between the tiles.
@@ -203,12 +223,15 @@ end
 -- The land is a slab of soil under its tiles: grass, lakes where the walls are and sand along the path.
 function HexIso:draw(area)
     local shape = self.shape
+    for _, coat in ipairs(self.slab) do
+        for _, outline in ipairs(coat.outlines) do
+            graphics2d.drawPolygon(outline, coat.color, coat.options)
+        end
+    end
+
     for row = 0, shape.rows - 1 do
         for column = 0, shape.columns - 1 do
             local index = row * shape.columns + column
-            self:drawOutline(column, row, 1.1, kDepth, kSoilLine, 0)
-            self:drawOutline(column, row, 1, kDepth * 0.7, kSoil, 1)
-            self:drawOutline(column, row, 1.02, 0, '#FF3F7F33', 2)
             self:drawTile(column, row, self.walls[index] and 'water' or self.onPath[index] and 'sand' or 'grass', 3)
         end
     end

@@ -223,7 +223,13 @@ function FlowField:drawBoats()
         local sprite = self.sprites[index]
         sprite.x, sprite.y = boat.x, boat.y
         sprite.rotation = math.atan(boat.vy, boat.vx) + math.pi / 2
-        sprite.color = m.color(1, 1, 1, math.min(1, boat.age * 2))
+        if boat.age < 0.5 then
+            sprite.color = m.color(1, 1, 1, boat.age * 2)
+            boat.clear = false
+        elseif not boat.clear then
+            sprite.color = m.color(1, 1, 1, 1)
+            boat.clear = true
+        end
     end
     graphics2d.drawBatch(self.boat, self.sprites, {layer = 9})
 end

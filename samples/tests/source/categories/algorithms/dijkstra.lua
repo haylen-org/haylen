@@ -117,9 +117,10 @@ function Dijkstra:paint()
             end
         end
     end
+    local isOpen = function(x, y) return self.cave:get(x, y) == 0 end
     self.picture = picture.cells(kColumns, kRows, function(column, row)
-        if self.cave:get(column, row) == 1 then
-            column, row = self.board:openNeighbor(column, row, function(x, y) return self.cave:get(x, y) == 0 end)
+        if not isOpen(column, row) then
+            column, row = self.board:openNeighbor(column, row, isOpen)
         end
         if self.shownMap == 'none' or column == nil then
             return '#00000000'
