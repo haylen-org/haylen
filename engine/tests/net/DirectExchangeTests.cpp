@@ -18,6 +18,7 @@
 #include "net/DirectExchange.hpp"
 #include "net/NatSimulator.hpp"
 #include "net/NetworkEndpoint.hpp"
+#include "support/ContractFailure.hpp"
 
 namespace haylen::net {
 
@@ -30,6 +31,7 @@ class DirectExchangeTest : public ::testing::Test {
     struct Player {
         std::size_t host = 0;
         bool localAddresses = false;
+        bool serves = false;
         std::unique_ptr<DirectExchange> exchange;
         Lines events;
     };
@@ -46,7 +48,7 @@ class DirectExchangeTest : public ::testing::Test {
 
     // Adds a player at the machine and returns its ID.
     std::uint32_t addPlayer(std::size_t host, bool localAddresses = false) {
-        players.push_back({.host = host, .localAddresses = localAddresses, .exchange = nullptr, .events = {}});
+        players.push_back({.host = host, .localAddresses = localAddresses, .serves = false, .exchange = nullptr, .events = {}});
         const auto id = static_cast<std::uint32_t>(players.size());
         start(id);
         return id;
@@ -56,7 +58,7 @@ class DirectExchangeTest : public ::testing::Test {
     void start(std::uint32_t id) {
         Player& player = get(id);
         player.exchange = std::make_unique<DirectExchange>(DirectExchange::Options{.maxMessageSize = 1024, .timeout = 5.0, .signalTimeout = 15.0, .maxPacketsPerSecond = 2000.0, .localAddresses = player.localAddresses});
-        player.exchange->setPlayer(id, false);
+        player.exchange->setPlayer(id, player.serves);
         player.exchange->setServers({network.getServer(player.host)});
         player.exchange->setLocalEndpoints({network.getInner(player.host)});
     }
@@ -208,6 +210,34 @@ TEST_F(DirectExchangeTest, TellsTheNextPlayerTheAddressOfANewSocket) {
     get(player).exchange->forgetAddresses();
     get(player).exchange->connect(next);
     expectPlay(player, next);
+}
+
+// A player that serves sends a whole level to somebody who joins, more messages than a connection has room for, and each one waits for its turn and arrives in its order. A player that serves nobody hears that its connection is full.
+TEST_F(DirectExchangeTest, KeepsTheBurstOfAPlayerThatServesForTheOneThatJoins) {
+    constexpr std::size_t kBurst = 3000;
+    const std::uint32_t server = addPlayer(network.addHost(Kind::Open));
+    const std::uint32_t guest = addPlayer(network.addHost(Kind::Open));
+    get(server).serves = true;
+    start(server);
+    get(guest).exchange->connect(server);
+    expectPlay(server, guest);
+
+    Lines expected;
+    for (std::size_t index = 0; index < kBurst; ++index) {
+        send(server, guest, std::to_string(index));
+        expected.push_back("received " + std::to_string(server) + " " + std::to_string(index));
+    }
+
+    EXPECT_EQ(waitFor(guest, kBurst), expected);
+
+    // clang-format off
+    const auto flood = [&] {
+        for (std::size_t index = 0; index < kBurst; ++index) {
+            send(guest, server, "Too much");
+        }
+    };
+    // clang-format on
+    EXPECT_EQ(test::ContractFailure::codeOf(flood), "busy");
 }
 
 // Two players of one house meet at the addresses of their network only when both share them, and a player that does not share them sends nothing to a private address that somebody else names, which would reach a stranger in its own network.

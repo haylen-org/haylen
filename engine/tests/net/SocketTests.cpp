@@ -1,8 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -160,6 +163,37 @@ TEST_F(SocketTest, ReportsNothingOnceDetached) {
 }
 
 // A script may send after the event loop saw the connection end and before the frame delivers the closed event.
+// An app that takes nothing for a while, such as one that loads a level, holds the server back instead of keeping all that it sends, and then reads every byte in its order.
+TEST_F(SocketTest, HoldsAServerBackWhileTheAppTakesNothingAndLosesNoByte) {
+    constexpr std::size_t kPieceSize = std::size_t{256} * 1024;
+    constexpr std::size_t kPieces = 256;
+    const auto written = std::make_shared<std::atomic<std::size_t>>(0);
+    // clang-format off
+    test::LoopbackServer server([written](test::LoopbackPeer& peer) {
+        for (std::size_t piece = 0; piece < kPieces && peer.write(std::string(kPieceSize, static_cast<char>(piece))); ++piece) {
+            written->fetch_add(1);
+        }
+
+        peer.shutdownSend();
+    });
+    // clang-format on
+    Socket socket(jobs, "127.0.0.1", server.getPort());
+    record(socket);
+    for (int poll = 0; poll < kSettlePolls * 4; ++poll) {
+        std::ignore = jobs.poll(kPollBudget);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+
+    EXPECT_GT(written->load(), 0U);
+    EXPECT_LT(written->load(), kPieces);
+
+    ASSERT_TRUE(pumpUntil(socket, [&] { return received.size() == kPieces * kPieceSize; })) << received.size();
+    for (std::size_t piece = 0; piece < kPieces; ++piece) {
+        ASSERT_EQ(received[piece * kPieceSize], static_cast<char>(piece));
+        ASSERT_EQ(received[(piece + 1) * kPieceSize - 1], static_cast<char>(piece));
+    }
+}
+
 TEST_F(SocketTest, TakesASendAfterTheConnectionEndedAndBeforeItSaysSo) {
     // clang-format off
     test::LoopbackServer server([](test::LoopbackPeer& peer) {

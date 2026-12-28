@@ -409,6 +409,19 @@ TEST_F(WebSocketTest, CountsTheBytesThatWaitToBeWritten) {
     EXPECT_EQ(socket.getBufferedAmount(), 0U);
 }
 
+// A message larger than what the socket reads ahead of the app, such as a level that a server sends, arrives whole.
+TEST_F(WebSocketTest, ReceivesAMessageLargerThanWhatItReadsAhead) {
+    const EchoServer server;
+    const std::string level(std::size_t{12} * 1024 * 1024, 'l');
+    WebSocket socket(jobs, server.getUrl(), {.maxMessageSize = level.size()});
+    std::string echoed;
+    socket.received.connect([&echoed](std::string_view data, bool) { echoed = data; });
+    ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
+    socket.send(level);
+    ASSERT_TRUE(pumpUntil(socket, [&] { return !echoed.empty(); }));
+    EXPECT_TRUE(echoed == level);
+}
+
 TEST_F(WebSocketTest, KeepsReadingWhileItWaitsToWrite) {
     const FloodServer server;
     WebSocket socket(jobs, server.getUrl(), {.maxMessageSize = FloodServer::kMessageSize});
