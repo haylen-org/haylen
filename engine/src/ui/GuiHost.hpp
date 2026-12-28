@@ -113,6 +113,9 @@ class GuiHost final {
     [[nodiscard]] const Mounted& findRegionHost(const Region& region) const;
     [[nodiscard]] bool isMounted(const Gui& gui) const;
 
+    // The outermost GUI whose regions show a GUI, or the GUI itself when it lies in no region.
+    [[nodiscard]] const Gui* findFrame(const Gui& gui) const;
+
     // Whether a GUI is mounted on the surface, and the surface a mounted GUI is on, or null for a GUI of the screen.
     [[nodiscard]] bool hasGuis(const Surface& surface) const;
     [[nodiscard]] const Surface* findSurface(const Gui& gui) const;

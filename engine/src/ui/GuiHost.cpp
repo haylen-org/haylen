@@ -675,6 +675,19 @@ const GuiHost::Mounted& GuiHost::findRegionHost(const Region& region) const {
     return **found;
 }
 
+const Gui* GuiHost::findFrame(const Gui& gui) const {
+    const Gui* frame = &gui;
+    while (true) {
+        const auto found = std::ranges::find(guis, frame, [](const std::shared_ptr<Mounted>& entry) { return entry->gui.get(); });
+        const std::shared_ptr<Gui> outer = found != guis.end() ? (*found)->host.lock() : nullptr;
+        if (!outer) {
+            return frame;
+        }
+
+        frame = outer.get();
+    }
+}
+
 bool GuiHost::isMounted(const Gui& gui) const {
     return std::ranges::any_of(guis, [&](const std::shared_ptr<Mounted>& entry) { return entry->gui.get() == &gui; });
 }

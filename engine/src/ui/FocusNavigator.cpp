@@ -1284,9 +1284,17 @@ void FocusNavigator::cancel(const Target* source) {
 
     const Gui* gui = node != nullptr ? node->gui : drawn.guis.back().gui;
     const auto entry = std::ranges::find(drawn.guis, gui, &GuiEntry::gui);
-    if (entry != drawn.guis.end() && entry->root != 0 && (source == nullptr || source->pane == entry->pane)) {
-        notify(entry->root, Notice::Cancel);
+    if (entry == drawn.guis.end() || entry->root == 0 || (source != nullptr && source->pane != entry->pane)) {
+        return;
     }
+
+    const TargetId frame = gui != nullptr && frameFinder ? findRoot(frameFinder(*gui)) : 0;
+    notify(frame != 0 ? frame : entry->root, Notice::Cancel);
+}
+
+TargetId FocusNavigator::findRoot(const Gui* gui) const noexcept {
+    const auto entry = std::ranges::find(drawn.guis, gui, &GuiEntry::gui);
+    return gui != nullptr && entry != drawn.guis.end() ? entry->root : 0;
 }
 
 // A move into another navigation space, pane or focus scope remembers where the focus was, so it goes back there when the scope closes.

@@ -208,6 +208,11 @@ class FocusNavigator final {
         backHandler = std::move(handler);
     }
 
+    // Finds the GUI that the app mounted for a GUI of a screen, the one that shows it in a region, or the GUI itself, whose root hears a cancel that nothing else answers, so a screen inside a frame never keeps the person from leaving the frame.
+    void setFrameFinder(std::function<const Gui*(const Gui&)> finder) {
+        frameFinder = std::move(finder);
+    }
+
     // Whether the UI answers `uiCancel`, `uiAccept` and `uiFocus` itself in the next frame: cancel while a control or a play area has the focus, a control is being edited, a popup is open, an item is carried or the focused window closes with it, accept while a control has the focus, and `uiFocus` while a GUI has the focus or draws a play area.
     [[nodiscard]] bool answersCancel() const noexcept {
         return cancelAnswered;
@@ -470,6 +475,7 @@ class FocusNavigator final {
     void apply(const Target& target);
     void activate(const Target& target);
     void cancel(const Target* source);
+    [[nodiscard]] TargetId findRoot(const Gui* gui) const noexcept;
     void remember(const Frame& frame, const Target& next);
     void keepControl(const Target& next);
     void restore();
@@ -578,6 +584,7 @@ class FocusNavigator final {
     bool menuPressed = false;
     bool suspended = false;
     std::function<bool()> backHandler;
+    std::function<const Gui*(const Gui&)> frameFinder;
 };
 
 } // namespace haylen::ui

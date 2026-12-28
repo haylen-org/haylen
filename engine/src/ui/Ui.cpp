@@ -231,6 +231,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         return true;
     });
     // clang-format on
+    focus.setFrameFinder([this](const ui::Gui& gui) { return host->findFrame(gui); });
 }
 
 void Ui::stop(core::Engine& engine) {
@@ -252,6 +253,7 @@ void Ui::stop(core::Engine& engine) {
     }
 
     focus.setBackHandler({});
+    focus.setFrameFinder({});
     backRequested = false;
     presentationView.reset();
     textEditMenuView.reset();

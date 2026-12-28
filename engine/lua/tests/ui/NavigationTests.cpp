@@ -408,6 +408,30 @@ TEST_F(NavigationTest, ClosesTheStacksOfASplitWhosePlaceholderFails) {
     EXPECT_EQ(inbox->getState(), haylen::ui::Screen::State::Removed);
 }
 
+// The app hears the back of a screen that has nothing to go back to at the root of the frame that it mounted around the screen, whatever holds the focus.
+TEST_F(NavigationTest, SendsTheBackThatNoScreenTakesToTheFrameOfTheApp) {
+    // clang-format off
+    getFixture().runLua(R"(
+        local ui = require('haylen.ui')
+        local haylen = require('haylen')
+        heard = 0
+        outer = ui.mount(ui.column{onCancel = function() heard = heard + 1 end, ui.column{id = 'middle', grow = 1}}, {sharedFocus = true})
+        local Inbox = haylen.class('Inbox', ui.Screen)
+        function Inbox:build() return ui.column{ui.button{id = 'open', text = 'Open'}} end
+        inbox = Inbox()
+        ui.newNavigationStack{gui = outer, id = 'middle', root = inbox}
+    )");
+    // clang-format on
+    settle();
+    getFixture().runLua("inbox.gui:command('open', 'focus')");
+    frames(2);
+    ASSERT_EQ(getFixture().lua("return require('haylen.ui').focused().id"), "open");
+
+    key(haylen::input::Key::Escape);
+    frames(2);
+    EXPECT_EQ(getFixture().lua("return heard"), "1");
+}
+
 // Collapsed, the detail goes on top of the list as one stack, and it moves back to the detail area with its GUI once the split expands.
 TEST_F(NavigationTest, MovesTheDetailOntoTheListWhenTheSplitCollapses) {
     const auto inbox = make("inbox");

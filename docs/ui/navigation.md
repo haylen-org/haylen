@@ -341,7 +341,7 @@ It goes through the layers from the top: each presentation, and then the app und
 2. Tabs whose selected tab is not the first go to the first tab.
 3. A modal presentation is dismissed, when it is dismissible, and keeps the back from the layers under it either way. A sheet that is not modal goes down to its lowest detent, and once it rests there the back goes on to the layer under it.
 
-The screen that a pop or a dismissal would take away hears `back` first and may keep its place. Only when nothing goes back does the press reach the app: the root of the GUI with the focus hears `cancel`, and on Android the back button leaves the app. So an app built on the navigation never calls `window.setBackLeavesApp`. A back button in a bar calls `ui.goBack()`, which goes back the same way, and `ui.canGoBack()` tells whether it would.
+The screen that a pop or a dismissal would take away hears `back` first and may keep its place. Only when nothing goes back does the press reach the app: the root of the GUI with the focus hears `cancel`, or the root of the frame that shows the screen in one of its regions, and on Android the back button leaves the app. So an app built on the navigation never calls `window.setBackLeavesApp`. A back button in a bar calls `ui.goBack()`, which goes back the same way, and `ui.canGoBack()` tells whether it would.
 
 ## Routes for links
 
