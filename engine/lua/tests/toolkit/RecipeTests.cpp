@@ -57,7 +57,9 @@ std::vector<std::filesystem::path> RecipeTest::getPages() {
 
 std::optional<std::string> RecipeTest::readCode(const std::filesystem::path& page) {
     static constexpr std::string_view kStart = "\n```lua\n";
-    std::ifstream file(page, std::ios::binary);
+
+    // A checkout of Windows may end its lines in two characters, which a stream of text reads as one.
+    std::ifstream file(page);
     const std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 
     const std::size_t start = text.find(kStart);
