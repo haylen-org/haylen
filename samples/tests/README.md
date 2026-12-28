@@ -760,7 +760,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | `ALG-022` | Splines | A race track along Catmull-Rom, Bezier and B-spline curves that a car drives at a steady speed. |  |
 | `ALG-023` | Behavior trees | Guards with lanterns that patrol the yard of a castle, chase the intruder they see and rest at a fire, driven by behavior trees. |  |
 | `ALG-024` | Utility AI | Villagers that weigh hunger, energy and fun with response curves. |  |
-| `ALG-025` | Influence maps | Two armies spread their threat over a map and read it to advance or retreat. |  |
+| `ALG-025` | Influence maps | Two armies on a meadow spread their threat over a map and read it to advance or retreat, and the ground takes their colors. |  |
 | `ALG-026` | Ray casts without physics | Rays against segments, rectangles, circles, polygons, chains, grids and spatial trees, with bounces and fans. |  |
 | `ALG-027` | Overlap boxes | Fighters of two teams on a belt of depth rows whose punch boxes reach the other team within a depth band, with rests after every hit, without physics. |  |
 | `ALG-028` | Conversation | A smith who greets once and then in variants, sells swords while the gold lasts, tells a rumor once, hands commands to the test and saves the walk to resume it, with a choice that a function of the app allows while there is coal in the bag and a step of the app that lights the forge. |  |

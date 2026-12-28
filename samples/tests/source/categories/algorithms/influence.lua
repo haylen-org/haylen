@@ -1,4 +1,4 @@
--- Influence maps of two armies: every unit stamps its strength, the maps spread it with decay, and each unit reads the balance under it to advance where its side is stronger and fall back to the safest cell nearby.
+-- Two armies on a meadow that spread their threat over influence maps and read them: units advance where their side is stronger and retreat to the safest place where the enemy is, and the ground takes the color of the side that holds it.
 local ai = require('haylen.ai')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -10,7 +10,9 @@ local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
+local Cover = require('categories.algorithms.cover')
 local picture = require('categories.algorithms.picture')
+local Props = require('categories.algorithms.props')
 
 local Influence = haylen.class('Influence', AlgorithmTest)
 
@@ -32,14 +34,19 @@ local kTopMargin = 130
 local kFaint = 0.05
 -- With no threat in reach, a unit marches toward the front, this far from the middle on its own side.
 local kFront = 140
-local kTeams = {blue = {color = '#FF42A5F5', sign = 1}, red = {color = '#FFEF5350', sign = -1}}
+local kTeams = {
+    blue = {sign = 1, ground = m.color('#FF1F6FE0'), border = '#FF9CCBFF', keep = {name = 'keep-blue', x = -662, y = -196}},
+    red = {sign = -1, ground = m.color('#FFE0342A'), border = '#FFFFB4A8', keep = {name = 'keep-red', x = 662, y = -196}},
+}
+-- The border of the ground of a side runs where its lead in influence passes this.
+local kBorder = 0.2
 
 function Influence:enter()
     self:frame{
-        hint = 'Tap or click to drop a unit of the selected army. Blue areas belong to the blue army and red ones to the red army, and units retreat where the enemy is weakest. R or the X button raises new armies.',
+        hint = 'Tap or click to drop a soldier of the selected army. The ground takes the color of the side whose influence is stronger there, and soldiers advance where theirs leads and retreat where the enemy is weakest otherwise. R or the X button raises new armies.',
         code = Influence.code,
         controls = {
-            ui.formField{label = 'Army of the units you drop', ui.segmentedControl{id = 'team', items = {{id = 'blue', text = 'Blue'}, {id = 'red', text = 'Red'}}, selected = 'blue', onChange = function(event) self.team = event.value end}},
+            ui.formField{label = 'Army of the soldiers you drop', ui.segmentedControl{id = 'team', items = {{id = 'blue', text = 'Blue'}, {id = 'red', text = 'Red'}}, selected = 'blue', onChange = function(event) self.team = event.value end}},
             ui.formField{label = 'Spread decay', ui.slider{id = 'decay', value = 0.35, min = 0.1, max = 1, step = 0.05, showValue = true, onChange = function(event) self.decay = event.value end}},
             ui.button{id = 'reset', text = 'New armies', onClick = function() self:build() end},
         },
@@ -47,7 +54,8 @@ function Influence:enter()
     }
     self.team, self.decay = 'blue', 0.35
     self.random = m.random(107)
-    self.art = Art()
+    self.art, self.props = Art(), Props()
+    self.lawn = Cover('lawn')
     self:build()
     timer.every(0.1, function() self:think() end, {owner = self})
 end
@@ -103,16 +111,20 @@ function Influence:think()
     self:paint(self.balance:values())
 end
 
--- Blue shades where blue is stronger and red shades where red is, blending smoothly between the cells.
+-- Shades the meadow blue where blue is stronger and red where red is, blending smoothly between the cells, and traces the border of each side.
 function Influence:paint(values)
+    local lead, loss = {}, {}
     self.picture = picture.cells(kColumns, kRows, function(column, row)
         local value = m.clamp(Influence.blurred(values, column, row) * 0.6, -1, 1)
+        local index = row * kColumns + column + 1
+        lead[index], loss[index] = value, -value
         local level = math.max(0, math.abs(value) - kFaint) / (1 - kFaint)
-        if value >= 0 then
-            return m.color(0.10, 0.14 + level * 0.25, 0.20 + level * 0.6):toHex()
-        end
-        return m.color(0.14 + level * 0.65, 0.12, 0.16):toHex()
+        local ground = value >= 0 and kTeams.blue.ground or kTeams.red.ground
+        return ground:withAlpha(math.floor(math.min(1, level * 2.4) * 32) / 32 * 0.72):toHex()
     end, true)
+
+    local options = {threshold = kBorder, spacing = kCell, origin = {kOrigin[1] + kCell / 2, kOrigin[2] + kCell / 2}}
+    self.borders = {blue = m.marchingSquares.trace(lead, kColumns, kRows, options), red = m.marchingSquares.trace(loss, kColumns, kRows, options)}
 end
 
 -- The average of a cell and the eight around it, which softens the rim of every area.
@@ -149,16 +161,25 @@ function Influence:update(dt)
         unit.x = m.clamp(unit.x, kOrigin[1] + kMargin, -kOrigin[1] - kMargin)
         unit.y = m.clamp(unit.y, kOrigin[2] + kTopMargin, -kOrigin[2] - kMargin)
     end
-    self:status(string.format('%d units stamp their influence on %d cells, spread in %s.', #self.units, kColumns * kRows, AlgorithmTest.milliseconds(self:timing('influence'))))
+    self:status(string.format('%d soldiers stamp their influence on %d cells, spread in %s.', #self.units, kColumns * kRows, AlgorithmTest.milliseconds(self:timing('influence'))))
 end
 
 function Influence:draw(area)
-    graphics2d.drawShape({kOrigin[1] - 6, kOrigin[2] - 6, kColumns * kCell + 12, kRows * kCell + 12}, {radius = 10, color = '#FF151A24', borderWidth = 3, borderColor = '#FF3A4560', layer = -1})
-    graphics2d.draw(self.picture, kOrigin[1], kOrigin[2], {pivotX = 0, pivotY = 0, width = kColumns * kCell, height = kRows * kCell})
+    local width, height = kColumns * kCell, kRows * kCell
+    self.lawn:paint(kOrigin[1], kOrigin[2], width, height, -3)
+    graphics2d.draw(self.picture, kOrigin[1], kOrigin[2], {pivotX = 0, pivotY = 0, width = width, height = height, layer = -2})
+    Art.frame({kOrigin[1], kOrigin[2], width, height}, 2000)
+    for name, team in pairs(kTeams) do
+        for _, outline in ipairs(self.borders[name]) do
+            graphics2d.drawStroke(Cover.flat(outline), {width = 5, color = team.border, closed = true, join = 'round', dashes = {18, 12}, cap = 'round', layer = -1})
+        end
+        local keep = team.keep
+        Art.shadow(keep.x, keep.y - 6, 190, Art.depth(keep.y) - 1)
+        self.props:draw(keep.name, keep.x, keep.y, 176, Art.depth(keep.y))
+    end
     for _, unit in ipairs(self.units) do
-        local depth = math.floor(unit.y + 500)
-        Art.shadow(unit.x, unit.y, 36, depth - 1)
-        self.art:character(unit.x, unit.y + 4, 60 + unit.strength * 24, unit.team, depth, unit.facing < 0)
+        Art.shadow(unit.x, unit.y, 40, Art.depth(unit.y) - 1)
+        self.art:character(unit.x, unit.y + 4, 70 + unit.strength * 24, unit.team, Art.depth(unit.y), unit.facing < 0)
     end
 end
 
