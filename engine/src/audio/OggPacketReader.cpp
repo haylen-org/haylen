@@ -6,7 +6,7 @@
 
 namespace haylen::audio {
 
-OggPacketReader::OggPacketReader(std::shared_ptr<io::PackageReader> value) : file(std::move(value)), index(*file), window(kWindowSize) {
+OggPacketReader::OggPacketReader(std::shared_ptr<io::PackageReader> value, std::uint64_t largestFrames) : file(std::move(value)), index(*file, largestFrames), window(kWindowSize) {
     index.restart(0);
 }
 

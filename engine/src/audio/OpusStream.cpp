@@ -15,7 +15,7 @@ bool OpusStream::isOpus(io::PackageReader& reader) {
     return OggPageIndex::startsWith(reader, kIdentification);
 }
 
-OpusStream::OpusStream(std::shared_ptr<io::PackageReader> value) : packets(std::move(value)) {
+OpusStream::OpusStream(std::shared_ptr<io::PackageReader> value) : packets(std::move(value), kLargestFrames) {
     open();
 }
 

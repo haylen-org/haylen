@@ -47,6 +47,9 @@ class VorbisStream final : public Decoder::Stream {
     }
 
   private:
+    // The decoder of Vorbis counts frames in 31 bits.
+    static constexpr std::uint64_t kLargestFrames = 0x7FFFFFFF;
+
     struct Closer {
         void operator()(stb_vorbis* value) const noexcept;
     };

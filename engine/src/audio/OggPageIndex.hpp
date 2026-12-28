@@ -27,7 +27,8 @@ class OggPageIndex final {
     // Tells whether a file starts with an Ogg page whose first packet starts with the bytes.
     [[nodiscard]] static bool startsWith(io::PackageReader& reader, std::span<const std::uint8_t> bytes);
 
-    explicit OggPageIndex(io::PackageReader& value);
+    // The decoder of the file counts its frames up to the largest number, so pages past it never start decoding.
+    OggPageIndex(io::PackageReader& value, std::uint64_t largest);
 
     // Records pages again from an offset where a page starts, as decoding moves there.
     void restart(std::uint64_t offset) noexcept;
@@ -42,15 +43,12 @@ class OggPageIndex final {
     [[nodiscard]] std::optional<OggPage> readLast();
 
   private:
-    // The decoder of Vorbis counts frames in 31 bits, so pages past that count never start decoding.
-    static constexpr std::uint64_t kLargestFrames = 0x7FFFFFFF;
-
     // A span of the file no wider than this is searched by hopping its page headers instead of bisecting it, and a bisection reads this much at a time to find a page.
     static constexpr std::uint64_t kHopSpan = std::uint64_t{16} * 1024;
     static constexpr std::size_t kProbeSize = std::size_t{8} * 1024;
 
     // Tells whether decoding can start after the page: its last packet ends on it with a granule position that the decoder counts.
-    [[nodiscard]] static bool isResumable(const OggPage& page) noexcept;
+    [[nodiscard]] bool isResumable(const OggPage& page) const noexcept;
 
     [[nodiscard]] std::optional<OggPage> readHeader(std::uint64_t offset);
     [[nodiscard]] std::optional<OggPage> readCheckedPage(std::uint64_t offset);
@@ -58,6 +56,7 @@ class OggPageIndex final {
     void add(const Page& page);
 
     io::PackageReader& reader;
+    std::uint64_t largestFrames;
     std::vector<Page> pages;
     std::optional<std::uint64_t> recording;
     std::array<std::uint8_t, OggPage::kLargestHeader> headerBytes{};

@@ -19,7 +19,8 @@ class OggPacketReader final {
     // The bytes of the window, which hold the largest page and what one check of `io::PackageReader::isWaiting` asks about.
     static constexpr std::size_t kWindowSize = io::PackageReader::kReadyBytes;
 
-    explicit OggPacketReader(std::shared_ptr<io::PackageReader> value);
+    // The decoder of the packets counts its frames up to the largest number.
+    OggPacketReader(std::shared_ptr<io::PackageReader> value, std::uint64_t largestFrames);
 
     // Goes on from an offset where a page starts.
     void restart(std::uint64_t offset) noexcept;

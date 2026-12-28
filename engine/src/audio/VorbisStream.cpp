@@ -8,7 +8,7 @@
 #include "audio/OggChannels.hpp"
 #include "haylen/io/PackageReader.hpp"
 
-// The declarations of the Vorbis decoder that miniaudio compiles in `MiniaudioImpl.c`.
+// The declarations of the Vorbis decoder that `VorbisImpl.c` compiles.
 #define STB_VORBIS_HEADER_ONLY
 #include <extras/stb_vorbis.c>
 
@@ -18,7 +18,7 @@ bool VorbisStream::isVorbis(io::PackageReader& reader) {
     return OggPageIndex::startsWith(reader, kIdentification);
 }
 
-VorbisStream::VorbisStream(std::shared_ptr<io::PackageReader> value) : file(std::move(value)), index(*file), buffer(kWindowSize) {
+VorbisStream::VorbisStream(std::shared_ptr<io::PackageReader> value) : file(std::move(value)), index(*file, kLargestFrames), buffer(kWindowSize) {
     open();
     const stb_vorbis_info info = stb_vorbis_get_info(vorbis.get());
     channels = static_cast<std::uint32_t>(info.channels);

@@ -17,6 +17,8 @@ namespace haylen::audio {
 // Finds pages of Ogg files that the index never read in order, also in files damaged on purpose, which it must read without reading outside them or failing.
 class OggPageIndexTest : public ::testing::Test {
   protected:
+    static constexpr std::uint64_t kLargestFrames = 0x7FFFFFFF;
+
     [[nodiscard]] static std::shared_ptr<io::PackageReader> makeReader(std::vector<std::uint8_t> file) {
         return std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(file)));
     }
@@ -68,11 +70,11 @@ TEST_F(OggPageIndexTest, FindsTheLastPageBeforeAFrameInAFileItNeverRead) {
 
     // Every search of a new index bisects the file, and the searches of one index go back and forth through what it learned.
     const std::shared_ptr<io::PackageReader> reader = makeReader(file);
-    OggPageIndex index(*reader);
+    OggPageIndex index(*reader, kLargestFrames);
     for (std::uint64_t step = 0; step <= 50; ++step) {
         const std::uint64_t frame = (step * 7919 % 51) * (pages.back().frames / 50);
         expectSame(index.find(frame), expected(pages, frame), frame);
-        OggPageIndex fresh(*reader);
+        OggPageIndex fresh(*reader, kLargestFrames);
         expectSame(fresh.find(frame), expected(pages, frame), frame);
     }
 
@@ -103,7 +105,7 @@ TEST_F(OggPageIndexTest, SkipsBytesInsidePagesThatOnlyLookLikeAPage) {
     const std::shared_ptr<io::PackageReader> reader = makeReader(damaged);
     for (std::uint64_t step = 1; step <= 40; ++step) {
         const std::uint64_t frame = step * (pages.back().frames / 40);
-        OggPageIndex index(*reader);
+        OggPageIndex index(*reader, kLargestFrames);
         expectSame(index.find(frame), expected(pages, frame), frame);
     }
 }
@@ -136,7 +138,7 @@ TEST_F(OggPageIndexTest, ReadsDamagedFilesWithoutFailing) {
     for (const std::vector<std::uint8_t>& bytes : files) {
         SCOPED_TRACE(bytes.size());
         const std::shared_ptr<io::PackageReader> reader = makeReader(bytes);
-        OggPageIndex index(*reader);
+        OggPageIndex index(*reader, kLargestFrames);
         EXPECT_NO_THROW(static_cast<void>(OggPageIndex::startsWith(*reader, std::span(file).first(7))));
         EXPECT_NO_THROW(static_cast<void>(index.readLast()));
         index.restart(0);

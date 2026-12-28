@@ -51,6 +51,9 @@ class OpusStream final : public Decoder::Stream {
     static constexpr std::array<std::uint8_t, 8> kIdentification{'O', 'p', 'u', 's', 'H', 'e', 'a', 'd'};
     static constexpr std::size_t kHeaderSize = 19;
 
+    // The granule positions of Opus are whole numbers of 64 bits with a sign.
+    static constexpr std::uint64_t kLargestFrames = 0x7FFFFFFFFFFFFFFF;
+
     // The frames of the longest packet, 120 milliseconds.
     static constexpr std::size_t kLargestPacket = 5760;
 
@@ -61,7 +64,7 @@ class OpusStream final : public Decoder::Stream {
     void readHeader(std::span<const std::uint8_t> header);
     void findOrigin();
     void rewind();
-    [[nodiscard]] bool resume(const OggPageIndex::Page& start);
+    [[nodiscard]] bool resume(const OggPageIndex::Page& page);
     [[nodiscard]] bool moveTo(std::uint64_t granule);
     [[nodiscard]] bool decode();
     [[nodiscard]] static std::uint64_t countFrames(std::span<const std::uint8_t> packet);

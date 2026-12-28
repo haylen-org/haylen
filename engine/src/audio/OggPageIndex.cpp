@@ -19,7 +19,7 @@ bool OggPageIndex::startsWith(io::PackageReader& reader, std::span<const std::ui
     return reader.read(page->getHeaderSize(), first) == first.size() && std::ranges::equal(first, bytes);
 }
 
-OggPageIndex::OggPageIndex(io::PackageReader& value) : reader(value) {}
+OggPageIndex::OggPageIndex(io::PackageReader& value, std::uint64_t largest) : reader(value), largestFrames(largest) {}
 
 void OggPageIndex::restart(std::uint64_t offset) noexcept {
     recording = offset;
@@ -122,8 +122,8 @@ std::optional<OggPage> OggPageIndex::readLast() {
 }
 
 // A granule position of zero belongs to the header packets, after which decoding starts only from the start of the file.
-bool OggPageIndex::isResumable(const OggPage& page) noexcept {
-    return page.endsPacket() && page.getGranule() > 0 && page.getGranule() <= kLargestFrames;
+bool OggPageIndex::isResumable(const OggPage& page) const noexcept {
+    return page.endsPacket() && page.getGranule() > 0 && page.getGranule() <= largestFrames;
 }
 
 std::optional<OggPage> OggPageIndex::readHeader(std::uint64_t offset) {
