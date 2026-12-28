@@ -1608,7 +1608,7 @@ local bike = world:addWheeledVehicle({
 
 ### vehicle:wheel(index)
 
-Returns the state of the wheel at the place `index` after the last step: `position` and `rotation`, where its model goes, with its axle along `x`, `contact`, whether it touches the ground, `ground`, the body it touches or `nil`, `contactPoint` and `contactNormal`, `suspensionLength` in meters, `angularVelocity` in radians per second, `steerAngle` in radians and `longitudinalSlip` and `lateralSlip`, how much it slips along and across its direction. An index outside the vehicle raises a bad argument error with `the wheel index is outside the vehicle`.
+Returns the state of the wheel at the place `index` after the last step: `position` and `rotation`, where its model goes, with its axle along `x`, `contact`, whether it touches the ground, `ground`, the body it touches or `nil`, `contactPoint` and `contactNormal`, `suspensionLength` in meters, `angularVelocity` in radians per second, `steerAngle` in radians around the up axis of the chassis, above `0` for a wheel turned to the left, and `longitudinalSlip` and `lateralSlip`, how much it slips along and across its direction. An index outside the vehicle raises a bad argument error with `the wheel index is outside the vehicle`.
 
 ```lua
 for index = 1, car.wheelCount do
