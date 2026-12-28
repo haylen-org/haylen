@@ -1,86 +1,157 @@
--- World anchors: names that float over three walkers circling a wall, which shrink with distance and hide or fade while the wall covers them, and an objective marker that keeps to the edge of the view with an arrow while the slowly turning camera looks away from it.
-local graphics2d = require('haylen.graphics2d')
+-- World anchors: names that float over three friends who stroll around an old wall on a village green, which shrink with distance and hide or fade while the wall covers them, and the marker of a treasure that keeps to the edge of the view with an arrow while the slowly turning camera looks away from it.
+local animation3d = require('haylen.animation3d')
+local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
+local lighting3d = require('haylen.lighting3d')
 local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
-local viewport = require('haylen.viewport')
 
 local Test = require('harness.test')
-local shapes = require('categories.graphics-3d.shapes')
+local outdoors = require('categories.graphics-3d.outdoors')
 
 local WorldAnchors = haylen.class('WorldAnchors', Test)
 
 local kModes = {{id = 'fade', text = 'Fade'}, {id = 'hide', text = 'Hide'}, {id = 'none', text = 'Always show'}}
 
+-- The friends, each with the tint of the clothes, the radius of the circle in meters, its speed in radians per second and where on it the walk starts.
 local kWalkers = {
-    {name = 'Ada', color = m.color('#FFF0473E'), radius = 3.2, speed = 0.45, phase = 0},
-    {name = 'Bo', color = m.color('#FF4D8FE8'), radius = 4.4, speed = -0.3, phase = 2.1},
-    {name = 'Cy', color = m.color('#FF9B6FE0'), radius = 5.6, speed = 0.22, phase = 4.2},
+    {name = 'Ada', tint = m.color('#FFFFB8A0'), radius = 3.4, speed = 0.4, phase = 0.9},
+    {name = 'Bo', tint = m.color('#FFA8D4FF'), radius = 4.6, speed = -0.28, phase = 2.1},
+    {name = 'Cy', tint = m.color('#FFFFE890'), radius = 5.8, speed = 0.21, phase = 4.6},
 }
+-- The clip of the walk takes this many meters for each second of its time, and a name rests this far over the feet.
+local kStride = 1.75
+local kNameHeight = 1.95
 
-local kObjective = m.vec3(-9, 1, 6)
+-- The village around the green: each model with its place, its turn and its size, and the oaks with theirs.
+local kBuildings = {
+    {file = 'models-3d/cottage.glb', at = m.vec3(-8.5, 0, -9), turn = 0.6, size = 2.3},
+    {file = 'models-3d/cottage.glb', at = m.vec3(8, 0, -10), turn = -0.55, size = 2.3},
+    {file = 'models-3d/windmill.glb', at = m.vec3(-0.5, 0, -17), turn = 0.15, size = 2.6},
+    {file = 'models-3d/cottage.glb', at = m.vec3(17, 0, -1), turn = -1.4, size = 2.3},
+}
+local kOaks = {{-14, -3, 1.1, 0.3}, {3.6, -13.5, 0.9, 1.7}, {13, -15, 1.3, 2.9}, {-5, -21, 1.2, 4.1}, {-17, -15, 1.4, 5}, {22, -10, 1.2, 0.9}, {-13, 7, 1, 2.2}, {8.5, -20, 1.3, 3.4}}
+-- The flat green reaches this far from its middle, where the land rises into hills, and the path that the friends wear into the grass lies between these radii.
+local kGreen, kReach, kHill = 24, 220, 16
+local kPath = {from = 2.7, to = 6.6}
+
+-- The treasure stands beside the green, out of the view while the camera looks the other way.
+local kObjective = m.vec3(-9, 0, 5.4)
 
 local kCode = [[
-local anchor = graphics3d.newAnchor(camera, walker, {offset = m.vec3(0, 0.9, 0), occlusion = 'fade', scaleDistance = 8, minScale = 0.5})
+local anchor = graphics3d.newAnchor(camera, walker, {offset = m.vec3(0, 1.95, 0), occlusion = 'fade', scaleDistance = 8, minScale = 0.5})
 local tag = ui.mount(ui.panel{padding = 8, ui.label{text = 'Ada'}}, {owner = self})
 tag:anchorTo(anchor)
-local goal = graphics3d.newAnchor(camera, m.vec3(-9, 1, 6), {clampToScreen = true})
-ui.mount(ui.panel{padding = 8, ui.label{text = 'Objective'}}, {owner = self}):anchorTo(goal)]]
+local goal = graphics3d.newAnchor(camera, m.vec3(-9, 1.5, 5.4), {clampToScreen = true})
+ui.mount(ui.panel{padding = 8, ui.label{text = 'Treasure'}}, {owner = self}):anchorTo(goal)]]
 
 function WorldAnchors:enter()
     self.time = 0
     self.mode = 'fade'
     self.world = graphics3d.renderWorld(scene.world(self))
-    local grass = graphics3d.newMaterial({baseColor = m.color('#FF6FA04E'), roughness = 0.95})
-    local stone = graphics3d.newMaterial({baseColor = m.color('#FFD9D0BF'), roughness = 0.8})
-    local gold = graphics3d.newMaterial({baseColor = m.color('#FFFFC93C'), metallic = 1, roughness = 0.35})
-    local pole = graphics3d.newMaterial({baseColor = m.color('#FFB07A45'), roughness = 0.7})
-    self.world:add({mesh = shapes.floor(400), materials = {grass}})
-    -- The wall is a row of stone blocks taller than the walkers, so it hides each of them whole as they pass behind it.
-    local block = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
-    for column = 0, 4 do
-        for row = 0, 2 do
-            local x = -2 + column + (row % 2) * 0.12 - 0.06
-            self.world:add({mesh = block, materials = {stone}, transform = m.compose({x, 0.42 + row * 0.84, 0}, nil, {0.96, 0.8, 0.5})})
-        end
-    end
-    -- The objective is a golden beacon on a post.
-    self.world:add({mesh = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 0.06, bottomRadius = 0.08, height = 1.4})), materials = {pole}, transform = m.compose(m.vec3(kObjective.x, 0.7, kObjective.z))})
-    self.world:add({mesh = graphics3d.newMesh(graphics3d.primitives.octahedron({radius = 0.35})), materials = {gold}, transform = m.compose(m.vec3(kObjective.x, 1.75, kObjective.z))})
-    self.world:addLight({type = 'hemisphere', color = {r = 0.8, g = 0.83, b = 0.88, a = 1}, groundColor = {r = 0.52, g = 0.55, b = 0.4, a = 1}, intensity = 3.2})
-    self.world:addLight({type = 'directional', color = {r = 1, g = 0.96, b = 0.9, a = 1}, intensity = 4.7, direction = m.vec3(-0.4, -1, -0.3), castsShadows = true, shadowCascades = 2, shadowDistance = 40})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 4, 10), clearColor = {r = 0.56, g = 0.72, b = 0.9, a = 1}, exposure = 0.35, post = {toneMapping = 'neutral'}, effects = {'ambientOcclusion'}})
+    self.tree = nodes3d.tree(scene.world(self))
+    self.noise = m.noise2d(9)
+    self:light()
+    self:buildLand()
+    self:buildWall()
+    self:buildTreasure()
+    self.eye = graphics3d.newCamera({position = m.vec3(0, 2.3, 11), clear = 'environment', fieldOfView = math.rad(50), farPlane = 500, exposure = 1, post = {toneMapping = 'neutral'}, effects = {'ambientOcclusion'}})
     self:look()
+    self:addWalkers()
 
-    -- Each walker is a rounded body with a head, whose origin lies at the middle of its body, and its name rests just over its head, so the name hides with the head behind the wall.
-    local body = graphics3d.newMesh(graphics3d.meshTools.merge({
-        {mesh = graphics3d.primitives.capsule({radius = 0.3, height = 0.95})},
-        {mesh = graphics3d.primitives.sphere({radius = 0.2, widthSegments = 32, heightSegments = 16}), transform = m.compose({0, 0.62, 0})},
-    }))
-    self.walkers = {}
-    for _, walker in ipairs(kWalkers) do
-        local material = graphics3d.newMaterial({baseColor = walker.color, roughness = 0.6})
-        local instance = self.world:add({mesh = body, materials = {material}, transform = self:place(walker)})
-        local anchor = graphics3d.newAnchor(self.eye, instance, {offset = m.vec3(0, 0.9, 0), occlusion = 'fade', scaleDistance = 8, minScale = 0.5})
-        local tag = ui.mount(ui.panel{padding = 8, ui.label{text = walker.name}}, {owner = self})
-        tag:anchorTo(anchor)
-        table.insert(self.walkers, {walker = walker, instance = instance, anchor = anchor})
-    end
-
-    self.goal = graphics3d.newAnchor(self.eye, kObjective + m.vec3(0, 0.8, 0), {clampToScreen = true})
-    self.goalGui = ui.mount(ui.panel{padding = 8, ui.label{text = 'Objective'}}, {owner = self})
+    self.goal = graphics3d.newAnchor(self.eye, kObjective + m.vec3(0, 1.5, 0), {clampToScreen = true})
+    self.goalGui = ui.mount(ui.panel{padding = 8, ui.label{text = 'Treasure'}}, {owner = self})
     self.goalGui:anchorTo(self.goal)
 
     self:frame({
-        hint = 'The names follow the walkers and shrink as they walk away, fade or hide while the wall covers them, and the objective marker keeps to the edge of the view with an arrow toward it while the camera looks away.',
+        hint = 'The names follow the friends and shrink as they walk away, fade or hide while the wall covers them, and the marker of the treasure keeps to the edge of the view with an arrow toward it while the camera looks away.',
         code = kCode,
         controls = {
             ui.formField{label = 'Behind the wall', ui.stepper{id = 'mode', items = kModes, selected = 'fade', onChange = function(event) self:choose(event.value) end}},
         },
         focus = 'mode',
     })
+end
+
+-- A clear afternoon: the sky, whose light fills the shadows, and the sun over the left shoulder of the camera.
+function WorldAnchors:light()
+    self.world.environment = lighting3d.newEnvironment({sky = 'gradient', gradient = {zenithColor = '#3E86D8', horizonColor = '#D4ECF8', groundColor = '#7C8A54'}})
+    self.world:addLight({type = 'directional', color = {r = 1, g = 0.95, b = 0.84, a = 1}, intensity = 3.2, direction = m.vec3(0.5, -1, -0.6), castsShadows = true, shadowCascades = 3, shadowDistance = 60})
+end
+
+-- The land in one mesh: a flat green with the path that the friends wear into it, and hills around it.
+function WorldAnchors:buildLand()
+    -- The colors of the points of a mesh are in linear light.
+    local light, dark, earth = m.colorSpace.decode(m.color('#FF86C24E'), 'srgb'), m.colorSpace.decode(m.color('#FF5F9E3A'), 'srgb'), m.colorSpace.decode(m.color('#FFD2A968'), 'srgb')
+    local mesh = outdoors.disc(m.vec3(0, 0, 0), kReach, 192, {
+        height = function(x, z)
+            local rise = m.smoothstep(kGreen, kReach * 0.6, m.vec2(x, z):length())
+            return rise * kHill * (1 + 0.6 * self.noise:fractal(x / 50, z / 50, 3))
+        end,
+        color = function(place)
+            local away = m.vec2(place.x, place.z):length() + self.noise:fractal(place.x, place.z, 2) * 0.35
+            local worn = m.smoothstep(kPath.from, kPath.from + 0.5, away) * (1 - m.smoothstep(kPath.to - 0.5, kPath.to, away))
+            return dark:lerp(light, 0.5 + self.noise:fractal(place.x / 7, place.z / 7, 2)):lerp(earth, worn)
+        end,
+    })
+    self.world:add({mesh = mesh, materials = {graphics3d.newMaterial({roughness = 0.95})}})
+
+    for _, building in ipairs(kBuildings) do
+        local root = assets.load(building.file):instantiate(self.tree, {position = building.at, rotation = m.fromAxisAngle(m.up(), building.turn), scale = m.vec3(building.size, building.size, building.size)})
+        self.sails = self.sails or root:find('Windmill/Tower/Cap/Sails')
+    end
+    for _, oak in ipairs(kOaks) do
+        local x, z, size, turn = table.unpack(oak)
+        assets.load('graphics-3d/oak.glb'):instantiate(self.tree, {position = m.vec3(x, -0.05, z), rotation = m.fromAxisAngle(m.up(), turn), scale = m.vec3(size, size, size)})
+    end
+end
+
+-- The wall is what is left of an old one: rows of rounded blocks of stone taller than the friends, so it hides each of them whole as they pass behind it, with a few blocks gone from its top.
+function WorldAnchors:buildWall()
+    local block = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.09, segments = 4}))
+    local random = m.random(5)
+    local stones = {}
+    for index, color in ipairs({'#FFD9D0BF', '#FFC9BEAA', '#FFE4DCCB'}) do
+        stones[index] = graphics3d.newMaterial({baseColor = m.color(color), roughness = 0.85})
+    end
+    for row = 0, 4 do
+        for column = 0, 4 do
+            if row < 4 or column == 0 or column == 3 then
+                local x = -2 + column + (row % 2) * 0.24 - 0.12
+                local size = m.vec3(0.97, 0.5, 0.62 + random:range(-0.05, 0.05))
+                self.world:add({mesh = block, materials = {stones[random:integer(1, #stones)]}, transform = m.compose({x, 0.24 + row * 0.51, random:range(-0.03, 0.03)}, m.fromAxisAngle(m.up(), random:range(-0.03, 0.03)), size)})
+            end
+        end
+    end
+end
+
+-- The treasure is a chest under a golden beacon that turns.
+function WorldAnchors:buildTreasure()
+    assets.load('models-3d/chest.glb'):instantiate(self.tree, {position = kObjective, rotation = m.fromAxisAngle(m.up(), 1)})
+    local gold = graphics3d.newMaterial({baseColor = m.color('#FFFFC93C'), metallic = 1, roughness = 0.3})
+    self.beacon = self.world:add({mesh = graphics3d.newMesh(graphics3d.primitives.octahedron({radius = 0.28})), materials = {gold}})
+end
+
+-- Each friend is the character of the tests of animation in clothes of another tint, with a name anchored over the head.
+function WorldAnchors:addWalkers()
+    local model = assets.load('animation-3d/buddy.glb')
+    self.walkers = {}
+    for _, walker in ipairs(kWalkers) do
+        local root = model:instantiate(self.tree)
+        graphics3d.setMesh(root:find('Body'):component('mesh3d'), model.meshes[1], {graphics3d.newMaterial({baseColor = walker.tint, roughness = 0.6})})
+        local animator = animation3d.animator(root:component('animator3d'))
+        animator.clip = 'walk'
+        animator.speed = math.abs(walker.speed) * walker.radius / kStride
+        local anchor = graphics3d.newAnchor(self.eye, root, {offset = m.vec3(0, kNameHeight, 0), occlusion = 'fade', scaleDistance = 8, minScale = 0.5})
+        local tag = ui.mount(ui.panel{padding = 8, ui.label{text = walker.name}}, {owner = self})
+        tag:anchorTo(anchor)
+        local entry = {walker = walker, root = root, anchor = anchor}
+        self:place(entry)
+        table.insert(self.walkers, entry)
+    end
 end
 
 function WorldAnchors:choose(mode)
@@ -90,29 +161,34 @@ function WorldAnchors:choose(mode)
     end
 end
 
--- The walker stands on the floor at its place on its circle around the wall.
-function WorldAnchors:place(walker)
+-- Stands a friend on the circle around the wall, with the face along the way.
+function WorldAnchors:place(entry)
+    local walker = entry.walker
     local angle = walker.phase + self.time * walker.speed
-    return m.compose({math.cos(angle) * walker.radius, 0.48, math.sin(angle) * walker.radius})
+    local forward = walker.speed > 0 and 1 or -1
+    entry.root.position = m.vec3(math.cos(angle) * walker.radius, 0, math.sin(angle) * walker.radius)
+    entry.root.rotation = m.fromAxisAngle(m.up(), math.atan(-math.sin(angle) * forward, math.cos(angle) * forward))
 end
 
--- The camera swings from side to side, so the objective leaves the view and comes back.
+-- The camera swings from side to side, so the treasure leaves the view and comes back.
 function WorldAnchors:look()
     local swing = math.sin(self.time * 0.2) * 0.9
-    self.eye:lookAt(m.vec3(math.sin(swing) * 10, 0.5, 10 - math.cos(swing) * 10))
+    self.eye:lookAt(m.vec3(math.sin(swing) * 11, 1.3, 11 - math.cos(swing) * 11))
 end
 
 function WorldAnchors:update(dt)
     WorldAnchors.super.update(self, dt)
     self.time = self.time + dt
     for _, entry in ipairs(self.walkers) do
-        entry.instance.transform = self:place(entry.walker)
+        self:place(entry)
     end
+    self.sails.rotation = m.fromAxisAngle(m.vec3(0, 0, 1), self.time * 0.5)
+    self.beacon.transform = m.compose(kObjective + m.vec3(0, 1.05 + math.sin(self.time * 2) * 0.05, 0), m.fromAxisAngle(m.up(), self.time))
     self:look()
     self:count()
 end
 
--- The view measures how much of a walker it sees only while its name fades or hides, and a walker outside the view is out of sight.
+-- The view measures how much of a friend it sees only while its name fades or hides, and a friend outside the view is out of sight.
 function WorldAnchors:count()
     if self.mode == 'none' then
         self:status('Names always show, so the view measures none of them')
@@ -125,20 +201,11 @@ function WorldAnchors:count()
             seen = seen + 1
         end
     end
-    self:status(string.format('Walkers in sight %d of %d', seen, #self.walkers))
+    self:status(string.format('Friends in sight %d of %d', seen, #self.walkers))
 end
 
--- The view covers the play area, whose place on the screen the camera takes as a share of the visible area, which the anchors take too.
 function WorldAnchors:render()
-    graphics2d.beginScreen({order = -1})
-    local visible = viewport.visibleRect()
-    graphics2d.drawRect(visible, ui.themeColor('background'))
-    local stage = self.stage
-    if not stage then
-        return
-    end
-    self.eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
-    graphics3d.render(self.world, self.eye)
+    outdoors.render(self, self.world, self.eye)
 end
 
 return WorldAnchors
