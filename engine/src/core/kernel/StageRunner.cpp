@@ -179,7 +179,6 @@ void StageRunner::planPhases() {
     }
 }
 
-// The first node that no pending node must precede runs next, so the order follows `before` and `after` and otherwise keeps the order of the plugins.
 // Every node keeps its place in the list unless a `before` or an `after` needs another node first, which is placed just ahead of it, so an order moves only the nodes it needs.
 std::vector<StageRunner::Node> StageRunner::sort(std::vector<Node> nodes, std::string_view place) {
     for (std::size_t index = 0; index < nodes.size(); ++index) {

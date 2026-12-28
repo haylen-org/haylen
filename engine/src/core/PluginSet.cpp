@@ -5,6 +5,7 @@
 #include <format>
 #include <span>
 #include <string>
+#include <utility>
 
 #include "core/kernel/PluginScope.hpp"
 #include "core/kernel/StageRunner.hpp"
@@ -17,16 +18,32 @@ namespace haylen::core {
 
 PluginSet::PluginSet(Kernel& owner) : kernel(&owner) {}
 
-// The plugins go in the reverse order of the set, so a plugin goes before the plugins it builds on.
 PluginSet::~PluginSet() {
-    while (!entries.empty()) {
-        entries.pop_back();
-    }
+    releasePlugins();
 }
 
 PluginSet::PluginSet(PluginSet&& other) noexcept = default;
 
-PluginSet& PluginSet::operator=(PluginSet&& other) noexcept = default;
+PluginSet& PluginSet::operator=(PluginSet&& other) noexcept {
+    if (this != &other) {
+        releasePlugins();
+        kernel = other.kernel;
+        package = std::move(other.package);
+        entries = std::move(other.entries);
+        choices = std::move(other.choices);
+        withheld = std::move(other.withheld);
+        removedProvisions = std::move(other.removedProvisions);
+    }
+
+    return *this;
+}
+
+// The plugins go in the reverse order of the set, so a plugin goes before the plugins it builds on.
+void PluginSet::releasePlugins() noexcept {
+    while (!entries.empty()) {
+        entries.pop_back();
+    }
+}
 
 PluginSet::Entry::~Entry() {
     if (definition.release != nullptr) {

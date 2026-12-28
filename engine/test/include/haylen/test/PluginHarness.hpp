@@ -29,9 +29,11 @@ class PluginHarness final {
         if (result != HAYLEN_RESULT_OK) {
             throw std::runtime_error("The entry of the plugin failed with the code " + std::to_string(result) + ".");
         }
+
         if (filled.contractVersion != HAYLEN_CONTRACT_VERSION) {
             throw std::runtime_error("The plugin was built for version " + std::to_string(filled.contractVersion) + " of the plugin contract, and the test kit follows version " + std::to_string(HAYLEN_CONTRACT_VERSION) + ". Build it again with this SDK.");
         }
+
         definition = filled;
     }
 
@@ -75,6 +77,7 @@ class PluginHarness final {
             Failure failure;
             check(definition.start(definition.self, &kernel, &failure.error), failure, "start");
         }
+
         started = true;
     }
 
@@ -97,6 +100,7 @@ class PluginHarness final {
             if (view(hook.stage) != stage) {
                 continue;
             }
+
             Failure failure;
             check(hook.run(definition.self, &context, &failure.error), failure, std::string(stage));
             hooked = true;
@@ -105,6 +109,7 @@ class PluginHarness final {
         if (!hooked) {
             throw std::runtime_error(describe() + " adds no hook to the stage \"" + std::string(stage) + "\".");
         }
+
         frame += 1;
     }
 
@@ -113,9 +118,11 @@ class PluginHarness final {
         if (started && definition.stop != nullptr) {
             definition.stop(definition.self);
         }
+
         if (processStarted && definition.stopProcess != nullptr) {
             definition.stopProcess(definition.self);
         }
+
         started = false;
         processStarted = false;
         launchedPhases = 0;
@@ -129,6 +136,7 @@ class PluginHarness final {
                 return provision.object;
             }
         }
+
         throw std::runtime_error(describe() + " provides no service \"" + std::string(service) + "\".");
     }
 
@@ -178,6 +186,7 @@ class PluginHarness final {
             const std::string message = "The test provides no object of the service \"" + std::string(view(service)) + "\".";
             error->write(error->user, {message.data(), message.size()}, {});
         }
+
         return HAYLEN_RESULT_NOT_FOUND;
     }
 
@@ -187,6 +196,7 @@ class PluginHarness final {
                 return static_cast<HaylenName>(index + 1);
             }
         }
+
         names.emplace_back(name);
         return static_cast<HaylenName>(names.size());
     }
@@ -197,6 +207,7 @@ class PluginHarness final {
                 return &service;
             }
         }
+
         return nullptr;
     }
 
@@ -212,8 +223,10 @@ class PluginHarness final {
             if (found == declared.end()) {
                 return false;
             }
+
             stage = view(found->parent);
         }
+
         return false;
     }
 
@@ -223,9 +236,11 @@ class PluginHarness final {
         if (std::ranges::none_of(hooks, [phase](const HaylenLaunchHook& hook) { return view(hook.phase) == phase; })) {
             throw std::runtime_error(describe() + " adds no hook to the launch phase \"" + std::string(phase) + "\".");
         }
+
         if (std::ranges::find(kLaunchPhases, phase) == kLaunchPhases.end()) {
             throw std::runtime_error(describe() + " hooks the launch phase \"" + std::string(phase) + "\", which the process does not have.");
         }
+
         if (definition.scope != HAYLEN_PLUGIN_SCOPE_PROCESS) {
             throw std::runtime_error(describe() + " hooks the launch phase \"" + std::string(phase) + "\", which only plugins of the process hook.");
         }
@@ -252,6 +267,7 @@ class PluginHarness final {
             Failure failure;
             check(definition.startProcess(definition.self, &kernel, &failure.error), failure, "startProcess");
         }
+
         processStarted = true;
     }
 
@@ -263,6 +279,7 @@ class PluginHarness final {
             if (provided == nullptr && !optional) {
                 throw std::runtime_error(describe() + " requires the service \"" + std::string(view(requirement.service)) + "\", which the test provides no object of. Hand it one with \"provide\".");
             }
+
             *requirement.resolved = provided != nullptr ? provided->object : HaylenObject{};
         }
     }
@@ -273,10 +290,12 @@ class PluginHarness final {
             if ((provision.flags & HAYLEN_PROVISION_WRAPS) == 0) {
                 continue;
             }
+
             const Service* provided = find(view(provision.service));
             if (provided == nullptr) {
                 throw std::runtime_error(describe() + " wraps the service \"" + std::string(view(provision.service)) + "\", which the test provides no object of. Hand it one with \"provide\".");
             }
+
             *provision.wrapped = provided->object;
         }
     }

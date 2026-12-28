@@ -46,7 +46,6 @@ class Snapshots final {
     // The snapshots started or stopped playing steps again, which the plugins of effects follow, such as the audio, which holds the plays of sounds meanwhile.
     struct ResimulationChanged {
         bool resimulating = false;
-        bool simulating = false;
 
         static void describe(TypeBuilder<ResimulationChanged>& type) {
             type.name("ResimulationChanged").category(TypeDescriptor::Category::Event).field<&ResimulationChanged::resimulating>("resimulating");

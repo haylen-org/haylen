@@ -148,6 +148,7 @@ class PluginSet final {
     void checkChoices() const;
     void checkProviders() const;
     void checkRequirements() const;
+    void releasePlugins() noexcept;
     void checkScope(PluginDefinition::Scope scope) const;
     void checkHooks(PluginDefinition::Scope scope) const;
     void checkWrappers() const;

@@ -222,6 +222,19 @@ TEST_F(PluginSetTest, HoldsEachIdOnceAndRemovesOnlyWhatItHolds) {
     EXPECT_FALSE(set.contains("test.first"));
 }
 
+TEST_F(PluginSetTest, ReleasesThePluginsOfASetThatAnotherOneReplacesBeforeThePluginsTheyBuildOn) {
+    std::vector<std::string> released;
+    for (const std::string id : {"camera", "camera-scanner"}) {
+        // The definition of the plugin holds the token, which goes with the plugin.
+        const std::shared_ptr<void> token(nullptr, [&released, id](void*) { released.push_back(id); });
+        set.add(std::make_unique<test::DefinedPlugin>([id, token](PluginDefinition& definition) { definition.setId(id); }));
+    }
+
+    set = PluginSet(kernel);
+
+    EXPECT_EQ(released, (std::vector<std::string>{"camera-scanner", "camera"}));
+}
+
 TEST_F(PluginSetTest, StopsTwoProvidersOfAServiceUntilTheAppChoosesOne) {
     set.add(makePlugin("test.maps", {"test.Maps"}));
     set.add(makePlugin("test.offline-maps", {"test.Maps"}));

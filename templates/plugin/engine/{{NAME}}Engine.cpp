@@ -32,6 +32,7 @@ HaylenResult {{NAME}}Engine::define(HaylenPluginDefinition* definition) {
     for (std::size_t index = 0; index < services.size(); ++index) {
         plugin->requirements[index] = {.service = {{NAME}}Contract::text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
+
     plugin->requirements[4].flags = HAYLEN_REQUIREMENT_OPTIONAL;
     plugin->hook.stage = {{NAME}}Contract::text("haylen.stage.update");
     plugin->hook.run = &{{NAME}}Engine::update;
@@ -86,6 +87,7 @@ HaylenResult {{NAME}}Engine::update(void* self, const HaylenStageContext*, Hayle
     if (plugin->frames != 1) {
         return HAYLEN_RESULT_OK;
     }
+
     return {{NAME}}Contract::write(plugin->log, "The engine part of {{TITLE}} updated the first frame of the engine.", error);
 }
 

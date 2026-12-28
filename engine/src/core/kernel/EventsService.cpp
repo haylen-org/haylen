@@ -38,6 +38,7 @@ void EventsService::listen(std::uint32_t type, HaylenCallback listener, const Ev
             delivering.pop_back();
             throw;
         }
+
         delivering.pop_back();
     }, {.channel = std::string(options.channel), .priority = options.priority, .once = false, .owner = owner, .filter = {}});
     // clang-format on
