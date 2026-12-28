@@ -325,7 +325,7 @@ template <typename Sample> std::vector<Sample> AudioBinding::readSamples(std::st
     return samples;
 }
 
-// Makes a sound from bytes with `newSound(bytes, options)`, a string or a data view: a WAV, Ogg Vorbis, MP3 or FLAC file, decoded unless `{stream = true}`, or raw samples with `{format = 'float32' or 'int16', sampleRate, channels}`.
+// Makes a sound from bytes with `newSound(bytes, options)`, a string or a data view: a WAV, Ogg Vorbis, Ogg Opus, MP3 or FLAC file, decoded unless `{stream = true}`, or raw samples with `{format = 'float32' or 'int16', sampleRate, channels}`.
 int AudioBinding::newSound(lua_State* L) {
     const std::string_view bytes = lua::TypeConverter::readBytes(L, 1);
     bool stream = false;

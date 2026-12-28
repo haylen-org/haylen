@@ -109,7 +109,7 @@ class RemoteSoundTest : public MixerFixture {
 
 // Every format of the engine decodes from the network to the same frames as from the file.
 TEST_F(RemoteSoundTest, DecodesEveryFormatOfTheEngineAsItsFile) {
-    for (const std::string name : {"tone.ogg", "notes.ogg", "tone.mp3", "tone.flac"}) {
+    for (const std::string name : {"notes.opus", "tone.ogg", "notes.ogg", "tone.mp3", "tone.flac"}) {
         SCOPED_TRACE(name);
         const std::vector<std::uint8_t> file = test::AudioFiles::read(name);
         serve(name, file);

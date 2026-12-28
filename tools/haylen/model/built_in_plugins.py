@@ -114,6 +114,7 @@ class BuiltInPlugins:
         ),
         Plugin("haylen.audio.miniaudio", "haylen::audio::MiniaudioPlugin", "haylen/audio/MiniaudioPlugin.hpp", ("haylen.audio",), ()),
         Plugin("haylen.audio.vorbis", "haylen::audio::VorbisPlugin", "haylen/audio/VorbisPlugin.hpp", ("haylen.audio",), ()),
+        Plugin("haylen.audio.opus", "haylen::audio::OpusPlugin", "haylen/audio/OpusPlugin.hpp", ("haylen.audio",), ()),
         Plugin("haylen.net.webrtc", "haylen::net::WebRtcPlugin", "haylen/net/WebRtcPlugin.hpp", (), ()),
     )
 

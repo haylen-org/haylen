@@ -2612,6 +2612,12 @@ haylen_add_plugin(haylen.audio.vorbis CLASS haylen::audio::VorbisPlugin HEADER h
     src/audio/VorbisPlugin.cpp
     src/audio/VorbisStream.cpp
 )
+haylen_add_plugin(haylen.audio.opus CLASS haylen::audio::OpusPlugin HEADER haylen/audio/OpusPlugin.hpp LIBRARIES haylen-opus SOURCES
+    src/audio/OggPacketReader.cpp
+    src/audio/OpusDecoder.cpp
+    src/audio/OpusPlugin.cpp
+    src/audio/OpusStream.cpp
+)
 # A build without the data channels of WebRTC keeps the plugin, which provides nothing there, so the list of the plugins is the same on every platform.
 if(HAYLEN_DATA_CHANNELS)
   set(webrtc_libraries haylen-datachannel)

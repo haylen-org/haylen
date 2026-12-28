@@ -79,6 +79,7 @@ class LuaReachTest:
             "haylen/audio/AudioPlugin.hpp": "Lua reaches the audio through the mixer and the decoders that the plugin provides.",
             "haylen/audio/MiniaudioPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua plays the WAV, FLAC and MP3 sounds that its decoder reads with `haylen.audio`.",
             "haylen/audio/PanSpatializer.hpp": "It is the spatializer that the mixer starts with, which Lua tunes through the settings of the mixer.",
+            "haylen/audio/OpusPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua plays the Ogg Opus sounds that its decoder reads with `haylen.audio`.",
             "haylen/audio/VorbisPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua plays the Ogg Vorbis sounds that its decoder reads with `haylen.audio`.",
             "haylen/content/BundledPackage.hpp": "A platform opens the package that ships with an app before any Lua runs.",
             "haylen/content/StoreFiles.hpp": "A platform gives the content store its files before any Lua runs.",

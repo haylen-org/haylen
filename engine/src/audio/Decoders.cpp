@@ -37,7 +37,7 @@ std::shared_ptr<const Decoder> Decoders::find(io::PackageReader& reader) const {
     }
 
     if (extensions.empty()) {
-        throw std::runtime_error("Audio data cannot play, because no decoder of sounds runs. Take \"haylen.audio.vorbis\" and \"haylen.audio.miniaudio\" out of \"engine.remove\" in \"haylen.json\", or add a plugin that decodes sounds.");
+        throw std::runtime_error("Audio data cannot play, because no decoder of sounds runs. Take \"haylen.audio.vorbis\", \"haylen.audio.opus\" and \"haylen.audio.miniaudio\" out of \"engine.remove\" in \"haylen.json\", or add a plugin that decodes sounds.");
     }
 
     throw std::runtime_error("Audio data is not a file of a sound format that the engine or a plugin decodes, which are " + extensions + ".");

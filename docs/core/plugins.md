@@ -403,6 +403,7 @@ Some built-in plugins carry code and libraries that many apps never use, so each
 | --- | --- | --- |
 | `haylen.animation3d` | The skeletons, clips and animators of 3D. | `haylen.gltf` |
 | `haylen.audio.miniaudio` | The decoders of WAV, FLAC and MP3 files. | `haylen.audio` |
+| `haylen.audio.opus` | The decoder of Ogg Opus files. | `haylen.audio` |
 | `haylen.audio.vorbis` | The decoder of Ogg Vorbis files. | `haylen.audio` |
 | `haylen.gltf` | The reader of glTF files. | Nothing |
 | `haylen.gltf.draco` | The encoder of Draco for the [exported 3D models](../3d/models.md#writing-nodes-into-a-glb-file). It is off by default. | `haylen.gltf` |

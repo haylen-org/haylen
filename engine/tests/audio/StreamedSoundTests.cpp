@@ -337,7 +337,7 @@ TEST_F(StreamedSoundTest, DecodesThroughAWindowOfTheFile) {
 }
 
 TEST_F(StreamedSoundTest, StreamsEveryCompressedFormatLikeItsDecodedSound) {
-    for (const std::string name : {"tone.ogg", "notes.ogg", "tone.mp3", "tone-without-header.mp3", "tone.flac"}) {
+    for (const std::string name : {"tone.opus", "notes.opus", "tone.ogg", "notes.ogg", "tone.mp3", "tone-without-header.mp3", "tone.flac"}) {
         SCOPED_TRACE(name);
         const std::vector<std::uint8_t> file = test::AudioFiles::read(name);
         ASSERT_FALSE(file.empty());
@@ -469,10 +469,10 @@ TEST_F(StreamedSoundTest, ReadsTheLengthOfAnOggFileFromItsLastWholePage) {
     EXPECT_LE(stream(makeReader(garbage)).getFrameCount(), whole);
 }
 
-// Each speaker of the file of 5.1 plays a tone of its own. The Ogg formats keep the center between the front pair and the low frequencies last, while the mixer keeps the front pair, the center, the low frequencies and the pair behind.
+// Each speaker of the files of 5.1 plays a tone of its own. The Ogg formats keep the center between the front pair and the low frequencies last, while the mixer keeps the front pair, the center, the low frequencies and the pair behind.
 TEST_F(StreamedSoundTest, PlaysEachChannelOfASurroundFileThroughItsSpeaker) {
     static constexpr std::array<double, 6> kFrequencies{400.0, 600.0, 500.0, 60.0, 700.0, 800.0};
-    for (const std::string name : {"speakers.ogg"}) {
+    for (const std::string name : {"speakers.opus", "speakers.ogg"}) {
         SCOPED_TRACE(name);
         const Sound sound = decode(test::AudioFiles::read(name));
         ASSERT_EQ(sound.getChannels(), 6U);

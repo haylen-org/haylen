@@ -10,7 +10,7 @@ local audio = require('haylen.audio')
 
 ### Sounds and voices
 
-A sound is the audio data of a file. Load it with [`haylen.assets`](assets.md) from a WAV, Ogg Vorbis, MP3 or FLAC file, or make it from bytes with [`audio.newSound`](#audionewsoundbytes-options). A sound loads decoded into memory by default, which suits short effects. The asset option `stream = true` keeps the file encoded and decodes it while it plays, which suits music of any length, as the [audio guide](../audio/audio.md#streamed-sounds) explains.
+A sound is the audio data of a file. Load it with [`haylen.assets`](assets.md) from a WAV, Ogg Vorbis, Ogg Opus, MP3 or FLAC file, or make it from bytes with [`audio.newSound`](#audionewsoundbytes-options). A sound loads decoded into memory by default, which suits short effects. The asset option `stream = true` keeps the file encoded and decodes it while it plays, which suits music of any length, as the [audio guide](../audio/audio.md#streamed-sounds) explains.
 
 A voice is one playback of a sound. Every call to `audio.play` starts a new voice and returns its [`Voice`](#voice), the handle that controls it. The same sound may play on many voices at once.
 
@@ -32,7 +32,7 @@ print(voice.active)
 
 #### audio.newSound(bytes, options)
 
-Makes a [`Sound`](#sound) from bytes in memory, such as a recording that a plugin returns or audio the app downloaded or made itself. The value `bytes`, a string or a [data view](bridge.md#data-views), holds either a whole WAV, Ogg Vorbis, MP3 or FLAC file, or raw samples when `options.format` is given. The table `options` is optional.
+Makes a [`Sound`](#sound) from bytes in memory, such as a recording that a plugin returns or audio the app downloaded or made itself. The value `bytes`, a string or a [data view](bridge.md#data-views), holds either a whole WAV, Ogg Vorbis, Ogg Opus, MP3 or FLAC file, or raw samples when `options.format` is given. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2107,6 +2107,12 @@ end)
 | `Only raw samples take a sample rate and channels, together with their format.` | The function `audio.newSound` got `sampleRate` or `channels` for a file. |
 | `Raw samples are decoded already, so they cannot stream.` | The function `audio.newSound` got raw samples with `stream = true`. |
 | `The Ogg Vorbis file holds a packet larger than 1 MiB, the most that a streamed sound reads at once.` | A voice of a streamed Ogg Vorbis sound reached such a packet. The voice ends, and the engine reports the error. |
+| `The Ogg file holds a packet larger than 1 MiB, the most that a sound reads at once.` | An Ogg Opus sound reached such a packet. A voice of a streamed sound ends, and the engine reports the error. |
+| `The Ogg file is damaged. Export the sound again, or copy the file again from where it came.` | An Ogg Opus sound reached a page whose bytes do not match its checksum. A voice of a streamed sound ends, and the engine reports the error. |
+| `The Ogg Opus file is damaged. Export the sound again, or copy the file again from where it came.` | An Ogg Opus sound reached a packet that does not decode. A voice of a streamed sound ends, and the engine reports the error. |
+| `The Ogg Opus file ends before its sound. Export the sound again, or copy the file again from where it came.` | An Ogg Opus file holds only a part of its headers. |
+| `The audio data does not decode as an Ogg Opus file.` | An Ogg Opus file has a header that is not valid. |
+| `The Ogg Opus file holds a sound field, which has no speakers. Export the sound in stereo or in a layout of speakers up to 7.1.` | An Ogg Opus file holds ambisonic sound. |
 | `The audio bus "<name>" does not exist. Add it with "audio.addBus" first.` | A call names a bus that does not exist. |
 | `An audio bus needs a non-empty name that no other bus uses, not "<name>".` | The function `audio.addBus` got an empty name or the name of another bus. |
 | `Every mixer keeps the audio bus "<name>". Remove only a bus that the app added.` | The function `audio.removeBus` got a bus that every mixer starts with. |

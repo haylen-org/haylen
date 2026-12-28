@@ -396,6 +396,7 @@ set(HAYLEN_TEST_SOURCES
   audio/MixerServiceTests.cpp
   audio/MixerTests.cpp
   audio/OggPageIndexTests.cpp
+  audio/OpusStreamTests.cpp
   audio/PulledOutputTests.cpp
   audio/RemoteSoundTests.cpp
   audio/SoundEffectsServiceTests.cpp
@@ -1348,6 +1349,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-ogg-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-ogg-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-ogg-fuzzer)
+
+  add_executable(haylen-opus-fuzzer fuzz/OpusFuzzer.cpp support/OggPages.cpp)
+  set_target_properties(haylen-opus-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-opus-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-opus-fuzzer PRIVATE haylen::engine haylen-plugins)
+  target_link_options(haylen-opus-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-opus-fuzzer)
 
   add_executable(haylen-font-fuzzer fuzz/FontFuzzer.cpp)
   set_target_properties(haylen-font-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

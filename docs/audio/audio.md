@@ -69,7 +69,7 @@ audio.addBusEffect('sfx', audio.newEffect('reverb', {roomSize = 0.4, wet = 0.2})
 
 ## Sounds
 
-Sounds are assets of the type `sound` of [`haylen.assets`](../lua-api/assets.md). They load from WAV, Ogg Vorbis, MP3 and FLAC files, and from the files of every format that a [decoder of a plugin](#sound-formats-of-plugins) reads. An app holds a sound in one of two ways.
+Sounds are assets of the type `sound` of [`haylen.assets`](../lua-api/assets.md). They load from WAV, Ogg Vorbis, Ogg Opus, MP3 and FLAC files, and from the files of every format that a [decoder of a plugin](#sound-formats-of-plugins) reads. The section [choosing a format](#choosing-a-format) says which one suits a sound. An app holds a sound in one of two ways.
 
 | Way | How to load | Memory | Use it for |
 | --- | --- | --- | --- |
@@ -114,14 +114,14 @@ Every format streams, with two differences in MP3 files:
 
 A voice of a streamed sound seeks when the app moves its cursor, when it starts partway with `startAt` and each time it goes back to the start of its loop. WAV files seek straight to the frame, and FLAC files find it through their seek table or by halving the file.
 
-An Ogg Vorbis file is a chain of pages of a few KiB. The header of each page tells how many frames the file holds up to the end of that page. Each voice keeps an index of these pages, about 16 bytes per page, which is a few KiB for each minute of music.
+An Ogg file, of Vorbis or of Opus, is a chain of pages of a few KiB. The header of each page tells how many frames the file holds up to the end of that page. Each voice keeps an index of these pages, about 16 bytes per page, which is a few KiB for each minute of music.
 
 1. While the voice plays, it records every page it reads.
 2. A seek to a part that the voice never read halves that part of the file a few times, reading one page each time, until it finds a page close to the frame. Then it reads the page headers from there.
-3. Decoding starts at the last page that ends a little before the frame. Vorbis needs one packet of sound before the frame to decode it, so the page ends at least that early.
+3. Decoding starts at the last page that ends a little before the frame. Vorbis needs one packet of sound before the frame to decode it, and Opus 400 milliseconds, so the page ends at least that early.
 4. The voice decodes forward only from that page and drops the frames before the frame it seeks to.
 
-So a seek reads only a few pages, anywhere in a track of any length, and it is exact. The frames after it are the same frames, bit for bit, that a decoding from the start of the file gives. A long track can seek back and forth as often as a player drags its progress bar.
+So a seek reads only a few pages, anywhere in a track of any length, and it is exact. The frames after it are the same frames that a decoding from the start of the file gives, bit for bit in Vorbis. The decoder of Opus carries a trace of all the sound before a frame, so after a seek its samples differ by about a millionth of the full scale, less than a sample of 16 bits can tell. A long track can seek back and forth as often as a player drags its progress bar.
 
 ```lua
 local assets = require('haylen.assets')
@@ -135,7 +135,7 @@ track.cursor = 30
 
 ### Remote sounds
 
-A remote sound streams from a server, such as a podcast, the tracks of a music service or a radio station. The function [`audio.openStreamAsync(address, options)`](../lua-api/audio.md#audioopenstreamasyncaddress-options) opens an `http` or `https` address and resolves with a streamed [`Sound`](../lua-api/audio.md#sound) that plays like any other one. It reads the WAV, Ogg Vorbis, MP3 and FLAC files that the decoders of the engine and of plugins read.
+A remote sound streams from a server, such as a podcast, the tracks of a music service or a radio station. The function [`audio.openStreamAsync(address, options)`](../lua-api/audio.md#audioopenstreamasyncaddress-options) opens an `http` or `https` address and resolves with a streamed [`Sound`](../lua-api/audio.md#sound) that plays like any other one. It reads the WAV, Ogg Vorbis, Ogg Opus, MP3 and FLAC files that the decoders of the engine and of plugins read.
 
 ```lua
 local async = require('async')
@@ -199,7 +199,7 @@ The voice plays the file that it opened. When the app writes the file again or r
 
 ### Sounds made at run time
 
-A sound can also come from bytes in memory, such as a recording that a plugin returns, or audio that the app downloaded or made itself. The function [`audio.newSound(bytes, options)`](../lua-api/audio.md#audionewsoundbytes-options) decodes the bytes of a WAV, Ogg Vorbis, MP3 or FLAC file, or streams them with `stream = true`. It also takes raw samples, as 32-bit floats or 16-bit integers, with their sample rate and channels.
+A sound can also come from bytes in memory, such as a recording that a plugin returns, or audio that the app downloaded or made itself. The function [`audio.newSound(bytes, options)`](../lua-api/audio.md#audionewsoundbytes-options) decodes the bytes of a WAV, Ogg Vorbis, Ogg Opus, MP3 or FLAC file, or streams them with `stream = true`. It also takes raw samples, as 32-bit floats or 16-bit integers, with their sample rate and channels.
 
 ```lua
 local audio = require('haylen.audio')
@@ -254,13 +254,43 @@ scene.push({
 
 The [`haylen.audio` reference](../lua-api/audio.md#audiostream) describes the Lua side, and the [plugin guide](../platform/plugins.md#streams) shows how native code pushes samples.
 
+### Choosing a format
+
+Every format decodes to the same 32-bit floats, so the choice is about size, the work of the processor and quality.
+
+| Format | Use it for |
+| --- | --- |
+| WAV | Very short effects, whose size does not matter, and sounds that must stay exact. |
+| FLAC | Sounds that must stay exact in about half the size of a WAV file. |
+| Ogg Vorbis | Music, ambience and effects of any app. It is the lightest to decode. |
+| Ogg Opus | Apps whose download matters, such as games on the web and on phones, and speech. It keeps about as much of the sound at 96 kbit/s as Vorbis at 128 kbit/s, and speech stays clear at 24 kbit/s. |
+| MP3 | Music that comes as MP3 already. It does not always loop without a seam. |
+
+These numbers compare the two Ogg formats with one minute of the same stereo music at 48000 Hz, decoded on one core of an Apple M-series Mac:
+
+| Bitrate | Size of Opus | Size of Vorbis | Decoding of Opus | Decoding of Vorbis |
+| --- | --- | --- | --- | --- |
+| 64 kbit/s | 489 KB | 492 KB | 80 ms | 49 ms |
+| 96 kbit/s | 729 KB | 733 KB | 98 ms | 58 ms |
+| 128 kbit/s | 972 KB | 976 KB | 119 ms | 65 ms |
+
+So a minute of music in Opus at 96 kbit/s takes a quarter less room than in Vorbis at 128 kbit/s, and a voice that streams it takes about 0.16 percent of that core instead of 0.11 percent. The decoder adds about 200 KB to the program of the app, and that of Vorbis about 70 KB. An app that uses only one of them removes the other in the `engine.remove` of its `haylen.json`:
+
+```json
+{
+    "engine": {"remove": ["haylen.audio.vorbis"]}
+}
+```
+
+An Opus file ends with `.opus`, and it always plays at 48000 Hz, whatever the rate of the recording. The engine plays mono, stereo and every layout of speakers up to 7.1, and it applies the gain that the header of the file names. It refuses a file with a damaged page, and a file of a sound field, which names no speakers. A file that holds several sounds one after another, as some programs join them, plays the first one.
+
 ### Sound formats of plugins
 
-The engine reads every sound file through the decoders of the audio plugin, the class `haylen::audio::Decoders` of `haylen/audio/Decoders.hpp`, which C++ finds as the service `haylen.audio.SoundDecoders` and plugins of any language reach as the registry `haylen.audio.Decoders` of the contract. The [optional built-in plugins](../core/plugins.md#optional-built-in-plugins) `haylen.audio.vorbis` and `haylen.audio.miniaudio` add the decoders of the engine, one of Ogg Vorbis and one of WAV, FLAC and MP3, so an app whose sounds are all of a format of a plugin removes them in `engine.remove` and ships without their code. A decoder picks the files it reads by their first bytes, never by their names, so a file with the wrong extension still plays.
+The engine reads every sound file through the decoders of the audio plugin, the class `haylen::audio::Decoders` of `haylen/audio/Decoders.hpp`, which C++ finds as the service `haylen.audio.SoundDecoders` and plugins of any language reach as the registry `haylen.audio.Decoders` of the contract. The [optional built-in plugins](../core/plugins.md#optional-built-in-plugins) `haylen.audio.vorbis`, `haylen.audio.opus` and `haylen.audio.miniaudio` add the decoders of the engine, one of Ogg Vorbis, one of Ogg Opus and one of WAV, FLAC and MP3, so an app whose sounds are all of a format of a plugin removes them in `engine.remove` and ships without their code. A decoder picks the files it reads by their first bytes, never by their names, so a file with the wrong extension still plays.
 
-A C++ plugin adds a format, such as Opus, or reads a format of the engine in its own way, with a `haylen::audio::Decoder` of `haylen/audio/Decoder.hpp`:
+A C++ plugin adds a format, such as the modules of a music tracker, or reads a format of the engine in its own way, with a `haylen::audio::Decoder` of `haylen/audio/Decoder.hpp`:
 
-- The method `getExtensions` names the extensions of the files of the format, such as `.opus`.
+- The method `getExtensions` names the extensions of the files of the format, such as `.xm`.
 - The method `recognizes` reads the first bytes of a file through its `io::PackageReader` and tells whether the file belongs to the format.
 - The method `open` opens a file and returns a `Decoder::Stream`, which tells the channels, the sample rate and the length of the file, decodes frames as 32-bit floats and seeks to a frame. It reads the file in ranges, so the same stream serves decoded sounds and streamed ones. Worker threads call it, so a decoder keeps no state of a file outside its streams.
 
@@ -273,9 +303,9 @@ The method `Decoders::add` adds the decoder with an owner, and the decoder answe
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/core/Engine.hpp"
 
-void OpusPlugin::start(haylen::core::Engine& engine) {
-    engine.getService<haylen::audio::Decoders>().add(std::make_shared<OpusDecoder>(), getLifetime());
-    engine.getAssets().addExtensions("sound", {".opus"}, getLifetime());
+void ModulePlugin::start(haylen::core::Engine& engine) {
+    engine.getService<haylen::audio::Decoders>().add(std::make_shared<ModuleDecoder>(), getLifetime());
+    engine.getAssets().addExtensions("sound", {".xm"}, getLifetime());
 }
 ```
 
@@ -491,7 +521,7 @@ music:resume()
 
 ### Intro loops
 
-Many tracks start with an intro and then repeat a loop. Keep both in one file and give the loop points in seconds with `loopStart` and `loopEnd`. The voice plays from its start to `loopEnd` once, then repeats from `loopStart`. The jump is exact to the sample, without a gap, also for streamed tracks, which decode the start of the loop right after its end. Ogg Vorbis and WAV loop without a seam. MP3 encoders pad the start and the end of a file, and the decoder cannot always trim that padding. So use the other formats for loops that must be seamless.
+Many tracks start with an intro and then repeat a loop. Keep both in one file and give the loop points in seconds with `loopStart` and `loopEnd`. The voice plays from its start to `loopEnd` once, then repeats from `loopStart`. The jump is exact to the sample, without a gap, also for streamed tracks, which decode the start of the loop right after its end. Ogg Vorbis, Ogg Opus and WAV loop without a seam. An Opus file holds extra frames before its sound and after it, and its header and its last page tell how many, so the engine plays exactly the frames that were encoded. MP3 encoders pad the start and the end of a file, and the decoder cannot always trim that padding. So use the other formats for loops that must be seamless.
 
 ```lua
 local assets = require('haylen.assets')

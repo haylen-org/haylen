@@ -111,9 +111,9 @@ class DecodersTest : public MixerFixture {
 
 TEST_F(DecodersTest, FindsTheDecoderOfEveryFormatOfTheEngineByItsFirstBytes) {
     const Decoders& decoders = getDecoders();
-    EXPECT_EQ(decoders.getExtensions(), (std::vector<std::string>{".ogg", ".wav", ".flac", ".mp3"}));
+    EXPECT_EQ(decoders.getExtensions(), (std::vector<std::string>{".opus", ".ogg", ".wav", ".flac", ".mp3"}));
 
-    for (const std::string name : {"tone.ogg", "notes.ogg", "tone.mp3", "tone-without-header.mp3", "tone.flac"}) {
+    for (const std::string name : {"tone.opus", "tone.ogg", "notes.ogg", "tone.mp3", "tone-without-header.mp3", "tone.flac"}) {
         SCOPED_TRACE(name);
         const std::shared_ptr<io::PackageReader> reader = makeReader(test::AudioFiles::read(name));
         const std::shared_ptr<const Decoder> decoder = decoders.find(*reader);
@@ -130,7 +130,7 @@ TEST_F(DecodersTest, FindsTheDecoderOfEveryFormatOfTheEngineByItsFirstBytes) {
         static_cast<void>(decoders.find(*makeReader(makeBeep(1))));
         FAIL() << "A file of no format of the engine found a decoder.";
     } catch (const std::runtime_error& error) {
-        EXPECT_STREQ(error.what(), "Audio data is not a file of a sound format that the engine or a plugin decodes, which are .ogg, .wav, .flac, .mp3.");
+        EXPECT_STREQ(error.what(), "Audio data is not a file of a sound format that the engine or a plugin decodes, which are .opus, .ogg, .wav, .flac, .mp3.");
     }
 }
 
@@ -154,7 +154,7 @@ TEST_F(DecodersTest, ReadsTheFilesOfADecoderOfAPluginWhileItsOwnerLives) {
     EXPECT_FALSE(connection.isConnected());
     EXPECT_EQ(decoded.getFrameCount(), 300U);
     EXPECT_THROW(static_cast<void>(Sound::decode(decoders, makeReader(makeBeep(3)))), std::runtime_error);
-    EXPECT_EQ(decoders.getExtensions(), (std::vector<std::string>{".ogg", ".wav", ".flac", ".mp3"}));
+    EXPECT_EQ(decoders.getExtensions(), (std::vector<std::string>{".opus", ".ogg", ".wav", ".flac", ".mp3"}));
 }
 
 TEST_F(DecodersTest, RefusesADecoderWhoseExtensionsHaveNoDot) {

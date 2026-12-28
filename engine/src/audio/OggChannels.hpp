@@ -6,7 +6,7 @@
 
 namespace haylen::audio {
 
-// The order of the speakers of an Ogg Vorbis file: the left, the center and the right in front, then the pairs behind them and the low frequencies last. The engine keeps the front pair first, then the center and the low frequencies, as `ChannelLayout` does.
+// The order of the speakers of an Ogg file, which Vorbis defines and Opus shares: the left, the center and the right in front, then the pairs behind them and the low frequencies last. The engine keeps the front pair first, then the center and the low frequencies, as `ChannelLayout` does.
 class OggChannels final {
   public:
     // Returns the channel of the file that holds a channel of the engine. A file of more than eight channels, which the format gives no speakers, keeps its order.

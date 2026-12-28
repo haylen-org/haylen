@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 507 of the contract.
+The engine follows version 508 of the contract.
 
 ## The context ai
 
@@ -2218,7 +2218,7 @@ The format of the mix.
 
 ### `haylen.audio.Decoders`
 
-A registry service. The decoders of sound files, which the `sound` asset type and every sound read their files through, starting with the decoders of the engine, of Ogg Vorbis and of WAV, FLAC and MP3. A file whose first bytes a decoder of a plugin recognizes opens through it before the decoders of the engine. The C++ layer calls it through `audio::DecodersClient` and implements it through `audio::DecodersProvider`.
+A registry service. The decoders of sound files, which the `sound` asset type and every sound read their files through, starting with the decoders of the engine, of Ogg Vorbis, of Ogg Opus and of WAV, FLAC and MP3. A file whose first bytes a decoder of a plugin recognizes opens through it before the decoders of the engine. The C++ layer calls it through `audio::DecodersClient` and implements it through `audio::DecodersProvider`.
 
 In Lua: Decoders read files on the threads of the workers, where Lua never runs, and scripts load the sounds of the formats of plugins as `sound` assets through `haylen.assets`.
 

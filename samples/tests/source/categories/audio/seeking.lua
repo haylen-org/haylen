@@ -1,4 +1,4 @@
--- Seeking a long track: a streamed Ogg Vorbis track of two and a half minutes that starts near its end and jumps back to its start, and whose voice then jumps to its end, to its start, ten seconds either way and anywhere, by hand or back and forth every second, with how long each jump took until the sound played on. A seek decodes only from the page of the file just before the new place, so a jump back from the end is as quick as any other.
+-- Seeking a long track: a streamed track of two and a half minutes, in Ogg Vorbis or in Ogg Opus, that starts near its end and jumps back to its start, and whose voice then jumps to its end, to its start, ten seconds either way and anywhere, by hand or back and forth every second, with how long each jump took until the sound played on. A seek decodes only from the page of the file just before the new place, so a jump back from the end is as quick as any other.
 local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -11,7 +11,11 @@ local Test = require('harness.test')
 
 local Seeking = haylen.class('Seeking', AudioTest)
 
-local kTrack = 'audio/music/journey.ogg'
+-- The same track in the two formats, which play on from one place when the choice changes.
+local kFormats = {
+    {id = 'vorbis', text = 'Ogg Vorbis', path = 'audio/music/journey.ogg'},
+    {id = 'opus', text = 'Ogg Opus', path = 'audio/music/journey.opus'},
+}
 local kCode = [[
 local journey = assets.load('audio/music/journey.ogg', 'sound', {stream = true})
 local track = audio.playMusic(journey, {loop = true})
@@ -28,7 +32,8 @@ local kFirstJump = 1.5
 local kSections = {'Calm', 'Steady', 'Lively'}
 
 function Seeking:enter()
-    self.track = sounds.track(kTrack)
+    self.format = kFormats[1]
+    self.track = sounds.track(self.format.path)
     self.clock, self.swingTime, self.swingEnd = 0, 0, false
     self.jumps = {}
     self.voice = audio.playMusic(self.track, {fade = 0.3, loop = true, startAt = self.track.duration - kStartBeforeEnd})
@@ -38,6 +43,7 @@ function Seeking:enter()
         hint = 'Jump to the end and back to the start, and watch how long the sound takes to play on.',
         focus = 'end',
         controls = {
+            ui.formField{label = 'Format', ui.segmentedControl{id = 'format', items = sounds.items(kFormats), selected = self.format.id, onChange = function(event) self:choose(event.value) end}},
             ui.button{id = 'end', text = 'Jump near the end', variant = 'primary', onClick = function() self:jump(self.track.duration - 8) end},
             ui.button{id = 'start', text = 'Jump near the start', variant = 'primary', onClick = function() self:jump(2) end},
             ui.grid{columns = 2, gap = 12, alignItems = 'stretch',
@@ -54,6 +60,15 @@ end
 function Seeking:exit()
     Seeking.super.exit(self)
     audio.stopMusic(0.3)
+end
+
+-- Plays the track of another format on from the place of the one that plays.
+function Seeking:choose(id)
+    local cursor = self.voice.active and self.voice.cursor or 0
+    self.format = sounds.find(kFormats, id)
+    self.track = sounds.track(self.format.path)
+    self.voice = audio.playMusic(self.track, {fade = 0.3, loop = true, startAt = math.min(cursor, self.track.duration - 0.5)})
+    self.jumps = {}
 end
 
 -- Moves the voice and starts timing the jump, which ends when the cursor moves on from the place it landed on.
@@ -119,7 +134,7 @@ function Seeking:draw(area)
     local left, width = 96, area.width - 192
     local duration = self.track.duration
     local cursor = self.voice.active and self.voice.cursor or 0
-    Test.caption(string.format('A streamed Ogg Vorbis track of %s at %.1f kHz, %s', AudioTest.clock(duration), self.track.sampleRate / 1000, self.track.channels == 1 and 'mono' or 'stereo'), left, 40, {size = 22, color = Test.ink})
+    Test.caption(string.format('A streamed %s track of %s at %.1f kHz, %s', self.format.text, AudioTest.clock(duration), self.track.sampleRate / 1000, self.track.channels == 1 and 'mono' or 'stereo'), left, 40, {size = 22, color = Test.ink})
     AudioTest.lockNote(left + width, 26)
 
     -- The timeline of the track, with its sections and the place that plays.

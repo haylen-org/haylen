@@ -1,6 +1,6 @@
 """Synthesizes every sound of the audio tests: interface clicks, the focus tick, toggle, slider step and key of the theme sounds, a chop, footsteps, a hit, a swing, a wooden pickup, an explosion, a fire loop, a hum, a plucked loop, two short music loops and a long track that the seek test streams.
 
-Run it from the repository with `uv run --with numpy --with soundfile samples/tests/tools/audio/generate-content.py`. The same run always writes the same files, as WAV, OGG Vorbis and MP3, the formats the tests read.
+Run it from the repository with `uv run --with numpy --with soundfile samples/tests/tools/audio/generate-content.py`. The same run always writes the same files, as WAV, Ogg Vorbis, Ogg Opus and MP3, the formats the tests read.
 """
 
 import functools
@@ -113,12 +113,18 @@ class AudioContent:
         AudioContent.write(path, channels, rate, "OGG", "VORBIS")
 
     @staticmethod
-    def long_ogg(path: str, channels: list[np.ndarray], rate: int, compression: float) -> None:
-        """Writes a long Ogg Vorbis file block by block, at a lower quality that keeps a track of minutes small."""
+    def resample(signal: np.ndarray, rate: int, target: int) -> np.ndarray:
+        """Returns a whole signal at another rate, whose spectrum it keeps."""
+        count = round(len(signal) * target / rate)
+        return np.fft.irfft(np.fft.rfft(signal), count) * count / len(signal)
+
+    @staticmethod
+    def long_ogg(path: str, channels: list[np.ndarray], rate: int, subtype: str, compression: float) -> None:
+        """Writes a long Ogg file of Vorbis or Opus block by block, at a lower quality that keeps a track of minutes small."""
         data = np.clip(np.stack(channels, axis=1), -1, 1)
         target = AudioContent.AUDIO / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        with soundfile.SoundFile(target, "w", rate, data.shape[1], format="OGG", subtype="VORBIS", compression_level=compression) as file:
+        with soundfile.SoundFile(target, "w", rate, data.shape[1], format="OGG", subtype=subtype, compression_level=compression) as file:
             for start in range(0, len(data), 1 << 16):
                 file.write(data[start : start + (1 << 16)])
 
@@ -490,7 +496,7 @@ class AudioContent:
 
     @staticmethod
     def journey() -> None:
-        """A track of two and a half minutes in three sections of fifty seconds, long enough to show how fast a streamed Ogg Vorbis sound seeks back from its end."""
+        """A track of two and a half minutes in three sections of fifty seconds, long enough to show how fast a streamed sound seeks back from its end, in Ogg Vorbis and in Ogg Opus, which holds sound at 48000 hertz alone."""
         rate = AudioContent.Arrangement.rate
         beat = 60 / 96
         bars = 60
@@ -530,7 +536,9 @@ class AudioContent:
             wet = AudioContent.room(channel, rate, 1.8, 0.3, 400 + side)[: len(channel)]
             mixed.append(AudioContent.fade_edges(wet[: count + rate * 2], rate, 0.01, 2.0))
         peak = max(np.max(np.abs(channel)) for channel in mixed)
-        AudioContent.long_ogg("music/journey.ogg", [np.tanh(1.3 * channel / peak) * 0.88 for channel in mixed], rate, 1.0)
+        track = [np.tanh(1.3 * channel / peak) * 0.88 for channel in mixed]
+        AudioContent.long_ogg("music/journey.ogg", track, rate, "VORBIS", 1.0)
+        AudioContent.long_ogg("music/journey.opus", [AudioContent.resample(channel, rate, 48000) for channel in track], 48000, "OPUS", 0.93)
 
     @staticmethod
     def pluck_loop() -> None:

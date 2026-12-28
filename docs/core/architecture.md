@@ -197,7 +197,7 @@ Every dependency is pinned with a SHA-256 hash in `engine/cmake/haylen-dependenc
 | The GPU devices | The headers of Vulkan, volk and the Vulkan Memory Allocator for Vulkan, and the port of Dawn for WebGPU on the web. |
 | Images | stb, NanoSVG, libwebp and Basis Universal. |
 | Text | HarfBuzz, msdfgen, SheenBidi, libunibreak, PCRE2 and the Thai model of BudouX. |
-| Audio | miniaudio, with the reader of Ogg Vorbis of stb. |
+| Audio | miniaudio, with the reader of Ogg Vorbis of stb, and the decoder of Opus. |
 | 2D | Box2D and Clipper2. |
 | 3D | Jolt Physics, Recast Navigation, MikkTSpace, meshoptimizer, Draco, Manifold and xatlas. |
 | The network | ngtcp2, and libdatachannel with libjuice, usrsctp and plog. |
@@ -219,7 +219,7 @@ Each of these libraries has one owner, the folder whose files include its header
 | libwebp, NanoSVG and `stb_image` | `engine/src/graphics/` |
 | Manifold | `engine/src/3d/procedural/manifold/` |
 | MikkTSpace and xatlas | `engine/src/3d/graphics/` |
-| miniaudio and `stb_vorbis` | `engine/src/audio/` |
+| miniaudio, `stb_vorbis` and Opus | `engine/src/audio/` |
 | Monocypher | `engine/src/content/crypto/` |
 | ngtcp2 | `engine/src/net/quic/` |
 | OpenXR | `engine/src/runtime/openxr/` and `engine/src/gpu/openxr/` |
@@ -257,7 +257,7 @@ Each plugin lives in the folder and namespace of the subsystem that it wires in,
 | `haylen.particles2d` | Adds the asset types `particles2d` and `imageShape2d`. Provides `haylen.particles2d.Modules2D`, where plugins add modules that change particles, and `haylen.particles2d.Emitters2D`, through which they play effects in the nodes and steer their emitters. |
 | `haylen.particles3d` | Adds the asset type `particles3d` and the component type `particles3d` of 3D nodes. Provides `haylen.particles3d.Modules3D`, where plugins add modules that change particles, `haylen.particles3d.Cloths3D` and `haylen.particles3d.Fluids3D`, which make their cloths and liquids, and `haylen.particles3d.Emitters3D`, through which they play effects in the nodes and steer their emitters. |
 | `haylen.audio` | Owns the mixer and the output of the app, which it provides as the source-only service `audio::Audio`, and stops, resumes, mutes and restarts the output as the state of the app, the interruptions and the audio session ask. Provides the decoders of sound files as `audio::Decoders`, and `haylen.audio.Mixer`, `haylen.audio.Decoders`, `haylen.audio.Sounds`, `haylen.audio.Effects` and `haylen.audio.Session` of the contract. Registers the type `Sound` and the types of the effects. Adds the asset types `sound` and `hrtfSet`. |
-| `haylen.audio.miniaudio`, `haylen.audio.vorbis` | Add the decoders of WAV, FLAC and MP3 files and of Ogg Vorbis files. |
+| `haylen.audio.miniaudio`, `haylen.audio.vorbis`, `haylen.audio.opus` | Add the decoders of WAV, FLAC and MP3 files, of Ogg Vorbis files and of Ogg Opus files. |
 | `haylen.video` | Opens the videos of the app with the decoder of the platform from the files of the asset `video`, keeps each one current at the start of every frame until it is released, and opens the videos of a file again at the time they show when the assets reload it. Provides `haylen.graphics.VideoDecoders`, where plugins add decoders, and `haylen.graphics.Videos`, through which they play videos. |
 | `haylen.spatial2d`, `haylen.spatial3d` | Provide `haylen.spatial2d.Indexes2D` and `haylen.spatial3d.Indexes3D`, the spatial indexes that plugins of any language make. |
 | `haylen.procedural2d` | Provides `haylen.procedural2d.Generators2D`, through which plugins of any language make the grids of 2D maps. |

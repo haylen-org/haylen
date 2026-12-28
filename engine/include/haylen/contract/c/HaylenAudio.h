@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `b8e61d4387d925ca040b61006e9f64ecfd6f66dff5743b9bcc6f6e69eb0e3d96`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `7159ba6e341e3adcb80136e1c549b79295d12ad0d914dc5022a8efa164f6d246`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -705,7 +705,7 @@ typedef struct HaylenAudioMixerTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenAudioDecodersTable`.
 static const char HAYLEN_AUDIO_DECODERS_SERVICE[] = "haylen.audio.Decoders";
 
-// The decoders of sound files, which the `sound` asset type and every sound read their files through, starting with the decoders of the engine, of Ogg Vorbis and of WAV, FLAC and MP3. A file whose first bytes a decoder of a plugin recognizes opens through it before the decoders of the engine.
+// The decoders of sound files, which the `sound` asset type and every sound read their files through, starting with the decoders of the engine, of Ogg Vorbis, of Ogg Opus and of WAV, FLAC and MP3. A file whose first bytes a decoder of a plugin recognizes opens through it before the decoders of the engine.
 typedef struct HaylenAudioDecodersTable {
     // Adds a decoder until its owner ends or it is removed.
     HaylenResult (*add)(void* self, HaylenObject decoder, HaylenOwner owner, HaylenHandle* result, HaylenError* error);

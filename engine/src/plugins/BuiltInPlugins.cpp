@@ -52,7 +52,7 @@
 namespace haylen::plugins {
 
 // clang-format off
-const std::array<BuiltInPlugins::Optional, 20> BuiltInPlugins::kOptional{{
+const std::array<BuiltInPlugins::Optional, 21> BuiltInPlugins::kOptional{{
     {.id = "haylen.physics2d"},
     {.id = "haylen.physics2d.box2d", .needs = {"haylen.physics2d"}},
     {.id = "haylen.particles2d", .needs = {"haylen.physics2d"}},
@@ -72,6 +72,7 @@ const std::array<BuiltInPlugins::Optional, 20> BuiltInPlugins::kOptional{{
     {.id = "haylen.terrain3d", .needs = {"haylen.graphics3d"}},
     {.id = "haylen.audio.miniaudio", .needs = {"haylen.audio"}},
     {.id = "haylen.audio.vorbis", .needs = {"haylen.audio"}},
+    {.id = "haylen.audio.opus", .needs = {"haylen.audio"}},
     {.id = "haylen.net.webrtc"},
 }};
 // clang-format on
@@ -102,6 +103,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     addLinked(set, linked, "haylen.particles2d");
     addLinked(set, linked, "haylen.audio.miniaudio");
     addLinked(set, linked, "haylen.audio.vorbis");
+    addLinked(set, linked, "haylen.audio.opus");
     set.addBuiltIn(std::make_unique<graphics::VideoPlugin>());
     set.addBuiltIn(std::make_unique<spatial2d::Spatial2DPlugin>());
     set.addBuiltIn(std::make_unique<spatial3d::Spatial3DPlugin>());

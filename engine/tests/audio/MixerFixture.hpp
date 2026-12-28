@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "audio/MiniaudioDecoder.hpp"
+#include "audio/OpusDecoder.hpp"
 #include "audio/VorbisDecoder.hpp"
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/Mixer.hpp"
@@ -61,10 +62,11 @@ class MixerFixture : public ::testing::Test {
         return addEngineDecoders(*new Decoders(), lifetime);
     }
 
-    // Adds the decoders of the engine in the order that their built-in plugins add them, so the one of Ogg Vorbis answers first.
+    // Adds the decoders of the engine in the order that their built-in plugins add them, so the one of Ogg Opus answers first.
     static Decoders& addEngineDecoders(Decoders& decoders, const core::Lifetime& owner) {
         decoders.add(std::make_shared<MiniaudioDecoder>(), owner);
         decoders.add(std::make_shared<VorbisDecoder>(), owner);
+        decoders.add(std::make_shared<OpusDecoder>(), owner);
         return decoders;
     }
 

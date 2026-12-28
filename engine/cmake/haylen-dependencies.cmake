@@ -323,6 +323,15 @@ if(HAYLEN_OPENXR)
   haylen_disable_warnings(openxr_loader)
 endif()
 
+# Opus decodes the Ogg Opus sounds of the plugin `haylen.audio.opus`. Its latest version is a tag of its repository.
+CPMAddPackage(
+  NAME opus
+  URL "https://github.com/xiph/opus/archive/refs/tags/v1.6.1.tar.gz"
+  URL_HASH SHA256=bf0b97ec7a65890b8db90ef94c4d6c18de12584c3085031953a10986f5917745
+  DOWNLOAD_ONLY YES
+)
+haylen_license(opus NAME "Opus" SPDX BSD-3-Clause FILES "${opus_SOURCE_DIR}/COPYING" TARGETS haylen-opus PACKAGES opus)
+
 CPMAddPackage(
   NAME stb
   URL "https://github.com/nothings/stb/archive/d14d46f6b44456eb88beac58cba833a4135d4c89.tar.gz"
@@ -855,6 +864,19 @@ endif()
 add_library(haylen-stb-vorbis STATIC "${CMAKE_CURRENT_LIST_DIR}/../src/audio/VorbisImpl.c")
 target_include_directories(haylen-stb-vorbis SYSTEM PUBLIC "${miniaudio_SOURCE_DIR}")
 
+# The sources of Opus that decode, in floats and in plain C, whose decoder gains nothing from the instructions that its encoder picks for each processor, so every platform compiles the same ones. Its temporary arrays lie on the stack through `alloca`, which every compiler has, and its checks of a damaged packet stay on.
+set(opus_sources
+  celt/bands celt/celt celt/celt_decoder celt/celt_lpc celt/cwrs celt/entcode celt/entdec celt/entenc celt/kiss_fft celt/laplace celt/mathops celt/mdct celt/modes celt/pitch celt/quant_bands celt/rate celt/vq
+  silk/CNG silk/LPC_analysis_filter silk/LPC_fit silk/LPC_inv_pred_gain silk/NLSF2A silk/NLSF_decode silk/NLSF_stabilize silk/NLSF_unpack silk/PLC silk/bwexpander silk/bwexpander_32 silk/code_signs silk/dec_API silk/decode_core silk/decode_frame silk/decode_indices silk/decode_parameters silk/decode_pitch silk/decode_pulses silk/decoder_set_fs silk/gain_quant silk/init_decoder silk/lin2log silk/log2lin silk/pitch_est_tables silk/resampler silk/resampler_private_AR2 silk/resampler_private_IIR_FIR silk/resampler_private_down_FIR silk/resampler_private_up2_HQ silk/resampler_rom silk/shell_coder silk/sort silk/stereo_MS_to_LR silk/stereo_decode_pred silk/sum_sqr_shift silk/table_LSF_cos silk/tables_LTP silk/tables_NLSF_CB_NB_MB silk/tables_NLSF_CB_WB silk/tables_gain silk/tables_other silk/tables_pitch_lag silk/tables_pulses_per_block
+  src/extensions src/opus src/opus_decoder src/opus_multistream src/opus_multistream_decoder
+)
+list(TRANSFORM opus_sources PREPEND "${opus_SOURCE_DIR}/")
+list(TRANSFORM opus_sources APPEND ".c")
+add_library(haylen-opus STATIC ${opus_sources})
+target_include_directories(haylen-opus SYSTEM PUBLIC "${opus_SOURCE_DIR}/include" PRIVATE "${opus_SOURCE_DIR}" "${opus_SOURCE_DIR}/celt" "${opus_SOURCE_DIR}/silk" "${opus_SOURCE_DIR}/silk/float")
+target_compile_definitions(haylen-opus PRIVATE OPUS_BUILD USE_ALLOCA ENABLE_HARDENING HAVE_ALLOCA_H HAVE_LRINT HAVE_LRINTF)
+haylen_disable_warnings(haylen-opus)
+
 # Polygon references take 64 bits, so a world of any number of tiles keeps enough bits for its tiles and their polygons, and the query filter is virtual, so the filters of `navigation3d` pass polygons by their area. Both change the layout of the headers of Detour, so every source that includes them compiles with them.
 set(recast_dir "${recastnavigation_SOURCE_DIR}")
 file(GLOB recast_sources "${recast_dir}/Recast/Source/*.cpp" "${recast_dir}/Detour/Source/*.cpp" "${recast_dir}/DetourCrowd/Source/*.cpp" "${recast_dir}/DetourTileCache/Source/*.cpp")
@@ -1005,7 +1027,7 @@ target_compile_definitions(haylen-basis-transcoder PRIVATE BASISD_SUPPORT_PVRTC1
 target_compile_definitions(haylen-basis-transcoder PUBLIC BASISU_DISABLE_ANDROID_ASTC_DECOMP=1)
 haylen_disable_warnings(haylen-basis-transcoder)
 
-haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-msdfgen haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-draco-decoder haylen-manifold haylen-xatlas haylen-basis-transcoder)
+haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-msdfgen haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-opus haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-draco-decoder haylen-manifold haylen-xatlas haylen-basis-transcoder)
 
 # The loader of volk declares the functions of the surfaces of the windows of each platform, which the Vulkan device makes its swapchains on.
 if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)

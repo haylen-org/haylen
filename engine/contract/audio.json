@@ -618,7 +618,7 @@
     {
       "name": "Decoders",
       "kind": "registry",
-      "documentation": "The decoders of sound files, which the `sound` asset type and every sound read their files through, starting with the decoders of the engine, of Ogg Vorbis and of WAV, FLAC and MP3. A file whose first bytes a decoder of a plugin recognizes opens through it before the decoders of the engine.",
+      "documentation": "The decoders of sound files, which the `sound` asset type and every sound read their files through, starting with the decoders of the engine, of Ogg Vorbis, of Ogg Opus and of WAV, FLAC and MP3. A file whose first bytes a decoder of a plugin recognizes opens through it before the decoders of the engine.",
       "lua": {"reason": "Decoders read files on the threads of the workers, where Lua never runs, and scripts load the sounds of the formats of plugins as `sound` assets through `haylen.assets`."},
       "functions": [
         {"name": "add", "documentation": "Adds a decoder until its owner ends or it is removed.", "registration": "service", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "decoder", "type": "object<Decoder>", "documentation": "The decoder, which stays valid while it is added and which lists at least one extension, each with its dot."}, {"name": "owner", "type": "owner", "documentation": "The owner of the decoder."}], "returns": {"type": "handle<Decoder>", "documentation": "The handle of the decoder, which `remove` takes."}},
