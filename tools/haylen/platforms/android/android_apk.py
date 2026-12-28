@@ -12,9 +12,10 @@ class AndroidApk:
     ELEMENT = re.compile(r"\s*E: (\S+)")
     NAME = re.compile(r'\s*A: http://schemas.android.com/apk/res/android:name\(0x[0-9a-f]+\)="([^"]*)"')
     OPTIONAL = re.compile(r"\s*A: http://schemas.android.com/apk/res/android:required\(0x[0-9a-f]+\)=false")
-    # The line of "aapt2 dump badging" that names the package with its version, and the line of "apksigner verify --print-certs" that gives the digest of a certificate.
+    # The line of "aapt2 dump badging" that names the package with its version.
     PACKAGE = re.compile(r"^package: name='([^']*)' versionCode='([^']*)' versionName='([^']*)'", re.MULTILINE)
-    CERTIFICATE = re.compile(r"^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]+)$", re.MULTILINE)
+    # The line of "apksigner verify --print-certs" that gives the digest of a certificate, behind the name of its signer, such as "Signer #1" or "V3.0 Signer:", which differs between the build tools. The stamp of a store is no key of the app.
+    CERTIFICATE = re.compile(r"^(?!Source Stamp ).*Signer\b.* certificate SHA-256 digest: ([0-9a-f]+)$", re.MULTILINE)
 
     # The bound of the verification of a signature.
     TOOL_SECONDS = 120
@@ -76,11 +77,11 @@ class AndroidApk:
         found = AndroidApk.PACKAGE.search(context.process.capture([aapt, "dump", "badging", self.path]))
         return (found[1], found[2], found[3]) if found else ("", "", "")
 
-    def certificates(self, context: ToolingContext) -> tuple[str, ...]:
-        """The SHA-256 digests of the certificates that sign the APK, as `apksigner` of the Android SDK verifies them, none for an APK whose signature does not hold."""
+    def certificates(self, context: ToolingContext) -> frozenset[str]:
+        """The SHA-256 digests of the certificates that sign the APK, as `apksigner` of the Android SDK verifies them, none for an APK whose signature does not hold. A certificate counts once, however many signature schemes it signs."""
         apksigner = AndroidSdk(context.environment).build_tool("apksigner")
         answer = context.process.attempt([apksigner, "verify", "--print-certs", self.path], seconds=AndroidApk.TOOL_SECONDS)
-        return tuple(AndroidApk.CERTIFICATE.findall(answer.text)) if answer.code == 0 else ()
+        return frozenset(AndroidApk.CERTIFICATE.findall(answer.text)) if answer.code == 0 else frozenset()
 
     def dump(self, context: ToolingContext) -> str:
         """The merged manifest as `aapt2` of the Android SDK prints its binary XML."""
