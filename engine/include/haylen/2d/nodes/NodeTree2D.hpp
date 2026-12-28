@@ -44,7 +44,7 @@ class NodeTree2D final : public nodes::NodeTree {
         return kDimension;
     }
 
-    // Adds a node at the root, after the roots the tree has, or under a parent of this tree. Throws `std::length_error` past `kMaxNodes` nodes.
+    // Adds a node at the root, after the roots the tree has, or under a parent of this tree. Throws `std::length_error` past `kMaxNodes` nodes and `std::invalid_argument` for a number that is not finite.
     Node2D add(const NodeProperties2D& properties);
     Node2D add(const Node2D& parent, const NodeProperties2D& properties);
 
@@ -61,7 +61,7 @@ class NodeTree2D final : public nodes::NodeTree {
         return slots[index].world;
     }
 
-    // Sets the local position and rotation of each node from three floats of the values, in the order of `kTransformFloats`, which moves many nodes in one call. Throws `std::invalid_argument` unless the values hold three floats for each node, more being left as they are, and `std::logic_error` for a node that is gone or of another tree, before it moves any node.
+    // Sets the local position and rotation of each node from three floats of the values, in the order of `kTransformFloats`, which moves many nodes in one call. Throws `std::invalid_argument` unless the values hold three floats for each node, more being left as they are, and for a transform that is not finite, and `std::logic_error` for a node that is gone or of another tree, before it moves any node.
     void writeTransforms(std::span<const Node2D> nodes, std::span<const float> values);
 
     // Copies the world position and rotation of each node into three floats of the values.
@@ -126,10 +126,15 @@ class NodeTree2D final : public nodes::NodeTree {
     // Sets the local state that gives the world state, for a node whose parent is up to date. They throw `std::invalid_argument` under a parent scaled to nothing.
     void setWorldPosition(std::uint32_t index, math::Vec2 value);
     void setWorldRotation(std::uint32_t index, float value);
-    void setWorldTransform(std::uint32_t index, const math::Transform2D& value);
 
-    // The inverse of the world transform of the parent, or the identity for a root.
-    [[nodiscard]] math::Transform2D getParentInverse(std::uint32_t index) const;
+    // The local placement that keeps the node where it stands in the world under the parent, or at the root for `kNone`, whose world state is up to date.
+    [[nodiscard]] NodePlacement2D getPlacementUnder(std::uint32_t index, std::int32_t parent) const;
+
+    // The inverse of the world transform of a parent, or the identity for `kNone`.
+    [[nodiscard]] math::Transform2D getInverseOf(std::int32_t parent) const;
+
+    // Refuses the properties of a new node that no node can hold, as `requireFinite` does.
+    void requireProperties(const Subject& subject, const NodeProperties2D& properties) const;
     void updateNode(std::uint32_t index) noexcept;
 
     // The local placement of the node, and where it draws in the space of its parent.

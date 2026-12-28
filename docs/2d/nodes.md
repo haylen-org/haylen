@@ -172,6 +172,8 @@ scene.push({
 
 Use `node:toWorld(point)` to turn a point of a node into a point of the world, such as the tip of a gun barrel. Use `node:toLocal(point)` for the other way, such as a mouse click on a part. The property `node.worldTransform` holds the whole world transform as a `Transform2D`, and `worldPosition`, `worldRotation` and `worldScale` hold its parts. You can also set the world position and the world rotation, and the tree sets the local position or rotation that gives it and changes nothing else of the node.
 
+A node takes finite numbers alone. A division by zero or an endless number raises an error where it is written, with the path of the node and the name of the property, whether a script, a tween, an animation or a physics body writes it, so the mistake never travels to a later part of the frame.
+
 ```lua
 local m = require('haylen.math')
 local nodes = require('haylen.nodes')

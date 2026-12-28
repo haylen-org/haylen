@@ -1,6 +1,7 @@
 #include "nodes/DescriptionReader.hpp"
 
 #include <cmath>
+#include <format>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -20,6 +21,14 @@ std::string DescriptionReader::pathOf(const core::Json& description, const std::
     return parent.empty() ? own : parent + "/" + own;
 }
 
+float DescriptionReader::toFloat(const core::Json& value, std::string_view key, std::string_view path) {
+    if (!core::JsonNumber::fitsFloat(value.get<double>())) {
+        throw std::invalid_argument(std::format("{} holds {:.14g}, while the engine holds finite numbers of 32 bits.", describe(path, key), value.get<double>()));
+    }
+
+    return core::JsonNumber::toFloat(value);
+}
+
 float DescriptionReader::number(const core::Json& description, std::string_view key, float fallback, std::string_view path) {
     const auto found = description.find(key);
     if (found == description.end()) {
@@ -30,7 +39,7 @@ float DescriptionReader::number(const core::Json& description, std::string_view 
         throw std::invalid_argument(describe(path, key) + " must be a number.");
     }
 
-    return core::JsonNumber::toFloat(*found);
+    return toFloat(*found, key, path);
 }
 
 int DescriptionReader::integer(const core::Json& description, std::string_view key, int fallback, std::string_view path) {
@@ -98,7 +107,7 @@ math::Vec3 DescriptionReader::vec3(const core::Json& description, std::string_vi
         throw std::invalid_argument(describe(path, key) + " must be a list of three numbers.");
     }
 
-    return {core::JsonNumber::toFloat((*found)[0]), core::JsonNumber::toFloat((*found)[1]), core::JsonNumber::toFloat((*found)[2])};
+    return {toFloat((*found)[0], key, path), toFloat((*found)[1], key, path), toFloat((*found)[2], key, path)};
 }
 
 math::Quat DescriptionReader::quat(const core::Json& description, std::string_view key, math::Quat fallback, std::string_view path) {
@@ -111,9 +120,9 @@ math::Quat DescriptionReader::quat(const core::Json& description, std::string_vi
         throw std::invalid_argument(describe(path, key) + " must be a list of four numbers, x, y, z and w.");
     }
 
-    const math::Quat rotation{core::JsonNumber::toFloat((*found)[0]), core::JsonNumber::toFloat((*found)[1]), core::JsonNumber::toFloat((*found)[2]), core::JsonNumber::toFloat((*found)[3])};
+    const math::Quat rotation{toFloat((*found)[0], key, path), toFloat((*found)[1], key, path), toFloat((*found)[2], key, path), toFloat((*found)[3], key, path)};
     const float length = rotation.getLengthSquared();
-    if (length == 0.0F) {
+    if (length == 0.0F || !std::isfinite(length)) {
         throw std::invalid_argument(describe(path, key) + " must be a rotation with a length.");
     }
 

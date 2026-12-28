@@ -21,7 +21,7 @@ class NodePlacer3D final {
     // Finds the nearest node above `from` that holds a component of the type, or returns an invalid node.
     [[nodiscard]] static Node3D findHolder(const Node3D& from, const nodes::ComponentType& type);
 
-    // Takes the node to a place in the space of another node, whichever parent it has. The parts say which of its position, its rotation and its scale it takes from there, and it keeps the others of its own. A node that stands there already does not change, one under a parent that is scaled to zero stays as it is, and a place scaled to zero scales the node and leaves its rotation.
+    // Takes the node to a place in the space of another node, whichever parent it has. The parts say which of its position, its rotation and its scale it takes from there, and it keeps the others of its own. A node that stands there already does not change, one under a parent whose matrix has no inverse, such as one scaled to nothing, stays as it is, and a place scaled to zero scales the node and leaves its rotation.
     static void place(Node3D node, const Node3D& space, const math::Mat4& target, Inheritance3D parts);
 
     // Takes the node to a position in the world, or leaves it as it is and returns false while its parent is scaled to nothing, so what moves a node goes on until the parent has room for it again.

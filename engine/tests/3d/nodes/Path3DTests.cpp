@@ -278,4 +278,22 @@ TEST_F(Path3DTest, FollowsAnotherNodeWithTheChosenParts) {
     expectNear(links.back().getWorldPosition(), {7.0F, 0.0F, 0.0F});
 }
 
+// A parent that shrinks to nothing passes sizes so small that its space has no inverse left before it reaches zero, and its follower waits there until the parent grows again.
+TEST_F(Path3DTest, LeavesAFollowerWhereItIsWhileItsParentIsScaledToNothing) {
+    static_cast<void>(tree->add({.name = "Leader", .position = {6.0F, 0.0F, 0.0F}}));
+    Node3D holder = tree->add({.name = "Holder"});
+    const Node3D follower = tree->add(holder, {.name = "Follower", .position = {1.0F, 2.0F, 3.0F}});
+    static_cast<void>(add(follower, "follow3d", {{"target", "Leader"}}));
+    for (const float scale : {1e-16F, 0.0F}) {
+        holder.setScale({scale, scale, scale});
+        app.frames(1, 0.1);
+        ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();
+        expectNear(follower.getPosition(), {1.0F, 2.0F, 3.0F});
+    }
+
+    holder.setScale({2.0F, 2.0F, 2.0F});
+    app.frames(1, 0.1);
+    expectNear(follower.getPosition(), {3.0F, 0.0F, 0.0F});
+}
+
 } // namespace haylen::nodes3d

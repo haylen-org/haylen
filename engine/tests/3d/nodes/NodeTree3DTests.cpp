@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <span>
@@ -36,6 +37,19 @@ class NodeTree3DTest : public ::testing::Test {
 
     // A turn of 120 degrees around no axis of the space and no diagonal of it, so no mirror leaves it as it is.
     static constexpr math::Quat kUneven{0.1F, 0.5F, 0.7F, 0.5F};
+
+    static constexpr float kNothing = std::numeric_limits<float>::quiet_NaN();
+    static constexpr float kEndless = std::numeric_limits<float>::infinity();
+
+    [[nodiscard]] static std::string refusalOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const std::invalid_argument& error) {
+            return error.what();
+        }
+
+        return "";
+    }
 
     // The signs of a scale, a minus on x, y and z for each of the three bits.
     [[nodiscard]] static math::Vec3 mirror(int bits) {
@@ -350,12 +364,14 @@ TEST_F(NodeTree3DTest, KeepsItsPlaceInTheWorldUnderANewParentWhenAsked) {
     EXPECT_FALSE(moving.getParent().isValid());
     expectNear(moving.getWorldMatrix(), before);
 
-    // A parent scaled to nothing cannot hold a place in the world, so the move is refused before anything changes.
-    const Node3D flat = tree->add({.scale = {1.0F, 0.0F, 1.0F}});
-    EXPECT_THROW(moving.setParent(flat, true), std::invalid_argument);
-    EXPECT_FALSE(moving.getParent().isValid());
-    EXPECT_EQ(flat.getChildCount(), 0U);
-    expectNear(moving.getWorldMatrix(), before);
+    // A parent scaled to nothing, or so near to it that the place has no finite numbers there, cannot hold a place in the world, so the move is refused before anything changes.
+    for (const float scale : {0.0F, 1e-16F}) {
+        const Node3D flat = tree->add({.scale = {scale, scale, scale}});
+        EXPECT_THROW(moving.setParent(flat, true), std::invalid_argument);
+        EXPECT_FALSE(moving.getParent().isValid());
+        EXPECT_EQ(flat.getChildCount(), 0U);
+        expectNear(moving.getWorldMatrix(), before);
+    }
 }
 
 TEST_F(NodeTree3DTest, SetsWorldPlacesAndLooksAtATarget) {
@@ -558,6 +574,46 @@ TEST_F(NodeTree3DTest, MovesAndReadsManyNodesInOneCall) {
     EXPECT_THROW(tree->writeTransforms(nodes, moved), std::invalid_argument);
     EXPECT_FLOAT_EQ(nodes[0].getX(), 1.0F);
     EXPECT_THROW(tree->readTransforms(nodes, std::span<float>(read).first(13)), std::invalid_argument);
+}
+
+// Every way into a node refuses a value that no node can hold where it is written, with the node, the property and the value, and changes nothing.
+TEST_F(NodeTree3DTest, RefusesAValueThatNoNodeHoldsWhereItIsWritten) {
+    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+    Node3D car = tree->add({.name = "car", .position = {1.0F, 2.0F, 3.0F}, .scale = {1e-6F, 1e-6F, 1e-6F}});
+    Node3D wheel = car.add({.name = "wheel", .position = {4.0F, 5.0F, 6.0F}, .scale = {2.0F, 2.0F, 2.0F}});
+    const math::Transform3D before = wheel.getTransform();
+
+    struct Refusal {
+        std::function<void()> call;
+        std::string sentence;
+    };
+    // clang-format off
+    const std::vector<Refusal> refusals{
+        {[&] { wheel.setPosition({0.0F, kNothing, 1.5F}); }, "The property \"position\" of the node \"car/wheel\" takes finite numbers, while it was given (0, nan, 1.5)."},
+        {[&] { wheel.setX(kEndless); }, "The property \"x\" of the node \"car/wheel\" takes a finite number, while it was given inf."},
+        {[&] { wheel.setY(-kEndless); }, "The property \"y\" of the node \"car/wheel\" takes a finite number, while it was given -inf."},
+        {[&] { wheel.setZ(kNothing); }, "The property \"z\" of the node \"car/wheel\" takes a finite number, while it was given nan."},
+        {[&] { wheel.setRotation({0.0F, 0.0F, 0.0F, 0.0F}); }, "The property \"rotation\" of the node \"car/wheel\" takes a rotation of finite numbers with a length, while it was given (0, 0, 0, 0)."},
+        {[&] { wheel.setScale({1.0F, 1.0F, kEndless}); }, "The property \"scale\" of the node \"car/wheel\" takes finite numbers, while it was given (1, 1, inf)."},
+        {[&] { wheel.setTransform({.position = {9.0F, 9.0F, 9.0F}, .scale = {kNothing, 1.0F, 1.0F}}); }, "The property \"scale\" of the node \"car/wheel\" takes finite numbers, while it was given (nan, 1, 1)."},
+        {[&] { wheel.setWorldPosition({kNothing, 0.0F, 0.0F}); }, "The property \"worldPosition\" of the node \"car/wheel\" takes finite numbers, while it was given (nan, 0, 0)."},
+        {[&] { wheel.setWorldPosition({1e38F, 2.0F, 3.0F}); }, "The property \"position\" of the node \"car/wheel\" takes finite numbers, while it was given (inf, 0, 0)."},
+        {[&] { wheel.setWorldRotation({kEndless, 0.0F, 0.0F, 1.0F}); }, "The property \"worldRotation\" of the node \"car/wheel\" takes a rotation of finite numbers with a length, while it was given (inf, 0, 0, 1)."},
+        {[&] { static_cast<void>(car.add({.name = "door", .scale = {1.0F, kNothing, 1.0F}})); }, "The property \"scale\" of the node \"car/door\" takes finite numbers, while it was given (1, nan, 1)."},
+        {[&] { static_cast<void>(tree->add({.name = "boat", .position = {kEndless, 0.0F, 0.0F}})); }, "The property \"position\" of the node \"boat\" takes finite numbers, while it was given (inf, 0, 0)."},
+        {[&] { tree->writeTransforms(std::vector{car, wheel}, std::vector{9.0F, 9.0F, 9.0F, 0.0F, 0.0F, 0.0F, 1.0F, 9.0F, 9.0F, kNothing, 0.0F, 0.0F, 0.0F, 1.0F}); }, "The property \"position\" of the node \"car/wheel\" takes finite numbers, while it was given (9, 9, nan)."},
+        {[&] { tree->shiftOrigin({1e300, 0.0, 0.0}); }, "The property \"position\" of the node \"car\" takes finite numbers, while it was given (-inf, 2, 3)."},
+    };
+    // clang-format on
+    for (const Refusal& refusal : refusals) {
+        EXPECT_EQ(refusalOf(refusal.call), refusal.sentence);
+    }
+
+    EXPECT_EQ(wheel.getTransform(), before);
+    EXPECT_EQ(car.getPosition(), (math::Vec3{1.0F, 2.0F, 3.0F}));
+    EXPECT_EQ(car.getChildCount(), 1U);
+    EXPECT_EQ(tree->getRoots().size(), 1U);
+    EXPECT_TRUE(tree->getOrigin().isZero());
 }
 
 TEST_F(NodeTree3DTest, PassesVisibilityAndTheEnabledStateToDescendants) {

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -20,7 +21,10 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/DVec3.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/Node.hpp"
@@ -294,6 +298,38 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     static void checkThread() {
         core::FrameThread::check("The nodes of a scene change");
     }
+
+    // The node that the refusal of a value names: a node of the tree, or the one that joins under it, or at the root for `kNone`, with the name.
+    struct Subject {
+        std::int32_t node = kNone;
+        const std::string* added = nullptr;
+    };
+
+    // Refuse a value that no node can hold where it is written, so it never fails later in a stage of the frame, far from what wrote it. They throw `std::invalid_argument` with a sentence that names the node by its path, the property and the value.
+    void requireFinite(const Subject& subject, std::string_view property, float value) const {
+        if (!std::isfinite(value)) {
+            refuse(subject, property, "a finite number", std::span(&value, 1));
+        }
+    }
+    void requireFinite(const Subject& subject, std::string_view property, math::Vec2 value) const {
+        if (!value.isFinite()) {
+            refuse(subject, property, "finite numbers", std::array{value.x, value.y});
+        }
+    }
+    void requireFinite(const Subject& subject, std::string_view property, math::Vec3 value) const {
+        if (!value.isFinite()) {
+            refuse(subject, property, "finite numbers", std::array{value.x, value.y, value.z});
+        }
+    }
+    void requireFinite(const Subject& subject, std::string_view property, const math::Color& value) const {
+        if (!value.isFinite()) {
+            refuse(subject, property, "a color of finite numbers", std::array{value.r, value.g, value.b, value.a});
+        }
+    }
+    [[noreturn]] void refuse(const Subject& subject, std::string_view property, std::string_view wanted, std::span<const float> given) const;
+
+    // The names of the node and of the nodes above it, from the root down.
+    [[nodiscard]] std::string getPath(std::int32_t index) const;
 
     // Marks that the local state of the node changed, so its subtree computes its world state again.
     void markChanged(std::uint32_t index);

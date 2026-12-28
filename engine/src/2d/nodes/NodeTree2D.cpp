@@ -40,10 +40,23 @@ Node2D NodeTree2D::add(const Node2D& parent, const NodeProperties2D& properties)
 }
 
 Node2D NodeTree2D::insertNode(std::int32_t parent, const NodeProperties2D& properties) {
+    requireProperties({.node = parent, .added = &properties.name}, properties);
     const std::uint32_t index = insert(parent, {.name = properties.name, .enabled = properties.enabled, .tags = properties.tags, .data = properties.data});
     setLocal(index, properties);
     markChanged(index);
     return nodeAt(static_cast<std::int32_t>(index));
+}
+
+// The names are those of the options that a script gives a new node.
+void NodeTree2D::requireProperties(const Subject& subject, const NodeProperties2D& properties) const {
+    requireFinite(subject, "x", properties.position.x);
+    requireFinite(subject, "y", properties.position.y);
+    requireFinite(subject, "rotation", properties.rotation);
+    requireFinite(subject, "scaleX", properties.scale.x);
+    requireFinite(subject, "scaleY", properties.scale.y);
+    requireFinite(subject, "color", properties.color);
+    requireFinite(subject, "depth", properties.depth);
+    requireFinite(subject, "sortOffset", properties.sortOffset);
 }
 
 void NodeTree2D::setLocal(std::uint32_t index, const NodeProperties2D& properties) {
@@ -163,8 +176,11 @@ void NodeTree2D::writeTransforms(std::span<const Node2D> nodes, std::span<const 
         throw std::invalid_argument("The transforms of 2D nodes take three floats for each node: x, y and rotation.");
     }
 
-    for (const Node2D& node : nodes) {
-        static_cast<void>(check(node));
+    for (std::size_t place = 0; place < nodes.size(); ++place) {
+        const Subject subject{.node = static_cast<std::int32_t>(check(nodes[place]))};
+        const std::span<const float> node = values.subspan(place * kTransformFloats, kTransformFloats);
+        requireFinite(subject, "position", math::Vec2{node[0], node[1]});
+        requireFinite(subject, "rotation", node[2]);
     }
 
     for (std::size_t place = 0; place < nodes.size(); ++place) {
@@ -260,22 +276,26 @@ void NodeTree2D::moveSlot(std::uint32_t index, std::int32_t parent, bool keepWor
     }
 
     refresh(nullptr);
-    const math::Transform2D world = slots[index].world.transform;
     if (parent != kNone && !slots[static_cast<std::size_t>(parent)].world.transform.isInvertible()) {
         throw std::invalid_argument("A node cannot keep its place in the world under a parent scaled to nothing.");
     }
 
+    const NodePlacement2D placement = getPlacementUnder(index, parent);
     relink(index, parent);
     steps.settle(index);
-    setWorldTransform(index, world);
+
+    Slot& slot = slots[index];
+    slot.position = placement.position;
+    slot.rotation = placement.rotation;
+    slot.scale = placement.scale;
+    markChanged(index);
 }
 
 Node2D NodeTree2D::nodeAt(std::int32_t index) const {
     return Node2D{handle(index)};
 }
 
-math::Transform2D NodeTree2D::getParentInverse(std::uint32_t index) const {
-    const std::int32_t parent = parents[index];
+math::Transform2D NodeTree2D::getInverseOf(std::int32_t parent) const {
     if (parent == kNone) {
         return {};
     }
@@ -289,14 +309,19 @@ math::Transform2D NodeTree2D::getParentInverse(std::uint32_t index) const {
 }
 
 void NodeTree2D::setWorldPosition(std::uint32_t index, math::Vec2 value) {
-    slots[index].position = getParentInverse(index).apply(value);
+    const Subject subject{.node = static_cast<std::int32_t>(index)};
+    requireFinite(subject, "worldPosition", value);
+    const math::Vec2 position = getInverseOf(parents[index]).apply(value);
+    requireFinite(subject, "position", position);
+    slots[index].position = position;
     markChanged(index);
 }
 
 // The rotation of a node is the direction of its right side, which a scale mirrored along `x` turns around.
 void NodeTree2D::setWorldRotation(std::uint32_t index, float value) {
+    requireFinite({.node = static_cast<std::int32_t>(index)}, "worldRotation", value);
     Slot& slot = slots[index];
-    const math::Vec2 right = getParentInverse(index).applyVector({math::Math::cos(value), math::Math::sin(value)});
+    const math::Vec2 right = getInverseOf(parents[index]).applyVector({math::Math::cos(value), math::Math::sin(value)});
     slot.rotation = right.getAngle();
     if (slot.scale.x < 0.0F) {
         slot.rotation = math::Math::wrapAngle(slot.rotation + math::Math::kPi);
@@ -306,18 +331,19 @@ void NodeTree2D::setWorldRotation(std::uint32_t index, float value) {
 }
 
 // The local transform drops the shear that the parent would give the world transform. A turn of half a circle with both scales negated is the same transform, so the node keeps the sign of its scale along `y`, and a node mirrored along `x` stays upright.
-void NodeTree2D::setWorldTransform(std::uint32_t index, const math::Transform2D& value) {
-    Slot& slot = slots[index];
-    NodePlacement2D placement = NodePlacement2D::of(getParentInverse(index) * value);
+NodePlacement2D NodeTree2D::getPlacementUnder(std::uint32_t index, std::int32_t parent) const {
+    const Slot& slot = slots[index];
+    NodePlacement2D placement = NodePlacement2D::of(getInverseOf(parent) * slot.world.transform);
     if ((slot.scale.y < 0.0F) != (placement.scale.y < 0.0F)) {
         placement.rotation = math::Math::wrapAngle(placement.rotation + math::Math::kPi);
         placement.scale = placement.scale * -1.0F;
     }
 
-    slot.position = placement.position;
-    slot.rotation = placement.rotation;
-    slot.scale = placement.scale;
-    markChanged(index);
+    const Subject subject{.node = static_cast<std::int32_t>(index)};
+    requireFinite(subject, "position", placement.position);
+    requireFinite(subject, "rotation", placement.rotation);
+    requireFinite(subject, "scale", placement.scale);
+    return placement;
 }
 
 NodeProperties2D NodeTree2D::readProperties(const core::Json& description, std::string_view path) {

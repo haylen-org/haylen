@@ -51,7 +51,7 @@ class NodeTree3D final : public nodes::NodeTree {
         return kDimension;
     }
 
-    // Adds a node at the root, after the roots the tree has, or under a parent of this tree. Throws `std::length_error` past `kMaxNodes` nodes and `std::invalid_argument` for a rotation without a length.
+    // Adds a node at the root, after the roots the tree has, or under a parent of this tree. Throws `std::length_error` past `kMaxNodes` nodes and `std::invalid_argument` for a transform that a node refuses, as `Node3D` tells.
     Node3D add(const NodeProperties3D& properties);
     Node3D add(const Node3D& parent, const NodeProperties3D& properties);
 
@@ -62,7 +62,7 @@ class NodeTree3D final : public nodes::NodeTree {
     [[nodiscard]] std::vector<Node3D> findTagged(std::string_view tag) const;
     [[nodiscard]] Node3D findByKey(std::uint64_t nodeKey) const;
 
-    // Sets the local position and rotation of each node from seven floats of the values, in the order of `kTransformFloats`, which moves many nodes in one call. A rotation is normalized. Throws `std::invalid_argument` unless the values hold seven floats for each node, more being left as they are, and `std::logic_error` for a node that is gone or of another tree, before it moves any node.
+    // Sets the local position and rotation of each node from seven floats of the values, in the order of `kTransformFloats`, which moves many nodes in one call. A rotation is normalized. Throws `std::invalid_argument` unless the values hold seven floats for each node, more being left as they are, and for a transform that a node refuses, and `std::logic_error` for a node that is gone or of another tree, before it moves any node.
     void writeTransforms(std::span<const Node3D> nodes, std::span<const float> values);
 
     // Copies the world position and rotation of each node into seven floats of the values.
@@ -196,6 +196,10 @@ class NodeTree3D final : public nodes::NodeTree {
 
     // Reads the local state of a description into the properties of a node, with the errors of `checkLocal`.
     [[nodiscard]] static NodeProperties3D readProperties(const core::Json& description, std::string_view path);
+
+    // Refuse a rotation without a length and a placement that no node can hold, as `requireFinite` does.
+    void requireRotation(const Subject& subject, std::string_view property, const math::Quat& value) const;
+    void requirePlacement(const Subject& subject, const math::Transform3D& value) const;
 
     [[nodiscard]] Node3D nodeAt(std::int32_t index) const;
     void setLocal(std::uint32_t index, const NodeProperties3D& properties);

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <functional>
+#include <limits>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -206,6 +208,52 @@ TEST_F(NodeTree2DTest, MovesManyNodesFromBuffersAndUpdatesLargeTreesInParallel) 
     EXPECT_FLOAT_EQ(world[(nodes.size() - 1) * 3], 5999.0F + 2.0F);
     EXPECT_FLOAT_EQ(world[(nodes.size() - 1) * 3 + 1], 3.0F);
     EXPECT_THROW(tree->writeTransforms(nodes, std::span<const float>(values).first(3)), std::invalid_argument);
+}
+
+// Every way into a node refuses a value that no node can hold where it is written, with the node, the property and the value, and changes nothing.
+TEST_F(NodeTree2DTest, RefusesAValueThatNoNodeHoldsWhereItIsWritten) {
+    constexpr float kNothing = std::numeric_limits<float>::quiet_NaN();
+    constexpr float kEndless = std::numeric_limits<float>::infinity();
+    const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
+    Node2D tank = tree->add({.name = "tank", .position = {1.0F, 2.0F}, .scale = {1e-6F, 1e-6F}});
+    Node2D gun = tank.add({.name = "gun", .position = {4.0F, 5.0F}});
+
+    struct Refusal {
+        std::function<void()> call;
+        std::string sentence;
+    };
+    // clang-format off
+    const std::vector<Refusal> refusals{
+        {[&] { gun.setPosition({kNothing, 1.5F}); }, "The property \"position\" of the node \"tank/gun\" takes finite numbers, while it was given (nan, 1.5)."},
+        {[&] { gun.setX(kEndless); }, "The property \"x\" of the node \"tank/gun\" takes a finite number, while it was given inf."},
+        {[&] { gun.setY(kNothing); }, "The property \"y\" of the node \"tank/gun\" takes a finite number, while it was given nan."},
+        {[&] { gun.setRotation(kNothing); }, "The property \"rotation\" of the node \"tank/gun\" takes a finite number, while it was given nan."},
+        {[&] { gun.setScale({1.0F, kEndless}); }, "The property \"scale\" of the node \"tank/gun\" takes finite numbers, while it was given (1, inf)."},
+        {[&] { gun.setScaleX(kNothing); }, "The property \"scaleX\" of the node \"tank/gun\" takes a finite number, while it was given nan."},
+        {[&] { gun.setScaleY(kNothing); }, "The property \"scaleY\" of the node \"tank/gun\" takes a finite number, while it was given nan."},
+        {[&] { gun.setColor({.r = 1.0F, .g = kNothing, .b = 0.0F, .a = 1.0F}); }, "The property \"color\" of the node \"tank/gun\" takes a color of finite numbers, while it was given (1, nan, 0, 1)."},
+        {[&] { gun.setDepth(kNothing); }, "The property \"depth\" of the node \"tank/gun\" takes a finite number, while it was given nan."},
+        {[&] { gun.setSortOffset(kNothing); }, "The property \"sortOffset\" of the node \"tank/gun\" takes a finite number, while it was given nan."},
+        {[&] { gun.setWorldPosition({0.0F, kNothing}); }, "The property \"worldPosition\" of the node \"tank/gun\" takes finite numbers, while it was given (0, nan)."},
+        {[&] { gun.setWorldPosition({1e38F, 2.0F}); }, "The property \"position\" of the node \"tank/gun\" takes finite numbers, while it was given (inf, 0)."},
+        {[&] { gun.setWorldRotation(kEndless); }, "The property \"worldRotation\" of the node \"tank/gun\" takes a finite number, while it was given inf."},
+        {[&] { static_cast<void>(tank.add({.name = "hatch", .scale = {1.0F, kNothing}})); }, "The property \"scaleY\" of the node \"tank/hatch\" takes a finite number, while it was given nan."},
+        {[&] { tree->writeTransforms(std::vector{tank, gun}, std::vector{9.0F, 9.0F, 0.0F, 9.0F, kNothing, 0.0F}); }, "The property \"position\" of the node \"tank/gun\" takes finite numbers, while it was given (9, nan)."},
+    };
+    // clang-format on
+    for (const Refusal& refusal : refusals) {
+        try {
+            refusal.call();
+            ADD_FAILURE() << "Nothing refused this: " << refusal.sentence;
+        } catch (const std::invalid_argument& error) {
+            EXPECT_EQ(std::string(error.what()), refusal.sentence);
+        }
+    }
+
+    EXPECT_EQ(gun.getPosition(), (math::Vec2{4.0F, 5.0F}));
+    EXPECT_EQ(gun.getScale(), (math::Vec2{1.0F, 1.0F}));
+    EXPECT_EQ(tank.getPosition(), (math::Vec2{1.0F, 2.0F}));
+    EXPECT_EQ(tank.getChildCount(), 1U);
 }
 
 // The listener follows the first node that holds one, faces into the plane with its right along the node, and measures its velocity from the motion of the node over the frame.

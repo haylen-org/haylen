@@ -32,8 +32,7 @@ Node3D NodePlacer3D::findHolder(const Node3D& from, const nodes::ComponentType& 
 
 void NodePlacer3D::place(Node3D node, const Node3D& space, const math::Mat4& target, Inheritance3D parts) {
     const Node3D parent = node.getParent();
-    const math::Vec3 above = parent.isValid() ? parent.getWorldScale() : math::Vec3{1.0F, 1.0F, 1.0F};
-    if (parent != space && (above.x == 0.0F || above.y == 0.0F || above.z == 0.0F)) {
+    if (parent.isValid() && parent != space && !parent.getWorldMatrix().isInvertible()) {
         return;
     }
 

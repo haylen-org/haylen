@@ -77,6 +77,20 @@ TEST(Nodes3DTest, CallsListenersWithTheirOwnersAndRefusesGoneNodes) {
 }
 
 // A listener ends with its owner, so the nodes and the tree call none of the listeners of an owner that ended.
+// The script that writes a value that no node can hold gets the error at its own line, with the node, the property and the value.
+TEST(Nodes3DTest, RefusesAValueThatNoNodeHoldsAtTheLineThatWritesIt) {
+    test::LuaFixture fixture;
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local tree = require('haylen.nodes3d').tree(require('haylen.nodes').newWorld())
+        local car = tree:add({name = 'car'})
+        local grow = load('local car = ...\ncar.scale = {1, 2, math.huge}', '=garage.lua')
+        local ok, message = pcall(grow, car)
+        return message .. ' ' .. car.scale.z
+    )"), "garage.lua:2: The property \"scale\" of the node \"car\" takes finite numbers, while it was given (1, 2, inf). 1.0");
+    // clang-format on
+}
+
 TEST(Nodes3DTest, CallsNoListenerOfAnOwnerThatEnded) {
     test::LuaFixture fixture;
     // clang-format off

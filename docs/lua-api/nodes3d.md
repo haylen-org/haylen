@@ -81,8 +81,8 @@ Adds a node at the root, after the roots the tree already has, and returns its [
 These errors can come up:
 
 - Any other key raises `Unknown option "<key>".`
-- A rotation whose length is zero raises `The quaternion holds no rotation, because its length is zero or not a finite number.`
-- A tree holds at most 16,777,216 nodes, and one more raises `A 3D node tree holds at most 16777216 nodes.`
+- A `position` or a `scale` that is not finite, or a `rotation` that is not finite or has no length, raises the sentence of [Properties](#properties) with the path of the node that would join, and the node is not added.
+- A tree holds at most 16,777,216 nodes, and one more raises `A node tree holds at most 16777216 nodes.`
 
 ```lua
 local m = require('haylen.math')
@@ -187,7 +187,7 @@ flock:add(tree:add({}))
 
 Sets the local position and rotation of every node of the [`NodeList3D`](#nodelist3d) `nodes` from the `FloatBuffer` `buffer`, seven floats for each node in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. A rotation is normalized. The layout is the one of [`world:readTransforms`](physics3d.md#worldreadtransformsbodies-buffer-first-interpolated) of 3D physics.
 
-- A list of another tree raises `This list of nodes belongs to another 3D node tree.`, and a node of the list that was destroyed raises `The node was destroyed.`, and a rotation of length zero raises its error, before any node moves.
+- A list of another tree raises `This list of nodes belongs to another 3D node tree.`, a node of the list that was destroyed raises `The node was destroyed.`, and a place or a rotation that no node can hold raises the sentence of [Properties](#properties), before any node moves.
 - A buffer without seven values for each node from `first` raises `The transforms of 3D nodes take seven floats for each node.`.
 - A `first` outside the buffer raises an error about that argument.
 
@@ -346,12 +346,14 @@ A `Node3D` is a handle to a node of a tree, which `tree:add`, `node:add`, `tree:
 
 The properties `position`, `x`, `y`, `z`, `rotation`, `scale`, `worldPosition` and `worldRotation` are native properties, so [tweens](tween.md) animate them without running Lua. The world properties are always current: a read first computes what changed.
 
+A node holds finite numbers alone, so a value such as `0 / 0` or `math.huge` raises an error at the line that writes it, which names the node, the property and the value, such as `The property "position" of the node "car/wheel" takes finite numbers, while it was given (0, nan, 1.5).`, and the node keeps the value that it has.
+
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `name` | string | read and write | The name in paths. |
 | `position` | Vec3 | read and write | The local position in meters. |
 | `x`, `y`, `z` | number | read and write | The parts of the local position. |
-| `rotation` | Quat | read and write | The local rotation. Setting a rotation of length zero raises `The quaternion holds no rotation, because its length is zero or not a finite number.`. |
+| `rotation` | Quat | read and write | The local rotation. A rotation is normalized as it is set, and one without a length raises `The property "rotation" of the node "car" takes a rotation of finite numbers with a length, while it was given (0, 0, 0, 0).`. |
 | `scale` | Vec3 | read and write | The local scale. |
 | `transform` | Transform3D | read and write | The local position, rotation and scale together. |
 | `visible` | boolean | read and write | Whether the node and its descendants show. |
@@ -807,8 +809,9 @@ end
 | Message | Cause |
 | --- | --- |
 | `Unknown option "<key>".` | Raised by `tree:add`, as its section explains. |
-| `The quaternion holds no rotation, because its length is zero or not a finite number.` | Raised by `tree:add`, as its section explains. |
-| `A 3D node tree holds at most 16777216 nodes.` | Raised by `tree:add`, as its section explains. |
+| `The property "<property>" of the node "<path>" takes finite numbers, while it was given <values>.` | Raised by [Properties](#properties), `tree:add`, `tree:writeTransforms` and `tree:shiftOrigin` for a value that is not finite. |
+| `The property "<property>" of the node "<path>" takes a rotation of finite numbers with a length, while it was given <values>.` | Raised by [Properties](#properties), `tree:add` and `tree:writeTransforms`, as their sections explain. |
+| `A node tree holds at most 16777216 nodes.` | Raised by `tree:add`, as its section explains. |
 | `The node tree has no event "<event>". Its only event is "destroyed".` | Raised by `tree:on`, as its section explains. |
 | `The node was destroyed.` | Raised by `tree:writeTransforms`, as its section explains. |
 | `This list of nodes belongs to another 3D node tree.` | Raised by `tree:writeTransforms` and `tree:readTransforms`, as their section explains. |

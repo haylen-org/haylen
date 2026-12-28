@@ -35,7 +35,7 @@ class Node2D final : public nodes::Node {
     // The key of the tree, `nodes::NodeTree::getKey`.
     [[nodiscard]] std::uint64_t getTreeKey() const;
 
-    // The local transform, relative to the parent, with the rotation in radians.
+    // The local transform, relative to the parent, with the rotation in radians. A number or a color that is not finite throws `std::invalid_argument` with a sentence that names the node and the property, in every setter of the node, so a wrong value never reaches a later stage of the frame.
     [[nodiscard]] math::Vec2 getPosition() const;
     void setPosition(math::Vec2 value);
     [[nodiscard]] float getX() const;

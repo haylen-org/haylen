@@ -37,7 +37,7 @@ class Node3D final : public nodes::Node {
     // The key of the tree, `nodes::NodeTree::getKey`.
     [[nodiscard]] std::uint64_t getTreeKey() const;
 
-    // The local transform in meters, relative to the parent by the parts the node inherits. A rotation is normalized as it is set, and one without a length throws `std::invalid_argument`.
+    // The local transform in meters, relative to the parent by the parts the node inherits. A rotation is normalized as it is set. A rotation without a length and a number that is not finite throw `std::invalid_argument` with a sentence that names the node and the property, here and in the world state below, so a wrong value never reaches a later stage of the frame.
     [[nodiscard]] math::Vec3 getPosition() const;
     void setPosition(math::Vec3 value);
     [[nodiscard]] float getX() const;

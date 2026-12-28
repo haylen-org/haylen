@@ -271,6 +271,7 @@ Adds a node at the root, after the roots the tree already has, and returns its [
 These errors can come up:
 
 - Any other key raises `Unknown option "<key>".`
+- A number or a color that is not finite raises the sentence of [`Node2D`](#node2d) with the path of the node that would join, and the node is not added.
 - A component that the node cannot take raises the errors of [`node:addComponent`](nodes.md#nodeaddcomponenttype-options), and the node is not added.
 - A tree holds at most 16,777,216 nodes, and one more raises `A node tree holds at most 16777216 nodes.`
 
@@ -403,7 +404,7 @@ units:add(tree:add({}))
 
 Sets the `x`, `y` and `rotation` of each node of the [`NodeList2D`](#nodelist2d) `nodes` from three values of the [`FloatBuffer`](collections.md#float-buffers), in order, from the position `first`, 1 unless the call names another. It moves many nodes in one call.
 
-- A list of another tree raises `This list of nodes belongs to another 2D node tree.`, and a node of the list that was destroyed raises `The node was destroyed.` before any node moves.
+- A list of another tree raises `This list of nodes belongs to another 2D node tree.`, and a node of the list that was destroyed raises `The node was destroyed.`, and a place that is not finite raises the sentence of [`Node2D`](#node2d), before any node moves.
 - A buffer without three values for each node from `first` raises `The transforms of 2D nodes take three floats for each node: x, y and rotation.`.
 - A `first` outside the buffer raises an error about that argument.
 
@@ -465,6 +466,8 @@ A `Node2D` is a handle to a node of a tree, which `tree:add`, `node:add`, `tree:
 ### Properties
 
 The properties `position`, `x`, `y`, `rotation`, `scale`, `scaleX`, `scaleY`, `color`, `depth`, `worldPosition` and `worldRotation` are native properties, so [tweens](tween.md) animate them without running Lua. The world properties are always current: a read first computes what changed.
+
+A node holds finite numbers alone, so a value such as `0 / 0` or `math.huge` raises an error at the line that writes it, which names the node, the property and the value, such as `The property "position" of the node "tank/gun" takes finite numbers, while it was given (nan, 1.5).`, and the node keeps the value that it has.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -642,6 +645,7 @@ scene.push({
 | `A frame component needs a size of at least 0 and a positive border scale.` | Raised by [frame2d](#frame2d), as its section explains. |
 | `The pieces of a frame component are nine rectangles, row by row from the top-left corner.` | Raised by [frame2d](#frame2d), as its section explains. |
 | `Unknown option "<key>".` | Raised by `tree:add`, as its section explains. |
+| `The property "<property>" of the node "<path>" takes finite numbers, while it was given <values>.` | Raised by the properties of a [`Node2D`](#node2d), `tree:add` and `tree:writeTransforms` for a value that is not finite. A property of one number reads `takes a finite number` and a color reads `takes a color of finite numbers`. |
 | `A node tree holds at most 16777216 nodes.` | Raised by `tree:add`, as its section explains. |
 | `The node tree has no event "<event>". Its only event is "destroyed".` | Raised by `tree:on`, as its section explains. |
 | `The node was destroyed.` | Raised by `tree:writeTransforms`, as its section explains. |

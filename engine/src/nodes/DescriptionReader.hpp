@@ -33,6 +33,9 @@ class DescriptionReader final {
 
     // A rotation as `x`, `y`, `z` and `w`, normalized, which refuses one without a length.
     [[nodiscard]] static math::Quat quat(const core::Json& description, std::string_view key, math::Quat fallback, std::string_view path);
+
+  private:
+    [[nodiscard]] static float toFloat(const core::Json& value, std::string_view key, std::string_view path);
 };
 
 } // namespace haylen::nodes

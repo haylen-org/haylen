@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <cstddef>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -263,6 +264,29 @@ std::uint32_t NodeTree::check(const Node& node) const {
     }
 
     return node.index;
+}
+
+std::string NodeTree::getPath(std::int32_t index) const {
+    std::string path = details[static_cast<std::size_t>(index)].name;
+    for (std::int32_t parent = parents[static_cast<std::size_t>(index)]; parent != kNone; parent = parents[static_cast<std::size_t>(parent)]) {
+        path = details[static_cast<std::size_t>(parent)].name + "/" + path;
+    }
+
+    return path;
+}
+
+void NodeTree::refuse(const Subject& subject, std::string_view property, std::string_view wanted, std::span<const float> given) const {
+    std::string path = subject.node != kNone ? getPath(subject.node) : std::string();
+    if (subject.added != nullptr) {
+        path += (path.empty() ? "" : "/") + *subject.added;
+    }
+
+    std::string text;
+    for (const float number : given) {
+        text += std::format("{}{}", text.empty() ? "" : ", ", number);
+    }
+
+    throw std::invalid_argument(std::format("The property \"{}\" of the node \"{}\" takes {}, while it was given {}.", property, path, wanted, given.size() > 1 ? "(" + text + ")" : text));
 }
 
 Node NodeTree::handle(std::int32_t index) const {

@@ -39,12 +39,25 @@ Node3D NodeTree3D::add(const Node3D& parent, const NodeProperties3D& properties)
 }
 
 Node3D NodeTree3D::insertNode(std::int32_t parent, const NodeProperties3D& properties) {
-    const math::Quat rotation = properties.rotation.getNormalized();
+    requirePlacement({.node = parent, .added = &properties.name}, {.position = properties.position, .rotation = properties.rotation, .scale = properties.scale});
     const std::uint32_t index = insert(parent, {.name = properties.name, .enabled = properties.enabled, .tags = properties.tags, .data = properties.data});
     setLocal(index, properties);
-    slots[index].rotation = rotation;
+    slots[index].rotation = properties.rotation.getNormalized();
     markChanged(index);
     return nodeAt(static_cast<std::int32_t>(index));
+}
+
+void NodeTree3D::requireRotation(const Subject& subject, std::string_view property, const math::Quat& value) const {
+    const float length = value.getLengthSquared();
+    if (!std::isfinite(length) || length == 0.0F) {
+        refuse(subject, property, "a rotation of finite numbers with a length", std::array{value.x, value.y, value.z, value.w});
+    }
+}
+
+void NodeTree3D::requirePlacement(const Subject& subject, const math::Transform3D& value) const {
+    requireFinite(subject, "position", value.position);
+    requireRotation(subject, "rotation", value.rotation);
+    requireFinite(subject, "scale", value.scale);
 }
 
 void NodeTree3D::setLocal(std::uint32_t index, const NodeProperties3D& properties) {
@@ -180,9 +193,10 @@ void NodeTree3D::writeTransforms(std::span<const Node3D> nodes, std::span<const 
     }
 
     for (std::size_t place = 0; place < nodes.size(); ++place) {
-        static_cast<void>(check(nodes[place]));
+        const Subject subject{.node = static_cast<std::int32_t>(check(nodes[place]))};
         const std::span<const float> node = values.subspan(place * kTransformFloats, kTransformFloats);
-        static_cast<void>(math::Quat{node[3], node[4], node[5], node[6]}.getNormalized());
+        requireFinite(subject, "position", math::Vec3{node[0], node[1], node[2]});
+        requireRotation(subject, "rotation", {node[3], node[4], node[5], node[6]});
     }
 
     for (std::size_t place = 0; place < nodes.size(); ++place) {
@@ -228,6 +242,12 @@ void NodeTree3D::shiftOrigin(math::DVec3 offset) {
 
     if (offset.isZero()) {
         return;
+    }
+
+    for (std::uint32_t index = 0; index < slots.size(); ++index) {
+        if (isAlive(index) && isPlaced(index)) {
+            requireFinite({.node = static_cast<std::int32_t>(index)}, "position", offset.rebase(slots[index].position));
+        }
     }
 
     originShifting.emit();
@@ -406,7 +426,9 @@ void NodeTree3D::moveSlot(std::uint32_t index, std::int32_t parent, bool keepWor
     const math::Vec3 worldScale = moving.worldScale;
     if (keepWorld && parent != kNone) {
         const Slot& holder = slots[static_cast<std::size_t>(parent)];
-        if ((moving.inheritance.position && !holder.world.isInvertible()) || (moving.inheritance.scale && (holder.worldScale.x == 0.0F || holder.worldScale.y == 0.0F || holder.worldScale.z == 0.0F))) {
+        const bool placed = !moving.inheritance.position || (holder.world.isInvertible() && holder.world.getAffineInverse().apply(worldPosition).isFinite());
+        const bool sized = !moving.inheritance.scale || (worldScale / holder.worldScale).isFinite();
+        if (!placed || !sized) {
             throw std::invalid_argument("A node cannot keep its place in the world under a parent scaled to nothing.");
         }
     }
@@ -426,6 +448,8 @@ Node3D NodeTree3D::nodeAt(std::int32_t index) const {
 
 // The setters of world parts expect the parent to be up to date, and a part that the node does not inherit is its world part already.
 void NodeTree3D::setWorldPosition(std::uint32_t index, math::Vec3 value) {
+    const Subject subject{.node = static_cast<std::int32_t>(index)};
+    requireFinite(subject, "worldPosition", value);
     Slot& slot = slots[index];
     const std::int32_t parent = parents[index];
     if (parent == kNone || !slot.inheritance.position) {
@@ -439,12 +463,15 @@ void NodeTree3D::setWorldPosition(std::uint32_t index, math::Vec3 value) {
         throw std::invalid_argument("A node under a parent scaled to nothing has no local position for a world position.");
     }
 
-    slot.position = parentWorld.getAffineInverse().apply(value);
+    const math::Vec3 position = parentWorld.getAffineInverse().apply(value);
+    requireFinite(subject, "position", position);
+    slot.position = position;
     markChanged(index);
 }
 
 // The world rotation holds the half turn that the mirrors of the node itself fold into, which leaves it again here, so the node keeps its own scale.
 void NodeTree3D::setWorldRotation(std::uint32_t index, math::Quat value) {
+    requireRotation({.node = static_cast<std::int32_t>(index)}, "worldRotation", value);
     Slot& slot = slots[index];
     math::Quat rotation = value.getNormalized();
     if (std::signbit(slot.scale.y) || std::signbit(slot.scale.z)) {

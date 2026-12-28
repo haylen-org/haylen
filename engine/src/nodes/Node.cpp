@@ -116,13 +116,7 @@ Node Node::find(std::string_view path) const {
 }
 
 std::string Node::getPath() const {
-    const std::shared_ptr<NodeTree> owner = lock();
-    std::string path = owner->details[index].name;
-    for (std::int32_t parent = owner->parents[index]; parent != NodeTree::kNone; parent = owner->parents[static_cast<std::size_t>(parent)]) {
-        path = owner->details[static_cast<std::size_t>(parent)].name + "/" + path;
-    }
-
-    return path;
+    return lock()->getPath(static_cast<std::int32_t>(index));
 }
 
 Node Node::clone() const {
