@@ -111,6 +111,7 @@ int Player::play(const Options& options) {
 
     const bool development = options.development || options.developmentServer.has_value();
     int handledSignals = 0;
+    bool played = false;
     bool stopped = false;
     std::optional<std::chrono::steady_clock::time_point> stopDeadline;
     auto next = std::chrono::steady_clock::now();
@@ -144,7 +145,9 @@ int Player::play(const Options& options) {
             break;
         }
 
-        metrics.setPlaying(engine != nullptr && engine->isFrameComplete() && !failed);
+        // A later frame that still loads something leaves the players of the server where they are.
+        played = engine != nullptr && (played || engine->isFrameComplete());
+        metrics.setPlaying(played && !failed);
 
         const int rate = getTickRate(options, device.getFrameRate());
         const auto period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(1.0 / rate));
