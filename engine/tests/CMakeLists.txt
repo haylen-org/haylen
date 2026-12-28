@@ -1041,6 +1041,9 @@ endif()
 # On Linux the tests also find the fonts of the system through fontconfig, where the system has it, tell the changes of the accessible elements as the assistive technologies of AT-SPI hear them, drive the desktop of a Wayland session on the compositor that "HAYLEN_TEST_WAYLAND_DISPLAY" names and run the decoder of GStreamer on the clip made for the tests in `data/video`, where the system has GStreamer and the plugins of the clip.
 if(HAYLEN_PLATFORM STREQUAL "linux")
   target_sources(haylen-tests PRIVATE runtime/linux/FontsTests.cpp runtime/linux/ServicesTests.cpp runtime/linux/ToldElementsTests.cpp runtime/sdl/linux/WaylandDesktopTests.cpp runtime/linux/VideoDecoderTests.cpp)
+  if(HAYLEN_SANITIZERS STREQUAL "THREAD")
+    target_sources(haylen-tests PRIVATE support/ThreadSanitizer.cpp)
+  endif()
 endif()
 # On Apple platforms the tests also read the list of the plugins of an app, find the fonts of the system through CoreText, turn the text of apps into strings of Foundation, format numbers, dates and lists through Foundation and push the frames of a plugin through its video stream, and on macOS they type into the view that edits the fields of the UI, which opens no window.
 if(APPLE)
