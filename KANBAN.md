@@ -22444,7 +22444,7 @@ O menor programa que desenha uma superfície 3D com luz carrega sete partes que 
 - **Priority:** high
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Escrito e lido nos dois lados: o compilador de shaders guarda no pacote o código que o compilador do Windows faz do HLSL, e a build em Release de um app no Windows o usa nos shaders do app, dos plugins e nas variantes de 3D que o app lista. Um app sem a lista leva 12.692 etapas, que custariam muitas horas, então fica com o HLSL. Falta rodar no Windows, e entra na `main` com a próxima versão do compilador.
+- **Progress:** Medido num Windows com quatro processadores: um app com sete recursos de 3D, path tracing entre eles, compila os seus 1.287 pedaços em 311 s na primeira versão final, e depois cada pacote sai do cache em 0,03 s. O programa mais lento, o do path tracing, leva 41 s. Os pacotes de 3D do app crescem de 1,2 para 2,6 MB. Falta abrir, no Windows com Direct3D 11 e sem cache, um app final com path tracing e um volume cortado, o que espera o compilador novo entrar na engine.
 
 #### Description
 
