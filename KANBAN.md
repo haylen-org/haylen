@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (10 tasks) | DOING (24 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (104 tasks) | DONE (578 tasks, 30 days) |
+| TODO (10 tasks) | DOING (23 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (105 tasks) | DONE (578 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-824 · O herói do Haylen Quest tem um sprite bem desenhado](#kb-824)**<br>🟡 medium · `bug` · 4/10 |
 | **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-817 · O gráfico de energia do Haylen Home fica nítido e se entende](#kb-817)**<br>🟢 low · `bug` · 3/10 |
@@ -22,12 +22,12 @@
 | — | **[KB-811 · O tanque vira, e os modelos 3D dos testes ficam bons](#kb-811)**<br>🟡 medium · `bug` · 8/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 |
 | — | **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
 | — | **[KB-821 · Uma IA escreve um app Haylen que funciona lendo um guia curto](#kb-821)**<br>🟡 medium · `feature` · 6/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
-| — | **[KB-826 · Um sample novo de realidade virtual toma o lugar da Haylen Gallery](#kb-826)**<br>🟡 medium · `feature` · 9/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
-| — | **[KB-828 · Uma classe de um tema muda também as cores e as medidas do nó](#kb-828)**<br>🟡 medium · `bug` · 5/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
-| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
-| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
-| — | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
-| — | **[KB-822 · A engine toca Opus sem plugin](#kb-822)**<br>🟢 low · `feature` · 5/10 | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
+| — | **[KB-828 · Uma classe de um tema muda também as cores e as medidas do nó](#kb-828)**<br>🟡 medium · `bug` · 5/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
+| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
+| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
+| — | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
+| — | **[KB-822 · A engine toca Opus sem plugin](#kb-822)**<br>🟢 low · `feature` · 5/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
+| — | — | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
 | — | — | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
 | — | — | — | — | **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
 | — | — | — | — | **[KB-777 · Um grafo de material iluminado compila só as variantes que o app desenha](#kb-777)**<br>🟠 high · `performance` · 5/10 | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 |
@@ -104,11 +104,11 @@
 | — | — | — | — | **[KB-780 · Vidro perto da borda de um objeto mostra o fundo errado](#kb-780)**<br>🟡 medium · `bug` · 4/10 | **[KB-165 · Opções de animação na preparação de modelos](#kb-165)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | **[KB-799 · Um arquivo solto sobre a janela chega ao app em toda plataforma que tem esse gesto](#kb-799)**<br>🟡 medium · `feature` · 5/10 | **[KB-162 · IK e animação procedural como modificadores de esqueleto em pilha depois da animação](#kb-162)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | **[KB-825 · Um jogo de aviões visto de cima, com muitos jogadores, prova o multijogador](#kb-825)**<br>🟡 medium · `feature` · 9/10 | **[KB-153 · Inspetor 3D no desenvolvimento](#kb-153)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-827 · Haylen Home tem componentes bem desenhados](#kb-827)**<br>🟡 medium · `feature` · 6/10 | **[KB-150 · Grafos de comportamento do glTF (KHR_interactivity), lidos em haylen::gltf e executados em nodes3d](#kb-150)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | **[KB-147 · Integração com as cenas de hoje (core::Scene)](#kb-147)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-146 · Cenas e prefabs 3D](#kb-146)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-132 · Arame e coordenadas baricêntricas](#kb-132)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | — | **[KB-131 · Materiais e efeitos de material prontos, feitos pelo contrato de superfície e pelos grafos em…](#kb-131)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | **[KB-826 · Um sample novo de realidade virtual é uma ilha viva sobre a mesa](#kb-826)**<br>🟡 medium · `feature` · 9/10 | **[KB-150 · Grafos de comportamento do glTF (KHR_interactivity), lidos em haylen::gltf e executados em nodes3d](#kb-150)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-827 · Haylen Home tem componentes bem desenhados](#kb-827)**<br>🟡 medium · `feature` · 6/10 | **[KB-147 · Integração com as cenas de hoje (core::Scene)](#kb-147)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | **[KB-146 · Cenas e prefabs 3D](#kb-146)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-132 · Arame e coordenadas baricêntricas](#kb-132)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-131 · Materiais e efeitos de material prontos, feitos pelo contrato de superfície e pelos grafos em…](#kb-131)**<br>🟡 medium · `feature` · 7/10 |
 | — | — | — | — | — | **[KB-130 · Efeitos por stencil nos materiais](#kb-130)**<br>🟡 medium · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-129 · Decalques](#kb-129)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-128 · Grafos de material na engine](#kb-128)**<br>🟡 medium · `feature` · 5/10 |
@@ -6874,22 +6874,13 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 Etapa: Amostras.
 
-Uma amostra de XR em `samples/xr/` (categoria nova): galeria espacial com controles e mãos (pelo recurso opcional `handTracking` da sessão), painéis de GUI no mundo, teletransporte e giro em passos, passthrough onde o aparelho ou um plugin do app o oferece, e o modo plano com mouse e toque quando não há XR, rodando no runtime de desenvolvimento, no simulador do visionOS e nos runtimes reais.
+Uma amostra de XR em `samples/xr/`, com controles e mãos, painéis de GUI no mundo, teletransporte e giro em passos, passthrough onde o aparelho ou um plugin do app o oferece, e o modo plano com mouse e toque quando não há XR. É o Haylen Atoll, em `samples/xr/tabletop-island`, cujos testes pendentes estão no [KB-826](#kb-826).
 
 A complexidade é uma estimativa provisória pelo tamanho do item.
 
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
-
-#### Testes pendentes
-
-- [ ] **Player sem tela do SDK de desktop:** `haylen-headless samples/xr/sculpture-gallery`. Até aqui o Lua só rodou contra módulos de teste, nunca no engine. Esperado: O passeio passa pelos sete passos, para uma peça com um toque no meio da tela e termina com `The tour finished.` sem erro.
-- [ ] **Mac com Metal e web com WebGPU e WebGL2, modo plano:** `haylen app run samples/xr/sculpture-gallery` e `--target web` com `?graphicsApi=webGpu` e `webGl2`. Capturar cada peça de frente, o salão inteiro e dois quadros seguidos com as peças paradas, com a janela larga e com a de um celular em pé. A revisão das capturas, que a regra das cenas 3D pede, ainda não foi feita. Esperado: Paredes, piso, luz da claraboia e reflexos dos metais limpos e parados, sem faixas nem tremor nas sombras. O nó assenta na mesa, as pedras e as tábuas se tocam, os pinos encontram os anéis e nada flutua. As placas ficam ao lado das peças com o texto inteiro, e a barra fica centralizada e cabe na tela estreita.
-- [ ] **Mac, runtime `simulator` do modo de desenvolvimento:** `haylen app run samples/xr/sculpture-gallery`, tocar em `Enter the hall in VR`. Mirar o chão com o mouse, segurar e soltar, clicar em uma peça e nas placas, girar com `J` e `L`, andar com as setas, trocar o giro e ligar `I am sitting` no guia, sair pelo guia e entrar de novo. Esperado: O arco mostra o anel só onde se pode ficar e leva a pessoa ao soltar. Um clique em uma placa nunca inicia o teletransporte nem para a peça atrás dela. O giro anda em passos de 30 graus, as bordas escurecem ao andar, ninguém atravessa parede ou pedestal, e o giro e a posição sentada continuam na segunda visita.
-- [ ] **Simulador do visionOS:** `haylen app run samples/xr/sculpture-gallery --target visionos-simulator`, abrir os dois modos pela barra, tocar no chão, nas peças e nas placas e sair. Esperado: A janela mostra o modo plano, o salão abre em volta da pessoa em `immersiveVr` e uma peça por vez fica no chão da sala em `immersiveAr`, com a sombra. A janela volta para a peça visitada ao sair.
-- [ ] **Headset com OpenXR ou WebXR, com controles e com mãos:** Abrir a amostra, entrar no salão com os controles e depois com as mãos, e abrir `View in your room` onde houver passthrough. Esperado: Os controles e as mãos aparecem no lugar, a pinça mira e aciona como o gatilho, o texto das placas se lê a dois metros, a peça fica no chão da sala em tamanho real e os quadros seguem o ritmo do headset.
-- [ ] **Celular Android com Chrome, emulador Android e simuladores do iOS e da Apple TV:** `haylen app run samples/xr/sculpture-gallery` com `--target web` pelo endereço seguro no celular, tocando em `View in your room`, e com `--target android`, `ios-simulator` e `tvos-simulator`, em pé e deitado. Esperado: No Chrome a peça fica parada no chão enquanto a pessoa anda, com a sombra, e um toque nela a para. Nos outros a barra não oferece XR, o dedo olha e anda, e o controle da TV vai de peça em peça só pela barra.
 
 #### Attachments
 
@@ -7455,7 +7446,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-lua-tests`: `EventsTest.AnOwnerThatItsFinalizerBringsBackListensAgainAndTheAppStopsAfterIt` e `AccessibilityTreeTest.CoversOnlyWhatTheScrollAreaShows`. Esperado: Um app que fecha logo depois de uma coleta de lixo não aborta, e um botão fora da vista é apertado uma vez e entra na vista.
 - [x] **Player sem janela da primeira compilação do main que tem o commit cdda391876 (a rodada 12 não tem):** `haylen app run <amostra> --target player` sem janela em `online-store`, `photo-social`, `car-dashboard`, `music-streaming`, `ride-hailing` e `smart-home` de `samples/apps`. Esperado: O passeio de cada amostra termina sem erro. O de `smart-home` só passa com o motor corrigido.
 - [ ] **Mac M4, capturas:** Haylen Rides: escolher um lugar na esquina do passageiro, e pedir outra viagem com uma em curso. Haylen Music: lista vazia e barra do player. Haylen Photos: resposta de uma história pelas setas e telas viradas. Esperado: Botão "You are already there" desligado, botão "Open your ride to ..." que abre a viagem em curso, e nenhum valor perdido ao virar a janela.
-- [ ] **Headset com controles por OpenXR (Windows, Linux ou Android), `samples/xr/sculpture-gallery`:** Entrar na galeria, segurar o gatilho apontando para o chão e, sem soltar, encerrar a sessão pelo sistema. Depois soltar o gatilho e entrar de novo. Esperado: O app volta à tela plana sem tela de erro, e a segunda visita começa sem nenhum anel de caminhada marcado no chão.
+- [ ] **Headset com controles por OpenXR (Windows, Linux ou Android), `samples/xr/tabletop-island`:** Entrar em VR, segurar o gatilho apontando para o chão e, sem soltar, encerrar a sessão pelo sistema. Depois soltar o gatilho e entrar de novo. Esperado: O app volta à tela plana sem tela de erro, e a segunda visita começa sem nenhum anel de caminhada marcado no chão.
 - [ ] **Celular pequeno, como um iPhone SE no simulador, `samples/apps/photo-social`:** Abrir a folha de entrada e tocar no campo da senha, com o teclado aberto e depois fechado. Esperado: O aviso de que é uma demonstração e de que um serviço público de teste recebe a senha aparece inteiro abaixo do campo, sem cortar nem cobrir o botão de entrar.
 - [ ] **Projeto de teste no player do run-12 e no app macOS, telas grandes e de telefone:** Capturar as páginas cuja tela mudou: NET-006, NET-014, PLT-003, PLT-004, PLT-006, PLT-016, AUD-004, AUD-006, AUD-013, AUD-014, AUD-015, DLV-004, GUI-023, GUI-027, GUI-047, GUI-050, GUI-051, GUI-056, ACC-002, ACC-004, TXT-021, TXT-022, XRS-002, XRS-003, XRS-004, PLG-005, PLG-015 e PLG-016. Esperado: Cada página abre sem erro, sem texto cortado nem sobreposto, e mostra o que o cartão descreve. Na GUI-027 as setas para os lados escolhem a linha da lista, e a linha escolhida fica à vista.
 - [ ] **Um Windows e um Linux reais, com o projeto de teste instalado, depois que PLG-013 (77dec652cc) estiver na main:** Com o app aberto na PLG-013, abrir um link `haylendemo://` pelo sistema, e depois abrir outro com o app fechado. Esperado: O link chega ao app que já está aberto, sem abrir outro, e o link com o app fechado abre o app. A página conta cada link uma vez como `linkOpened`.
@@ -22960,7 +22951,7 @@ No teste que junta 2D e 3D, os objetos verdes giram sem controle.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 7
-- **Progress:** Na `main`, com arte pintada no estilo do guia: a aranha (`GEN-007`), a centopeia (`GEN-008`), os monstros (`GEN-009`), o fogo (`PRT-036`), os fogos de artifício (`PRT-037`), o pinball (`PHY-071`) e a sinuca (`PHY-072`), e os bichinhos do `GEN-003` foram redesenhados. A escolha foi minha, com a palavra do dono. Falta ver cada página desenhada no WebGPU e no WebGL2, com as partículas, e passar pelos testes fracos que ficaram, junto com o KB-815.
+- **Progress:** Os exemplos que voltaram foram vistos um a um no WebGPU e no WebGL2, com as partículas, e as pedras das cavernas perderam as linhas finas nas emendas. As 700 páginas do projeto de testes estão sendo fotografadas para achar as fracas, junto com o KB-815.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -23297,25 +23288,32 @@ O dono quer um jogo melhor para provar a rede: uma arena aberta vista de cima, e
 
 ### KB-826
 
-- **Title:** Um sample novo de realidade virtual toma o lugar da Haylen Gallery
-- **Status:** doing
+- **Title:** Um sample novo de realidade virtual é uma ilha viva sobre a mesa
+- **Status:** testing
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 9
-- **Progress:** A ilha vive no navegador: relevo, chuva, rios, plantas, bichos e a casa com luz à noite. Faltam o óculos, o quarto da pessoa, o toque, o controle e um celular.
+- **Progress:** Na `main`, como Haylen Atoll, em `samples/xr/tabletop-island`. Vista no navegador a 60 quadros por segundo, na tela larga, no celular em pé e deitado e num headset simulado, com mouse, toque, teclado e controle. A ilha mais cheia, com 173 plantas e 18 bichos, fica perto de 60. Faltam os aparelhos de verdade.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
 
-O dono reprovou a galeria de esculturas e pediu algo inovador que use os mesmos recursos. A ideia aprovada pelo dono é uma ilha viva em miniatura sobre a mesa da pessoa: ela levanta a terra com as mãos, faz chover, planta, muda a hora do dia e vê água, plantas e bichos responderem. Numa tela comum, o mouse, o toque e o controle fazem o mesmo.
+O dono pediu um exemplo inovador de realidade virtual. A ideia aprovada pelo dono é uma ilha viva em miniatura sobre a mesa da pessoa: ela levanta a terra com as mãos, faz chover, planta, muda a hora do dia e vê água, plantas e bichos responderem. Numa tela comum, o mouse, o toque e o controle fazem o mesmo.
 
 #### Acceptance criteria
 
-- [ ] O dono recebe uma imagem da ilha assim que ela fica pronta, e o que ele pedir muda no sample.
-- [ ] O sample usa tudo o que a galeria usa de XR e de 3D, com a lista dos recursos no card, no headset, na sala da pessoa e na tela comum.
-- [ ] A pessoa entende o que fazer em poucos segundos, sem ler instruções.
+- [x] O dono recebe uma imagem da ilha assim que ela fica pronta, e o que ele pedir muda no sample.
+- [x] O sample usa mãos, controles, planos, toques no mundo real, âncoras, teletransporte e painéis no mundo, no headset, na sala da pessoa e na tela comum.
+- [x] A pessoa entende o que fazer em poucos segundos, sem ler instruções.
 - [ ] O sample roda liso num headset e na web.
-- [ ] A galeria sai do repositório na mesma mudança, com tudo o que fala dela.
+
+#### Testes pendentes
+
+- [ ] **Headset com OpenXR ou WebXR, com controles e com mãos:** Abrir `samples/xr/tabletop-island`, entrar em VR e depois pôr a ilha na mesa da sala. Esperado: As mãos e os controles aparecem no lugar, a pinça levanta a terra, a ilha fica parada na mesa e os quadros seguem o ritmo do headset. Nenhum olho pisca em branco, o que uma captura simulada mostrou uma vez.
+- [ ] **Simulador do iPhone:** `haylen app test samples/xr/tabletop-island --target ios-simulator`. Esperado: Os testes de `ui-tests/apple` passam.
+- [ ] **Simulador do visionOS:** Abrir os dois modos, levantar terra, fazer chover e sair. Esperado: A ilha abre em volta da pessoa e na sala, e a janela volta ao modo plano.
+- [ ] **Celular Android modesto e Apple TV:** Jogar cinco minutos com o toque e com o controle remoto. Esperado: 60 quadros por segundo, e nada exige mouse.
+- [ ] **Uma pessoa, com o som ligado:** Ouvir a chuva, os bichos e a noite. Esperado: Nada estoura nem se repete de um jeito que cansa.
 
 #### Attachments
 
