@@ -6,10 +6,10 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/platform/ContractAnswers.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
-#include "platform/ContractAnswers.hpp"
 #include "platform/ContractDisplays.hpp"
 #include "platform/SystemDisplaysService.hpp"
 

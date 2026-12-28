@@ -1,6 +1,7 @@
 -- The library and the player in the car, through the local plugin `music-car`: CarPlay and Android Auto list the playlists, albums, artists and genres of the library in tabs and play their songs, and the now playing controls of the system and of the car show what plays and send their commands to the player. The car asks for one folder at a time, and the covers reach it as PNG pictures that the app rasterizes from their SVG documents on the task pool.
 local assets = require('haylen.assets')
 local async = require('async')
+local audio = require('haylen.audio')
 local events = require('haylen.events')
 local graphics = require('haylen.graphics')
 local musicCar = require('music-car')
@@ -171,13 +172,9 @@ function Car.command(request)
             end
         end
     elseif command == 'play' then
-        if not Player.playing then
-            Player.toggle()
-        end
+        Player.setPlaying(true)
     elseif command == 'pause' then
-        if Player.playing then
-            Player.toggle()
-        end
+        Player.setPlaying(false)
     elseif command == 'togglePlayPause' then
         Player.toggle()
     elseif command == 'next' then
@@ -196,7 +193,8 @@ function Car.showNowPlaying()
         return
     end
 
-    local position, playing = Player.elapsed(), Player.playing and not Player.loading
+    local position, playing = Player.elapsed(), Player.audible() and not Player.loading
+    local waiting = Player.playing and audio.interrupted()
     async.spawn(function()
         local artwork, failure = Car.cover(track.cover, Car.playingScale):await()
         if not artwork then
@@ -213,6 +211,7 @@ function Car.showNowPlaying()
             duration = track.length,
             position = position,
             playing = playing,
+            waiting = waiting,
             artwork = artwork,
         })
     end)

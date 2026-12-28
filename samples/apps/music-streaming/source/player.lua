@@ -53,6 +53,7 @@ function Player.playList(tracks, first)
     end
     Player.playing = true
     Player.load()
+    Player.askForSound()
 end
 
 -- Moves every song after the one that plays into a random order.
@@ -125,11 +126,40 @@ function Player.sound(track)
     return promise
 end
 
+-- Whether the song plays for the person, which a call or another app that has the sound keeps from happening while the interruption lasts.
+function Player.audible()
+    return Player.playing and not audio.interrupted()
+end
+
+-- Asks the system for the sound that a call or another app took, since the person wants to hear the song now. While the system keeps it, the song waits for the end of the interruption.
+function Player.askForSound()
+    if not audio.interrupted() then
+        return
+    end
+    async.spawn(function()
+        local _, refusal = audio.endInterruptionAsync({owner = Player}):await()
+        if refusal then
+            events.emit('notice', 'The music goes on once the call or the other app gives the sound back.')
+        end
+    end)
+end
+
 function Player.toggle()
+    Player.setPlaying(not Player.audible())
+end
+
+-- Plays or pauses the current song, as the buttons of the app and the controls of the system and of the car ask.
+function Player.setPlaying(playing)
     if not Player.current() then
         return
     end
-    Player.playing = not Player.playing
+    if playing then
+        Player.askForSound()
+    end
+    if playing == Player.playing then
+        return
+    end
+    Player.playing = playing
     if Player.voice then
         if Player.playing then
             Player.voice:resume()
@@ -284,7 +314,7 @@ function Player:update(dt)
         Player.sleepLeft = Player.sleepLeft - dt
         if Player.sleepLeft <= 0 then
             Player.sleepLeft = nil
-            Player.toggle()
+            Player.setPlaying(false)
             events.emit('notice', 'The sleep timer paused the music.')
             return
         end
@@ -307,5 +337,9 @@ function Player.finish()
         Player.next()
     end
 end
+
+-- The buttons and the controls show a song as paused while the system keeps the sound, so their play asks for it back.
+events.on('audioInterrupted', Player.changed, {owner = Player})
+events.on('audioResumed', Player.changed, {owner = Player})
 
 return Player

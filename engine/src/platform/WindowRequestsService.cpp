@@ -9,9 +9,9 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Owners.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
-#include "platform/ContractAnswers.hpp"
 #include "platform/ContractScreen.hpp"
 #include "platform/ContractWindow.hpp"
 

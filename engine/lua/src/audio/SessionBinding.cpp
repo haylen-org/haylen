@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <functional>
 #include <utility>
 
 #include "audio/AudioBus.hpp"
@@ -12,8 +13,13 @@
 #include "haylen/core/Names.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
+#include "haylen/platform/System.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "platform/SystemAnswerBinding.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::audio {
@@ -46,6 +52,22 @@ int SessionBinding::addSessionRequest(lua_State* L) {
 
     lua::Owners::pushConnection(L, 0, std::move(connection));
     lua::Owners::hold(L, listener.owner);
+    return 1;
+}
+
+int SessionBinding::endInterruptionAsync(lua_State* L) {
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    if (promise.begin(L, 1, "audio.endInterruptionAsync")) {
+        // clang-format off
+        std::function<void(haylen::platform::SystemAnswer)> settled = engine.getSystem().awaitAnswer([&engine, promise](const haylen::platform::SystemAnswer& answer) {
+            platform::SystemAnswerBinding::settle(engine, promise, answer);
+        });
+        // clang-format on
+        getClient(L).endInterruption(haylen::platform::ContractAnswers::make(std::move(settled)));
+    }
+
+    promise.push(L);
     return 1;
 }
 

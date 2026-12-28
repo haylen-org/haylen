@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "platform/ContractAnswers.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 #include "platform/ContractWindow.hpp"
 #include "runtime/headless/Device.hpp"
 

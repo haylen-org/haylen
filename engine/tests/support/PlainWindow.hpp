@@ -6,10 +6,10 @@
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/SurfaceKind.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 #include "haylen/platform/GpuSurface.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/WindowProvider.hpp"
-#include "platform/ContractAnswers.hpp"
 
 namespace haylen::test {
 

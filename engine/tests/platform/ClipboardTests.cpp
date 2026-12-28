@@ -7,9 +7,9 @@
 #include <utility>
 
 #include "haylen/platform/ClipboardClient.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "platform/ClipboardService.hpp"
-#include "platform/ContractAnswers.hpp"
 #include "platform/ContractClipboard.hpp"
 
 namespace haylen::platform {

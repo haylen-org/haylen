@@ -117,6 +117,7 @@
 
 -keep class dev.haylen.HaylenAudioSession {
     static void apply(boolean, boolean, boolean, boolean);
+    static boolean endInterruption();
 }
 
 -keep class dev.haylen.HaylenAudioRoute {

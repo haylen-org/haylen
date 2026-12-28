@@ -40,6 +40,7 @@ class MusicCarService : MediaBrowserService() {
     private var hold: HaylenEngineHold? = null
     private var notification: Notification? = null
     private var playing = false
+    private var waiting = false
     private var foreground = false
     private var artworkBytes: ByteArray? = null
     private var artwork: Bitmap? = null
@@ -80,13 +81,13 @@ class MusicCarService : MediaBrowserService() {
         val shown = checkNotNull(notification) { "The service of the music started before it showed what plays." }
         ServiceCompat.startForeground(this, NOTIFICATION, shown, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         foreground = true
-        if (!playing) {
+        if (!playing && !waiting) {
             leaveForeground()
         }
         return START_NOT_STICKY
     }
 
-    // Shows what plays, `{item, title, artist, album, duration, position, playing, artwork}` with the bytes of a PNG picture, in the media session and the media notification.
+    // Shows what plays, `{item, title, artist, album, duration, position, playing, waiting, artwork}` with the bytes of a PNG picture, in the media session and the media notification.
     fun show(track: JSONObject) {
         val picture = picture(track.opt("artwork") as? ByteArray)
         val metadata = MediaMetadata.Builder()
@@ -103,6 +104,7 @@ class MusicCarService : MediaBrowserService() {
         session.setMetadata(metadata.build())
 
         playing = track.optBoolean("playing")
+        waiting = track.optBoolean("waiting")
         val position = (track.optDouble("position", 0.0) * 1000.0).roundToLong()
         val state = PlaybackState.Builder()
         state.setActions(ACTIONS)
@@ -114,11 +116,11 @@ class MusicCarService : MediaBrowserService() {
         follow()
     }
 
-    // The service enters the foreground once the app plays and leaves it once the app pauses, which leaves the notification with the paused controls.
+    // The service enters the foreground once the app plays and leaves it once the app pauses, which leaves the notification with the paused controls. A song that waits for the end of an interruption keeps it, since Android lets no app in the background enter the foreground again by itself.
     private fun follow() {
         if (playing && !foreground) {
             MusicCarLibrary.start()
-        } else if (!playing && foreground) {
+        } else if (!playing && !waiting && foreground) {
             leaveForeground()
         }
     }

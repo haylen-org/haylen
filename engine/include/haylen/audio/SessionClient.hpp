@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `6f440c889793d27e5fc469f50d99e3f913f0a6ea5f3f942bbaadc8a16a517dd6`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `9e5d29b12f3d11071468729fa290554acf279a44abed9c934d29d07cd391ff66`.
 #pragma once
 
 #include <array>
@@ -22,7 +22,7 @@
 
 namespace haylen::audio {
 
-// The client of the service `haylen.audio.Session`, which calls the table of its provider. The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back.
+// The client of the service `haylen.audio.Session`, which calls the table of its provider. The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back. While an interruption holds the sound, the request of the app stays as it was when it began.
 class SessionClient final {
   public:
     // What the mixer of the app does while a request lasts.
@@ -206,6 +206,12 @@ class SessionClient final {
 
     [[nodiscard]] SessionClient::Yield getYield() const noexcept {
         return static_cast<SessionClient::Yield>(table->getYield(self));
+    }
+
+    void endInterruption(HaylenCallback answer) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->endInterruption(self, answer, failure.getError());
+        failure.check(code, kName, "endInterruption");
     }
 
   private:

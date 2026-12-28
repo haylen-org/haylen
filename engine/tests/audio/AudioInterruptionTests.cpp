@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -10,11 +14,17 @@
 #include "haylen/audio/MixClient.hpp"
 #include "haylen/audio/OutputProvider.hpp"
 #include "haylen/audio/PlaybackProvider.hpp"
+#include "haylen/audio/SessionClient.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/platform/AudioSessionClient.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/test/FakePlatformAudioSession.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/ProcessServices.hpp"
 
 namespace haylen::audio {
 
@@ -62,6 +72,16 @@ class AudioInterruptionTest : public MixerFixture {
         Playback playback{held};
     };
 
+    // The options of an app whose platform has the session, which answers the asks for the sound as the test tells it.
+    [[nodiscard]] static test::EngineFixture::Options withSession(test::FakePlatformAudioSession& session) {
+        return {.processPlugins = test::ProcessServices::provide(platform::AudioSessionClient::kName, session.getObject())};
+    }
+
+    // Asks for the sound and keeps the state of the answer in the list.
+    void ask(core::Engine& engine) {
+        engine.getClient<SessionClient>().endInterruption(platform::ContractAnswers::make([this](const platform::SystemAnswer& answer) { answers.push_back(answer); }));
+    }
+
     // Counts the audio events the engine publishes.
     void listen(core::Engine& engine) {
         connections.push_back(engine.getEvents().on<Mixer::AudioInterrupted>([this](const Mixer::AudioInterrupted&, core::EventBus::Event&) { published.emplace_back("audioInterrupted"); }));
@@ -70,6 +90,7 @@ class AudioInterruptionTest : public MixerFixture {
     }
 
     std::vector<std::string> published;
+    std::vector<platform::SystemAnswer> answers;
     std::vector<core::Connection> connections;
 };
 
@@ -230,6 +251,101 @@ TEST_F(AudioInterruptionTest, APlaybackThatTheSystemHoldsPausesTheSoundOfAnActiv
     ASSERT_TRUE(fixture.frameUntil([&audio] { return !audio.isInterrupted() && audio.isOutputAvailable(); }));
     fixture.frames(2);
     EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
+}
+
+// An app that plays in the background asks for the sound that another app took for good, as at the play of the controls of the system, and plays on only once the system gives it.
+TEST_F(AudioInterruptionTest, AnAppAsksForTheSoundThatAnotherAppTook) {
+    test::FakePlatformAudioSession session;
+    platform::SystemAnswer system{.state = platform::SystemAnswer::State::Denied, .message = "A call keeps the sound."};
+    session.answers.endInterruption = [&system](HaylenCallback answer) { platform::ContractAnswers::hold(answer)(system); };
+    test::EngineFixture fixture({}, nullptr, withSession(session));
+    core::Engine& engine = fixture.engine();
+    Mixer& audio = engine.getService<Audio>().getMixer();
+    engine.setBackgroundAudio(true);
+    listen(engine);
+    engine.handleEvent({.type = platform::Event::Type::Suspended});
+
+    ask(engine);
+    ASSERT_EQ(answers.size(), 1U);
+    EXPECT_EQ(answers.back().state, platform::SystemAnswer::State::Granted);
+    EXPECT_EQ(std::ranges::count(session.calls, "endInterruption"), 0);
+
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
+    fixture.frames(1);
+    ask(engine);
+    ASSERT_EQ(answers.size(), 2U);
+    EXPECT_EQ(answers.back().state, platform::SystemAnswer::State::Denied);
+    EXPECT_EQ(answers.back().message, "A call keeps the sound.");
+    EXPECT_TRUE(audio.isInterrupted());
+
+    system = {.state = platform::SystemAnswer::State::Granted};
+    ask(engine);
+    ASSERT_EQ(answers.size(), 3U);
+    EXPECT_EQ(answers.back().state, platform::SystemAnswer::State::Granted);
+    EXPECT_FALSE(audio.isInterrupted());
+    EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
+}
+
+// The asks that wait for the system reach it once and hear its one answer, an interruption that ended meanwhile gives every ask the sound, and an answer that comes after the app stopped reaches nobody.
+TEST_F(AudioInterruptionTest, AsksThatWaitForTheSystemShareItsAnswer) {
+    test::FakePlatformAudioSession session;
+    std::function<void(platform::SystemAnswer)> reply;
+    session.answers.endInterruption = [&reply](HaylenCallback answer) { reply = platform::ContractAnswers::hold(answer); };
+    auto fixture = std::make_unique<test::EngineFixture>(std::map<std::string, std::string>(), nullptr, withSession(session));
+    core::Engine& engine = fixture->engine();
+    Mixer& audio = engine.getService<Audio>().getMixer();
+    listen(engine);
+
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
+    fixture->frames(1);
+    ask(engine);
+    ask(engine);
+    EXPECT_TRUE(answers.empty());
+    EXPECT_EQ(std::ranges::count(session.calls, "endInterruption"), 1);
+
+    reply({.state = platform::SystemAnswer::State::Granted});
+    ASSERT_EQ(answers.size(), 2U);
+    EXPECT_FALSE(audio.isInterrupted());
+    EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
+
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
+    fixture->frames(1);
+    ask(engine);
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionEnded);
+    fixture->frames(1);
+    reply({.state = platform::SystemAnswer::State::Denied, .message = "Another app keeps the sound."});
+    ASSERT_EQ(answers.size(), 3U);
+    EXPECT_EQ(answers.back().state, platform::SystemAnswer::State::Granted);
+
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
+    fixture->frames(1);
+    ask(engine);
+    connections.clear();
+    fixture.reset();
+    reply({.state = platform::SystemAnswer::State::Granted});
+    EXPECT_EQ(answers.size(), 3U);
+}
+
+// An app that pauses its voices when it hears the interruption keeps its session until the end, since a session that let go would end the interruption and take the sound back from the other app.
+TEST_F(AudioInterruptionTest, TheSessionOfTheAppStaysAsItIsDuringAnInterruption) {
+    test::EngineFixture fixture({{"haylen.json", R"({"audio": {"session": "playback"}})"}});
+    core::Engine& engine = fixture.engine();
+    Mixer& audio = engine.getService<Audio>().getMixer();
+    const auto session = engine.getClient<SessionClient>();
+    const Mixer::VoiceId music = audio.play(makeTone(toFrames(4.0F)), {.bus = Mixer::kMusic, .loop = true});
+    fixture.frames(1);
+    ASSERT_TRUE(session.getState().active);
+
+    connections.push_back(engine.getEvents().on<Mixer::AudioInterrupted>([&audio, music](const Mixer::AudioInterrupted&, core::EventBus::Event&) { audio.setPaused(music, true); }));
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
+    fixture.frames(3);
+    EXPECT_TRUE(audio.isInterrupted());
+    EXPECT_TRUE(session.getState().active);
+
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionEnded);
+    fixture.frames(2);
+    EXPECT_FALSE(audio.isInterrupted());
+    EXPECT_FALSE(session.getState().active);
 }
 
 } // namespace haylen::audio

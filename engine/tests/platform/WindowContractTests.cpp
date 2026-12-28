@@ -7,6 +7,7 @@
 
 #include "haylen/gpu/Api.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/FullscreenTarget.hpp"
 #include "haylen/platform/GpuSurface.hpp"
@@ -14,7 +15,6 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowClient.hpp"
 #include "haylen/platform/WindowProvider.hpp"
-#include "platform/ContractAnswers.hpp"
 #include "platform/ContractWindow.hpp"
 
 namespace haylen::platform {

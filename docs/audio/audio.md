@@ -825,6 +825,8 @@ On the web, the audio session of the browser tells the interruptions, such as a 
 
 An interruption that ends while the app is in the background ends at once in an app that [plays there](#playing-in-the-background), so the music of a player goes on after a phone call while the person uses another app. In any other app that is not active it waits until the app is active again, because iOS gives the audio back to such an app only then. When the system still refuses the audio at that moment, the interruption ends all the same. The app then goes on [without an audio output](#without-an-audio-output) until the system gives the audio back.
 
+Some interruptions never end by themselves. On Android, music that the person starts in another app takes the audio focus for good, and iOS does not always tell the end of an interruption. The voices of the app then wait until the app becomes active again. A person who presses play, in the app or in the controls of the system, wants the sound now, so the app [asks for it back](#asking-for-the-sound).
+
 When the output moves to another device, such as headphones that are unplugged, the engine publishes `audioRouteChanged`. A music player pauses its track there. Every output tells the moves of its route the same way, the system outputs through the audio library of the engine and the audio outputs of a page or a port through the count of moves of `haylen.audio.Output`, and the engine opens the output again in the same frame where the new route has other speakers for the mix. The first speakers that an output learns are no move, such as those that a page reads once the first output of the app made its audio context, since the app heard no route before them. The [events by platform](../core/lifecycle.md#events-by-platform) list what each platform reports. When iOS, tvOS or Mac Catalyst reset their media services, every audio output of the app falls silent. The engine publishes this as the event `audioServicesReset` and opens the audio device again, as `audio.restartOutput()` does.
 
 ```lua
@@ -852,6 +854,42 @@ Interruptions reach the engine in two ways, and both take the same path:
 - The platform reports what the device cannot see, which the engine publishes as the events `interruptionBegan` and `interruptionEnded`. These also make the app inactive while they last.
 
 On Android the activity turns the audio focus into those events. A loss of focus, lasting or short, begins an interruption. A gain of focus ends it, including the focus that the activity asks for again when it comes back to the foreground, and a session that mixes again lets go of the focus and ends the interruption, since the app then plays along with the app that took it. A short loss that lets the app duck does not interrupt the audio, since the system lowers its volume instead. When the device and the platform report the same interruption, the engine pauses and resumes once and publishes each event once. C++ hosts report device events of their own with `Mixer::reportDeviceEvent`, from any thread.
+
+### Asking for the sound
+
+The function `audio.endInterruptionAsync()` asks the system for the sound that an interruption took. Call it when the person asks to hear the app, such as at the play button of a player or at the play of the lock screen, the headphones or the car. It also works while the app plays in the background. The promise resolves once the system gave the sound: the interruption is over, the voices play on and `audioResumed` was published. It rejects with the code `denied` while the system keeps the sound, such as during a phone call, and the interruption goes on as before. It resolves at once when nothing interrupts the app, so a player calls it at every play without a check.
+
+```lua
+local async = require('async')
+local audio = require('haylen.audio')
+
+local Player = {}
+
+-- The play button of the app and the play of the controls of the system both come here.
+function Player.play()
+    Player.voice:resume()
+
+    async.spawn(function()
+        local _, message, failure = audio.endInterruptionAsync({owner = Player}):await()
+        if failure and failure.code == 'denied' then
+            print('The music waits for the end of the call.', message)
+        end
+    end)
+end
+```
+
+The engine never asks by itself, since a game that starts a sound during a call must not take the sound from the call. For the same reason an app does not ask in `audioInterrupted`: two players that do so would take the sound from each other for ever.
+
+| Platform | How the system answers |
+| --- | --- |
+| iOS, iPadOS, tvOS, visionOS and Mac Catalyst | The engine makes the audio session active again. The system refuses while a call keeps the sound. |
+| Android | The engine asks for the audio focus again. The system refuses during a call, and the engine refuses for an app in the background that does not [play there](#playing-in-the-background). A session that mixes needs no focus, so it gets the sound at once. |
+| The web | The page resumes its audio. The call answers `denied` when the browser did not give the sound back within two seconds, since a browser does not tell that it refuses. |
+| macOS, Windows and Linux | These systems never interrupt an app, so the promise resolves at once. |
+
+While an interruption lasts, the session of `haylen.json` stays as it was when the interruption began, also in an app that pauses its own voices on `audioInterrupted`. A session that let go of the sound would end the interruption on Android, and the app would take the sound back from the other app at `audioResumed`. The owner of an `audio.addSessionRequest` follows the same rule: keep the request until the interruption ends, or until the person stops the playback.
+
+In C++, the service `haylen.audio.Session` of the plugin contract holds the same call, `audio::SessionClient::endInterruption`, whose callback hears a `platform::SystemAnswer`. A plugin of any language calls it through the contract. A platform answers through the function `endInterruption` of its `haylen.platform.AudioSession`.
 
 ### The background
 

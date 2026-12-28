@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "haylen/core/ContractCallback.hpp"
-#include "platform/ContractAnswers.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 #include "platform/ContractClipboard.hpp"
 
 namespace haylen::platform {

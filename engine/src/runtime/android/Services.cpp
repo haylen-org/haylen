@@ -188,7 +188,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     runtime.provide(port::Provision::of(accessibility));
     runtime.provide(port::Provision::of(nativeViews));
     runtime.provide(port::Provision::of(std::make_shared<AudioRoute>(jni)));
-    runtime.provide(port::Provision::of(std::make_shared<AudioSession>(jni)));
+    runtime.provide(port::Provision::of(std::make_shared<AudioSession>(jni, mainThread, androidRuntime)));
     runtime.provide(port::Provision::of(std::make_shared<BackgroundAudio>(jni)));
     runtime.provide(port::Provision::of(backgroundHolds));
     runtime.provide(port::Provision::of(network));

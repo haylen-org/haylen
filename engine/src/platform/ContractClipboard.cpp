@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "haylen/platform/ClipboardClient.hpp"
-#include "platform/ContractAnswers.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 
 namespace haylen::platform {
 

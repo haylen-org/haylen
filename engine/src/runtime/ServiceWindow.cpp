@@ -5,8 +5,8 @@
 #include <string>
 #include <utility>
 
+#include "haylen/platform/ContractAnswers.hpp"
 #include "haylen/platform/FullscreenTarget.hpp"
-#include "platform/ContractAnswers.hpp"
 #include "platform/ContractDisplays.hpp"
 #include "platform/ContractScreen.hpp"
 #include "platform/ContractWindow.hpp"

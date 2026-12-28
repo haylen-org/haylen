@@ -178,7 +178,7 @@ function NowPlaying:showSong()
     gui:set('artist', {text = track.artistName})
     gui:set('length', {text = track.durationText})
     gui:set('like', {icon = Shell.icon(track.liked and 'heart-filled' or 'heart'), iconColor = track.liked and 'accentText' or 'text'})
-    gui:set('toggle', {icon = Shell.icon(Player.playing and 'pause' or 'play')})
+    gui:set('toggle', {icon = Shell.icon(Player.audible() and 'pause' or 'play')})
     gui:set('shuffle', {iconColor = Player.shuffle and 'accentText' or 'text'})
     gui:set('repeat', {iconColor = Player.repeatMode ~= 'off' and 'accentText' or 'text'})
     local modes = {}
@@ -245,7 +245,7 @@ function NowPlaying:update(dt)
             self.gui:set('position', {value = value})
         end
     end
-    local sounding = self.plan and Player.playing and not Player.loading
+    local sounding = self.plan and Player.audible() and not Player.loading
     local levels = sounding and Synth.levels(self.plan, self.style, elapsed, self.levels) or nil
     local time = haylen.elapsed()
     for index = 1, NowPlaying.bars do

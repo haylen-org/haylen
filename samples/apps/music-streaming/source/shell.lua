@@ -391,7 +391,7 @@ function Shell.showSong()
         return
     end
     local name = Player.loading and 'Making the song' or track.name
-    local icon = Shell.icon(Player.playing and 'pause' or 'play')
+    local icon = Shell.icon(Player.audible() and 'pause' or 'play')
     gui:set('miniCover', {image = track.cover})
     gui:set('miniTitle', {text = name})
     gui:set('miniArtist', {text = track.artistName})

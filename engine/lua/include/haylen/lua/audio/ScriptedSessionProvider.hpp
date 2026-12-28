@@ -1,8 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a0f094cf192fdfde5e69887c1cc7bc25933755704b0994e51a2aac6089156713`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8395d4d9a18dd59ee65404adc8c12bb38554a289667a226c32c2d8aceebb2fd9`.
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <exception>
 #include <lua.hpp>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -11,11 +14,14 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/platform/Answer.hpp"
+#include "haylen/platform/AnswerRequirement.hpp"
+#include "haylen/platform/AnswerState.hpp"
 #include "haylen/platform/AudioSessionClient.hpp"
 
 namespace haylen::lua::audio {
 
-// The provider of the service `haylen.audio.Session` that a Lua table gives, calling the method of the table with the name of each function. The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back.
+// The provider of the service `haylen.audio.Session` that a Lua table gives, calling the method of the table with the name of each function. The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back. While an interruption holds the sound, the request of the app stays as it was when it began.
 class ScriptedSessionProvider final : public haylen::audio::SessionProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedSessionProvider() noexcept : ScriptedProvider(kName) {}
@@ -27,7 +33,7 @@ class ScriptedSessionProvider final : public haylen::audio::SessionProvider, pub
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"addRequest", "removeRequest", "getState", "getYield"});
+        return nameMissing(L, index, {"addRequest", "removeRequest", "getState", "getYield", "endInterruption"});
     }
 
     HaylenHandle addRequest(const haylen::audio::SessionClient::Request& request, HaylenOwner owner) override {
@@ -82,7 +88,26 @@ class ScriptedSessionProvider final : public haylen::audio::SessionProvider, pub
         return result;
     }
 
+    void endInterruption(HaylenCallback answer) override {
+        // clang-format off
+        runMethod("endInterruption", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushCallback(L, answer, &callPlatformAnswer);
+            callCompleting(L, "endInterruption", 1, kPlatformAnswerFailure);
+        });
+        // clang-format on
+    }
+
   private:
+    static constexpr std::array<std::string_view, 2> kPlatformAnswerFailureStates{"denied", "unsupported"};
+    static constexpr FailedAnswer kPlatformAnswerFailure{.holder = nullptr, .state = "state", .states = kPlatformAnswerFailureStates, .code = nullptr, .message = "message", .data = "missing"};
+
+    static void callPlatformAnswer(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
+        haylen::lua::ContractValues::Storage storage;
+        const haylen::platform::Answer value = readPlatformAnswer(L, index, storage);
+        const HaylenPlatformAnswer converted = haylen::platform::Answer::toC(value);
+        callback.invoke(converted.header);
+    }
+
     static void pushAudioSessionRequest(lua_State* L, const haylen::audio::SessionClient::Request& value) {
         lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.category);
@@ -95,6 +120,40 @@ class ScriptedSessionProvider final : public haylen::audio::SessionProvider, pub
         lua_setfield(L, -2, "voice");
         haylen::lua::Stack::push(L, value.yield);
         lua_setfield(L, -2, "yield");
+    }
+
+    [[nodiscard]] static haylen::platform::Answer readPlatformAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::Answer result;
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::platform::AnswerState>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "missing", [&] { result.missing = readPlatformAnswerRequirementList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::platform::AnswerRequirement readPlatformAnswerRequirement(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::AnswerRequirement result;
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "file", [&] { result.file = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "snippet", [&] { result.snippet = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
+    [[nodiscard]] static std::span<const HaylenPlatformAnswerRequirement> readPlatformAnswerRequirementList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        const auto count = static_cast<std::size_t>(luaL_len(L, table));
+        const std::span<HaylenPlatformAnswerRequirement> items = storage.makeItems<HaylenPlatformAnswerRequirement>(count);
+        const std::span<haylen::platform::AnswerRequirement> values = storage.makeItems<haylen::platform::AnswerRequirement>(count);
+        for (std::size_t position = 0; position < count; ++position) {
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readPlatformAnswerRequirement(L, -1, storage); });
+            items[position] = haylen::platform::AnswerRequirement::toC(values[position]);
+        }
+        return items;
     }
 
     [[nodiscard]] static haylen::platform::AudioSessionClient::State readPlatformAudioSessionState(lua_State* L, int index) {

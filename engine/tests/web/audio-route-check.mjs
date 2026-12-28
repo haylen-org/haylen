@@ -26,11 +26,12 @@ class AudioRouteCheck {
         check();
     })`;
 
-    // The audio session of the page, as Safari offers it, whose interruptions the driver starts and ends or a context that plays again ends, since the browser of the check has none.
+    // The audio session of the page, as Safari offers it, whose interruptions the driver starts and ends or a context that plays again ends, unless a call keeps the sound, which holds the promise of the context back, since the browser of the check has none.
     static kSession = `{
         class AudioSessionOfTheCheck extends EventTarget {
             type = "auto";
             state = "active";
+            call = false;
 
             become(state) {
                 this.state = state;
@@ -41,6 +42,9 @@ class AudioRouteCheck {
         Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
         const resume = AudioContext.prototype.resume;
         AudioContext.prototype.resume = function () {
+            if (session.state === "interrupted" && session.call) {
+                return new Promise(() => {});
+            }
             if (session.state === "interrupted") {
                 session.become("active");
             }
@@ -138,7 +142,24 @@ class AudioRouteCheck {
 
         since = session.log.length;
         await session.pressLetter("q");
-        await session.stepOnLine("ends an interruption that the browser never ends at a key", "The audio route check heard the end of the interruption.", { since });
+        if (!(await session.stepOnLine("ends an interruption that the browser never ends at a key", "The audio route check heard the end of the interruption.", { since }))) {
+            return;
+        }
+
+        // The app asks for the sound of the interruptions from now on without a key, as a player does at the play of the controls of the system.
+        for (const [name, call, answer] of [["refuses the sound that a call keeps", true, "heard \"denied\"."], ["gives the sound back to an app that asks", false, "got it back."]]) {
+            if (!session.step(`plays before it ${name}`, await session.evaluate(AudioRouteCheck.kPlays, { awaitPromise: true, seconds: 10 }))) {
+                return;
+            }
+
+            since = session.log.length;
+            await session.evaluate(`navigator.audioSession.call = ${call}; navigator.audioSession.become("interrupted")`);
+            if (!(await session.stepOnLine(name, `The audio route check asked for the sound and ${answer}`, { since }))) {
+                return;
+            }
+
+            await session.evaluate('navigator.audioSession.become("active")');
+        }
     }
 }
 

@@ -15,6 +15,9 @@ class SessionBinding final {
     // Adds a request with `addSessionRequest(request, {owner})` and returns the connection that ends it.
     static int addSessionRequest(lua_State* L);
 
+    // Asks the system for the sound that an interruption took with `endInterruptionAsync({owner, cancel})`, whose promise resolves once the voices play on and rejects with `denied` while the system keeps the sound.
+    static int endInterruptionAsync(lua_State* L);
+
     // Returns the session that the requests combine into as a table.
     static int session(lua_State* L);
 

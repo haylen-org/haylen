@@ -4,9 +4,9 @@
 #include <utility>
 
 #include "haylen/gpu/Surface.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
 #include "haylen/platform/Window.hpp"
-#include "platform/ContractAnswers.hpp"
 #include "platform/ContractOutputs.hpp"
 #include "platform/ContractWindow.hpp"
 #include "platform/RuntimeServices.hpp"

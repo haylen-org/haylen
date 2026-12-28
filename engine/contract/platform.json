@@ -2681,6 +2681,15 @@
           "parameters": [
             {"name": "state", "type": "struct<State>", "documentation": "The session that the requests combine into."}
           ]
+        },
+        {
+          "name": "endInterruption",
+          "documentation": "Asks the system for the sound that an interruption took, with the session that was applied last, also while the app plays in the background, and answers once on the frame thread: `granted` once the system gave the sound to the app, and `denied` with the sentence that says why while another app or a call keeps it. The answer always comes, also from a system that never tells that it refuses.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ]
         }
       ]
     },

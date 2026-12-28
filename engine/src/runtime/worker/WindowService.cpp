@@ -7,9 +7,9 @@
 #include <string>
 #include <utility>
 
+#include "haylen/platform/ContractAnswers.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
-#include "platform/ContractAnswers.hpp"
 #include "platform/ContractOutputs.hpp"
 #include "platform/ContractWindow.hpp"
 #include "platform/RuntimeServices.hpp"

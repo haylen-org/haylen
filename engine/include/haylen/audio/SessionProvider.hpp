@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e71a1943ec26aabe3cc0989aa5e76fa79c08187c178fba758e3019003f43925b`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `b6442678bc5ea8430203df6cf35d2b967b66804be7a4d87a14a3dcb9c0c8c8bf`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,7 @@ class SessionProvider {
     virtual void removeRequest(HaylenHandle request) = 0;
     [[nodiscard]] virtual haylen::platform::AudioSessionClient::State getState() noexcept = 0;
     [[nodiscard]] virtual SessionClient::Yield getYield() noexcept = 0;
+    virtual void endInterruption(HaylenCallback answer) = 0;
 
   protected:
     SessionProvider() = default;
@@ -72,8 +73,19 @@ class SessionProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getYield", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<SessionProvider*>(self)->getYield()); });
     }
 
+    static HaylenResult endInterruptionEntry(void* self, HaylenCallback answer, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "endInterruption", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<SessionProvider*>(self)->endInterruption(answer);
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] static const HaylenAudioSessionTable& getTable() noexcept {
-        static constexpr HaylenAudioSessionTable table{.addRequest = &SessionProvider::addRequestEntry, .removeRequest = &SessionProvider::removeRequestEntry, .getState = &SessionProvider::getStateEntry, .getYield = &SessionProvider::getYieldEntry};
+        static constexpr HaylenAudioSessionTable table{.addRequest = &SessionProvider::addRequestEntry, .removeRequest = &SessionProvider::removeRequestEntry, .getState = &SessionProvider::getStateEntry, .getYield = &SessionProvider::getYieldEntry, .endInterruption = &SessionProvider::endInterruptionEntry};
         return table;
     }
 };

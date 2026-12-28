@@ -2265,6 +2265,10 @@ class HaylenPageAudioLink {
         this.link.callPage("audio.close", [device]);
     }
 
+    endInterruption(id) {
+        this.link.callPage("audio.endInterruption", [id]);
+    }
+
     isSupported() {
         return this.link.state.audioSupported;
     }

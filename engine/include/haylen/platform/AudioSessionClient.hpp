@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1c0a94175ab38a68ce3a4bc79858f6c4aefba8c49115eb498fa3f58490c927fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fb5a7f7efc129fada156dbd9756b054682ca2339b93b3e5d8970da09e3601933`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -80,6 +81,21 @@ class AudioSessionClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->apply(self, &stateValue, failure.getError());
         failure.check(code, kName, "apply");
+    }
+
+    void endInterruption(HaylenCallback answer) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        });
+        // clang-format on
+        if (table == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        haylen::core::ContractGuard::Collector failure;
+        handed.pass();
+        const HaylenResult code = table->endInterruption(self, answer, failure.getError());
+        failure.check(code, kName, "endInterruption");
     }
 
   private:

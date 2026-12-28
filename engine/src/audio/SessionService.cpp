@@ -11,14 +11,18 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/ExceptionText.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/Owners.hpp"
 #include "haylen/core/TypesClient.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 
 namespace haylen::audio {
 
-void SessionService::start(core::Engine& engine, const core::Owners& kernelOwners, Audio& chosen, platform::AudioSessionClient value) {
+void SessionService::start(core::Engine& engine, const core::Owners& kernelOwners, Audio& chosen, platform::AudioSessionClient value, std::function<void()> endOfInterruption) {
+    finishInterruption = std::move(endOfInterruption);
+    lifetime.restart();
     owners = kernelOwners;
     audio = &chosen;
     system = value;
@@ -35,11 +39,17 @@ void SessionService::stop() noexcept {
     }
 
     entries.clear();
+    lifetime.end();
+    asks.clear();
     appHolding = false;
     audio = nullptr;
 }
 
 void SessionService::update() {
+    if (mixer.isPresent() && mixer.isInterrupted()) {
+        return;
+    }
+
     const bool holding = mixer.isPresent() && mixer.isHoldingSession();
     if (holding != appHolding) {
         appHolding = holding;
@@ -58,12 +68,12 @@ HaylenHandle SessionService::addRequest(const SessionClient::Request& request, H
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    const core::Lifetime lifetime = owners->toLifetime(owner);
+    const core::Lifetime ownerLifetime = owners->toLifetime(owner);
     const HaylenHandle handle = next++;
     Entry& entry = entries.emplace_back(Entry{.handle = handle, .request = request, .owner = {}});
     if (owner != 0) {
         // clang-format off
-        entry.owner = lifetime.onEnd([this, handle] {
+        entry.owner = ownerLifetime.onEnd([this, handle] {
             std::erase_if(entries, [handle](const Entry& found) { return found.handle == handle; });
             change();
         });
@@ -91,6 +101,50 @@ Session::State SessionService::getState() noexcept {
 
 Session::Yield SessionService::getYield() noexcept {
     return yield;
+}
+
+// The system answers every ask that waits at once, so only the first one reaches it. An ask that the system refuses to take fails for its caller, which hears no answer then.
+void SessionService::endInterruption(HaylenCallback answer) {
+    core::ContractCallback ask(answer);
+    if (!audio->getMixer().isInterrupted()) {
+        platform::ContractAnswers::send(ask, {.state = platform::SystemAnswer::State::Granted});
+        return;
+    }
+
+    asks.push_back(std::move(ask));
+    if (asks.size() > 1) {
+        return;
+    }
+
+    if (!system.isPresent()) {
+        receive({.state = platform::SystemAnswer::State::Granted});
+        return;
+    }
+
+    const std::function<void(platform::SystemAnswer)> received = [this](const platform::SystemAnswer& value) { receive(value); };
+    try {
+        system.endInterruption(platform::ContractAnswers::make(lifetime.getLifetime().guard(received)));
+    } catch (...) {
+        asks.clear();
+        throw;
+    }
+}
+
+// An interruption that ended while the ask was on its way leaves the app with its sound, whatever the system answers.
+void SessionService::receive(const platform::SystemAnswer& answer) {
+    const std::vector<core::ContractCallback> answered = std::exchange(asks, {});
+    core::FailureList failures;
+    if (answer.state == platform::SystemAnswer::State::Granted) {
+        failures.attempt(finishInterruption);
+    }
+
+    const bool interrupted = audio->getMixer().isInterrupted();
+    const platform::SystemAnswer told = interrupted ? answer : platform::SystemAnswer{.state = platform::SystemAnswer::State::Granted};
+    for (const core::ContractCallback& ask : answered) {
+        failures.attempt([&ask, &told] { platform::ContractAnswers::send(ask, told); });
+    }
+
+    failures.raise();
 }
 
 // The request of the app counts only while a voice that holds the session plays, so an app that plays nothing lets the sound of other apps play.

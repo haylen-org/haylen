@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `81bd0abd2be92c523a07eb64eecbcf987b218345c1f2087e3a552fbaa42145e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `11b090d5181b3a52eb3fc7b0d82b6524855fe2e1f196aa856623ea2fce5be2d3`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -40,6 +41,7 @@ class AudioSessionProvider {
     }
 
     virtual void apply(const AudioSessionClient::State& state) = 0;
+    virtual void endInterruption(HaylenCallback answer) = 0;
 
   protected:
     AudioSessionProvider() = default;
@@ -54,8 +56,19 @@ class AudioSessionProvider {
         // clang-format on
     }
 
+    static HaylenResult endInterruptionEntry(void* self, HaylenCallback answer, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AudioSessionClient::kName, "endInterruption", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(answer);
+        }, [&](auto& handed) {
+            handed.pass();
+            static_cast<AudioSessionProvider*>(self)->endInterruption(answer);
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] static const HaylenPlatformAudioSessionTable& getTable() noexcept {
-        static constexpr HaylenPlatformAudioSessionTable table{.apply = &AudioSessionProvider::applyEntry};
+        static constexpr HaylenPlatformAudioSessionTable table{.apply = &AudioSessionProvider::applyEntry, .endInterruption = &AudioSessionProvider::endInterruptionEntry};
         return table;
     }
 };

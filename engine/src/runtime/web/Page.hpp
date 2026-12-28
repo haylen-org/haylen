@@ -59,6 +59,9 @@ class Page final {
     void requestEveryScreen(std::function<void(SystemAnswer answer)> callback);
     void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
 
+    // Asks the browser for the sound that an interruption took, which answers `Granted` once the audio contexts of the page run again and `Denied` while a call or another app keeps it.
+    void endAudioInterruption(std::function<void(SystemAnswer answer)> callback);
+
     // Downloads a file of the notices of the site, which answers `Granted` with its text and `Unsupported` with the sentence that says why it did not arrive.
     void readNotice(std::string_view file, std::function<void(SystemAnswer answer, std::string text)> callback);
 

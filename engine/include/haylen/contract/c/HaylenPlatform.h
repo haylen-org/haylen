@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `13738c397aff93ef9d6f041208280c4926aff6c5951999ffa089e6f1a80de815`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f98ea3026e56b2b1a98408ad5ebd4f793cfdb5f22da99bb0ba5b9e11f797dfc9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1999,6 +1999,8 @@ static const char HAYLEN_PLATFORM_AUDIO_SESSION_SERVICE[] = "haylen.platform.Aud
 typedef struct HaylenPlatformAudioSessionTable {
     // Sets the session of the system to the state, such as the category, the mode and the options of the audio session and its activation on Apple platforms, and the audio focus, the usage and the mode of the audio manager on Android. An inactive state lets the sound of other apps play, while the output of the app keeps running.
     HaylenResult (*apply)(void* self, const HaylenPlatformAudioSessionState* state, HaylenError* error);
+    // Asks the system for the sound that an interruption took, with the session that was applied last, also while the app plays in the background, and answers once on the frame thread: `granted` once the system gave the sound to the app, and `denied` with the sentence that says why while another app or a call keeps it. The answer always comes, also from a system that never tells that it refuses.
+    HaylenResult (*endInterruption)(void* self, HaylenCallback answer, HaylenError* error);
 } HaylenPlatformAudioSessionTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeViewMakersTable`.

@@ -8,12 +8,12 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Ambient.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
-#include "platform/ContractAnswers.hpp"
 #include "platform/ContractScreen.hpp"
 #include "platform/DeviceScreenService.hpp"
 

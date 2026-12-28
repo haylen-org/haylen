@@ -24,7 +24,7 @@ function car.setItemsAsync(parent, items)
     return handle:callAsync('setItems', {parent = parent, items = list})
 end
 
--- Shows what plays, `{item, title, artist, album, duration, position, playing, artwork}`, where `item` is the id of the song in the library, the duration and the position are seconds and `artwork` holds the bytes of a PNG picture.
+-- Shows what plays, `{item, title, artist, album, duration, position, playing, waiting, artwork}`, where `waiting` tells that a paused song goes on once a call or another app gives the sound back, `item` is the id of the song in the library, the duration and the position are seconds and `artwork` holds the bytes of a PNG picture.
 function car.setNowPlayingAsync(track)
     local params = {
         item = track.item or '',
@@ -34,6 +34,7 @@ function car.setNowPlayingAsync(track)
         duration = track.duration or 0,
         position = track.position or 0,
         playing = track.playing == true,
+        waiting = track.waiting == true,
     }
     if track.artwork then
         params.artwork = bridge.bytes(track.artwork)

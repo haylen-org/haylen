@@ -34,7 +34,7 @@ end
 | `car.root` | The id of the folder at the root of the library, `'root'`, whose folders become the tabs of the car. |
 | `car.available()` | Whether the native part of the plugin runs on this platform, `true` on iOS and Android. |
 | `car.setItemsAsync(parent, items)` | Hands over the items of the folder `parent`, each `{id, title, subtitle, folder, artwork}`, where `folder` is `true` for a folder that opens a list and `artwork` holds the bytes of a PNG picture. Items that the app hands over again replace those that the car shows. Returns a promise. |
-| `car.setNowPlayingAsync(track)` | Shows what plays, `{item, title, artist, album, duration, position, playing, artwork}`, with the duration and the position in seconds, the id of the song in the library in `item`, which the car marks in its lists, and the bytes of a PNG picture in `artwork`. Returns a promise. |
+| `car.setNowPlayingAsync(track)` | Shows what plays, `{item, title, artist, album, duration, position, playing, waiting, artwork}`, with the duration and the position in seconds, the id of the song in the library in `item`, which the car marks in its lists, `waiting` for a paused song that goes on once a call or another app gives the sound back, and the bytes of a PNG picture in `artwork`. Returns a promise. |
 | `car.onBrowse(listener, options)` | Calls `listener` with `{parent}` when the car asks for the items of a folder. |
 | `car.onCommand(listener, options)` | Calls `listener` with `{command, item, position}`: `playItem` with the id of a song in `item`, `play`, `pause`, `togglePlayPause`, `next`, `previous`, and `seek` with the seconds in `position`. |
 

@@ -1123,6 +1123,29 @@ scene.push({
 })
 ```
 
+#### audio.endInterruptionAsync(options)
+
+Asks the system for the sound that an interruption took, and returns a promise. Call it when the person asks to hear the app, such as at a play button or at the play of the lock screen, and never by yourself in `audioInterrupted`, as [asking for the sound](../audio/audio.md#asking-for-the-sound) explains.
+
+- The promise resolves without a value once the system gave the sound, after the voices play on and `audioResumed` was published. It resolves at once when nothing interrupts the app.
+- It rejects with the code `denied` and the reason while the system keeps the sound, such as during a phone call. The interruption then goes on, and its end resumes the voices as always.
+- It rejects with the code `cancelled` when its owner ended or its cancellation came first, while the request to the system goes on.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+local async = require('async')
+local audio = require('haylen.audio')
+
+async.spawn(function()
+    local _, refusal = audio.endInterruptionAsync():await()
+    print(refusal or 'The music plays on.')
+end)
+```
+
 ### Audio session
 
 The audio session decides what the silent switch and other apps do while the app plays. It combines the requests of their owners, the session of `haylen.json` while a voice of a bus that holds the session plays and the requests of scripts and plugins, as the [audio guide](../audio/audio.md#the-audio-session) explains.
@@ -1139,7 +1162,7 @@ Adds a request to the audio session and returns a [`Connection`](signal.md#conne
 | `voice` | boolean | `false` | Whether the session tunes the input and the output for a call. |
 | `yield` | string | `'none'` | How the mixer of the app yields while the request lasts: `'none'`, `'duck'`, which lowers the whole mix to a quarter of its volume, or `'pause'`, which holds every voice. The strongest yield of the requests wins. |
 
-The options take `owner`, the owner of the request, which is the [default owner](events.md#owners) without one.
+The options take `owner`, the owner of the request, which is the [default owner](events.md#owners) without one. Keep the request of something that plays while an interruption lasts, as [asking for the sound](../audio/audio.md#asking-for-the-sound) explains.
 
 ```lua
 local audio = require('haylen.audio')

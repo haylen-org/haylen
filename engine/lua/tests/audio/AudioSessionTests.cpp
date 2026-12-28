@@ -5,7 +5,14 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
+#include "haylen/audio/Audio.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/platform/AudioSessionClient.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/test/FakePlatformAudioSession.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/ProcessServices.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::lua::audio {
@@ -34,6 +41,36 @@ TEST_F(AudioSessionTest, ScriptsRequestTheAudioSession) {
     EXPECT_NE(fixture.lua("audio.addSessionRequest({category = 'ambient', mixWithOthers = true})").find("mixes with other apps only in the category \"playback\""), std::string::npos);
     EXPECT_NE(fixture.lua("audio.addSessionRequest({loud = true})").find("Unknown option \"loud\"."), std::string::npos);
     EXPECT_NE(fixture.lua("audio.setBusSession('ui', 'keep')").find("keep"), std::string::npos);
+}
+
+// A script asks for the sound that another app took, whose promise rejects while the system keeps it and resolves once the voices play on.
+TEST_F(AudioSessionTest, ScriptsAskForTheSoundThatAnInterruptionTook) {
+    test::FakePlatformAudioSession session;
+    haylen::platform::SystemAnswer system{.state = haylen::platform::SystemAnswer::State::Denied, .message = "A call keeps the sound."};
+    session.answers.endInterruption = [&system](HaylenCallback answer) { haylen::platform::ContractAnswers::hold(answer)(system); };
+    test::LuaFixture fixture({}, nullptr, {.processPlugins = test::ProcessServices::provide(haylen::platform::AudioSessionClient::kName, session.getObject())});
+    // clang-format off
+    fixture.runLua(R"(
+        audio = require('haylen.audio')
+        async = require('async')
+        answers = {}
+        function ask()
+            async.spawn(function()
+                local _, message, failure = audio.endInterruptionAsync():await()
+                answers[#answers + 1] = (failure and failure.code .. ': ' .. message or 'granted') .. ' ' .. tostring(audio.interrupted())
+            end)
+        end
+    )");
+    // clang-format on
+    fixture.engine().getService<haylen::audio::Audio>().getMixer().beginInterruption();
+    fixture.runLua("ask()");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "1"; }));
+
+    system = {.state = haylen::platform::SystemAnswer::State::Granted};
+    fixture.runLua("ask()");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "2"; }));
+    EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "denied: A call keeps the sound. true | granted false");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 } // namespace haylen::lua::audio

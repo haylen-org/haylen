@@ -108,7 +108,7 @@ void AudioPlugin::start(core::Engine& engine) {
     // clang-format on
 
     // The audio session of the system holds no request until a voice plays, and the output opens once the system took it.
-    sessionService->start(engine, core::Owners(engine.getKernel()), engine.getService<Audio>(), platform::AudioSessionClient(systemSessionObject));
+    sessionService->start(engine, core::Owners(engine.getKernel()), engine.getService<Audio>(), platform::AudioSessionClient(systemSessionObject), [this, &engine] { endInterruption(engine); });
 
     // The audio output of a runtime or a plugin plays the mix in place of the device of the system.
     Mixer::Setup appSetup = setup;

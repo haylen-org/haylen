@@ -25,6 +25,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/ProcessServices.hpp"
 #include "support/TestApplication.hpp"
 #include "support/ThreadExecutor.hpp"
 
@@ -102,15 +103,7 @@ class ProcessTest : public ::testing::Test {
 
     // The options of a fixture whose process runs the jobs of its engines on the executor, which a plugin of the process provides.
     [[nodiscard]] static test::EngineFixture::Options withExecutor(test::ThreadExecutor& executor) {
-        // clang-format off
-        return {.processPlugins = [&executor](PluginSet& set) {
-            set.add(std::make_unique<test::DefinedPlugin>([&executor](PluginDefinition& definition) {
-                definition.setId("test.executor");
-                definition.setScope(PluginDefinition::Scope::Process);
-                definition.provide(ExecutorClient::kName, executor.getObject());
-            }));
-        }};
-        // clang-format on
+        return {.processPlugins = test::ProcessServices::provide(ExecutorClient::kName, executor.getObject())};
     }
 
     Clock* clock = nullptr;

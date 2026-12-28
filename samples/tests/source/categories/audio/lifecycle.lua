@@ -1,4 +1,5 @@
 -- Interruptions and lifecycle: a track plays while every audio event, app state change and interruption of the platform shows as it happens, with the state of the output and the lifecycle options that mute or halt the app when it is not active.
+local async = require('async')
 local audio = require('haylen.audio')
 local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
@@ -18,7 +19,8 @@ events.on('audioInterrupted', function() showPaused() end, {owner = self})  -- E
 events.on('audioResumed', function() hidePaused() end, {owner = self})
 events.on('audioRouteChanged', function() audio.pauseAll() end, {owner = self})  -- Headphones were unplugged.
 print(haylen.appState(), audio.interrupted(), audio.outputAvailable())
-local call = audio.addSessionRequest({category = 'playback', yield = 'duck'}, {owner = self})  -- Lowers the mix.]]
+local call = audio.addSessionRequest({category = 'playback', yield = 'duck'}, {owner = self})  -- Lowers the mix.
+audio.endInterruptionAsync({owner = self})  -- A play button takes the sound back.]]
 
 local kEvents = {
     audioInterrupted = Test.red,
@@ -65,6 +67,7 @@ function Lifecycle:enter()
 
     local controls = {
         ui.button{id = 'chime', text = 'Play a chime', variant = 'primary', onClick = function() audio.play(sounds.get('audio/ui/confirm.ogg'), {bus = 'ui'}) end},
+        ui.button{id = 'ask', text = 'Ask for the sound', onClick = function() self:askForSound() end},
         ui.toggle{id = 'mute', text = 'Mute while not active', checked = self.saved.muteOnFocusLoss, onChange = function(event) haylen.setLifecycle({muteOnFocusLoss = event.checked}) end},
         ui.toggle{id = 'voice', text = 'Make room for a voice', onChange = function(event) self:makeRoom(event.checked) end},
         ui.label{text = 'Halt the app', font = 'caption'},
@@ -74,6 +77,16 @@ function Lifecycle:enter()
         controls[#controls + 1] = ui.label{text = note, color = 'textMuted', font = 'caption'}
     end
     self:frame({hint = 'Switch to another app or tab, take a call or unplug headphones while the music plays.', code = Lifecycle.code, focus = 'chime', controls = controls})
+end
+
+-- Asks the system for the sound that an interruption took, as the play button of a music player does, and tells what the system answered.
+function Lifecycle:askForSound()
+    local interrupted = audio.interrupted()
+    async.spawn(function()
+        local _, refusal = audio.endInterruptionAsync({owner = self}):await()
+        local answer = refusal or interrupted and 'The system gave the sound back.' or 'Nothing holds the sound, so the app has it already.'
+        self.log:add(self.clock, answer, Test.ink)
+    end)
 end
 
 -- Adds a request to the audio session, under which the mixer lowers the whole mix as a guide that speaks over the music asks, or ends it.

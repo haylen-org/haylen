@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "haylen/core/EventBus.hpp"
-#include "platform/ContractAnswers.hpp"
+#include "haylen/platform/ContractAnswers.hpp"
 #include "platform/ContractDisplays.hpp"
 #include "platform/ProvidedDisplays.hpp"
 

@@ -273,7 +273,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<AudioOutput>()));
     if (AudioSession::isAvailable()) {
-        runtime.provide(port::Provision::of(std::make_shared<AudioSession>()));
+        runtime.provide(port::Provision::of(std::make_shared<AudioSession>(page)));
     }
 
     runtime.provide(port::Provision::of(std::make_shared<Formatter>()));

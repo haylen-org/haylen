@@ -3511,6 +3511,9 @@ class HaylenPageInput {
 class HaylenPageAudio {
     static kLayoutChannels = [8, 6, 4, 2, 1];
 
+    // How long the browser takes at most to give the sound back, before the ask of the app counts as refused.
+    static kReclaimMilliseconds = 2000;
+
     constructor(page) {
         this.page = page;
         this.outputs = new Map();
@@ -3756,11 +3759,24 @@ class HaylenPageAudio {
         }
     }
 
-    // Asks for the sound that an interruption took. A browser may never tell the end by itself, such as after another tab took the speakers, and ends the interruption once the page plays again, while a call that still lasts keeps the sound. The promise of a resume that the browser holds back settles only once the context runs, so no other change of the context waits for it.
+    // Asks for the sound that an interruption took and returns the promise of each context, which reports its failure and then answers whether the context runs. A browser may never tell the end by itself, such as after another tab took the speakers, and ends the interruption once the page plays again, while a call that still lasts keeps the sound. The promise of a resume that the browser holds back settles only once the context runs, so no other change of the context waits for it.
     reclaim() {
-        for (const shared of new Set([...this.outputs.values()].map((output) => output.shared))) {
-            shared.context.resume().catch(HaylenPageAudio.reportFailure("resume"));
-        }
+        const contexts = new Set([...this.outputs.values()].map((output) => output.shared.context));
+        return [...contexts].map((context) => context.resume().catch(HaylenPageAudio.reportFailure("resume")).then(() => context.state === "running"));
+    }
+
+    // Answers the engine, which asks for the sound when the person wants to hear the app. A browser tells no refusal of a resume that it holds back, so the ask that got no sound within the bound counts as refused.
+    endInterruption(id) {
+        this.page.gatedCalls.settle(id, async () => {
+            const resumed = Promise.all(this.reclaim()).then((running) => running.includes(true));
+            const given = Promise.all([resumed, this.page.audioSession.whenActive()]).then(([running]) => running);
+            const refused = new Promise((resolve) => setTimeout(() => resolve(false), HaylenPageAudio.kReclaimMilliseconds));
+            if (await Promise.race([given, refused])) {
+                return { state: "granted" };
+            }
+
+            return { state: "denied", message: "The browser did not give the sound back to the page, such as while a call or another app keeps it." };
+        });
     }
 
     // Speakers that the person plugs in or takes away change the channels of the default output of every context. Pages served over plain `http` have no list of devices, and no audio either.
@@ -3782,6 +3798,9 @@ class HaylenAudioSession {
         this.session = navigator.audioSession ?? null;
         this.siteType = null;
         this.refused = false;
+
+        // What waits for the end of an interruption.
+        this.waiting = [];
     }
 
     isSupported() {
@@ -3790,6 +3809,15 @@ class HaylenAudioSession {
 
     isInterrupted() {
         return this.session !== null && this.session.state === "interrupted";
+    }
+
+    // Resolves once no interruption holds the session.
+    whenActive() {
+        if (!this.isInterrupted()) {
+            return Promise.resolve();
+        }
+
+        return new Promise((resolve) => this.waiting.push(resolve));
     }
 
     // What the worker of the Worker mode reads of the session.
@@ -3815,6 +3843,12 @@ class HaylenAudioSession {
         this.page.listen(this.session, "statechange", () => {
             if (this.page.worker !== null) {
                 this.page.worker.setState({ audioSession: this.state() });
+            }
+
+            if (!this.isInterrupted()) {
+                for (const resolve of this.waiting.splice(0)) {
+                    resolve();
+                }
             }
         });
     }

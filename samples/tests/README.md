@@ -780,7 +780,7 @@ Music, effects, buses, filters, positional sound, interruptions and many voices 
 | `AUD-003` | Buses | The bus tree with volumes, mutes and process modes, and what the game pause stops. |  |
 | `AUD-004` | Effects | Every filter, the delay and the reverb on a bus or on a voice, with tweened parameters. |  |
 | `AUD-005` | Positional audio | Sounds in the world around a listener that follows the camera, with fade models, panning and Doppler. |  |
-| `AUD-006` | Interruptions and lifecycle | Audio interruptions, route changes and app states as they happen, what the background does to the sound, and a request of the audio session that lowers the music for a voice. |  |
+| `AUD-006` | Interruptions and lifecycle | Audio interruptions, route changes and app states as they happen, what the background does to the sound, a button that asks for the sound of an interruption, and a request of the audio session that lowers the music for a voice. |  |
 | `AUD-008` | Voice limits | A hundred coins with and without the limit of their sound, a line whose priority outlasts bursts that fill every voice, and a tone that stops and resumes quickly without clicks. |  |
 | `AUD-009` | Loudness and output | Thirty explosions with the limiter of the master bus on and off, its threshold and the gain it takes away, and the state and latency of the output with the unlock of a browser. |  |
 | `AUD-011` | Seeking a long track | A streamed track of two and a half minutes, in Ogg Vorbis or in Ogg Opus, that jumps to its end, back to its start, ten seconds either way and anywhere at once, with the time each jump took until the sound played on. |  |

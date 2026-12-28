@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
-// The audio session of the app on Android, which the audio plugin sets whenever the requests of the app combine into another session. A session that does not mix with other apps holds the audio focus while the activity is resumed, and in the background while the app plays there, as an observer of its lifecycle, so the music of another app stops while it plays, and a session that mixes, such as the ambient session of an app that plays nothing yet, holds none. The voice mode puts the audio of the device in the mode of a call while the activity is resumed. When another app takes the focus, such as a phone call or an alarm, the app is interrupted: the engine makes it inactive until the focus comes back. A request that the system delays or refuses, such as during a call, interrupts the app as well, and a delayed one ends the interruption once the system grants it. A lasting loss, such as music that the player starts in another app, or a refused request keeps the app interrupted until the session asks again, when the app comes back to the foreground or asks for another session. A loss that lets the app play quieter needs nothing, since the system lowers the volume itself.
+// The audio session of the app on Android, which the audio plugin sets whenever the requests of the app combine into another session. A session that does not mix with other apps holds the audio focus while the activity is resumed, and in the background while the app plays there, as an observer of its lifecycle, so the music of another app stops while it plays, and a session that mixes, such as the ambient session of an app that plays nothing yet, holds none. The voice mode puts the audio of the device in the mode of a call while the activity is resumed. When another app takes the focus, such as a phone call or an alarm, the app is interrupted: the engine makes it inactive until the focus comes back. A request that the system delays or refuses, such as during a call, interrupts the app as well, and a delayed one ends the interruption once the system grants it. A lasting loss, such as music that the player starts in another app, or a refused request keeps the app interrupted until the session asks again, when the app comes back to the foreground, asks for another session or asks for the sound itself, such as at the play of the controls of the system. A loss that lets the app play quieter needs nothing, since the system lowers the volume itself.
 final class HaylenAudioSession implements AudioManager.OnAudioFocusChangeListener, DefaultLifecycleObserver {
     private static final Handler mainThread = new Handler(Looper.getMainLooper());
 
@@ -46,6 +46,12 @@ final class HaylenAudioSession implements AudioManager.OnAudioFocusChangeListene
                 state.current.update();
             }
         });
+    }
+
+    // Called on the main thread when the person asks the app to play while another app has the focus, and returns whether the app has the sound now. A focus that the system grants later ends the interruption then.
+    static boolean endInterruption() {
+        HaylenAudioSession current = state().current;
+        return current != null && current.askAgain(state());
     }
 
     // A focus that is granted right away also ends an interruption that happened while the app was away.
@@ -87,15 +93,42 @@ final class HaylenAudioSession implements AudioManager.OnAudioFocusChangeListene
 
     private void update() {
         State state = state();
-        boolean present = resumed || HaylenBackgroundAudio.isEnabled();
-        boolean holdsFocus = present && state.active && !state.mixWithOthers;
-        if (!holdsFocus) {
+        boolean present = isPresent();
+        if (!present || !needsFocus(state)) {
             abandon(present);
         } else {
             request(state);
         }
 
         setCommunication(resumed && state.active && state.voice);
+    }
+
+    private boolean askAgain(State state) {
+        if (!isPresent()) {
+            return false;
+        }
+
+        if (!needsFocus(state)) {
+            abandon(true);
+            return true;
+        }
+
+        if (held != null) {
+            manager.abandonAudioFocusRequest(held);
+            held = null;
+        }
+
+        request(state);
+        return !interrupted;
+    }
+
+    // An app plays while its activity is resumed, and in the background while it plays there.
+    private boolean isPresent() {
+        return resumed || HaylenBackgroundAudio.isEnabled();
+    }
+
+    private static boolean needsFocus(State state) {
+        return state.active && !state.mixWithOthers;
     }
 
     // A session that mixes again lets go of the focus and of an interruption with it, since the app now plays along with the app that took it, while a pause keeps the interruption until the next resume asks again.

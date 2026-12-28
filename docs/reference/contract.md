@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 509 of the contract.
+The engine follows version 510 of the contract.
 
 ## The context ai
 
@@ -2276,7 +2276,7 @@ How a sound opens.
 
 ### `haylen.audio.Session`
 
-A singleton service. The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back. The C++ layer calls it through `audio::SessionClient` and implements it through `audio::SessionProvider`.
+A singleton service. The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back. While an interruption holds the sound, the request of the app stays as it was when it began. The C++ layer calls it through `audio::SessionClient` and implements it through `audio::SessionProvider`.
 
 In Lua: the module `haylen.audio` reaches it.
 
@@ -2286,6 +2286,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `removeRequest(request: handle<Request>)` | Nothing | `frame` | `stale` | Removes a request, which changes the session at once. |
 | `getState()` | `struct<platform.AudioSession.State>` | `frame` | None | Returns the session that the requests combine into. |
 | `getYield()` | `enum<Yield>` | `frame` | None | Returns what the mixer of the app does under the requests. |
+| `endInterruption(answer: callback<platform.Answer>)` | Nothing | `frame` | `failed`, `unsupported` | Asks the system for the sound that an interruption took, for a person who asks the app to play, such as with the play of the controls of the system while another app keeps the sound. It answers once on the frame thread, during the call or later: `granted` once no interruption holds the sound, whose voices play on by then, and otherwise the answer of the system, `denied` with the sentence that says why, which leaves the interruption as it is. The engine never asks by itself. The end of the app drops the answer. |
 
 #### The enum `Session.Yield` of audio
 
@@ -17732,6 +17733,7 @@ In Lua: The audio plugin applies the session that the requests of `haylen.audio`
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `apply(state: struct<State>)` | Nothing | `frame` | `failed`, `unsupported` | Sets the session of the system to the state, such as the category, the mode and the options of the audio session and its activation on Apple platforms, and the audio focus, the usage and the mode of the audio manager on Android. An inactive state lets the sound of other apps play, while the output of the app keeps running. |
+| `endInterruption(answer: callback<Answer>)` | Nothing | `frame` | `failed`, `unsupported` | Asks the system for the sound that an interruption took, with the session that was applied last, also while the app plays in the background, and answers once on the frame thread: `granted` once the system gave the sound to the app, and `denied` with the sentence that says why while another app or a call keeps it. The answer always comes, also from a system that never tells that it refuses. |
 
 #### The enum `AudioSession.Category` of platform
 

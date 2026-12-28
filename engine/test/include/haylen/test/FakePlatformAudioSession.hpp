@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `118ca24cd49c65e7afbf43442e0b29bd098559d2d2dae2722d3786ceb170a7a9`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `350a4330834acd06ed31161657c277458998a692801b2e4cfbb2e691dd9a8072`.
 #pragma once
 
 #include <functional>
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/platform/AudioSessionProvider.hpp"
 
 namespace haylen::test {
@@ -14,6 +15,7 @@ class FakePlatformAudioSession final : public haylen::platform::AudioSessionProv
   public:
     struct Answers {
         std::function<void(const haylen::platform::AudioSessionClient::State& state)> apply;
+        std::function<void(HaylenCallback answer)> endInterruption;
     };
 
     Answers answers;
@@ -24,6 +26,15 @@ class FakePlatformAudioSession final : public haylen::platform::AudioSessionProv
         if (answers.apply) {
             answers.apply(state);
         }
+    }
+
+    void endInterruption(HaylenCallback answer) override {
+        calls.emplace_back("endInterruption");
+        if (answers.endInterruption) {
+            answers.endInterruption(answer);
+            return;
+        }
+        haylen::core::ContractCallback(answer).release();
     }
 };
 

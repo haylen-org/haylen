@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `7159ba6e341e3adcb80136e1c549b79295d12ad0d914dc5022a8efa164f6d246`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `7cc134eec467d62b2f55b9b36a3daf8f7933ad82f59bea194858819aff6f17bc`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -752,7 +752,7 @@ typedef struct HaylenAudioSoundsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenAudioSessionTable`.
 static const char HAYLEN_AUDIO_SESSION_SERVICE[] = "haylen.audio.Session";
 
-// The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back.
+// The audio session of the app, which combines the requests of its owners into the one session of the system that `haylen.platform.AudioSession` applies: the session of `haylen.json` while a voice that holds the session plays and the requests of scripts and plugins, such as a plugin whose player of the platform plays a video or a call. Recording wins over playing alone, the voice mode holds while any request asks for it, the strongest category wins, the sound of other apps plays along only while every request accepts it, and the mixer yields to the strongest yield of the requests, so a plugin whose player holds the audio focus of the system lowers or pauses the mixer of the app instead of the mixer taking the focus back. While an interruption holds the sound, the request of the app stays as it was when it began.
 typedef struct HaylenAudioSessionTable {
     // Adds a request until its owner ends or it is removed, which changes the session at once.
     HaylenResult (*addRequest)(void* self, const HaylenAudioSessionRequest* request, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
@@ -762,6 +762,8 @@ typedef struct HaylenAudioSessionTable {
     void (*getState)(void* self, HaylenPlatformAudioSessionState* result);
     // Returns what the mixer of the app does under the requests.
     uint32_t (*getYield)(void* self);
+    // Asks the system for the sound that an interruption took, for a person who asks the app to play, such as with the play of the controls of the system while another app keeps the sound. It answers once on the frame thread, during the call or later: `granted` once no interruption holds the sound, whose voices play on by then, and otherwise the answer of the system, `denied` with the sentence that says why, which leaves the interruption as it is. The engine never asks by itself. The end of the app drops the answer.
+    HaylenResult (*endInterruption)(void* self, HaylenCallback answer, HaylenError* error);
 } HaylenAudioSessionTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenAudioOutputTable`.

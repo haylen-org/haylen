@@ -59,6 +59,10 @@ EM_JS(void, haylen_js_lock_orientation, (double id, int value), {
     Module.haylenRuntime.page.lockOrientation(id, value);
 });
 
+EM_JS(void, haylen_js_end_audio_interruption, (double id), {
+    Module.haylenRuntime.page.audio.endInterruption(id);
+});
+
 EM_JS(char*, haylen_js_clipboard, (), {
     return stringToNewUTF8(Module.haylenRuntime.page.clipboardText());
 });
@@ -122,6 +126,10 @@ void Page::requestEveryScreen(std::function<void(SystemAnswer answer)> callback)
 
 void Page::lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback) {
     haylen_js_lock_orientation(awaitGatedCall(withoutText(std::move(callback))), static_cast<int>(value));
+}
+
+void Page::endAudioInterruption(std::function<void(SystemAnswer answer)> callback) {
+    haylen_js_end_audio_interruption(awaitGatedCall(withoutText(std::move(callback))));
 }
 
 double Page::awaitGatedCall(GatedCallback callback) {
