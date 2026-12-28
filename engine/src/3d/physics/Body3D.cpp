@@ -116,10 +116,10 @@ void Body3D::requireShape(const std::shared_ptr<const CollisionShape3D>& shape, 
     }
 }
 
-void Body3D::requireFreeAxis(const MotionLocks& locks, Type type) {
+void Body3D::requireFreeAxis(const MotionLocks& locks) {
     const bool everyAxis = locks.x && locks.y && locks.z && locks.rotationX && locks.rotationY && locks.rotationZ;
-    if (type == Type::Dynamic && everyAxis) {
-        throw std::invalid_argument("A dynamic 3D body locked on every axis never moves. Make it static, or leave one axis free.");
+    if (everyAxis) {
+        throw std::invalid_argument("A 3D body locked on every axis never moves. Make it static without locks, or leave one axis free.");
     }
 }
 
@@ -132,7 +132,7 @@ void Body3D::Options::validate(std::string_view backend) const {
         throw std::invalid_argument("A static 3D body never moves, so it takes no velocity. Make it kinematic to move it.");
     }
 
-    requireFreeAxis(locks, type);
+    requireFreeAxis(locks);
     if (mass) {
         requireMass(*mass);
     }
@@ -215,7 +215,6 @@ void Body3D::setType(Type value) {
     Simulation3D& simulation = checkedWorld().changeSimulation();
     requireOwnBody();
     requireShape(simulation.getBodyShape(id), value, world->getBackendName());
-    requireFreeAxis(simulation.getMotionLocks(id), value);
     simulation.setBodyType(id, value);
 }
 
@@ -233,7 +232,7 @@ Body3D::MotionLocks Body3D::getMotionLocks() const {
 
 void Body3D::setMotionLocks(const MotionLocks& value) {
     Simulation3D& simulation = checkedWorld().changeSimulation();
-    requireFreeAxis(value, simulation.getBodyType(id));
+    requireFreeAxis(value);
     simulation.setMotionLocks(id, value);
 }
 

@@ -55,7 +55,7 @@ class Body3D final {
         Maximum,
     };
 
-    // A body locked along an axis of the world keeps its place on that axis, and a body locked around an axis keeps its rotation around it, whatever pushes it, while it moves freely along the others. A dynamic body keeps at least one axis free.
+    // A body locked along an axis of the world keeps its place on that axis, and a body locked around an axis keeps its rotation around it, whatever pushes it, while it moves freely along the others. A body keeps at least one axis free.
     struct MotionLocks {
         bool x = false;
         bool y = false;
@@ -333,7 +333,7 @@ class Body3D final {
     static void requireSpeed(math::Vec3 velocity, float limit, std::string_view what, std::string_view option);
     static void requireTransform(const Transform& value);
     static void requireShape(const std::shared_ptr<const CollisionShape3D>& shape, Type type, std::string_view backend);
-    static void requireFreeAxis(const MotionLocks& locks, Type type);
+    static void requireFreeAxis(const MotionLocks& locks);
 
     PhysicsWorld3D* world = nullptr;
     std::uint64_t key = 0;

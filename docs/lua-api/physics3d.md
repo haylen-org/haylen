@@ -2483,7 +2483,7 @@ Makes a body and returns it. The table `options` needs `shape`, and every other 
 | `linearVelocity` | Vec3 or `{x, y, z}` | `{0, 0, 0}` | The velocity in meters per second, which a static body does not take. |
 | `angularVelocity` | Vec3 or `{x, y, z}` | `{0, 0, 0}` | The spin in radians per second around each axis of the world. |
 | `motionQuality` | string | `'discrete'` | `'discrete'` moves in jumps of one step, and `'linearCast'` sweeps the shape along its path, so a fast body never passes a thin wall. |
-| `locks` | table | none | The axes the body keeps, `{x, y, z, rotationX, rotationY, rotationZ}` of booleans, such as `{z = true, rotationX = true, rotationY = true}` for a body that moves in the plane `x`, `y`. A dynamic body keeps at least one axis free. |
+| `locks` | table | none | The axes the body keeps, `{x, y, z, rotationX, rotationY, rotationZ}` of booleans, such as `{z = true, rotationX = true, rotationY = true}` for a body that moves in the plane `x`, `y`. A body keeps at least one axis free. |
 | `mass` | number | from the shape | The mass in kilograms, which scales the inertia of the shape with it. |
 | `inertia` | Vec3 or `{x, y, z}` | from the shape | The inertia around the center of mass along the axes of the body, in kilograms times square meters. |
 | `centerOfMass` | Vec3 or `{x, y, z}` | from the shape | The point the body turns around, in the space of the body. |
@@ -2686,7 +2686,7 @@ tween.to(door, 0.8, {rotation = m.fromAxisAngle(m.up(), math.pi / 2)}, {ease = '
 | --- | --- |
 | `A 3D body needs the option "shape", such as "physics3d.newBox({1, 1, 1})".` | The options of `world:addBody` hold no shape. |
 | `A dynamic 3D body needs a shape with a volume, and a mesh has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.` | A dynamic body with a mesh, a heightfield or a plane. |
-| `A dynamic 3D body locked on every axis never moves. Make it static, or leave one axis free.` | Locks on all six axes of a dynamic body. |
+| `A 3D body locked on every axis never moves. Make it static without locks, or leave one axis free.` | Locks on all six axes of a body. |
 | `A static 3D body never moves, so it takes no velocity. Make it kinematic to move it.` | A velocity given to a static body. |
 | `Only a dynamic 3D body takes forces.` and the other sentences that start with `Only a dynamic` | A push of a static or kinematic body. |
 | `The 3D physics world holds "maxBodies" bodies already.` and the rest of its sentence | A world that holds `maxBodies`. |

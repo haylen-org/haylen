@@ -97,7 +97,7 @@ class PhysicsWorld3D final {
         return simulation == nullptr;
     }
 
-    // Makes a body with a shape of the backend of the world. A dynamic body needs a solid shape, a plane suits static and kinematic bodies alone, and a dynamic body keeps at least one axis free. Throws `std::invalid_argument` with a sentence that names the option for a value that is not finite or out of its range, and `std::length_error` when the world holds `maxBodies` already.
+    // Makes a body with a shape of the backend of the world. A dynamic body needs a solid shape, a plane suits static and kinematic bodies alone, and every body keeps at least one axis free. Throws `std::invalid_argument` with a sentence that names the option for a value that is not finite or out of its range, and `std::length_error` when the world holds `maxBodies` already.
     Body3D addBody(const Body3D::Options& options);
 
     // Makes a joint between the first body and the second one, or the world without a second, with the options that `Joint3D::Options` describes. Throws `std::invalid_argument` with a sentence that names the option for a value that is not finite or out of its range, for bodies of another world, for one body twice, for a path, a gear, a rack and pinion or a pulley without a second body, and for the joints of a gear or a rack and pinion that are not live hinges or sliders of this world.

@@ -533,21 +533,16 @@ void PortableState3D::apply(PhysicsWorld3D& world, const Parts& parts, const Con
     }
 }
 
-// A dynamic body takes new locks before its type, and any other body after, so a body never stands dynamic without a free axis. Writing a mass, an inertia or a center of mass marks it as set by the app, so only one that differs from what the body has is written.
+// Writing a mass, an inertia or a center of mass marks it as set by the app, so only one that differs from what the body has is written.
 void PortableState3D::applyBody(PhysicsWorld3D& world, Simulation3D::BodyId id, const BodyEntry& body) {
     Simulation3D& simulation = world.changeSimulation();
     const bool dynamic = body.type == Body3D::Type::Dynamic;
-    const bool relock = simulation.getMotionLocks(id) != body.locks;
-    if (dynamic && relock) {
+    if (simulation.getMotionLocks(id) != body.locks) {
         simulation.setMotionLocks(id, body.locks);
     }
 
     if (simulation.getBodyType(id) != body.type) {
         simulation.setBodyType(id, body.type);
-    }
-
-    if (!dynamic && relock) {
-        simulation.setMotionLocks(id, body.locks);
     }
 
     simulation.setMotionQuality(id, body.motionQuality);

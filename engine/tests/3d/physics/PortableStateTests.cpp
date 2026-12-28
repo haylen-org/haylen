@@ -168,7 +168,7 @@ TEST_F(PhysicsPortableState3DTest, RefusesDamagedStatesAndKeepsTheWorld) {
 TEST_F(PhysicsPortableState3DTest, RefusesTheDamageOfTheFuzzerOnlyAsAStateItDoesNotTake) {
     test::PortableStates3D scene;
     const std::vector<std::vector<std::uint8_t>> inputs{
-        {0, 30, 0, 0xFF, 0x80, 0x7F}, {0, 40, 0, 0x01}, {0, 0, 1, 0xFF, 0xFF, 0xFF, 0xFF}, {2, 200, 0, 0x7F, 0xC0}, {1, 'H', 'P', 'W', '3', 1, 0, 0, 0}, {0x0A, 0x1E, 0x1E, 0x35},
+        {0, 30, 0, 0xFF, 0x80, 0x7F}, {0, 40, 0, 0x01}, {0, 0, 1, 0xFF, 0xFF, 0xFF, 0xFF}, {2, 200, 0, 0x7F, 0xC0}, {1, 'H', 'P', 'W', '3', 1, 0, 0, 0}, {0x0A, 0x1E, 0x1E, 0x35}, {0, 251, 190, 63, 35}, {0, 25, 173, 63},
     };
     for (const std::vector<std::uint8_t>& input : inputs) {
         const std::vector<std::byte> damaged = test::PortableStates3D::damage(input);

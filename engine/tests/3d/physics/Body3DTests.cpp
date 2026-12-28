@@ -489,7 +489,7 @@ TEST_F(PhysicsBody3DTest, RefusesBodiesThatTheirShapeOrOptionsDoNotSuit) {
     const std::shared_ptr<const CollisionShape3D> floor = make(CollisionShape3D::Mesh{.positions = {-5.0F, 0.0F, -5.0F, 5.0F, 0.0F, -5.0F, 0.0F, 0.0F, 5.0F}});
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.shape = floor}); }), "A dynamic 3D body needs a shape with a volume, and a mesh has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({}); }), "A 3D body needs a shape.");
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.shape = ball, .locks = {true, true, true, true, true, true}}); }), "A dynamic 3D body locked on every axis never moves. Make it static, or leave one axis free.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.shape = ball, .locks = {true, true, true, true, true, true}}); }), "A 3D body locked on every axis never moves. Make it static without locks, or leave one axis free.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.type = Body3D::Type::Static, .shape = ball, .linearVelocity = {1.0F, 0.0F, 0.0F}}); }), "A static 3D body never moves, so it takes no velocity. Make it kinematic to move it.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.shape = ball, .linearDamping = -1.0F}); }), "The linear damping of a 3D body must be a finite number of zero or more.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.addBody({.shape = ball, .rotation = {0.0F, 0.0F, 0.0F, 0.0F}}); }), "The rotation of a 3D body must be a rotation, a quaternion of length one.");
