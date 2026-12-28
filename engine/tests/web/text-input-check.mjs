@@ -135,6 +135,19 @@ class TextInputCheck {
         return before.length > 0 && changed.length >= before.length * TextInputCheck.kScrolledShare;
     }
 
+    // Waits until the page shows the text of the area at another place than its pixels before the scroll, which a slow machine takes a while to draw.
+    async showsScroll(area, before) {
+        const deadline = Date.now() + 10000;
+        while (Date.now() < deadline) {
+            await DevtoolsSession.pause(200);
+            if (TextInputCheck.hasScrolled(before, await this.read(area))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     async typeInto(name, field, rest, text, held) {
         const since = this.session.log.length;
         await this.press(field, rest);
@@ -192,8 +205,7 @@ class TextInputCheck {
                 await check.typeInto("the text area took a tap and the keys", area, rest, "sal", `The text area holds ${length + 3} characters.`);
                 const before = await check.read(area);
                 await check.scroll(area);
-                await DevtoolsSession.pause(500);
-                session.step("the text area scrolled", TextInputCheck.hasScrolled(before, await check.read(area)));
+                session.step("the text area scrolled", await check.showsScroll(area, before));
                 await check.focusState("the text area keeps editing after it scrolled", true, false);
                 const since = session.log.length;
                 await check.type("mar");
