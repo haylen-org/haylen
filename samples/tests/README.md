@@ -970,7 +970,7 @@ Agents that fly and swim through the open space of a world, and guards that see 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
 | `NAV-001` | Flying and swimming | A bird and a fish find their way through a navigation volume, the bird over a ridge and under a floating rock, the fish only through the water, in 3D. |  |
-| `NAV-002` | Sight and hearing | Guards that see the thief in their cones past the walls, hear the noise of a run, search where they lost it and forget it in time. |  |
+| `NAV-002` | Sight and hearing | Guards in a museum at night who see the thief in the light of their lanterns past the walls and the exhibits, hear the noise of a run, search where they lost the thief and forget him in time. |  |
 | `NAV-003` | Navigation mesh and paths | A yard of walls, a pillar and a ramp up to a platform baked into a navigation mesh for the radius of an agent and a partition that the person picks, with the path between a start and a goal that snap to the mesh, in 3D. |  |
 | `NAV-004` | Queries on the mesh | A walker that the person steers slides along the walls of a courtyard, a guard whose ray along the ground stops at the wall that hides the walker, the nearest wall of the walker and random points scattered around a spot or over the whole mesh, in 3D. |  |
 | `NAV-005` | Areas and filters | A field of grass with a road, a pond and a door whose areas color the mesh, and the paths of three filters between a start and a goal: the shortest, a walker that pays the costs of grass and water that the person sets and a cart that keeps to the road, with a door that the person locks, in 3D. |  |
