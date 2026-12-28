@@ -757,7 +757,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | `ALG-019` | Autotiling | Tiles picked from their neighbors with 4-bit masks, 47-tile blob masks and a Wang set. |  |
 | `ALG-020` | Polygon booleans | Union, difference, intersection, exclusion, offsets and convex decomposition of cookie dough with holes. |  |
 | `ALG-021` | Marching squares | The coasts of a land that you raise from the sea, traced from its heights and simplified with Ramer-Douglas-Peucker. |  |
-| `ALG-022` | Splines | Catmull-Rom, Bezier and B-spline curves walked at a steady speed. |  |
+| `ALG-022` | Splines | A race track along Catmull-Rom, Bezier and B-spline curves that a car drives at a steady speed. |  |
 | `ALG-023` | Behavior trees | Guards that patrol, chase what they see and rest, driven by behavior trees. |  |
 | `ALG-024` | Utility AI | Villagers that weigh hunger, energy and fun with response curves. |  |
 | `ALG-025` | Influence maps | Two armies spread their threat over a map and read it to advance or retreat. |  |
