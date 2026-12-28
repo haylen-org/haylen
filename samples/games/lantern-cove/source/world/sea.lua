@@ -31,6 +31,10 @@ end
 
 -- Fills the cove with water, whose hold the boat keeps dry.
 function Sea:fill(boatBody, hold)
+    local dry = {}
+    for index, box in ipairs(hold) do
+        dry[index] = {body = boatBody, position = box.position, size = box.size}
+    end
     self.field = self.physics:addForceField({
         kind = 'buoyancy',
         position = {0, -10, 0},
@@ -38,7 +42,7 @@ function Sea:fill(boatBody, hold)
         linearDrag = 0.15,
         angularDrag = 0.05,
         waves = config.waves,
-        exclusions = {{body = boatBody, position = hold.position, size = hold.size}},
+        exclusions = dry,
     })
     self.water = self.world:addWater({material = self.material, waves = self.field.waves})
 end

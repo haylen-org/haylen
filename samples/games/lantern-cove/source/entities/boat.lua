@@ -20,8 +20,13 @@ Boat.parts = {
     {size = {1.3, 0.5, 0.14}, position = {0, 0.12, 1.6}, density = 200},
 }
 
--- The room between the sides, which the sea never fills.
-Boat.hold = {position = {0, 0.2, 0}, size = {1.24, 0.7, 3}}
+-- The room between the sides, which the sea never fills: boxes from the stern to the bow that narrow with the hull, so none reaches out of it.
+Boat.hold = {
+    {position = {0, 0.2, 0.75}, size = {1.14, 0.7, 1.5}},
+    {position = {0, 0.2, -0.3}, size = {0.96, 0.7, 0.6}},
+    {position = {0, 0.2, -0.85}, size = {0.56, 0.7, 0.5}},
+    {position = {0, 0.2, -1.25}, size = {0.28, 0.7, 0.3}},
+}
 
 -- The ends of the hull, the depth of water that they need under them and how hard the shallows push the boat back for each meter that is missing, for each kilogram of it.
 Boat.ends = {bow = m.vec3(0, 0, -1.7), stern = m.vec3(0, 0, 1.7)}
