@@ -1,10 +1,11 @@
--- The state of a match that a server shares with a player through `net.newStateReplicator`. The left half is the world of the server, which moves the buoys, and the right half is what the player shows some steps later, from packets that cross a network inside the app with latency, jitter and loss. The player owns the bright buoy and writes where its lamp points, and it receives only the buoys around its own while the radius counts. A pale ring on the right marks where the server holds a buoy now, so the distance to the disc is the delay that the player sees.
+-- The state of a match that a server shares with a player through `net.newStateReplicator`. The left half is the world of the server, which moves the buoys, and the right half is what the player shows some steps later, from packets that cross a network inside the app with latency, jitter and loss. The player owns the buoy in the white ring and writes where its beam points, and it receives only the buoys around its own while the radius counts. A pale buoy on the right marks where the server holds a buoy now, so the distance between the two is the delay that the player sees.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local net = require('haylen.net')
 local ui = require('haylen.ui')
 
+local Harbor = require('categories.network.harbor')
 local Results = require('harness.results')
 local Test = require('harness.test')
 
@@ -56,11 +57,10 @@ ReplicatedState.count = 28
 ReplicatedState.half = {780, 600}
 ReplicatedState.offset = 410
 ReplicatedState.reach = {350, 235}
-ReplicatedState.size = 17
-ReplicatedState.signals = {'#FF8FB0FF', '#FFF2B23A', '#FFFF8A84', '#FFC9A0FF'}
-ReplicatedState.water = '#FF1B2433'
-ReplicatedState.grid = '#14FFFFFF'
-ReplicatedState.ghost = '#66E8EAF2'
+ReplicatedState.size = 58
+ReplicatedState.signals = {'#FF2F7BFF', '#FFFFC21E', '#FFFF4438', '#FFB05CFF'}
+-- The beam of the lamp that the player turns: how far it reaches and how wide it opens.
+ReplicatedState.beam = {reach = 190, angle = 0.5}
 -- A signal that changed sends out a ring for this many seconds.
 ReplicatedState.pulse = 0.6
 -- The player shows the state this many steps behind what the network needs to bring it.
@@ -76,6 +76,7 @@ function ReplicatedState:init(entry)
 end
 
 function ReplicatedState:enter()
+    self.harbor = Harbor()
     self.latency, self.loss, self.bytes, self.near = 0.08, 0.1, 200, true
     self.clock = net.newMatchClock()
     self.stepTime = 1 / self.clock.stepRate
@@ -96,7 +97,7 @@ function ReplicatedState:enter()
 
     self:frame{
         code = ReplicatedState.code,
-        hint = 'The left half is the server and the right half is the player. Make the network worse and watch the discs of the player stay smooth behind the pale rings, which show where the server holds them now.',
+        hint = 'The left half is the server and the right half is the player. Make the network worse and watch the buoys of the player stay smooth behind the pale ones, which show where the server holds them now. The player turns the beam of the buoy in the white ring.',
         controls = {
             ui.label{text = 'Latency in milliseconds', font = 'caption', color = 'textMuted'},
             ui.slider{id = 'latency', accessibilityLabel = 'Latency in milliseconds', value = self.latency * 1000, min = 0, max = 250, step = 10, showValue = true, decimals = 0, onChange = function(event) self:setNetwork(event.value / 1000, self.loss) end},
@@ -292,31 +293,23 @@ function ReplicatedState:isTouring()
     return self.untouched
 end
 
+-- A buoy with its signal in its lamp. The one of the player stands in a white ring and throws its beam where the player points it. The ones lower on the screen cover the ones behind them.
 function ReplicatedState:drawBuoy(x, y, signal, own, aim)
     local size = ReplicatedState.size
     if own then
-        local reach = size * 2.4
-        graphics2d.drawLine(x, y, x + math.cos(aim) * reach, y + math.sin(aim) * reach, 6, Test.ink, {layer = 2})
-        graphics2d.drawCircle(x + math.cos(aim) * reach, y + math.sin(aim) * reach, 7, Test.warm, {layer = 3})
-        graphics2d.drawRing(x, y, size + 6, 4, Test.ink, {layer = 3})
+        local beam = ReplicatedState.beam
+        graphics2d.drawShape({x - beam.reach, y - beam.reach, beam.reach * 2, beam.reach * 2}, {kind = 'ellipse', startAngle = aim - beam.angle / 2, sweep = beam.angle, color = '#70FFF2A0', layer = 2})
+        graphics2d.drawRing(x, y, size * 0.72, 5, '#FFFFFFFF', {layer = 4})
     end
-    graphics2d.drawCircle(x, y, size, ReplicatedState.signals[signal], {layer = 3})
-    graphics2d.drawCircle(x, y, size * 0.45, ReplicatedState.water, {layer = 4})
+    self.harbor:buoy(x, y, own and size * 1.25 or size, ReplicatedState.signals[signal], own and 1500 or 500 + math.floor(y))
 end
 
 function ReplicatedState:drawHalf(side, title)
     local width, height = ReplicatedState.half[1], ReplicatedState.half[2]
     local center = side == 'server' and -ReplicatedState.offset or ReplicatedState.offset
     local left, top = center - width / 2, 30 - height / 2
-    Test.caption(title, center, top - 14, {size = 26, color = Test.ink, anchor = {0.5, 1}, maxWidth = width, wrap = false, minScale = 0.6})
-    graphics2d.drawShape({left, top, width, height}, {radius = 22, color = ReplicatedState.water, borderWidth = 2, borderColor = Test.line, layer = 0})
-    graphics2d.pushClip({left + 2, top + 2, width - 4, height - 4})
-    for line = 1, 7 do
-        graphics2d.drawLine(left + line * width / 8, top, left + line * width / 8, top + height, 1.5, ReplicatedState.grid, {layer = 1})
-    end
-    for line = 1, 5 do
-        graphics2d.drawLine(left, top + line * height / 6, left + width, top + line * height / 6, 1.5, ReplicatedState.grid, {layer = 1})
-    end
+    self.harbor:pool(left, top, width, height, title)
+    graphics2d.pushClip({left, top, width, height})
     return center, 30
 end
 
@@ -325,7 +318,7 @@ function ReplicatedState:drawPulses(side, x, y, find)
         local place = pulse.side == side and find(pulse.object)
         if place then
             local share = pulse.age / ReplicatedState.pulse
-            graphics2d.drawRing(x + place.x, y + place.y, ReplicatedState.size + share * 34, 4, m.color(1, 1, 1, (1 - share) * 0.8), {layer = 2})
+            graphics2d.drawRing(x + place.x, y + place.y, ReplicatedState.size * 0.5 + share * 40, 5, m.color(1, 1, 1, (1 - share) * 0.8), {layer = 2})
         end
     end
 end
@@ -334,7 +327,8 @@ function ReplicatedState:draw(area)
     local own = self.buoys[1]
     local x, y = self:drawHalf('server', 'The server')
     if self.near then
-        graphics2d.drawRing(x + own.position.x, y + own.position.y, ReplicatedState.radius, 3, ReplicatedState.ghost, {layer = 1})
+        graphics2d.drawRing(x + own.position.x, y + own.position.y, ReplicatedState.radius, 5, '#C0FFFFFF', {layer = 1})
+        graphics2d.drawCircle(x + own.position.x, y + own.position.y, ReplicatedState.radius, '#22FFFFFF', {layer = 1})
     end
     local places = {}
     for _, buoy in ipairs(self.buoys) do
@@ -347,7 +341,7 @@ function ReplicatedState:draw(area)
     x, y = self:drawHalf('player', string.format('The player, %.0f ms later', self.delay * self.stepTime * 1000))
     for object, buoy in pairs(self.shown) do
         if buoy.position then
-            graphics2d.drawRing(x + places[object].x, y + places[object].y, ReplicatedState.size, 2.5, ReplicatedState.ghost, {layer = 2})
+            self.harbor:ghostBuoy(x + places[object].x, y + places[object].y, ReplicatedState.size, 3)
             self:drawBuoy(x + buoy.position.x, y + buoy.position.y, buoy.signal, object == own.object, buoy.aim)
         end
     end
