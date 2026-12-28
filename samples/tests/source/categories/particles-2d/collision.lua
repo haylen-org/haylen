@@ -1,4 +1,4 @@
--- Collision: particles hit a floor below their emitter, the walls of an area around it, or the shapes of a physics world given with `emitter:setCollisionWorld`, whose moves the emitter casts through the world in one batch. They touch at their edge, so the balls stay whole inside their box, and a hit bounces, sticks or kills the particle, keeping the share `bounce` of its speed into the surface and losing the share `friction` along it.
+-- Collision: particles hit a floor below their emitter, the walls of an area around it, or the shapes of a physics world given with `emitter:setCollisionWorld`, whose moves the emitter casts through the world in one batch. At the night festival a grinder sprays its sparks on the square, balls jump in a glass box and a pipe drips on a stone ball and on planks. The particles touch at their edge, so the balls stay whole inside their box, and a hit bounces, sticks or kills the particle, keeping the share `bounce` of its speed into the surface and losing the share `friction` along it.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -9,6 +9,7 @@ local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Look = require('categories.physics-2d.look')
+local Festival = require('categories.particles-2d.festival')
 local ParticleTest = require('categories.particles-2d.particle-test')
 
 local Collision = haylen.class('Collision', ParticleTest)
@@ -26,7 +27,8 @@ Collision.floor = 360
 Collision.spout = -200
 -- The emitter of the balls stays at the origin, so the area of its walls, relative to it, is also where they are drawn.
 Collision.area = {-230, -230, 460, 460}
-Collision.walls = {layer = 1}
+-- The place of the grinder, whose disc throws the sparks at the spout, from the edge of the disc in its picture of 429 by 258 pixels.
+Collision.grinder = {scale = 0.62, edge = {60, 196}}
 Collision.ballSize = 64
 
 -- Paints a ball of two tones and a highlight, lit from the top left, inside a dark outline that fades over a pixel, which the tints of the balls color.
@@ -54,16 +56,17 @@ end
 
 function Collision:init(entry)
     Collision.super.init(self, entry)
+    self.festival = Festival()
     self.result = 'bounce'
     self.bounce = 0.5
     self.ballTexture = graphics.newTexture(Collision.ballImage(), {filter = 'linear'})
 
-    self.sparks = particles2d.newEmitter(ParticleTest.look('spark-streak', {rate = 90, lifetime = {1.8, 2.6}, speed = {300, 650}, direction = 1.5708, spread = 1.8, gravity = {0, 1200}, startSize = 12, endSize = 6, alignToVelocity = true, stretch = 0.02, colors = {'#FFFFFFE0', '#FFFFB040', '#FFFF6020', '#00A02000'}, collision = self:floorCollision(), blend = 'additive', maxParticles = 512, layer = 2, seed = 231}))
+    self.sparks = particles2d.newEmitter(ParticleTest.look('spark-streak', {rate = 90, lifetime = {1.8, 2.6}, speed = {300, 650}, direction = 1.5708, spread = 1.8, gravity = {0, 1200}, startSize = 40, endSize = 20, alignToVelocity = true, stretch = 0.02, colors = {'#FFFFFFE0', '#FFFFC860', '#FFFF7A28', '#00A02000'}, collision = self:floorCollision(), blend = 'additive', maxParticles = 512, layer = 2, seed = 231}))
     self.sparks.x, self.sparks.y = -640, Collision.spout
 
     self.balls = particles2d.newEmitter({texture = self.ballTexture, rate = 6, lifetime = {6, 8}, speed = {300, 600}, spread = m.tau, gravity = {0, 500}, startSize = 44, endSize = 44, colors = {'#00FFFFFF', '#FFFFFFFF', '#FFFFFFFF', '#00FFFFFF'}, colorTimes = {0, 0.05, 0.9, 1}, tints = {'#FFFF8080', '#FFFFD060', '#FF80E0A0', '#FF80B0FF', '#FFD090FF'}, collision = {type = 'bounds', area = Collision.area, bounce = 0.9}, maxParticles = 64, layer = 2, seed = 232})
 
-    self.drops = particles2d.newEmitter(ParticleTest.look('droplet', {rate = 110, lifetime = 2.6, speed = {60, 120}, direction = 1.5708, spread = 0.1, gravity = {0, 1000}, startSize = 18, endSize = 14, colors = {'#FFA0D0FF', '#FFA0D0FF', '#0080B0FF'}, colorTimes = {0, 0.8, 1}, shape = 'rectangle', shapeSize = {230, 4}, collision = {type = 'world', bounce = 0.35, friction = 0.1}, maxParticles = 512, layer = 2, seed = 233}))
+    self.drops = particles2d.newEmitter(ParticleTest.look('droplet', {rate = 110, lifetime = 2.6, speed = {60, 120}, direction = 1.5708, spread = 0.1, gravity = {0, 1000}, startSize = 26, endSize = 20, colors = {'#FFA0D0FF', '#FFA0D0FF', '#0080B0FF'}, colorTimes = {0, 0.8, 1}, shape = 'rectangle', shapeSize = {230, 4}, collision = {type = 'world', bounce = 0.35, friction = 0.1}, maxParticles = 512, layer = 2, seed = 233}))
     self.drops.x, self.drops.y = 640, -480
 
     self.emitters = {self.sparks, self.balls, self.drops}
@@ -108,22 +111,38 @@ end
 
 function Collision:update(dt)
     Collision.super.update(self, dt)
+    self.festival:update(dt)
     ParticleTest.updateAll(self.emitters, dt)
     self:report('Sparks %s on the floor with a bounce of %.2f, %d balls bounce in their box, and %d drops hit %d bodies.', self.result == 'bounce' and 'bounce' or self.result == 'stick' and 'stick' or 'die', self.bounce, self.balls.count, self.drops.count, self.world.bodyCount)
 end
 
 function Collision:draw(area)
-    ParticleTest.backdrop({0.07, 0.08, 0.13}, {0.14, 0.14, 0.2})
-    ParticleTest.paveFloor('stone', Collision.floor, 140, '#FF8A8C9C')
-    graphics2d.drawShape(Collision.area, {radius = 10, color = '#301E1B33', borderWidth = 8, borderColor = '#FF9AA6C8', layer = 1})
-    -- The bodies wear the stone and wood of the physics tests, turned with them.
+    local floor, walls = Collision.floor, Collision.area
+    self.festival:draw(floor)
+
+    -- The disc of the grinder cuts a steel bar on a post.
+    local grinder, x, y = Collision.grinder, self.sparks.x, self.sparks.y
+    Festival.post(x - 120, y + 14, floor + 24, 26, 0)
+    Look.block(x - 70, y + 8, 200, 30, 'steel', 1)
+    ParticleTest.prop('grinder', x - grinder.edge[1] * grinder.scale, y - grinder.edge[2] * grinder.scale, grinder.scale, {pivotX = 0, pivotY = 0, layer = 3})
+
+    Festival.post(walls[1] + 50, walls[2] + walls[4], floor + 24, 30, 0)
+    Festival.post(walls[1] + walls[3] - 50, walls[2] + walls[4], floor + 24, 30, 0)
+    Festival.board(walls, '#C0161436', 1)
+
+    -- The drops fall from holes in a pipe on the bodies, which wear the stone and wood of the physics tests, turned with them.
+    graphics2d.drawShape({self.drops.x - 260, self.drops.y - 34, 520, 40}, {radius = 14, color = '#FF7F8CA8', borderWidth = 6, borderColor = Festival.outline, layer = 3})
+    graphics2d.drawRect({self.drops.x - 240, self.drops.y - 24, 480, 7}, '#80FFFFFF', {layer = 3})
+    for _, body in ipairs({self.round, self.plank, self.paddle}) do
+        Festival.post(body.x, body.y, floor + 24, 26, 0)
+    end
     Look.disc(self.round.x, self.round.y, 70, 'stone', 3)
     Look.block(self.plank.x, self.plank.y, 280, 24, 'wood', 3, self.plank.rotation)
     Look.block(self.paddle.x, self.paddle.y, 280, 22, 'darkWood', 3, self.paddle.rotation)
     ParticleTest.drawAll(self.emitters)
-    ParticleTest.label('Floor', -640, Collision.floor + 30, 'type = floor')
-    ParticleTest.label('Walls', 0, Collision.floor + 30, 'type = bounds')
-    ParticleTest.label('Bodies', 640, Collision.floor + 30, 'type = world')
+    Festival.caption('Floor', -640, floor + 48, "type = 'floor'")
+    Festival.caption('Walls', 0, floor + 48, "type = 'bounds'")
+    Festival.caption('Bodies', 640, floor + 48, "type = 'world'")
 end
 
 return Collision

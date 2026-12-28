@@ -1,10 +1,11 @@
--- Shapes and direction modes: the spawn areas `ellipse`, `rectangleEdge`, `arc`, `polygon` and `polyline`, turned by `shapeAngle` and spread across `shapeThickness`, send their particles along `direction` with `'fixed'`, away from the center with `'outward'`, toward it with `'inward'` or around it with `'tangent'`. A polyline whose points follow the cursor changes with `emitter:setShapePoints` whenever the cursor moves far enough.
+-- Shapes and direction modes: the spawn areas `ellipse`, `rectangleEdge`, `arc`, `polygon` and `polyline`, turned by `shapeAngle` and spread across `shapeThickness`, send their particles along `direction` with `'fixed'`, away from the center with `'outward'`, toward it with `'inward'` or around it with `'tangent'`. The shapes are the wooden set pieces of the fireworks of the night festival. A polyline whose points follow the cursor changes with `emitter:setShapePoints` whenever the cursor moves far enough.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
 
+local Festival = require('categories.particles-2d.festival')
 local ParticleTest = require('categories.particles-2d.particle-test')
 
 local ShapesDirections = haylen.class('ShapesDirections', ParticleTest)
@@ -25,13 +26,15 @@ ShapesDirections.shapes = {
     {name = 'polygon', title = 'Polygon', points = {{-120, -40}, {10, -40}, {10, -110}, {130, 0}, {10, 110}, {10, 40}, {-120, 40}}, color = '#FF80FFA0'},
     {name = 'polyline', title = 'Polyline', points = {{-140, 60}, {-70, -60}, {0, 40}, {70, -60}, {140, 60}}, color = '#FFC0A0FF'},
 }
-ShapesDirections.row = -250
+-- The middle of the row of set pieces, the height of their names and the edge of the square that their posts stand on.
+ShapesDirections.row, ShapesDirections.names, ShapesDirections.ground = -290, -110, 330
 ShapesDirections.pathPoints = 16
 ShapesDirections.pathStep = 36
 ShapesDirections.lines = {layer = 1}
 
 function ShapesDirections:init(entry)
     ShapesDirections.super.init(self, entry)
+    self.festival = Festival()
     self.mode = 'outward'
     self.angle = 0
     self.thickness = 0
@@ -40,7 +43,7 @@ function ShapesDirections:init(entry)
     self.labels = {}
     for index, shape in ipairs(ShapesDirections.shapes) do
         self.labels[index] = {shape.title, string.format("shape = '%s'", shape.name)}
-        local emitter = particles2d.newEmitter(ParticleTest.look(dot, {rate = 60, lifetime = {1.2, 1.6}, speed = {30, 60}, spread = 0.3, directionMode = self.mode, startSize = 16, endSize = 4, colors = {shape.color, shape.color, '#00FFFFFF'}, shape = shape.name, shapeSize = shape.size, shapeArc = shape.arc, shapePoints = shape.points, blend = 'additive', layer = 2, seed = 250 + index}))
+        local emitter = particles2d.newEmitter(ParticleTest.look(dot, {rate = 60, lifetime = {1.2, 1.6}, speed = {30, 60}, spread = 0.3, directionMode = self.mode, startSize = 26, endSize = 8, colors = {shape.color, shape.color, '#00FFFFFF'}, shape = shape.name, shapeSize = shape.size, shapeArc = shape.arc, shapePoints = shape.points, blend = 'additive', layer = 2, seed = 250 + index}))
         emitter.x, emitter.y = -760 + (index - 1) * 380, ShapesDirections.row
         self.emitters[index] = emitter
     end
@@ -52,7 +55,7 @@ function ShapesDirections:init(entry)
     for index = 1, ShapesDirections.pathPoints do
         self.path[index] = {-600 + (index - 1) * 80, 300}
     end
-    self.follower = particles2d.newEmitter(ParticleTest.look(dot, {rate = 160, lifetime = {0.8, 1.2}, speed = {20, 70}, spread = 0.8, gravity = {0, -60}, startSize = 18, endSize = 2, colors = {'#FFFFFFFF', '#FF60E0FF', '#0040A0FF'}, shape = 'polyline', shapePoints = self.path, blend = 'additive', maxParticles = 512, layer = 3, seed = 256}))
+    self.follower = particles2d.newEmitter(ParticleTest.look(dot, {rate = 160, lifetime = {0.8, 1.2}, speed = {20, 70}, spread = 0.8, gravity = {0, -60}, startSize = 26, endSize = 4, colors = {'#FFFFFFFF', '#FF60E0FF', '#0040A0FF'}, shape = 'polyline', shapePoints = self.path, blend = 'additive', maxParticles = 512, layer = 3, seed = 256}))
     self.emitters[#self.emitters + 1] = self.follower
     self.pointer.origin = {0.5, 0.82}
 end
@@ -148,20 +151,30 @@ function ShapesDirections:update(dt)
     if not self.stage then
         return
     end
+    self.festival:update(dt)
     self:follow()
     local count = ParticleTest.updateAll(self.emitters, dt)
     self:report('%d particles leave their shapes "%s", turned by %.2f radians and spread across %.0f units.', count, self.mode, self.angle, self.thickness)
 end
 
 function ShapesDirections:draw(area)
-    ParticleTest.backdrop({0.04, 0.05, 0.1}, {0.08, 0.1, 0.18})
+    self.festival:draw(ShapesDirections.ground)
     for index, outline in ipairs(self.outlines) do
-        graphics2d.drawPolyline(outline.points, 5, '#80C8F0FF', outline.closed, ShapesDirections.lines)
-        ParticleTest.label(self.labels[index][1], self.emitters[index].x, -70, self.labels[index][2])
+        local x = self.emitters[index].x
+        Festival.post(x, ShapesDirections.row, ShapesDirections.ground + 30, 24, 0)
+        if ShapesDirections.shapes[index].name == 'arc' then
+            -- A spoke holds the arc by its middle, since its post ends at the center.
+            local held = outline.points[#outline.points // 2 + 1]
+            graphics2d.drawLine(x, ShapesDirections.row, held[1], held[2], 20, Festival.outline, ShapesDirections.lines)
+            graphics2d.drawLine(x, ShapesDirections.row, held[1], held[2], 10, '#FFA8682F', ShapesDirections.lines)
+        end
+        graphics2d.drawPolyline(outline.points, 20, Festival.outline, outline.closed, ShapesDirections.lines)
+        graphics2d.drawPolyline(outline.points, 10, '#FFA8682F', outline.closed, ShapesDirections.lines)
+        Festival.caption(self.labels[index][1], x, ShapesDirections.names, self.labels[index][2])
     end
     graphics2d.drawPolyline(self.path, 5, '#60C8F0FF', false, ShapesDirections.lines)
     local head = self.path[#self.path]
-    ParticleTest.label('A polyline that follows the cursor', head[1], math.min(head[2] + 60, 480))
+    Festival.caption('A polyline that follows the cursor', head[1], math.min(head[2] + 60, 480))
     ParticleTest.drawAll(self.emitters)
 end
 
