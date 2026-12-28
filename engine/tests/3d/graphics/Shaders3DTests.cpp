@@ -20,6 +20,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -204,6 +205,66 @@ TEST_F(Shaders3DTest, WaitsForThePackagesOfThePageWithoutHoldingACall) {
     EXPECT_EQ(renderer.getStats().views, 0U);
     arriving->setStage(Stage::Code);
     EXPECT_TRUE(fixture.frameUntil([&renderer] { return renderer.getStats().views == 1; }));
+}
+
+// A part of a world may ask for a surface shader only as it prepares for a view, such as particles that show for the first time, so the view waits for its code without an error.
+TEST_F(Shaders3DTest, HoldsAViewWhosePartAsksForAShaderAsItPrepares) {
+    using Stage = test::ArrivingShadersPackage::Stage;
+
+    class AskingPart final : public RenderWorld3D::Part {
+      public:
+        AskingPart(const Shaders3D& packages, Mesh3D shown) : shaders(packages), mesh(std::move(shown)) {}
+
+        void prepare(RenderWorld3D& world) override {
+            if (asks && !instance) {
+                instance = world.add({.mesh = mesh, .materials = {Material3D::create({.shader = shaders.getSurface("retro")})}});
+            }
+        }
+
+        void leave(RenderWorld3D& world) noexcept override {
+            if (instance) {
+                world.remove(*std::exchange(instance, std::nullopt));
+            }
+        }
+
+        bool asks = false;
+
+      private:
+        const Shaders3D& shaders;
+        Mesh3D mesh;
+        std::optional<MeshInstance3D> instance;
+    };
+
+    std::shared_ptr<test::ArrivingShadersPackage> arriving;
+    // clang-format off
+    test::EngineFixture fixture({}, nullptr, {.wrapPackage = [&arriving](std::shared_ptr<io::Package> package) {
+        arriving = std::make_shared<test::ArrivingShadersPackage>(std::move(package));
+        arriving->setStage(Stage::Code);
+        return arriving;
+    }});
+    core::Engine& engine = fixture.engine();
+    const Renderer3D& renderer = engine.getService<graphics3d::Renderer3D>();
+    const auto world = std::make_shared<RenderWorld3D>();
+    const auto part = std::make_shared<AskingPart>(engine.getService<graphics3d::Graphics3DPlugin>().getShaders(), makeMesh(engine, false));
+    world->addPart(part);
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 10.0F};
+    engine.getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([world, camera](core::Engine& drawn) {
+        drawn.getService<graphics3d::Renderer3D>().render(world, camera);
+    }));
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return renderer.getStats().views == 1 && engine.isFrameComplete(); }));
+
+    arriving->setStage(Stage::Index);
+    part->asks = true;
+    fixture.frames(4);
+    EXPECT_EQ(engine.getError(), nullptr);
+    EXPECT_FALSE(engine.isFrameComplete());
+    EXPECT_EQ(renderer.getStats().drawCalls, 0U);
+
+    arriving->setStage(Stage::Code);
+    EXPECT_TRUE(fixture.frameUntil([&] { return renderer.getStats().drawCalls > 0 && engine.isFrameComplete(); }));
+    EXPECT_EQ(engine.getError(), nullptr);
 }
 
 // Packages that could not come fail the first view with the reason, and an app that draws nothing in 3D starts and plays without them.

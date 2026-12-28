@@ -168,6 +168,8 @@ struct Renderer3D::State {
     State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings);
 
     [[nodiscard]] bool waitsForShaders();
+    void holdViews();
+    void clearWaitingCells(graphics::FrameComposer& composer);
     void loadShaders();
 
     // The frames that a slot keeps its images while no view takes it, about a second, so a view that comes back soon goes on with them.
@@ -260,6 +262,9 @@ struct Renderer3D::State {
     // The images of cells that asked for a drawing while the shader packages of 3D still read.
     std::vector<std::shared_ptr<ViewCells3D>> waitingCells;
     bool waitedForShaders = false;
+
+    // Whether the views of the frame leave it without drawing, since a part of their worlds asked for a surface shader whose code has not arrived.
+    bool holdsViews = false;
     core::LifetimeSource reading;
 };
 
@@ -326,6 +331,30 @@ bool Renderer3D::State::waitsForShaders() {
     }
 
     return !loaded;
+}
+
+// The cells of a held view keep the frame after it from taking them for drawn.
+void Renderer3D::State::holdViews() {
+    holdsViews = true;
+    for (std::size_t index = 0; index < shared.viewCount; ++index) {
+        if (shared.views[index].cells) {
+            waitingCells.push_back(shared.views[index].cells);
+        }
+    }
+}
+
+void Renderer3D::State::clearWaitingCells(graphics::FrameComposer& composer) {
+    if (waitingCells.empty()) {
+        return;
+    }
+
+    // clang-format off
+    composer.getRenderGraph().addStep("haylen-cells3d", [this](const graphics::RenderGraph&) {
+        for (const std::shared_ptr<ViewCells3D>& cells : waitingCells) {
+            cellViews.clearCells(*cells);
+        }
+    });
+    // clang-format on
 }
 
 // The programs are made once the shader packages of 3D are read, before the first view draws, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
@@ -1289,6 +1318,12 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.shared.views[index].world->prepareParts();
     }
 
+    // A part may ask for a surface shader of the engine only as it prepares, such as particles that show for the first time, whose code a page then still brings. A frame without a view of 3D asks for no shader.
+    if (current.shared.viewCount > 0 && current.waitsForShaders()) {
+        current.holdViews();
+        return;
+    }
+
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
         current.shared.views[index].world->updateLodGroups();
     }
@@ -1492,6 +1527,11 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
 
 void Renderer3D::upload(graphics::FrameComposer& composer) {
     State& current = *state;
+    if (current.holdsViews) {
+        current.clearWaitingCells(composer);
+        return;
+    }
+
     for (WorldBuffer3D& buffer : current.shared.buffers) {
         if (!buffer.drawn) {
             continue;
@@ -1545,15 +1585,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         // clang-format on
     }
 
-    if (!current.waitingCells.empty()) {
-        // clang-format off
-        composer.getRenderGraph().addStep("haylen-cells3d", [&current](const graphics::RenderGraph&) {
-            for (const std::shared_ptr<ViewCells3D>& cells : current.waitingCells) {
-                current.cellViews.clearCells(*cells);
-            }
-        });
-        // clang-format on
-    }
+    current.clearWaitingCells(composer);
 
     // A view holds still while it draws through the camera and the matrices of the frame before, its world keeps its instances and its lights, no block of its volume of voxels changes, it draws the same surfaces with the same meshes, materials and textures, none of which a render target, and the time of its world stays where it draws surface shaders, which may move with it.
     for (std::size_t index = 0; index < current.shared.viewCount; ++index) {
@@ -1608,7 +1640,7 @@ bool Renderer3D::readsScreen() const {
 
 // The passes of a view depend on what its draws find as they run, such as the pipelines that still compile, so they run in one step of the render graph.
 void Renderer3D::addOffscreenPasses(graphics::FrameComposer& composer, std::size_t entry) {
-    if (entry < ImageTransitions3D::kTransitionEntry) {
+    if (entry < ImageTransitions3D::kTransitionEntry && !state->holdsViews) {
         composer.getRenderGraph().addStep("haylen-view3d", [this, &composer, entry](const graphics::RenderGraph&) { renderView(composer, entry); });
     }
 }
@@ -1948,6 +1980,11 @@ bool Renderer3D::isSettling() const noexcept {
 // The image of the view covers its area of the destination, inside its scissor, replacing what lies there when the view clears to its color or its background image and over it otherwise.
 void Renderer3D::composite(std::size_t entry, const graphics::FramePass& pass) {
     State& current = *state;
+    const bool shows = entry < ImageTransitions3D::kTransitionEntry || entry >= ImageTransitions3D::kLensEntry;
+    if (current.holdsViews && shows) {
+        return;
+    }
+
     if (entry >= ImageTransitions3D::kLensEntry) {
         current.imageTransitions.compositeLens(current.imageTransitions.getLenses()[entry - ImageTransitions3D::kLensEntry], pass);
         return;
@@ -2017,8 +2054,9 @@ void Renderer3D::endFrame() noexcept {
     current.viewPreparations.prepareComing();
     current.settling = false;
 
-    // A frame that failed drew none of the faces, preparations and captures that it planned, so the next one draws them again.
-    const bool committed = current.shared.composer.hasCommittedFrame();
+    // A frame that failed or held its views drew none of the faces, preparations and captures that it planned, so the next one draws them again.
+    const bool held = std::exchange(current.holdsViews, false);
+    const bool committed = current.shared.composer.hasCommittedFrame() && !held;
     if (!committed) {
         current.lightProbeGrids.dropRays();
     }

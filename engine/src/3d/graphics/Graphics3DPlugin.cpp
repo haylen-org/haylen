@@ -878,10 +878,10 @@ void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
     }
 }
 
-// A frame shows a pipeline that still compiles by leaving out what it draws, and a point cloud whose first points still load by leaving out the cloud, so either is incomplete.
+// A frame shows a pipeline that still compiles by leaving out what it draws, a view whose shaders still arrive by leaving out the view and a point cloud whose first points still load by leaving out the cloud, so each of them is incomplete.
 void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     waters->endFrame();
-    if (renderer.isCompilingPipelines() || renderer.isAwaitingProbes() || waters->isWaiting() || cloudKit->isWaiting()) {
+    if (renderer.isCompilingPipelines() || renderer.isReadingShaders() || renderer.isAwaitingProbes() || waters->isWaiting() || cloudKit->isWaiting()) {
         engine.getFrames().markIncomplete();
     }
 }
