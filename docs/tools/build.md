@@ -1108,6 +1108,10 @@ Jolt takes an inertia below about a millionth of a kilogram square meter for non
 
 Jolt marks a body whose shape changed, so the next step finds its contacts again instead of taking them from the last step, and it takes the mark back only as that step ends. A state of a world that was saved before the change therefore restores a body that is still marked, and the steps after it differ in their last bits from those that ran after the save. The patch adds the call that takes the mark from one body, so a restored world marks exactly the bodies that were marked at the save.
 
+#### jolt-rolling-brakes.patch
+
+The vehicles of Jolt call a wheel locked as soon as its brake could stop the turning of the wheel alone within one step, which even a gentle brake can once the wheel turns slowly. A locked wheel then stands still while the ground passes under it, although it pushes the ground only with the torque of its brake, less than the tire could push, so a car that brakes softly drags its wheels over the last meters, and the tracks of a tank do the same. The patch lets the ground overcome the brake first and turn the wheel or the track with what is left of its push, as much as rolls it along. So a wheel under a brake that the tire grips against rolls with the ground and slows the vehicle by the torque of the brake, and it locks only under a brake that holds it with more than the tire can push. A track spreads the push over its wheels, so the ones that carry more take what a wheel in the air or on little load leaves, and a track that its brake only slows takes the torque of the brake once, where Jolt takes it from the track and then again from the ground. The controller of motorcycles builds on that of wheels, so it follows.
+
 #### clipper2-iterator.patch
 
 The core header of Clipper2 uses `std::back_inserter` without including the header `iterator`, which the standard library of Emscripten does not bring in through another header. The patch includes it.

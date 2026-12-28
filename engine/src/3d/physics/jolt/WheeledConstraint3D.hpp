@@ -31,9 +31,10 @@ class WheeledConstraint3D final : public WheeledVehicleMotion3D {
     [[nodiscard]] VehicleWheelState3D getWheel(std::size_t index) const override;
 
   private:
+    // The peaks of the friction curves of a tire, each a slip and a friction, and the friction of the ground under it.
     struct Tire {
-        float longitudinalPeak = 0.0F;
-        float lateralPeak = 0.0F;
+        math::Vec2 longitudinalPeak;
+        math::Vec2 lateralPeak;
         float ground = 0.0F;
     };
 
@@ -46,10 +47,10 @@ class WheeledConstraint3D final : public WheeledVehicleMotion3D {
     static constexpr float kDegreesPerRadian = 180.0F / math::Math::kPi;
 
     static void setCurve(JPH::LinearCurve& target, const std::vector<math::Vec2>& points, float slipScale);
-    [[nodiscard]] static float getPeak(const std::vector<math::Vec2>& points);
+    [[nodiscard]] static math::Vec2 getPeak(const std::vector<math::Vec2>& points);
     [[nodiscard]] JPH::WheeledVehicleController& getController() const;
     void combineFriction(JPH::uint wheelIndex, float& longitudinal, float& lateral, const JPH::Body& ground);
-    void limitTire(JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction) const;
+    void limitTire(JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction, float longitudinalSlip) const;
 
     JPH::PhysicsSystem& system;
     JPH::Ref<JPH::VehicleConstraint> constraint;

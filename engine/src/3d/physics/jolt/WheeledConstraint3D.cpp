@@ -73,8 +73,8 @@ WheeledConstraint3D::WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body&
     constraint->SetCombineFriction([this](JPH::uint wheelIndex, float& longitudinal, float& lateral, const JPH::Body& ground, const JPH::SubShapeID&) {
         combineFriction(wheelIndex, longitudinal, lateral, ground);
     });
-    getController().SetTireMaxImpulseCallback([this](JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction, float, float, float) {
-        limitTire(wheelIndex, longitudinal, lateral, suspensionImpulse, longitudinalFriction, lateralFriction);
+    getController().SetTireMaxImpulseCallback([this](JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction, float longitudinalSlip, float, float) {
+        limitTire(wheelIndex, longitudinal, lateral, suspensionImpulse, longitudinalFriction, lateralFriction, longitudinalSlip);
     });
     // clang-format on
 }
@@ -96,9 +96,8 @@ void WheeledConstraint3D::setCurve(JPH::LinearCurve& target, const std::vector<m
     }
 }
 
-float WheeledConstraint3D::getPeak(const std::vector<math::Vec2>& points) {
-    const auto friction = [](math::Vec2 point) { return point.y; };
-    return std::ranges::max(points, {}, friction).y;
+math::Vec2 WheeledConstraint3D::getPeak(const std::vector<math::Vec2>& points) {
+    return std::ranges::max(points, {}, &math::Vec2::y);
 }
 
 // A tire grips the ground with the geometric mean of its friction and the friction of the ground, and the wheel keeps the friction of the ground for the ellipse of its grip.
@@ -110,19 +109,19 @@ void WheeledConstraint3D::combineFriction(JPH::uint wheelIndex, float& longitudi
 }
 
 // A tire pushes the ground with at most the peak of each of its frictions times its load, and both pushes together stay within the ellipse of those peaks. The solver works the impulse along the wheel out first, so the impulse across the wheel keeps what the impulse along it left of the ellipse.
-void WheeledConstraint3D::limitTire(JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction) const {
-    longitudinal = longitudinalFriction * suspensionImpulse;
-    lateral = lateralFriction * suspensionImpulse;
-
+// The solver turns a wheel that holds exactly with the ground, without the small slip that a real tire takes for its push, so a tire under the slip of its peak pushes with up to that peak, and only a tire that slides past it follows its curve.
+void WheeledConstraint3D::limitTire(JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction, float longitudinalSlip) const {
     const Tire& tire = tires[wheelIndex];
-    const float longitudinalGrip = std::sqrt(tire.longitudinalPeak * tire.ground) * suspensionImpulse;
+    const float longitudinalGrip = std::sqrt(tire.longitudinalPeak.y * tire.ground) * suspensionImpulse;
+    longitudinal = longitudinalSlip <= tire.longitudinalPeak.x ? longitudinalGrip : longitudinalFriction * suspensionImpulse;
+    lateral = lateralFriction * suspensionImpulse;
     if (longitudinalGrip <= 0.0F) {
         return;
     }
 
     const auto& wheel = static_cast<const JPH::WheelWV&>(*constraint->GetWheel(wheelIndex));
     const float used = std::min(std::abs(wheel.GetLongitudinalLambda()) / longitudinalGrip, 1.0F);
-    const float lateralGrip = std::sqrt(tire.lateralPeak * tire.ground) * suspensionImpulse;
+    const float lateralGrip = std::sqrt(tire.lateralPeak.y * tire.ground) * suspensionImpulse;
     lateral = std::min(lateral, lateralGrip * std::sqrt(1.0F - used * used));
 }
 

@@ -84,19 +84,89 @@ class PhysicsVehicle3DTest : public ::testing::Test {
         return options;
     }
 
-    // Drives the car straight up to the speed in meters per second, then holds the full lock to the right with the throttle for five seconds.
-    [[nodiscard]] Turn turnHard(const WheeledVehicle3D::Options& options, float speed, float throttle) {
+    // Drives the car straight up to the speed in meters per second, then holds the full lock to the right with the throttle for five seconds, in the gear when it is given.
+    [[nodiscard]] Turn turnHard(WheeledVehicle3D::Options options, float speed, float throttle, std::optional<int> gear = std::nullopt) {
+        if (gear) {
+            options.gearbox.mode = VehicleGearbox3D::Mode::Manual;
+        }
+
         PhysicsWorld3D world({}, backend);
         addFloor(world);
         WheeledVehicle3D vehicle(world, options);
         drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+        if (gear) {
+            vehicle.setGear(1);
+        }
+
         vehicle.setInput({.forward = 1.0F});
         for (int step = 0; step < 900 && vehicle.getBody().getLinearVelocity().getLength() < speed; ++step) {
             world.step(kStep);
         }
 
+        if (gear) {
+            vehicle.setGear(*gear);
+        }
+
         vehicle.setInput({.forward = throttle, .right = 1.0F});
         return follow(world, vehicle, 300);
+    }
+
+    // The throttle that drives the rear wheels of the road car in the gear with the grip of the inside one, times the share.
+    // In a turn at the limit of its tires the car leans on its outside wheels, which leaves the inside rear one a quarter of the weight less half of what the turn moves across an axle.
+    [[nodiscard]] static float rearThrottle(const WheeledVehicle3D::Options& options, int gear, float share) {
+        const float friction = std::sqrt(options.wheels[2].longitudinalFriction[1].y);
+        const float height = 0.47F;
+        const float track = options.wheels[3].position.x - options.wheels[2].position.x;
+        const float inside = options.mass * math::Math::kStandardGravity * (0.25F - 0.5F * friction * height / track);
+        const float ratio = options.gearbox.gearRatios[static_cast<std::size_t>(gear - 1)] * options.differentials[0].ratio;
+        return share * 2.0F * friction * inside * options.wheels[2].radius / (options.engine.maxTorque * ratio);
+    }
+
+    // How a vehicle stopped: how far it went from the first touch of its brake, and the least and the most that each of its wheels slipped over the point of the floor it touches while it went faster than a walk.
+    struct Stop {
+        struct Slip {
+            float least = std::numeric_limits<float>::max();
+            float most = 0.0F;
+        };
+
+        float distance = 0.0F;
+        std::vector<Slip> slips;
+    };
+
+    // Rolls the vehicle over the floor at the speed in meters per second with its engine out of gear, then holds the input until it stands. The body takes no damping, so only the brake and the floor stop it. The slips count from the fifth step on, once the brake stopped the turning of the wheels that it locks.
+    template <typename Vehicle> [[nodiscard]] Stop brake(typename Vehicle::Options options, float speed, const typename Vehicle::Input& input) {
+        PhysicsWorld3D world({}, backend);
+        addFloor(world);
+        options.gearbox.mode = VehicleGearbox3D::Mode::Manual;
+        Vehicle vehicle(world, options);
+        vehicle.getBody().setLinearDamping(0.0F);
+        vehicle.setGear(0);
+        for (int step = 0; step < 120; ++step) {
+            vehicle.getBody().setLinearVelocity({0.0F, vehicle.getBody().getLinearVelocity().y, -speed});
+            world.step(kStep);
+        }
+
+        Stop stop{.slips = std::vector<typename Stop::Slip>(options.wheels.size())};
+        const math::Vec3 start = vehicle.getBody().getPosition();
+        vehicle.setInput(input);
+        for (int step = 0; step < 600 && vehicle.getBody().getLinearVelocity().getLength() > 0.05F; ++step) {
+            world.step(kStep);
+            for (std::size_t wheel = 0; step >= 4 && wheel < stop.slips.size(); ++wheel) {
+                const VehicleWheelState3D state = vehicle.getWheel(wheel);
+                const float moving = -vehicle.getBody().getVelocityAt(state.contactPoint).z;
+                if (!state.contact || moving <= 1.0F) {
+                    continue;
+                }
+
+                const float slip = std::abs(state.angularVelocity * options.wheels[wheel].radius - moving) / moving;
+                stop.slips[wheel].least = std::min(stop.slips[wheel].least, slip);
+                stop.slips[wheel].most = std::max(stop.slips[wheel].most, slip);
+            }
+        }
+
+        EXPECT_LT(vehicle.getBody().getLinearVelocity().getLength(), 0.1F);
+        stop.distance = (vehicle.getBody().getPosition() - start).getLength();
+        return stop;
     }
 
     // Steps the world and records how the vehicle takes the turn it is in.
@@ -266,6 +336,99 @@ TEST_F(PhysicsVehicle3DTest, BrakesToAStopWithoutTurningOrTipping) {
     EXPECT_GT(uprightness(vehicle), 0.98F);
 }
 
+// Brakes that ask the tires for less than they grip slow a car by their torque alone, over the distance that their force takes to stop the car and the turning of its wheels, while every wheel rolls with the ground until the car nearly stands. Brakes that ask for more lock the wheels, whose tires slide at their friction past the peak.
+TEST_F(PhysicsVehicle3DTest, LocksItsWheelsOnlyUnderABrakeStrongerThanTheGripOfItsTires) {
+    constexpr float kSpeed = 15.0F;
+    constexpr float kTorque = 600.0F;
+    WheeledVehicle3D::Options options = roadCar(Layout::Front);
+    for (WheeledVehicle3D::Wheel& wheel : options.wheels) {
+        wheel.maxBrakeTorque = kTorque;
+    }
+
+    // The inertia of a wheel of the backend in kilograms times square meters, which counts as mass at the rim.
+    constexpr float kWheelInertia = 0.9F;
+    const float radius = options.wheels[0].radius;
+    const float force = 4.0F * kTorque / radius;
+    const float mass = options.mass + 4.0F * kWheelInertia / (radius * radius);
+    ASSERT_LT(force, options.mass * math::Math::kStandardGravity);
+    const Stop rolling = brake<WheeledVehicle3D>(options, kSpeed, {.brake = 1.0F});
+    EXPECT_NEAR(rolling.distance / (kSpeed * kSpeed * mass / (2.0F * force)), 1.0F, 0.05F);
+    for (const Stop::Slip& slip : rolling.slips) {
+        EXPECT_LT(slip.most, 0.06F);
+    }
+
+    for (WheeledVehicle3D::Wheel& wheel : options.wheels) {
+        wheel.maxBrakeTorque = 4000.0F;
+    }
+
+    const Stop locked = brake<WheeledVehicle3D>(options, kSpeed, {.brake = 1.0F});
+    EXPECT_NEAR(locked.distance / (kSpeed * kSpeed / (2.0F * math::Math::kStandardGravity)), 1.0F, 0.05F);
+    for (const Stop::Slip& slip : locked.slips) {
+        EXPECT_FLOAT_EQ(slip.least, 1.0F);
+    }
+}
+
+// The hand brake locks the wheels it holds, while the others roll on.
+TEST_F(PhysicsVehicle3DTest, LocksTheRearWheelsByTheHandBrake) {
+    const Stop stop = brake<WheeledVehicle3D>(car(), 12.0F, {.handBrake = 1.0F});
+    for (const std::size_t wheel : {0U, 1U}) {
+        EXPECT_LT(stop.slips[wheel].most, 0.06F);
+        EXPECT_FLOAT_EQ(stop.slips[wheel + 2].least, 1.0F);
+    }
+}
+
+// The wheels of a motorcycle and the tracks of a tank roll with the ground under a brake that they grip against too, and a brake stronger than the tracks grip stops them.
+TEST_F(PhysicsVehicle3DTest, RollsTheWheelsOfAMotorcycleAndTheTracksOfATankUnderTheirBrakes) {
+    WheeledVehicle3D::Options bike = motorcycle();
+    for (WheeledVehicle3D::Wheel& wheel : bike.wheels) {
+        wheel.maxBrakeTorque = 120.0F;
+    }
+
+    for (const Stop::Slip& slip : brake<WheeledVehicle3D>(bike, 12.0F, {.brake = 1.0F}).slips) {
+        EXPECT_LT(slip.most, 0.06F);
+    }
+
+    // The tracks grip the floor with the geometric mean of both frictions, 2, times the weight, and this brake asks them for half of that.
+    TrackedVehicle3D::Options tracked = tank();
+    const float grip = 2.0F * tracked.mass * math::Math::kStandardGravity;
+    tracked.leftTrack.maxBrakeTorque = grip / 4.0F * tracked.wheels[tracked.leftTrack.drivenWheel].radius;
+    tracked.rightTrack.maxBrakeTorque = tracked.leftTrack.maxBrakeTorque;
+    const Stop rolling = brake<TrackedVehicle3D>(tracked, 8.0F, {.brake = 1.0F});
+    const float radius = tracked.wheels[tracked.leftTrack.drivenWheel].radius;
+    const float mass = tracked.mass + (tracked.leftTrack.inertia + tracked.rightTrack.inertia) / (radius * radius);
+    EXPECT_NEAR(rolling.distance / (8.0F * 8.0F * mass / grip), 1.0F, 0.05F);
+    for (const Stop::Slip& slip : rolling.slips) {
+        EXPECT_LT(slip.most, 0.06F);
+    }
+
+    tracked.leftTrack.maxBrakeTorque = 1000000.0F;
+    tracked.rightTrack.maxBrakeTorque = 1000000.0F;
+    for (const Stop::Slip& slip : brake<TrackedVehicle3D>(tracked, 8.0F, {.brake = 1.0F}).slips) {
+        EXPECT_FLOAT_EQ(slip.least, 1.0F);
+    }
+}
+
+// An engine that asks the tires for less than they grip never spins a wheel. The clutch closes on an engine that already idles, so the first moment of the way counts only once the car rolls as fast as the idle turns its wheels.
+TEST_F(PhysicsVehicle3DTest, SpeedsUpUnderTheGripOfItsTiresWithoutSpinningAWheel) {
+    PhysicsWorld3D world({}, backend);
+    addFloor(world);
+    WheeledVehicle3D vehicle(world, roadCar(Layout::All));
+    drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+    const WheeledVehicle3D::Options& options = vehicle.getOptions();
+    const float idle = options.engine.minRPM * 2.0F * math::Math::kPi / 60.0F / (options.gearbox.gearRatios[0] * options.differentials[0].ratio) * options.wheels[0].radius;
+    vehicle.setInput({.forward = 0.6F});
+    float slip = 0.0F;
+    for (int step = 0; step < 300; ++step) {
+        world.step(kStep);
+        for (std::size_t wheel = 0; -vehicle.getBody().getLinearVelocity().z > 1.1F * idle && wheel < 4; ++wheel) {
+            slip = std::max(slip, vehicle.getWheel(wheel).longitudinalSlip);
+        }
+    }
+
+    EXPECT_GT(-vehicle.getBody().getLinearVelocity().z, 12.0F);
+    EXPECT_LT(slip, 0.06F);
+}
+
 // Steering right at a moderate speed turns the car clockwise as seen from above, while its anti-roll bars keep it upright.
 TEST_F(PhysicsVehicle3DTest, CornersStablyWhereItSteers) {
     PhysicsWorld3D world({}, backend);
@@ -404,37 +567,44 @@ TEST_F(PhysicsVehicle3DTest, HoldsAFullLockWithFrontAndAllWheelDrive) {
     }
 }
 
-// The power takes its share of the grip of the rear tires, so a car whose rear wheels drive turns tighter under the throttle than one whose front wheels drive. It holds its full lock off the throttle and at a part throttle, swings its rear out only once the full throttle spins its rear wheels, and never rolls over.
+// The power takes its share of the grip of the rear tires, so a car whose rear wheels drive turns tighter under the throttle than one whose front wheels drive. In every gear it holds its full lock up to the throttle that the inside rear wheel still grips against, swings its rear out only once the full throttle spins its rear wheels, and never rolls over.
 TEST_F(PhysicsVehicle3DTest, HoldsAFullLockWithRearWheelDriveUntilTheFullThrottleSwingsItsRearOut) {
     const Turn front = turnHard(roadCar(Layout::Front), 8.0F, 0.5F);
     const Turn rear = turnHard(roadCar(Layout::Rear), 8.0F, 0.5F);
     EXPECT_LT(rear.turned, front.turned);
 
+    const WheeledVehicle3D::Options options = roadCar(Layout::Rear);
     for (const float speed : {8.0F, 14.0F}) {
-        for (const float throttle : {0.0F, 0.3F}) {
-            const Turn turn = turnHard(roadCar(Layout::Rear), speed, throttle);
-            SCOPED_TRACE(testing::Message() << speed << " meters per second, throttle " << throttle);
-            EXPECT_GT(turn.lowest, 0.9F);
-            EXPECT_LT(turn.slide, 0.3F);
-            EXPECT_LT(turn.turned, -1.0F);
+        for (const int gear : {1, 2, 3}) {
+            for (const float share : {0.0F, 1.0F}) {
+                const float throttle = rearThrottle(options, gear, share);
+                const Turn turn = turnHard(options, speed, throttle, gear);
+                SCOPED_TRACE(testing::Message() << speed << " meters per second, gear " << gear << ", throttle " << throttle);
+                EXPECT_GT(turn.lowest, 0.9F);
+                EXPECT_LT(turn.slide, 0.3F);
+                EXPECT_LT(turn.turned, -1.0F);
+            }
         }
     }
 
-    const Turn power = turnHard(roadCar(Layout::Rear), 8.0F, 1.0F);
+    const Turn power = turnHard(options, 8.0F, 1.0F);
     EXPECT_GT(power.lowest, 0.9F);
     EXPECT_GT(power.slide, 1.0F);
 }
 
-// Rear tires that grip more across the wheel than the front ones, as a road car takes them, keep a car whose rear wheels drive from spinning at half throttle at its full lock, where the same car on the same tires all around swings its rear out.
+// Rear tires that grip more across the wheel than the front ones, as a road car takes them, keep the rear of a car whose rear wheels drive within the lock of its front wheels, which can still catch it, under a throttle past the grip of its inside rear wheel, where the same car on the same tires all around swings its rear out past that lock.
 TEST_F(PhysicsVehicle3DTest, HoldsTheRearOfARearWheelDriveCarOnRearTiresThatGripMore) {
     const std::vector<math::Vec2> rearTire{{0.0F, 0.0F}, {0.05F, 1.4F}, {0.35F, 1.2F}};
+    const WheeledVehicle3D::Options options = roadCar(Layout::Rear);
+    const float lock = options.wheels[0].maxSteerAngle;
+    const float throttle = rearThrottle(options, 2, 1.4F);
     for (const float speed : {8.0F, 14.0F}) {
-        const Turn plain = turnHard(roadCar(Layout::Rear), speed, 0.5F);
-        const Turn gripped = turnHard(roadCar(Layout::Rear, rearTire), speed, 0.5F);
+        const Turn plain = turnHard(options, speed, throttle, 2);
+        const Turn gripped = turnHard(roadCar(Layout::Rear, rearTire), speed, throttle, 2);
         SCOPED_TRACE(testing::Message() << speed << " meters per second");
-        EXPECT_GT(plain.slide, 0.75F);
+        EXPECT_GT(plain.slide, lock);
         EXPECT_GT(gripped.lowest, 0.9F);
-        EXPECT_LT(gripped.slide, 0.75F);
+        EXPECT_LT(gripped.slide, lock);
         EXPECT_LT(gripped.turned, -1.0F);
     }
 }

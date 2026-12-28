@@ -1,0 +1,104 @@
+--- a/Jolt/Physics/Vehicle/TrackedVehicleController.cpp
++++ b/Jolt/Physics/Vehicle/TrackedVehicleController.cpp
+@@ -309,6 +309,7 @@
+ 			{
+ 				// Slow down the track
+ 				t.mAngularVelocity -= Sign(t.mAngularVelocity) * brake_torque * inDeltaTime / t.mInertia;
++				brake_torque = 0.0f;
+ 			}
+ 		}
+ 
+@@ -370,8 +371,22 @@
+ 			float min_longitudinal_impulse, max_longitudinal_impulse;
+ 			if (w->mBrakeImpulse != 0.0f)
+ 			{
+-				// Limit brake force by max tire friction
+-				float brake_impulse = min(w->mBrakeImpulse, max_longitudinal_friction_impulse);
++				// The brakes stopped the track on its own, so the floor has to overcome the brakes first and then turns the track along until it rolls with the floor.
++				// The track spreads that impulse over its wheels, so a wheel takes what the others leave of it up to its own friction, and the track stays locked only when the brakes hold it with more than all its wheels can push.
++				float track_impulse = 0.0f;
++				float others_impulse = 0.0f;
++				for (uint wheel_index : track.mWheels)
++				{
++					const WheelTV *other = static_cast<const WheelTV *>(mConstraint.GetWheels()[wheel_index]);
++					if (other->HasContact())
++					{
++						track_impulse += other->mBrakeImpulse;
++						if (other != w)
++							others_impulse += other->GetLongitudinalLambda();
++					}
++				}
++				track_impulse += abs(relative_longitudinal_velocity) * track.mInertia / Square(mConstraint.GetWheels()[track.mDrivenWheel]->GetSettings()->mRadius);
++				float brake_impulse = Clamp(track_impulse - abs(others_impulse), 0.0f, max_longitudinal_friction_impulse);
+ 
+ 				// Check which direction the brakes should be applied (we don't want to apply an impulse that would accelerate the vehicle)
+ 				if (relative_longitudinal_velocity >= 0.0f)
+@@ -385,7 +400,7 @@
+ 					max_longitudinal_impulse = brake_impulse;
+ 				}
+ 
+-				// Longitudinal impulse, note that we assume that once the wheels are locked that the brakes have more than enough torque to keep the wheels locked so we exclude any rotation deltas
++				// Longitudinal impulse
+ 				impulse |= w->SolveLongitudinalConstraintPart(mConstraint, min_longitudinal_impulse, max_longitudinal_impulse);
+ 			}
+ 			else
+@@ -407,6 +422,30 @@
+ 			}
+ 		}
+ 
++	// The part of the impulses that the brakes did not take turns the track
++	for (VehicleTrack &t : mTracks)
++	{
++		float track_brake_impulse = 0.0f;
++		float track_impulse = 0.0f;
++		for (uint wheel_index : t.mWheels)
++		{
++			const WheelTV *w = static_cast<const WheelTV *>(mConstraint.GetWheels()[wheel_index]);
++			if (w->HasContact())
++			{
++				track_brake_impulse += w->mBrakeImpulse;
++				track_impulse += w->GetLongitudinalLambda();
++			}
++		}
++
++		if (track_brake_impulse != 0.0f)
++		{
++			float turning_impulse = max(abs(track_impulse) - track_brake_impulse, 0.0f);
++			t.mAngularVelocity = -Sign(track_impulse) * turning_impulse * mConstraint.GetWheels()[t.mDrivenWheel]->GetSettings()->mRadius / t.mInertia;
++			for (uint wheel_index : t.mWheels)
++				static_cast<WheelTV *>(mConstraint.GetWheels()[wheel_index])->CalculateAngularVelocity(mConstraint);
++		}
++	}
++
+ 	for (Wheel *w_base : mConstraint.GetWheels())
+ 		if (w_base->HasContact())
+ 		{
+--- a/Jolt/Physics/Vehicle/WheeledVehicleController.cpp
++++ b/Jolt/Physics/Vehicle/WheeledVehicleController.cpp
+@@ -683,8 +683,10 @@
+ 			float min_longitudinal_impulse, max_longitudinal_impulse;
+ 			if (w->mBrakeImpulse != 0.0f)
+ 			{
+-				// Limit brake force by max tire friction
+-				float brake_impulse = min(w->mBrakeImpulse, max_longitudinal_friction_impulse);
++				// The brakes stopped the wheel on its own, so the floor has to overcome the brakes first and then turns the wheel along until it rolls with the floor.
++				// Limit both by max tire friction, so the wheel stays locked only when the brakes hold it with more than the tire can push.
++				float rolling_impulse = abs(relative_longitudinal_velocity) * settings->mInertia / Square(settings->mRadius);
++				float brake_impulse = min(w->mBrakeImpulse + rolling_impulse, max_longitudinal_friction_impulse);
+ 
+ 				// Check which direction the brakes should be applied (we don't want to apply an impulse that would accelerate the vehicle)
+ 				if (relative_longitudinal_velocity >= 0.0f)
+@@ -698,8 +700,12 @@
+ 					max_longitudinal_impulse = brake_impulse;
+ 				}
+ 
+-				// Longitudinal impulse, note that we assume that once the wheels are locked that the brakes have more than enough torque to keep the wheels locked so we exclude any rotation deltas
++				// Longitudinal impulse
+ 				impulse |= w->SolveLongitudinalConstraintPart(mConstraint, min_longitudinal_impulse, max_longitudinal_impulse);
++
++				// The part of the impulse that the brakes did not take turns the wheel
++				float turning_impulse = max(abs(w->GetLongitudinalLambda()) - w->mBrakeImpulse, 0.0f);
++				w->SetAngularVelocity(-Sign(w->GetLongitudinalLambda()) * turning_impulse * settings->mRadius / settings->mInertia);
+ 			}
+ 			else
+ 			{
