@@ -30,6 +30,7 @@ void MarbleApp::start(haylen::core::Engine& engine) {
     static constexpr std::string_view kActions = "input/actions.json";
     engine.getService<haylen::input::ActionMaps>().getDefault()->load(haylen::core::JsonReader::parse(engine.getPackage().readAssetText(kActions), kActions));
 
+    engine.getService<Sounds>().loadCues();
     loadInterface(engine);
     const Launch launch = Launch::read(engine.getLaunchArguments());
     haylen::core::SceneManager& scenes = engine.getService<haylen::core::SceneManager>();

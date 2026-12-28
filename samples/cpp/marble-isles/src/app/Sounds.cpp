@@ -23,6 +23,9 @@ void Sounds::define(haylen::core::PluginDefinition& definition) {
 
 void Sounds::start(haylen::core::Engine& engine) {
     app = &engine;
+}
+
+void Sounds::loadCues() {
     std::ranges::transform(kFiles, cues.begin(), [this](std::string_view file) { return load(file); });
     rolling = load("roll");
 }

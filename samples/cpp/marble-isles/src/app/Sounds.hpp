@@ -33,6 +33,8 @@ class Sounds final : public haylen::core::Plugin {
     void define(haylen::core::PluginDefinition& definition) override;
     void start(haylen::core::Engine& engine) override;
 
+    // Loads the cues, which the app asks for once its content is on the device.
+    void loadCues();
     void play(Cue cue, float volume = 1.0F, float pitch = 1.0F);
 
     // Lets the marble sound as fast as it rolls, from 0 for a marble that lies still or flies to 1.
