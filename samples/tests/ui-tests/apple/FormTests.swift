@@ -67,7 +67,7 @@ class FormTests: TestProjectCase {
     // Keeps the sign in of the test in the Passwords app, as a person adds a password there by hand.
     func savePassword() {
         let passwords = Self.passwords
-        passwords.launch()
+        launchPasswords()
         waitFor(passwords.buttons["Add"]).tap()
         typeIntoPasswordsField("Website or Label", Self.website)
         typeIntoPasswordsField("User Name", Self.username)
@@ -79,10 +79,26 @@ class FormTests: TestProjectCase {
     // Removes every password of the website of the test from the Passwords app and from its deleted passwords, so the simulator keeps nothing of the test. It does nothing when the app keeps none.
     func removeSavedPassword() {
         let passwords = Self.passwords
-        passwords.launch()
+        launchPasswords()
         removeEntries(from: "All", buttons: ["Edit", "Delete Password"])
         removeEntries(from: "Deleted", buttons: ["Delete"])
         passwords.terminate()
+    }
+
+    // Launches the Passwords app, and the first time it opens on a simulator closes the welcome that covers its categories and refuses the notifications that it then asks for.
+    func launchPasswords() {
+        let passwords = Self.passwords
+        passwords.launch()
+        let welcome = passwords.buttons["Continue"].firstMatch
+        let add = passwords.buttons["Add"].firstMatch
+        waitUntil("The Passwords app shows neither its categories nor its welcome.") {
+            if Self.system.alerts.firstMatch.exists {
+                answerAlert(.deny)
+            } else if welcome.exists && welcome.isHittable {
+                welcome.tap()
+            }
+            return !welcome.exists && add.exists && add.isHittable
+        }
     }
 
     // Deletes every entry of the test in a category of the Passwords app with the buttons that lead to the deletion of one.

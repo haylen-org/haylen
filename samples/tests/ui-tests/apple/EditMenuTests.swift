@@ -15,9 +15,10 @@ class EditMenuTests: TestProjectCase {
     func testSelectAllLetsTheKeyboardReplaceTheText() throws {
         let field = titleField()
         try pick("Select All", on: field)
+        // The field names no `autocapitalize`, so its keyboard capitalizes the first letter of the sentence that replaces the text.
         typeOnKeyboard("ilha")
-        waitUntil("The field reads \"\(field.value as? String ?? "nothing")\" instead of \"ilha\".") {
-            field.value as? String == "ilha"
+        waitUntil("The field reads \"\(field.value as? String ?? "nothing")\" instead of \"Ilha\".") {
+            field.value as? String == "Ilha"
         }
         try saveScreenshot("edit-menu-select-all")
     }
