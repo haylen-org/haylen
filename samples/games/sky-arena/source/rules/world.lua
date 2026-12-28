@@ -201,7 +201,7 @@ function World.hurt(state, plane, by)
     end
 end
 
--- Brings a plane down. It drops a part of its stars and loses half of them, and the pilot who hit it last takes three.
+-- Brings a plane down. It drops a part of its stars and loses half of them, and the pilot who hit it last takes three. A duel counts rounds instead, whose point waits for the end of the round.
 function World.down(state, plane, by)
     local loser, winner = state.roster[plane.slot], state.roster[by]
     plane.fallen, plane.boost = Plane.fallTime, false
@@ -216,7 +216,7 @@ function World.down(state, plane, by)
 
     if winner then
         winner.downs = math.min(9999, winner.downs + 1)
-        winner.score = math.min(9999, winner.score + (state.mode == 'duel' and 1 or 3))
+        winner.score = math.min(9999, winner.score + (state.mode == 'duel' and 0 or 3))
     end
 end
 
@@ -337,7 +337,7 @@ function World.play(state, rules)
     end
 end
 
--- The storm closes in after 20 seconds, so no round goes on forever. A round ends once the plane that fell touched the sea.
+-- The storm closes in after 20 seconds, so no round goes on forever. A round ends once the plane that fell touched the sea, and gives its point to the pilot who still flies, or to nobody when both fell.
 function World.playDuel(state, rules)
     if state.time > 1200 then
         state.radius = math.max(rules.smallest, state.radius - 0.9)
@@ -348,9 +348,14 @@ function World.playDuel(state, rules)
         return
     end
 
-    local winner = first.fallen == 0 and 1 or second.fallen == 0 and 2 or 0
-    state.winner = winner
-    if winner > 0 and state.roster[winner].score >= rules.wins then
+    local slot = first.fallen == 0 and 1 or second.fallen == 0 and 2 or 0
+    local winner = state.roster[slot]
+    state.winner = slot
+    if winner then
+        winner.score = winner.score + 1
+    end
+
+    if winner and winner.score >= rules.wins then
         state.phase, state.timer = 'over', 360
     else
         state.phase, state.timer = 'point', 100
