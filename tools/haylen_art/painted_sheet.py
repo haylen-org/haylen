@@ -12,11 +12,13 @@ class PaintedSheet:
 
     # The alpha above which a pixel counts as part of what an image shows.
     VISIBLE = 128
+    # How strong the magenta of a pixel is where the painting shows nothing else. A painted background is never quite even, so this lies a little under the pure magenta.
+    FULL_MAGENTA = 235
 
     @staticmethod
     def coverage(red: int, green: int, blue: int) -> float:
         """Returns how much of a pixel is the painted subject rather than the magenta behind it."""
-        return min(1.0, max(0.0, 1.0 - (min(red, blue) - green - 30) / 225))
+        return min(1.0, max(0.0, 1.0 - (min(red, blue) - green - 30) / (PaintedSheet.FULL_MAGENTA - 30)))
 
     @staticmethod
     def unmixed(red: int, green: int, blue: int, alpha: float) -> bytes:
