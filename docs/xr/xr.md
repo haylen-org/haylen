@@ -214,7 +214,7 @@ The simulator composes no layers, which the 3D renderer then draws into the view
 
 ## A complete app
 
-The sample [`samples/xr/sculpture-gallery`](../../samples/xr/sculpture-gallery/README.md) brings the parts of these guides together: a flat mode with the ways into XR in its bar, controllers and hands, GUIs on panels of the world, a teleport on a navigation mesh, turns in steps, and a mode that shows one piece in the room of the person.
+The sample [`samples/xr/tabletop-island`](../../samples/xr/tabletop-island/README.md) brings the parts of these guides together: a flat mode with the ways into XR over its bar, bare hands and controllers that hold the same things, a GUI on a sign of the world, captions, a teleport on a navigation mesh, turns in steps, and a mode that puts a living island on the table of the person, where an anchor keeps it.
 
 ## C++
 
