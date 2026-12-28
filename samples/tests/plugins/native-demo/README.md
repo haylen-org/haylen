@@ -705,7 +705,7 @@ end)
 
 ### demo.startMicrophone(), demo.stopMicrophoneAsync(), demo.microphoneStream(), demo.onMicrophoneLevel(listener)
 
-Starts the microphone once the person allowed it and returns `{sampleRate, channels, language}` inside a task. The native part pushes mono floats into the audio stream `microphone`, which `demo.microphoneStream()` returns and the app plays or reads, and sends `microphoneLevel` with `{level, language}`, the level of the newest samples from 0 to 1, about ten times per second. On iOS the plugin switches the audio session to record while the microphone runs and restores it afterwards.
+Starts the microphone once the person allowed it and returns `{sampleRate, channels, language}` inside a task. The native part pushes mono floats into the audio stream `microphone`, which `demo.microphoneStream()` returns and the app plays or reads, and sends `microphoneLevel` with `{level, language}`, the level of the newest samples from 0 to 1, about ten times per second. The plugin adds a request with `record` to the audio session of the app while the microphone runs.
 
 ```lua
 local async = require('async')

@@ -1,5 +1,6 @@
 -- Lua API of the Native Demo plugin, which an app loads with `require('native-demo')`. Swift on Apple platforms, Kotlin on Android, JavaScript on the web and the desktop half of its engine part on the desktops answer its calls and send its events, with the APIs of each platform alone.
 local haylen = require('haylen')
+local audio = require('haylen.audio')
 local bridge = require('haylen.bridge')
 
 local handle = bridge.plugin('native-demo')
@@ -282,11 +283,29 @@ end
 
 -- Starts the microphone, once the person allowed it, whose samples the native part pushes into the audio stream `microphone`, and returns `{sampleRate, channels, language}` inside a task, or `nil`, the message and the failure. The native part sends `microphoneLevel` with `{level, language}`, the level from 0 to 1, about ten times per second.
 function demo.startMicrophone()
-    return demo.callWithAccess('microphone', 'startMicrophone')
+    local recording = audio.addSessionRequest({category = 'playback', mixWithOthers = true, record = true})
+    local started, message, failure = demo.callWithAccess('microphone', 'startMicrophone')
+    if failure then
+        recording:disconnect()
+        return nil, message, failure
+    end
+
+    demo.endRecording()
+    demo.recording = recording
+    return started
 end
 
 function demo.stopMicrophoneAsync()
+    demo.endRecording()
     return handle:callAsync('stopMicrophone')
+end
+
+-- Ends the request that keeps the audio session recording while the microphone runs.
+function demo.endRecording()
+    if demo.recording then
+        demo.recording:disconnect()
+        demo.recording = nil
+    end
 end
 
 -- The audio stream of the microphone, or `nil` until the native part opened it.
