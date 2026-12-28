@@ -60,7 +60,7 @@ class TerrainGround3D final {
     const physics3d::Physics3DPlugin& physics;
     std::shared_ptr<physics3d::PhysicsWorld3D> attached;
     std::vector<std::shared_ptr<Slab>> slabs;
-    float friction = 0.2F;
+    float friction = physics3d::Body3D::kDefaultFriction;
     float restitution = 0.0F;
 };
 

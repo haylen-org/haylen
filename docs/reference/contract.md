@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 504 of the contract.
+The engine follows version 505 of the contract.
 
 ## The context ai
 
@@ -15623,7 +15623,7 @@ A new rigid character, whose every option counts as it is.
 | `up` | `vec3` | The up direction, of length 1. |
 | `maxSlopeAngle` | `f32` | The steepest slope that the character stands on, in radians. |
 | `mass` | `f32` | The mass in kilograms. |
-| `friction` | `f32` | The friction of its body. |
+| `friction` | `f32` | The friction of its body, which combines with that of the ground by the smaller of the two. |
 | `gravityScale` | `f32` | The share of the gravity that its body feels. |
 | `category` | `u32` | The categories of its body. |
 | `mask` | `u32` | The categories that its body collides with. |

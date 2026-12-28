@@ -7,7 +7,7 @@
 
 namespace haylen::physics3d::jolt {
 
-// Every contact below the character may hold it, so the slope alone decides whether it stands. Jolt makes the body with the character, or none when the physics system is full, which the character tells from the missing id. The calls skip the locks of the bodies, since the thread that steps the world makes them between steps.
+// Every contact below the character may hold it, so the slope alone decides whether it stands. The ground slows the velocity that the app gives by the friction of the character at most, whatever the ground is. Jolt makes the body with the character, or none when the physics system is full, which the character tells from the missing id. The calls skip the locks of the bodies, since the thread that steps the world makes them between steps.
 DynamicCharacter3D::DynamicCharacter3D(Simulation3D& owner, const RigidCharacter3D::Options& options) : simulation(owner) {
     JPH::CharacterSettings settings;
     settings.SetEmbedded();
@@ -27,6 +27,7 @@ DynamicCharacter3D::DynamicCharacter3D(Simulation3D& owner, const RigidCharacter
 
     character->AddToPhysicsSystem(JPH::EActivation::Activate, false);
     simulation.adoptCharacterBody(character->GetBodyID(), options.shape, options.mass);
+    simulation.setCombineRule(Converter3D::fromJoltBody(character->GetBodyID()), Body3D::Material::Friction, Body3D::CombineRule::Minimum);
 }
 
 // Jolt destroys the body with the character once it left the physics system.

@@ -55,7 +55,7 @@ function BodiesShapes:enter()
     self.world = world
     self.floor = world:addBody({type = 'static', shape = physics3d.newBox({12, 0.2, 7}), position = {0, -0.1, 0}})
     self.statics = {
-        world:addBody({type = 'static', shape = physics3d.newBox({3.6, 0.2, 3}), position = {-2.6, 1.3, 0}, rotation = m.fromAxisAngle({0, 0, 1}, math.rad(-20))}),
+        world:addBody({type = 'static', shape = physics3d.newBox({3.6, 0.2, 3}), position = {-2.6, 1.3, 0}, rotation = m.fromAxisAngle({0, 0, 1}, math.rad(-20)), friction = 0.2, frictionCombine = 'minimum'}),
         world:addBody({type = 'static', shape = physics3d.newBox({0.2, 1.2, 7}), position = {-5.9, 0.6, 0}}),
         world:addBody({type = 'static', shape = physics3d.newBox({0.2, 1.2, 7}), position = {5.9, 0.6, 0}}),
         world:addBody({type = 'static', shape = physics3d.newBox({12, 0.5, 0.2}), position = {0, 0.25, -3.4}}),

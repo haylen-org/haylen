@@ -37,6 +37,9 @@ class Body3D final {
         LinearCast,
     };
 
+    // The friction of a body that names none, that of a common floor, such as wood or concrete, as in 2D physics.
+    static constexpr float kDefaultFriction = 0.6F;
+
     // How the friction or restitution of two touching bodies combine. Of the rules of the two bodies, the one that comes later in this list wins.
     enum class CombineRule : std::uint8_t {
         Average,
@@ -91,7 +94,7 @@ class Body3D final {
         float gravityScale = 1.0F;
         float maxLinearSpeed = 500.0F;
         float maxAngularSpeed = 47.1238898F;
-        float friction = 0.2F;
+        float friction = kDefaultFriction;
         float restitution = 0.0F;
         CombineRule frictionCombine = CombineRule::Average;
         CombineRule restitutionCombine = CombineRule::Average;

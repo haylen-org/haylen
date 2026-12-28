@@ -7368,7 +7368,7 @@
             {
               "name": "friction",
               "type": "f32",
-              "documentation": "The friction of its body."
+              "documentation": "The friction of its body, which combines with that of the ground by the smaller of the two."
             },
             {
               "name": "gravityScale",

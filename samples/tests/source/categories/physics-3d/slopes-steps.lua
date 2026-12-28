@@ -42,7 +42,7 @@ function SlopesSteps:enter()
         end
         local half = {world = world, slope = statics[1], pane = index}
         if index == 1 then
-            half.walker = world:addBody({shape = standing, position = SlopesSteps.start, locks = {rotationX = true, rotationY = true, rotationZ = true}, friction = 0.2})
+            half.walker = world:addBody({shape = standing, position = SlopesSteps.start, locks = {rotationX = true, rotationY = true, rotationZ = true}, friction = 0.2, frictionCombine = 'minimum'})
         else
             half.character = world:addCharacter({shape = standing, position = SlopesSteps.start, stepHeight = self.stepHeight, maxSlopeAngle = math.rad(self.maxSlope)})
             half.walker = half.character.body

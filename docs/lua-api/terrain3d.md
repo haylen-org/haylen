@@ -374,7 +374,7 @@ The `terrain3d` component of [3D nodes](nodes3d.md) draws a terrain at the place
 | `blendDepth`, `slopeStart`, `slopeFinish`, `farStart`, `farFinish`, `farScale`, `stochasticCell` | number | as [`terrain3d.newSurface`](#terrain3dnewsurfaceoptions) | How a material of the terrain surface shader blends and tiles the paint layers. |
 | `layerTiles`, `layerRoughness`, `layerMetallic`, `layerNormalStrength` | list of numbers | `{}` | The look of each paint layer in order, as the `layers` of [`terrain3d.newSurface`](#terrain3dnewsurfaceoptions). A layer past the end of a list takes the default. |
 | `collider` | boolean | `false` | Whether the terrain collides in the physics world of its node. |
-| `friction` and `restitution` | number | `0.2` and `0` | The friction and the bounce of the collider. |
+| `friction` and `restitution` | number | `0.6` and `0` | The friction and the bounce of the collider. |
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -712,7 +712,7 @@ The first adds a tile and returns its number. The second replaces the tile of a 
 | `collider` | string | `'none'` | What the tile collides with: `'none'`, `'box'` for the box around its triangles, `'hull'` for their convex hull and `'mesh'` for the triangles themselves. |
 | `colliderMesh` | `MeshData3D` | none | Simpler triangles for the collider in the space of the tile, in place of those of the mesh. |
 | `colliderNode` | string | none | The node of the model that gives those triangles. |
-| `friction` and `restitution` | number | `0.2` and `0` | The friction and the bounce of the collider. |
+| `friction` and `restitution` | number | `0.6` and `0` | The friction and the bounce of the collider. |
 | `navigable` | boolean | `true` | Whether the tile is part of the geometry of navigation. |
 | `navigationMesh` | `MeshData3D` | none | Simpler triangles for navigation in the space of the tile. |
 | `navigationNode` | string | none | The node of the model that gives those triangles. |

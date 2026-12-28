@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
 #include "haylen/3d/terrain/TerrainSurface3D.hpp"
 #include "haylen/core/Connection.hpp"
@@ -55,7 +56,7 @@ class TerrainComponent3D final : public nodes::ComponentType {
         std::vector<float> layerMetallic{};
         std::vector<float> layerNormalStrength{};
         bool collider = false;
-        float friction = 0.2F;
+        float friction = physics3d::Body3D::kDefaultFriction;
         float restitution = 0.0F;
 
         static void describe(core::TypeBuilder<Settings>& type);

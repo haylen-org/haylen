@@ -13,6 +13,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
+#include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -43,7 +44,7 @@ class Tileset3D final : public std::enable_shared_from_this<Tileset3D> {
         bool castsShadows = true;
         Collider collider = Collider::None;
         std::shared_ptr<const graphics3d::MeshData3D> colliderMesh{};
-        float friction = 0.2F;
+        float friction = physics3d::Body3D::kDefaultFriction;
         float restitution = 0.0F;
         bool navigable = true;
         std::shared_ptr<const graphics3d::MeshData3D> navigationMesh{};

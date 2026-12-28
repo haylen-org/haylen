@@ -32,7 +32,7 @@ class SoftBody3D final {
         float linearDamping = 0.1F;
         float maxLinearSpeed = 500.0F;
         float gravityScale = 1.0F;
-        float friction = 0.2F;
+        float friction = Body3D::kDefaultFriction;
         float restitution = 0.0F;
         float vertexRadius = 0.0F;
         bool sleepEnabled = true;

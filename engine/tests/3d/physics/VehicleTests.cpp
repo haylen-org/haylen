@@ -285,6 +285,34 @@ TEST_F(PhysicsVehicle3DTest, CornersStablyWhereItSteers) {
     EXPECT_LT(turned, -1.0F);
 }
 
+// Nobody names the friction of a common street, which holds a car in a bend at 36 kilometers an hour.
+TEST_F(PhysicsVehicle3DTest, CornersWithoutSkiddingOnAGroundWithTheDefaultFriction) {
+    PhysicsWorld3D world({}, backend);
+    world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {1000.0F, 1.0F, 1000.0F}}), .position = {0.0F, -0.5F, 0.0F}});
+    WheeledVehicle3D vehicle(world, roadCar(Layout::Front));
+    drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+    vehicle.setInput({.forward = 0.5F});
+    for (int step = 0; step < 900 && vehicle.getBody().getLinearVelocity().getLength() < 10.0F; ++step) {
+        world.step(kStep);
+    }
+
+    drive(world, vehicle, WheeledVehicle3D::Input{.forward = 0.1F, .right = 0.3F}, 60);
+    float along = 0.0F;
+    float across = 0.0F;
+    for (int step = 0; step < 180; ++step) {
+        world.step(kStep);
+        for (std::size_t wheel = 0; wheel < 4; ++wheel) {
+            along = std::max(along, vehicle.getWheel(wheel).longitudinalSlip);
+            across = std::max(across, vehicle.getWheel(wheel).lateralSlip);
+        }
+    }
+
+    // A road tire grips the most at a slip ratio of 0.06 and a slip angle of 0.05 radians, and slides beyond them.
+    EXPECT_LT(along, 0.06F);
+    EXPECT_LT(across, 0.05F);
+    EXPECT_GT(std::abs(vehicle.getBody().getAngularVelocity().y), 0.3F);
+}
+
 // Two bars across the track of 1.8 meters resist a roll with twice their stiffness times the square of the track on top of the springs. The roll stiffness is the slope of the torque over the angle between two torques, so whatever holds the first small roll of the chassis cancels, and the slope that the bars add tells the stiffness they hold.
 TEST_F(PhysicsVehicle3DTest, HoldsTheRollWithTheStiffnessOfItsAntiRollBars) {
     constexpr float kLight = 2000.0F;

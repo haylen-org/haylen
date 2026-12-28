@@ -92,7 +92,7 @@ The properties of the `body3d` component, which `node:addComponent('body3d', opt
 | `shape` | string | `'box'` | `'box'`, `'sphere'`, `'capsule'` or `'cylinder'`. |
 | `size` | Vec3 | `(1, 1, 1)` | The size of a box in meters, the diameter of a sphere in `x`, and the diameter in `x` and the height in `y` of a capsule or a cylinder. |
 | `mass` | number or nil | the mass of the shape | The mass in kilograms. |
-| `friction`, `restitution` | number | `0.2`, `0` | The friction and the bounce of the body. |
+| `friction`, `restitution` | number | `0.6`, `0` | The friction and the bounce of the body. |
 | `linearDamping`, `angularDamping` | number | `0.05`, `0.05` | How fast the motion and the turn of the body slow down. |
 | `gravityScale` | number | `1` | How much gravity pulls the body. |
 | `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
@@ -1499,7 +1499,7 @@ Makes a rigid character of the world. The table `options` needs `shape`, and an 
 | `position`, `rotation` | Vec3, Quat | the origin, no turn | Where the character starts. |
 | `up` | Vec3 | `{0, 1, 0}` | The up direction, a unit vector. |
 | `maxSlopeAngle` | number | 50 degrees in radians | The steepest slope the character stands on. |
-| `mass`, `friction`, `gravityScale` | number | `70`, `0.2`, `1` | The mass in kilograms, the friction and the gravity scale of its body. |
+| `mass`, `friction`, `gravityScale` | number | `70`, `0.2`, `1` | The mass in kilograms, the friction and the gravity scale of its body. The body combines its friction by the rule `minimum`, so ground that grips more never slows its walk more, while it still slides on ice. |
 | `category`, `mask` | string, integer or list | the first category, every category | The categories of its body and of the bodies it collides with. |
 
 - A mass of zero or less, or a friction or gravity scale that is negative, raises `The mass of a 3D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.`.
@@ -1974,7 +1974,7 @@ Makes a soft body of a template. An unknown key raises `Unknown option "<key>".`
 | `linearDamping` | number | `0.1` | The share of its speed that each vertex loses each second. |
 | `maxLinearSpeed` | number | `500` | The fastest a vertex moves, in meters per second. |
 | `gravityScale` | number | `1` | How much gravity pulls it. |
-| `friction`, `restitution` | number | `0.2`, `0` | How its vertices slide on and bounce off what they touch. |
+| `friction`, `restitution` | number | `0.6`, `0` | How its vertices slide on and bounce off what they touch. |
 | `vertexRadius` | number | `0` | How far its vertices keep from what they collide with, in meters. |
 | `sleepEnabled` | boolean | `true` | Whether it sleeps once its vertices rest. |
 | `doubleSided` | boolean | `false` | Whether it collides with both sides of its faces. |
@@ -2253,7 +2253,7 @@ Each link is a table with these keys.
 | `swingLimit` | number | none | The cone around the `axis` that a spherical joint swings within, in radians, above zero and below half a turn. |
 | `damping` | number | `0` | How much the joint resists its own velocity, in newton meters per radian per second or newtons per meter per second. |
 | `stiffness` | number | `0` | How hard a spring pulls the joint to its target, in newton meters per radian or newtons per meter. |
-| `friction` | number | `0.2` | The friction of the link against the bodies it touches. |
+| `friction` | number | `0.6` | The friction of the link against the bodies it touches. |
 
 - An empty `links` raises `A 3D articulation needs the option "links", the links of its tree from the root down.`, and more than 64 raise `A 3D articulation holds at most 64 "links", and it has <count>.`.
 - `substeps` or `iterations` out of range raise `The "substeps" of a 3D articulation go from 1 to 16, and its "iterations" from 1 to 64.`.
@@ -2492,7 +2492,7 @@ Makes a body and returns it. The table `options` needs `shape`, and every other 
 | `gravityScale` | number | `1` | The share of the gravity of the world that pulls the body, `0` for none and negative to fall up. |
 | `maxLinearSpeed` | number | `500` | The highest speed in meters per second. |
 | `maxAngularSpeed` | number | `47.12` | The highest spin in radians per second, a quarter turn in each step of 60 hertz. |
-| `friction` | number | `0.2` | How much the body grips what it slides on, 0 for ice and 1 for rubber on concrete. |
+| `friction` | number | `0.6` | How much the body grips what it slides on, 0 for ice and 1 for rubber on concrete. |
 | `restitution` | number | `0` | How much the body bounces, 0 for none and 1 for a bounce that keeps its whole speed. |
 | `frictionCombine` | string | `'average'` | How the friction of two touching bodies combines: `'average'`, `'minimum'`, `'multiply'` or `'maximum'`. Of the rules of the two bodies, the one later in that list wins. |
 | `restitutionCombine` | string | `'average'` | How the restitution of two touching bodies combines, by the same rules. |

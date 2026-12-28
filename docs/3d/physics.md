@@ -381,7 +381,7 @@ The option `locks` keeps axes still. A body locked on `z` and around `x` and `y`
 
 ### Materials
 
-The friction says how much a body grips what it slides on, and the restitution how much it bounces. When two bodies touch, their frictions and their restitutions combine by a rule: the average, the minimum, the product or the maximum. Of the rules of the two bodies, the later one in that order wins, so a ball of rubber with the rule `maximum` bounces on any floor, and an ice block with the rule `minimum` slides on any floor.
+The friction says how much a body grips what it slides on, and the restitution how much it bounces. A body that names no friction has 0.6, that of a common floor such as wood or concrete, so a crate stops soon after a push and a car holds the road in a turn, while ice has about 0.05 and rubber on concrete 1. When two bodies touch, their frictions and their restitutions combine by a rule: the average, the minimum, the product or the maximum. Of the rules of the two bodies, the later one in that order wins, so a ball of rubber with the rule `maximum` bounces on any floor, and an ice block with the rule `minimum` slides on any floor.
 
 ```lua
 world:addBody({shape = ball, restitution = 0.8, restitutionCombine = 'maximum'})

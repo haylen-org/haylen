@@ -56,7 +56,7 @@ class BodyComponent3D final : public nodes::ComponentType {
         Shape shape = Shape::Box;
         math::Vec3 size{1.0F, 1.0F, 1.0F};
         std::optional<float> mass{};
-        float friction = 0.2F;
+        float friction = Body3D::kDefaultFriction;
         float restitution = 0.0F;
         float linearDamping = 0.05F;
         float angularDamping = 0.05F;

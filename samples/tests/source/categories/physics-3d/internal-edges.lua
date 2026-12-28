@@ -123,7 +123,7 @@ function InternalEdges:buildFloor()
             half.ground:destroy()
             self:renderWorld(half.pane):remove(half.edges)
         end
-        half.ground = half.world:addBody({type = 'static', shape = self.floor})
+        half.ground = half.world:addBody({type = 'static', shape = self.floor, friction = 0.2})
         self:show(half.ground, {shape = self.floor, pane = half.pane, color = 'ground'})
         half.edges = self:renderWorld(half.pane):add({mesh = edges, materials = {self:material('scenery')}, castsShadows = false})
     end
@@ -194,7 +194,7 @@ function InternalEdges:codeText()
     return table.concat({
         string.format('local floor = physics3d.newMesh(positions, indices)  -- %d triangles of %.0f cm.', self.triangles, self.cell * 100),
         'local world = physics3d.world(scene.world(self), {enhancedInternalEdgeRemoval = true})',
-        "world:addBody({type = 'static', shape = floor})",
+        "world:addBody({type = 'static', shape = floor, friction = 0.2})",
         string.format('world:addBody({shape = physics3d.newBox({0.4, 0.4, 0.4}), friction = %.2f,', self.friction),
         string.format('    linearVelocity = m.vec3(%.2f, 0, %.2f)})', velocity.x, velocity.z),
     }, '\n')
