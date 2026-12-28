@@ -322,23 +322,22 @@ class PropModels:
 
     @staticmethod
     def tuft() -> ColorMesh:
-        """A tuft of five blades of grass up to 0.42 meters tall, dark at the root and light at the tip, which the wind bends."""
+        """A tuft of six flat blades of grass up to 0.42 meters tall, dark at the root and light at the tip, which the wind bends and both of whose sides show. Their normals point up more than out, so the meadow takes the light as one soft surface."""
         mesh = ColorMesh()
-        for blade in range(5):
-            angle, reach = blade * 2.4, 0.035 * math.sqrt(blade)
-            base = (reach * math.cos(angle), 0.0, reach * math.sin(angle))
-            tall = 0.42 - 0.032 * blade
-            lean = 0.10 + 0.012 * blade
-            mesh.surface(2, 3, lambda u, v, base=base, angle=angle, tall=tall, lean=lean: PropModels.blade_point(base, angle, tall, lean, u, v), PropModels.blade_color)
+        lists = mesh.lists("paint")
+        for blade in range(6):
+            angle, reach = blade * 2.4, 0.04 * math.sqrt(blade)
+            out, side = (math.cos(angle), math.sin(angle)), (-math.sin(angle), math.cos(angle))
+            tall, lean = 0.42 - 0.028 * blade, 0.10 + 0.016 * blade
+            normal = VectorMath.normalize((out[0] * 0.5, 1.0, out[1] * 0.5))
+            first = len(lists["positions"])
+            for height, half in ((0.0, -0.026), (0.0, 0.026), (0.55, -0.019), (0.55, 0.019), (1.0, 0.0)):
+                away = reach + lean * height * height
+                position = (out[0] * away + side[0] * half, tall * height, out[1] * away + side[1] * half)
+                mesh.vertex(lists, position, normal, PropModels.blade_color)
+            for triangle in ((0, 1, 3), (0, 3, 2), (2, 3, 4)):
+                ColorMesh.triangle(lists, tuple(first + corner for corner in triangle))
         return mesh
-
-    @staticmethod
-    def blade_point(base: tuple, angle: float, tall: float, lean: float, u: float, v: float) -> tuple:
-        turn = 2 * math.pi * v
-        half = 0.045 * (1.0 - u) ** 0.7 if u > 0.0 else 0.0
-        side, thick = half * math.cos(turn), half * 0.25 * math.sin(turn)
-        out = lean * u * u + thick
-        return (base[0] + out * math.cos(angle) - side * math.sin(angle), tall * u, base[2] + out * math.sin(angle) + side * math.cos(angle))
 
     @staticmethod
     def blade_color(position: tuple, normal: tuple) -> tuple:

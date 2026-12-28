@@ -161,14 +161,14 @@ function Island.key(chunk)
     return string.format('%d:%d:%d:%d', chunk.level, chunk.column, chunk.row, chunk.stitches)
 end
 
--- Shows the chunks that the viewer wants. The ground never changes after its build, so a chunk that comes back shows the instance it had before.
+-- Shows the chunks that the viewer wants. The ground never changes after its build, so a chunk that comes back shows the instance it had before. The ground casts no shadow, since the light already darkens the side of a hill that turns away from it.
 function Island:showChunks(viewer)
     local wanted = {}
-    for _, chunk in ipairs(self.terrain:selectChunks(viewer, {lodDistance = 2.5})) do
+    for _, chunk in ipairs(self.terrain:selectChunks(viewer, {lodDistance = 1.2})) do
         local key = Island.key(chunk)
         wanted[key] = true
         if not self.chunks[key] then
-            self.chunks[key] = self.world:add({mesh = self.terrain:newChunkMesh(chunk), materials = {self.ground}, transform = m.compose(chunk.origin)})
+            self.chunks[key] = self.world:add({mesh = self.terrain:newChunkMesh(chunk), materials = {self.ground}, transform = m.compose(chunk.origin), castsShadows = false})
         end
     end
     for key, instance in pairs(self.chunks) do
