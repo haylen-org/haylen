@@ -125,6 +125,12 @@ std::span<const DriverIssues::Entry> DriverIssues::getEntries() noexcept {
             .version = "WebGL",
             .reason = "The WebGL2 of a browser that draws through ANGLE on Metal loses every layer of a mip level of an array or a volume texture once \"glInvalidateFramebuffer\" names one of them, against OpenGL ES 3.0, which invalidates the attached layer alone, which Chrome 159 on macOS showed, and a page cannot tell which browsers draw that way, so a pass clears a layer whose contents it does not need and keeps one that it would discard.",
         },
+        {
+            .api = Api::WebGl2,
+            .issue = Issue::RefusesIndexReads,
+            .version = "Chromium",
+            .reason = "The WebGL2 of Chrome reports \"INVALID_OPERATION\" once a fence passes a copy into a buffer of indices whose usage says that the page reads it, although the bytes arrive right, since it binds that buffer to a target that takes no indices, which Chrome 159 on macOS showed, so the device reads indices back through a buffer whose usage names a copy.",
+        },
     });
     return kEntries;
 }

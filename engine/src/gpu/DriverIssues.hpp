@@ -48,6 +48,8 @@ class DriverIssues final {
         LosesReadFramebuffer,
         // An invalidate of a layer of an array or a volume texture loses every layer of its mip level, so a pass clears such a layer whose contents it does not need and keeps one that it would discard.
         InvalidatesEveryLayer,
+        // The context reports an error once a fence passes a copy of indices into a buffer that the page reads, so a readback of indices copies them into a buffer whose use names a copy.
+        RefusesIndexReads,
     };
 
     // A driver as its graphics API describes it: the name of its GPU, its version text and its version number, which is 0 where the API gives none.

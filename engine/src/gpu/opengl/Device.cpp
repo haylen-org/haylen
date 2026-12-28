@@ -173,8 +173,9 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> comparedDepths = DriverIssues::find(driver, DriverIssues::Issue::NoDepthReadsBesideComparisons);
     const std::optional<std::string_view> lostReads = DriverIssues::find(driver, DriverIssues::Issue::LosesReadFramebuffer);
     const std::optional<std::string_view> layerInvalidates = DriverIssues::find(driver, DriverIssues::Issue::InvalidatesEveryLayer);
+    const std::optional<std::string_view> indexReads = DriverIssues::find(driver, DriverIssues::Issue::RefusesIndexReads);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, lostReads, layerInvalidates}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, lostReads, layerInvalidates, indexReads}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -190,6 +191,7 @@ void Device::applyDriverIssues() {
     depthLayers = !laterDepthLayers.has_value();
     colorlessFragmentDepth = !colorlessDepth.has_value();
     depthReadsBesideComparisons = !comparedDepths.has_value();
+    indexReadUsage = indexReads ? Gl::kStreamCopy : Gl::kStreamRead;
     state.setReadFramebufferLost(lostReads.has_value());
 
     if (noGpuDisjoint) {
@@ -2578,7 +2580,7 @@ std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int 
     const bool floats = record.pixel.floating || record.pixel.halfFloating || record.pixel.packedFloating;
     const PixelFormat readFormat = floats ? PixelFormat::Rgba32Float : PixelFormat::Rgba8;
     const std::size_t rowBytes = ImageInfo::getRowBytes(readFormat, width);
-    auto copy = std::make_unique<Staging>(context, makeBufferName(false), Gl::kPixelPackBuffer, rowBytes * static_cast<std::size_t>(height), rowBytes);
+    auto copy = std::make_unique<Staging>(context, makeBufferName(false), Staging::Description{.target = Gl::kPixelPackBuffer, .size = rowBytes * static_cast<std::size_t>(height), .rowPitch = rowBytes});
     context->state.bindReadFramebuffer(framebuffer);
     gl.readPixels(0, 0, width, height, Gl::kRgba, floats ? Gl::kFloat : Gl::kUnsignedByte, nullptr);
     context->state.bindBuffer(Gl::kPixelPackBuffer, 0);
@@ -2599,7 +2601,8 @@ std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t 
     rules.readBuffer(buffer, record.description);
     BufferRules::checkRead(record.description, offset, size);
 
-    auto copy = std::make_unique<Staging>(context, makeBufferName(record.description.usage.index), Gl::kCopyWriteBuffer, size, size);
+    const bool indices = record.description.usage.index;
+    auto copy = std::make_unique<Staging>(context, makeBufferName(indices), Staging::Description{.target = Gl::kCopyWriteBuffer, .usage = indices ? indexReadUsage : Gl::kStreamRead, .size = size, .rowPitch = size});
     context->state.bindBuffer(Gl::kCopyReadBuffer, record.name);
     gl.copyBufferSubData(Gl::kCopyReadBuffer, Gl::kCopyWriteBuffer, static_cast<Gl::IntPtr>(offset), 0, static_cast<Gl::SizeiPtr>(size));
     copy->fence(*context);

@@ -411,6 +411,7 @@ class Device final : public gpu::Device {
     bool laterLayersByDrawing = false;
     // Whether a pass clears a layer of an array, a cube array or a volume whose contents it does not need and keeps one that it would discard, which the driver issues ask of a driver whose invalidates lose every layer of the mip level.
     bool layersInvalidatedTogether = false;
+    Gl::Enum indexReadUsage = Gl::kStreamRead;
     // Whether a pass clears its multisampled attachments by drawing, which the driver issues ask of a driver whose clears reach only one sample.
     bool samplesClearedByDrawing = false;
     // The clear by drawing, which the device makes only for a driver whose issues ask for it.

@@ -146,6 +146,7 @@ class Gl final {
     static constexpr Uint kInvalidIndex = 0xFFFFFFFF;
     static constexpr Enum kStreamDraw = 0x88E0;
     static constexpr Enum kStreamRead = 0x88E1;
+    static constexpr Enum kStreamCopy = 0x88E2;
     static constexpr Enum kStaticDraw = 0x88E4;
     static constexpr Enum kDynamicDraw = 0x88E8;
     static constexpr Bitfield kMapReadBit = 0x0001;
