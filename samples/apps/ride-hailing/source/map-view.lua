@@ -18,6 +18,14 @@ MapView.minZoom = 0.2
 -- The most points of the screen a block of the city spans, so a short route never fills a large window with a few blocks.
 MapView.maxBlockPoints = 110
 
+-- The right stick and the triggers of a gamepad move the map while the focus stays on the controls, so many units of the screen each second, and so many times closer.
+MapView.actions = {
+    {name = 'panMap', type = 'vector', bindings = {'stick:right'}},
+    {name = 'zoomMap', type = 'axis', positive = {'axis:rightTrigger+'}, negative = {'axis:leftTrigger+'}},
+}
+MapView.panSpeed = 900
+MapView.zoomRate = 3
+
 function MapView:init()
     self.camera = graphics2d.newCamera()
     self.camera.zoom = {0.8, 0.8}
@@ -33,7 +41,8 @@ end
 -- Moves the camera so the rectangle `bounds` of the city shows in `area`, a rectangle of the screen, plus the drags and zooms of the person.
 function MapView:fit(bounds, area, dt, instant)
     local visible = viewport.visibleRect()
-    self:readPointer(area)
+    self:readPointer()
+    self:readGamepad(dt)
     local _, scale, points = ui.scale()
     local margin = MapView.margin * scale
     local maxZoom = MapView.maxBlockPoints * scale / points / City.blockSize
@@ -64,7 +73,7 @@ function MapView.bounds(points, least)
 end
 
 -- A drag that starts on the map pans it, a pinch or the wheel zooms it, and presses that start on the interface stay with it.
-function MapView:readPointer(area)
+function MapView:readPointer()
     local zoom = self.camera.zoom.x
     local touches = input.touches()
     if #touches == 1 then
@@ -95,6 +104,13 @@ function MapView:readPointer(area)
     if #touches < 2 then
         self.pinchBase = nil
     end
+end
+
+function MapView:readGamepad(dt)
+    local zoom = self.camera.zoom.x
+    local x, y = input.vector('panMap')
+    self.pan[1], self.pan[2] = self.pan[1] + x * MapView.panSpeed * dt / zoom, self.pan[2] + y * MapView.panSpeed * dt / zoom
+    self.zoomFactor = self.zoomFactor * MapView.zoomRate ^ (input.value('zoomMap') * dt)
 end
 
 -- Begins the world canvas of the map. The marks keep their size in UI units, so they stay as large on the screen as the interface around them at every zoom and density.

@@ -76,7 +76,7 @@ A link to a trip the rider never took, such as `haylenride://trip/99999`, shows 
 | Move between controls and cells | The arrows and Tab, or the pointer | The directional pad and the left stick | A tap | The directions |
 | Press | Enter, Space or a click | The south button | A tap | Select or a click |
 | Go back, close the menu | Escape or the back button | The east button | The back button or a tap beside the menu | Back or Menu |
-| Pan and zoom the map | A drag and the wheel | The button that shows the whole route | A drag and a pinch | The button that shows the whole route |
+| Pan and zoom the map | A drag and the wheel | The right stick and the triggers | A drag and a pinch | The button that shows the whole route |
 
 ## How it works
 
