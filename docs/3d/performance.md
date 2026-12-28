@@ -144,6 +144,32 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 
 The lights, decals, reflection probes, grids of light probes and volumes of fog past their limits and the draws that wait for their pipelines are numbers of their own, `lightsCut`, `decalsCut`, `reflectionProbesCut`, `lightProbeGridsCut`, `fogVolumesCut` and `waitingDraws`.
 
+## Models for slow devices
+
+The GPU of a modest phone or of an older TV carries low-poly models alone. This is a limit of the device, and no option of the engine takes its place. So a game that has to run there makes its models light from the start, and a light model can look as finished as any other.
+
+A model costs more than its vertices. A triangle that covers one pixel or less still runs the surface shader for that pixel, and it shares the pixel with its neighbors, so the GPU shades the same pixel several times, and more often with several `samples` for each pixel. The shadows draw every caster again for each cascade.
+
+These budgets are a start for a game that runs at 60 frames a second on such a device. They count the triangles of a model at its full size on the screen:
+
+| What | Triangles |
+| --- | --- |
+| A tuft of grass | 10 to 30 |
+| A tree, a rock, a barrel or a lamp post | 50 to 300 |
+| A house | 300 to 800 |
+| A character | 1,500 to 2,500 |
+| A vehicle with its wheels | 2,500 to 4,000 |
+| A whole view with its shadows | Up to 200,000 |
+
+What makes a low-poly model look good is not its count:
+
+- **The silhouette.** Spend the triangles on the outline, which the eye reads first, and leave flat areas flat.
+- **Normals in place of vertices.** Smooth normals over a few faces round a shape, and a normal map holds the small detail of a flat one. A bevel of one row of faces with bent normals reads as a soft edge.
+- **Curves by their size.** A wheel that covers a tenth of the screen looks round with 12 segments, and one far away with 6.
+- **Color and light.** Vertex colors with soft gradients, a darker tone where parts meet, and a sun with one clear shadow give more depth than vertices do.
+
+Read `triangles` of [`graphics3d.stats`](../lua-api/graphics3d.md#graphics3dstats) for what a view draws, and use the debug view `overdraw` to see where small triangles pile up. The [levels of detail](#draw-distances-and-levels-of-detail) lower the count further with the distance, and they help a light model too, but they never make a heavy one light from close by.
+
 ## Which tool fits which problem
 
 | What the frame has too much of | What helps |

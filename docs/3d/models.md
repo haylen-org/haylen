@@ -21,6 +21,8 @@ for index = 1, 3 do
 end
 ```
 
+The number of triangles of a model decides on which devices it runs. The guide of the performance gives [budgets for slow devices](performance.md#models-for-slow-devices) and says how a low-poly model keeps its look.
+
 ## Loading a model
 
 A model loads like every asset, by its path in the content folder, and the extensions `.glb` and `.gltf` pick the type `model3d`. The load reads the file, checks it and decodes its images on the workers of the asset manager, and only the buffers and textures reach the GPU on the frame thread, one texture, material or mesh at a time within the [upload budget](../lua-api/assets.md#assetssetuploadbudgetseconds) of each frame, so a large model reaches the GPU over the frames that follow without a long frame, and its load finishes once the last of them is there. The function `assets.loadAsync` loads it without holding a frame, and the files beside a `.gltf` file come onto the device first, as [content delivery](../content/content.md) brings every asset.
