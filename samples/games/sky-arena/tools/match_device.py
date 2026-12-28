@@ -62,12 +62,12 @@ class MatchDevice:
                 self.errors.append(line)
             if MatchDevice.MARK in line:
                 try:
-                    self.facts.append(json.loads(line.partition(MatchDevice.MARK)[2]))
+                    self.facts.append(json.loads(line.partition(MatchDevice.MARK)[2]) | {"heard": self.clock.monotonic()})
                 except json.JSONDecodeError:
                     self.damaged += 1
 
     def of(self, kind: str) -> list[dict]:
-        """The facts of a kind, in the order in which the device wrote them."""
+        """The facts of a kind, in the order in which the device wrote them, each with the moment in which it was `heard`."""
         with self.heard:
             return [fact for fact in self.facts if fact["kind"] == kind]
 

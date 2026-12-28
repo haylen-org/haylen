@@ -107,7 +107,18 @@ class MatchReport:
         leads = sorted(key[1] - guess[key][3] for key in shared)
         lead, most = leads[len(leads) // 2], self.lead_limit(player)
         self.expect(lead <= most, f"The player runs {lead} steps ahead of the newest state of the server, and its network and its machine explain {most}.")
-        self.summary += f", {len(told)} of {len(shared)} predicted steps known and right within {max(errors, default=0):.3f} units of {limit:.3f}, {lead} steps ahead of {most}"
+        pace = MatchReport.pace(server, {step for _, step in shared})
+        if self.problems:
+            self.problems.append(f"In this match {pace}, and a machine that is too busy for its server makes a prediction look wrong.")
+        self.summary += f", {len(told)} of {len(shared)} predicted steps known and right within {max(errors, default=0):.3f} units of {limit:.3f}, {lead} steps ahead of {most}, and {pace}"
+
+    @staticmethod
+    def pace(server: MatchDevice, steps: set[int]) -> str:
+        """How much of the time of the match the server kept up with. A machine that is too busy for its server leaves it behind the clocks of the players, which looks like a wrong prediction."""
+        states = [fact for fact in server.of("state") if fact["step"] in steps]
+        ran = states[-1]["step"] - states[0]["step"] if states else 0
+        due = round((states[-1]["heard"] - states[0]["heard"]) * MatchReport.STEP_RATE) if states else 0
+        return f"the server ran {ran} steps in the time of {due}"
 
     @staticmethod
     def steps(device: MatchDevice, last: str) -> dict[tuple[int, int], tuple]:
