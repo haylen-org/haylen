@@ -89,6 +89,23 @@ TEST_F(Joint3DTest, TakesHalfATurnAsPeopleWriteIt) {
     }
 }
 
+// The new range of a joint may lie wholly past the old one on either side, and the joint then brings its body into it.
+TEST_F(Joint3DTest, TakesLimitsThatLieWhollyPastTheOldOnes) {
+    for (const Joint3D::Type type : {Joint3D::Type::Hinge, Joint3D::Type::Slider, Joint3D::Type::SwingTwist}) {
+        PhysicsWorld3D world({.gravity = {}}, backend);
+        const Body3D body = world.addBody({.shape = plank, .sleepEnabled = false});
+        Joint3D joint = world.addJoint(type, body, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -0.3F, .upper = 0.3F});
+        const auto along = [&] { return type == Joint3D::Type::Slider ? body.getPosition().y : 2.0F * body.getRotation().y; };
+        joint.setLimits(0.5F, 1.0F);
+        run(world, 120);
+        EXPECT_NEAR(along(), 0.5F, 0.05F);
+
+        joint.setLimits(-1.0F, -0.5F);
+        run(world, 120);
+        EXPECT_NEAR(along(), -0.5F, 0.05F);
+    }
+}
+
 TEST_F(Joint3DTest, KeepsABallJointInsideItsConeUnderStress) {
     PhysicsWorld3D world({}, backend);
     Body3D weight = world.addBody({.shape = crate, .position = {0.0F, -2.0F, 0.0F}});

@@ -670,7 +670,12 @@ void Joints3D::applyLimits(const Record& record, float lower, float upper) {
         dynamic_cast<JPH::DistanceConstraint&>(constraint).SetDistance(lower, upper);
         break;
     case Joint3D::Type::SwingTwist: {
+        // Jolt takes the two ends one after the other and needs them in order after each, so a range past the old one moves its upper end first.
         auto& swing = dynamic_cast<JPH::SwingTwistConstraint&>(constraint);
+        if (lower > swing.GetTwistMaxAngle()) {
+            swing.SetTwistMaxAngle(upper);
+        }
+
         swing.SetTwistMinAngle(lower);
         swing.SetTwistMaxAngle(upper);
         break;
