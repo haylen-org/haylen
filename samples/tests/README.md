@@ -745,7 +745,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | `ALG-006` | Hierarchical path finding | HPA* across a kingdom of 256 by 256 cells against A* and jump point search, with a traveler on each path and local updates where you dig water. |  |
 | `ALG-007` | Navigation mesh | A navigation mesh of a village in tiles with funnel paths, an agent radius and crates that rebuild only the tiles they touch. |  |
 | `ALG-008` | Crowd | Two crowds of hundreds that cross a square and avoid each other with ORCA without a navigation mesh, with separation, alignment and cohesion. |  |
-| `ALG-009` | Spatial structures | A spatial hash, a quadtree, an AABB tree and a k-d tree answering queries under the pointer. |  |
+| `ALG-009` | Spatial structures | A spatial hash, a quadtree, an AABB tree and a k-d tree that hold the fish of a pond and answer queries under the pointer. |  |
 | `ALG-010` | Field of view | Symmetric shadowcasting on a grid, Bresenham lines and circles, and a visibility polygon. |  |
 | `ALG-011` | Flood fill and regions | The paint bucket and the connected regions of a map, with union-find joining islands. |  |
 | `ALG-012` | Scatter | Objects spread by area and density inside polygons, with exclusions, biomes and weights. |  |
