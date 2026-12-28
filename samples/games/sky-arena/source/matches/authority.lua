@@ -9,13 +9,13 @@ local Profile = require('matches.profile')
 local Replica = require('matches.replica')
 local World = require('rules.world')
 
--- A shot looks back by `mostLag` steps at most to where its pilot saw the others, a command waits for its step when it comes up to `mostEarly` steps before it, as after a moment in which the server stood still, and the host shows the planes that players fly `flightDelay` steps late, so their next place is there before it is needed.
-local Authority = {bytesPerStep = 600, mostLag = 45, mostEarly = 120, flightDelay = 4}
+-- A shot looks back by `mostLag` steps at most to where its pilot saw the others, a command waits for its step when it comes up to `mostEarly` steps before it, as after a moment in which the server stood still, and the host shows the planes that players fly `flightDelay` steps late, so their next place is there before it is needed. A player who connects tells who it is within `patience` steps, or makes room for others.
+local Authority = {bytesPerStep = 600, mostLag = 45, mostEarly = 120, flightDelay = 4, patience = 600}
 Authority.__index = Authority
 
 -- Takes the peer of the host, the mode and, when the host plays too, its own profile.
 function Authority.new(peer, mode, profile)
-    local self = setmetatable({peer = peer, mode = mode, step = 0, players = {}, bots = {}, planes = {}, pilots = {}, pieces = {}, alpha = 0}, Authority)
+    local self = setmetatable({peer = peer, mode = mode, step = 0, players = {}, strangers = {}, bots = {}, planes = {}, pilots = {}, pieces = {}, alpha = 0}, Authority)
     self.world = World.new(mode, math.random(1, 0x7FFFFFFF))
     self.time = MatchTime.new(peer, peer.localPlayer)
     self.state = net.newStateReplicator({types = Replica.types(mode), authority = true, localPlayer = profile and peer.localPlayer or nil})
@@ -36,6 +36,7 @@ end
 -- Plays one frame with the command of the player who hosts.
 function Authority:update(dt, command)
     self:receive()
+    self:dropStrangers()
     if self.slot then
         self.world.planes[self.slot].command = command
     end
@@ -50,11 +51,25 @@ end
 
 function Authority:receive()
     for _, event in ipairs(self.peer:receive()) do
-        if event.kind == 'left' then
+        if event.kind == 'joined' then
+            self.strangers[event.player] = self.step
+        elseif event.kind == 'left' then
+            self.strangers[event.player] = nil
             self:leave(event.player)
         elseif event.kind == 'received' and not self.time:hear(event.player, event.data) and not self:read(event.player, event.data) then
+            self.strangers[event.player] = nil
             self:leave(event.player)
             self.peer:disconnect(event.player)
+        end
+    end
+end
+
+-- Ends the connection of every player who came and never took a seat.
+function Authority:dropStrangers()
+    for player, since in pairs(self.strangers) do
+        if self.step - since > Authority.patience then
+            self.strangers[player] = nil
+            self.peer:disconnect(player)
         end
     end
 end
@@ -113,6 +128,7 @@ function Authority:join(player, profile)
         return
     end
 
+    self.strangers[player] = nil
     self.state:addPlayer(player, {bytesPerStep = Authority.bytesPerStep})
     self.peer:send(player, string.pack('<c1I8', 'W', player))
     self:fillWithBots()

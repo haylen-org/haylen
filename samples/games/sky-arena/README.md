@@ -84,7 +84,7 @@ A page from an `https://` address connects only to a `wss://` address. Put a pro
 - **A duel rolls back.** Both sides run the whole sky from the commands of both, guess the ones that are late and play the last steps again when a guess was wrong. They compare a hash of the state every second, and the match ends when they differ.
 - **No message carries a shot.** A plane counts its shots, and each screen draws them from the picture of the plane as the count grows. So every model shares the same drawing, and a busy sky takes few bytes.
 
-A message that does not follow the format disconnects its sender.
+A message that does not follow the format disconnects its sender. A server or a host also drops a player who connects and does not tell who it is within ten seconds.
 
 ## Controls
 

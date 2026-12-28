@@ -130,23 +130,34 @@ function RollbackMatch:receive()
         if event.kind == 'joined' then
             self.peer:send(event.player, Profile.pack(self.profile))
         elseif event.kind == 'left' then
-            self.ended = 'left'
-        elseif not self.commands then
-            local profile = Profile.unpack(event.data)
-            if profile then
-                self:begin(event.player, profile)
-            end
-        elseif not self.time:hear(event.player, event.data) and not self.check:hear(event.player, event.data) then
-            self:take(event.data)
+            self.ended = self.ended or 'left'
+        elseif not self.ended and not self:read(event.player, event.data) then
+            self.ended = 'damaged'
+            self.peer:disconnect(event.player)
         end
     end
 end
 
--- Keeps the commands that come next, and notes how many of the own ones arrived there.
+-- Reads a message of the other player, and returns whether it was one of this match. A message that overtook the profile comes again, so it counts for nothing.
+function RollbackMatch:read(player, data)
+    if self.commands then
+        return self.time:hear(player, data) or self.check:hear(player, data) or self:take(data)
+    elseif data:sub(1, 1) ~= 'N' then
+        return true
+    end
+
+    local profile = Profile.unpack(data)
+    if profile then
+        self:begin(player, profile)
+    end
+    return profile ~= nil
+end
+
+-- Keeps the commands that come next, notes how many of the own ones arrived there, and returns whether the message held commands.
 function RollbackMatch:take(data)
     local read, kind, acknowledged, first, commands = pcall(string.unpack, '<c1I4I4s2', data)
     if not read or kind ~= 'C' or #commands % Command.size ~= 0 then
-        return
+        return false
     end
 
     self.acknowledged = math.max(self.acknowledged, math.min(acknowledged, self.nextInput))
@@ -157,6 +168,7 @@ function RollbackMatch:take(data)
             self.expected = step + 1
         end
     end
+    return true
 end
 
 -- Leaves the match and takes its state out of the snapshots, so another match can start in the same run of the app.
