@@ -22,19 +22,16 @@ class LamplighterModel(FigureModel):
 
     @staticmethod
     def coat_color(position: tuple, normal: tuple) -> tuple:
-        """The coat is yellow over a cream hem, with a darker seam where it closes in front."""
+        """The coat is yellow over a cream hem."""
         if position[1] < 0.42:
             return LamplighterModel.CREAM
-        if position[1] < 0.80 and normal[2] > 0.3 and abs(position[0]) < 0.02:
-            return LamplighterModel.COAT_DARK
         return LamplighterModel.COAT
 
     def build_coat(self) -> None:
-        profile = [(0.45, 0.0), (0.43, 0.14), (0.37, 0.235), (0.365, 0.25), (0.375, 0.262), (0.415, 0.257), (0.422, 0.255), (0.50, 0.232), (0.58, 0.212)]
-        profile += [(0.66, 0.204), (0.74, 0.200), (0.81, 0.186), (0.87, 0.155), (0.91, 0.115), (0.93, 0.0)]
-        self.revolve(profile, LamplighterModel.coat_color, self.torso_bones, 32, lambda point: (point[0], point[1], point[2] * 0.86))
+        profile = [(0.44, 0.0), (0.362, 0.244), (0.366, 0.260), (0.421, 0.257), (0.424, 0.253), (0.50, 0.232), (0.60, 0.210), (0.74, 0.200), (0.83, 0.178), (0.89, 0.140), (0.93, 0.0)]
+        self.revolve(profile, LamplighterModel.coat_color, self.torso_bones, 14, lambda point: (point[0], point[1], point[2] * 0.86), crisp=True)
         for height in (0.52, 0.63, 0.74):
-            self.ellipsoid((0.06, height, 0.172 + (0.63 - height) * 0.11), (0.022, 0.022, 0.014), FigureModel.plain(LamplighterModel.INK), self.torso_bones, 6, 10)
+            self.ellipsoid((0.06, height, 0.172 + (0.63 - height) * 0.11), (0.022, 0.022, 0.014), FigureModel.plain(LamplighterModel.INK), self.torso_bones, 3, 6)
 
     @staticmethod
     def brim(point: tuple) -> tuple:
@@ -50,9 +47,8 @@ class LamplighterModel(FigureModel):
 
     def build_head(self) -> None:
         self.build_face()
-        hat = [(1.21, 0.0), (1.215, 0.20), (1.205, 0.30), (1.195, 0.37), (1.202, 0.39), (1.217, 0.385), (1.232, 0.32), (1.245, 0.268), (1.255, 0.262)]
-        hat += [(1.275, 0.261), (1.283, 0.260), (1.34, 0.248), (1.40, 0.215), (1.45, 0.155), (1.475, 0.08), (1.48, 0.0)]
-        self.revolve(hat, LamplighterModel.hat_color, FigureModel.only("Head"), 36, LamplighterModel.brim)
+        hat = [(1.21, 0.0), (1.20, 0.37), (1.217, 0.385), (1.243, 0.27), (1.28, 0.2605), (1.34, 0.248), (1.42, 0.195), (1.46, 0.12), (1.48, 0.0)]
+        self.revolve(hat, LamplighterModel.hat_color, FigureModel.only("Head"), 16, LamplighterModel.brim, crisp=True)
 
     @staticmethod
     def hat_color(position: tuple, normal: tuple) -> tuple:

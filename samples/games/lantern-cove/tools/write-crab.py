@@ -58,19 +58,19 @@ class CrabModel(RigModel):
 
     def build_shell(self) -> None:
         shell = RigModel.only("Shell")
-        self.surface(32, 48, CrabModel.shell_point, CrabModel.shell_color, shell)
+        self.surface(8, 14, CrabModel.shell_point, CrabModel.shell_color, shell)
         for side in (1.0, -1.0):
-            self.limb((side * 0.11, 0.46, 0.20), (side * 0.13, 0.60, 0.26), (0.028, 0.026), RigModel.plain(CrabModel.RED), shell, 12, 10)
-            self.ellipsoid((side * 0.13, 0.64, 0.27), (0.068, 0.072, 0.068), RigModel.plain(CrabModel.WHITE), shell, 12, 16)
-            self.ellipsoid((side * 0.125, 0.645, 0.322), (0.032, 0.040, 0.020), RigModel.plain(CrabModel.INK), shell, 8, 12)
-            self.limb((side * 0.065, 0.688, 0.318), (side * 0.185, 0.716, 0.300), (0.017, 0.013), RigModel.plain(CrabModel.DARK), shell, 8, 8)
+            self.limb((side * 0.11, 0.46, 0.20), (side * 0.13, 0.60, 0.26), (0.028, 0.026), RigModel.plain(CrabModel.RED), shell, 4, 4)
+            self.ellipsoid((side * 0.13, 0.64, 0.27), (0.068, 0.072, 0.068), RigModel.plain(CrabModel.WHITE), shell, 5, 7)
+            self.ellipsoid((side * 0.125, 0.645, 0.322), (0.032, 0.040, 0.020), RigModel.plain(CrabModel.INK), shell, 3, 6)
+            self.limb((side * 0.065, 0.688, 0.318), (side * 0.185, 0.716, 0.300), (0.017, 0.013), RigModel.plain(CrabModel.DARK), shell, 4, 4)
 
     def build_claw(self, side: float, suffix: str, size: float) -> None:
         shoulder, wrist = self.rest("Claw" + suffix), self.rest("Pincer" + suffix)
         claw = RigModel.only("Claw" + suffix)
-        self.limb(shoulder, wrist, (0.055, 0.060), RigModel.plain(CrabModel.RED), claw, 14, 12)
+        self.limb(shoulder, wrist, (0.055, 0.060), RigModel.plain(CrabModel.RED), claw, 4, 5)
         x, y, z = wrist
-        self.ellipsoid((x, y, z + 0.06 * size), (0.105 * size, 0.095 * size, 0.125 * size), CrabModel.claw_color, claw, 16, 22)
+        self.ellipsoid((x, y, z + 0.06 * size), (0.105 * size, 0.095 * size, 0.125 * size), CrabModel.claw_color, claw, 5, 8)
         lower = [(x, y - 0.035 * size, z + 0.14 * size), (x - side * 0.01, y - 0.050 * size, z + 0.24 * size), (x - side * 0.035 * size, y - 0.015 * size, z + 0.33 * size)]
         upper = [(x, y + 0.045 * size, z + 0.12 * size), (x - side * 0.005, y + 0.105 * size, z + 0.23 * size), (x - side * 0.035 * size, y + 0.045 * size, z + 0.335 * size)]
         self.curl(lower, size, claw)
@@ -82,13 +82,13 @@ class CrabModel(RigModel):
 
     def curl(self, corners: list, size: float, bones) -> None:
         """Adds a finger of a claw, a curve through three points that narrows to a cream tip."""
-        points = [CrabModel.bend(corners, step / 9) for step in range(10)]
-        radii = [size * (0.056 - 0.046 * (step / 9) ** 1.4) for step in range(10)]
+        points = [CrabModel.bend(corners, step / 3) for step in range(4)]
+        radii = [size * (0.056 - 0.046 * (step / 3) ** 1.4) for step in range(4)]
         path = [points[0], *points, points[-1]]
         widths = [0.0, *radii, 0.0]
         frame = RigModel.frame(points[0], points[-1])
         tip = corners[2][2] - 0.085 * size
-        self.surface(len(path) - 1, 12, lambda u, v: RigModel.tube_point(path, widths, frame, u, v), lambda position, normal: CrabModel.CREAM if position[2] > tip else CrabModel.RED, bones)
+        self.surface(len(path) - 1, 5, lambda u, v: RigModel.tube_point(path, widths, frame, u, v), lambda position, normal: CrabModel.CREAM if position[2] > tip else CrabModel.RED, bones)
 
     @staticmethod
     def bend(corners: list, share: float) -> tuple:
@@ -101,8 +101,8 @@ class CrabModel(RigModel):
         knee = (side * (abs(hip[0]) + 0.21), 0.36, hip[2] * 1.7)
         foot = (side * (abs(hip[0]) + 0.31), 0.02, hip[2] * 2.1)
         bones = RigModel.only(name)
-        self.limb(hip, knee, (0.042, 0.036), RigModel.plain(CrabModel.RED), bones, 12, 10)
-        self.limb(knee, foot, (0.036, 0.016), RigModel.plain(CrabModel.DARK), bones, 12, 10)
+        self.limb(hip, knee, (0.042, 0.036), RigModel.plain(CrabModel.RED), bones, 4, 4)
+        self.limb(knee, foot, (0.036, 0.016), RigModel.plain(CrabModel.DARK), bones, 4, 4)
 
     @staticmethod
     def legs(phase: float, swing: float, lift: float) -> dict:

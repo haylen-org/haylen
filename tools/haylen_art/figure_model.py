@@ -52,19 +52,17 @@ class FigureModel(RigModel):
         """The face is warm skin with a cheek on each side, in front of short hair."""
         if position[2] < -0.02 and position[1] < 1.2:
             return self.HAIR
-        for side in (1.0, -1.0):
-            if math.dist(position, (side * 0.135, 1.06, 0.185)) < 0.050:
-                return self.CHEEK
-        return self.SKIN
+        cheek = min(math.dist(position, (side * 0.135, 1.06, 0.185)) for side in (1.0, -1.0))
+        return RigModel.blend(self.CHEEK, self.SKIN, RigModel.smooth(0.03, 0.10, cheek))
 
     def build_face(self) -> None:
         """Adds the head with its eyes and its nose, which a hat or hair covers from above."""
         head = RigModel.only("Head")
-        self.ellipsoid((0.0, 1.13, 0.0), (0.245, 0.225, 0.23), self.face_color, head, 28, 40)
+        self.ellipsoid((0.0, 1.13, 0.0), (0.245, 0.225, 0.23), self.face_color, head, 10, 16)
         for side in (1.0, -1.0):
-            self.ellipsoid((side * 0.088, 1.118, 0.207), (0.032, 0.044, 0.026), RigModel.plain(self.INK), head, 8, 12)
-            self.ellipsoid((side * 0.080, 1.135, 0.231), (0.010, 0.012, 0.007), RigModel.plain(self.GLINT), head, 6, 8)
-        self.ellipsoid((0.0, 1.072, 0.228), (0.026, 0.022, 0.022), RigModel.plain(self.CHEEK), head, 8, 10)
+            self.ellipsoid((side * 0.088, 1.118, 0.207), (0.032, 0.044, 0.026), RigModel.plain(self.INK), head, 4, 8)
+            self.ellipsoid((side * 0.080, 1.135, 0.231), (0.010, 0.012, 0.007), RigModel.plain(self.GLINT), head, 2, 4)
+        self.ellipsoid((0.0, 1.072, 0.228), (0.026, 0.022, 0.022), RigModel.plain(self.CHEEK), head, 4, 6)
 
     def build_limbs(self) -> None:
         """Adds both arms and both legs."""
@@ -84,19 +82,19 @@ class FigureModel(RigModel):
     def build_arm(self, side: float, suffix: str) -> None:
         height = 0.80
         bones = self.arm_bones(suffix)
-        self.limb((side * 0.13, height, 0.0), (side * 0.43, height, 0.0), (0.075, 0.066), RigModel.plain(self.SLEEVE), bones, 28, 16)
-        self.limb((side * 0.425, height, 0.0), (side * 0.455, height, 0.0), (0.072, 0.072), RigModel.plain(self.CUFF), bones, 12, 16)
-        self.ellipsoid((side * 0.535, height, 0.0), (0.075, 0.068, 0.072), RigModel.plain(self.SKIN), RigModel.only("Hand" + suffix), 12, 16)
+        self.limb((side * 0.13, height, 0.0), (side * 0.43, height, 0.0), (0.075, 0.066), RigModel.plain(self.SLEEVE), bones, 8, 8)
+        self.limb((side * 0.425, height, 0.0), (side * 0.455, height, 0.0), (0.072, 0.072), RigModel.plain(self.CUFF), bones, 6, 8)
+        self.ellipsoid((side * 0.535, height, 0.0), (0.075, 0.068, 0.072), RigModel.plain(self.SKIN), RigModel.only("Hand" + suffix), 5, 7)
 
     def leg_bones(self, side: str):
         return lambda position: FigureModel.joint("Thigh" + side, "Shin" + side, 1.0 - RigModel.smooth(0.25, 0.33, position[1]))
 
     def build_leg(self, side: float, suffix: str) -> None:
         x = side * 0.11
-        self.limb((x, 0.47, 0.0), (x, 0.16, 0.0), (0.088, 0.070), RigModel.plain(self.TROUSERS), self.leg_bones(suffix), 28, 16)
+        self.limb((x, 0.47, 0.0), (x, 0.16, 0.0), (0.088, 0.070), RigModel.plain(self.TROUSERS), self.leg_bones(suffix), 8, 8)
         shin = RigModel.only("Shin" + suffix)
-        self.revolve(FigureModel.BOOT_CUFF, self.boot_color, shin, 18, lambda point: (point[0] + x, point[1], point[2]))
-        self.surface(16, 22, lambda u, v: FigureModel.boot_point(x, u, v), self.boot_color, RigModel.only("Foot" + suffix))
+        self.revolve(FigureModel.BOOT_CUFF, self.boot_color, shin, 8, lambda point: (point[0] + x, point[1], point[2]))
+        self.surface(6, 9, lambda u, v: FigureModel.boot_point(x, u, v), self.boot_color, RigModel.only("Foot" + suffix))
 
     @staticmethod
     def boot_point(x: float, u: float, v: float) -> tuple:

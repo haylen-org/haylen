@@ -54,19 +54,19 @@ class RobotModel(RigModel):
 
     def block(self, bone: str, size: tuple, place: tuple, color: tuple, radius: float = 0.03, part: str = "paint") -> None:
         """Adds a rounded box of one color that follows a bone."""
-        self.add(MeshShape.rounded_box(size, radius, 3), RigModel.plain(color), place, RigModel.only(bone), part)
+        self.add(MeshShape.soft_box(size, radius), RigModel.plain(color), place, RigModel.only(bone), part)
 
     def wheel(self, bone: str, radius: float, width: float) -> None:
         """Adds a tire with a hub around the place of its bone, whose axle runs along `x`."""
         x, y, z = self.rest(bone)
-        profile = [(-0.5, 0.0), (-0.5, 0.55), (-0.42, 0.62), (-0.5, 0.72), (-0.44, 0.94), (-0.25, 1.0), (0.25, 1.0), (0.44, 0.94), (0.5, 0.72), (0.42, 0.62), (0.5, 0.55), (0.5, 0.0)]
+        profile = [(-0.5, 0.0), (-0.5, 0.62), (-0.44, 0.94), (0.0, 1.0), (0.44, 0.94), (0.5, 0.62), (0.5, 0.0)]
         turned = [(height * width, reach * radius) for height, reach in profile]
-        self.revolve(turned, RobotModel.tire_color((y, z), radius * 0.64), RigModel.only(bone), 28, lambda point: (x + point[1], y + point[0], z + point[2]))
+        self.revolve(turned, RobotModel.tire_color((y, z), radius * 0.64), RigModel.only(bone), 14, lambda point: (x + point[1], y + point[0], z + point[2]))
         for step in range(4):
             angle = math.pi / 2 * step
             for side in (-0.5, 0.5):
                 self.ellipsoid(
-                    (x + side * width, y + radius * 0.34 * math.sin(angle), z + radius * 0.34 * math.cos(angle)), (0.014, 0.022, 0.022), RigModel.plain(RobotModel.IRON), RigModel.only(bone), 6, 8
+                    (x + side * width, y + radius * 0.34 * math.sin(angle), z + radius * 0.34 * math.cos(angle)), (0.014, 0.022, 0.022), RigModel.plain(RobotModel.IRON), RigModel.only(bone), 4, 6
                 )
 
     @staticmethod
@@ -77,13 +77,13 @@ class RobotModel(RigModel):
     def eye(self, bone: str, place: tuple, radii: tuple) -> None:
         """Adds a dark visor with the glowing eye in it."""
         x, y, z = place
-        self.ellipsoid(place, radii, RigModel.plain(RobotModel.IRON), RigModel.only(bone), 14, 24, "gloss")
-        self.ellipsoid((x, y, z + radii[2] * 0.72), (radii[0] * 0.42, radii[1] * 0.55, radii[2] * 0.45), RigModel.plain(RobotModel.EYE), RigModel.only(bone), 12, 18, "eye")
+        self.ellipsoid(place, radii, RigModel.plain(RobotModel.IRON), RigModel.only(bone), 5, 12, "gloss")
+        self.ellipsoid((x, y, z + radii[2] * 0.72), (radii[0] * 0.42, radii[1] * 0.55, radii[2] * 0.45), RigModel.plain(RobotModel.EYE), RigModel.only(bone), 4, 10, "eye")
 
     def antenna(self, bone: str, foot: tuple, height: float) -> None:
         x, y, z = foot
-        self.limb(foot, (x, y + height, z), (0.014, 0.010), RigModel.plain(RobotModel.IRON), RigModel.only(bone), 12, 10)
-        self.ellipsoid((x, y + height + 0.03, z), (0.035, 0.035, 0.035), RigModel.plain(RobotModel.RED), RigModel.only(bone), 10, 14)
+        self.limb(foot, (x, y + height, z), (0.014, 0.010), RigModel.plain(RobotModel.IRON), RigModel.only(bone), 4, 5)
+        self.ellipsoid((x, y + height + 0.03, z), (0.035, 0.035, 0.035), RigModel.plain(RobotModel.RED), RigModel.only(bone), 5, 8)
 
     @staticmethod
     def shell_color(low: float, high: float):
@@ -94,88 +94,98 @@ class RobotModel(RigModel):
         """A flat round robot that sweeps the streets with two brushes, 0.9 meters wide."""
         body, head = RigModel.only("Body"), RigModel.only("Head")
         shell = [(0.07, 0.0), (0.07, 0.34), (0.10, 0.40), (0.175, 0.435), (0.179, 0.437), (0.235, 0.442), (0.239, 0.440), (0.30, 0.42), (0.36, 0.36), (0.395, 0.26), (0.405, 0.0)]
-        self.revolve(shell, RobotModel.shell_color(0.177, 0.237), body, 40)
-        self.revolve([(0.39, 0.0), (0.39, 0.20), (0.41, 0.215), (0.45, 0.205), (0.50, 0.16), (0.53, 0.09), (0.54, 0.0)], RigModel.plain(RobotModel.SHELL), head, 32)
+        self.revolve(shell, RobotModel.shell_color(0.177, 0.237), body, 18, crisp=True)
+        self.revolve([(0.39, 0.0), (0.39, 0.20), (0.41, 0.215), (0.45, 0.205), (0.50, 0.16), (0.53, 0.09), (0.54, 0.0)], RigModel.plain(RobotModel.SHELL), head, 12)
         self.eye("Head", (0.0, 0.455, 0.15), (0.12, 0.062, 0.075))
         self.antenna("Head", (-0.09, 0.51, -0.07), 0.16)
         for side in (1.0, -1.0):
-            self.ellipsoid((side * 0.32, 0.07, -0.12), (0.05, 0.07, 0.09), RigModel.plain(RobotModel.RUBBER), body, 10, 14)
+            self.ellipsoid((side * 0.32, 0.07, -0.12), (0.05, 0.07, 0.09), RigModel.plain(RobotModel.RUBBER), body, 5, 8)
         for bone in ("BrushL", "BrushR"):
             x, _, z = self.rest(bone)
             self.revolve(
                 [(0.075, 0.0), (0.075, 0.08), (0.10, 0.085), (0.115, 0.05), (0.12, 0.0)],
                 RigModel.plain(RobotModel.RED),
                 RigModel.only(bone),
-                20,
+                8,
                 lambda point, x=x, z=z: (point[0] + x, point[1], point[2] + z),
             )
-            for step in range(10):
-                angle = 2 * math.pi * step / 10
+            for step in range(8):
+                angle = 2 * math.pi * step / 8
                 tip = (x + 0.19 * math.sin(angle), 0.014, z + 0.19 * math.cos(angle))
-                self.limb((x + 0.06 * math.sin(angle), 0.075, z + 0.06 * math.cos(angle)), tip, (0.016, 0.012), RigModel.plain(RobotModel.BRISTLE), RigModel.only(bone), 8, 8)
+                self.limb((x + 0.06 * math.sin(angle), 0.075, z + 0.06 * math.cos(angle)), tip, (0.016, 0.012), RigModel.plain(RobotModel.BRISTLE), RigModel.only(bone), 4, 4)
 
     def build_courier(self) -> None:
         """A robot on two wheels with a box for parcels on its back, 1.3 meters tall and fast."""
         self.block("Body", (0.44, 0.50, 0.34), (0.0, 0.66, 0.0), RobotModel.SHELL, 0.09)
         self.block("Body", (0.455, 0.07, 0.355), (0.0, 0.55, 0.0), RobotModel.RED, 0.03)
         self.block("Body", (0.30, 0.16, 0.22), (0.0, 0.37, 0.0), RobotModel.IRON, 0.05)
-        self.limb((-0.19, 0.24, 0.0), (0.19, 0.24, 0.0), (0.045, 0.045), RigModel.plain(RobotModel.IRON), RigModel.only("Body"), 12, 12)
-        self.limb((0.0, 0.36, 0.0), (0.0, 0.25, 0.0), (0.06, 0.05), RigModel.plain(RobotModel.IRON), RigModel.only("Body"), 12, 12)
+        self.limb((-0.19, 0.24, 0.0), (0.19, 0.24, 0.0), (0.045, 0.045), RigModel.plain(RobotModel.IRON), RigModel.only("Body"), 4, 7)
+        self.limb((0.0, 0.36, 0.0), (0.0, 0.25, 0.0), (0.06, 0.05), RigModel.plain(RobotModel.IRON), RigModel.only("Body"), 4, 7)
         self.block("Body", (0.46, 0.44, 0.30), (0.0, 0.74, -0.33), RobotModel.RED, 0.04)
         self.block("Body", (0.48, 0.05, 0.32), (0.0, 0.94, -0.33), RobotModel.SHELL, 0.02)
         self.block("Body", (0.16, 0.12, 0.02), (0.0, 0.74, -0.482), RobotModel.SHELL, 0.008)
         for step, (x, y) in enumerate(((0.10, 0.72), (0.0, 0.72), (-0.10, 0.72))):
-            self.ellipsoid((x, y, 0.172), (0.024, 0.024, 0.012), RigModel.plain(RobotModel.STEEL if step else RobotModel.RED), RigModel.only("Body"), 8, 12)
-        self.limb((0.0, 0.88, 0.0), (0.0, 0.98, 0.0), (0.07, 0.06), RigModel.plain(RobotModel.IRON), RigModel.only("Body"), 12, 14)
+            self.ellipsoid((x, y, 0.172), (0.024, 0.024, 0.012), RigModel.plain(RobotModel.STEEL if step else RobotModel.RED), RigModel.only("Body"), 4, 7)
+        self.limb((0.0, 0.88, 0.0), (0.0, 0.98, 0.0), (0.07, 0.06), RigModel.plain(RobotModel.IRON), RigModel.only("Body"), 5, 8)
         self.block("Head", (0.42, 0.27, 0.32), (0.0, 1.12, 0.02), RobotModel.SHELL, 0.11)
         self.eye("Head", (0.0, 1.12, 0.165), (0.165, 0.085, 0.055))
         self.antenna("Head", (0.12, 1.24, -0.04), 0.14)
         for bone, side in (("ArmL", 1.0), ("ArmR", -1.0)):
             x, y, z = self.rest(bone)
             only = RigModel.only(bone)
-            self.ellipsoid((x - side * 0.05, y, z), (0.075, 0.075, 0.075), RigModel.plain(RobotModel.RED), only, 10, 14)
-            self.limb((x, y, z), (x + side * 0.02, y - 0.28, z + 0.05), (0.036, 0.034), RigModel.plain(RobotModel.STEEL), only, 14, 12)
+            self.ellipsoid((x - side * 0.05, y, z), (0.075, 0.075, 0.075), RigModel.plain(RobotModel.RED), only, 5, 8)
+            self.limb((x, y, z), (x + side * 0.02, y - 0.28, z + 0.05), (0.036, 0.034), RigModel.plain(RobotModel.STEEL), only, 4, 7)
             for finger in (-1.0, 1.0):
-                self.limb((x + side * 0.02, y - 0.29, z + 0.05), (x + side * 0.02, y - 0.39, z + 0.06 + finger * 0.05), (0.030, 0.020), RigModel.plain(RobotModel.IRON), only, 10, 10)
+                self.limb((x + side * 0.02, y - 0.29, z + 0.05), (x + side * 0.02, y - 0.39, z + 0.06 + finger * 0.05), (0.030, 0.020), RigModel.plain(RobotModel.IRON), only, 4, 5)
         for bone in ("WheelL", "WheelR"):
             self.wheel(bone, 0.24, 0.10)
 
     def tread(self, side: float) -> None:
         """Adds a track of rubber around its wheels, a long loop with ribs."""
         only = RigModel.only("Body")
-        self.block("Body", (0.34, 0.50, 1.24), (side * 0.50, 0.26, 0.0), RobotModel.RUBBER, 0.22)
+        self.surface(5, 14, lambda u, v: RobotModel.track_point(side * 0.50, u, v), RigModel.plain(RobotModel.RUBBER), only)
         self.block("Body", (0.36, 0.20, 0.86), (side * 0.50, 0.27, 0.0), RobotModel.IRON, 0.09)
-        for step in range(9):
-            place = -0.40 + 0.10 * step
+        for step in range(5):
+            place = -0.40 + 0.20 * step
             for height in (0.012, 0.508):
-                self.add(MeshShape.rounded_box((0.36, 0.03, 0.05), 0.012, 1), RigModel.plain(RobotModel.IRON), (side * 0.50, height, place), only)
+                self.add(MeshShape.box((0.36, 0.03, 0.09)), RigModel.plain(RobotModel.IRON), (side * 0.50, height, place), only)
         for step in range(3):
-            self.ellipsoid((side * 0.68, 0.27, -0.30 + 0.30 * step), (0.03, 0.075, 0.075), RigModel.plain(RobotModel.STEEL), only, 8, 16)
+            self.ellipsoid((side * 0.68, 0.27, -0.30 + 0.30 * step), (0.03, 0.075, 0.075), RigModel.plain(RobotModel.STEEL), only, 4, 9)
+
+    @staticmethod
+    def track_point(x: float, u: float, v: float) -> tuple:
+        """Returns a point of a track around its wheels, a flat loop that is round at both ends, whose sides close it."""
+        ring = round(u * 5)
+        side, share = divmod(round(v * 14) % 14, 7)
+        turn = math.pi * share / 6 + math.pi * side
+        size = 0.0 if ring in (0, 5) else 1.0
+        y, z = 0.25 * math.cos(turn), 0.25 * math.sin(turn) + (0.37 if side == 0 else -0.37)
+        return (x + (-0.17 if ring < 3 else 0.17), 0.26 + y * size, z * size)
 
     def build_lifter(self) -> None:
         """A heavy robot on tracks with two arms that lift crates, 2.1 meters tall."""
         self.tread(1.0)
         self.tread(-1.0)
         self.block("Body", (0.72, 0.30, 0.90), (0.0, 0.48, 0.0), RobotModel.IRON, 0.07)
-        self.limb((0.0, 0.60, 0.0), (0.0, 0.88, 0.0), (0.24, 0.22), RigModel.plain(RobotModel.STEEL), RigModel.only("Body"), 16, 24)
+        self.limb((0.0, 0.60, 0.0), (0.0, 0.88, 0.0), (0.24, 0.22), RigModel.plain(RobotModel.STEEL), RigModel.only("Body"), 6, 12)
         self.block("Torso", (1.16, 0.86, 0.78), (0.0, 1.32, 0.0), RobotModel.SHELL, 0.16)
         self.block("Torso", (1.18, 0.12, 0.80), (0.0, 1.06, 0.0), RobotModel.RED, 0.05)
         self.block("Torso", (0.52, 0.34, 0.06), (0.0, 1.38, 0.385), RobotModel.SHELL_DARK, 0.025)
         for step in range(3):
             self.block("Torso", (0.40, 0.035, 0.03), (0.0, 1.30 + 0.08 * step, 0.418), RobotModel.IRON, 0.012)
         for side in (1.0, -1.0):
-            self.limb((side * 0.26, 1.60, -0.36), (side * 0.26, 1.98, -0.42), (0.065, 0.055), RigModel.plain(RobotModel.IRON), RigModel.only("Torso"), 14, 14)
+            self.limb((side * 0.26, 1.60, -0.36), (side * 0.26, 1.98, -0.42), (0.065, 0.055), RigModel.plain(RobotModel.IRON), RigModel.only("Torso"), 6, 8)
         self.block("Head", (0.56, 0.34, 0.46), (0.0, 1.90, 0.16), RobotModel.SHELL, 0.13)
         self.eye("Head", (0.0, 1.90, 0.36), (0.22, 0.10, 0.07))
         self.block("Head", (0.60, 0.06, 0.14), (0.0, 2.045, 0.26), RobotModel.RED, 0.025)
         for suffix in ("L", "R"):
             upper, lower = RigModel.only("UpperArm" + suffix), "Forearm" + suffix
             shoulder, elbow = self.rest("UpperArm" + suffix), self.rest(lower)
-            self.ellipsoid(shoulder, (0.19, 0.20, 0.20), RigModel.plain(RobotModel.RED), upper, 14, 20)
-            self.limb(shoulder, elbow, (0.10, 0.09), RigModel.plain(RobotModel.STEEL), upper, 16, 16)
-            self.ellipsoid(elbow, (0.12, 0.12, 0.12), RigModel.plain(RobotModel.IRON), RigModel.only(lower), 12, 16)
+            self.ellipsoid(shoulder, (0.19, 0.20, 0.20), RigModel.plain(RobotModel.RED), upper, 6, 10)
+            self.limb(shoulder, elbow, (0.10, 0.09), RigModel.plain(RobotModel.STEEL), upper, 4, 9)
+            self.ellipsoid(elbow, (0.145, 0.145, 0.145), RigModel.plain(RobotModel.IRON), RigModel.only(lower), 5, 9)
             hand = (elbow[0], elbow[1] - 0.42, elbow[2] + 0.12)
-            self.limb(elbow, hand, (0.11, 0.14), RigModel.plain(RobotModel.SHELL), RigModel.only(lower), 16, 18)
+            self.limb(elbow, hand, (0.11, 0.14), RigModel.plain(RobotModel.SHELL), RigModel.only(lower), 5, 10)
             for finger in (-1.0, 1.0):
                 self.block(lower, (0.20, 0.22, 0.06), (hand[0], hand[1] - 0.20, hand[2] + finger * 0.11), RobotModel.IRON, 0.025)
 

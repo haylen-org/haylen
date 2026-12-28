@@ -1,3 +1,4 @@
+import itertools
 import math
 from typing import ClassVar
 
@@ -74,8 +75,8 @@ class ColorMesh:
                 total += VectorMath.dot(a, VectorMath.cross(b, c)) + VectorMath.dot(a, VectorMath.cross(c, d))
         return total
 
-    def surface(self, rings: int, segments: int, point, paint, bones=None, part: str = "paint") -> None:
-        """Adds a closed surface, a grid that `point(u, v)` places from one end at `u` of zero to the other at one, around by `v`. The function `paint(position, normal)` colors each vertex in sRGB, and `bones(position)` gives the bones that a rigged model follows. The `part` names the material of the surface."""
+    def surface(self, rings: int, segments: int, point, paint, bones=None, part: str = "paint", crisp: bool = False) -> None:
+        """Adds a closed surface, a grid that `point(u, v)` places from one end at `u` of zero to the other at one, around by `v`. The function `paint(position, normal)` colors each vertex in sRGB, and `bones(position)` gives the bones that a rigged model follows. The `part` names the material of the surface. A `crisp` surface paints each cell of the grid in the one color of its middle, so its lines of color stay sharp on few cells."""
         grid = [[point(ring / rings, segment / segments) for segment in range(segments)] for ring in range(rings + 1)]
         for ring in grid:
             ring.append(ring[0])
@@ -85,6 +86,9 @@ class ColorMesh:
             if None in row:
                 normals[ring] = [ColorMesh.pole_normal(normals, ring)] * (segments + 1)
         lists = self.lists(part)
+        if crisp:
+            self.cells(lists, grid, normals, side, paint, bones)
+            return
         first = len(lists["positions"])
         for ring in range(rings + 1):
             for segment in range(segments + 1):
@@ -96,6 +100,20 @@ class ColorMesh:
                 b = a + segments + 1
                 for triangle in ((a, b, b + 1), (a, b + 1, a + 1)):
                     ColorMesh.triangle(lists, triangle if side > 0 else (triangle[0], triangle[2], triangle[1]))
+
+    def cells(self, lists: dict, grid: list, normals: list, side: float, paint, bones) -> None:
+        """Adds the cells of a grid with vertices of their own, which keep the smooth normals of the grid and take the color of the middle of their cell."""
+        for ring, segment in itertools.product(range(len(grid) - 1), range(len(grid[0]) - 1)):
+            corners = ((ring, segment), (ring + 1, segment), (ring + 1, segment + 1), (ring, segment + 1))
+            places = [grid[row][column] for row, column in corners]
+            turned = [tuple(side * value for value in normals[row][column]) for row, column in corners]
+            color = paint(*(tuple(sum(values) / 4 for values in zip(*points, strict=True)) for points in (places, turned)))
+            first = len(lists["positions"])
+            for position, normal in zip(places, turned, strict=True):
+                self.vertex(lists, position, normal, lambda position, normal, color=color: color, bones)
+            for triangle in ((0, 1, 2), (0, 2, 3)):
+                ordered = triangle if side > 0 else (triangle[0], triangle[2], triangle[1])
+                ColorMesh.triangle(lists, tuple(first + corner for corner in ordered))
 
     def vertex(self, lists: dict, position: tuple, normal: tuple, paint, bones=None) -> None:
         joints, weights = self.influences(bones(position) if bones else [])
@@ -164,10 +182,10 @@ class ColorMesh:
         angle = 2.0 * math.pi * v
         return (radius * math.sin(angle), height, radius * math.cos(angle))
 
-    def revolve(self, profile: list, paint, bones=None, segments: int = 24, shape=None, part: str = "paint") -> None:
+    def revolve(self, profile: list, paint, bones=None, segments: int = 24, shape=None, part: str = "paint", crisp: bool = False) -> None:
         """Adds a profile, pairs of a height and a radius, turned around `y`, whose points the function `shape` may move. The profile starts and ends on the axis, so the surface closes."""
         place = shape or (lambda position: position)
-        self.surface(len(profile) - 1, segments, lambda u, v: place(ColorMesh.profile_point(profile, u, v)), paint, bones, part)
+        self.surface(len(profile) - 1, segments, lambda u, v: place(ColorMesh.profile_point(profile, u, v)), paint, bones, part, crisp)
 
     def tube(self, points: list, radii: list, paint, segments: int = 10) -> None:
         """Adds a bent tube through the points with the radius of each, closed at both ends."""

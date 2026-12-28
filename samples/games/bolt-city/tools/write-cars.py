@@ -47,69 +47,51 @@ class CarModels:
         return (x * half, (top + bottom) / 2 + y * (top - bottom) / 2, z)
 
     @staticmethod
-    def loft(mesh: ColorMesh, stations: list, paint, square: float = 6.0, part: str = "paint", segments: int = 56, car: str | None = None) -> None:
+    def loft(mesh: ColorMesh, stations: list, paint, square: float = 6.0, part: str = "paint", segments: int = 18, car: str | None = None) -> None:
         """Adds a closed body through its stations from the front to the back, each a place along `z`, half its width, its bottom and its top, with smooth steps between them and round ends. The bodywork of a `car` opens an arch over each of its wheels."""
-        path = CarModels.rounded(CarModels.arched(stations, car) if car else stations, 1 if car else 3)
+        path = CarModels.rounded(CarModels.arched(stations, car) if car else stations)
         mesh.surface(len(path) - 1, segments, lambda u, v: CarModels.section(*path[round(u * (len(path) - 1))], v, square), paint, part=part)
 
     @staticmethod
-    def rounded(stations: list, count: int) -> list:
-        """Returns the sections of a body, each half its width, its bottom, its top and its place: the stations joined by `count` steps each, and both ends closed over a small round."""
-        steps = []
-        for first, second in pairwise(stations):
-            steps.extend(
-                tuple(a + (b - a) * ColorMesh.smooth(0.0, 1.0, share / count) if index else a + (b - a) * share / count for index, (a, b) in enumerate(zip(first, second, strict=True)))
-                for share in range(count)
-            )
-        steps.append(stations[-1])
+    def rounded(stations: list) -> list:
+        """Returns the sections of a body, each half its width, its bottom, its top and its place: those of the stations, and both ends closed over a small round."""
         path = []
-        for (z, half, bottom, top), side in ((steps[0], -1.0), (steps[-1], 1.0)):
+        for (z, half, bottom, top), side in ((stations[0], -1.0), (stations[-1], 1.0)):
             end = []
             middle, size = (bottom + top) / 2, min(half, (top - bottom) / 2)
             edge = min(0.10, size * 0.4)
-            for turn in (None, 1.0, 0.5, 0.15):
+            for turn in (None, 1.0, 0.25):
                 share = 0.0 if turn is None else (size - edge * turn) / size
                 depth = 0.05 * (1.0 - (turn or 1.0) ** 2) - 0.05
                 end.append((half * share, middle + (bottom - middle) * share, middle + (top - middle) * share, z - side * depth))
             path.append(end)
-        body = [(half, bottom, top, z) for z, half, bottom, top in steps]
+        body = [(half, bottom, top, z) for z, half, bottom, top in stations]
         return [*path[0], *body, *reversed(path[1])]
 
     @staticmethod
     def block(mesh: ColorMesh, size: tuple, place: tuple, color: tuple, radius: float = 0.03, part: str = "paint") -> None:
-        mesh.add(MeshShape.rounded_box(size, radius, 3), ColorMesh.plain(color), place, part=part)
+        mesh.add(MeshShape.soft_box(size, radius), ColorMesh.plain(color), place, part=part)
 
     @staticmethod
     def wheel(radius: float, width: float) -> ColorMesh:
         """A tire with a light hub, around its own middle with its axle along `x`."""
         mesh = ColorMesh()
-        profile = [
-            (-0.42, 0.0),
-            (-0.42, 0.50),
-            (-0.36, 0.58),
-            (-0.46, 0.66),
-            (-0.50, 0.78),
-            (-0.44, 0.94),
-            (-0.24, 1.0),
-            (0.24, 1.0),
-            (0.44, 0.94),
-            (0.50, 0.78),
-            (0.46, 0.66),
-            (0.36, 0.58),
-            (0.42, 0.50),
-            (0.42, 0.0),
-        ]
+        profile = [(-0.42, 0.0), (-0.42, 0.60), (-0.50, 0.66), (-0.42, 0.98), (0.42, 0.98), (0.50, 0.66), (0.42, 0.60), (0.42, 0.0)]
         turned = [(height * width, reach * radius) for height, reach in profile]
         mesh.revolve(
             turned,
-            lambda position, normal: CarModels.STEEL if math.hypot(position[1], position[2]) < radius * 0.60 else CarModels.RUBBER,
-            segments=32,
+            lambda position, normal: CarModels.STEEL if math.hypot(position[1], position[2]) < radius * 0.63 else CarModels.RUBBER,
+            segments=11,
             shape=lambda point: (point[1], point[0], point[2]),
         )
         for step in range(5):
             angle = 2 * math.pi * step / 5
             for side in (-0.42, 0.42):
-                mesh.ellipsoid((side * width, radius * 0.32 * math.sin(angle), radius * 0.32 * math.cos(angle)), (0.012, 0.035, 0.035), ColorMesh.plain(CarModels.IRON), rings=6, segments=10)
+                mesh.add(
+                    MeshShape.box((0.02, 0.045, 0.045), without=((-1 if side > 0 else 1, 0, 0),)),
+                    ColorMesh.plain(CarModels.IRON),
+                    (side * width, radius * 0.32 * math.sin(angle), radius * 0.32 * math.cos(angle)),
+                )
         return mesh
 
     @staticmethod
@@ -124,9 +106,9 @@ class CarModels:
         spot = CarModels.WHEELS[name]
         reach = spot["radius"] + 0.07
         axles = [spot["middle"] + row * spot["base"] for row in (-1.0, 1.0)]
-        places = {round(stations[0][0] + (stations[-1][0] - stations[0][0]) * step / 40, 4) for step in range(41)}
+        places = {round(stations[0][0] + (stations[-1][0] - stations[0][0]) * step / 10, 4) for step in range(11)}
         for axle in axles:
-            places |= {round(axle - reach * math.cos(math.pi * step / 14), 4) for step in range(15)}
+            places |= {round(axle - reach * math.cos(math.pi * step / 6), 4) for step in range(7)}
             places |= {round(axle + side * (reach + 0.02), 4) for side in (-1.0, 1.0)}
         result = []
         for place in sorted(place for place in places if stations[0][0] <= place <= stations[-1][0]):
@@ -157,9 +139,9 @@ class CarModels:
     def lights(mesh: ColorMesh, front: tuple, rear: tuple, size: float) -> None:
         """Adds round lamps in front and tall lamps at the back, from the place of the one at the right side."""
         for side in (-1.0, 1.0):
-            mesh.ellipsoid((side * front[0], front[1], front[2]), (size * 1.28, size * 1.28, 0.05), ColorMesh.plain(CarModels.IRON), rings=10, segments=22)
-            mesh.ellipsoid((side * front[0], front[1], front[2] - 0.025), (size, size, 0.05), ColorMesh.plain(CarModels.LAMP), rings=10, segments=22, part="lamp")
-            mesh.add(MeshShape.rounded_box((size * 1.1, size * 2.0, 0.06), 0.025, 3), ColorMesh.plain(CarModels.TAIL), (side * rear[0], rear[1], rear[2]), part="tail")
+            mesh.ellipsoid((side * front[0], front[1], front[2]), (size * 1.28, size * 1.28, 0.05), ColorMesh.plain(CarModels.IRON), rings=4, segments=10)
+            mesh.ellipsoid((side * front[0], front[1], front[2] - 0.025), (size, size, 0.05), ColorMesh.plain(CarModels.LAMP), rings=4, segments=10, part="lamp")
+            mesh.add(MeshShape.box((size * 1.1, size * 2.0, 0.06)), ColorMesh.plain(CarModels.TAIL), (side * rear[0], rear[1], rear[2]), part="tail")
 
     @staticmethod
     def bumpers(mesh: ColorMesh, width: float, front: float, rear: float, height: float) -> None:
@@ -173,7 +155,7 @@ class CarModels:
         """The van of the mechanic, 4.2 meters long, in the yellow of the player with a teal stripe, a ladder and a lamp on its roof."""
         mesh = ColorMesh()
         body = [(-2.02, 0.84, 0.28, 0.98), (-1.75, 0.92, 0.24, 1.10), (-1.30, 0.94, 0.24, 1.20), (-0.98, 0.94, 0.24, 1.28), (0.0, 0.94, 0.24, 1.30), (1.80, 0.94, 0.24, 1.30), (2.02, 0.92, 0.28, 1.28)]
-        CarModels.loft(mesh, body, ColorMesh.plain(CarModels.YELLOW), 7.0, "gloss", 56, "van")
+        CarModels.loft(mesh, body, ColorMesh.plain(CarModels.YELLOW), 7.0, "gloss", 18, "van")
         CarModels.loft(mesh, [(-1.34, 0.70, 1.10, 1.26), (-1.05, 0.80, 1.10, 1.66), (-0.70, 0.85, 1.10, 1.96), (-0.28, 0.86, 1.10, 1.99)], ColorMesh.plain(CarModels.GLASS), 6.0, "glass")
         CarModels.loft(mesh, [(-0.42, 0.885, 1.10, 2.04), (0.0, 0.905, 1.10, 2.07), (1.80, 0.905, 1.10, 2.07), (2.00, 0.885, 1.10, 2.03)], ColorMesh.plain(CarModels.YELLOW), 7.0, "gloss")
         CarModels.loft(mesh, [(-0.84, 0.80, 1.96, 2.05), (-0.30, 0.86, 1.98, 2.09), (0.1, 0.86, 1.99, 2.09)], ColorMesh.plain(CarModels.YELLOW), 4.0, "gloss")
@@ -181,14 +163,14 @@ class CarModels:
         CarModels.lights(mesh, (0.60, 0.74, -2.06), (0.72, 1.00, 2.05), 0.12)
         CarModels.bumpers(mesh, 1.72, -2.08, 2.08, 0.40)
         for x in (-0.36, 0.36):
-            mesh.limb((x, 2.20, 0.15), (x, 2.20, 1.75), (0.032, 0.032), ColorMesh.plain(CarModels.WOOD))
+            mesh.tube([(x, 2.20, 0.15), (x, 2.20, 1.75)], [0.032, 0.032], ColorMesh.plain(CarModels.WOOD), segments=4)
             for z in (0.35, 1.55):
                 CarModels.block(mesh, (0.06, 0.16, 0.06), (x, 2.12, z), CarModels.IRON, 0.015)
         for step in range(6):
             place = 0.30 + 0.26 * step
-            mesh.limb((-0.36, 2.20, place), (0.36, 2.20, place), (0.022, 0.022), ColorMesh.plain(CarModels.WOOD), rings=12, segments=10)
-        mesh.revolve([(2.07, 0.0), (2.075, 0.13), (2.12, 0.13), (2.13, 0.10), (2.13, 0.0)], ColorMesh.plain(CarModels.IRON), segments=20, shape=lambda point: (point[0], point[1], point[2] - 0.22))
-        mesh.ellipsoid((0.0, 2.15, -0.22), (0.085, 0.10, 0.085), ColorMesh.plain(CarModels.YELLOW), part="glow")
+            mesh.tube([(-0.36, 2.20, place), (0.36, 2.20, place)], [0.022, 0.022], ColorMesh.plain(CarModels.WOOD), segments=4)
+        mesh.revolve([(2.07, 0.0), (2.075, 0.13), (2.12, 0.13), (2.13, 0.10), (2.13, 0.0)], ColorMesh.plain(CarModels.IRON), segments=8, shape=lambda point: (point[0], point[1], point[2] - 0.22))
+        mesh.ellipsoid((0.0, 2.15, -0.22), (0.085, 0.10, 0.085), ColorMesh.plain(CarModels.YELLOW), rings=5, segments=8, part="glow")
         for side in (-1.0, 1.0):
             CarModels.block(mesh, (0.03, 0.12, 3.30), (side * 0.934, 0.95, 0.06), CarModels.TEAL, 0.012, "gloss")
             CarModels.bolt(mesh, side, 0.918, 1.70, 0.85)
@@ -201,12 +183,12 @@ class CarModels:
         """Adds the sign of the workshop on a side of the van: a teal nut with its hole."""
         outer = [(0.0, 0.0), (0.012, 0.21), (0.026, 0.20), (0.026, 0.0)]
         inner = [(0.020, 0.0), (0.024, 0.10), (0.034, 0.095), (0.034, 0.0)]
-        for profile, color, segments in ((outer, CarModels.TEAL, 6), (inner, CarModels.CREAM, 20)):
+        for profile, color, segments in ((outer, CarModels.TEAL, 6), (inner, CarModels.CREAM, 8)):
             mesh.revolve(profile, ColorMesh.plain(color), segments=segments, shape=lambda point: (side * (x - 0.01 + point[1]), y + point[0], z + point[2]))
 
     @staticmethod
     def mirror(mesh: ColorMesh, side: float, place: tuple) -> None:
-        mesh.limb((side * (place[0] - 0.12), place[1] - 0.05, place[2]), (side * (place[0] + 0.03), place[1], place[2]), (0.022, 0.022), ColorMesh.plain(CarModels.IRON), rings=12, segments=10)
+        mesh.tube([(side * (place[0] - 0.12), place[1] - 0.05, place[2]), (side * (place[0] + 0.03), place[1], place[2])], [0.022, 0.022], ColorMesh.plain(CarModels.IRON), segments=4)
         CarModels.block(mesh, (0.13, 0.20, 0.07), (side * (place[0] + 0.07), place[1] + 0.05, place[2]), CarModels.IRON, 0.03)
 
     @staticmethod
@@ -214,7 +196,7 @@ class CarModels:
         """A small round car, 3.2 meters long."""
         mesh = ColorMesh()
         body = [(-1.52, 0.66, 0.26, 0.74), (-1.25, 0.77, 0.22, 0.86), (-0.75, 0.80, 0.21, 0.94), (0.0, 0.81, 0.21, 0.96), (0.90, 0.80, 0.21, 0.96), (1.35, 0.76, 0.22, 0.92), (1.54, 0.66, 0.28, 0.80)]
-        CarModels.loft(mesh, body, ColorMesh.plain(CarModels.WHITE), 5.0, "body", 56, "compact")
+        CarModels.loft(mesh, body, ColorMesh.plain(CarModels.WHITE), 5.0, "body", 18, "compact")
         CarModels.loft(
             mesh,
             [(-0.92, 0.56, 0.80, 0.94), (-0.55, 0.65, 0.80, 1.30), (-0.20, 0.68, 0.80, 1.43), (0.70, 0.68, 0.80, 1.43), (1.05, 0.62, 0.80, 1.24), (1.25, 0.55, 0.80, 0.94)],
@@ -237,7 +219,7 @@ class CarModels:
         """A truck with a box for goods, 6 meters long."""
         mesh = ColorMesh()
         CarModels.block(mesh, (0.90, 0.22, 5.4), (0.0, 0.56, 0.20), CarModels.IRON, 0.05)
-        CarModels.loft(mesh, [(-2.98, 0.96, 0.36, 1.22), (-2.75, 1.03, 0.34, 1.32), (-1.55, 1.04, 0.34, 1.38), (-1.42, 1.02, 0.36, 1.36)], ColorMesh.plain(CarModels.WHITE), 7.0, "body", 56, "truck")
+        CarModels.loft(mesh, [(-2.98, 0.96, 0.36, 1.22), (-2.75, 1.03, 0.34, 1.32), (-1.55, 1.04, 0.34, 1.38), (-1.42, 1.02, 0.36, 1.36)], ColorMesh.plain(CarModels.WHITE), 7.0, "body", 18, "truck")
         CarModels.loft(mesh, [(-2.88, 0.90, 1.15, 1.40), (-2.70, 0.94, 1.15, 1.92), (-2.45, 0.96, 1.15, 2.14), (-1.62, 0.96, 1.15, 2.14)], ColorMesh.plain(CarModels.GLASS), 7.0, "glass")
         CarModels.loft(mesh, [(-2.55, 0.92, 2.08, 2.20), (-2.30, 0.99, 2.09, 2.26), (-1.60, 0.99, 2.09, 2.26), (-1.45, 0.95, 2.09, 2.22)], ColorMesh.plain(CarModels.WHITE), 5.0, "body")
         CarModels.block(mesh, (1.98, 1.04, 0.26), (0.0, 1.66, -1.56), CarModels.WHITE, 0.06, "body")

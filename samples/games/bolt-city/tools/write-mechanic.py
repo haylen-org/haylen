@@ -25,7 +25,7 @@ class MechanicModel(FigureModel):
     TROUSERS = TEAL
     HAIR = (0.30, 0.18, 0.15)
     # The columns of the mesh around the torso.
-    COLUMNS = 64
+    COLUMNS = 16
 
     @staticmethod
     def torso_color(position: tuple, normal: tuple) -> tuple:
@@ -33,33 +33,32 @@ class MechanicModel(FigureModel):
         x, y, z = position
         if 0.488 < y < 0.522:
             return MechanicModel.IRON
-        # The edges lie between two columns of the mesh, which turn by 5.6 degrees each, so they stay clean lines.
+        # The bib spans the two cells on each side of the middle, and a strap the second of them, in front and behind.
         turn = math.atan2(abs(x), abs(z) / 0.86) / (2 * math.pi) * MechanicModel.COLUMNS
-        bib = z > 0.0 and y < 0.76 and turn < 6.5
-        strap = 2.5 < turn < 6.5
+        bib = z > 0.0 and y < 0.76 and turn < 2.0
+        strap = 1.0 < turn < 2.0
         if y < 0.60 or bib or strap:
             return MechanicModel.TEAL
         return MechanicModel.YELLOW
 
     def build_torso(self) -> None:
-        profile = [(0.39, 0.0), (0.385, 0.12), (0.395, 0.185), (0.43, 0.214), (0.47, 0.220), (0.486, 0.219), (0.489, 0.227), (0.521, 0.226), (0.524, 0.217)]
-        profile += [(0.54 + 0.02 * step, 0.216 - 0.0016 * step) for step in range(11)]
-        profile += [(0.76, 0.197), (0.785, 0.192), (0.81, 0.184), (0.84, 0.172), (0.87, 0.153), (0.895, 0.128), (0.915, 0.10), (0.93, 0.0)]
-        self.revolve(profile, MechanicModel.torso_color, self.torso_bones, MechanicModel.COLUMNS, lambda point: (point[0], point[1], point[2] * 0.86))
+        profile = [(0.39, 0.0), (0.39, 0.17), (0.44, 0.216), (0.487, 0.219), (0.489, 0.227), (0.521, 0.226), (0.523, 0.217)]
+        profile += [(0.60, 0.211), (0.68, 0.205), (0.76, 0.197), (0.83, 0.176), (0.89, 0.133), (0.93, 0.0)]
+        self.revolve(profile, MechanicModel.torso_color, self.torso_bones, MechanicModel.COLUMNS, lambda point: (point[0], point[1], point[2] * 0.86), crisp=True)
         for side in (1.0, -1.0):
-            self.ellipsoid((side * 0.080, 0.742, 0.158), (0.020, 0.020, 0.012), FigureModel.plain(MechanicModel.YELLOW), self.torso_bones, 6, 10)
-        self.add(MeshShape.rounded_box((0.13, 0.09, 0.03), 0.012, 2), FigureModel.plain(MechanicModel.TEAL_DARK), (0.0, 0.645, 0.180), self.torso_bones)
+            self.ellipsoid((side * 0.080, 0.742, 0.158), (0.020, 0.020, 0.012), FigureModel.plain(MechanicModel.YELLOW), self.torso_bones, 3, 6)
+        self.add(MeshShape.box((0.13, 0.09, 0.03)), FigureModel.plain(MechanicModel.TEAL_DARK), (0.0, 0.645, 0.180), self.torso_bones)
         for x, tone in ((0.19, MechanicModel.YELLOW_DARK), (-0.19, MechanicModel.BOOT)):
-            self.add(MeshShape.rounded_box((0.09, 0.13, 0.11), 0.025, 2), FigureModel.plain(tone), (x * 1.08, 0.455, 0.02), FigureModel.only("Hips"))
+            self.add(MeshShape.box((0.09, 0.13, 0.11)), FigureModel.plain(tone), (x * 1.08, 0.455, 0.02), FigureModel.only("Hips"))
 
     def build_pack(self) -> None:
         """The pack on the back holds the battery, with a gauge that glows."""
         spine = FigureModel.only("Spine")
-        self.add(MeshShape.rounded_box((0.26, 0.28, 0.13), 0.045, 3), FigureModel.plain(MechanicModel.YELLOW), (0.0, 0.725, -0.225), spine)
-        self.add(MeshShape.rounded_box((0.28, 0.05, 0.15), 0.02, 2), FigureModel.plain(MechanicModel.IRON), (0.0, 0.64, -0.225), spine)
-        self.add(MeshShape.rounded_box((0.05, 0.13, 0.02), 0.008, 2), FigureModel.plain(MechanicModel.SKY), (0.0, 0.76, -0.291), spine, part="glow")
+        self.add(MeshShape.beveled_box((0.26, 0.28, 0.13), 0.045), FigureModel.plain(MechanicModel.YELLOW), (0.0, 0.725, -0.225), spine)
+        self.add(MeshShape.box((0.28, 0.05, 0.15)), FigureModel.plain(MechanicModel.IRON), (0.0, 0.64, -0.225), spine)
+        self.add(MeshShape.box((0.05, 0.13, 0.02)), FigureModel.plain(MechanicModel.SKY), (0.0, 0.76, -0.291), spine, part="glow")
         for side in (1.0, -1.0):
-            self.limb((side * 0.085, 0.83, -0.20), (side * 0.085, 0.93, -0.20), (0.022, 0.018), FigureModel.plain(MechanicModel.IRON), spine, 12, 12)
+            self.limb((side * 0.085, 0.83, -0.20), (side * 0.085, 0.93, -0.20), (0.022, 0.018), FigureModel.plain(MechanicModel.IRON), spine, 4, 6)
 
     @staticmethod
     def visor(point: tuple) -> tuple:
@@ -70,15 +69,15 @@ class MechanicModel(FigureModel):
     def build_head(self) -> None:
         self.build_face()
         head = FigureModel.only("Head")
-        cap = [(1.195, 0.0), (1.20, 0.20), (1.205, 0.245), (1.215, 0.256), (1.235, 0.258), (1.245, 0.254), (1.29, 0.250), (1.335, 0.232), (1.375, 0.195), (1.405, 0.140), (1.42, 0.070), (1.424, 0.0)]
-        self.revolve(cap, FigureModel.two_tone(MechanicModel.YELLOW, MechanicModel.YELLOW_DARK, -0.4), head, 40)
-        self.revolve([(1.205, 0.0), (1.206, 0.18), (1.213, 0.205), (1.224, 0.205), (1.231, 0.18), (1.232, 0.0)], FigureModel.plain(MechanicModel.YELLOW_DARK), head, 36, MechanicModel.visor)
-        self.ellipsoid((0.0, 1.426, 0.0), (0.028, 0.018, 0.028), FigureModel.plain(MechanicModel.YELLOW_DARK), head, 6, 10)
+        cap = [(1.20, 0.0), (1.205, 0.245), (1.225, 0.258), (1.29, 0.250), (1.345, 0.226), (1.395, 0.160), (1.424, 0.0)]
+        self.revolve(cap, FigureModel.two_tone(MechanicModel.YELLOW, MechanicModel.YELLOW_DARK, -0.4), head, 13)
+        self.revolve([(1.205, 0.0), (1.208, 0.20), (1.226, 0.20), (1.232, 0.0)], FigureModel.plain(MechanicModel.YELLOW_DARK), head, 12, MechanicModel.visor)
+        self.ellipsoid((0.0, 1.426, 0.0), (0.028, 0.018, 0.028), FigureModel.plain(MechanicModel.YELLOW_DARK), head, 3, 6)
         band = [(1.262, 0.250), (1.262, 0.263), (1.297, 0.258), (1.297, 0.245), (1.262, 0.250)]
-        self.surface(4, 40, lambda u, v: FigureModel.profile_point(band, u, v), FigureModel.plain(MechanicModel.IRON), head)
+        self.surface(4, 14, lambda u, v: FigureModel.profile_point(band, u, v), FigureModel.plain(MechanicModel.IRON), head)
         for side in (1.0, -1.0):
-            self.add(MeshShape.rounded_box((0.115, 0.082, 0.05), 0.028, 3), FigureModel.plain(MechanicModel.IRON), (side * 0.066, 1.295, 0.252), head)
-            self.ellipsoid((side * 0.066, 1.296, 0.272), (0.042, 0.028, 0.012), FigureModel.plain(MechanicModel.SKY), head, 8, 14, "glass")
+            self.add(MeshShape.box((0.115, 0.082, 0.05)), FigureModel.plain(MechanicModel.IRON), (side * 0.066, 1.295, 0.252), head)
+            self.ellipsoid((side * 0.066, 1.296, 0.272), (0.042, 0.028, 0.012), FigureModel.plain(MechanicModel.SKY), head, 4, 7, "glass")
 
     @staticmethod
     def aim(share: float) -> tuple:

@@ -63,13 +63,12 @@ class ResidentModel(FigureModel):
     def build_top(self) -> None:
         """A loose top that ends over the legs with a hem of its own color."""
         low = self.look["hem"]
-        profile = [(low + 0.07, 0.0), (low + 0.06, 0.14), (low + 0.005, 0.222), (low, 0.236), (low + 0.01, 0.246), (low + 0.045, 0.244), (low + 0.049, 0.240)]
-        start = low + 0.049
-        profile += [(start + (0.74 - start) * step / 6, 0.240 - 0.040 * step / 6) for step in range(1, 7)]
-        profile += [(0.81, 0.186), (0.87, 0.155), (0.91, 0.115), (0.93, 0.0)]
-        self.revolve(profile, lambda position, normal: self.HEM if position[1] < low + 0.047 else self.SLEEVE, self.torso_bones, 32, lambda point: (point[0], point[1], point[2] * 0.86))
+        profile = [(low + 0.06, 0.0), (low, 0.236), (low + 0.045, 0.246), (low + 0.049, 0.240)]
+        profile += [(height, 0.240 - 0.040 * (height - low - 0.049) / (0.691 - low)) for height in (0.60, 0.74)]
+        profile += [(0.83, 0.178), (0.89, 0.140), (0.93, 0.0)]
+        self.revolve(profile, lambda position, normal: self.HEM if position[1] < low + 0.047 else self.SLEEVE, self.torso_bones, 14, lambda point: (point[0], point[1], point[2] * 0.86), crisp=True)
         collar = [(0.845, 0.150), (0.885, 0.168), (0.905, 0.150), (0.885, 0.120), (0.845, 0.150)]
-        self.surface(4, 28, lambda u, v: FigureModel.profile_point(collar, u, v), FigureModel.plain(self.HEM), FigureModel.only("Spine"))
+        self.surface(4, 12, lambda u, v: FigureModel.profile_point(collar, u, v), FigureModel.plain(self.HEM), FigureModel.only("Spine"))
 
     @staticmethod
     def hair_point(u: float, v: float) -> tuple:
@@ -84,13 +83,13 @@ class ResidentModel(FigureModel):
         return (0.245 * size * math.sin(polar) * math.sin(angle), 1.13 + 0.225 * size * math.cos(polar), 0.23 * size * math.sin(polar) * math.cos(angle))
 
     def build_hair(self) -> None:
-        self.surface(20, 40, ResidentModel.hair_point, FigureModel.plain(self.HAIR), FigureModel.only("Head"))
+        self.surface(8, 18, ResidentModel.hair_point, FigureModel.plain(self.HAIR), FigureModel.only("Head"))
 
     def build_toque(self) -> None:
         """The hat of a baker: a straight band under a puffed crown."""
         head = FigureModel.only("Head")
-        self.revolve([(1.27, 0.0), (1.265, 0.20), (1.27, 0.222), (1.36, 0.215), (1.37, 0.20), (1.37, 0.0)], FigureModel.plain(self.CORAL), head, 32)
-        self.surface(16, 40, lambda u, v: ResidentModel.puff(u, v), FigureModel.two_tone(self.WHITE, (0.80, 0.82, 0.90), -0.2), head)
+        self.revolve([(1.27, 0.0), (1.268, 0.222), (1.362, 0.215), (1.37, 0.0)], FigureModel.plain(self.CORAL), head, 14)
+        self.surface(6, 16, lambda u, v: ResidentModel.puff(u, v), FigureModel.two_tone(self.WHITE, (0.80, 0.82, 0.90), -0.2), head)
 
     @staticmethod
     def puff(u: float, v: float) -> tuple:
@@ -101,29 +100,14 @@ class ResidentModel(FigureModel):
     def build_puffs(self) -> None:
         self.build_hair()
         for side in (1.0, -1.0):
-            self.ellipsoid((side * 0.235, 1.315, -0.05), (0.115, 0.115, 0.110), FigureModel.plain(self.HAIR), FigureModel.only("Head"), 14, 20)
-            self.ellipsoid((side * 0.175, 1.265, -0.03), (0.055, 0.055, 0.055), FigureModel.plain(self.CORAL), FigureModel.only("Head"), 8, 12)
+            self.ellipsoid((side * 0.235, 1.315, -0.05), (0.115, 0.115, 0.110), FigureModel.plain(self.HAIR), FigureModel.only("Head"), 6, 9)
+            self.ellipsoid((side * 0.175, 1.265, -0.03), (0.055, 0.055, 0.055), FigureModel.plain(self.CORAL), FigureModel.only("Head"), 4, 6)
 
     def build_straw(self) -> None:
         """A wide hat of straw with a green band."""
         self.build_hair()
-        hat = [
-            (1.268, 0.0),
-            (1.27, 0.24),
-            (1.255, 0.36),
-            (1.25, 0.405),
-            (1.262, 0.41),
-            (1.275, 0.38),
-            (1.290, 0.275),
-            (1.300, 0.262),
-            (1.335, 0.258),
-            (1.340, 0.254),
-            (1.38, 0.235),
-            (1.415, 0.17),
-            (1.43, 0.08),
-            (1.432, 0.0),
-        ]
-        self.revolve(hat, self.straw_color, FigureModel.only("Head"), 40)
+        hat = [(1.268, 0.0), (1.25, 0.405), (1.265, 0.41), (1.296, 0.264), (1.336, 0.257), (1.39, 0.225), (1.432, 0.0)]
+        self.revolve(hat, self.straw_color, FigureModel.only("Head"), 16, crisp=True)
 
     def straw_color(self, position: tuple, normal: tuple) -> tuple:
         return self.LEAF if 1.295 < position[1] < 1.338 and math.hypot(position[0], position[2]) < 0.27 else self.SAND
@@ -132,8 +116,8 @@ class ResidentModel(FigureModel):
         """Hair pulled up into a bun with a white ribbon."""
         self.build_hair()
         head = FigureModel.only("Head")
-        self.ellipsoid((0.0, 1.415, -0.06), (0.110, 0.095, 0.110), FigureModel.plain(self.HAIR), head, 14, 20)
-        self.ellipsoid((0.0, 1.365, -0.045), (0.082, 0.022, 0.082), FigureModel.plain(self.WHITE), head, 8, 18)
+        self.ellipsoid((0.0, 1.415, -0.06), (0.110, 0.095, 0.110), FigureModel.plain(self.HAIR), head, 6, 9)
+        self.ellipsoid((0.0, 1.365, -0.045), (0.082, 0.022, 0.082), FigureModel.plain(self.WHITE), head, 4, 10)
 
     @staticmethod
     def wave(share: float) -> tuple:

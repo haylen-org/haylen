@@ -29,11 +29,13 @@ class MeshShape:
             mesh["indices"].extend((base, base + index, base + index + 1))
 
     @staticmethod
-    def box(size: tuple, tile: float = 1.0) -> dict:
-        """Returns a box of the size around its middle, each face with its own normal and texture coordinates from 0 to `tile`."""
+    def box(size: tuple, tile: float = 1.0, without: tuple = ()) -> dict:
+        """Returns a box of the size around its middle, each face with its own normal and texture coordinates from 0 to `tile`. The faces whose normals `without` lists stay out, those that another part of the model always hides."""
         mesh = MeshShape.empty()
         faces = [((1, 0, 0), (0, 0, -1)), ((-1, 0, 0), (0, 0, 1)), ((0, 1, 0), (1, 0, 0)), ((0, -1, 0), (1, 0, 0)), ((0, 0, 1), (1, 0, 0)), ((0, 0, -1), (-1, 0, 0))]
         for normal, tangent in faces:
+            if normal in without:
+                continue
             bitangent = VectorMath.cross(normal, tangent)
             base = len(mesh["positions"])
             for u, v in ((0, 0), (1, 0), (1, 1), (0, 1)):
@@ -69,6 +71,51 @@ class MeshShape:
                 mesh["indices"].extend((corner, corner + 1, corner + width + 1) if side > 0 else (corner, corner + width + 1, corner + 1))
                 mesh["indices"].extend((corner, corner + width + 1, corner + width) if side > 0 else (corner, corner + width, corner + width + 1))
         return mesh
+
+    @staticmethod
+    def soft_box(size: tuple, bevel: float) -> dict:
+        """Returns a box whose edges are cut by the bevel, or sharp where the bevel is too small to show on a model."""
+        return MeshShape.box(size) if bevel <= 0.025 else MeshShape.beveled_box(size, bevel)
+
+    @staticmethod
+    def beveled_box(size: tuple, bevel: float) -> dict:
+        """Returns a box around its middle whose edges and corners are cut once by the bevel and shade as round ones, in 44 triangles, for the many small boxes of a model that nobody sees from close by."""
+        mesh = MeshShape.empty()
+        corners = list(itertools.product((-1, 1), repeat=3))
+        places = {}
+        for corner, axis in itertools.product(corners, range(3)):
+            first, second = (axis + 1) % 3, (axis + 2) % 3
+            position = tuple(sign * (length / 2 - (0.0 if index == axis else bevel)) for index, (sign, length) in enumerate(zip(corner, size, strict=True)))
+            places[corner, axis] = len(mesh["positions"])
+            mesh["positions"].append(position)
+            mesh["normals"].append(tuple(float(sign) if index == axis else 0.0 for index, sign in enumerate(corner)))
+            mesh["uvs"].append((position[first] / size[first] + 0.5, 0.5 - position[second] / size[second]))
+
+        for axis in range(3):
+            first, second = (axis + 1) % 3, (axis + 2) % 3
+            for side in (-1, 1):
+                ring = [MeshShape.corner({axis: side, first: across, second: up}) for across, up in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                MeshShape.fan(mesh, [places[corner, axis] for corner in ring])
+            for across, up in itertools.product((-1, 1), repeat=2):
+                low, high = (MeshShape.corner({axis: end, first: across, second: up}) for end in (-1, 1))
+                MeshShape.fan(mesh, [places[low, first], places[high, first], places[high, second], places[low, second]])
+        for corner in corners:
+            MeshShape.fan(mesh, [places[corner, axis] for axis in range(3)])
+        return mesh
+
+    @staticmethod
+    def corner(signs: dict) -> tuple:
+        """Returns the signs of a corner of a box in the order of its axes."""
+        return tuple(signs[axis] for axis in range(3))
+
+    @staticmethod
+    def fan(mesh: dict, points: list) -> None:
+        """Adds the triangles of a flat outline of a shape around the middle, turned so they face out."""
+        first, second, third = (mesh["positions"][point] for point in points[:3])
+        across = VectorMath.cross(tuple(b - a for a, b in zip(first, second, strict=True)), tuple(b - a for a, b in zip(first, third, strict=True)))
+        ordered = points if sum(a * b for a, b in zip(across, first, strict=True)) > 0 else points[::-1]
+        for index in range(1, len(ordered) - 1):
+            mesh["indices"].extend((ordered[0], ordered[index], ordered[index + 1]))
 
     @staticmethod
     def picture_plane(width: float, height: float) -> dict:
