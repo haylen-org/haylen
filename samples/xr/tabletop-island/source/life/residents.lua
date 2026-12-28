@@ -24,10 +24,10 @@ function Residents:init(island)
     self.list = {}
     self.met = {}
     self.untilNext = 1
-    -- What each kind needs for its first animal, for each further one, the most of them and what makes the last one leave.
+    -- What each kind needs for its first animal, for each further one, the most of them and what makes them leave. A sheep and a crab get by on little, so they stay.
     self.needs = {
-        crab = {first = 40, each = 60, most = 3, leave = 8},
-        sheep = {first = 130, each = 110, most = 6, leave = 20},
+        crab = {first = 40, each = 60, most = 3},
+        sheep = {first = 130, each = 110, most = 6},
         gull = {first = 7, each = 9, most = 4, leave = 4},
         duck = {first = 26, each = 1e9, most = 1, leave = 9},
         whale = {first = 1150, each = 1e9, most = 1, leave = 850},
@@ -89,7 +89,7 @@ function Residents:welcome()
             if count < room then
                 self:bring(name)
                 return
-            elseif count > 0 and supply < need.leave then
+            elseif need.leave and count > 0 and supply < need.leave then
                 self:dismiss(name)
             end
         end
@@ -127,7 +127,7 @@ function Residents:add(name, resident)
     return resident
 end
 
--- Lets the animals of a kind leave by themselves. A sheep and a crab stay, since they get by on little.
+-- Lets the animals of a kind leave by themselves.
 function Residents:dismiss(name)
     for _, resident in ipairs(self.list) do
         if resident.kind == name then
