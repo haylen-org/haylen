@@ -43,6 +43,7 @@ class ContractSimulation2D final : public Simulation2D {
     [[nodiscard]] std::size_t getActiveBodyCount() const override;
     void drawDebug(const debug::DebugDrawClient& target) const override;
     [[nodiscard]] std::uint64_t computeStateHash() const override;
+    void collectBodies(std::vector<BodyId>& listed) const override;
     void saveState(std::vector<std::byte>& bytes) const override;
     [[nodiscard]] bool restoreState(std::span<const std::byte> bytes) override;
     [[nodiscard]] std::uint64_t computeLayoutHash() const override;
@@ -154,8 +155,6 @@ class ContractSimulation2D final : public Simulation2D {
     std::unordered_map<BodyId, LentBody> bodies;
     std::vector<Break> breaks;
 
-    // The shapes that bodies changed, which no state of the plugin brings back here, so a state from before a change belongs to another layout.
-    std::uint64_t shapeChanges = 0;
     std::unique_ptr<LentContactFilter2D> contactFilter;
 };
 

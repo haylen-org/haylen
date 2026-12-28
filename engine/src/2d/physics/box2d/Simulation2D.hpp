@@ -57,6 +57,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     [[nodiscard]] std::size_t getActiveBodyCount() const override;
     void drawDebug(const debug::DebugDrawClient& target) const override;
     [[nodiscard]] std::uint64_t computeStateHash() const override;
+    void collectBodies(std::vector<BodyId>& bodies) const override;
     void saveState(std::vector<std::byte>& bytes) const override;
     [[nodiscard]] bool restoreState(std::span<const std::byte> bytes) override;
     [[nodiscard]] std::uint64_t computeLayoutHash() const override;
@@ -209,10 +210,15 @@ class Simulation2D final : public physics2d::Simulation2D {
         bool awake = false;
     };
 
-    // A part of a body with what it keeps for the simulation, the child of a compound that it belongs to.
-    struct KeptPart {
-        b2ShapeId part{};
-        void* data = nullptr;
+    // A part of a body with the child of its compound that it belongs to.
+    struct ChildPart {
+        std::uint64_t part = 0;
+        std::uint32_t child = 0;
+    };
+
+    struct PlatformPart {
+        std::uint64_t part = 0;
+        OneWayPlatform platform;
     };
 
     // Writes the image of Box2D into the bytes from `start` on and returns its size.
@@ -222,15 +228,18 @@ class Simulation2D final : public physics2d::Simulation2D {
     void sortBodies() const;
     void readOwnJoints(b2BodyId body) const;
 
-    // Box2D leaves what the parts keep out of its image of the world, so a restore keeps it from the parts before and gives it back after, and turns the pre-solve callback on for the parts whose platform or contact handler asks for it now.
-    void keepParts();
-    void giveBackParts();
+    // Fills `hashedParts` with the parts of the body.
+    void readBodyParts(b2BodyId body) const;
+
+    // Box2D leaves what the parts keep out of its image of the world, so a state lists the parts of compounds with their children, the parts of one-way platforms and the target joints beside it.
+    void writeParts(std::vector<std::byte>& bytes) const;
+    [[nodiscard]] bool readParts(std::span<const std::byte>& bytes);
+    [[nodiscard]] bool readTargetJoints(std::span<const std::byte>& bytes);
 
     // Take the time left of the bodies that drop through one-way platforms, the velocities of the bodies that are not enabled and the bodies that report their sleep from the front of the bytes, or return false for bytes that do not hold them.
     [[nodiscard]] bool readDroppingBodies(std::span<const std::byte>& bytes);
     [[nodiscard]] bool readHeldVelocities(std::span<const std::byte>& bytes);
     [[nodiscard]] bool readSleepWatches(std::span<const std::byte>& bytes);
-    [[nodiscard]] bool readReshapedBodies(std::span<const std::byte>& bytes);
 
     // The velocities of a body, whether it is enabled or not.
     [[nodiscard]] HeldVelocity getVelocity(BodyId id) const;
@@ -253,9 +262,6 @@ class Simulation2D final : public physics2d::Simulation2D {
     // Follows the switches of a body for the events that Box2D has none of, the contacts that continue and the sleep. A body starts as `awake` tells, so a new body reports that it woke in its first step.
     void followEvents(BodyId id, const Body2D::Events& events, bool awake);
     void unfollowEvents(BodyId id);
-
-    // Lists a body whose shape changed while its part stayed.
-    void followShape(BodyId id);
 
     // Lists the bodies whose sleep changed since the end of the step before.
     void collectSleepChanges();
@@ -289,19 +295,15 @@ class Simulation2D final : public physics2d::Simulation2D {
     std::vector<BodyId> wokenBodies;
     std::vector<BodyId> sleepingBodies;
 
-    // The bodies whose shape changed while their part stayed, in the order of their ids, whose shapes a restore reads from their parts.
-    std::vector<BodyId> reshapedBodies;
-
     // The hashes read the bodies in the order of their ids and the parts and joints of each body into these, on the thread that steps the world.
     mutable std::vector<std::uint64_t> hashedBodies;
     mutable std::vector<b2ShapeId> hashedParts;
     mutable std::vector<b2JointId> hashedJoints;
 
-    // The parts of the bodies with what they keep, which Box2D leaves out of its image of the world, so a restore gives it back to them.
-    std::vector<KeptPart> keptParts;
-
-    // Counts the changes of the materials, filters, sensor flags and events of the bodies, which keep the ids of their parts, so a state saved before one restores into no simulation after it.
-    std::uint64_t shapeChanges = 0;
+    // The parts of the compounds, those of the one-way platforms and the target joints, which every save and restore reads into the same storage.
+    mutable std::vector<ChildPart> childParts;
+    mutable std::vector<PlatformPart> platformParts;
+    mutable std::vector<JointId> savedJoints;
 
     // The pre-solve callback of Box2D reads these and the contact handler while the world steps, maybe on several threads, so they only change between steps.
     std::unordered_map<std::uint64_t, OneWayPlatform> oneWayShapes;

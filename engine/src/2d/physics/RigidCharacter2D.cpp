@@ -15,6 +15,7 @@
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics2d {
 
@@ -38,6 +39,7 @@ RigidCharacter2D::RigidCharacter2D(PhysicsWorld2D& owner, const Options& setting
     body = world.addBody({.type = Body2D::Type::Dynamic, .shape = settings.shape, .material = {.friction = settings.friction}, .filter = settings.filter, .position = settings.position, .gravityScale = settings.gravityScale, .locks = {.rotation = true}});
     body.setMass(settings.mass);
     ending = world.addDestroyHook([this] { destroy(); });
+    world.addHelper(*this);
     world.rigidCharacters.push_back(this);
 }
 
@@ -53,6 +55,7 @@ void RigidCharacter2D::destroy() {
     // Ending the lifetime may let go of the last share of the character, which stays until the call ends.
     const std::shared_ptr<RigidCharacter2D> held = weak_from_this().lock();
     std::erase(world.rigidCharacters, this);
+    world.removeHelper(*this);
     ending.disconnect();
     body.destroy();
     lifetime.end();
@@ -187,6 +190,22 @@ std::shared_ptr<const CollisionShape2D> RigidCharacter2D::shrink(const Collision
     }
 
     return CollisionShape2D::make(std::move(geometry));
+}
+
+void RigidCharacter2D::saveState(std::vector<std::byte>& bytes) const {
+    physics::StateBytes::write(bytes, maxSlopeAngle);
+}
+
+bool RigidCharacter2D::restoreState(std::span<const std::byte>& bytes) {
+    return physics::StateBytes::read(bytes, maxSlopeAngle);
+}
+
+void RigidCharacter2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+void RigidCharacter2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    physics::StateBytes::mix(hash, {maxSlopeAngle});
 }
 
 } // namespace haylen::physics2d

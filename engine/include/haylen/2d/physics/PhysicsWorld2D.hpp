@@ -90,8 +90,11 @@ class PhysicsWorld2D final {
       private:
         friend class PhysicsWorld2D;
 
+        // The bytes of the simulation, and what the world and its helpers keep beside it.
         std::vector<std::byte> bytes;
+        std::vector<std::byte> values;
         std::vector<std::byte> helperBytes;
+        std::vector<Simulation2D::BodyShape> shapes;
         std::uint64_t layout = 0;
     };
 
@@ -374,7 +377,7 @@ class PhysicsWorld2D final {
     // Throws `std::logic_error` once the world is destroyed.
     void checkLive() const;
 
-    // Hashes the bodies, parts and joints of the simulation and the kinds of the helpers, which a state must match to restore.
+    // Hashes the bodies and joints of the simulation and the kinds of the helpers, which a state must match to restore.
     [[nodiscard]] std::uint64_t computeLayoutHash() const;
 
     // Returns the simulation for a call that changes it, once every batch that reads it in the background finished. Throws `std::logic_error` once the world is destroyed.
@@ -408,6 +411,8 @@ class PhysicsWorld2D final {
     void readSensorEvents() const;
     void readBodies(Simulation2D::Event kind, std::vector<Body2D>& target) const;
     void readBodyEvents() const;
+    [[nodiscard]] bool restoreRules(std::span<const std::byte> values);
+    void restoreShapes(const State& state);
     void checkTransforms(std::span<const Body2D> bodies, std::size_t valueCount) const;
     void forgetBody(std::uint64_t id);
     [[nodiscard]] Body2D::Transform blendMotion(const Body2D& body, float blend) const;
@@ -435,6 +440,9 @@ class PhysicsWorld2D final {
     std::vector<ChainTie> chainTies;
     std::vector<Motion> motions;
     std::vector<Simulation2D::Move> moves;
+
+    // The bodies whose shapes a save or a restore goes through, in the order of their ids.
+    mutable std::vector<Simulation2D::BodyId> shapedBodies;
     std::uint64_t motionStep = 0;
 
     // The simulation calls the bridge of the listeners and the rules on the threads of its step, so both only change between steps.

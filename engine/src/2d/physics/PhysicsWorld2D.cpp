@@ -17,6 +17,7 @@
 #include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/physics/StateBytes.hpp"
 #include "haylen/port/Contract.hpp"
 #include "physics/BatchReads.hpp"
 #include "physics/StepScope.hpp"
@@ -710,9 +711,22 @@ std::uint64_t PhysicsWorld2D::computeLayoutHash() const {
 }
 
 void PhysicsWorld2D::save(State& state) const {
+    const Simulation2D& simulated = getSimulation();
     state.layout = computeLayoutHash();
     state.bytes.clear();
-    getSimulation().saveState(state.bytes);
+    simulated.saveState(state.bytes);
+
+    state.values.clear();
+    physics::StateBytes::write(state.values, lastStep);
+    physics::StateBytes::writeList(state.values, std::span<const ContactRules2D::IgnoredCategories>(contactRules.ignoredCategories));
+    physics::StateBytes::writeList(state.values, std::span<const ContactRules2D::IgnoredGroups>(contactRules.ignoredGroups));
+    physics::StateBytes::writeList(state.values, std::span<const ContactRules2D::Material>(contactRules.materials));
+
+    state.shapes.clear();
+    simulated.collectBodies(shapedBodies);
+    for (const Simulation2D::BodyId id : shapedBodies) {
+        state.shapes.push_back(simulated.getBodyShape(id));
+    }
 
     state.helperBytes.clear();
     for (const WorldHelper2D* helper : helpers) {
@@ -720,7 +734,7 @@ void PhysicsWorld2D::save(State& state) const {
     }
 }
 
-// The settings that the simulation restored take the place of those of the world, and the motion between steps and the events of the last step start again.
+// The contact rules and the shapes come before the state of the simulation, which holds the parts, the mass and the contacts that the bodies had with them. The settings that the simulation restored take the place of those of the world, and the motion between steps and the events of the last step start again.
 void PhysicsWorld2D::restore(const State& state) {
     checkLive();
     if (!state.isSaved()) {
@@ -728,12 +742,13 @@ void PhysicsWorld2D::restore(const State& state) {
     }
 
     if (state.layout != computeLayoutHash()) {
-        throw std::invalid_argument("The state of the 2D physics world was saved from a world that holds other bodies, shapes or joints, or whose bodies changed their materials, filters, sensor flags or events since the save. Restore it into a world that holds the same ones, made in the same order.");
+        throw std::invalid_argument("The state of the 2D physics world was saved from a world that holds other bodies or joints, or other characters, vehicles, force fields, fluids or grabbers. Restore it into a world that holds the same ones, made in the same order.");
     }
 
-    if (!changeSimulation().restoreState(state.bytes)) {
-        throw std::logic_error("Haylen hit an internal error while it restored the state of a 2D physics world. Please report it.");
-    }
+    finishReads();
+    bool restored = restoreRules(state.values);
+    restoreShapes(state);
+    restored = restored && simulation->restoreState(state.bytes);
 
     settings = simulation->getSettings();
     for (Motion& motion : motions) {
@@ -747,13 +762,33 @@ void PhysicsWorld2D::restore(const State& state) {
     countObjects();
 
     std::span<const std::byte> helperBytes = state.helperBytes;
-    bool restored = true;
     for (WorldHelper2D* helper : helpers) {
         restored = restored && helper->restoreState(helperBytes);
     }
 
     if (!restored || !helperBytes.empty()) {
         throw std::logic_error("Haylen hit an internal error while it restored the state of a 2D physics world. Please report it.");
+    }
+}
+
+bool PhysicsWorld2D::restoreRules(std::span<const std::byte> values) {
+    const bool ruled = !contactRules.empty();
+    const bool read = physics::StateBytes::read(values, lastStep) && physics::StateBytes::readList(values, contactRules.ignoredCategories) && physics::StateBytes::readList(values, contactRules.ignoredGroups) && physics::StateBytes::readList(values, contactRules.materials);
+    if (ruled == contactRules.empty()) {
+        updateContactHandler();
+    }
+
+    return read && values.empty();
+}
+
+// Only a body whose shape, material, filter, sensor flag or events changed since the save builds its parts again.
+void PhysicsWorld2D::restoreShapes(const State& state) {
+    simulation->collectBodies(shapedBodies);
+    for (std::size_t index = 0; index < shapedBodies.size(); ++index) {
+        const Simulation2D::BodyShape& saved = state.shapes[index];
+        if (saved != simulation->getBodyShape(shapedBodies[index])) {
+            simulation->setBodyShape(shapedBodies[index], saved);
+        }
     }
 }
 

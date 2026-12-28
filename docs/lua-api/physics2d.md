@@ -234,7 +234,7 @@ print(#pieces)
 
 A `PhysicsWorld2D`, named `haylen.PhysicsWorld2D` in messages, holds bodies, shapes and joints and moves them when the app steps it. Each [`World`](nodes.md#world) of nodes, such as the world of a scene, has at most one, which [`physics2d.world`](#physics2dworldworld-options) gives, and the world of nodes destroys it when it is destroyed itself, such as when its scene unloads. The [guide](../2d/physics.md#what-a-world-holds) explains what a world holds.
 
-A world joins the [snapshots](snapshots.md) of a simulation as a part with `snapshots.add('physics2d', world)`, so a game that rolls back takes it back to a step and plays the steps after it again to the same state, bit for bit. The state holds the vehicles, force fields, fluids and characters of the world too. A restore needs the same bodies, shapes, joints and helpers that the world held when it saved, made in the same order, and raises an error otherwise. The [guide](../2d/physics.md#snapshots-and-rollback) explains what the state holds.
+A world joins the [snapshots](snapshots.md) of a simulation as a part with `snapshots.add('physics2d', world)`, so a game that rolls back takes it back to a step and plays the steps after it again to the same state, bit for bit. The state holds every setting of the bodies and the joints, such as a shape, a material, a filter or a motor, the contact rules, and the vehicles, force fields, fluids, characters and grabbers of the world too. A restore needs the same bodies, joints and helpers that the world held when it saved, made in the same order, and raises an error otherwise. The [guide](../2d/physics.md#snapshots-and-rollback) explains what the state holds.
 
 A world has many methods. This section describes those that step and read the world, and the other sections describe the rest:
 
@@ -505,7 +505,7 @@ scene.push({
 
 ### world:stateHash()
 
-Returns an integer hash of the whole world, bit for bit: the position, rotation, velocities and sleep of every body in the order of their ids, the time it still drops through one-way platforms, and the load of every joint. Two runs that should match compare one number, such as a replay and its recording, the same world on another number of threads, or the worlds of two players of a match on different platforms, since the same steps give the same hash everywhere.
+Returns an integer hash of the whole world, bit for bit: the position, rotation, velocities and sleep of every body in the order of their ids, the time it still drops through one-way platforms, the load of every joint, and what every vehicle, character, force field, fluid and grabber keeps besides them, such as its input, its target and the settings that change while it runs. A setting of a body, such as its friction, shows in the hash with the first step that it changes. Two runs that should match compare one number, such as a replay and its recording, the same world on another number of threads, or the worlds of two players of a match on different platforms, since the same steps give the same hash everywhere.
 
 ```lua
 local physics2d = require('haylen.physics2d')

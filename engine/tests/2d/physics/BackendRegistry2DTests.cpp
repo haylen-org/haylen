@@ -110,6 +110,9 @@ class BackendRegistry2DTest : public ::testing::Test {
             [[nodiscard]] std::uint64_t computeStateHash() const override {
                 return static_cast<std::uint64_t>(record->steps);
             }
+            void collectBodies(std::vector<BodyId>&) const override {
+                throw std::logic_error(kUnused);
+            }
             void saveState(std::vector<std::byte>&) const override {
                 throw std::logic_error(kUnused);
             }

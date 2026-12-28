@@ -112,12 +112,7 @@ void ContractSimulation2D::wakeAll() {
     }
 
     std::vector<BodyId> sleeping;
-    sleeping.reserve(bodies.size());
-    for (const auto& [id, body] : bodies) {
-        sleeping.push_back(id);
-    }
-
-    std::ranges::sort(sleeping);
+    collectBodies(sleeping);
     for (const BodyId id : sleeping) {
         client.enableBodyFlag(id, Simulation2DClient::BodyFlag::Awake);
     }
@@ -145,6 +140,15 @@ std::uint64_t ContractSimulation2D::computeStateHash() const {
     return client.computeStateHash();
 }
 
+void ContractSimulation2D::collectBodies(std::vector<BodyId>& listed) const {
+    listed.clear();
+    for (const auto& [id, body] : bodies) {
+        listed.push_back(id);
+    }
+
+    std::ranges::sort(listed);
+}
+
 void ContractSimulation2D::saveState(std::vector<std::byte>& bytes) const {
     require(capabilities.snapshots, Simulation2DClient::kWithoutSnapshots);
     client.saveState(ContractTypes2D::appendBytesTo(bytes));
@@ -157,9 +161,7 @@ bool ContractSimulation2D::restoreState(std::span<const std::byte> bytes) {
 
 std::uint64_t ContractSimulation2D::computeLayoutHash() const {
     require(capabilities.snapshots, Simulation2DClient::kWithoutSnapshots);
-    core::Fnv1a<std::uint64_t> hash(client.computeLayoutHash());
-    hash.mix(shapeChanges);
-    return hash.getValue();
+    return client.computeLayoutHash();
 }
 
 // The shape stays lent while the body has it, and a body that the plugin refuses lends nothing.
@@ -320,7 +322,6 @@ void ContractSimulation2D::setBodyShape(BodyId id, const BodyShape& value) {
         client.setBodyShape(id, crossing);
     });
     // clang-format on
-    shapeChanges += bodies.at(id).shape.shape != value.shape ? 1U : 0U;
     bodies.at(id).shape = value;
 }
 

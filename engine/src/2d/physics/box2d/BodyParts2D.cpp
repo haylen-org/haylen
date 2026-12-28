@@ -237,37 +237,6 @@ bool BodyParts2D::holds(b2ShapeId part, const Geometry& geometry) {
     return std::ranges::equal(std::span(held.vertices, static_cast<std::size_t>(held.count)), std::span(polygon.vertices, static_cast<std::size_t>(polygon.count)), meets);
 }
 
-// A box keeps its kind, whose corners Box2D lists from the one of the lowest coordinates on.
-std::shared_ptr<const CollisionShape2D> BodyParts2D::toShape(b2ShapeId part, float scale) {
-    if (b2Shape_GetType(part) == b2_circleShape) {
-        const b2Circle circle = b2Shape_GetCircle(part);
-        const math::Vec2 center = Converter2D::toPixels(circle.center, scale);
-        if (center == math::Vec2{}) {
-            return CollisionShape2D::make(CollisionShape2D::Circle{.radius = circle.radius * scale});
-        }
-
-        return CollisionShape2D::make(CollisionShape2D::Capsule{.first = center, .second = center, .radius = circle.radius * scale});
-    }
-
-    if (b2Shape_GetType(part) == b2_capsuleShape) {
-        const b2Capsule capsule = b2Shape_GetCapsule(part);
-        return CollisionShape2D::make(CollisionShape2D::Capsule{.first = Converter2D::toPixels(capsule.center1, scale), .second = Converter2D::toPixels(capsule.center2, scale), .radius = capsule.radius * scale});
-    }
-
-    const b2Polygon polygon = b2Shape_GetPolygon(part);
-    const b2Vec2 corner = polygon.vertices[2];
-    if (polygon.count == 4 && corner.x > 0.0F && corner.y > 0.0F && holds(part, b2MakeOffsetBox(corner.x, corner.y, b2Vec2_zero, b2Rot_identity))) {
-        return CollisionShape2D::make(CollisionShape2D::Box{.size = {corner.x * 2.0F * scale, corner.y * 2.0F * scale}});
-    }
-
-    CollisionShape2D::Polygon outline;
-    for (const b2Vec2 point : std::span(polygon.vertices, static_cast<std::size_t>(polygon.count))) {
-        outline.points.push_back(Converter2D::toPixels(point, scale));
-    }
-
-    return CollisionShape2D::make(std::move(outline));
-}
-
 std::optional<b2ShapeId> BodyParts2D::findOnlyPart() const {
     const std::vector<b2ShapeId> parts = read(id);
     if (parts.size() != 1 || Converter2D::toChild(parts.front())) {
@@ -299,15 +268,6 @@ bool BodyParts2D::reshape(const CollisionShape2D& shape) {
     }
 
     return true;
-}
-
-void BodyParts2D::readShape() {
-    std::shared_ptr<const CollisionShape2D>& shape = simulation.bodyShapes.at(id).shape;
-    const std::optional<b2ShapeId> part = findOnlyPart();
-    const std::optional<Geometry> geometry = part && shape ? makeGeometry(*shape, {}, 0.0F, simulation.getScale()) : std::nullopt;
-    if (geometry && !holds(*part, *geometry)) {
-        shape = toShape(*part, simulation.getScale());
-    }
 }
 
 void BodyParts2D::buildPolygon(const CollisionShape2D& shape, math::Vec2 position, float rotation, const b2ShapeDef& def, std::vector<b2ShapeId>& parts) {

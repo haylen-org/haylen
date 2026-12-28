@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `016e72da0131fe37eed82c98fa64dd6706429e72f54e06908cf46971a69608af`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c9684cafe975f12ffe00027d6c9e7827da484214b9030c056153372e4107ac79`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1088,13 +1088,13 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     // Hashes the whole state of the simulation bit for bit, in the units the backend holds it in and in an order that the same steps always give: the transforms, velocities and sleep of every body, the time it still drops through one-way platforms and the loads of every joint, naming bodies and joints by ids that leave out the world, so two simulations built in the same order hash alike.
     // The pointer is null unless the backend names the capability `snapshots`.
     HaylenResult (*computeStateHash)(void* self, uint64_t* result, HaylenError* error);
-    // Writes everything that the next step reads into the sink, in pieces that the caller appends in order: every body with its transform, velocities, sleep timer and island, every part and contact with the impulses that warm the solver, every joint with its impulses, the settings and what the simulation keeps of its own.
+    // Writes everything that the next step reads into the sink, in pieces that the caller appends in order: every body with its transform, velocities, sleep timer, island and every setting that the functions of bodies change, every part and contact with the impulses that warm the solver, every joint with its impulses and settings, the settings of the simulation and what it keeps of its own. The shapes of the bodies with their materials, filters, sensor flags and events stay out, since the world keeps them.
     // The pointer is null unless the backend names the capability `snapshots`.
     HaylenResult (*saveState)(void* self, HaylenSink bytes, HaylenError* error);
-    // Takes back a state that `saveState` wrote in a simulation of the same layout, so the steps after it run as they ran after the save, bit for bit, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it.
+    // Takes back a state that `saveState` wrote in a simulation of the same layout, so the steps after it run as they ran after the save, bit for bit, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. The world first gives the bodies back the shapes, materials, filters, sensor flags and events that they had with that state, through `setBodyShape`. The target joints of the state come back with their ids, and those made since the save end.
     // The pointer is null unless the backend names the capability `snapshots`.
     HaylenResult (*restoreState)(void* self, HaylenBytes state, bool* result, HaylenError* error);
-    // Hashes which bodies, parts and joints the simulation holds, with its scale and the changes of the materials, filters, sensor flags and events of its bodies, so a state restores only into a simulation that holds the same.
+    // Hashes which bodies and joints the simulation holds, with its scale, so a state restores only into a simulation that holds the same. The target joints stay out, since grabbers make and drop them.
     // The pointer is null unless the backend names the capability `snapshots`.
     HaylenResult (*computeLayoutHash)(void* self, uint64_t* result, HaylenError* error);
     // Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot build a part of the shape at its scale, which leaves no body behind.

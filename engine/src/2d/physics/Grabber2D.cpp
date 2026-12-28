@@ -9,6 +9,7 @@
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics2d {
 
@@ -18,9 +19,11 @@ Grabber2D::Grabber2D(PhysicsWorld2D& owner, const Options& settings) : world(own
     setHertz(settings.hertz);
     setDampingRatio(settings.dampingRatio);
     options.mask = settings.mask;
+    world.addHelper(*this);
 }
 
 Grabber2D::~Grabber2D() {
+    world.removeHelper(*this);
     release();
 }
 
@@ -148,6 +151,66 @@ math::Vec2 Grabber2D::getHandle() const {
 
 float Grabber2D::getForce() const {
     return isHolding() ? joint.getMotor().maxForce : 0.0F;
+}
+
+Grabber2D::Hold Grabber2D::findHold() const {
+    if (!isHolding()) {
+        return {};
+    }
+
+    const Simulation2D& simulation = world.getSimulation();
+    simulation.collectBodyJoints(held.getId(), listed);
+    const auto place = std::ranges::find(listed, joint.getId());
+    return {.slot = simulation.getBodySlot(held.getId()), .joint = static_cast<std::uint64_t>(place - listed.begin()), .holding = true};
+}
+
+void Grabber2D::saveState(std::vector<std::byte>& bytes) const {
+    physics::StateBytes::write(bytes, options);
+    physics::StateBytes::write(bytes, target);
+    physics::StateBytes::write(bytes, handle);
+    physics::StateBytes::write(bytes, findHold());
+}
+
+// The simulation came back with the joint of the hand before the helpers, so the hand only finds it again.
+bool Grabber2D::restoreState(std::span<const std::byte>& bytes) {
+    Hold hold;
+    if (!physics::StateBytes::read(bytes, options) || !physics::StateBytes::read(bytes, target) || !physics::StateBytes::read(bytes, handle) || !physics::StateBytes::read(bytes, hold)) {
+        return false;
+    }
+
+    held = {};
+    joint = {};
+    if (!hold.holding) {
+        return true;
+    }
+
+    const Simulation2D& simulation = world.getSimulation();
+    simulation.collectBodies(listed);
+    const auto body = std::ranges::find(listed, hold.slot, [&simulation](std::uint64_t id) { return simulation.getBodySlot(id); });
+    if (body == listed.end()) {
+        return false;
+    }
+
+    held = Body2D(&world, *body);
+    simulation.collectBodyJoints(held.getId(), listed);
+    if (hold.joint >= listed.size()) {
+        return false;
+    }
+
+    joint = Joint2D(&world, listed[static_cast<std::size_t>(hold.joint)]);
+    return true;
+}
+
+void Grabber2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+void Grabber2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    const Hold hold = findHold();
+    physics::StateBytes::mix(hash, {options.pickRadius, options.strength, options.hertz, options.dampingRatio, target.x, target.y, handle.x, handle.y});
+    hash.mix(options.mask);
+    hash.mix(hold.holding ? 1U : 0U);
+    hash.mix(hold.slot);
 }
 
 } // namespace haylen::physics2d

@@ -136,7 +136,6 @@ void Simulation2D::unfollowEvents(BodyId id) {
     followEvents(id, {}, false);
     std::erase(wokenBodies, id);
     std::erase(sleepingBodies, id);
-    std::erase(reshapedBodies, id);
 }
 
 void Simulation2D::collectSleepChanges() {
@@ -368,12 +367,16 @@ std::uint64_t Simulation2D::computeStateHash() const {
 }
 
 void Simulation2D::sortBodies() const {
-    hashedBodies.clear();
+    collectBodies(hashedBodies);
+}
+
+void Simulation2D::collectBodies(std::vector<BodyId>& bodies) const {
+    bodies.clear();
     for (const auto& [body, shape] : bodyShapes) {
-        hashedBodies.push_back(body);
+        bodies.push_back(body);
     }
 
-    std::ranges::sort(hashedBodies);
+    std::ranges::sort(bodies);
 }
 
 void Simulation2D::readOwnJoints(b2BodyId body) const {
@@ -382,7 +385,7 @@ void Simulation2D::readOwnJoints(b2BodyId body) const {
     std::erase_if(hashedJoints, [body](b2JointId joint) { return !B2_ID_EQUALS(b2Joint_GetBodyB(joint), body); });
 }
 
-// The image of Box2D comes first, after its size, with every body, part, contact, joint, island and tree of the broad phase, and the simulation adds its settings, the length of the last step, the time left of the bodies that drop through one-way platforms, the velocities of the bodies that are not enabled, whether the bodies that report their sleep were awake and the bodies whose shape changed while their part stayed.
+// The image of Box2D comes first, after its size, with every body, part, contact, joint, island and tree of the broad phase, and the simulation adds its settings, the length of the last step, the time left of the bodies that drop through one-way platforms, the velocities of the bodies that are not enabled, whether the bodies that report their sleep were awake, the parts of compounds and one-way platforms and the target joints.
 void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
     const std::size_t start = bytes.size() + sizeof(std::int32_t);
     const std::int32_t size = writeImage(bytes, start);
@@ -409,10 +412,40 @@ void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
         physics::StateBytes::write(bytes, watch.awake);
     }
 
-    physics::StateBytes::write(bytes, static_cast<std::uint64_t>(reshapedBodies.size()));
-    for (const BodyId body : reshapedBodies) {
-        physics::StateBytes::write(bytes, toLocalId(body));
+    writeParts(bytes);
+    savedJoints.clear();
+    for (const JointId joint : targetJoints) {
+        savedJoints.push_back(toLocalId(joint));
     }
+
+    physics::StateBytes::writeList(bytes, std::span<const JointId>(savedJoints));
+}
+
+void Simulation2D::writeParts(std::vector<std::byte>& bytes) const {
+    childParts.clear();
+    for (const auto& [body, record] : bodyShapes) {
+        if (!record.shape || record.shape->getKind() != CollisionShape2D::Kind::Compound) {
+            continue;
+        }
+
+        readBodyParts(b2LoadBodyId(body));
+        for (const b2ShapeId part : hashedParts) {
+            childParts.push_back({.part = toLocalId(b2StoreShapeId(part)), .child = Converter2D::toChild(part).value_or(0)});
+        }
+    }
+
+    platformParts.clear();
+    for (const auto& [part, platform] : oneWayShapes) {
+        platformParts.push_back({.part = toLocalId(part), .platform = platform});
+    }
+
+    physics::StateBytes::writeList(bytes, std::span<const ChildPart>(childParts));
+    physics::StateBytes::writeList(bytes, std::span<const PlatformPart>(platformParts));
+}
+
+void Simulation2D::readBodyParts(b2BodyId body) const {
+    hashedParts.resize(static_cast<std::size_t>(b2Body_GetShapeCount(body)));
+    hashedParts.resize(static_cast<std::size_t>(b2Body_GetShapes(body, hashedParts.data(), static_cast<int>(hashedParts.size()))));
 }
 
 // The patch of the snapshots writes the image of Box2D into the bytes in place, so bytes that kept their memory from an earlier save take the image in one pass without allocating. An image that outgrew them is written again once they grew.
@@ -444,12 +477,10 @@ bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
         return false;
     }
 
-    keepParts();
     if (!b2World_RestoreFromSnapshot(world, reinterpret_cast<const std::uint8_t*>(image.data()), size)) {
         return false;
     }
 
-    giveBackParts();
     saved.threads = settings.threads;
     saved.interpolate = settings.interpolate;
     settings = saved;
@@ -457,30 +488,55 @@ bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
     breaks.clear();
     wokenBodies.clear();
     sleepingBodies.clear();
-    return readDroppingBodies(bytes) && readHeldVelocities(bytes) && readSleepWatches(bytes) && readReshapedBodies(bytes) && bytes.empty();
+    return readDroppingBodies(bytes) && readHeldVelocities(bytes) && readSleepWatches(bytes) && readParts(bytes) && readTargetJoints(bytes) && bytes.empty();
 }
 
-void Simulation2D::keepParts() {
-    keptParts.clear();
-    for (const auto& [body, shape] : bodyShapes) {
-        const b2BodyId id = b2LoadBodyId(body);
-        hashedParts.resize(static_cast<std::size_t>(b2Body_GetShapeCount(id)));
-        hashedParts.resize(static_cast<std::size_t>(b2Body_GetShapes(id, hashedParts.data(), static_cast<int>(hashedParts.size()))));
+// The patch of the contact listeners makes a change of the pre-solve flag of a part update its contacts again, so only a flag that differs from what the part needs changes, such as the one of a world with a contact handler that takes the state of one without.
+bool Simulation2D::readParts(std::span<const std::byte>& bytes) {
+    if (!physics::StateBytes::readList(bytes, childParts) || !physics::StateBytes::readList(bytes, platformParts)) {
+        return false;
+    }
+
+    for (const auto& [part, child] : childParts) {
+        b2Shape_SetUserData(b2LoadShapeId(toWorldId(part)), Converter2D::toUserData(child));
+    }
+
+    for (const auto& [part, platform] : platformParts) {
+        oneWayShapes.insert_or_assign(toWorldId(part), platform);
+    }
+
+    // The map holds more only after a platform came since the save, so a restore that changes no platform keeps its memory.
+    if (oneWayShapes.size() != platformParts.size()) {
+        std::erase_if(oneWayShapes, [this](const auto& entry) { return std::ranges::find(platformParts, toLocalId(entry.first), &PlatformPart::part) == platformParts.end(); });
+    }
+
+    for (const auto& [body, record] : bodyShapes) {
+        readBodyParts(b2LoadBodyId(body));
         for (const b2ShapeId part : hashedParts) {
-            keptParts.push_back({.part = part, .data = b2Shape_GetUserData(part)});
+            const bool preSolve = needsPreSolve(oneWayShapes.contains(b2StoreShapeId(part)));
+            if (b2Shape_ArePreSolveEventsEnabled(part) != preSolve) {
+                b2Shape_EnablePreSolveEvents(part, preSolve);
+            }
         }
     }
+
+    return true;
 }
 
-// The patch of the contact listeners makes a change of the pre-solve flag of a part update its contacts again, so only a flag that differs from what the part needs changes.
-void Simulation2D::giveBackParts() {
-    for (const KeptPart& kept : keptParts) {
-        b2Shape_SetUserData(kept.part, kept.data);
-        const bool preSolve = needsPreSolve(oneWayShapes.contains(b2StoreShapeId(kept.part)));
-        if (b2Shape_ArePreSolveEventsEnabled(kept.part) != preSolve) {
-            b2Shape_EnablePreSolveEvents(kept.part, preSolve);
-        }
+bool Simulation2D::readTargetJoints(std::span<const std::byte>& bytes) {
+    if (!physics::StateBytes::readList(bytes, savedJoints)) {
+        return false;
     }
+
+    for (const JointId joint : savedJoints) {
+        targetJoints.insert(toWorldId(joint));
+    }
+
+    if (targetJoints.size() != savedJoints.size()) {
+        std::erase_if(targetJoints, [this](JointId joint) { return std::ranges::find(savedJoints, toLocalId(joint)) == savedJoints.end(); });
+    }
+
+    return true;
 }
 
 bool Simulation2D::readDroppingBodies(std::span<const std::byte>& bytes) {
@@ -543,52 +599,19 @@ bool Simulation2D::readSleepWatches(std::span<const std::byte>& bytes) {
     return true;
 }
 
-// The parts came back with the geometry that they had, so the bodies whose shape changed before the save or after it take their shapes from them.
-bool Simulation2D::readReshapedBodies(std::span<const std::byte>& bytes) {
-    std::uint64_t count = 0;
-    if (!physics::StateBytes::read(bytes, count)) {
-        return false;
-    }
-
-    for (const BodyId body : reshapedBodies) {
-        BodyParts2D(*this, body).readShape();
-    }
-
-    reshapedBodies.clear();
-    for (std::uint64_t index = 0; index < count; ++index) {
-        std::uint64_t body = 0;
-        if (!physics::StateBytes::read(bytes, body)) {
-            return false;
-        }
-
-        reshapedBodies.push_back(toWorldId(body));
-        BodyParts2D(*this, reshapedBodies.back()).readShape();
-    }
-
-    return true;
-}
-
 std::uint64_t Simulation2D::toWorldId(std::uint64_t local) const noexcept {
     return local | (static_cast<std::uint64_t>(world.index1 - 1U) << 16);
 }
 
-// The bodies go in the order of their ids with their parts, and each joint goes once with its second Box2D body, as in the state hash.
+// The bodies go in the order of their ids, and each joint goes once with its second Box2D body, as in the state hash. The parts stay out, since the image of Box2D brings back the ones that each body had.
 std::uint64_t Simulation2D::computeLayoutHash() const {
     sortBodies();
     core::Fnv1a<std::uint64_t> hash;
     hash.mix(std::bit_cast<std::uint32_t>(settings.pixelsPerMeter));
-    hash.mix(shapeChanges);
     for (const BodyId body : hashedBodies) {
-        const b2BodyId id = b2LoadBodyId(body);
         hash.mix(toLocalId(body));
-        hashedParts.resize(static_cast<std::size_t>(b2Body_GetShapeCount(id)));
-        hashedParts.resize(static_cast<std::size_t>(b2Body_GetShapes(id, hashedParts.data(), static_cast<int>(hashedParts.size()))));
-        hash.mix(static_cast<std::uint64_t>(hashedParts.size()));
-        for (const b2ShapeId part : hashedParts) {
-            hash.mix(toLocalId(b2StoreShapeId(part)));
-        }
-
-        readOwnJoints(id);
+        readOwnJoints(b2LoadBodyId(body));
+        std::erase_if(hashedJoints, [this](b2JointId joint) { return isTargetJoint(b2StoreJointId(joint)); });
         hash.mix(static_cast<std::uint64_t>(hashedJoints.size()));
         for (const b2JointId joint : hashedJoints) {
             hash.mix(toLocalId(b2StoreJointId(joint)));
@@ -943,17 +966,15 @@ void Simulation2D::setBodyShape(BodyId id, const BodyShape& value) {
     const Body2D::MassData mass = getMassData(id);
     BodyShape previous = std::exchange(record, value);
     if (!rebuild) {
-        ++shapeChanges;
         BodyParts2D(*this, id).update();
         followEvents(id, value.events, b2Body_IsAwake(b2LoadBodyId(id)));
         return;
     }
 
-    // A change of the shape alone keeps the part of a body of one part, so a state saved before the change restores after it.
+    // A change of the shape alone keeps the part of a body of one part with its contacts.
     const bool alone = record.shape && record.material == previous.material && record.filter == previous.filter && record.sensor == previous.sensor && record.events == previous.events;
     if (alone && BodyParts2D(*this, id).reshape(*record.shape)) {
         b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
-        followShape(id);
         return;
     }
 
@@ -964,7 +985,6 @@ void Simulation2D::setBodyShape(BodyId id, const BodyShape& value) {
         throw;
     }
 
-    ++shapeChanges;
     followEvents(id, value.events, b2Body_IsAwake(b2LoadBodyId(id)));
     if (keepsMass) {
         setMassData(id, mass);
@@ -1251,14 +1271,6 @@ void Simulation2D::setCharacterShape(BodyId id, std::shared_ptr<const CollisionS
     BodyShape& record = bodyShapes.at(id);
     record.shape = std::move(shape);
     static_cast<void>(BodyParts2D(*this, id).reshape(*record.shape));
-    followShape(id);
-}
-
-void Simulation2D::followShape(BodyId id) {
-    const auto place = std::ranges::lower_bound(reshapedBodies, id);
-    if (place == reshapedBodies.end() || *place != id) {
-        reshapedBodies.insert(place, id);
-    }
 }
 
 std::unique_ptr<physics2d::CharacterMotion2D> Simulation2D::createCharacter(BodyId body, const Character2D::Options& options) {

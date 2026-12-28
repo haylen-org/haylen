@@ -2084,7 +2084,7 @@
         },
         {
           "name": "saveState",
-          "documentation": "Writes everything that the next step reads into the sink, in pieces that the caller appends in order: every body with its transform, velocities, sleep timer and island, every part and contact with the impulses that warm the solver, every joint with its impulses, the settings and what the simulation keeps of its own.",
+          "documentation": "Writes everything that the next step reads into the sink, in pieces that the caller appends in order: every body with its transform, velocities, sleep timer, island and every setting that the functions of bodies change, every part and contact with the impulses that warm the solver, every joint with its impulses and settings, the settings of the simulation and what it keeps of its own. The shapes of the bodies with their materials, filters, sensor flags and events stay out, since the world keeps them.",
           "capability": "snapshots",
           "thread": "any",
           "errors": [
@@ -2100,7 +2100,7 @@
         },
         {
           "name": "restoreState",
-          "documentation": "Takes back a state that `saveState` wrote in a simulation of the same layout, so the steps after it run as they ran after the save, bit for bit, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it.",
+          "documentation": "Takes back a state that `saveState` wrote in a simulation of the same layout, so the steps after it run as they ran after the save, bit for bit, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. The world first gives the bodies back the shapes, materials, filters, sensor flags and events that they had with that state, through `setBodyShape`. The target joints of the state come back with their ids, and those made since the save end.",
           "capability": "snapshots",
           "thread": "any",
           "errors": [
@@ -2120,7 +2120,7 @@
         },
         {
           "name": "computeLayoutHash",
-          "documentation": "Hashes which bodies, parts and joints the simulation holds, with its scale and the changes of the materials, filters, sensor flags and events of its bodies, so a state restores only into a simulation that holds the same.",
+          "documentation": "Hashes which bodies and joints the simulation holds, with its scale, so a state restores only into a simulation that holds the same. The target joints stay out, since grabbers make and drop them.",
           "capability": "snapshots",
           "thread": "any",
           "errors": [

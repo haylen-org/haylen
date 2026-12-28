@@ -35,11 +35,8 @@ class BodyParts2D final {
     // Destroys the parts of one child.
     void destroy(std::uint32_t child);
 
-    // Gives the one part of the body the geometry of another shape and returns whether it could, which needs a body of one part and a shape that is a circle, a box, a capsule or one convex polygon. The part stays the same one, so a state saved before the change restores after it, and a part that has the geometry already stays untouched.
+    // Gives the one part of the body the geometry of another shape and returns whether it could, which needs a body of one part and a shape that is a circle, a box, a capsule or one convex polygon. The part stays the same one with its contacts, and a part that has the geometry already stays untouched.
     [[nodiscard]] bool reshape(const CollisionShape2D& shape);
-
-    // Takes the shape of a body from its part where a restored state gave the part another geometry.
-    void readShape();
 
     // Moves the parts of the children after a removed one down by one index.
     void renumber(std::uint32_t removed);
@@ -62,7 +59,6 @@ class BodyParts2D final {
     [[nodiscard]] static std::optional<b2Polygon> makePolygon(std::span<const math::Vec2> piece, math::Vec2 position, float rotation, float scale);
     [[nodiscard]] static b2ShapeId create(b2BodyId body, const b2ShapeDef& def, const Geometry& geometry);
     [[nodiscard]] static bool holds(b2ShapeId part, const Geometry& geometry);
-    [[nodiscard]] static std::shared_ptr<const CollisionShape2D> toShape(b2ShapeId part, float scale);
 
     // Returns the part of a body of one part that no child of a compound made.
     [[nodiscard]] std::optional<b2ShapeId> findOnlyPart() const;
