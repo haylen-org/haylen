@@ -741,7 +741,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | `ALG-002` | Hex and isometric grids | Paths over a land of painted tiles on hexagonal, isometric and staggered grids laid out like Tiled maps, around the water that you dig. |  |
 | `ALG-003` | Waypoint graph | A* and Dijkstra over the crossings of a village, with muddy crossings that cost more, one-way roads and gates that close. |  |
 | `ALG-004` | Flow field | Hundreds of boats that one field, computed on a worker thread, carries around islands to the lighthouse under the pointer. |  |
-| `ALG-005` | Dijkstra and flee maps | Monsters that chase the player downhill on a Dijkstra map and others that flee on its flee map. |  |
+| `ALG-005` | Dijkstra and flee maps | Slimes that chase the adventurer downhill through a cave on a Dijkstra map, and bunnies that flee on its flee map. |  |
 | `ALG-006` | Hierarchical path finding | HPA* across a kingdom of 256 by 256 cells against A* and jump point search, with a traveler on each path and local updates where you dig water. |  |
 | `ALG-007` | Navigation mesh | A navigation mesh of a village in tiles with funnel paths, an agent radius and crates that rebuild only the tiles they touch. |  |
 | `ALG-008` | Crowd | Two crowds of hundreds that cross a square and avoid each other with ORCA without a navigation mesh, with separation, alignment and cohesion. |  |

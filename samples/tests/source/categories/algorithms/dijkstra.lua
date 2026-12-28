@@ -14,6 +14,7 @@ local ui = require('haylen.ui')
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
 local Board = require('categories.algorithms.board')
+local Cover = require('categories.algorithms.cover')
 local picture = require('categories.algorithms.picture')
 
 local Dijkstra = haylen.class('Dijkstra', AlgorithmTest)
@@ -49,6 +50,7 @@ function Dijkstra:enter()
     self.random = m.random(59)
     self.board = Board(kColumns, kRows, kCell, 0, -30)
     self.art = Art()
+    self.floor, self.walls = Cover('stone'), Cover('cave')
     self.slime = assets.load('sprites/atlases/slime.json', 'spriteAtlas2d', {filter = 'linear'})
     self.bunny = assets.texture('sprites/images/bunny.png', {filter = 'linear'})
     local ramp = graphics.newImage(256, 4)
@@ -77,12 +79,15 @@ function Dijkstra:build()
         end
     end
     self.open = open
+    self.walls:clear()
+    self.walls:addCells(self.board, function(column, row) return cave:get(column, row) == 1 end)
     self.player = open[#open // 2 + 1]
     self.gold = open[self.random:integer(1, #open)]
     self.monsters = {}
     for index = 1, kMonsters * 2 do
         local cell = open[self.random:integer(1, #open)]
-        self.monsters[index] = {x = cell[1], y = cell[2], chaser = index <= kMonsters}
+        local x, y = self.board:center(cell[1], cell[2])
+        self.monsters[index] = {x = cell[1], y = cell[2], shownX = x, shownY = y, chaser = index <= kMonsters}
     end
     self:plan()
 end
@@ -114,10 +119,10 @@ function Dijkstra:paint()
     end
     self.picture = picture.cells(kColumns, kRows, function(column, row)
         if self.cave:get(column, row) == 1 then
-            return '#FF546E7A'
+            column, row = self.board:openNeighbor(column, row, function(x, y) return self.cave:get(x, y) == 0 end)
         end
-        if self.shownMap == 'none' then
-            return '#FF232A36'
+        if self.shownMap == 'none' or column == nil then
+            return '#00000000'
         end
         local value = map:value({column, row})
         return value < math.huge and picture.heat((value - low) / math.max(high - low, 1)) or '#FF000000'
@@ -143,21 +148,34 @@ function Dijkstra:update(dt)
         self.player = {column, row}
         self:plan()
     end
+    self:glide(dt)
     self:status(string.format('Both maps took %s, and the adventurer stands at %d, %d, where the chase map holds %.1f.', AlgorithmTest.milliseconds(self:timing('dijkstraMaps')), self.player[1], self.player[2], self.chase:value({self.player[1], self.player[2]})))
 end
 
+-- Moves every monster on the screen toward its cell, so its steps read as a walk.
+function Dijkstra:glide(dt)
+    local share = math.min(1, dt / kStepTime * 1.6)
+    for _, monster in ipairs(self.monsters) do
+        local x, y = self.board:center(monster.x, monster.y)
+        monster.shownX, monster.shownY = m.lerp(monster.shownX, x, share), m.lerp(monster.shownY, y, share)
+    end
+end
+
+-- The cave is a floor of stone under the colors of the distances, between walls of rock.
 function Dijkstra:draw(area)
     local board = self.board
-    graphics2d.drawShape({board.left - 6, board.top - 6, board.width + 12, board.height + 12}, {radius = 10, color = '#FF151A24', borderWidth = 3, borderColor = '#FF3A4560', layer = -1})
-    board:drawPicture(self.picture)
+    self.floor:paint(board.left, board.top, board.width, board.height, -10)
+    graphics2d.draw(self.picture, board.left, board.top, {pivotX = 0, pivotY = 0, width = board.width, height = board.height, color = '#C8FFFFFF', layer = -9})
+    self.walls:draw(-8, {height = 9, side = '#FF2A2038', lineWidth = 3, line = Art.outline, shadow = 8})
+    Art.frame(board:bounds(), 10)
     local slime = self.slime:source('slime 0')
     for _, monster in ipairs(self.monsters) do
-        local x, y = board:center(monster.x, monster.y)
+        local x, y = monster.shownX, monster.shownY
         Art.shadow(x, y + kCell * 0.4, kCell * 0.9, 1)
         if monster.chaser then
-            graphics2d.draw(self.slime.texture, x, y + kCell * 0.45, {source = slime, width = kCell * 1.8, height = kCell * 1.8, pivotY = 0.95, layer = 2})
+            graphics2d.draw(self.slime.texture, x, y + kCell * 0.45, {source = slime, width = kCell * 2.3, height = kCell * 2.3, pivotY = 0.95, layer = 2})
         else
-            graphics2d.draw(self.bunny, x, y + kCell * 0.45, {width = kCell * 1.4, height = kCell * 1.75, pivotY = 1, layer = 2})
+            graphics2d.draw(self.bunny, x, y + kCell * 0.45, {width = kCell * 1.7, height = kCell * 2.12, pivotY = 1, layer = 2})
         end
     end
     if self.useGold then
@@ -170,10 +188,10 @@ function Dijkstra:draw(area)
 
     -- The legend under the map reads the colors of the floor from near to far.
     if self.shownMap ~= 'none' then
-        local y = board.top + board.height + 22
+        local y = board.top + board.height + 34
         graphics2d.drawText(nil, self.shownMap == 'chase' and 'Near the adventurer' or 'Safest from the adventurer', board.left, y, {size = 22, color = '#FFAAB4CC', anchor = {0, 0.5}})
-        graphics2d.drawShape({board.left + 260, y - 8, 360, 16}, {radius = 8, texture = self.ramp})
-        graphics2d.drawText(nil, self.shownMap == 'chase' and 'Far from it' or 'Closest to it', board.left + 640, y, {size = 22, color = '#FFAAB4CC', anchor = {0, 0.5}})
+        graphics2d.drawShape({board.left + 290, y - 8, 360, 16}, {radius = 8, texture = self.ramp})
+        graphics2d.drawText(nil, self.shownMap == 'chase' and 'Far from it' or 'Closest to it', board.left + 670, y, {size = 22, color = '#FFAAB4CC', anchor = {0, 0.5}})
     end
 end
 

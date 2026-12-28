@@ -16,6 +16,16 @@ function Board:contains(column, row)
     return column >= 0 and row >= 0 and column < self.columns and row < self.rows
 end
 
+-- Returns the column and the row of a cell beside another one, its corners last, that `open(column, row)` picks, so what fills the open cells runs on under the round corners of the walls.
+function Board:openNeighbor(column, row, open)
+    for _, step in ipairs({{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}}) do
+        local x, y = column + step[1], row + step[2]
+        if self:contains(x, y) and open(x, y) then
+            return x, y
+        end
+    end
+end
+
 -- Returns the cell under a world position, or `nil` outside the board.
 function Board:cellAt(x, y)
     local column, row = (x - self.left) // self.cellSize, (y - self.top) // self.cellSize
