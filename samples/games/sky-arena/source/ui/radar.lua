@@ -112,7 +112,7 @@ end
 function Radar.drawArrow(x, y, color)
     local visible, angle = viewport.visibleRect(), math.atan(y, x)
     local middleX, middleY = visible.x + visible.width / 2, visible.y + visible.height / 2
-    Radar.drawPointer(middleX + math.cos(angle) * visible.width * 0.4, middleY + math.sin(angle) * visible.height * 0.3, angle, 17, color)
+    Radar.drawPointer(middleX + math.cos(angle) * visible.width * 0.4, middleY + math.sin(angle) * visible.height * 0.27, angle, 17, color)
 end
 
 return Radar

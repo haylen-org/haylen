@@ -26,8 +26,8 @@ end
 -- Returns where the plane of a slot starts one of its lives: over the runway of a base, beside the planes that start there with it.
 function Sky.start(rules, slot, life)
     local x, y, angle = Sky.base(rules, (slot - 1 + life) % rules.bases + 1)
-    local row = (slot - 1) // rules.bases % 5
-    return x + m.cos(angle) * (row * 130 - 260), y + (row % 2 * 2 - 1) * 26, angle
+    local row = (slot - 1) // rules.bases % 9
+    return x + m.cos(angle) * (row * 120 - 480), y + (row % 2 * 2 - 1) * 34, angle
 end
 
 return Sky

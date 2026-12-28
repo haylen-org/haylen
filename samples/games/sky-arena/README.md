@@ -109,7 +109,7 @@ A plane always flies on. The direction that a player holds is where the nose tur
 | Bolt | Guns twice as fast for twelve seconds. |
 | Shield | Takes the next 60 points of damage. |
 | Air base | Every plane starts from one, and mends over it once it kept out of the fight for a moment. |
-| Storm | Turns back every plane that flies into it. In a duel it closes in after 20 seconds. |
+| Storm | Turns back every plane that flies over it. In a duel it closes in after 20 seconds. |
 
 ## Art
 

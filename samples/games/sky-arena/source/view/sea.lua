@@ -5,7 +5,7 @@ local Art = require('view.art')
 local Chart = require('view.chart')
 local Water = require('view.water')
 
-local Sea = {layers = {floats = 1, land = 2, shade = 3, clouds = 5, storm = 9}, clouds = 5, cloudSpace = 1500}
+local Sea = {layers = {floats = 1, land = 2, shade = 3, clouds = 5, storm = 5}, clouds = 5, cloudSpace = 1500}
 Sea.__index = Sea
 
 function Sea.new(mode)
@@ -115,7 +115,7 @@ function Sea:drawCloud(picture, x, y, nearX, nearY, scale)
     graphics2d.draw(picture, nearX, nearY, {scaleX = scale, scaleY = scale, color = '#E6FFFFFF', layer = Sea.layers.clouds})
 end
 
--- The storm stands around the sky as a wall of dark clouds that turns slowly.
+-- The storm stands around the sky as a wall of dark clouds that turns slowly. It lies under the planes, so a pilot who strays into it still sees its own.
 function Sea:drawStorm(view, radius)
     local middleX, middleY = view.x + view.width / 2, view.y + view.height / 2
     if math.sqrt(middleX * middleX + middleY * middleY) + math.max(view.width, view.height) * 0.6 < radius then

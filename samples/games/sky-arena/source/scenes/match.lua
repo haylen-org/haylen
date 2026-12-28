@@ -147,7 +147,8 @@ function Match:explain(dt)
     local failure, code = self.entry.failure, self.entry:code()
     self.waited = self.waited + dt
     self.notice:set('instead', {visible = failure ~= nil or (self.request.way == 'enter' and self.waited > Match.patience)})
-    local state = failure or code and self.request.way == 'host' and 'invite' or self.match and 'joining' or 'connecting'
+    local answered = self.match and (self.entry.lobby or self.match.host)
+    local state = failure or code and self.request.way == 'host' and 'invite' or answered and 'joining' or 'connecting'
     if state == self.explained then
         return
     end
