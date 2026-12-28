@@ -339,6 +339,22 @@ TEST_F(PhysicsBody3DTest, CarriesWhatStandsOnAKinematicBodyThatMovesToItsTargets
     EXPECT_EQ(refusal<std::invalid_argument>([&] { platform.moveTo({}, 0.0F); }), "A 3D body moves to a transform over a time above zero seconds.");
 }
 
+// A die turns by its own inertia as a crate does, also one whose place is locked, such as a knob.
+TEST_F(PhysicsBody3DTest, TurnsABodyOfAnySizeByItsOwnInertia) {
+    PhysicsWorld3D world({.gravity = {}}, backend);
+    for (const float size : {1.0F, 0.016F, 0.004F}) {
+        SCOPED_TRACE(size);
+        const std::shared_ptr<const CollisionShape3D> cube = make(CollisionShape3D::Box{.size = {size, size, size}});
+        for (const bool held : {false, true}) {
+            Body3D body = world.addBody({.shape = cube, .locks = {.x = held, .y = held, .z = held}, .angularDamping = 0.0F});
+            const float inertia = body.getMass() * size * size / 6.0F;
+            body.applyAngularImpulse({0.0F, 5.0F * inertia, 0.0F});
+            world.step(kStep);
+            EXPECT_NEAR(body.getAngularVelocity().y, 5.0F, 0.05F);
+        }
+    }
+}
+
 TEST_F(PhysicsBody3DTest, TeleportsAndReadsAndWritesManyTransformsAtOnce) {
     PhysicsWorld3D world({.gravity = {}}, backend);
     std::vector<Body3D> bodies;
