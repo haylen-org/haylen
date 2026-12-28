@@ -62,8 +62,6 @@ class MeshBooleans3D final {
     [[nodiscard]] static std::uint32_t placeVertex(MeshData3D& mesh, const std::array<std::uint32_t, 3>& triangle, math::Vec3 position);
     static void appendPoint(void* user, const void* item) noexcept;
     static void appendFace(void* user, const void* item) noexcept;
-    [[nodiscard]] static double dot(math::DVec3 lhs, math::DVec3 rhs) noexcept;
-    [[nodiscard]] static math::DVec3 cross(math::DVec3 lhs, math::DVec3 rhs) noexcept;
 };
 
 } // namespace haylen::graphics3d

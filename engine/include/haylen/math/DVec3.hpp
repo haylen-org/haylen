@@ -62,6 +62,15 @@ struct DVec3 {
     [[nodiscard]] Mat4 rebase(const Mat4& transform) const noexcept;
     [[nodiscard]] Plane3D rebase(const Plane3D& plane) const noexcept;
 
+    [[nodiscard]] static constexpr double dot(DVec3 lhs, DVec3 rhs) noexcept {
+        return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
+    }
+
+    // Returns the vector perpendicular to both, which follows the right hand as `Vec3::cross` does.
+    [[nodiscard]] static constexpr DVec3 cross(DVec3 lhs, DVec3 rhs) noexcept {
+        return {lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z, lhs.x * rhs.y - lhs.y * rhs.x};
+    }
+
     [[nodiscard]] static double distance(DVec3 lhs, DVec3 rhs) noexcept {
         return (lhs - rhs).getLength();
     }

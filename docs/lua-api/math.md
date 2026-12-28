@@ -1811,6 +1811,26 @@ local m = require('haylen.math')
 print(m.dvec3(2, 3, 6):length()) -- 7.0
 ```
 
+### dvec3:dot(other)
+
+Returns the dot product with `other` in 64 bits, as [`vec3:dot`](#vec3dotother) does in 32.
+
+```lua
+local m = require('haylen.math')
+
+print(m.dvec3(3000000, 4, 0):dot({3000000, -4, 0})) -- 8999999999984.0
+```
+
+### dvec3:cross(other)
+
+Returns the cross product with `other` in 64 bits, a vector at a right angle to both that follows the right hand, as [`vec3:cross`](#vec3crossother) does in 32.
+
+```lua
+local m = require('haylen.math')
+
+print(m.dvec3(3000000, 0, 1):cross({0, 1, 0})) -- DVec3(-1.0, 0.0, 3000000.0)
+```
+
 ### dvec3:distance(other)
 
 Returns the distance to another point.

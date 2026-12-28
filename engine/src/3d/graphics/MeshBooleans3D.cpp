@@ -172,7 +172,7 @@ void MeshBooleans3D::checkFacesOut(const Solid& solid, std::string_view name) {
     const math::DVec3 origin = pointAt(0);
     double volume = 0.0;
     for (std::size_t corner = 0; corner < solid.corners.size(); corner += 3) {
-        volume += dot(pointAt(corner) - origin, cross(pointAt(corner + 1) - origin, pointAt(corner + 2) - origin));
+        volume += math::DVec3::dot(pointAt(corner) - origin, math::DVec3::cross(pointAt(corner + 1) - origin, pointAt(corner + 2) - origin));
     }
 
     if (!(volume > 0.0)) {
@@ -200,11 +200,11 @@ std::uint32_t MeshBooleans3D::placeVertex(MeshData3D& mesh, const std::array<std
     // The share of a corner is the area that the point spans with the two others.
     const math::DVec3 point = math::DVec3::fromVec3(position);
     const std::array<math::DVec3, 3> sides{math::DVec3::fromVec3(mesh.positions[triangle[0]]) - point, math::DVec3::fromVec3(mesh.positions[triangle[1]]) - point, math::DVec3::fromVec3(mesh.positions[triangle[2]]) - point};
-    const math::DVec3 face = cross(sides[1] - sides[0], sides[2] - sides[0]);
-    const double area = dot(face, face);
+    const math::DVec3 face = math::DVec3::cross(sides[1] - sides[0], sides[2] - sides[0]);
+    const double area = math::DVec3::dot(face, face);
     std::array<double, 3> shares{};
     for (std::size_t corner = 0; corner < 3; ++corner) {
-        shares[corner] = dot(cross(sides[(corner + 1) % 3], sides[(corner + 2) % 3]), face);
+        shares[corner] = math::DVec3::dot(math::DVec3::cross(sides[(corner + 1) % 3], sides[(corner + 2) % 3]), face);
     }
 
     const auto smallest = static_cast<std::size_t>(std::ranges::min_element(shares) - shares.begin());
@@ -220,7 +220,7 @@ std::uint32_t MeshBooleans3D::placeVertex(MeshData3D& mesh, const std::array<std
     const auto [from, to] = std::minmax(triangle[(smallest + 1) % 3], triangle[(smallest + 2) % 3]);
     const math::DVec3 start = math::DVec3::fromVec3(mesh.positions[from]);
     const math::DVec3 along = math::DVec3::fromVec3(mesh.positions[to]) - start;
-    const auto amount = static_cast<float>(std::clamp(dot(point - start, along) / dot(along, along), 0.0, 1.0));
+    const auto amount = static_cast<float>(std::clamp(math::DVec3::dot(point - start, along) / math::DVec3::dot(along, along), 0.0, 1.0));
     const std::array<std::pair<std::uint32_t, float>, 2> parts{{{from, 1.0F - amount}, {to, amount}}};
     MeshTools3D::blendVertex(mesh, parts, position);
     return added;
@@ -240,14 +240,6 @@ void MeshBooleans3D::appendFace(void* user, const void* item) noexcept {
         static_cast<Result*>(user)->faces.push_back(core::ContractStruct::read<Boolean3DClient::Face>(item));
     });
     // clang-format on
-}
-
-double MeshBooleans3D::dot(math::DVec3 lhs, math::DVec3 rhs) noexcept {
-    return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
-}
-
-math::DVec3 MeshBooleans3D::cross(math::DVec3 lhs, math::DVec3 rhs) noexcept {
-    return {lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z, lhs.x * rhs.y - lhs.y * rhs.x};
 }
 
 } // namespace haylen::graphics3d
