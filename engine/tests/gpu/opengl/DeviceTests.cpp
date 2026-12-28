@@ -31,7 +31,9 @@ class OpenGlDeviceTest : public OpenGlTest {
     [[nodiscard]] static MappedReadback readFramebuffer(const std::shared_ptr<Context>& opened) {
         constexpr int kSide = 4;
         constexpr std::size_t kRowBytes = 4 * kSide;
-        auto staging = std::make_unique<Staging>(opened, Gl::kPixelPackBuffer, kRowBytes * kSide, kRowBytes);
+        Gl::Uint buffer = 0;
+        opened->gl.genBuffers(1, &buffer);
+        auto staging = std::make_unique<Staging>(opened, buffer, Staging::Description{.target = Gl::kPixelPackBuffer, .size = kRowBytes * kSide, .rowPitch = kRowBytes});
         opened->state.bindReadFramebuffer(0);
         opened->gl.readPixels(0, 0, kSide, kSide, Gl::kRgba, Gl::kUnsignedByte, nullptr);
         opened->state.bindBuffer(Gl::kPixelPackBuffer, 0);
