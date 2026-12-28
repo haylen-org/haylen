@@ -84,6 +84,10 @@ void Character3D::check(const Options& value) const {
         throw std::invalid_argument("The step height, floor distance, mass, strength, padding, recovery speed and predictive distance of a 3D character must be finite numbers of zero or more.");
     }
 
+    if (value.mass > Body3D::kMaxMass) {
+        throw std::invalid_argument("The mass of a 3D character must be a number from 0 to 1e15 kilograms.");
+    }
+
     if (value.recoverySpeed > 1.0F) {
         throw std::invalid_argument("The \"recoverySpeed\" of a 3D character is the share of an overlap that a step resolves, from 0 to 1.");
     }

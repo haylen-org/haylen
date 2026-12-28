@@ -563,8 +563,8 @@ void PhysicsWorld3D::writeTransforms(std::span<const Body3D> bodies, std::span<c
         const std::span<const float> source = values.subspan(index * kTransformFloats, kTransformFloats);
         const math::Vec3 position{source[0], source[1], source[2]};
         const math::Quat rotation{source[3], source[4], source[5], source[6]};
-        if (!position.isFinite() || !std::isfinite(rotation.getLength()) || rotation.getLength() <= 0.0F) {
-            throw std::invalid_argument("Body transforms take finite positions and rotations that are not zero.");
+        if (!Body3D::holdsPlace(position) || !std::isfinite(rotation.getLength()) || rotation.getLength() <= 0.0F) {
+            throw std::invalid_argument("Body transforms take positions of finite numbers within a billion kilometers of the origin and rotations that are not zero.");
         }
     }
 

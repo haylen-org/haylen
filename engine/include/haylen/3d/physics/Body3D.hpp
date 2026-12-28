@@ -47,6 +47,10 @@ class Body3D final {
     static constexpr float kMinInertia = 1.0e-20F;
     static constexpr float kMaxInertia = 1.0e20F;
 
+    // Whether a place and a mass lie within these bounds, which everything that places a body or gives it a mass checks.
+    [[nodiscard]] static bool holdsPlace(math::Vec3 value) noexcept;
+    [[nodiscard]] static bool holdsMass(float value) noexcept;
+
     // How the friction or restitution of two touching bodies combine. Of the rules of the two bodies, the one that comes later in this list wins.
     enum class CombineRule : std::uint8_t {
         Average,

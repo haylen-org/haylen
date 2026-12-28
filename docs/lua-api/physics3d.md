@@ -1502,7 +1502,7 @@ Makes a rigid character of the world. The table `options` needs `shape`, and an 
 | `mass`, `friction`, `gravityScale` | number | `70`, `0.2`, `1` | The mass in kilograms, the friction and the gravity scale of its body. The body combines its friction by the rule `minimum`, so ground that grips more never slows its walk more, while it still slides on ice. |
 | `category`, `mask` | string, integer or list | the first category, every category | The categories of its body and of the bodies it collides with. |
 
-- A mass of zero or less, or a friction or gravity scale that is negative, raises `The mass of a 3D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.`.
+- A mass of zero or past the masses that a step holds, or a friction or gravity scale that is negative, raises `The mass of a 3D rigid character must be a number from 1e-9 to 1e15 kilograms, and its friction and gravity scale finite numbers of zero or more.`.
 - The up direction, the slope and the shape raise the sentences of [`world:addCharacter`](#worldaddcharacteroptions).
 
 ```lua
@@ -3163,7 +3163,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The body of a 3D character belongs to the character. Change it through the character.` | Raised by [Character3D properties](#character3d-properties), as its section explains. |
 | `The 3D rigid character was destroyed.` | Raised by [RigidCharacter3D](#rigidcharacter3d), as its section explains. |
 | `A 3D rigid character needs the option "shape", such as "physics3d.newCapsule(1.8, 0.3)".` | Raised by `world:addRigidCharacter`, as its section explains. |
-| `The mass of a 3D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.` | Raised by `world:addRigidCharacter`, as its section explains. |
+| `The mass of a 3D rigid character must be a number from 1e-9 to 1e15 kilograms, and its friction and gravity scale finite numbers of zero or more.` | Raised by `world:addRigidCharacter`, as its section explains. |
 | `The 3D vehicle was destroyed.` | Raised by [WheeledVehicle3D](#wheeledvehicle3d), as its section explains. |
 | `A 3D vehicle needs at least one wheel.` | Raised by `world:addWheeledVehicle`, as its section explains. |
 | `A 3D vehicle needs the option "wheels", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.` | Raised by `world:addWheeledVehicle`, as its section explains. |
@@ -3278,7 +3278,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `No 3D collision category is named "<name>". The categories of "physics3d.categories" in "haylen.json" are <names>.` | A `category` or a `mask` names a category that the section does not list. |
 | `The app holds <count> live 3D physics worlds, the most at once. Destroy the worlds it no longer steps.` | The app made too many worlds. |
 | `The 3D physics world holds "maxBodies" bodies already, rigid and soft together. Raise "maxBodies" in the "physics3d" section of "haylen.json" or in the options of the world, or destroy bodies it no longer needs.` | A world has no room for another soft body. |
-| `Body transforms take finite positions and rotations that are not zero.` | The buffer of `world:writeTransforms` holds a place or a turn that is none. |
+| `Body transforms take positions of finite numbers within a billion kilometers of the origin and rotations that are not zero.` | The buffer of `world:writeTransforms` holds a place or a turn that is none. |
 | `A step of a 3D physics world found more pairs of touching bodies than "maxBodyPairs" holds, so it left contacts out. Raise "maxBodyPairs" in the "physics3d" section of "haylen.json" or in the options of the world.` | Reported by `world:step` of a crowded world. |
 | `A step of a 3D physics world found more contacts than "maxContactConstraints" holds, so it left contacts out. Raise "maxContactConstraints" in the "physics3d" section of "haylen.json" or in the options of the world.` | Reported by `world:step` of a crowded world. |
 | `The shape of a 3D physics query was made by the 3D physics backend "<name>", and the world takes only shapes of its own backend "<name>".` | A query got a shape of another backend. |
@@ -3339,6 +3339,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `A 3D joint holds live bodies of its own world.` | `world:addJoint` got a body of another world or a destroyed one. |
 | `The 3D physics world of the joint was destroyed.` | A joint is used after its world ended. |
 | `The step height, floor distance, mass, strength, padding, recovery speed and predictive distance of a 3D character must be finite numbers of zero or more.` | An option of `world:addCharacter` is negative or not finite. |
+| `The mass of a 3D character must be a number from 0 to 1e15 kilograms.` | The `mass` of a character is past the masses that a step holds. |
 | `The "recoverySpeed" of a 3D character is the share of an overlap that a step resolves, from 0 to 1.` | The `recoverySpeed` of a character is out of range. |
 | `The velocity of a 3D character must be a vector of finite numbers.` | The velocity of a character is not finite. |
 | `The shape of a 3D character was made by the 3D physics backend "<name>", and the world takes only shapes of its own backend "<name>".` | A character got a shape of another backend. |
@@ -3389,7 +3390,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The torque on a link of a 3D articulation must be a vector of finite numbers.` | A torque on a link is not finite. |
 | `The <velocity> of the root of a 3D articulation must be a vector of finite numbers.` | The linear or the angular velocity of a root is not finite. |
 | `The template of a 3D soft body was made by the 3D physics backend "<name>", and the world takes only templates of its own backend "<name>".` | `world:addSoftBody` got a template of another backend. |
-| `The position of a 3D soft body must be a vector of three finite numbers.` | The `position` of a soft body is not finite. |
+| `The position of a 3D soft body must be a point of three finite numbers within a billion kilometers of the origin.` | The `position` of a soft body is not finite or lies too far away. |
 | `The rotation of a 3D soft body must be a rotation, a quaternion of length one.` | The `rotation` of a soft body has another length. |
 | `The iterations of a 3D soft body take 1 to <limit>.` | The `iterations` of a soft body are out of range. |
 | `The pressure, linear damping, max linear speed, friction, restitution and vertex radius of a 3D soft body must be finite numbers of zero or more, and its gravity scale a finite number.` | An option of `world:addSoftBody` is out of range. |

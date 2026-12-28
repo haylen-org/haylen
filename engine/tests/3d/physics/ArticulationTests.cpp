@@ -639,6 +639,10 @@ TEST_F(Articulation3DTest, PlacesAndMovesAFreeRootThroughItsSetters) {
     EXPECT_NEAR(articulation.getRootTransform().position.x, 4.0F, 0.01F);
     EXPECT_NEAR(articulation.getLink(0).getPosition().x, 4.0F, 0.01F);
 
+    // A place that no step holds leaves the tree where it stands.
+    EXPECT_THROW(articulation.setRootTransform({.position = {2.0e12F, 0.0F, 0.0F}}), std::invalid_argument);
+    EXPECT_NEAR(articulation.getRootTransform().position.x, 4.0F, 0.01F);
+
     Articulation3D hinge(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box({0.2F, 0.2F, 0.2F}), .axis = {0.0F, 0.0F, 1.0F}}}});
     EXPECT_THROW(hinge.setRootTransform({}), std::logic_error);
     EXPECT_THROW(articulation.setRootLinearVelocity({std::nanf(""), 0.0F, 0.0F}), std::invalid_argument);

@@ -377,6 +377,11 @@ TEST_F(PhysicsBody3DTest, TeleportsAndReadsAndWritesManyTransformsAtOnce) {
     EXPECT_FLOAT_EQ(bodies[2].getPosition().y, 7.0F);
     EXPECT_NEAR(bodies[2].getRotation().w, 1.0F, 1.0e-6F);
 
+    values[0] = 1.0F;
+    values[14] = 2.0e12F;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { world.writeTransforms(bodies, values); }), "Body transforms take positions of finite numbers within a billion kilometers of the origin and rotations that are not zero.");
+    EXPECT_FLOAT_EQ(bodies[0].getPosition().x, 0.0F);
+
     std::array<float, 20> shortValues{};
     EXPECT_EQ(refusal<std::invalid_argument>([&] { world.readTransforms(bodies, shortValues); }), "Body transforms take seven floats for each body.");
     PhysicsWorld3D other({}, backend);

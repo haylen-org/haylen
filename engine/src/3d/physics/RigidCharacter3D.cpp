@@ -66,9 +66,9 @@ void RigidCharacter3D::destroy() noexcept {
 void RigidCharacter3D::check(const Options& value) const {
     CharacterChecks3D::checkUp(value.up);
     CharacterChecks3D::checkSlope(value.maxSlopeAngle);
-    const std::array<float, 3> sizes{value.mass, value.friction, value.gravityScale};
-    if (!std::ranges::all_of(sizes, [](float each) { return std::isfinite(each) && each >= 0.0F; }) || value.mass <= 0.0F) {
-        throw std::invalid_argument("The mass of a 3D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.");
+    const std::array<float, 2> amounts{value.friction, value.gravityScale};
+    if (!Body3D::holdsMass(value.mass) || !std::ranges::all_of(amounts, [](float each) { return std::isfinite(each) && each >= 0.0F; })) {
+        throw std::invalid_argument("The mass of a 3D rigid character must be a number from 1e-9 to 1e15 kilograms, and its friction and gravity scale finite numbers of zero or more.");
     }
 }
 

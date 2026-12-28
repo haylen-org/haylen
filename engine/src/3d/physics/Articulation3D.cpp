@@ -405,8 +405,8 @@ void Articulation3D::setRootTransform(const Body3D::Transform& value) {
     requireFreeRoot();
     const math::Quat& rotation = value.rotation;
     const bool turns = std::isfinite(rotation.x) && std::isfinite(rotation.y) && std::isfinite(rotation.z) && std::isfinite(rotation.w) && rotation.getLengthSquared() > 0.0F;
-    if (!value.position.isFinite() || !turns) {
-        throw std::invalid_argument("The root of a 3D articulation needs a finite position and a rotation of finite numbers and some length.");
+    if (!Body3D::holdsPlace(value.position) || !turns) {
+        throw std::invalid_argument("The root of a 3D articulation needs a position of finite numbers within a billion kilometers of the origin and a rotation of finite numbers and some length.");
     }
 
     const ArticulationDynamics3D::Twist motion = dynamics->getMotion(0);

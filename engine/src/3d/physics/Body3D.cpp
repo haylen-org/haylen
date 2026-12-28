@@ -63,16 +63,22 @@ void Body3D::requireFinite(std::string_view what, math::Vec3 value) {
     }
 }
 
+bool Body3D::holdsPlace(math::Vec3 value) noexcept {
+    return std::abs(value.x) <= kMaxCoordinate && std::abs(value.y) <= kMaxCoordinate && std::abs(value.z) <= kMaxCoordinate;
+}
+
+bool Body3D::holdsMass(float value) noexcept {
+    return value >= kMinMass && value <= kMaxMass;
+}
+
 void Body3D::requirePlace(std::string_view what, math::Vec3 value) {
-    const bool inside = std::abs(value.x) <= kMaxCoordinate && std::abs(value.y) <= kMaxCoordinate && std::abs(value.z) <= kMaxCoordinate;
-    if (!inside) {
+    if (!holdsPlace(value)) {
         throw std::invalid_argument(std::format("The {} of a 3D body must be a point of three finite numbers within a billion kilometers of the origin.", what));
     }
 }
 
 void Body3D::requireMass(float value) {
-    const bool inside = value >= kMinMass && value <= kMaxMass;
-    if (!inside) {
+    if (!holdsMass(value)) {
         throw std::invalid_argument("The mass of a 3D body must be a number from 1e-9 to 1e15 kilograms.");
     }
 }

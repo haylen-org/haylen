@@ -93,7 +93,7 @@ TEST_F(PhysicsRigidCharacter3DTest, RefusesOptionsWithSentencesThatNameThemAndKe
     PhysicsWorld3D world({}, backend);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(RigidCharacter3D(world, {})); }), "A 3D character needs a shape, such as a capsule.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(RigidCharacter3D(world, {.shape = standing(1.8F), .up = {0.0F, 2.0F, 0.0F}})); }), "The \"up\" direction of a 3D character must be a vector of length one.");
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(RigidCharacter3D(world, {.shape = standing(1.8F), .mass = 0.0F})); }), "The mass of a 3D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(RigidCharacter3D(world, {.shape = standing(1.8F), .mass = 0.0F})); }), "The mass of a 3D rigid character must be a number from 1e-9 to 1e15 kilograms, and its friction and gravity scale finite numbers of zero or more.");
 
     auto hero = std::make_unique<RigidCharacter3D>(world, RigidCharacter3D::Options{.shape = standing(1.8F)});
     RigidCharacter3D::Options heavier = hero->getOptions();

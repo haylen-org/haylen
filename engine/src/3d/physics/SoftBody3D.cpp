@@ -39,8 +39,8 @@ void SoftBody3D::Options::validate(std::string_view backend) const {
         throw std::invalid_argument(std::format("The template of a 3D soft body was made by the 3D physics backend \"{}\", and the world takes only templates of its own backend \"{}\".", shape->getBackendName(), backend));
     }
 
-    if (!position.isFinite()) {
-        throw std::invalid_argument("The position of a 3D soft body must be a vector of three finite numbers.");
+    if (!Body3D::holdsPlace(position)) {
+        throw std::invalid_argument("The position of a 3D soft body must be a point of three finite numbers within a billion kilometers of the origin.");
     }
 
     const float length = rotation.getLength();
