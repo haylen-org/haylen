@@ -162,6 +162,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           engine-packages: "true"
+          packages: xvfb xauth
           emscripten: "true"
       - name: Take the Linux SDK
         uses: ./.github/actions/sdk
@@ -172,7 +173,7 @@ jobs:
         with:
           name: web-sdk
       - name: Run the clipboard check in Firefox
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --target web --browser firefox
+        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --target web --browser firefox
       - name: Keep the logs of the failed pages
         if: failure()
         uses: actions/upload-artifact@v7
