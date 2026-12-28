@@ -57,7 +57,7 @@ benchmark.titles('Lua hits of 2D physics', {'Hits seen'})
 benchmark.row('4000 boxes with hits through batch', milliseconds, {hits})
 ```
 
-The `lua` suite also moves a flock of 100,000 3D nodes in every frame, once with a write of `node.position` for each node and once with one `tree:writeTransforms` of a list of `tree:newNodeList` that the engine reads in place, both with the update of the tree, so the difference between the two rows is what a call of Lua for each node costs.
+The `lua` suite also calls the engine 100,000 times in a round for each kind of call, a method, the read and the write of a property, a vector made and added, the property of a node and a function that the engine calls back, so a millisecond of its row is 10 nanoseconds of a call. It also moves a flock of 100,000 3D nodes in every frame, once with a write of `node.position` for each node and once with one `tree:writeTransforms` of a list of `tree:newNodeList` that the engine reads in place, both with the update of the tree, so the difference between the two rows is what a call of Lua for each node costs.
 
 ## The benchmarks of 3D
 

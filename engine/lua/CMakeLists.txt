@@ -337,6 +337,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/Table.cpp
   src/toolkit/TypeConverter.cpp
   src/toolkit/TypeObjects.cpp
+  src/toolkit/TypeTable.cpp
   src/toolkit/Userdata.cpp
   src/toolkit/ValueCheck.cpp
   src/toolkit/ValueError.cpp

@@ -10,6 +10,7 @@
 
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/lua/TypeTable.hpp"
 #include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua {
@@ -34,7 +35,7 @@ class Userdata final {
 
     // The owner of a weakly bound object keeps it alive for as long as the frame thread uses it, so the reference outlives the lock.
     template <Bound T> [[nodiscard]] static T& check(lua_State* L, int index) {
-        auto* storage = static_cast<typename Type<T>::Storage*>(ValueCheck::readUserdata(L, index, Type<T>::kName));
+        auto* storage = checkStorage<T>(L, index);
         if constexpr (SharedBound<T>) {
             if (!*storage) {
                 throw std::runtime_error(std::format("This \"{}\" was already released.", Type<T>::kName));
@@ -54,7 +55,7 @@ class Userdata final {
     }
 
     template <SharedBound T> [[nodiscard]] static const std::shared_ptr<T>& checkShared(lua_State* L, int index) {
-        auto* storage = static_cast<std::shared_ptr<T>*>(ValueCheck::readUserdata(L, index, Type<T>::kName));
+        auto* storage = checkStorage<T>(L, index);
         if (!*storage) {
             throw std::runtime_error(std::format("This \"{}\" was already released.", Type<T>::kName));
         }
@@ -66,7 +67,7 @@ class Userdata final {
         using Storage = typename Type<T>::Storage;
         void* memory = lua_newuserdatauv(L, sizeof(Storage), 1);
         auto* storage = std::construct_at(static_cast<Storage*>(memory), std::forward<Args>(args)...);
-        luaL_setmetatable(L, Type<T>::kName);
+        TypeTable::apply<T>(L);
         getCounter<T>().add();
         return *storage;
     }
@@ -97,7 +98,16 @@ class Userdata final {
 
   private:
     template <Bound T> [[nodiscard]] static typename Type<T>::Storage* testStorage(lua_State* L, int index) {
-        return static_cast<typename Type<T>::Storage*>(luaL_testudata(L, index, Type<T>::kName));
+        return TypeTable::matches<T>(L, index) ? static_cast<typename Type<T>::Storage*>(lua_touserdata(L, index)) : nullptr;
+    }
+
+    template <Bound T> [[nodiscard]] static typename Type<T>::Storage* checkStorage(lua_State* L, int index) {
+        auto* storage = testStorage<T>(L, index);
+        if (storage == nullptr) {
+            ValueCheck::failType(L, index, Type<T>::kName);
+        }
+
+        return storage;
     }
 };
 

@@ -84,13 +84,4 @@ std::string_view ValueCheck::readText(lua_State* L, int index) {
     return {text, length};
 }
 
-void* ValueCheck::readUserdata(lua_State* L, int index, const char* name) {
-    void* memory = luaL_testudata(L, index, name);
-    if (memory == nullptr) {
-        failType(L, index, name);
-    }
-
-    return memory;
-}
-
 } // namespace haylen::lua

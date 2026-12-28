@@ -15,6 +15,7 @@ local scene = require('haylen.scene')
 
 local ComponentScripts = require('component-scripts')
 local ContactEvents = require('contact-events')
+local EngineCalls = require('engine-calls')
 local NodeTransforms = require('node-transforms')
 
 local width, height, size, gravity, step = 1920, 1080, 4, 980, 1 / 60
@@ -172,6 +173,7 @@ function bench:update()
     if not self.phase then
         if not self.finished then
             self.finished = true
+            EngineCalls.run()
             ContactEvents.run()
             NodeTransforms.run()
         elseif not ComponentScripts.update() then

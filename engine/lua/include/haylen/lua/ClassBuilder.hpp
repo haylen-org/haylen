@@ -11,6 +11,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/NativeProperty.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/lua/TypeTable.hpp"
 #include "haylen/lua/Userdata.hpp"
 
 namespace haylen::lua {
@@ -21,6 +22,7 @@ template <Bound T> class ClassBuilder final {
     explicit ClassBuilder(lua_State* L) : state(L) {
         Userdata::newMetatable(L, Type<T>::kName);
         metatable = lua_gettop(L);
+        TypeTable::add<T>(L, metatable);
         lua_newtable(L);
         methods = lua_gettop(L);
         lua_newtable(L);

@@ -29,9 +29,6 @@ class ValueCheck final {
     [[nodiscard]] static lua_Number readNumber(lua_State* L, int index);
     [[nodiscard]] static std::string_view readText(lua_State* L, int index);
 
-    // Returns the memory of the userdata whose metatable is registered under the name.
-    [[nodiscard]] static void* readUserdata(lua_State* L, int index, const char* name);
-
     // Run `read`, and hand on the error of a value that it cannot read with the field, or the item counted from 1, around that value in its path.
     template <typename Read> static decltype(auto) inField(std::string_view field, Read&& read) {
         try {
