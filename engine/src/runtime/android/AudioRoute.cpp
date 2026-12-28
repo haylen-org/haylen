@@ -8,7 +8,7 @@ namespace haylen::platform::android {
 
 AudioRoute::AudioRoute(std::shared_ptr<Jni> value) : jni(std::move(value)) {
     const jclass audioRoute = jni->findClass("dev/haylen/HaylenAudioRoute");
-    headphonesMethod = jni->findMethod(audioRoute, "headphones", "()Ljava/lang/String;");
+    headphonesMethod = jni->findMethod(audioRoute, "headphones", "()[B");
 }
 
 std::uint32_t AudioRoute::getChannels() noexcept {

@@ -3,13 +3,18 @@ package dev.haylen;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Build;
+import java.nio.charset.StandardCharsets;
 
 // The route of the audio output. Android plays the media of apps on the headphones or the headset that the person connected rather than on the speakers of the device. A device of Bluetooth A2DP names no kind, since it may be a speaker as well as a pair of headphones, so a route with one is unknown, while Android 12 and later name the headsets and the speakers of Bluetooth LE.
 final class HaylenAudioRoute {
     private HaylenAudioRoute() {}
 
     // Called from the frame thread when the audio starts, when the app becomes active and whenever the route changes, and answers `connected`, `disconnected` or `unknown`.
-    static String headphones() {
+    static byte[] headphones() {
+        return findHeadphones().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String findHeadphones() {
         AudioManager manager = HaylenEngine.context().getSystemService(AudioManager.class);
         boolean headphones = false;
         for (AudioDeviceInfo device : manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {

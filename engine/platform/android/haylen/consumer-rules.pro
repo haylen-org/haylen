@@ -121,7 +121,7 @@
 }
 
 -keep class dev.haylen.HaylenAudioRoute {
-    static java.lang.String headphones();
+    static byte[] headphones();
 }
 
 -keep class dev.haylen.HaylenOpenXr {

@@ -14,6 +14,10 @@ class AndroidKeepRulesTest:
     # The helpers of `android::Jni` through which each capability looks up its class and its methods of the library.
     CLASS_LOOKUP = re.compile(r'(\w+)\s*=\s*jni->findClass\("([^"]+)"\)')
     METHOD_LOOKUP = re.compile(r'jni->findMethod\((\w+),\s*"([^"]+)",\s*"([^"]+)"\)')
+    # The descriptor that each member holds the method of, and the calls whose answer the runtime reads as texts, whose bytes are the only form that they read.
+    METHOD_MEMBER = re.compile(r'(\w+Method)\s*=\s*jni->findMethod\(\w+,\s*"[^"]+",\s*"\([^)]*\)([^"]+)"\)')
+    TEXT_CALL = re.compile(r"jni->(callTexts?)\((\w+)")
+    TEXT_ANSWERS: ClassVar[dict[str, str]] = {"callText": "[B", "callTexts": "[[B"}
     # A lookup of JNI with a literal name, which must name no class of the library outside the helpers.
     RAW_LOOKUP = re.compile(r'\b(FindClass|GetMethodID|GetStaticMethodID|GetFieldID|GetStaticFieldID)\s*\([^;]*"' + ENGINE_PACKAGE)
     KEEP = re.compile(r"-keep class ([\w.$]+) \{([^}]*)\}")
@@ -84,3 +88,12 @@ class AndroidKeepRulesTest:
         sources = {name: text for name, text in EngineSources.read().items() if name.startswith(AndroidKeepRulesTest.FOLDER)}
         raw = sorted(name for name, text in sources.items() if AndroidKeepRulesTest.RAW_LOOKUP.search(text))
         assert raw == []
+
+    def test_the_methods_that_the_runtime_reads_texts_from_answer_bytes(self):
+        """JNI ends the process of an app whose code reads a Java object as an array that it is not, and no compiler compares the two."""
+        wrong = []
+        for name, text in EngineSources.read().items():
+            if name.startswith(AndroidKeepRulesTest.FOLDER):
+                answers = dict(AndroidKeepRulesTest.METHOD_MEMBER.findall(text))
+                wrong += [f"{name}: {method} answers {answers[method]}" for call, method in AndroidKeepRulesTest.TEXT_CALL.findall(text) if answers[method] != AndroidKeepRulesTest.TEXT_ANSWERS[call]]
+        assert sorted(wrong) == []
