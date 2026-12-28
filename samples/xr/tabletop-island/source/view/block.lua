@@ -13,10 +13,9 @@ local config = require('config')
 
 local Block = haylen.class('Block')
 
--- The squares along each side of the sheet that bends into the round block, the rows of its rounded lip and of its cut, and the radius of the lip in meters.
+-- The squares along each side of the sheet that bends into the round block, the rows of its rounded lip, and the radius of the lip in meters.
 Block.squares = 88
-Block.lipRows = 4
-Block.cutRows = 6
+Block.lipRows = 2
 Block.lip = 0.0035
 
 -- How far the swell moves the open sea, in meters, and how far its cut stands behind the cut of the land, so the two never fight.
@@ -101,9 +100,7 @@ function Block.sheet(radius, lip)
         end
     end
     ring = Block.addRing(sheet, ring, 1, 1, 1, true)
-    for row = Block.cutRows - 1, 0, -1 do
-        ring = Block.addRing(sheet, ring, 1, 1, row / Block.cutRows)
-    end
+    Block.addRing(sheet, ring, 1, 1, 0)
     return graphics3d.newMesh(sheet)
 end
 

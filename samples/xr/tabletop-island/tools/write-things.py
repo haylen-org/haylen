@@ -79,22 +79,22 @@ class ThingModels:
             ((-0.052, 0, -0.004), 0.014),
             ((-0.017, -0.012, 0.016), 0.022),
         ]
-        skin = ToyMesh.grown([ToyMesh.ball(center, radius, 16, 12) for center, radius in lumps], 0.0030, 1100, 5)
+        skin = ToyMesh.grown([ToyMesh.ball(center, radius, 16, 12) for center, radius in lumps], 0.0030, 480, 5)
         for vertex in skin.verts:
             if vertex.co.z < -0.010:
                 vertex.co.z = -0.010 + (vertex.co.z + 0.010) * 0.25
-        toy.add(skin, ToyMesh.two_tone(ThingModels.CLOUD, ThingModels.CLOUD_DARK, -0.012, 0.030))
+        toy.add_round(skin, ToyMesh.two_tone(ThingModels.CLOUD, ThingModels.CLOUD_DARK, -0.012, 0.030))
         return toy
 
     @staticmethod
     def sun() -> ToyMesh:
         """A sun 56 millimeters wide: a round ball with ten soft rays around it that face the front."""
         toy = ToyMesh()
-        toy.add(ToyMesh.ball((0, 0, 0), 0.0165, 24, 16), ThingModels.SUN, ThingModels.glow)
+        toy.add_round(ToyMesh.ball((0, 0, 0), 0.0165, 16, 10), ThingModels.SUN, ThingModels.glow)
         for ray in range(10):
             turn = Matrix.Rotation(math.tau * ray / 10, 4, "Y")
             reach = 0.0265 if ray % 2 else 0.0238
-            toy.add(ToyMesh.ball(tuple(turn @ Vector((0, 0, reach * 0.88))), (0.0028, 0.0028, 0.0050), 10, 7, turn), ThingModels.SUN_DARK, ThingModels.glow)
+            toy.add_round(ToyMesh.ball(tuple(turn @ Vector((0, 0, reach * 0.88))), (0.0028, 0.0028, 0.0050), 6, 4, turn), ThingModels.SUN_DARK, ThingModels.glow)
         return toy
 
     @staticmethod
@@ -112,7 +112,7 @@ class ThingModels:
         def paint(point: Vector, normal: Vector) -> tuple:
             return ThingModels.MOON_DARK if any((normal - way).length < size for way, size in craters) else ThingModels.MOON
 
-        toy.add(ToyMesh.ball((0, 0, 0), 0.0170, 32, 24), paint, ThingModels.glow)
+        toy.add_round(ToyMesh.ball((0, 0, 0), 0.0170, 20, 14), paint, ThingModels.glow)
         return toy
 
     @staticmethod
@@ -120,38 +120,38 @@ class ThingModels:
         """The brass arch over the island, a half ring of 0.5 meters in the plane of `x` and `z` with a knob at each hour, whose feet stand at the height of its middle."""
         toy = ToyMesh()
         points = [(0.5 * math.cos(math.pi * step / 24), 0, 0.5 * math.sin(math.pi * step / 24)) for step in range(25)]
-        toy.add(BlenderModel.tube(points[::2], [0.0044] * 13, 12), ThingModels.BRASS)
+        toy.add_round(BlenderModel.tube(points[::2], [0.0044] * 13, 6, 2), ThingModels.BRASS)
         for hour in range(1, 12):
             angle = math.pi * hour / 12
             size = 0.0080 if hour % 3 == 0 else 0.0062
-            toy.add(ToyMesh.ball((0.5 * math.cos(angle), 0, 0.5 * math.sin(angle)), size, 12, 8), ThingModels.BRASS)
+            toy.add_round(ToyMesh.ball((0.5 * math.cos(angle), 0, 0.5 * math.sin(angle)), size, 8, 4), ThingModels.BRASS)
         for side in (-1, 1):
-            foot = [(0, -0.138), (0.020, -0.138), (0.020, -0.133), (0.0095, -0.127), (0.0055, -0.110), (0.0050, -0.012), (0.0085, -0.004), (0.0075, 0.004), (0, 0.007)]
-            toy.add(BlenderModel.lathe(foot, 16, Matrix.Translation((side * 0.5, 0, 0))), ThingModels.BRASS)
+            foot = [(0, -0.138), (0.020, -0.138), (0.020, -0.133), (0.0095, -0.127), (0.0052, -0.110), (0.0050, -0.012), (0.0085, 0), (0, 0.007)]
+            toy.add(BlenderModel.lathe(foot, 10, Matrix.Translation((side * 0.5, 0, 0))), ThingModels.BRASS)
         return toy
 
     @staticmethod
     def bowl() -> ToyMesh:
         """A wooden bowl 68 millimeters wide with a heap of seeds."""
         toy = ToyMesh()
-        profile = [(0, 0), (0.017, 0), (0.019, 0.004), (0.030, 0.013), (0.0335, 0.024), (0.0320, 0.0255), (0.0300, 0.0240), (0.026, 0.0165), (0, 0.0150)]
-        toy.add(BlenderModel.lathe(profile, 28), lambda point, normal: ToyMesh.blend(ThingModels.WOOD_DARK, ThingModels.WOOD_LIGHT, point.z * 38 + 0.05))
+        profile = [(0, 0), (0.018, 0), (0.030, 0.013), (0.0335, 0.024), (0.0320, 0.0255), (0.0295, 0.0235), (0, 0.0150)]
+        toy.add(BlenderModel.lathe(profile, 20), lambda point, normal: ToyMesh.blend(ThingModels.WOOD_DARK, ThingModels.WOOD_LIGHT, point.z * 38 + 0.05))
         chance = random.Random(2)
         for index in range(26):
             angle, reach = index * 2.4, 0.0042 * math.sqrt(index)
             height = 0.0245 - (reach / 0.0215) ** 2 * 0.0065
             turn = Matrix.Rotation(chance.uniform(0, 6), 4, "Z") @ Matrix.Rotation(chance.uniform(0.6, 1.4), 4, "X")
             tone = ToyMesh.blend(ThingModels.SEED, ThingModels.WOOD_LIGHT, chance.uniform(0, 0.8))
-            toy.add(ToyMesh.ball((reach * math.cos(angle), reach * math.sin(angle), height), (0.0030, 0.0030, 0.0042), 8, 6, turn), tone)
+            toy.add_round(ToyMesh.ball((reach * math.cos(angle), reach * math.sin(angle), height), (0.0030, 0.0030, 0.0042), 5, 3, turn), tone)
         return toy
 
     @staticmethod
     def seed() -> ToyMesh:
         """A seed 11 millimeters tall with two first leaves."""
         toy = ToyMesh()
-        toy.add(ToyMesh.ball((0, 0, 0.0040), (0.0034, 0.0034, 0.0042), 12, 8), ToyMesh.two_tone(ThingModels.WOOD_LIGHT, ThingModels.SEED, 0, 0.008))
+        toy.add_round(ToyMesh.ball((0, 0, 0.0040), (0.0034, 0.0034, 0.0042), 8, 5), ToyMesh.two_tone(ThingModels.WOOD_LIGHT, ThingModels.SEED, 0, 0.008))
         for side in (-1, 1):
-            toy.add(ToyMesh.leaf([(0, 0, 0.0075), (side * 0.0028, 0, 0.0108), (side * 0.0062, 0, 0.0112)], [0.0010, 0.0036, 0.0005], 0.0006, 0.2), ThingModels.SPROUT)
+            toy.add(ToyMesh.leaf([(0, 0, 0.0075), (side * 0.0028, 0, 0.0108), (side * 0.0062, 0, 0.0112)], [0.0010, 0.0036], 0.0006, 0.2), ThingModels.SPROUT)
         return toy
 
     @staticmethod
@@ -159,21 +159,21 @@ class ThingModels:
         """A cottage 40 millimeters wide with a red roof, a round door and windows that light at night."""
         toy = ToyMesh()
         toy.add(ToyMesh.block((0.034, 0.028, 0.012), 0.0015, Matrix.Translation((0, 0, -0.003))), ThingModels.STONE)
-        toy.add(ToyMesh.block((0.031, 0.025, 0.020), 0.0012, Matrix.Translation((0, 0, 0.011))), ThingModels.CREAM)
+        toy.add(ToyMesh.block((0.031, 0.025, 0.020), 0, Matrix.Translation((0, 0, 0.011))), ThingModels.CREAM)
         gable = BlenderModel.loft([[Vector((x, -0.0123, 0.0195)), Vector((x, 0.0123, 0.0195)), Vector((x, 0, 0.0330))] for x in (-0.0150, 0.0150)])
         toy.add(gable, ThingModels.CREAM)
         for side in (-1, 1):
             for row in range(4):
                 share = (row + 0.5) / 4
-                tilt = Matrix.Rotation(-side * 0.80, 4, "X")
-                board = ToyMesh.block((0.0375, 0.0066, 0.0024), 0.0009, Matrix.Translation((0, side * 0.0168 * share, 0.0360 - 0.0175 * share)) @ tilt)
+                tilt = Matrix.Rotation(-side * 0.70, 4, "X")
+                board = ToyMesh.block((0.0375, 0.0066, 0.0024), 0, Matrix.Translation((0, side * 0.0168 * share, 0.0360 - 0.0175 * share)) @ tilt)
                 toy.add(board, ThingModels.ROOF if row % 2 else ThingModels.ROOF_DARK)
-        toy.add(ToyMesh.block((0.0385, 0.0032, 0.0028), 0.0010, Matrix.Translation((0, 0, 0.0364))), ThingModels.WOOD_DARK)
-        toy.add(ToyMesh.block((0.0055, 0.0055, 0.0130), 0.0009, Matrix.Translation((0.0090, 0.0060, 0.0350))), ThingModels.STONE)
-        toy.add(ToyMesh.block((0.0072, 0.0072, 0.0020), 0.0007, Matrix.Translation((0.0090, 0.0060, 0.0415))), ThingModels.STONE)
+        toy.add(ToyMesh.block((0.0385, 0.0032, 0.0028), 0, Matrix.Translation((0, 0, 0.0364))), ThingModels.WOOD_DARK)
+        toy.add(ToyMesh.block((0.0055, 0.0055, 0.0130), 0, Matrix.Translation((0.0090, 0.0060, 0.0350))), ThingModels.STONE)
+        toy.add(ToyMesh.block((0.0072, 0.0072, 0.0020), 0, Matrix.Translation((0.0090, 0.0060, 0.0415))), ThingModels.STONE)
         for door, size in ((ThingModels.WOOD_DARK, (0.0100, 0.0020, 0.0142)), (ThingModels.WOOD, (0.0080, 0.0032, 0.0128))):
-            toy.add(ToyMesh.block(size, 0.0009, Matrix.Translation((0, -0.0125, 0.0088))), door)
-        toy.add(ToyMesh.ball((0.0024, -0.0146, 0.0088), 0.0007, 6, 5), ThingModels.BRASS)
+            toy.add(ToyMesh.block(size, 0, Matrix.Translation((0, -0.0125, 0.0088))), door)
+        toy.add_round(ToyMesh.ball((0.0024, -0.0146, 0.0088), 0.0007, 4, 2), ThingModels.BRASS)
         for side in (-1, 1):
             ThingModels.add_window(toy, Matrix.Translation((side * 0.0103, -0.0125, 0.0118)))
             ThingModels.add_window(toy, Matrix.Translation((side * 0.0155, 0.0010, 0.0118)) @ Matrix.Rotation(side * math.pi / 2, 4, "Z"))
@@ -181,10 +181,10 @@ class ThingModels:
 
     @staticmethod
     def add_window(toy: ToyMesh, place: Matrix) -> None:
-        toy.add(ToyMesh.block((0.0076, 0.0014, 0.0076), 0.0005, place), ThingModels.WOOD_DARK)
-        toy.add(ToyMesh.block((0.0056, 0.0022, 0.0056), 0.0003, place), ThingModels.GLASS, ThingModels.glow)
+        toy.add(ToyMesh.block((0.0076, 0.0014, 0.0076), 0, place), ThingModels.WOOD_DARK)
+        toy.add(ToyMesh.block((0.0056, 0.0022, 0.0056), 0, place), ThingModels.GLASS, ThingModels.glow)
         for bar in ((0.0056, 0.0028, 0.0007), (0.0007, 0.0028, 0.0056)):
-            toy.add(ToyMesh.block(bar, 0.0002, place), ThingModels.WOOD_DARK)
+            toy.add(ToyMesh.block(bar, 0, place), ThingModels.WOOD_DARK)
 
     @staticmethod
     def base() -> ToyMesh:
@@ -192,17 +192,13 @@ class ThingModels:
         toy = ToyMesh()
         profile = [
             (0, -0.138),
-            (0.426, -0.138),
-            (0.440, -0.134),
-            (0.443, -0.127),
-            (0.434, -0.120),
-            (0.426, -0.116),
+            (0.430, -0.138),
+            (0.443, -0.129),
+            (0.427, -0.117),
             (0.424, -0.110),
-            (0.427, -0.104),
-            (0.425, -0.099),
+            (0.427, -0.102),
             (0.418, -0.096),
-            (0.406, -0.096),
-            (0.402, -0.099),
+            (0.402, -0.097),
             (0.402, -0.108),
             (0, -0.108),
         ]
@@ -212,15 +208,15 @@ class ThingModels:
                 return ThingModels.WOOD_DARK
             return ToyMesh.blend(ThingModels.WOOD, ThingModels.WOOD_LIGHT, normal.z * 0.8 + 0.1)
 
-        toy.add(BlenderModel.lathe(profile, 96), paint)
+        toy.add(BlenderModel.lathe(profile, 64), paint)
         return toy
 
     @staticmethod
     def table() -> ToyMesh:
         """The round table 1.3 meters wide whose top lies at -0.138, on a turned leg that ends on the floor at -0.89."""
         toy = ToyMesh()
-        top = [(0, -0.183), (0.60, -0.183), (0.640, -0.179), (0.652, -0.167), (0.652, -0.153), (0.642, -0.142), (0.625, -0.138), (0, -0.138)]
-        toy.add(BlenderModel.lathe(top, 96), lambda point, normal: ThingModels.boards(point.x, 0.108, ThingModels.WALNUT, ThingModels.WALNUT_LIGHT))
+        top = [(0, -0.183), (0.62, -0.183), (0.652, -0.168), (0.652, -0.152), (0.630, -0.138), (0, -0.138)]
+        toy.add(BlenderModel.lathe(top, 64), lambda point, normal: ThingModels.boards(point.x, 0.108, ThingModels.WALNUT, ThingModels.WALNUT_LIGHT))
         leg = [
             (0, -0.89),
             (0.250, -0.89),
@@ -236,7 +232,7 @@ class ThingModels:
             (0.180, -0.183),
             (0, -0.183),
         ]
-        toy.add(BlenderModel.lathe(leg, 40), lambda point, normal: ToyMesh.blend(ThingModels.WOOD_DARK, ThingModels.WOOD, normal.z * 0.5 + 0.4))
+        toy.add(BlenderModel.lathe(leg, 16), lambda point, normal: ToyMesh.blend(ThingModels.WOOD_DARK, ThingModels.WOOD, normal.z * 0.5 + 0.4))
         return toy
 
     @staticmethod
@@ -257,20 +253,20 @@ class ThingModels:
             inner = min(abs(left), abs(left + width))
             length = 2 * math.sqrt(max(radius**2 - inner**2, 0.04))
             tone = ThingModels.boards(left + 0.01, width, ThingModels.DECK_DARK, ThingModels.DECK)
-            toy.add(ToyMesh.block((width - 0.008, length, 0.04), 0.004, Matrix.Translation((left + width / 2, 0, -0.91))), tone)
-        rim = [(radius - 0.06, -0.99), (radius + 0.06, -0.99), (radius + 0.07, -0.93), (radius + 0.06, -0.865), (radius - 0.05, -0.865), (radius - 0.06, -0.89), (radius - 0.06, -0.99)]
-        toy.add(ThingModels.ring(rim, 72), ThingModels.WOOD_DARK)
+            toy.add(ToyMesh.block((width - 0.008, length, 0.04), 0, Matrix.Translation((left + width / 2, 0, -0.91))), tone)
+        rim = [(radius - 0.06, -0.99), (radius + 0.07, -0.99), (radius + 0.06, -0.865), (radius - 0.06, -0.865), (radius - 0.06, -0.99)]
+        toy.add(ThingModels.ring(rim, 48), ThingModels.WOOD_DARK)
         posts = 12
         for post in range(posts):
             angle = math.tau * (post + 0.5) / posts
             place = Vector((radius * math.cos(angle), radius * math.sin(angle), 0))
-            toy.add(BlenderModel.cylinder(0.045, 0.92, 14, Matrix.Translation((place.x, place.y, -0.43)), 0.008, 0.038), ThingModels.WOOD)
-            toy.add(ToyMesh.ball((place.x, place.y, 0.045), 0.052, 14, 9), ThingModels.WOOD_LIGHT)
+            toy.add(BlenderModel.cylinder(0.045, 0.92, 9, Matrix.Translation((place.x, place.y, -0.43)), 0, 0.038), ThingModels.WOOD)
+            toy.add_round(ToyMesh.ball((place.x, place.y, 0.045), 0.052, 8, 5), ThingModels.WOOD_LIGHT)
             following = math.tau * (post + 1.5) / posts
             ahead = Vector((radius * math.cos(following), radius * math.sin(following), 0))
             for height in (-0.06, -0.41):
                 rope = [tuple(place.lerp(ahead, step / 6) + Vector((0, 0, height - 0.10 * math.sin(math.pi * step / 6)))) for step in range(7)]
-                toy.add(BlenderModel.tube(rope[::1], [0.011] * 7, 6), ThingModels.ROPE)
+                toy.add_round(BlenderModel.tube(rope, [0.011] * 7, 3, 1), ThingModels.ROPE)
             if post % 3 == 1:
                 ThingModels.add_lantern(toy, place)
         return toy
@@ -279,13 +275,13 @@ class ThingModels:
     def add_lantern(toy: ToyMesh, place: Vector) -> None:
         """Adds a round paper lantern on the post at a place, smooth enough to look at from beside it."""
         center, radius = 0.185, 0.074
-        globe = [(radius * math.sin(math.pi * step / 16), center - 0.055 * math.cos(math.pi * step / 16)) for step in range(17)]
+        globe = [(radius * math.sin(math.pi * step / 8), center - 0.055 * math.cos(math.pi * step / 8)) for step in range(9)]
         globe[0], globe[-1] = (0, globe[0][1]), (0, globe[-1][1])
         stands = Matrix.Translation((place.x, place.y, 0))
-        toy.add(BlenderModel.cylinder(0.022, 0.05, 16, Matrix.Translation((place.x, place.y, 0.11)), 0.004), ThingModels.WOOD_DARK)
-        toy.add(BlenderModel.lathe(globe, 32, stands), ThingModels.GLASS, ThingModels.glow)
+        toy.add(BlenderModel.cylinder(0.022, 0.05, 8, Matrix.Translation((place.x, place.y, 0.11))), ThingModels.WOOD_DARK)
+        toy.add(BlenderModel.lathe(globe, 14, stands), ThingModels.GLASS, ThingModels.glow)
         for height in (0.132, 0.238):
-            toy.add(BlenderModel.cylinder(0.030, 0.014, 20, Matrix.Translation((place.x, place.y, height)), 0.003), ThingModels.WOOD_DARK)
+            toy.add(BlenderModel.cylinder(0.030, 0.014, 10, Matrix.Translation((place.x, place.y, height))), ThingModels.WOOD_DARK)
 
     @staticmethod
     def ring(profile: list, segments: int) -> object:

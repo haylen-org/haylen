@@ -17,7 +17,7 @@ class ToyMesh:
     The colors of the vertices paint it, and two sets of texture coordinates tell the shaders how each vertex moves: how far it swings along the front, the share of a step at which it does, how far it lifts and how far it goes to the side.
     """
 
-    # The angle past which an edge stays sharp.
+    # The angle past which an edge of a part with corners stays sharp.
     SHARP_ANGLE = math.radians(48)
 
     # What a part that never moves carries.
@@ -28,6 +28,13 @@ class ToyMesh:
 
     def add(self, part: bmesh.types.BMesh, paint: Callable | tuple, motion: Callable | None = None) -> None:
         """Adds a part with its paint, a color of sRGB or a function that gives one for a point and its normal, and with the function that tells how a point moves."""
+        bmesh.ops.recalc_face_normals(part, faces=part.faces)
+        for edge in part.edges:
+            edge.smooth = edge.calc_face_angle(0) < ToyMesh.SHARP_ANGLE
+        self.add_round(part, paint, motion)
+
+    def add_round(self, part: bmesh.types.BMesh, paint: Callable | tuple, motion: Callable | None = None) -> None:
+        """Adds a part that is round all over, such as a ball, a tube or a grown skin, which shades smooth however few triangles it has."""
         self.parts.append((part, paint if callable(paint) else lambda point, normal: paint, motion or (lambda point: ToyMesh.STILL)))
 
     @staticmethod
@@ -85,36 +92,37 @@ class ToyMesh:
 
     @staticmethod
     def block(size: tuple, bevel: float, transform: Matrix) -> bmesh.types.BMesh:
-        """A box whose edges are cut by one flat bevel, for the many small boards that need no rounder edge."""
+        """A box whose edges are cut by one flat bevel, or stay sharp for a bevel of 0, as the many small boards do."""
         part = bmesh.new()
         bmesh.ops.create_cube(part, size=1.0)
         bmesh.ops.scale(part, vec=Vector(size), verts=part.verts)
-        bmesh.ops.bevel(part, geom=list(part.edges), offset=bevel, segments=1, affect="EDGES", profile=0.5)
+        if bevel > 0:
+            bmesh.ops.bevel(part, geom=list(part.edges), offset=bevel, segments=1, affect="EDGES", profile=0.5)
         bmesh.ops.transform(part, matrix=transform, verts=part.verts)
         return part
 
     @staticmethod
     def leaf(points: list, widths: list, thickness: float, fold: float = 0.0) -> bmesh.types.BMesh:
-        """A thin closed blade along the points with a width at each, which folds up along its middle by a share of its width."""
+        """A thin closed blade along the points with a width at each but the last, where it ends in a point. It is thickest along its middle and folds up along it by a share of its width."""
         part = bmesh.new()
         rings = []
         path = [Vector(point) for point in points]
-        for place, center in enumerate(path):
-            ahead = (path[min(place + 1, len(path) - 1)] - path[max(place - 1, 0)]).normalized()
+        for place, half in enumerate(width / 2 for width in widths):
+            center = path[place]
+            ahead = (path[place + 1] - path[max(place - 1, 0)]).normalized()
             across = ahead.cross(Vector((0, 0, 1)))
             across = across.normalized() if across.length > 1e-6 else Vector((1, 0, 0))
             up = across.cross(ahead).normalized()
-            half = widths[place] / 2
-            corners = [(-1, fold), (0, 0), (1, fold)]
-            top = [center + across * half * side + up * (half * lift + thickness / 2) for side, lift in corners]
-            bottom = [center + across * half * side + up * (half * lift - thickness / 2) for side, lift in reversed(corners)]
-            rings.append([part.verts.new(point) for point in top + bottom])
+            corners = [across * -half + up * half * fold, up * thickness / 2, across * half + up * half * fold, up * -thickness / 2]
+            rings.append([part.verts.new(center + corner) for corner in corners])
         for lower, upper in itertools.pairwise(rings):
-            for step in range(6):
-                following = (step + 1) % 6
+            for step in range(4):
+                following = (step + 1) % 4
                 part.faces.new((lower[step], lower[following], upper[following], upper[step]))
+        tip = part.verts.new(path[-1])
+        for step in range(4):
+            part.faces.new((rings[-1][step], rings[-1][(step + 1) % 4], tip))
         part.faces.new(list(reversed(rings[0])))
-        part.faces.new(rings[-1])
         return part
 
     def build(self, name: str) -> bpy.types.Object:
@@ -134,6 +142,8 @@ class ToyMesh:
                 placed[vertex] = copy
             for face in part.faces:
                 joined.faces.new([placed[vertex] for vertex in face.verts])
+            for edge in part.edges:
+                joined.edges.get([placed[vertex] for vertex in edge.verts]).smooth = edge.smooth
             part.free()
         bmesh.ops.triangulate(joined, faces=joined.faces)
         self.lay_motion(joined, swing, lift)
@@ -142,7 +152,6 @@ class ToyMesh:
         joined.free()
         for polygon in mesh.polygons:
             polygon.use_smooth = True
-        mesh.set_sharp_from_angle(angle=ToyMesh.SHARP_ANGLE)
         mesh.color_attributes.active_color_index = mesh.color_attributes.render_color_index = 0
         mesh.materials.append(BlenderModel.material("paint"))
         model = bpy.data.objects.new(name, mesh)

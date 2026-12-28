@@ -182,10 +182,10 @@ class BlenderModel:
         return points
 
     @staticmethod
-    def tube(points: list[tuple[float, float, float]], radii: list[float], sides: int) -> bmesh.types.BMesh:
-        """A tube through the points with a radius at each, closed by a cap at each end or by a point where the radius is 0, its rings turned along the path without twisting."""
+    def tube(points: list[tuple[float, float, float]], radii: list[float], sides: int, steps: int = 4) -> bmesh.types.BMesh:
+        """A tube through the points with a radius at each and `steps` rings for each span, closed by a cap at each end or by a point where the radius is 0, its rings turned along the path without twisting."""
         part = bmesh.new()
-        path, radii = BlenderModel.smooth(points, radii)
+        path, radii = BlenderModel.smooth(points, radii, steps)
         normal = None
         rings = []
         for place, center in enumerate(path):
@@ -219,14 +219,14 @@ class BlenderModel:
         return part
 
     @staticmethod
-    def smooth(points: list[tuple[float, float, float]], radii: list[float]) -> tuple[list[Vector], list[float]]:
-        """The points of a Catmull-Rom curve through the points, four for each span, with the radii between them, so a bent tube shows no corners."""
+    def smooth(points: list[tuple[float, float, float]], radii: list[float], steps: int = 4) -> tuple[list[Vector], list[float]]:
+        """The points of a Catmull-Rom curve through the points, `steps` for each span, with the radii between them, so a bent tube shows no corners."""
         given = [Vector(point) for point in points]
         path, between = [given[0]], [radii[0]]
         for place in range(len(given) - 1):
             before, start, end, after = given[max(place - 1, 0)], given[place], given[place + 1], given[min(place + 2, len(given) - 1)]
-            for step in range(1, 5):
-                share = step / 4
+            for step in range(1, steps + 1):
+                share = step / steps
                 path.append(0.5 * (2 * start + (end - before) * share + (2 * before - 5 * start + 4 * end - after) * share**2 + (3 * start - before - 3 * end + after) * share**3))
                 between.append(radii[place] + (radii[place + 1] - radii[place]) * share)
         return path, between
