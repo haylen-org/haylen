@@ -266,7 +266,7 @@ TEST_F(CloudSavesTest, FailsTheOperationsOfABackendThatLeftBeforeItAnswered) {
     EXPECT_EQ(pushed->getFailure().message, "The save backend \"test.cloud\" was removed before it answered.");
 
     pushed.reset();
-    backend.held.front().invoke(SaveBackendClient::Done::toC({}).header);
+    backend.held.front().invoke(SaveBackendClient::Downloaded::toC({}).header);
     EXPECT_FALSE(pushed.has_value());
 }
 
