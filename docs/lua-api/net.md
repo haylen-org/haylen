@@ -430,7 +430,7 @@ Makes a [`MatchClock`](#matchclock), the clock that numbers the fixed steps of a
 | --- | --- | --- | --- |
 | `stepRate` | number | `60` | The steps that the simulation runs in one second, above `0` and at most `1000`. |
 | `maxSteps` | integer | `8` | The steps that one [`clock:advance`](#clockadvanceseconds) runs at most, from `1` to `240`. A long frame drops the time beyond them. |
-| `maxSpeedChange` | number | `0.05` | The share by which a clock that follows the authority runs faster or slower at most, from `0` up to below `1`. |
+| `maxSpeedChange` | number | `0.05` | The share by which a clock that follows the authority runs faster or slower to close a small gap, which nobody sees, from `0` up to below `1`. A gap that it would not close within two seconds, such as after a server that stood still, takes a larger share, up to `0.5`, and closes in about two seconds. The value `0` keeps the speed whatever the gap is. |
 | `settleTime` | number | `1` | The seconds in which a clock that follows the authority closes a gap to its step, above `0`. |
 | `maxDrift` | number | `1` | The seconds that a clock that follows the authority may be off before it moves to the step of the authority at once, above `0`. |
 | `lead` | number | `0` | The steps that a clock that follows the authority runs ahead of it, such as the steps that a client predicts before its server confirms them. |
@@ -438,7 +438,7 @@ Makes a [`MatchClock`](#matchclock), the clock that numbers the fixed steps of a
 | `maxInputDelay` | integer | `8` | The most steps by which the input of the player waits. Set it equal to `minInputDelay` for a fixed delay. |
 | `maxInputRise` | integer | `4` | The steps that one late command adds to the delay at most, once the player hands [`clock:addArrival`](#clockaddarrivalmargin) how early its commands arrive. The value `0` keeps the delay to what the answers tell. |
 | `calmTime` | number | `5` | The seconds without a late command after which the delay starts to give those steps back, above `0`. |
-| `samples` | integer | `16` | The latest answers of the authority that the clock reads, from `1` to `256`. |
+| `samples` | integer | `16` | The latest answers of the authority that the clock reads, from `1` to `256`. It follows the one of the shortest round trip, until none of the latest eighth agrees with it. |
 
 ```lua
 local net = require('haylen.net')

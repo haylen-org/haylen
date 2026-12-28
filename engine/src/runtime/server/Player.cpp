@@ -161,7 +161,7 @@ int Player::play(const Options& options) {
         metrics.recordTick(ended - started, ended > next);
 
         // A server that fell too far behind drops the ticks it missed instead of running them all back to back.
-        if (ended - next > period * kMaxCatchUpTicks) {
+        if (ended - next > kMaxBehind) {
             metrics.addSkipped((ended - next) / period);
             next = ended;
             continue;

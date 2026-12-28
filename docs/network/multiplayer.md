@@ -726,7 +726,8 @@ function PredictionServer:read(player, data)
     local record, last = self.players[player], first + #commands - 1
     for index = 1, #commands do
         local step = first + index - 1
-        if step > self.step and step <= self.step + 60 then
+        -- After a pause of the server the clocks of the players run ahead for a moment, so commands up to four seconds early still count.
+        if step > self.step and step <= self.step + 240 then
             record.commands[step] = commands:byte(index)
         end
     end

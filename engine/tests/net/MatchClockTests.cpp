@@ -287,6 +287,69 @@ TEST_F(MatchClockTest, ClosesASmallGapByItsSpeedAndMovesAtOnceBeyondTheDrift) {
     EXPECT_EQ(clock.getStep(), 132U);
 }
 
+// A server that falls behind drops the steps that it missed, so the best sample from before names steps that the server only reaches later, and the commands of the player would come so early that the server refuses them. Two answers tell the player, while one late answer alone tells nothing.
+TEST_F(MatchClockTest, FollowsAnAuthorityThatLostTimeWithinAFewSamples) {
+    MatchClock clock({.maxSteps = 60, .minInputDelay = 0, .maxInputDelay = 0, .samples = 16});
+    // clang-format off
+    const auto hear = [&clock](double roundTrip, double lost) {
+        static_cast<void>(clock.advance(0.25));
+        clock.addSample(clock.getTime() - roundTrip, ((clock.getTime() - (roundTrip * 0.5)) * 60.0) - lost);
+        return (clock.getTime() * 60.0) - static_cast<double>(clock.getInputStep());
+    };
+    // clang-format on
+
+    hear(0.02, 0.0);
+    for (int answer = 0; answer < 8; ++answer) {
+        EXPECT_NEAR(hear(0.06, 0.0), 0.0, 1.0);
+    }
+
+    EXPECT_NEAR(hear(0.06, 30.0), 0.0, 1.0);
+    EXPECT_NEAR(hear(0.06, 0.0), 0.0, 1.0);
+    EXPECT_NEAR(hear(0.06, 40.0), 0.0, 1.0);
+
+    // The clock runs slower from the next frame on until it stands where the server is.
+    for (int answer = 0; answer < 60; ++answer) {
+        static_cast<void>(hear(0.06, 40.0));
+    }
+
+    EXPECT_NEAR(hear(0.06, 40.0), 40.0, 2.0);
+}
+
+// A player whose server stood still sends its commands early by the whole pause, so the match feels dead until the clock is back. The change that nobody sees would take 20 seconds for a pause of one.
+TEST_F(MatchClockTest, ComesBackInStepSoonAfterItsServerStoodStill) {
+    constexpr double kFrame = 1.0 / 60.0;
+    constexpr double kRoundTrip = 0.05;
+    MatchClock server;
+    MatchClock player;
+    int frame = 0;
+    // clang-format off
+    const auto play = [&](int frames, bool running) {
+        for (int count = 0; count < frames; ++count) {
+            static_cast<void>(player.advance(kFrame));
+            if (running) {
+                static_cast<void>(server.advance(kFrame));
+            }
+
+            if (++frame % 15 == 0 && running) {
+                player.addSample(player.getTime() - kRoundTrip, server.getPreciseStep() - (kRoundTrip * 0.5 * server.getStepRate()));
+            }
+        }
+    };
+    // clang-format on
+
+    play(240, true);
+    ASSERT_NEAR(player.getPreciseStep(), server.getPreciseStep(), 1.0);
+    play(60, false);
+    play(30, true);
+    EXPECT_GT(player.getPreciseStep(), server.getPreciseStep() + 50.0);
+    play(150, true);
+    EXPECT_NEAR(player.getPreciseStep(), server.getPreciseStep(), 4.0);
+    EXPECT_EQ(player.getResyncCount(), 1U);
+
+    // The small gap that is left closes as slowly as any drift.
+    EXPECT_GE(player.getSpeed(), 0.95);
+}
+
 TEST_F(MatchClockTest, NamesTheStepOfTheAuthorityForTheInputAfterAFrameThatDroppedSteps) {
     MatchClock clock({.maxSteps = 8, .minInputDelay = 2, .maxInputDelay = 2, .samples = 1});
     static_cast<void>(clock.advance(1.0));

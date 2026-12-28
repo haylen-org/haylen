@@ -14,7 +14,7 @@ class MatchClock final {
         double stepRate = 60.0;
         // The steps that one call of `advance` runs at most, so a long frame drops the time beyond them instead of making the next frames longer.
         std::uint32_t maxSteps = 8;
-        // The share by which a clock that follows the authority runs faster or slower at most, from 0 up to below 1.
+        // The share by which a clock that follows the authority runs faster or slower to close a small gap, which nobody sees, from 0 up to below 1. A gap that it would not close within two seconds, such as after a server that stood still, takes a larger share, up to half the speed, so it closes in about those two seconds. The value 0 keeps the speed whatever the gap is.
         double maxSpeedChange = 0.05;
         // The seconds in which a clock that follows the authority closes the gap to its step, while the speed stays within its bounds.
         double settleTime = 1.0;
@@ -29,7 +29,7 @@ class MatchClock final {
         std::uint32_t maxInputRise = 4;
         // The seconds without a late command after which the delay of the input starts to give back the steps that late commands added.
         double calmTime = 5.0;
-        // The latest samples that the estimates of the clock read.
+        // The latest samples that the estimates of the clock read. The clock follows the sample of the shortest round trip, until none of the latest eighth of the samples agrees with it any more, as after a server that fell behind dropped steps.
         std::uint32_t samples = 16;
     };
 
@@ -127,17 +127,29 @@ class MatchClock final {
     // The time between two steps that the delay gives back once the calm time passed, a change of the speed of the player that nobody sees.
     static constexpr double kReturnTime = 0.5;
 
+    // The latest samples, one of so many of the window, decide whether an older one still holds.
+    static constexpr std::uint32_t kLatestShare = 8;
+
+    // The seconds in which a clock closes a gap that its small change of speed would close later, and the largest share of its speed that this takes.
+    static constexpr double kRecoveryTime = 2.0;
+    static constexpr double kMostRecovery = 0.5;
+
     // The smallest margin of that time that lets one more step go. It is 2, so the commands still arrive with a step to spare once the step is gone.
     static constexpr std::int64_t kReturnMargin = 2;
 
     static void validate(const Options& options);
 
     [[nodiscard]] double getTarget() const noexcept;
+
+    // The share by which the speed changes now to close the gap in steps.
+    [[nodiscard]] double closeGap(double gap) noexcept;
     [[nodiscard]] std::uint32_t getSampledDelay() const noexcept;
     [[nodiscard]] double getAnswerTime() const noexcept;
     void giveBack(std::int64_t margin) noexcept;
     void startCalm() noexcept;
     void resync() noexcept;
+    [[nodiscard]] bool agree(const Sample& first, const Sample& second) const noexcept;
+    [[nodiscard]] bool isCurrent(const Sample& sample) const noexcept;
     void estimate() noexcept;
 
     Options settings;
@@ -146,6 +158,7 @@ class MatchClock final {
     double time = 0.0;
     std::uint64_t step = 0;
     double alpha = 0.0;
+    double recovery = 0.0;
     double speed = 1.0;
     double offset = 0.0;
     double roundTrip = 0.0;

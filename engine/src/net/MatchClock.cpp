@@ -31,8 +31,7 @@ std::uint32_t MatchClock::advance(double seconds) {
             return 0;
         }
 
-        const double change = gap / (settings.settleTime * settings.stepRate);
-        speed = 1.0 + std::clamp(change, -settings.maxSpeedChange, settings.maxSpeedChange);
+        speed = 1.0 + closeGap(gap);
     }
 
     // The steps beyond the most of one call are dropped, so a long frame never makes the frames after it longer.
@@ -42,6 +41,23 @@ std::uint32_t MatchClock::advance(double seconds) {
     alpha = owed - whole;
     step += steps;
     return steps;
+}
+
+// A gap that the small change of speed closes soon stays out of sight. A larger one leaves the player and the authority apart, whose commands then come too early or too late, so the clock closes it at one higher speed until only a small gap is left.
+double MatchClock::closeGap(double gap) noexcept {
+    const double distance = std::abs(gap);
+    const double needed = distance / (kRecoveryTime * settings.stepRate);
+    if (distance <= settings.maxSpeedChange * settings.settleTime * settings.stepRate) {
+        recovery = 0.0;
+    } else if (settings.maxSpeedChange > 0.0 && needed > settings.maxSpeedChange) {
+        recovery = std::max(recovery, std::min(needed, std::max(kMostRecovery, settings.maxSpeedChange)));
+    }
+
+    if (recovery > 0.0) {
+        return std::copysign(recovery, gap);
+    }
+
+    return std::clamp(gap / (settings.settleTime * settings.stepRate), -settings.maxSpeedChange, settings.maxSpeedChange);
 }
 
 void MatchClock::addSample(double sentTime, double authorityStep) {
@@ -188,12 +204,38 @@ void MatchClock::resync() noexcept {
     step = static_cast<std::uint64_t>(whole);
     alpha = target - whole;
     speed = 1.0;
+    recovery = 0.0;
     ++resyncs;
 }
 
-// The sample of the shortest round trip waited least in queues, so its offset is the most exact one.
+// The authority answered at some moment of the round trip, so its step is known within half of it to either side, and two samples whose ranges lie apart tell that a clock lost time between them, such as a server that dropped the ticks that it missed. A step more covers the frames that both sides wait for.
+bool MatchClock::agree(const Sample& first, const Sample& second) const noexcept {
+    const double reach = (first.roundTrip + second.roundTrip) * 0.5 * settings.stepRate;
+    return std::abs(first.offset - second.offset) <= reach + 1.0;
+}
+
+// A single late answer of the authority contradicts the samples before it too, so a sample counts until none of the latest ones agrees with it.
+bool MatchClock::isCurrent(const Sample& sample) const noexcept {
+    const std::size_t latest = std::min<std::size_t>(std::max<std::size_t>(settings.samples / kLatestShare, 1), window.size());
+    for (std::size_t back = 1; back <= latest; ++back) {
+        const Sample& other = window[(nextSample + settings.samples - back) % settings.samples];
+        if (&other == &sample || agree(sample, other)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Of the samples that still hold, the one of the shortest round trip waited least in queues, so its offset is the most exact one.
 void MatchClock::estimate() noexcept {
-    const auto fastest = std::ranges::min_element(window, {}, &Sample::roundTrip);
+    const Sample* fastest = nullptr;
+    for (const Sample& sample : window) {
+        if ((fastest == nullptr || sample.roundTrip < fastest->roundTrip) && isCurrent(sample)) {
+            fastest = &sample;
+        }
+    }
+
     offset = fastest->offset;
 
     double total = 0.0;
