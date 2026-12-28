@@ -4,11 +4,13 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -143,6 +145,40 @@ TEST_F(RemoteFileTest, AsksTheServerOnlyForWhatLeftTheCache) {
     const std::vector<test::ContentServer::Exchange> exchanges = server.getExchanges();
     ASSERT_FALSE(exchanges.empty());
     EXPECT_EQ(exchanges.front().first, 0U);
+}
+
+// Several decoders of one file push the blocks of each other out of a small cache, also while the disk still reads them, and each one gets its own bytes.
+TEST_F(RemoteFileTest, GivesEveryReaderItsBytesThroughACacheThatTheyShare) {
+    static constexpr std::size_t kReaders = 8;
+    static constexpr std::size_t kStep = 10000;
+    const std::shared_ptr<RemoteFile> remote = open(kSmallCache);
+    // clang-format off
+    const std::vector<std::size_t> wrong = test::OffFrame::run(jobs, [this, remote] {
+        std::vector<std::future<std::size_t>> readers;
+        for (std::size_t reader = 0; reader < kReaders; ++reader) {
+            readers.push_back(std::async(std::launch::async, [this, remote, reader] {
+                std::vector<std::uint8_t> piece(kStep);
+                std::size_t mistakes = 0;
+                for (std::size_t done = 0; done < kFileSize; done += kStep) {
+                    const std::size_t offset = (done + reader * kFileSize / kReaders) % kFileSize;
+                    const std::size_t count = remote->read(offset, piece);
+                    const std::string_view read(reinterpret_cast<const char*>(piece.data()), count);
+                    mistakes += read == std::string_view(file).substr(offset, kStep) ? 0 : 1;
+                }
+
+                return mistakes;
+            }));
+        }
+
+        std::vector<std::size_t> mistakes;
+        for (std::future<std::size_t>& reader : readers) {
+            mistakes.push_back(reader.get());
+        }
+
+        return mistakes;
+    });
+    // clang-format on
+    EXPECT_EQ(wrong, std::vector<std::size_t>(kReaders, 0));
 }
 
 TEST_F(RemoteFileTest, ReadsTheWholeFileOfAServerThatRefusesRanges) {
