@@ -293,7 +293,7 @@
                                     }
                                 },
                                 "antialiasing": {"type": ["string", "null"], "description": "The antialiasing that every camera starts with, or null for none."},
-                                "samples": {"enum": [0, 1, 2, 4, 8], "description": "The samples of each pixel that every camera starts with, or 0 for the count that suits the device."},
+                                "samples": {"enum": [0, 1, 2, 4, 8], "description": "The samples of each pixel of every camera that names none, or 0 for the count that suits the device."},
                                 "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."},
                                 "adaptive": {
                                     "description": "Whether the renderer lowers the quality while the GPU takes longer for the frames than their budget: true with the defaults, false, or an object with the options that differ from them. It is on without the key.",
@@ -320,7 +320,7 @@
                     ]
                 },
                 "antialiasing": {"type": ["string", "null"], "minLength": 1, "description": "The antialiasing that every camera starts with, such as \"temporal\", \"fxaa\", \"smaa\" or the name that a plugin adds, or null for none."},
-                "samples": {"enum": [1, 2, 4, 8], "description": "The samples of each pixel that every camera starts with."},
+                "samples": {"enum": [1, 2, 4, 8], "description": "The samples of each pixel of every camera that names none."},
                 "toneMapping": {"type": "string", "minLength": 1, "description": "The tone mapping that every camera starts with, such as \"agx\", \"aces\", \"reinhard\", \"cineon\", \"neutral\", \"none\" or the name that a plugin adds."},
                 "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."},
                 "upscaling": {"enum": ["linear", "nearest", "sharp", "temporal"], "description": "How the views that draw fewer pixels than their areas come to the size of their areas: stretched, as squares of one color, rebuilt along their edges and sharpened, or gathered over the frames by the antialiasing \"temporal\" and sharpened."},

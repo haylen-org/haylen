@@ -73,9 +73,12 @@ class DeviceSupport3D final {
     // Whether a view draws its light into images of the format.
     [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
 
-    // Whether a view of the format draws the samples in each pixel, and the count of a view of the format whose camera names none.
+    // Whether a view of the format draws the samples in each pixel, and the count that suits the device in the format.
     [[nodiscard]] bool drawsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
     [[nodiscard]] int getDefaultSamples(gpu::Device::PixelFormat format) const noexcept;
+
+    // The most samples up to a count that a view of the format draws in each pixel, or for 0 the count that suits the device.
+    [[nodiscard]] int fitSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
 
     // Whether the samples of a view of the format resolve by their weights.
     [[nodiscard]] bool weighsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;

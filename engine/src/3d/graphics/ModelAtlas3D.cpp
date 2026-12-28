@@ -159,7 +159,7 @@ ModelAtlas3D::ModelAtlas3D(core::Engine& running, Graphics3DPlugin& plugin, Opti
     camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), options.yaw) * math::Quat::fromAxisAngle(math::Vec3::right(), -options.pitch);
     camera.clearColor = math::Color::transparent();
     camera.lodFadeDuration = 0.0F;
-    camera.samples = options.samples ? options.samples : start.samples;
+    camera.samples = options.samples;
     camera.exposure = options.exposure.value_or(start.exposure);
     camera.post.toneMapping = options.toneMapping.value_or(start.post.toneMapping);
 

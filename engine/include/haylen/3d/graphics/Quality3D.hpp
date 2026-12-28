@@ -145,7 +145,7 @@ struct Quality3D {
     Fog fog{};
     Clouds clouds{};
 
-    // What a new camera starts from: the name of its antialiasing, empty for none, its samples, 0 for the count that suits the device, and its resolution scale. A camera that an app made keeps its own values when the quality changes.
+    // What a new camera starts from: the name of its antialiasing, empty for none, and its resolution scale, which a camera that an app made keeps when the quality changes. The samples, 0 for the count that suits the device, are those of every camera that names none, at every moment.
     std::string antialiasing{};
     int samples = 0;
     float resolutionScale = 1.0F;
@@ -169,7 +169,7 @@ struct Quality3D {
     // Throws `std::invalid_argument` with the sentence that says what is wrong for a value out of its range, more lights than the budget and a filter that needs a feature of 3D that the app leaves out.
     void check(const Features3D& features, std::uint32_t budget) const;
 
-    // Gives a camera the values that it starts from.
+    // Gives a camera the antialiasing and the resolution scale that it starts from.
     void applyTo(Camera3D& camera) const;
 
     friend bool operator==(const Quality3D&, const Quality3D&) = default;

@@ -389,7 +389,7 @@ class Camera3D final {
     // The count of the cuts of the camera, which `cut` raises. A view whose camera holds another count than in the frame before starts its history over.
     std::uint32_t cuts = 0;
 
-    // The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of its surfaces, or none for the count that the renderer picks for the device, which is 1 under an antialiasing that gathers samples over frames.
+    // The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of its surfaces, or none for the count of the quality of the renderer, which a camera without a count follows when the quality changes. A quality that leaves the count to the device draws 4 where the device does, and 1 under an antialiasing that gathers samples over frames. A view draws the most samples up to the count that the device draws in its format.
     std::optional<int> samples{};
 
     // The size of the view against its area in pixels, from 0.25 to 4. Above 1 the view draws more pixels than its area and averages them down, which smooths every edge, thin line and shimmering detail as supersampling does, for captures and small screens, and below 1 it draws fewer and stretches them, which saves time on a slow device. The samples, the antialiasing and the effects of the view work in the pixels it draws, so a size that an effect measures in pixels covers less of the view above 1.

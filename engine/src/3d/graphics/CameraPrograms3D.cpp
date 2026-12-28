@@ -6,7 +6,7 @@
 
 namespace haylen::graphics3d {
 
-std::uint64_t CameraPrograms3D::getKey(const Camera3D& camera) {
+std::uint64_t CameraPrograms3D::getKey(const Camera3D& camera, int samples) {
     core::Fnv1a<std::uint64_t> key;
     for (const std::string& effect : camera.effects) {
         key.mix(effect);
@@ -21,7 +21,7 @@ std::uint64_t CameraPrograms3D::getKey(const Camera3D& camera) {
     key.mix(camera.antialiasing);
     key.mix(std::uint64_t{4});
     key.mix(camera.post.toneMapping);
-    key.mix(static_cast<std::uint64_t>(camera.samples.value_or(0)));
+    key.mix(static_cast<std::uint64_t>(camera.samples.value_or(samples)));
     key.mix(camera.colorFormat ? static_cast<std::uint64_t>(*camera.colorFormat) + 1 : std::uint64_t{0});
     key.mix(static_cast<std::uint64_t>(camera.upscaling));
     key.mix(static_cast<std::uint64_t>(camera.transparency));

@@ -45,7 +45,8 @@ TEST_F(RenderSettings3DTest, StartsTheCameraFromTheQualityAndThenFromEachKey) {
     const RenderSettings3D settings = read(R"({"features": ["shadows"], "quality": "low", "antialiasing": "smaa", "toneMapping": "aces"})");
     EXPECT_TRUE(settings.features.has("shadows"));
     EXPECT_EQ(settings.camera.antialiasing, "smaa");
-    EXPECT_EQ(settings.camera.samples, std::optional<int>(1));
+    EXPECT_EQ(settings.camera.samples, std::nullopt);
+    EXPECT_EQ(settings.quality.samples, 1);
     EXPECT_FLOAT_EQ(settings.camera.resolutionScale, 0.75F);
     EXPECT_EQ(settings.camera.post.toneMapping, "aces");
     EXPECT_EQ(settings.lights, RenderSettings3D::kDefaultLights);
@@ -55,7 +56,8 @@ TEST_F(RenderSettings3DTest, StartsTheCameraFromTheQualityAndThenFromEachKey) {
 
     const RenderSettings3D high = read(R"({"quality": "high", "antialiasing": null, "samples": 4, "resolutionScale": 2, "upscaling": "sharp", "sharpness": 0.25})");
     EXPECT_TRUE(high.camera.antialiasing.empty());
-    EXPECT_EQ(high.camera.samples, std::optional<int>(4));
+    EXPECT_EQ(high.camera.samples, std::nullopt);
+    EXPECT_EQ(high.quality.samples, 4);
     EXPECT_FLOAT_EQ(high.camera.resolutionScale, 2.0F);
     EXPECT_EQ(high.camera.upscaling, Camera3D::Upscaling::Sharp);
     EXPECT_FLOAT_EQ(high.camera.sharpness, 0.25F);

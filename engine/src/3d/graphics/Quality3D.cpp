@@ -357,7 +357,6 @@ void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
 
 void Quality3D::applyTo(Camera3D& camera) const {
     camera.antialiasing = antialiasing;
-    camera.samples = samples == 0 ? std::nullopt : std::optional(samples);
     camera.resolutionScale = resolutionScale;
 }
 

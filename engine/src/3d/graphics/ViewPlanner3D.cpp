@@ -128,6 +128,9 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
     view.camera = camera;
     view.camera.position = sight.position;
     view.camera.stereoEye = sight.eye.value_or(camera.stereoEye);
+
+    // The view keeps the count that it draws, so one whose camera names none goes on with it while the programs of another quality compile.
+    view.camera.samples = samples;
     skyLights.findEnvironment(view);
     view.seesAir = !sight.picks && shown == DebugView3D::None;
     view.fog = !view.seesAir ? std::nullopt : camera.fog ? camera.fog : world->getFog();
@@ -213,7 +216,8 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
         return shared.viewCount++;
     }
 
-    const bool fewer = !camera.samples && samples < DeviceSupport3D::kDefaultSamples && !postChain.gathersSamples(camera);
+    const int wanted = camera.samples.value_or(shared.quality.samples == 0 && !postChain.gathersSamples(camera) ? DeviceSupport3D::kDefaultSamples : shared.quality.samples);
+    const bool fewer = shown == DebugView3D::None && samples < wanted;
     shared.degradations.add(Degradation3D::Kind::ColorFormat, view.compresses && !camera.colorFormat ? 1 : 0, shared.deviceSupport.getReason(Degradation3D::Kind::ColorFormat), core::Log::Level::Info);
     shared.degradations.add(Degradation3D::Kind::Samples, fewer ? 1 : 0, shared.deviceSupport.getReason(Degradation3D::Kind::Samples), core::Log::Level::Info);
     shared.degradations.add(Degradation3D::Kind::AutoExposure, camera.autoExposure && !view.adapts ? 1 : 0, shared.deviceSupport.getReason(Degradation3D::Kind::AutoExposure));

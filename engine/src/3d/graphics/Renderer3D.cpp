@@ -1178,7 +1178,7 @@ Capabilities3D Renderer3D::getCapabilities() const {
 }
 
 int Renderer3D::getDefaultSamples() const noexcept {
-    return state->shared.deviceSupport.getDefaultSamples(state->shared.deviceSupport.getColorFormat());
+    return state->shared.deviceSupport.fitSamples(state->shared.quality.samples, state->shared.deviceSupport.getColorFormat());
 }
 
 void Renderer3D::setPicking(debug::Picking* value) noexcept {

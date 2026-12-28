@@ -3402,15 +3402,45 @@ TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
     };
     // clang-format on
     test::EngineFixture limited({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
-    const Renderer3D& renderer = limited.engine().getService<graphics3d::Renderer3D>();
+    Renderer3D& renderer = limited.engine().getService<graphics3d::Renderer3D>();
     EXPECT_FALSE(renderer.getDepthConvention().reversedDepth);
     EXPECT_EQ(renderer.getDepthConvention().depthRange, math::Mat4::DepthRange::NegativeOneToOne);
     EXPECT_EQ(renderer.getColorFormat(), gpu::Device::PixelFormat::Rgba8Srgb);
     EXPECT_EQ(renderer.getDepthFormat(), gpu::Device::PixelFormat::Depth24Stencil8);
     EXPECT_EQ(renderer.getDefaultSamples(), 2);
+
+    // A count past the most that the device draws takes the most.
+    renderer.setQuality({.samples = 8});
+    limited.frames(1);
+    EXPECT_EQ(renderer.getDefaultSamples(), 2);
 }
 
-// A view draws with the samples of its camera, or the count the renderer picks for the device, and a camera asks only for counts of samples that exist.
+// A camera that names no samples follows those of the quality, also once it drew, and one that names them keeps them. A view of several samples resolves them in a pass of its own.
+TEST_F(Renderer3DTest, FollowsTheSamplesOfTheQualityWithACameraThatNamesNone) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 32);
+    // clang-format off
+    drawEachFrame([this, &target](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        getRenderer().render(world, camera);
+        engine.getFrameComposer().endCapture();
+    });
+    // clang-format on
+    fixture.frames(1);
+    const std::size_t several = getGpu().getLastFrame().passes.size();
+    EXPECT_EQ(getRenderer().getDefaultSamples(), 4);
+
+    getRenderer().setQuality({.samples = 1});
+    fixture.frames(2);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), several - 1);
+    EXPECT_EQ(getRenderer().getDefaultSamples(), 1);
+
+    camera.samples = 4;
+    fixture.frames(2);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), several);
+}
+
+// A view draws with the samples of its camera, or those of the quality, and a camera asks only for counts of samples that exist.
 TEST_F(Renderer3DTest, DrawsWithTheSamplesOfTheCameraWhereTheDeviceDrawsThem) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     renderWorldEachFrame();

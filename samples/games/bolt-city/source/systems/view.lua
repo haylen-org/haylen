@@ -88,7 +88,7 @@ end
 function View:setDetail(rich)
     local camera = self.camera
     camera.resolutionScale = rich and 1 or 0.75
-    camera.samples = not rich and 1 or nil
+    camera.samples = rich and 4 or 1
     camera.antialiasing = not rich and 'fxaa' or nil
     camera.effects = rich and {'ambientOcclusion'} or {}
     camera.post = {effects = rich and {'bloom'} or {}, bloom = rich and {intensity = 0.07, threshold = 1.2} or nil, toneMapping = 'neutral', grading = {saturation = 1.06, contrast = 1.04}}

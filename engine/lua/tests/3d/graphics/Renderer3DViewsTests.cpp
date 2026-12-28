@@ -256,13 +256,13 @@ TEST_F(Renderer3DViewsTest, ChangesTheQualityWhileTheAppRuns) {
         require('async').spawn(function()
             graphics3d.setQualityAsync({preset = 'medium', shadows = {distance = 30}}):await()
             local camera, quality = graphics3d.newCamera(), graphics3d.quality()
-            done = table.concat({camera.antialiasing, camera.samples, quality.shadows.cascades, quality.shadows.distance}, ' ')
+            done = table.concat({camera.antialiasing, tostring(camera.samples), graphics3d.defaultSamples(), quality.shadows.cascades, quality.shadows.distance}, ' ')
         end)
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
-    EXPECT_EQ(lua("return done .. ' ' .. code"), "fxaa 1 3 30.0 cancelled");
+    EXPECT_EQ(lua("return done .. ' ' .. code"), "fxaa nil 1 3 30.0 cancelled");
     EXPECT_EQ(lua("return graphics3d.qualityPreset('low').resolutionScale"), "0.75");
     EXPECT_NE(lua("graphics3d.setQualityAsync({shadows = {cascade = 2}})").find("has the unknown key \"cascade\""), std::string::npos);
     fixture.runLua("sun = world:addLight({shadowCascades = 2, shadowMapSize = 2048})");

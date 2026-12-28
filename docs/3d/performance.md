@@ -106,7 +106,7 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `antialiasing` | An antialiasing that runs another way or not at all, by its `name`. | Views |
 | `colorFormat` | The light of the views, which stays in 8 bits. | Views |
 | `environment` | The environments, which the views draw without. | Views |
-| `samples` | The samples of each pixel, fewer than 4 for a camera that names no count. | Views |
+| `samples` | The samples of each pixel, fewer than the camera or the quality asks for. | Views |
 | `sampleResolve` | The samples, which mix by their plain average, so very bright edges may show steps. | Views |
 | `transparency` | Weighted transparency, whose surfaces draw sorted instead. | Surfaces |
 | `transmission` | Transmissive surfaces, which show no light behind them. | Surfaces |

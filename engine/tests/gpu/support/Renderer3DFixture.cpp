@@ -65,6 +65,12 @@ void Renderer3DFixture::startEngine() {
     // clang-format on
     fixture = std::make_unique<EngineFixture>(std::map<std::string, std::string>{}, nullptr, EngineFixture::Options{.gpuDevice = makeDevice, .appPlugins = appPlugins});
     ASSERT_TRUE(fixture->readShaders3D());
+
+    // A mobile GPU starts with a quality of one sample, while the images that the tests compare with hold the count that suits the device.
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<graphics3d::Renderer3D>();
+    graphics3d::Quality3D quality = renderer.getQuality();
+    quality.samples = 0;
+    renderer.setQuality(quality);
     useSize(kSize);
 }
 

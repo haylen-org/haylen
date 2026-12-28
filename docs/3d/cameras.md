@@ -451,7 +451,7 @@ In C++, `Camera3D::Lenses` is the `lenses` of `Camera3D::Stereo`, and its `getEy
 
 ## Samples
 
-The `samples` of a camera, 1, 2, 4 or 8, are the samples of each pixel of its views, which smooth the edges of surfaces, and a camera without them takes the count the renderer picks for the device. The [rendering guide](rendering.md#smooth-edges) explains how they resolve.
+The `samples` of a camera, 1, 2, 4 or 8, are the samples of each pixel of its views, which smooth the edges of surfaces, and a camera without them takes those of the [quality](rendering.md#quality) of the moment. The [rendering guide](rendering.md#smooth-edges) explains how they resolve.
 
 ```lua
 local m = require('haylen.math')

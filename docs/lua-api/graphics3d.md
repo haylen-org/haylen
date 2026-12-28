@@ -1719,7 +1719,7 @@ print(convention.depthRange, convention.reversed)
 
 #### graphics3d.defaultSamples()
 
-Returns the samples of each pixel of the views of cameras that name no `samples`: 4 where the device draws 4 samples of the formats of the views, and otherwise the most it draws below 4.
+Returns the samples of each pixel of the views of cameras that name no `samples` and no `antialiasing` that gathers them over frames: those of the [quality](#graphics3dquality) of the moment, or 4 for a quality that leaves the count to the device, and in both cases at most what the device draws.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -1800,7 +1800,7 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 | `fog` | table | The grids that the views gather their [volumetric fog](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) in: `resolution`, the cells in each pixel of the area of a view along both of its sides, from 1/32 to 1/8, whatever the resolution scale, and `slices`, the slices of the distance that the fog reaches, from 32 to 128. |
 | `clouds` | table | The [clouds with a body](../3d/environment.md#clouds-with-a-body): `volumes`, whether they stand in the world or show the flat form of their layer, `resolution`, 1, 0.5 or 0.25, the size of their image against the view, `steps`, from 8 to 256, along the ray of a pixel of that image, and `lightSteps`, from 1 to 16, from each of them toward the sun and the moon. |
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
-| `samples` | integer | The samples that a new camera starts with, or 0 for the count that suits the device. |
+| `samples` | integer | The samples of every camera that names none, or 0 for the count that suits the device. |
 | `resolutionScale` | number | The resolution scale that a new camera starts with. |
 | `adaptive` | table or boolean | The options of the [adaptive quality](../3d/rendering.md#adaptive-quality), `budget` in seconds or `nil`, `minimumScale` from 0.25 to 1 and the booleans `resolution`, `clouds`, `shadows`, `probes`, `thermal` and `powerSaving`, or `false` while it is off. An app starts with it on. |
 
@@ -2403,7 +2403,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `debugView` | string | `'none'` | What the view shows in place of the light of its surfaces, one of the names of [`graphics3d.setDebugView`](#graphics3dsetdebugviewname), or `'none'` for the debug view of every camera. |
 | `jitter` | `Vec2` | `(0, 0)` | The offset of the view in pixels, right and down, to which an antialiasing that gathers samples over frames adds its own. A view that draws with a jitter that is not finite raises `The jitter of a camera must hold finite numbers of pixels.` |
 | `antialiasing` | string or `nil` | `nil` | The name of the antialiasing that smooths the edges of the view after its samples resolve: `'temporal'`, `'fxaa'`, `'smaa'` or one that [`graphics3d.addAntialiasing`](#graphics3daddantialiasingname-antialiasing-options) added, as the [rendering guide](../3d/rendering.md#antialiasing) explains, or `nil` for none. A name that no antialiasing holds raises `No antialiasing of 3D views has the name "<name>". Add the antialiasing with "addAntialiasing" before a camera names it.` when the camera draws. |
-| `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for the count the renderer picks for the device, 4 where the device draws 4, and 1 under an `antialiasing` that gathers samples over frames, such as `'temporal'`. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`, and a count the device does not draw raises `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` |
+| `samples` | integer or `nil` | `nil` | The samples of each pixel of the view, 1, 2, 4 or 8, which smooth the edges of surfaces, or `nil` for those of the [quality](#graphics3dquality) of the moment, which the camera follows when the quality changes. A quality that leaves the count to the device gives 4 where the device draws 4, and 1 under an `antialiasing` that gathers samples over frames, such as `'temporal'`. A count past the most that the device draws takes the most. Another count raises `The samples of a camera must be 1, 2, 4 or 8.`. |
 | `resolutionScale` | number | `1` | How many pixels the view draws against the pixels of its area, from 0.25 to 4: above 1 it averages them down as supersampling does, and below 1 it enlarges them by the `upscaling`, as the [rendering guide](../3d/rendering.md#resolution-scale) explains. Another value raises `The resolution scale of a camera must be a number from 0.25 to 4.`, and a view that the scale takes past the largest image of the device raises `A 3D view of <width> by <height> pixels at the resolution scale <scale> draws <width> by <height> pixels, more than this device holds in an image, <size> pixels on a side. Lower the resolution scale of the camera.` when it draws. |
 | `renderHeight` | integer or `nil` | `nil` | The height in pixels that the view draws whatever the size of its area, in place of the `resolutionScale`, with the width at the same scale, such as `180` for [pixel art in 3D](../3d/rendering.md#pixel-art-in-3d). A value below 1 raises `The render height of a camera must be a whole number of pixels of 1 or more.` |
 | `dynamicResolution` | boolean or `nil` | `nil` | Whether the view follows the scale of the [adaptive quality](../3d/rendering.md#adaptive-quality), or `nil` for a view on the screen alone. A view with a `renderHeight` never follows it. |
@@ -2508,7 +2508,7 @@ camera.post = {effects = {'glow'}, glow = {mask = {layers = 2, stencil = 1}}}
 
 ### graphics3d.newCamera(options)
 
-Returns a new [`Camera3D`](#camera3d), which starts from the camera of the `graphics3d` section of `haylen.json` with the antialiasing, the samples and the resolution scale of the [quality](#graphics3dquality) of the moment, as the [rendering guide](../3d/rendering.md#the-camera-of-the-app) explains. The table `options` is optional and takes every property of a camera, with its checks, and `target`, a point that the camera turns to look at once it stands at its `position`. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Camera3D`](#camera3d), which starts from the camera of the `graphics3d` section of `haylen.json` with the antialiasing and the resolution scale of the [quality](#graphics3dquality) of the moment, as the [rendering guide](../3d/rendering.md#the-camera-of-the-app) explains. The table `options` is optional and takes every property of a camera, with its checks, and `target`, a point that the camera turns to look at once it stands at its `position`. An unknown key raises `Unknown option "<key>".`
 
 ```lua
 local m = require('haylen.math')
@@ -8035,7 +8035,6 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The rotation of a camera must be a finite quaternion longer than 0.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The jitter of a camera must hold finite numbers of pixels.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The samples of a camera must be 1, 2, 4 or 8.` | Raised by [Camera3D](#camera3d), as its section explains. |
-| `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The seconds in which the levels of detail of a camera change must be a finite number of 0 or more.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The resolution scale of a camera must be a number from 0.25 to 4.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `A 3D view of <width> by <height> pixels at the resolution scale <scale> draws <width> by <height> pixels, more than this device holds in an image, <size> pixels on a side. Lower the resolution scale of the camera.` | Raised by [Camera3D](#camera3d), as its section explains. |

@@ -74,6 +74,19 @@ int DeviceSupport3D::getDefaultSamples(gpu::Device::PixelFormat format) const no
     return 1;
 }
 
+// The device draws 1 sample in every format of a view.
+int DeviceSupport3D::fitSamples(int samples, gpu::Device::PixelFormat format) const noexcept {
+    if (samples == 0) {
+        return getDefaultSamples(format);
+    }
+
+    while (samples > 1 && !drawsSamples(samples, format)) {
+        samples /= 2;
+    }
+
+    return samples;
+}
+
 // The samples resolve by their weights where the device reads them one by one in the format, and by the plain average of the hardware elsewhere, as on WebGL2 and OpenGL ES 3.0.
 bool DeviceSupport3D::weighsSamples(int samples, gpu::Device::PixelFormat format) const noexcept {
     return capabilities.multisampledTextures && (capabilities.getFormat(format).sampledCounts & static_cast<unsigned>(samples)) != 0;
@@ -135,7 +148,7 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
     case Kind::LightProbeGrids:
         return "This device draws, filters or makes the mip levels of no images of half floats, so the grids of light probes of 3D give their surfaces no light, which take the ambient light of the world.";
     case Kind::Samples:
-        return "This device draws fewer than 4 samples in each pixel of a 3D view, so the edges of its surfaces show more steps.";
+        return "This device draws fewer samples in each pixel of a 3D view than the app asks for, or than the 4 of a device that draws them, so the edges of its surfaces show more steps.";
     case Kind::SampleResolve:
         return "This device resolves the samples of 3D views by their plain average, since it reads no samples one by one in the format of the views, so the edges of very bright surfaces may show steps.";
     case Kind::Transparency:

@@ -245,11 +245,11 @@ TEST_F(Camera3DTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("camera:lookAt(camera.position)").find("A camera cannot look at its own position, so the point it looks at must lie apart from it."), std::string::npos);
 }
 
-TEST_F(Camera3DTest, TakesTheSamplesOfItsViewOrLeavesThemToTheDevice) {
+TEST_F(Camera3DTest, TakesTheSamplesOfItsViewOrLeavesThemToTheQuality) {
     EXPECT_EQ(fixture.lua("local camera = graphics3d.newCamera({samples = 8}) local before = camera.samples camera.samples = nil return before .. ' ' .. tostring(camera.samples)"), "8 nil");
     EXPECT_NE(fixture.lua("graphics3d.newCamera({samples = 3})").find("The samples of a camera must be 1, 2, 4 or 8."), std::string::npos);
 
-    // The device tells the samples, the depth and the state of the views of the cameras that name none.
+    // The module tells the samples of the views of the cameras that name none, their depth and their state.
     EXPECT_EQ(fixture.lua("local convention = graphics3d.depthConvention() return graphics3d.defaultSamples() .. ' ' .. graphics3d.depthFormat() .. ' ' .. convention.depthRange .. ' ' .. tostring(convention.reversed) .. ' ' .. tostring(graphics3d.capturing()) .. ' ' .. tostring(graphics3d.settling())"), "4 depth32Float zeroToOne true false false");
 }
 
@@ -285,7 +285,7 @@ TEST(Camera3DSettingsTest, StartsFromTheCameraOfTheGraphics3DSectionOfHaylenJson
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "graphics3d": {"quality": "medium", "toneMapping": "aces"}})"}});
     fixture.runLua("graphics3d = require('haylen.graphics3d')");
 
-    EXPECT_EQ(fixture.lua("local camera = graphics3d.newCamera() return camera.antialiasing .. ' ' .. camera.samples .. ' ' .. camera.post.toneMapping"), "fxaa 1 aces");
+    EXPECT_EQ(fixture.lua("local camera = graphics3d.newCamera() return camera.antialiasing .. ' ' .. tostring(camera.samples) .. ' ' .. graphics3d.defaultSamples() .. ' ' .. camera.post.toneMapping"), "fxaa nil 1 aces");
     EXPECT_EQ(fixture.lua("return graphics3d.newCamera({samples = 4, resolutionScale = 2}).samples"), "4");
 }
 

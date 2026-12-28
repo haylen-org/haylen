@@ -138,7 +138,7 @@ The quality says how much the renderer spends on light and shadow, and what new 
 | `clouds.steps` | `64` | `32` | `64` | The most steps along the ray of a pixel of that image, from 8 to 256. |
 | `clouds.lightSteps` | `6` | `3` | `6` | The steps from each of them toward the sun and the moon, from 1 to 16. |
 | `antialiasing` | none | `'fxaa'` | `'temporal'` | The [antialiasing](#antialiasing) of a new camera, where an empty name, or `null` in `haylen.json`, means none. |
-| `samples` | `1` | `1` | `0` | The samples of each pixel of a new camera, 1, 2, 4 or 8, or 0 for the count that suits the device. |
+| `samples` | `1` | `1` | `0` | The samples of each pixel of every camera that names none, 1, 2, 4 or 8, or 0 for the count that suits the device. |
 | `resolutionScale` | `0.75` | `1` | `1` | The [resolution scale](#resolution-scale) of a new camera. |
 | `adaptive` | kept | kept | kept | Whether the renderer lowers the quality while the GPU is too slow for it, which is on from the start, as [Adaptive quality](#adaptive-quality) explains. A preset leaves it as it is. |
 
@@ -156,7 +156,7 @@ The capability `mobileGpu` of [`graphics.capabilities()`](../lua-api/graphics.md
 {"graphics3d": {"quality": "high"}}
 ```
 
-So a camera on a phone, a tablet or a television starts with one sample, and on the modern tier with `fxaa`, since the GPU of such a device can pay several times over for a surface that blends over 4 samples, as the [measurements on an Apple TV](../graphics/rhi.md#blended-draws-over-several-samples) show. A camera that sets its `samples` keeps them, and one that sets them to `nil` takes the count that the device draws, 4 on most of them, which suits only the faster ones.
+So a camera on a phone, a tablet or a television starts with one sample, and on the modern tier with `fxaa`, since the GPU of such a device can pay several times over for a surface that blends over 4 samples, as the [measurements on an Apple TV](../graphics/rhi.md#blended-draws-over-several-samples) show. A camera that sets its `samples` keeps them, and an app that wants 4 on such a device, such as for a picture that the person picks, names the number.
 
 An object without a `preset` starts from the values of the device and changes the ones that it names. A light or a reflection probe that sets a value itself, such as `shadowMapSize`, `shadowCascades`, `shadowDistance` or `shadowFilter` of a [light](lighting.md#lights-that-cast-shadows) or `facesPerFrame` of a probe, always keeps it, so the quality decides only what the scene leaves open.
 
@@ -184,7 +184,8 @@ end
 - A change takes effect in the next frame. A change of `shadows.filter` needs other programs, so the views draw on with the old quality while they compile in the background, and no surface leaves the screen.
 - A change of `shadows.mapSize` makes another shadow atlas, and the frame that takes it draws every shadow map again, so no shadow is missing in between. That one frame holds the memory of both atlases and takes longer than the others, so change the size from a menu or between levels rather than in the middle of the action.
 - A call before the last one took effect takes its place, and the promise of the last one rejects with the code `cancelled`. The end of the owner of a change that waits leaves the quality as it is.
-- The antialiasing, the samples and the resolution scale reach only the cameras that the app makes later. A camera that exists keeps its values, which the app sets on the camera itself.
+- The antialiasing and the resolution scale reach only the cameras that the app makes later. A camera that exists keeps its values, which the app sets on the camera itself.
+- The `samples` reach every camera that names none, also one that exists. Its view draws on with the old count until the programs of the new one compiled.
 - A filter that needs the feature `softShadows` fails with the feature to add when `graphics3d.features` leaves it out, at the start for `haylen.json` and at the call for `graphics3d.setQualityAsync`.
 
 In C++, `Renderer3D::setQuality` takes a `Quality3D`, a callback that hears whether the change took effect and the `core::Lifetime` of its owner:
@@ -458,13 +459,13 @@ local camera = graphics3d.newCamera({outputColorSpace = 'displayP3'})
 
 ## Smooth edges
 
-A view draws several samples in each pixel, 4 by default, and every triangle covers the samples of a pixel that lie inside it, so a pixel on the edge of a surface takes its share of the surface and its share of what lies behind. Once the pass of the view ends, a pass of the renderer resolves the samples of each pixel into one in linear light, so the edges of surfaces, against the background and between faces, show no steps. It weighs each sample by `1 / (1 + luma)`, the luminance of its light, which gives the same result as averaging the samples tone mapped by `x / (1 + luma)` and mapping the average back. So a sample far brighter than white, such as a highlight or a lamp right on a surface, does not turn every pixel it touches white, as a plain average would, and the edges of bright surfaces stay as smooth as the others. The program of a surface runs once for each pixel, not for each sample, so the samples cost memory and the coverage of edges, not lighting. The samples of the color stay in an image of their own for the resolve, while the depth of a view that clears lives in the memory of the tiles of a tile GPU, as in most phones, for its pass alone.
+A view can draw several samples in each pixel, 4 by default on a desktop, and every triangle covers the samples of a pixel that lie inside it, so a pixel on the edge of a surface takes its share of the surface and its share of what lies behind. Once the pass of the view ends, a pass of the renderer resolves the samples of each pixel into one in linear light, so the edges of surfaces, against the background and between faces, show no steps. It weighs each sample by `1 / (1 + luma)`, the luminance of its light, which gives the same result as averaging the samples tone mapped by `x / (1 + luma)` and mapping the average back. So a sample far brighter than white, such as a highlight or a lamp right on a surface, does not turn every pixel it touches white, as a plain average would, and the edges of bright surfaces stay as smooth as the others. The program of a surface runs once for each pixel, not for each sample, so the samples cost memory and the coverage of edges, not lighting. The samples of the color stay in an image of their own for the resolve, while the depth of a view that clears lives in the memory of the tiles of a tile GPU, as in most phones, for its pass alone.
 
 WebGL2 and OpenGL ES 3.0 read no samples one by one, as `multisampledTextures` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, so there the GPU resolves the samples by their plain average as the pass of the view ends, keeping them in the memory of its tiles where the camera clears, and the log says once that the edges of very bright surfaces may show steps. A camera that clears nothing keeps its samples for the next frame on every device.
 
 The cut edges of masked surfaces, such as the outline of a leaf or of a fence in its texture, smooth the same way. With several samples, a masked surface turns its alpha into the share of the samples of each pixel that it covers through [alpha to coverage](materials.md#alpha-to-coverage), so the inside of the surface stays solid and only the pixels on its cut take a share of what lies behind. With one sample, a masked surface draws only where its alpha reaches the cutoff, with hard edges.
 
-The `samples` of a camera choose 1, 2, 4 or 8 samples, and a camera that names none takes the count the renderer picks for the device, 4 wherever the device draws 4 samples of the formats of the views, as every graphics API of the engine does. A camera that asks for a count the device does not draw raises an error that says which count it does.
+The `samples` of a camera choose 1, 2, 4 or 8 samples, and a camera that names none takes those of the [quality](#quality) of the moment. The quality of a desktop leaves the count to the device, which then draws 4 wherever it can, and 1 under an antialiasing that gathers samples over frames. A count past the most that the device draws takes the most, and the log says so once.
 
 ```lua
 local m = require('haylen.math')

@@ -22,14 +22,15 @@ std::pair<gpu::Device::PixelFormat, int> CameraChecks3D::checkCamera(const Camer
     debugViewDrawer.checkDebugView(camera.debugView);
     ClipPlanes3D::check(camera.clipPlanes);
     const gpu::Device::PixelFormat format = viewImages.chooseFormat(camera);
-    const int fitting = postChain.gathersSamples(camera) ? 1 : shared.deviceSupport.getDefaultSamples(format);
-    const int samples = camera.samples.value_or(fitting);
-    Camera3D::checkSamples(samples);
-    if (!shared.deviceSupport.drawsSamples(samples, format)) {
-        throw std::invalid_argument(std::format("This device draws no {} samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, {}.", samples, fitting));
+
+    // A quality that leaves the samples to the device draws one under an antialiasing that gathers them over the frames.
+    const bool gathers = !camera.samples && shared.quality.samples == 0 && postChain.gathersSamples(camera);
+    const int asked = gathers ? 1 : camera.samples.value_or(shared.quality.samples);
+    if (camera.samples) {
+        Camera3D::checkSamples(asked);
     }
 
-    return {format, samples};
+    return {format, shared.deviceSupport.fitSamples(asked, format)};
 }
 
 } // namespace haylen::graphics3d
