@@ -72,8 +72,9 @@ function EmbeddedReplay:enter()
                 ui.button{id = 'again', text = 'Record again', enabled = false, onClick = function() self:record() end},
             },
         }},
-        focus = 'again',
     }
+    -- The app beside the button keeps the directions that reach it, so the way down from Back goes to the button.
+    self:set('back', {focusDown = 'again'})
     self.results:show(self.gui)
     self:record()
 end

@@ -30,7 +30,7 @@ function AppGroup:enter()
     local asks = system.info().os == 'macOs'
     self:frame{
         hint = haylen.platform == 'ios' and not asks and 'Add the widget "Note" of the app to the Home Screen, which shows the note of this test.' or 'Press the button to write another note into the folder of the group.',
-        focus = 'write',
+        focus = not asks and 'write' or nil,
         controls = {
             ui.button{id = 'write', text = 'Write another note', enabled = not asks, onClick = function() self:write() end},
             ui.label{text = string.format('The group "%s" is a folder that the app shares with its widgets and extensions and with the other apps of its developer that list it.', AppGroup.group), color = 'textMuted', font = 'caption'},

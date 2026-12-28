@@ -225,8 +225,10 @@ end
 
 -- The capture begins after the screen canvas that shows it, so the GUIs drawn after this hook land in it and the canvas shows them in the same frame. A transition renders the scene into its own image, where the shapes draw straight.
 function SmoothCurves:ui()
-    local shapes = self.gui and self.gui:bounds('shapes')
-    if not shapes then
+    -- A node has bounds once it drew, and the scroll draws after the nodes inside it are placed.
+    local gui = self.gui
+    local shapes = gui and gui:bounds('shapes')
+    if not shapes or not gui:bounds('cards') or not gui:bounds('crops') then
         return
     end
     if graphics.capturing() then

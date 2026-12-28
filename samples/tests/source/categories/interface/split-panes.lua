@@ -58,7 +58,7 @@ function Inbox:init(test)
 end
 
 function Inbox:build()
-    return ui.column{gap = 8, padding = 16,
+    return ui.column{gap = 8, padding = 16, onCancel = function() self.test:cancel() end,
         ui.label{text = 'Inbox', font = 'heading'},
         ui.list{id = 'messages', items = SplitPanes.messages, onSelect = function(event)
             for _, message in ipairs(SplitPanes.messages) do

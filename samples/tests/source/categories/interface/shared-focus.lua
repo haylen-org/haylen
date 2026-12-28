@@ -74,7 +74,7 @@ function SharedFocus:sheet()
 end
 
 function SharedFocus:barTree()
-    return ui.panel{id = 'bar', anchor = 'bottomRight', margin = 24, padding = 12,
+    return ui.panel{id = 'bar', anchor = 'bottomRight', margin = 24, padding = 12, onCancel = function() self:cancel() end,
         ui.row{wrap = true, gap = 12, lineGap = 12,
             ui.image{image = 'audio/cover.png', width = 64, height = 64, fit = 'cover', radius = 10},
             ui.column{width = layout.grown(230), gap = 2, ui.label{id = 'track', text = '', wrap = false}, ui.label{id = 'state', text = '', font = 'caption', color = 'textMuted'}},
