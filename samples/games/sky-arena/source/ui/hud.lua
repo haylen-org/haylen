@@ -236,7 +236,7 @@ end
 function Hud:news(match)
     local world = match.world
     if world.phase == 'ready' then
-        return tostring(world.timer // 50 + 1), Hud.isNew(world) and localization.text('modes.' .. world.mode .. '.goal') or nil
+        return tostring((world.timer + 49) // 50), Hud.isNew(world) and localization.text('modes.' .. world.mode .. '.goal') or nil
     elseif world.phase == 'play' then
         if self.time > 0 then
             return self.title, self.text
