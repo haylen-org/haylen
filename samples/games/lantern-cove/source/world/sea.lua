@@ -8,8 +8,13 @@ local config = require('config')
 local Sea = haylen.class('Sea')
 
 -- The cells around each ring of the surface and how far it reaches in meters.
-Sea.segments = {rich = 160, plain = 96}
+Sea.segments = {rich = 56, plain = 36}
 Sea.reach = 420
+
+-- The least that two rings lie apart: in meters beside the eye, and for the far water as the angle of four pixels of a view 1080 pixels high, from an eye at its lowest over the water.
+Sea.nearest = 0.45
+Sea.fourPixels = 0.0034
+Sea.eye = 2.5
 
 -- The color of the shallow water, which the light of the day tints, and the foam at its shores and crests.
 Sea.color = {0.05, 0.42, 0.5, 0.86}
@@ -45,17 +50,17 @@ function Sea:setDetail(rich)
         self.world:remove(self.surface)
     end
     self.material.softDistance = rich and 1.4 or 0
-    self.material:set('water_grid', {0, 2 * math.pi / segments, 0, 0})
+    self.material:set('water_grid', {Sea.nearest, 2 * math.pi / segments, 0, 0})
     self.surface = self.world:add({mesh = Sea.disc(Sea.reach, segments), materials = {self.material}, castsShadows = false})
 end
 
--- A flat round grid that faces up, with rings that widen with their distance from the middle, so its cells look the same size from the eye.
+-- A flat round grid that faces up. Its rings widen with their distance from the middle, so its cells look the same size from the eye, and faster far out, where the low eye sees the water edge on and would press many rings into one pixel.
 function Sea.disc(reach, segments)
     local radii = {}
-    local radius = 0.4
+    local radius = 2 * Sea.nearest
     while radius < reach do
         radii[#radii + 1] = radius
-        radius = radius * (1 + 2 * math.pi / segments)
+        radius = radius + math.max(Sea.nearest, radius * 2 * math.pi / segments, radius * radius * Sea.fourPixels / Sea.eye)
     end
     radii[#radii + 1] = reach
 
