@@ -1,0 +1,32 @@
+{
+    "name": "Haylen Aces",
+    "identifier": "com.haylen.app.aces",
+    "version": "1.0.0",
+    "category": "game",
+    "orientation": "landscape",
+    "window": {
+        "title": "Haylen Aces",
+        "width": 1280,
+        "height": 720,
+        "resizable": true,
+        "systemGestures": "deferred"
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF27A7C7",
+    "localization": {
+        "folder": "locale",
+        "fallback": "en"
+    },
+    "graphics3d": {
+        "features": []
+    },
+    "platforms": {
+        "ios": {"infoPlist": {"NSLocalNetworkUsageDescription": "Haylen Aces plays with a server on your network."}},
+        "macos": {"infoPlist": {"NSLocalNetworkUsageDescription": "Haylen Aces plays with a server on your network."}},
+        "server": {"executableName": "aces-server"}
+    }
+}

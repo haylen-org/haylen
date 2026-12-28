@@ -1,0 +1,16 @@
+{
+    "actions": [
+        {
+            "name": "move",
+            "type": "vector",
+            "up": ["key:w", "key:up", "button:dpadUp"],
+            "down": ["key:s", "key:down", "button:dpadDown"],
+            "left": ["key:a", "key:left", "button:dpadLeft"],
+            "right": ["key:d", "key:right", "button:dpadRight"],
+            "bindings": ["stick:left", "virtualStick:move"]
+        },
+        {"name": "fire", "type": "button", "bindings": ["key:space", "key:enter", "mouse:left", "button:south", "axis:rightTrigger+", "virtual:fire"]},
+        {"name": "boost", "type": "button", "bindings": ["key:leftShift", "key:pause", "mouse:right", "button:west", "axis:leftTrigger+", "virtual:boost"]},
+        {"name": "leave", "type": "button", "bindings": ["key:escape", "button:start"]}
+    ]
+}

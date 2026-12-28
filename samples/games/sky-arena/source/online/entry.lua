@@ -1,0 +1,123 @@
+-- The way into an online match: a lobby with an invite code for a duel or a squad, or the server of the arena. It makes the match once the player is in.
+local haylen = require('haylen')
+local log = require('haylen.log')
+local net = require('haylen.net')
+
+local Address = require('online.address')
+local Authority = require('matches.authority')
+local Mirror = require('matches.mirror')
+local Prediction = require('matches.prediction')
+local RollbackMatch = require('matches.rollback-match')
+
+local Entry = {lobbies = 'sky-arena.Lobbies', members = {duel = 2, squad = 8}}
+Entry.__index = Entry
+
+-- Takes the mode, the way in, `host`, `join` or `enter`, the invite code of a join, the address of the server and what the others see of the player.
+function Entry.new(request, server, profile, owner)
+    local self = setmetatable({request = request, server = server, profile = profile, owner = owner}, Entry)
+    local peer = self:connect(request.way == 'enter' and 'arena' or 'lobby')
+    if peer and request.way == 'enter' then
+        self.match = Prediction.new(peer, profile)
+    elseif peer then
+        self:meet(peer)
+    end
+    return self
+end
+
+-- Pages reach the server over WebSocket, and native apps over UDP, which loses no time on packets that came too late. The player types the address, so one that no server can have fails like a server that does not answer, and gives no peer.
+function Entry:connect(place)
+    if haylen.platform == 'web' or Address.isWhole(self.server) then
+        local valid, socket = pcall(net.connectWebSocket, Address.socket(self.server, place), {owner = self.owner})
+        if not valid then
+            self:fail('server', socket)
+            return nil
+        end
+
+        self.socket = socket
+        return socket:addPeer()
+    end
+
+    local host, port = Address.session(self.server, place)
+    self.session = net.newUdpSession({host = host, port = port})
+    return self.session:addPeer()
+end
+
+function Entry:meet(peer)
+    local host, port = Address.session(self.server, 'lobby')
+    self.connection = net.connectLobbies(Entry.lobbies, {
+        peer = peer,
+        playerName = self.profile.name,
+        iceServers = {{urls = {'stun:' .. Address.join(host, port)}}},
+        owner = self.owner,
+    })
+    if self.request.way == 'join' then
+        self.lobby = net.joinLobby(Entry.lobbies, self.request.code)
+    else
+        self.lobby = net.hostLobby(Entry.lobbies, {maxMembers = Entry.members[self.request.mode], visibility = 'private', data = {mode = self.request.mode}})
+    end
+end
+
+-- Returns the invite code of the lobby, or nothing in the arena and before the player is in.
+function Entry:code()
+    return self.lobby and self.lobby.state == 'entered' and self.lobby.code or nil
+end
+
+function Entry:update()
+    if self.failure then
+        return
+    end
+
+    if self.match and self.match.ended then
+        self.failure = self.match.ended
+    elseif self.connection and self.connection.state == 'closed' then
+        self:fail('server', self.connection.message)
+    elseif self.lobby and (self.lobby.state == 'failed' or self.lobby.state == 'closed') then
+        self:fail('code', self.lobby.message)
+    elseif self.lobby and self.lobby.state == 'entered' and not self.match then
+        self.match = self:open()
+    elseif not self.lobby then
+        self:watchServer()
+    end
+end
+
+-- The lobby knows its mode, so an invite code works from every screen.
+function Entry:open()
+    local mode = self.lobby.data.mode
+    if mode == 'duel' then
+        return RollbackMatch.new(self:join('member'), self.profile)
+    elseif self.lobby.owner == self.lobby.localMember then
+        return Authority.new(self:join('server'), mode, self.profile)
+    end
+    return Mirror.new(self:join('client'), self.profile)
+end
+
+function Entry:join(role)
+    return net.newPeer(Entry.lobbies, role, {lobby = self.lobby.id})
+end
+
+function Entry:watchServer()
+    if self.socket and self.socket.state == 'closed' then
+        self:fail('server', 'The WebSocket of the arena closed.')
+    end
+    for _, notice in ipairs(self.session and self.session:receive() or {}) do
+        self:fail('server', notice.text)
+    end
+end
+
+-- Keeps the reason for the player, and writes the sentence of the network to the log for whoever runs the server.
+function Entry:fail(failure, message)
+    self.failure = failure
+    log.warning(message)
+end
+
+function Entry:close()
+    if self.match then
+        self.match:close()
+    end
+    if self.lobby then
+        self.lobby:close()
+        self.connection:close()
+    end
+end
+
+return Entry

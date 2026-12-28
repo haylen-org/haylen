@@ -1,0 +1,59 @@
+{
+    "title": "Haylen Aces",
+    "modes": {
+        "duel": {"title": "Duelo", "text": "Dois aviões em uma tempestade que se fecha. Derrube o outro três vezes.", "goal": "Derrube o outro avião três vezes"},
+        "squad": {"title": "Com amigos", "text": "Até oito pilotos e três minutos. Junte mais estrelas e fique no ar, porque cada queda custa metade delas.", "goal": "Junte mais estrelas"}
+    },
+    "menu": {"fly": "Voar agora", "training": "Treino", "settings": "Ajustes", "quit": "Sair"},
+    "start": {
+        "previousPlane": "Avião anterior",
+        "nextPlane": "Próximo avião",
+        "practice": "Voar contra robôs",
+        "host": "Convidar um amigo",
+        "hostSquad": "Convidar amigos",
+        "code": "Código do convite",
+        "join": "Entrar",
+        "back": "Voltar"
+    },
+    "settings": {
+        "title": "Ajustes",
+        "name": "Seu nome",
+        "server": "Servidor",
+        "effects": "Som",
+        "language": "Idioma",
+        "help": "Tiro automático",
+        "touch": "Controles na tela",
+        "back": "Voltar"
+    },
+    "touch": {"fire": "Atirar", "boost": "Acelerar"},
+    "match": {
+        "connecting": "Procurando o servidor",
+        "failed": "Não deu certo",
+        "joining": "Decolando",
+        "invite": "Passe este código ao seu amigo",
+        "waiting": "O duelo começa assim que o seu amigo chegar.",
+        "code": "Código do convite {code}",
+        "leave": "Sair",
+        "leaveTitle": "Sair do céu?",
+        "stay": "Ficar",
+        "round": "Vence quem fizer 3",
+        "go": "Já!",
+        "scores": "Ponto de {name}!",
+        "nobody": "Os dois caíram!",
+        "wins": "{name} venceu!",
+        "draw": "Empate!",
+        "fell": "Você caiu",
+        "by": "{name} derrubou você",
+        "downed": "Você derrubou {name}",
+        "rank": "Nível {rank}, faltam {stars} estrelas",
+        "topRank": "Nível {rank}, um ás"
+    },
+    "failure": {
+        "server": "O servidor não respondeu. Confira o endereço nos ajustes e se este app pode usar a sua rede.",
+        "code": "Nenhuma partida com lugar livre atende por este código. Confira e tente de novo.",
+        "full": "O céu está cheio agora. Tente de novo daqui a pouco.",
+        "left": "A conexão com o outro lado terminou.",
+        "differ": "Os dois lados não mostram mais a mesma partida. Comece uma nova.",
+        "damaged": "O outro lado enviou algo que não faz parte deste jogo. O app dele pode ser de outra versão."
+    }
+}

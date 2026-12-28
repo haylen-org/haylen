@@ -1,0 +1,59 @@
+{
+    "title": "Haylen Aces",
+    "modes": {
+        "duel": {"title": "Duel", "text": "Two planes in a storm that closes in. Bring the other one down three times.", "goal": "Bring the other plane down three times"},
+        "squad": {"title": "With friends", "text": "Up to eight pilots and three minutes. Gather the most stars, and stay in the air, since a fall costs half of them.", "goal": "Gather the most stars"}
+    },
+    "menu": {"fly": "Fly now", "training": "Training", "settings": "Settings", "quit": "Quit"},
+    "start": {
+        "previousPlane": "Previous plane",
+        "nextPlane": "Next plane",
+        "practice": "Fly against bots",
+        "host": "Invite a friend",
+        "hostSquad": "Invite friends",
+        "code": "Invite code",
+        "join": "Join",
+        "back": "Back"
+    },
+    "settings": {
+        "title": "Settings",
+        "name": "Your name",
+        "server": "Server",
+        "effects": "Sound",
+        "language": "Language",
+        "help": "Guns fire by themselves",
+        "touch": "Touch controls",
+        "back": "Back"
+    },
+    "touch": {"fire": "Fire", "boost": "Boost"},
+    "match": {
+        "connecting": "Looking for the server",
+        "failed": "That did not work",
+        "joining": "Taking off",
+        "invite": "Tell your friend this code",
+        "waiting": "The duel starts as soon as your friend is here.",
+        "code": "Invite code {code}",
+        "leave": "Leave",
+        "leaveTitle": "Leave the sky?",
+        "stay": "Stay",
+        "round": "First to 3",
+        "go": "Go!",
+        "scores": "{name} scores!",
+        "nobody": "Both went down!",
+        "wins": "{name} wins!",
+        "draw": "It is a draw!",
+        "fell": "You went down",
+        "by": "{name} got you",
+        "downed": "You brought {name} down",
+        "rank": "Rank {rank}, {stars} stars to the next",
+        "topRank": "Rank {rank}, an ace"
+    },
+    "failure": {
+        "server": "The server did not answer. Check its address in the settings, and that this app may use your network.",
+        "code": "No match with a free place answers to this code. Check it and try again.",
+        "full": "The sky is full right now. Try again in a moment.",
+        "left": "The connection to the other side ended.",
+        "differ": "The two sides no longer show the same match. Start a new one.",
+        "damaged": "The other side sent something that is no part of this game. Its app may be another version."
+    }
+}

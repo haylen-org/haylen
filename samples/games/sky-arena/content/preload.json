@@ -1,0 +1,14 @@
+{
+    "groups": {
+        "game": [
+            "art/",
+            "map/",
+            "ui/icons/",
+            "ui/planes/",
+            "ui/logo.webp",
+            "fonts/lilita-one-regular.ttf",
+            "audio/ui/",
+            "audio/effects/"
+        ]
+    }
+}
