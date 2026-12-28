@@ -844,7 +844,7 @@ local Lake = {}
 
 function Lake:enter()
     local world = graphics3d.renderWorld(scene.world(self))
-    local grid = graphics3d.newMesh(graphics3d.primitives.plane({size = m.vec2(100, 100), widthSegments = 256, depthSegments = 256}))
+    local grid = graphics3d.newMesh(graphics3d.primitives.plane({size = m.vec2(100, 100), widthSegments = 96, depthSegments = 96}))
     world:add({mesh = grid, materials = {surface}, castsShadows = false})
     self.water = world:addWater({material = surface, waves = waves})
 end
@@ -947,9 +947,11 @@ Foam shows only on sharp crests. The sharpness of the water at a point is the st
 A grid draws a wave only where it has more than two cells along the length of the wave, and a pixel shows a ripple only where the ripple spans more than a few pixels. Past that point the wave or the ripple turns into false lines and specks. The water fades each wave out where the cells of its grid grow past a quarter of its length, and it is gone where they reach half of it. It fades each ripple out where a pixel spans too much of it in any direction, as a texture takes a smaller level of its mipmap, so ripples whose crests run away from the eye fade with the others and never form a fan of straight lines on far water. Far water therefore shows the long swell that its cells follow and reflects the sky smoothly. Water that leans away from a low eye mirrors the sky just over the horizon, since real waves and ripples hide behind each other there, so it neither turns gray nor shows the ground color of the sky. The uniform `water_grid` describes the cells: the size in meters of a cell under the camera, and how much it grows for each meter away from the camera, followed by two zeros. A grid whose cells grow with the distance, such as rings around the camera whose spacing grows by the same share each time, reaches the horizon with few vertices. Without `water_grid`, every wave shows at every distance. The fade changes only what shows, and the water of the physics floats bodies on every wave. The short waves of a wind fade the same way with the cells, and far water where they no longer show keeps a wider highlight in their place, as real water does.
 
 ```lua
--- Rings around the camera, 256 cells around each ring, so a cell spans 2 pi over 256 of its distance.
-surface:set('water_grid', {0, 2 * math.pi / 256, 0, 0})
+-- Rings around the camera, 64 cells around each ring, so a cell spans 2 pi over 64 of its distance.
+surface:set('water_grid', {0, 2 * math.pi / 64, 0, 0})
 ```
+
+Keep the cells of the grid several pixels apart as far as the water shows. Water is the costliest surface of most views, and a GPU works out its light again for each triangle that touches a pixel, up to once for each sample of the pixel. Toward the horizon the eye sees the water at a low angle, so the rings around the camera lie closer together on the screen the farther they are: from an eye 4 meters over the water, in a view 1080 pixels high, rings of 64 cells lie about 4 pixels apart at 100 meters, and rings of 160 cells less than 2. On an Apple TV 4K of 2017 with 4 samples in each pixel, a sea of rings of 160 cells took 68 milliseconds more in every frame than the same sea of rings of 16. So use the fewest cells that still carry the longest waves, 48 to 64 around each ring for an open sea, and let the water fade the shorter ones out.
 
 #### Shores, boats and dry holds
 
