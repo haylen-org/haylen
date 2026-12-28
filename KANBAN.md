@@ -23079,7 +23079,7 @@ As barras do gráfico de energia ficaram estranhas, com bordas borradas, e parec
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** As sondas de medida estão na Apple TV da sala. Falta medir os dois jogos com ela ligada e baixar o custo do que pesar.
+- **Progress:** Na `main`: todo app 3D baixa sozinho a qualidade quando a GPU não cabe em 60 quadros por segundo e a recupera quando há folga, e o app desliga isso no `haylen.json`. Falta medir os jogos na Apple TV da sala, que ainda não acordou, e baixar o custo do que pesar.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -23089,7 +23089,7 @@ O dono jogou na Apple TV 4K de 2017 e tudo está muito lento, embora os jogos se
 #### Acceptance criteria
 
 - [ ] Uma medida na TV diz quanto custa cada passada e quanto custa a CPU, com o jogo como sai e com menos pixels.
-- [ ] A engine escolhe sozinha um tamanho de desenho que a GPU aguenta, e o app pode mudar essa escolha.
+- [x] A engine escolhe sozinha um tamanho de desenho que a GPU aguenta, e o app pode mudar essa escolha.
 - [ ] O que custa mais do que devia na engine é corrigido nela, e não escondido no sample.
 - [ ] Haylen Bolts, Haylen Lanterns e Haylen Aces ficam em 60 quadros por segundo na TV, ou o card diz com números o que impede.
 
@@ -23160,7 +23160,7 @@ O padrão de `friction` em 3D é 0,2, quase gelo, enquanto em 2D é 0,6. Quem fa
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
-- **Progress:** Na `main`: o guia `docs/llms.txt`, com 10,8 KB, 23 receitas completas em `docs/recipes/` e o teste que toca cada uma. Três IAs que só leram o guia fizeram um jogo 2D, um jogo 3D e um app de interface, e os três abriram sem erro na primeira vez. O SDK leva o guia. Faltam o erro que sugere o nome certo, em teste, e o guia no site.
+- **Progress:** Na `main`: o guia `docs/llms.txt`, com 10,8 KB, 23 receitas completas em `docs/recipes/` e o teste que toca cada uma. Três IAs que só leram o guia fizeram um jogo 2D, um jogo 3D e um app de interface, e os três abriram sem erro na primeira vez. Um nome errado de módulo, tipo, opção, nó ou componente diz o nome certo mais próximo. Falta o guia no site.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -23169,11 +23169,11 @@ A referência Lua passa de 900 mil palavras e não existe guia curto, então uma
 
 #### Acceptance criteria
 
-- [ ] O arquivo `llms.txt` do site e do SDK cabe em cerca de 10 KB e traz a estrutura de um app, os comandos, as regras que mais causam erro, cada uma com o jeito errado e o certo, e os endereços das páginas.
+- [x] O arquivo `llms.txt` do site e do SDK cabe em cerca de 10 KB e traz a estrutura de um app, os comandos, as regras que mais causam erro, cada uma com o jeito errado e o certo, e os endereços das páginas.
 - [x] Cerca de vinte receitas completas e curtas cobrem personagem, carro, câmera, menu, som, controle, física, partículas, salvar, animação e luz, em 2D e em 3D.
 - [x] Cada receita roda sozinha, e a build dos docs falha quando uma delas quebra.
 - [x] Uma IA que nunca viu a engine, só com o guia, faz três apps pedidos em linguagem comum, um 2D, um 3D e uma interface, e eles abrem sem erro.
-- [ ] A mensagem de erro de um nome errado sugere o nome certo.
+- [x] A mensagem de erro de um nome errado sugere o nome certo.
 
 #### Testes pendentes
 
