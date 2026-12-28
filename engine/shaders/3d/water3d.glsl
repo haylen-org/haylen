@@ -268,6 +268,11 @@ vec4 water3d_pattern(vec2 point, mat2 pixel, float travel, float coverage) {
     vec4 ripples = cos(phases) * (1.0 - smoothstep(vec4(0.5), vec4(1.0), span * kWaterRippleNumbers));
     vec2 tilt = (ripples.xy + ripples.zw * 0.5) * water_surface.y * (1.0 - water_detail.x);
 
+    // Most of the water carries no foam, whose web is the costliest part of the pattern.
+    if (coverage <= 0.0) {
+        return vec4(tilt, 0.0, 1.0);
+    }
+
     // The foam is a web of threads around cells, the lines where two octaves of noise that drift with the ripples pass their mean. A wide octave bends the first ones and those bend the second ones, so no thread follows the cells of its noise. The slope of each octave tells how much it bends the next one from pixel to pixel.
     vec2 drift = vec2(travel, -travel * 0.6);
     vec4 wide = water3d_noise(point * 1.3 + drift * 0.65, pixel * 1.3, water_cells[0]);
