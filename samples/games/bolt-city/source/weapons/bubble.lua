@@ -15,7 +15,7 @@ Bubble.wobble = {share = 0.12, speed = 9}
 Bubble.color = '#FF9FD6'
 
 -- The heaviest thing in kilograms that a bubble lifts, for how many seconds, and the share of gravity that pulls it up meanwhile.
-Bubble.lift = {most = 260, seconds = 3.2, gravity = -0.16}
+Bubble.float = {most = 260, seconds = 3.2, gravity = -0.16}
 
 function Bubble:init(arsenal)
     self.lifted = {}
@@ -65,8 +65,8 @@ function Bubble:land(flight, touched)
     end
     if data and data.person then
         data.person:startle(flight.place)
-    elseif touched and touched.valid and touched.type == 'dynamic' and touched.mass <= Bubble.lift.most then
-        self:lift(touched)
+    elseif touched and touched.valid and touched.type == 'dynamic' and touched.mass <= Bubble.float.most then
+        self:carry(touched)
         return
     end
     self:pop(flight.place)
@@ -78,16 +78,16 @@ function Bubble:pop(place)
 end
 
 -- Lets a loose thing rise in a bubble of its size.
-function Bubble:lift(body)
+function Bubble:carry(body)
     for _, item in ipairs(self.lifted) do
         if item.body == body then
-            item.left = Bubble.lift.seconds
+            item.left = Bubble.float.seconds
             return
         end
     end
     local box = body.bounds
-    local item = {body = body, left = Bubble.lift.seconds, radius = (box.max - box.min):length() / 2 + 0.1, instance = self.city.world:add({mesh = self.look.mesh, materials = self.look.materials, castsShadows = false})}
-    body.gravityScale = Bubble.lift.gravity
+    local item = {body = body, left = Bubble.float.seconds, radius = (box.max - box.min):length() / 2 + 0.1, instance = self.city.world:add({mesh = self.look.mesh, materials = self.look.materials, castsShadows = false})}
+    body.gravityScale = Bubble.float.gravity
     body.awake = true
     body:applyImpulse(m.vec3(0, body.mass * 1.4, 0))
     self.lifted[#self.lifted + 1] = item
