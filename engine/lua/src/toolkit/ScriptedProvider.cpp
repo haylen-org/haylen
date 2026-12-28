@@ -263,7 +263,7 @@ void ScriptedProvider::failAnswer(lua_State* L, int index) {
     throw std::runtime_error(std::format("A function that answers through its last argument returned a {}. Return the table of the answer, a promise of it, or nothing once it calls the last argument itself.", luaL_typename(L, index)));
 }
 
-// A call that comes while the plugin does not run, before it started or after it stopped, is a mistake of a caller that does not require the service, which the log reports as the development checks of the contract report theirs, since the Lua state that would show it may be gone.
+// A call that comes while the plugin does not run, before it started or after it stopped, is a mistake of a caller that does not require the service, which the log reports, since the Lua state that would show it may be gone.
 void ScriptedProvider::reportFailure(const std::exception& failure) const noexcept {
     if (mainState == nullptr) {
         haylen::core::Log::error("{}", failure.what());

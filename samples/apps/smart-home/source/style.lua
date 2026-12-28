@@ -36,7 +36,7 @@ Style.space = {xs = 4, s = 8, m = 12, l = 16, xl = 24}
 -- The corners: cards hold tiles, and tiles hold controls, each one step rounder than what it holds.
 Style.radius = {card = 28, tile = 20, control = 16, full = 999}
 
--- The type scale. Text is 18 units or larger everywhere, so a television shows it readable from the sofa.
+-- The type scale. Text is 18 units or larger everywhere but under the icons of the navigation, so a television shows it readable from the sofa.
 Style.type = {caption = 18, body = 22, button = 21, heading = 24, title = 34, figure = 44, display = 92}
 
 -- The colors of a tone: a tinted ground, the ink of an icon on it and the fill of a bar or an arc.

@@ -194,7 +194,7 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
     // How far two images of one drawing may lie apart in a channel that rounds its values up and down.
     static constexpr float kRounding = 2.0F;
 
-    // The pixels by which two images of a drawing that other triangles made may move apart. Every graphics API lets a GPU move the corners of a triangle onto a grid of 16 steps in each pixel, each by up to half a step.
+    // The pixels by which two images of a drawing that other triangles made may move apart. A GPU moves the corners of a triangle onto a grid of steps in each pixel, 16 at least with the graphics API that asks for the fewest, each by up to half a step.
     static constexpr float kSnapping = 1.0F / 16.0F;
 
     // How many pixels of a drawing lie further from those of the same drawing through other triangles than the snapping of the corners moves them, by the steps of the colors to the pixels beside, above and below them.

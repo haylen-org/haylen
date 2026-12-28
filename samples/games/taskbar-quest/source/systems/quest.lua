@@ -149,7 +149,7 @@ function quest:enemyStrikes(attacker)
         return
     end
 
-    -- The hero sits down and the enemies around vanish in a puff, so the next wave starts fresh.
+    -- The hero falls asleep and the enemies around vanish in a puff, so the next wave starts fresh.
     self.effects:text(hero.x, hero.y - 90, 'Ouch!', '#FFFFCD75')
     for _, other in ipairs(self.enemies) do
         other.gone = true

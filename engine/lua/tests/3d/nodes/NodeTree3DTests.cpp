@@ -76,7 +76,6 @@ TEST(Nodes3DTest, CallsListenersWithTheirOwnersAndRefusesGoneNodes) {
     // clang-format on
 }
 
-// A listener ends with its owner, so the nodes and the tree call none of the listeners of an owner that ended.
 // The script that writes a value that no node can hold gets the error at its own line, with the node, the property and the value.
 TEST(Nodes3DTest, RefusesAValueThatNoNodeHoldsAtTheLineThatWritesIt) {
     test::LuaFixture fixture;
@@ -91,6 +90,7 @@ TEST(Nodes3DTest, RefusesAValueThatNoNodeHoldsAtTheLineThatWritesIt) {
     // clang-format on
 }
 
+// A listener ends with its owner, so the nodes and the tree call none of the listeners of an owner that ended.
 TEST(Nodes3DTest, CallsNoListenerOfAnOwnerThatEnded) {
     test::LuaFixture fixture;
     // clang-format off
