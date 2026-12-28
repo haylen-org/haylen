@@ -16,7 +16,7 @@ return {
         {code = 'ALG-010', dimension = '2d', title = 'Field of view', description = 'Symmetric shadowcasting through a castle at night, Bresenham lines and circles, and a visibility polygon that lights a garden.', module = 'field-of-view'},
         {code = 'ALG-011', dimension = '2d', title = 'Flood fill and regions', description = 'The paint bucket and the connected regions of a map, with union-find joining islands.', module = 'flood-fill'},
         {code = 'ALG-012', dimension = '2d', title = 'Scatter', description = 'Objects spread by area and density inside polygons, with exclusions, biomes and weights.', module = 'scatter'},
-        {code = 'ALG-014', dimension = '2d', title = 'Cellular caves', description = 'Caves grown by a cellular automaton, or dug by drunkard walkers, on a worker thread.', module = 'caves'},
+        {code = 'ALG-014', dimension = '2d', title = 'Cellular caves', description = 'Caves in a mountain grown by a cellular automaton, or dug by drunkard walkers, on a worker thread.', module = 'caves'},
         {code = 'ALG-015', dimension = '2d', title = 'Wave Function Collapse', description = 'Tile maps that follow adjacency rules, with tiles you pin in place.', module = 'wfc'},
         {code = 'ALG-016', dimension = '2d', title = 'Dungeons', description = 'Rooms and corridors under the ground from binary space partitioning or random placement, with a runner who crosses from the first room to the treasure.', module = 'dungeon'},
         {code = 'ALG-017', dimension = '2d', title = 'Mazes', description = 'Perfect mazes of hedges from the recursive backtracker, Prim and Kruskal, solved with A* for a runner.', module = 'mazes'},

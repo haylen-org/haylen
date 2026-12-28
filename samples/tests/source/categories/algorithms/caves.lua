@@ -9,6 +9,7 @@ local ui = require('haylen.ui')
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
 local Board = require('categories.algorithms.board')
+local Cover = require('categories.algorithms.cover')
 local picture = require('categories.algorithms.picture')
 
 local Caves = haylen.class('Caves', AlgorithmTest)
@@ -20,8 +21,8 @@ local labels, caves = spatial2d.components(cave, {background = 1})  -- Walls are
 local cave = labels:get(column, row)  -- The number of the cave a cell belongs to.]]
 
 local kColumns, kRows, kCell = 128, 68, 11
--- Soft tints of the earth of the separate caves, so each one reads apart without loud colors.
-local kTints = {'#FFFFFFFF', '#FFE6C9A8', '#FFC9D8B0', '#FFB8C8D8', '#FFE0C0C8', '#FFD8D0A0', '#FFC0D0C0', '#FFD0B8A0'}
+-- The light that fills each separate cave, so one reads apart from the next.
+local kLights = {'#58FFB040', '#5840C8FF', '#5870F080', '#58FF70A8', '#58B080FF', '#58FFF060', '#5860F0E0', '#58FF8050'}
 local kRegenerateDelay = 0.2
 
 function Caves:enter()
@@ -39,9 +40,7 @@ function Caves:enter()
     }
     self.options = {method = 'automaton', fill = 0.45, steps = 5, regions = true, seed = 1}
     self.board = Board(kColumns, kRows, kCell)
-    self.art = Art()
-    self.floor = graphics2d.newSpriteBatch(self.art.terrain)
-    self.walls = graphics2d.newSpriteBatch(self.art.terrain)
+    self.floor, self.walls = Cover('stone'), Cover('cave')
     self.wait = 0
     self:generate()
 end
@@ -71,28 +70,23 @@ function Caves:generate()
     end, {owner = self})
 end
 
--- The walls are painted stone and the floor painted earth, each cave tinted apart, with a shadow that the walls cast on the floor below them.
+-- The walls are the rock of the mountain, and each cave takes a light of its own over its floor.
 function Caves:show(cave)
     local labels, count = spatial2d.components(cave, {background = 1})
     self.count, self.cave = count, cave
-    local open, board = 0, self.board
-    self.floor:clear()
-    self.walls:clear()
-    for row = 0, kRows - 1 do
-        for column = 0, kColumns - 1 do
-            if cave:get(column, row) == 1 then
-                self.art:addCell(self.walls, 'stone', board.left, board.top, kCell, column, row)
-            else
-                open = open + 1
-                local tint = self.options.regions and kTints[labels:get(column, row) % #kTints + 1] or nil
-                self.art:addCell(self.floor, 'dirt', board.left, board.top, kCell, column, row, tint)
-            end
+    self.open = 0
+    local function isOpen(column, row) return cave:get(column, row) == 0 end
+    self.lights = picture.cells(kColumns, kRows, function(column, row)
+        local x, y = column, row
+        if isOpen(column, row) then
+            self.open = self.open + 1
+        else
+            x, y = self.board:openNeighbor(column, row, isOpen)
         end
-    end
-    self.shadow = picture.cells(kColumns, kRows, function(column, row)
-        return cave:get(column, row) == 1 and '#80000000' or '#00000000'
+        return x and self.options.regions and kLights[labels:get(x, y) % #kLights + 1] or '#00000000'
     end)
-    self.open = open
+    self.walls:clear()
+    self.walls:addCells(self.board, function(column, row) return cave:get(column, row) == 1 end)
 end
 
 function Caves:update(dt)
@@ -110,12 +104,12 @@ end
 
 function Caves:draw(area)
     local board = self.board
-    graphics2d.drawShape({board.left - 6, board.top - 6, board.width + 12, board.height + 12}, {radius = 10, color = '#FF151A24', borderWidth = 3, borderColor = '#FF3A4560', layer = -1})
-    self.floor:draw({layer = 0})
-    if self.shadow then
-        graphics2d.draw(self.shadow, board.left + 3, board.top + 4, {pivotX = 0, pivotY = 0, width = board.width, height = board.height, layer = 1})
+    self.floor:paint(board.left, board.top, board.width, board.height, 0, '#FFC8B8A8')
+    if self.lights then
+        board:drawPicture(self.lights, {layer = 1})
     end
-    self.walls:draw({layer = 2})
+    self.walls:draw(2, {height = 7, side = '#FF2A2038', lineWidth = 2.5, line = Art.outline, shadow = 6})
+    Art.frame(board:bounds(), 10)
 end
 
 return Caves

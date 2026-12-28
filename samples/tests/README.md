@@ -749,7 +749,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | `ALG-010` | Field of view | Symmetric shadowcasting through a castle at night, Bresenham lines and circles, and a visibility polygon that lights a garden. |  |
 | `ALG-011` | Flood fill and regions | The paint bucket and the connected regions of a map, with union-find joining islands. |  |
 | `ALG-012` | Scatter | Objects spread by area and density inside polygons, with exclusions, biomes and weights. |  |
-| `ALG-014` | Cellular caves | Caves grown by a cellular automaton, or dug by drunkard walkers, on a worker thread. |  |
+| `ALG-014` | Cellular caves | Caves in a mountain grown by a cellular automaton, or dug by drunkard walkers, on a worker thread. |  |
 | `ALG-015` | Wave Function Collapse | Tile maps that follow adjacency rules, with tiles you pin in place. |  |
 | `ALG-016` | Dungeons | Rooms and corridors under the ground from binary space partitioning or random placement, with a runner who crosses from the first room to the treasure. |  |
 | `ALG-017` | Mazes | Perfect mazes of hedges from the recursive backtracker, Prim and Kruskal, solved with A* for a runner. |  |
