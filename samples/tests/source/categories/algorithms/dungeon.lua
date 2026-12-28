@@ -16,7 +16,7 @@ local Runner = require('categories.algorithms.runner')
 local Dungeon = haylen.class('Dungeon', AlgorithmTest)
 
 Dungeon.code = [[
-local options = {method = 'bsp', width = 64, height = 34, minimumRoomSize = 5, maximumRoomSize = 8, seed = 1}
+local options = {method = '%s', width = 64, height = 34, minimumRoomSize = 5, maximumRoomSize = %d, seed = %d}
 local dungeon = procedural2d.dungeonAsync(options):await()
 local wall = dungeon.grid:get(10, 20) == 1  -- Floors are 0 and walls are 1.
 local room = dungeon.rooms[1]  -- A table of x, y, width and height.
@@ -29,9 +29,10 @@ local kThings = {'barrel', 'crate', 'stump', 'mushrooms', 'well', 'crate', 'camp
 local kHeights = {barrel = 62, crate = 58, stump = 50, mushrooms = 52, well = 82, campfire = 70, shrine = 96, chest = 84}
 
 function Dungeon:enter()
+    self.options = {method = 'bsp', size = 8, seed = 1}
     self:frame{
         hint = 'Pick a method and room sizes. The lines join the rooms the corridors connect, so every room reaches every other one, and the runner crosses from the fire of the first room to the treasure of the last. R or the X button takes a new seed.',
-        code = Dungeon.code,
+        code = self:describe(),
         controls = {
             ui.formField{label = 'Rooms', ui.radioGroup{id = 'method', items = {{id = 'bsp', text = 'Binary space partitioning'}, {id = 'placement', text = 'Random placement'}}, selected = 'bsp', onChange = function(event) self:change('method', event.value) end}},
             ui.formField{label = 'Largest room side', ui.slider{id = 'size', value = 8, min = 6, max = 14, step = 1, showValue = true, decimals = 0, onChange = function(event) self:change('size', event.value) end}},
@@ -40,7 +41,6 @@ function Dungeon:enter()
         },
         focus = 'method',
     }
-    self.options = {method = 'bsp', size = 8, seed = 1}
     self.showLinks = true
     self.board = Board(kColumns, kRows, kCell)
     self.art, self.props = Art(), Props()
@@ -51,7 +51,14 @@ end
 
 function Dungeon:change(name, value)
     self.options[name] = value
+    self:setCode(self:describe())
     self:generate()
+end
+
+-- The code of the card with the options that the person picked.
+function Dungeon:describe()
+    local options = self.options
+    return string.format(Dungeon.code, options.method, math.tointeger(options.size), options.seed)
 end
 
 function Dungeon:generate()
