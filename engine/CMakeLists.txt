@@ -2443,6 +2443,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
 haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlugin HEADER haylen/3d/physics/jolt/Jolt3DPlugin.hpp NEEDS haylen.physics3d LIBRARIES Jolt SOURCES
     src/3d/physics/jolt/Backend3D.cpp
     src/3d/physics/jolt/BodyEvents3D.cpp
+    src/3d/physics/jolt/BodySettings3D.cpp
     src/3d/physics/jolt/CollisionShape3D.cpp
     src/3d/physics/jolt/ContactFilter3D.cpp
     src/3d/physics/jolt/ContactListCollector3D.cpp

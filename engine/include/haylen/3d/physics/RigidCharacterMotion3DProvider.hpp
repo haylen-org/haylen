@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `09511d1c7921f533e4340a4dbbe360afa8968a0914a1182e708150ce3d11ab15`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `eaae3070d5dc80e24eac3cd8d36ce196ad819a0c56df9239c197e3b2d5cbf00e`.
 #pragma once
 
 #include <cstdint>
@@ -51,7 +51,7 @@ class RigidCharacterMotion3DProvider {
     [[nodiscard]] virtual BodyTransform3D getTransform() noexcept = 0;
     virtual void setTransform(const BodyTransform3D& value) = 0;
     [[nodiscard]] virtual CharacterMotion3DClient::Ground getGround() noexcept = 0;
-    [[nodiscard]] virtual bool setShape(Shape3DClient shape) = 0;
+    [[nodiscard]] virtual bool setShape(Shape3DClient shape, CharacterMotion3DClient::Fit fit) = 0;
     virtual void configure(const RigidCharacterMotion3DClient::Options& options) = 0;
     [[nodiscard]] virtual HaylenHandle getBodyId() noexcept = 0;
     virtual void release() noexcept = 0;
@@ -89,11 +89,11 @@ class RigidCharacterMotion3DProvider {
         haylen::core::ContractGuard::call([&]() noexcept { *result = CharacterMotion3DClient::Ground::toC(static_cast<RigidCharacterMotion3DProvider*>(self)->getGround()); });
     }
 
-    static HaylenResult setShapeEntry(void* self, HaylenObject shape, bool* result, HaylenError* error) noexcept {
+    static HaylenResult setShapeEntry(void* self, HaylenObject shape, uint32_t fit, bool* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, [&] {
             haylen::core::ContractArguments::require(shape, RigidCharacterMotion3DClient::kName, "setShape", "shape");
-            *result = static_cast<RigidCharacterMotion3DProvider*>(self)->setShape(Shape3DClient(shape));
+            *result = static_cast<RigidCharacterMotion3DProvider*>(self)->setShape(Shape3DClient(shape), static_cast<CharacterMotion3DClient::Fit>(fit));
         });
         // clang-format on
     }

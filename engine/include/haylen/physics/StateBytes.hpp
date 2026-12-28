@@ -11,12 +11,12 @@
 
 #include "haylen/core/Fnv1a.hpp"
 
-namespace haylen::physics2d {
+namespace haylen::physics {
 
-// The bytes of the saved state of a 2D physics world, which the simulations of the backends and the helpers of the world write and read. The state never leaves the process, so a value goes as its bytes and a list as its count and its values.
-class StateBytes2D final {
+// The bytes of the saved state of a physics world of either dimension, which the simulations of the backends and the helpers of the world write and read. The state never leaves the process, so a value goes as its bytes and a list as its count and its values.
+class StateBytes final {
   public:
-    StateBytes2D() = delete;
+    StateBytes() = delete;
 
     template <typename Value> static void write(std::vector<std::byte>& bytes, const Value& value) {
         static_assert(std::is_trivially_copyable_v<Value>, "A saved state holds only values that copy as bytes.");
@@ -66,4 +66,4 @@ class StateBytes2D final {
     }
 };
 
-} // namespace haylen::physics2d
+} // namespace haylen::physics

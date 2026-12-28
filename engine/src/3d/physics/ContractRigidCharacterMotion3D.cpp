@@ -43,8 +43,8 @@ CharacterGround3D::Found ContractRigidCharacterMotion3D::getGround() const {
     return ContractTypes3D::fromContract(client.getGround());
 }
 
-bool ContractRigidCharacterMotion3D::setShape(const std::shared_ptr<const CollisionShape3D>& value) {
-    if (!client.setShape(ContractShape3D::clientOf(value))) {
+bool ContractRigidCharacterMotion3D::setShape(const std::shared_ptr<const CollisionShape3D>& value, CharacterFit3D fit) {
+    if (!client.setShape(ContractShape3D::clientOf(value), ContractTypes3D::toEnum<CharacterMotion3DClient::Fit>(fit))) {
         return false;
     }
 

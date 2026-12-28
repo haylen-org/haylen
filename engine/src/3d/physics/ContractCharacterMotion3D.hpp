@@ -25,7 +25,7 @@ class ContractCharacterMotion3D final : public CharacterMotion3D {
     [[nodiscard]] Body3D::Transform getTransform() const override;
     void setTransform(const Body3D::Transform& value) override;
     [[nodiscard]] CharacterGround3D::Found getGround() const override;
-    [[nodiscard]] bool setShape(const std::shared_ptr<const CollisionShape3D>& value) override;
+    [[nodiscard]] bool setShape(const std::shared_ptr<const CollisionShape3D>& value, CharacterFit3D fit) override;
     void configure(const Character3D::Options& value) override;
     [[nodiscard]] std::optional<std::uint64_t> getBodyId() const override;
 

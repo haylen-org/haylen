@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2643a68eccdddb484b7ec772024241d49b78376cfd08872f49c5c3632d7d91d8`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `59788be246e863570ad84c112edc0b41aecff2b0bf78204599b2b038f7c929a5`.
 #pragma once
 
 #include <array>
@@ -26,6 +26,12 @@ class CharacterMotion3DClient final {
         OnSteepGround,
         NotSupported,
         InAir,
+    };
+
+    // Whether a new shape needs room.
+    enum class Fit : std::uint32_t {
+        Checked,
+        Forced,
     };
 
     // The motion of one step.
@@ -242,10 +248,10 @@ class CharacterMotion3DClient final {
         return CharacterMotion3DClient::Ground::fromC(result);
     }
 
-    [[nodiscard]] bool setShape(Shape3DClient shape) const {
+    [[nodiscard]] bool setShape(Shape3DClient shape, CharacterMotion3DClient::Fit fit) const {
         bool result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setShape(self, shape.getObject(), &result, failure.getError());
+        const HaylenResult code = table->setShape(self, shape.getObject(), static_cast<std::uint32_t>(fit), &result, failure.getError());
         failure.check(code, kName, "setShape");
         return result;
     }
@@ -279,6 +285,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::physics3d::CharacterMotion3DClient::GroundState> : EnumTable<haylen::physics3d::CharacterMotion3DClient::GroundState> {
     static constexpr std::array<Entry, 4> kNames{{{"onGround", Value::OnGround}, {"onSteepGround", Value::OnSteepGround}, {"notSupported", Value::NotSupported}, {"inAir", Value::InAir}}};
+};
+
+template <> struct EnumNames<haylen::physics3d::CharacterMotion3DClient::Fit> : EnumTable<haylen::physics3d::CharacterMotion3DClient::Fit> {
+    static constexpr std::array<Entry, 2> kNames{{{"checked", Value::Checked}, {"forced", Value::Forced}}};
 };
 
 } // namespace haylen::core

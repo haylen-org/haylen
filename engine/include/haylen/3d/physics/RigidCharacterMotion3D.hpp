@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/CharacterFit3D.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
@@ -30,8 +31,8 @@ class RigidCharacterMotion3D {
     virtual void setTransform(const Body3D::Transform& value) = 0;
     [[nodiscard]] virtual CharacterGround3D::Found getGround() const = 0;
 
-    // Switches to a solid shape of the backend unless it overlaps the geometry around the character, and tells whether it switched.
-    [[nodiscard]] virtual bool setShape(const std::shared_ptr<const CollisionShape3D>& value) = 0;
+    // Switches to a solid shape of the backend unless it overlaps the geometry around the character and the fit checks it, and tells whether it switched. A shape that the character has already changes nothing.
+    [[nodiscard]] virtual bool setShape(const std::shared_ptr<const CollisionShape3D>& value, CharacterFit3D fit) = 0;
 
     // Takes the up direction and the slope.
     virtual void configure(const RigidCharacter3D::Options& value) = 0;

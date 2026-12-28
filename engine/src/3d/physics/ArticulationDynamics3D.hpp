@@ -154,6 +154,10 @@ class ArticulationDynamics3D final {
 
     void shiftOrigin(math::Vec3 offset);
 
+    // The coordinates, velocities, targets, pushes for the next step and place of the root, which a saved state of the world keeps.
+    void saveState(WorldState3D::Writer& state) const;
+    [[nodiscard]] bool restoreState(WorldState3D::Reader& state);
+
   private:
     static constexpr std::array<math::Vec3, 3> kAxes{math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 1.0F}};
 

@@ -37,6 +37,7 @@ Ragdoll3D::Ragdoll3D(PhysicsWorld3D& owner, Options settings) : world(owner), op
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { followGoals(deltaSeconds); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
     world.ragdolls.push_back(this);
+    world.addHelper(*this);
 }
 
 Ragdoll3D::~Ragdoll3D() {
@@ -190,6 +191,7 @@ void Ragdoll3D::destroy() noexcept {
     // Ending the lifetime may let go of the last share of the ragdoll, which stays until the call ends.
     const std::shared_ptr<Ragdoll3D> held = weak_from_this().lock();
     std::erase(world.ragdolls, this);
+    world.removeHelper(*this);
     ending.disconnect();
     hook.disconnect();
     originHook.disconnect();
@@ -404,5 +406,25 @@ void Ragdoll3D::readParts(std::span<math::Transform3D> local, const math::Transf
         }
     }
 }
+
+void Ragdoll3D::saveState(WorldState3D::Writer& state) const {
+    state.write(motorStrength);
+    state.write(kinematic);
+    state.write(goalSeconds);
+    state.writeList(std::span<const Body3D::Transform>(goals));
+}
+
+// The bodies and the motors of the joints take their type, their place and their targets back with the state of the simulation.
+bool Ragdoll3D::restoreState(WorldState3D::Reader& state) {
+    return state.read(motorStrength) && state.read(kinematic) && state.read(goalSeconds) && state.readList(goals);
+}
+
+void Ragdoll3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+    hash.mix(static_cast<std::uint64_t>(parts.size()));
+}
+
+// The parts of the ragdoll are bodies and joints of the world, whose state the hash of the simulation holds.
+void Ragdoll3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
 
 } // namespace haylen::physics3d

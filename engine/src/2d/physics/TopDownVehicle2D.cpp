@@ -7,7 +7,7 @@
 
 #include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
-#include "haylen/2d/physics/StateBytes2D.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics2d {
 
@@ -147,16 +147,16 @@ void TopDownVehicle2D::destroy() {
 
 void TopDownVehicle2D::saveState(std::vector<std::byte>& bytes) const {
     for (const float value : {forward, right, brake, steeringAngle}) {
-        StateBytes2D::write(bytes, value);
+        physics::StateBytes::write(bytes, value);
     }
 
-    StateBytes2D::write(bytes, handBrake);
-    StateBytes2D::write(bytes, drifting);
+    physics::StateBytes::write(bytes, handBrake);
+    physics::StateBytes::write(bytes, drifting);
 }
 
 bool TopDownVehicle2D::restoreState(std::span<const std::byte>& bytes) {
-    const bool controls = StateBytes2D::read(bytes, forward) && StateBytes2D::read(bytes, right) && StateBytes2D::read(bytes, brake) && StateBytes2D::read(bytes, steeringAngle);
-    return controls && StateBytes2D::read(bytes, handBrake) && StateBytes2D::read(bytes, drifting);
+    const bool controls = physics::StateBytes::read(bytes, forward) && physics::StateBytes::read(bytes, right) && physics::StateBytes::read(bytes, brake) && physics::StateBytes::read(bytes, steeringAngle);
+    return controls && physics::StateBytes::read(bytes, handBrake) && physics::StateBytes::read(bytes, drifting);
 }
 
 void TopDownVehicle2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
@@ -164,7 +164,7 @@ void TopDownVehicle2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
 }
 
 void TopDownVehicle2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
-    StateBytes2D::mix(hash, {forward, right, brake, steeringAngle});
+    physics::StateBytes::mix(hash, {forward, right, brake, steeringAngle});
     hash.mix((handBrake ? 1U : 0U) | (drifting ? 2U : 0U));
 }
 

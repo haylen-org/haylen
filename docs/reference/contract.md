@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 505 of the contract.
+The engine follows version 506 of the contract.
 
 ## The context ai
 
@@ -14169,7 +14169,7 @@ In Lua: The world moves characters and vehicles on the thread that steps it, and
 | `getTransform()` | `struct<BodyTransform3D>` | `any` | None | Returns where the character stands. |
 | `setTransform(value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves the character at once. |
 | `getGround()` | `struct<Ground>` | `any` | None | Returns the ground under the character. |
-| `setShape(shape: object<Shape3D>)` | `bool` | `any` | `invalid` | Gives the character another shape of its backend when it fits where the character stands, and tells whether it fit. |
+| `setShape(shape: object<Shape3D>, fit: enum<Fit>)` | `bool` | `any` | `invalid` | Gives the character another shape of its backend, only where it fits where the character stands unless the fit forces it, and tells whether the character took it. A shape that the character has already changes nothing. |
 | `configure(options: struct<Options>)` | Nothing | `any` | `invalid`, `unsupported` | Takes options that the character checked, keeping its shape and its place. |
 | `getBodyId()` | `handle<Body>` | `any` | None | Returns the body that the character carries, or 0 without one. |
 | `release()` | Nothing | `any` | None | Ends the motion, which the character calls once. |
@@ -14184,6 +14184,15 @@ Where a character stands.
 | `onSteepGround` | On ground too steep to walk on. |
 | `notSupported` | Touching ground that does not hold it. |
 | `inAir` | In the air. |
+
+#### The enum `CharacterMotion3D.Fit` of physics3d
+
+Whether a new shape needs room.
+
+| Value | Description |
+| --- | --- |
+| `checked` | The character takes the shape only where it overlaps nothing. |
+| `forced` | The character takes the shape always, as a restored state asks. |
 
 #### The struct `CharacterMotion3D.Move` of physics3d
 
@@ -14246,7 +14255,7 @@ In Lua: The world moves characters and vehicles on the thread that steps it, and
 | `getTransform()` | `struct<BodyTransform3D>` | `any` | None | Returns where the character stands. |
 | `setTransform(value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves the character at once. |
 | `getGround()` | `struct<CharacterMotion3D.Ground>` | `any` | None | Returns the ground under the character. |
-| `setShape(shape: object<Shape3D>)` | `bool` | `any` | `invalid` | Gives the character another shape of its backend when it fits, and tells whether it fit. |
+| `setShape(shape: object<Shape3D>, fit: enum<CharacterMotion3D.Fit>)` | `bool` | `any` | `invalid` | Gives the character another shape of its backend, only where it fits where the character stands unless the fit forces it, and tells whether the character took it. A shape that the character has already changes nothing. |
 | `configure(options: struct<Options>)` | Nothing | `any` | `invalid`, `unsupported` | Takes options that the character checked. |
 | `getBodyId()` | `handle<Body>` | `any` | None | Returns the body that the character carries, or 0 without one. |
 | `release()` | Nothing | `any` | None | Ends the motion, which the character calls once. |
@@ -14530,9 +14539,9 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `drawDebug(target: object<debug.DebugDraw>)` | Nothing | `frame` | `invalid`, `unsupported` | Draws the shapes of the bodies and soft bodies, in colors that tell static, kinematic, dynamic and sleeping bodies apart, and the joints with their limits, in meters. **Capability `debugDrawing`.** A backend that names it gives the function, and every other one leaves it out. |
 | `shiftOrigin(offset: vec3)` | Nothing | `any` | `unsupported` | Moves every body, soft body and character by the opposite of the offset, so the point at the offset becomes the origin, without waking a body or changing a velocity. **Capability `originShift`.** A backend that names it gives the function, and every other one leaves it out. |
 | `computeStateHash()` | `u64` | `any` | `unsupported` | Hashes the whole state that the simulation advances bit for bit. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
-| `saveState(bytes: sink<StatePiece3D>)` | Nothing | `any` | `unsupported` | Writes the state that `computeStateHash` covers, with the state of the characters and of the contacts that the events follow, into the sink, in pieces that the caller appends in order. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
-| `restoreState(state: bytes)` | `bool` | `any` | `unsupported` | Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
-| `computeLayoutHash()` | `u64` | `any` | `unsupported` | Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, with the type of each body, so a state restores only into a simulation that holds the same. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
+| `saveState(bytes: sink<StatePiece3D>)` | Nothing | `any` | `unsupported` | Writes the state that `computeStateHash` covers into the sink, in pieces that the caller appends in order, with everything else that the steps after a restore read: whether each body takes part, its type and every setting that the functions of bodies, soft bodies and joints change, the place and the ground of the characters, the contacts that the events follow and the bodies whose shape changed since the last step. The shapes stay out, since the world keeps them, as it keeps the options of characters. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
+| `restoreState(state: bytes)` | `bool` | `any` | `unsupported` | Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. The world first gives the bodies back the shapes and the characters the shapes and options that they had with that state, through `setBodyShape`, `setShape` and `configure`. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
+| `computeLayoutHash()` | `u64` | `any` | `unsupported` | Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, so a state restores only into a simulation that holds the same. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
 | `addBody(options: struct<BodyOptions>)` | `handle<Body>` | `any` | `invalid`, `unsupported` | Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot hold it, and returns 0 when the world holds `maxBodies` already. |
 | `destroyBody(body: handle<Body>)` | Nothing | `any` | None | Destroys a body with its joints. |
 | `isBodyValid(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body lives. |
@@ -14574,7 +14583,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `setBodyEvents(body: handle<Body>, value: struct<Events>)` | Nothing | `any` | `unsupported` | Changes the events that a body reports. |
 | `getBodyFilter(body: handle<Body>)` | `struct<Filter>` | `any` | None | Returns which bodies a body collides with. |
 | `setBodyFilter(body: handle<Body>, value: struct<Filter>)` | Nothing | `any` | `unsupported` | Changes which bodies a body collides with. |
-| `getBodyShape(body: handle<Body>)` | `object<Shape3D>` | `any` | `failed` | Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases. |
+| `getBodyShape(body: handle<Body>)` | `object<Shape3D>` | `any` | `failed` | Returns the shape that a body took, or its own copy of a mutable compound with the children that the body holds now, which a later change of the body leaves as it is, since a saved state of the world shares it. The caller releases it. |
 | `setBodyShape(body: handle<Body>, shape: object<Shape3D>, change: struct<ShapeChange>)` | Nothing | `any` | `invalid`, `unsupported` | Gives a body another shape of this backend and wakes the bodies around the shape before and the new one, or only those around the part that changed. |
 | `getChildCount(body: handle<Body>)` | `u64` | `any` | None | Returns the children of the own copy of a mutable compound of a body. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |
 | `addChild(body: handle<Body>, child: struct<ShapeChild3D>)` | `u64` | `any` | `invalid`, `unsupported` | Adds a child to the own copy of a mutable compound of a body and returns its index. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |

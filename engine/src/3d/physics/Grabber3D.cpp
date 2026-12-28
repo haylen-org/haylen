@@ -19,6 +19,7 @@ Grabber3D::Grabber3D(PhysicsWorld3D& owner, const Options& settings) : world(own
     check(options);
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
+    world.addHelper(*this);
 }
 
 Grabber3D::~Grabber3D() {
@@ -27,6 +28,7 @@ Grabber3D::~Grabber3D() {
 
 void Grabber3D::destroy() noexcept {
     destroyed = true;
+    world.removeHelper(*this);
     hook.disconnect();
     originHook.disconnect();
     held.reset();
@@ -144,5 +146,29 @@ math::Mat3 Grabber3D::getEffectiveMass(const Body3D& body, math::Vec3 arm) {
 void Grabber3D::shift(math::Vec3 offset) {
     target -= offset;
 }
+
+void Grabber3D::saveState(WorldState3D::Writer& state) const {
+    state.write(options);
+    state.write(held ? held->getId() : kNothing);
+    state.write(anchor);
+    state.write(target);
+}
+
+bool Grabber3D::restoreState(WorldState3D::Reader& state) {
+    std::uint64_t body = kNothing;
+    if (!state.read(options) || !state.read(body) || !state.read(anchor) || !state.read(target)) {
+        return false;
+    }
+
+    held = body != kNothing ? std::optional(Body3D(&world, world.getKey(), body)) : std::nullopt;
+    return true;
+}
+
+void Grabber3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+// A grabber advances nothing of its own: the app moves its target and the body that it holds is a body of the world.
+void Grabber3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
 
 } // namespace haylen::physics3d

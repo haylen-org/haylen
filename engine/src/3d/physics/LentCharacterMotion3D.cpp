@@ -35,8 +35,8 @@ CharacterMotion3DClient::Ground LentCharacterMotion3D::getGround() noexcept {
     return ContractTypes3D::toContract(motion->getGround());
 }
 
-bool LentCharacterMotion3D::setShape(Shape3DClient shape) {
-    return motion->setShape(LentShape3D::find(shape));
+bool LentCharacterMotion3D::setShape(Shape3DClient shape, CharacterMotion3DClient::Fit fit) {
+    return motion->setShape(LentShape3D::find(shape), ContractTypes3D::toEnum<CharacterFit3D>(fit));
 }
 
 void LentCharacterMotion3D::configure(const CharacterMotion3DClient::Options& options) {

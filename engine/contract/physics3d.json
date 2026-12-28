@@ -484,6 +484,20 @@
               "documentation": "In the air."
             }
           ]
+        },
+        {
+          "name": "Fit",
+          "documentation": "Whether a new shape needs room.",
+          "values": [
+            {
+              "name": "checked",
+              "documentation": "The character takes the shape only where it overlaps nothing."
+            },
+            {
+              "name": "forced",
+              "documentation": "The character takes the shape always, as a restored state asks."
+            }
+          ]
         }
       ],
       "structs": [
@@ -703,7 +717,7 @@
         },
         {
           "name": "setShape",
-          "documentation": "Gives the character another shape of its backend when it fits where the character stands, and tells whether it fit.",
+          "documentation": "Gives the character another shape of its backend, only where it fits where the character stands unless the fit forces it, and tells whether the character took it. A shape that the character has already changes nothing.",
           "thread": "any",
           "errors": [
             "invalid"
@@ -713,6 +727,11 @@
               "name": "shape",
               "type": "object<Shape3D>",
               "documentation": "The shape."
+            },
+            {
+              "name": "fit",
+              "type": "enum<Fit>",
+              "documentation": "Whether the shape needs room."
             }
           ],
           "returns": {
@@ -891,7 +910,7 @@
         },
         {
           "name": "setShape",
-          "documentation": "Gives the character another shape of its backend when it fits, and tells whether it fit.",
+          "documentation": "Gives the character another shape of its backend, only where it fits where the character stands unless the fit forces it, and tells whether the character took it. A shape that the character has already changes nothing.",
           "thread": "any",
           "errors": [
             "invalid"
@@ -901,6 +920,11 @@
               "name": "shape",
               "type": "object<Shape3D>",
               "documentation": "The shape."
+            },
+            {
+              "name": "fit",
+              "type": "enum<CharacterMotion3D.Fit>",
+              "documentation": "Whether the shape needs room."
             }
           ],
           "returns": {
@@ -3731,7 +3755,7 @@
         },
         {
           "name": "saveState",
-          "documentation": "Writes the state that `computeStateHash` covers, with the state of the characters and of the contacts that the events follow, into the sink, in pieces that the caller appends in order.",
+          "documentation": "Writes the state that `computeStateHash` covers into the sink, in pieces that the caller appends in order, with everything else that the steps after a restore read: whether each body takes part, its type and every setting that the functions of bodies, soft bodies and joints change, the place and the ground of the characters, the contacts that the events follow and the bodies whose shape changed since the last step. The shapes stay out, since the world keeps them, as it keeps the options of characters.",
           "capability": "snapshots",
           "thread": "any",
           "errors": [
@@ -3747,7 +3771,7 @@
         },
         {
           "name": "restoreState",
-          "documentation": "Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it.",
+          "documentation": "Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. The world first gives the bodies back the shapes and the characters the shapes and options that they had with that state, through `setBodyShape`, `setShape` and `configure`.",
           "capability": "snapshots",
           "thread": "any",
           "errors": [
@@ -3767,7 +3791,7 @@
         },
         {
           "name": "computeLayoutHash",
-          "documentation": "Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, with the type of each body, so a state restores only into a simulation that holds the same.",
+          "documentation": "Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, so a state restores only into a simulation that holds the same.",
           "capability": "snapshots",
           "thread": "any",
           "errors": [
@@ -4589,7 +4613,7 @@
         },
         {
           "name": "getBodyShape",
-          "documentation": "Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases.",
+          "documentation": "Returns the shape that a body took, or its own copy of a mutable compound with the children that the body holds now, which a later change of the body leaves as it is, since a saved state of the world shares it. The caller releases it.",
           "thread": "any",
           "errors": [
             "failed"

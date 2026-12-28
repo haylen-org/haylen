@@ -1,6 +1,7 @@
 #include "haylen/3d/physics/ForceField3D.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -21,7 +22,7 @@ ForceField3D::ForceField3D(PhysicsWorld3D& owner, const Options& settings) : wor
     options.rotation = options.rotation.getNormalized();
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
-    world.forceFields.push_back(this);
+    world.addHelper(*this);
     wake();
 }
 
@@ -40,7 +41,7 @@ void ForceField3D::destroy() noexcept {
     }
 
     destroyed = true;
-    std::erase(world.forceFields, this);
+    world.removeHelper(*this);
     hook.disconnect();
     originHook.disconnect();
     bodyCount = 0;
@@ -216,6 +217,7 @@ void ForceField3D::setOptions(const Options& value) {
     wake();
     options = std::move(changed);
     options.rotation = options.rotation.getNormalized();
+    savedOptions.reset();
     wake();
 }
 
@@ -388,6 +390,7 @@ void ForceField3D::wake() {
 
 // The area and the exclusions without a body lie in the world, so they move with its origin.
 void ForceField3D::shift(math::Vec3 offset) {
+    savedOptions.reset();
     for (Exclusion& exclusion : options.exclusions) {
         if (!exclusion.body) {
             exclusion.position -= offset;
@@ -395,6 +398,49 @@ void ForceField3D::shift(math::Vec3 offset) {
     }
 
     options.position -= offset;
+}
+
+void ForceField3D::saveState(WorldState3D::Writer& state) const {
+    if (savedOptions == nullptr) {
+        savedOptions = std::make_shared<const Options>(options);
+    }
+
+    state.share(savedOptions);
+    state.write(time);
+    state.write(static_cast<std::uint64_t>(bodyCount));
+}
+
+// The exclusions of a state of another world name the bodies of that world, which hold the same ids here.
+bool ForceField3D::restoreState(WorldState3D::Reader& state) {
+    std::shared_ptr<const Options> saved;
+    std::uint64_t bodies = 0;
+    if (!state.take(saved) || !state.read(time) || !state.read(bodies)) {
+        return false;
+    }
+
+    bodyCount = static_cast<std::size_t>(bodies);
+    if (saved == savedOptions) {
+        return true;
+    }
+
+    options = *saved;
+    savedOptions = std::move(saved);
+    for (Exclusion& exclusion : options.exclusions) {
+        if (exclusion.body && exclusion.body->getWorldKey() != world.getKey()) {
+            exclusion.body = Body3D(&world, world.getKey(), exclusion.body->getId());
+            savedOptions.reset();
+        }
+    }
+
+    return true;
+}
+
+void ForceField3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+void ForceField3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(std::bit_cast<std::uint64_t>(time));
 }
 
 } // namespace haylen::physics3d

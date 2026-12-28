@@ -1,15 +1,20 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionFilter3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/WorldHelper3D.hpp"
+#include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -17,7 +22,7 @@ namespace haylen::physics3d {
 class PhysicsWorld3D;
 
 // A chain of a 3D world, such as a chain, a rope of rigid segments or a cable: links of one shape in a line from `start` to `end`, each a dynamic body joined to the next by a point joint at the end they share. It hangs from `startBody` at `start`, or from the world there with `pinStart`, and holds `endBody` at `end`, or hangs from the world there too with `pinEnd`. Light links that hold a heavy load or take a hard pull stretch, tremble and come apart, since the solver moves them much more than the load, so with `tethers` a chain that hangs from something ties each link and the end body to its start with a distance joint that lets it come no farther than its length along the chain, as the long range attachments of cloth do, which holds the chain at its length under a heavy load and a hard pull along it. A joint of the chain that breaks or goes takes the tethers past it after that step, so the pieces of a broken chain fall apart. It owns its links and joints and takes them out of the world when it is destroyed, and it must go before its world.
-class Chain3D final {
+class Chain3D final : public WorldHelper3D {
   public:
     static constexpr int kMaxLinks = 4096;
 
@@ -42,7 +47,7 @@ class Chain3D final {
 
     // Throws `std::invalid_argument` with a sentence that names the option for a count of links out of range, ends that coincide, a radius that is not positive, an end that both hangs from a body and is pinned, an end body that is not a live body of the world and the values that `PhysicsWorld3D::addBody` and `PhysicsWorld3D::addJoint` refuse, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed. A chain that fails leaves none of its bodies in the world.
     Chain3D(PhysicsWorld3D& owner, Options settings);
-    ~Chain3D();
+    ~Chain3D() override;
 
     Chain3D(const Chain3D&) = delete;
     Chain3D& operator=(const Chain3D&) = delete;
@@ -80,7 +85,16 @@ class Chain3D final {
     // How much longer than at rest the chain hangs, in meters: the sum of the gaps that its joints opened between the ends they join, where a joint that broke or left counts for none. Throws `std::logic_error` once the chain is destroyed.
     [[nodiscard]] float getStretch() const;
 
+    // The state of the helper, as `WorldHelper3D` describes.
+    void saveState(WorldState3D::Writer& state) const override;
+    [[nodiscard]] bool restoreState(WorldState3D::Reader& state) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
+
   private:
+    // The name of the helper in the layout of a world.
+    static constexpr std::string_view kStateKind = "chain3d";
+
     // A link of the chain: its body, the joint that holds it to the link before it or to the start, and its tether to the start.
     struct Link {
         Body3D body;

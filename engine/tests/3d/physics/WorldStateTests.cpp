@@ -1,17 +1,26 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
+#include "3d/physics/ContractBackend3D.hpp"
+#include "3d/physics/LentBackend3D.hpp"
 #include "3d/physics/jolt/Backend3D.hpp"
 #include "haylen/3d/physics/Boat3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/3d/physics/RigidCharacter3D.hpp"
+#include "haylen/3d/physics/SoftBody3D.hpp"
+#include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -59,6 +68,110 @@ class PhysicsWorldState3DTest : public ::testing::Test {
         std::unique_ptr<Character3D> character;
     };
 
+    // A yard whose parts move on every kind of setting that an app changes while a world runs: a crate that slides into a post, a crate at rest, a door on a hinge that its motor turns, a sign on six axes, a lamp on a cone, a tray of two boxes that falls, a flag, wind on a barrel, and a walker and a guard who walk against a low beam. Every body takes part in the hash, so a setting that a state left out shows in it.
+    struct Yard {
+        explicit Yard(Backend3D& physics) : backend(physics), world({}, physics) {
+            world.addBody({.type = Body3D::Type::Static, .shape = box({60.0F, 1.0F, 60.0F}), .position = {0.0F, -0.5F, 0.0F}, .friction = 0.6F});
+            crate = world.addBody({.shape = box({0.5F, 0.5F, 0.5F}), .position = {-4.0F, 0.25F, 0.0F}, .linearVelocity = {6.0F, 0.0F, 0.0F}});
+            post = world.addBody({.shape = box({0.5F, 1.0F, 0.5F}), .position = {-2.2F, 0.5F, 0.0F}});
+            resting = world.addBody({.shape = box({0.6F, 0.6F, 0.6F}), .position = {-8.0F, 0.3F, 0.0F}, .sleepEnabled = false});
+            barrel = world.addBody({.shape = box({0.5F, 0.5F, 0.5F}), .position = {18.0F, 0.25F, 0.0F}, .friction = 0.1F});
+
+            door = world.addBody({.shape = box({1.0F, 2.0F, 0.1F}), .position = {3.0F, 1.2F, 0.0F}});
+            hinge = world.addJoint(Joint3D::Type::Hinge, door, std::nullopt, {.point = {2.5F, 1.2F, 0.0F}, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .motor = {.state = Joint3D::MotorState::Velocity, .targetVelocity = 2.0F}});
+
+            Joint3D::Options hanging{.point = {6.0F, 3.0F, 0.0F}};
+            for (const Joint3D::Axis axis : {Joint3D::Axis::X, Joint3D::Axis::Y, Joint3D::Axis::Z, Joint3D::Axis::RotationX, Joint3D::Axis::RotationY}) {
+                hanging.axes[static_cast<std::size_t>(axis)].mode = Joint3D::AxisMode::Fixed;
+            }
+
+            const Body3D sign = world.addBody({.shape = box({0.4F, 0.4F, 0.4F}), .position = {6.0F, 2.0F, 0.0F}, .angularVelocity = {0.0F, 0.0F, 3.0F}});
+            frame = world.addJoint(Joint3D::Type::SixDof, sign, std::nullopt, hanging);
+
+            const Body3D lamp = world.addBody({.shape = box({0.4F, 0.4F, 0.4F}), .position = {9.0F, 2.0F, 0.0F}, .linearVelocity = {3.0F, 0.0F, 0.0F}});
+            cone = world.addJoint(Joint3D::Type::Cone, lamp, std::nullopt, {.point = {9.0F, 3.0F, 0.0F}, .halfConeAngle = 1.0F});
+
+            const CollisionShape3D::MutableCompound pair{.children = {{.shape = box({0.6F, 0.2F, 0.6F}), .position = {-0.5F, 0.0F, 0.0F}}, {.shape = box({0.6F, 0.2F, 0.6F}), .position = {0.5F, 0.0F, 0.0F}}}};
+            tray = world.addBody({.shape = physics.createShape({.geometry = pair}), .position = {12.0F, 0.6F, 0.0F}});
+
+            flag = world.addSoftBody({.shape = physics.createSoftBodyShape(SoftBodyShape3D::Settings::cloth({.columns = 5, .rows = 5, .pin = SoftBodyShape3D::Cloth::Pin::TopEdge})), .position = {15.0F, 3.0F, 0.0F}});
+            wind = std::make_unique<ForceField3D>(world, ForceField3D::Options{.kind = ForceField3D::Kind::Directional, .position = {18.0F, 0.5F, 0.0F}, .radius = 6.0F, .strength = 8.0F, .direction = {1.0F, 0.0F, 0.0F}});
+
+            for (const float z : {8.0F, 12.0F}) {
+                world.addBody({.type = Body3D::Type::Static, .shape = box({0.4F, 0.4F, 2.0F}), .position = {1.0F, 1.2F, z}});
+            }
+
+            walker = std::make_unique<Character3D>(world, Character3D::Options{.shape = standing, .position = {0.0F, 0.62F, 8.0F}});
+            walker->setVelocity({2.0F, 0.0F, 0.0F});
+            guard = std::make_unique<RigidCharacter3D>(world, RigidCharacter3D::Options{.shape = standing, .position = {0.0F, 0.62F, 12.0F}, .friction = 0.0F});
+            guard->setVelocity({2.0F, 0.0F, 0.0F});
+        }
+
+        [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry) const {
+            return backend.createShape({.geometry = std::move(geometry)});
+        }
+        [[nodiscard]] std::shared_ptr<const CollisionShape3D> box(math::Vec3 size) const {
+            return make(CollisionShape3D::Box{.size = size});
+        }
+
+        void run(int steps) {
+            PhysicsWorldState3DTest::run(world, steps);
+        }
+
+        Backend3D& backend;
+        PhysicsWorld3D world;
+        std::shared_ptr<const CollisionShape3D> standing = make(CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F});
+        std::shared_ptr<const CollisionShape3D> crouched = make(CollisionShape3D::Capsule{.height = 0.8F, .radius = 0.3F});
+        Body3D crate;
+        Body3D post;
+        Body3D resting;
+        Body3D barrel;
+        Body3D door;
+        Body3D tray;
+        Joint3D hinge;
+        Joint3D frame;
+        Joint3D cone;
+        SoftBody3D flag;
+        std::unique_ptr<ForceField3D> wind;
+        std::unique_ptr<Character3D> walker;
+        std::unique_ptr<RigidCharacter3D> guard;
+    };
+
+    // Something that the app does between a save and a restore, which has to show in the steps after it.
+    struct Change {
+        std::string_view name;
+        std::function<void(Yard&)> apply;
+    };
+
+    static const std::vector<Change>& changes();
+
+    // Saves the yard, plays on, goes back over each change and expects the steps after every restore to reach the hash that they reached after the save.
+    static void goBackOverEveryChange(Backend3D& physics) {
+        constexpr int kChanged = 20;
+        constexpr int kAhead = 40;
+        Yard yard(physics);
+        yard.run(10);
+        WorldState3D state;
+        yard.world.save(state);
+        const std::uint64_t saved = yard.world.computeStateHash();
+        yard.run(kChanged);
+        const std::uint64_t unchanged = yard.world.computeStateHash();
+        yard.run(kAhead - kChanged);
+        const std::uint64_t ahead = yard.world.computeStateHash();
+
+        for (const Change& change : changes()) {
+            yard.world.restore(state);
+            change.apply(yard);
+            yard.run(kChanged);
+            EXPECT_NE(yard.world.computeStateHash(), unchanged) << "Nothing followed from a change of " << change.name << ".";
+
+            yard.world.restore(state);
+            EXPECT_EQ(yard.world.computeStateHash(), saved) << "After a change of " << change.name << ".";
+            yard.run(kAhead);
+            EXPECT_EQ(yard.world.computeStateHash(), ahead) << "After a change of " << change.name << ".";
+        }
+    }
+
     template <typename Call> static std::string refusal(Call call) {
         try {
             call();
@@ -71,6 +184,87 @@ class PhysicsWorldState3DTest : public ::testing::Test {
 
     jolt::Backend3D backend;
 };
+
+const std::vector<PhysicsWorldState3DTest::Change>& PhysicsWorldState3DTest::changes() {
+    // clang-format off
+    static const std::vector<Change>& list = *new std::vector<Change>{
+        {"the shape of a character", [](Yard& yard) { ASSERT_TRUE(yard.walker->setShape(yard.crouched)); }},
+        {"the shape of a rigid character", [](Yard& yard) { ASSERT_TRUE(yard.guard->setShape(yard.crouched)); }},
+        {"the shape of a body", [](Yard& yard) { yard.crate.setShape(yard.make(CollisionShape3D::Sphere{.radius = 0.25F})); }},
+        {"the shape of a body at rest", [](Yard& yard) { yard.resting.setShape(yard.box({0.6F, 0.6F, 0.3F})); }},
+        {"the shape of a body on a joint", [](Yard& yard) { yard.door.setShape(yard.make(CollisionShape3D::StaticCompound{.children = {{.shape = yard.box({1.0F, 2.0F, 0.1F}), .position = {0.4F, 0.0F, 0.0F}}}})); }},
+        {"a child of a compound", [](Yard& yard) { yard.tray.setChildTransform(0, {.position = {-0.5F, 0.4F, 0.0F}}); }},
+        {"the children of a compound", [](Yard& yard) { yard.tray.removeChild(1); }},
+        {"a mass", [](Yard& yard) { yard.post.setMass(2000.0F); }},
+        {"an inertia", [](Yard& yard) { yard.post.setInertia({900.0F, 900.0F, 900.0F}); }},
+        {"a center of mass", [](Yard& yard) { yard.door.setCenterOfMass({0.3F, 0.4F, 0.0F}); }},
+        {"a friction", [](Yard& yard) { yard.crate.setFriction(0.0F); }},
+        {"a combine rule", [](Yard& yard) { yard.crate.setFrictionCombine(Body3D::CombineRule::Multiply); }},
+        {"a restitution", [](Yard& yard) { yard.post.setRestitution(1.0F); }},
+        {"a damping", [](Yard& yard) { yard.crate.setLinearDamping(4.0F); }},
+        {"a gravity scale", [](Yard& yard) { yard.crate.setGravityScale(-0.5F); }},
+        {"a filter", [](Yard& yard) { yard.post.setFilter({.mask = 0}); }},
+        {"a sensor", [](Yard& yard) { yard.post.setSensor(true); }},
+        {"a type", [](Yard& yard) { yard.post.setType(Body3D::Type::Static); }},
+        {"a locked axis", [](Yard& yard) { yard.crate.setMotionLocks({.x = true}); }},
+        {"a motor", [](Yard& yard) { yard.hinge.setMotor({.state = Joint3D::MotorState::Velocity, .targetVelocity = -3.0F}); }},
+        {"the limits of a hinge", [](Yard& yard) { yard.hinge.setLimits(-0.4F, 0.4F); }},
+        {"a joint that is off", [](Yard& yard) { yard.hinge.setEnabled(false); }},
+        {"an axis of a joint", [](Yard& yard) { yard.frame.setAxis(Joint3D::Axis::RotationZ, {.mode = Joint3D::AxisMode::Limited, .lower = -0.6F, .upper = 0.6F, .friction = 5.0F}); }},
+        {"the angle of a cone", [](Yard& yard) { yard.cone.setHalfConeAngle(0.1F); }},
+        {"a pinned vertex", [](Yard& yard) { yard.flag.setPinned(0, false); }},
+        {"a vertex on a body", [](Yard& yard) { yard.flag.attach(2, yard.crate); }},
+        {"a setting of a soft body", [](Yard& yard) { yard.flag.setGravityScale(0.2F); }},
+        {"a force field", [](Yard& yard) {
+            ForceField3D::Options blowing = yard.wind->getOptions();
+            blowing.strength = -8.0F;
+            yard.wind->setOptions(blowing);
+        }},
+        {"what a character meets", [](Yard& yard) {
+            Character3D::Options ghost = yard.walker->getOptions();
+            ghost.mask = 0;
+            yard.walker->setOptions(ghost);
+        }},
+        {"the gravity", [](Yard& yard) { yard.world.setGravity({0.0F, -2.0F, 0.0F}); }},
+        {"the steps of the solver", [](Yard& yard) {
+            yard.world.setVelocitySteps(2);
+            yard.world.setPositionSteps(0);
+        }},
+        {"the contact rules", [](Yard& yard) { yard.world.setContactRules({.materials = {{.first = 1, .friction = 0.0F}}}); }},
+    };
+    // clang-format on
+    return list;
+}
+
+// The players of a match with rollback go back over whatever happened in the steps that they play again, such as a player who crouched or a barrel that caught fire and lost its weight, so a state holds every setting of the world and not only where its bodies stand.
+TEST_F(PhysicsWorldState3DTest, GoesBackOverEverythingThatTheAppChanges) {
+    goBackOverEveryChange(backend);
+}
+
+// The world gives the shapes back and the backend everything else, so a backend that plugins reach through the contract goes back over the same changes.
+TEST_F(PhysicsWorldState3DTest, GoesBackOverTheSameChangesThroughTheContractOfPlugins) {
+    LentBackend3D lent(backend, nullptr);
+    ContractBackend3D crossing(lent.getClient());
+    goBackOverEveryChange(crossing);
+}
+
+// A shape that switched since the last step makes the next one find the contacts of its body again, so a state saved in between holds that the step still has to.
+TEST_F(PhysicsWorldState3DTest, StepsTheSameWayFromAStateSavedRightAfterAShapeSwitched) {
+    Yard yard(backend);
+    yard.run(10);
+    yard.resting.setShape(yard.box({0.6F, 0.6F, 0.3F}));
+    ASSERT_TRUE(yard.walker->setShape(yard.crouched));
+    ASSERT_TRUE(yard.guard->setShape(yard.crouched));
+    WorldState3D state;
+    yard.world.save(state);
+    yard.run(40);
+    const std::uint64_t ahead = yard.world.computeStateHash();
+
+    yard.resting.setShape(yard.box({0.6F, 0.6F, 0.6F}));
+    yard.world.restore(state);
+    yard.run(40);
+    EXPECT_EQ(yard.world.computeStateHash(), ahead);
+}
 
 TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
     Scene scene(backend);
@@ -291,7 +485,7 @@ TEST_F(PhysicsWorldState3DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndSt
     scene.run(5);
     const std::uint64_t now = scene.world.computeStateHash();
 
-    EXPECT_EQ(refusal([&] { scene.world.restore(state); }), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters, articulations or force fields. Restore it into a world that holds the same ones, made in the same order.");
+    EXPECT_EQ(refusal([&] { scene.world.restore(state); }), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies or joints, or other characters, vehicles, boats, articulations, ragdolls, chains, grabbers or force fields. Restore it into a world that holds the same ones, made in the same order.");
     EXPECT_EQ(scene.world.computeStateHash(), now);
 }
 

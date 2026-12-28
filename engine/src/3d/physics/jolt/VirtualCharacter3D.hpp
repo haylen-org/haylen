@@ -2,10 +2,9 @@
 
 #include <Jolt/Jolt.h>
 
-#include <Jolt/Core/StreamIn.h>
-#include <Jolt/Core/StreamOut.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Physics/StateRecorder.h>
 
 #include <cstdint>
 #include <memory>
@@ -33,13 +32,13 @@ class VirtualCharacter3D final : public CharacterMotion3D {
     [[nodiscard]] Body3D::Transform getTransform() const override;
     void setTransform(const Body3D::Transform& value) override;
     [[nodiscard]] CharacterGround3D::Found getGround() const override;
-    [[nodiscard]] bool setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
+    [[nodiscard]] bool setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value, CharacterFit3D fit) override;
     void configure(const Character3D::Options& value) override;
     [[nodiscard]] std::optional<std::uint64_t> getBodyId() const override;
 
-    // Writes where the character stands, how it turns and how it moves, and takes them back from a saved state with its contacts found again there.
-    void saveState(JPH::StreamOut& stream) const;
-    void restoreState(JPH::StreamIn& stream);
+    // Writes where the character stands, how it turns and moves, its ground and what it touches, and takes them back as the last move left them.
+    void saveState(JPH::StateRecorder& stream) const;
+    void restoreState(JPH::StateRecorder& stream);
 
   private:
     // Takes from the velocity of the last move what the contacts kept from the way that the character made in it. Ground that the character can climb takes nothing, since the character walks along it at its full speed.

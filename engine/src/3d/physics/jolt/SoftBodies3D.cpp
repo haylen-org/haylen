@@ -356,4 +356,61 @@ void SoftBodies3D::collect(const math::Box3D& box, std::uint32_t mask, std::vect
     }
 }
 
+void SoftBodies3D::saveSettings(SoftBodyId id, JPH::StreamOut& stream) const {
+    const JPH::Body& body = getBody(id);
+    const JPH::SoftBodyMotionProperties& motion = getMotion(id);
+    const Record& record = getRecord(id);
+    const Settings settings{
+        .filter = record.filter,
+        .iterations = motion.GetNumIterations(),
+        .pressure = motion.GetPressure(),
+        .linearDamping = motion.GetLinearDamping(),
+        .maxLinearVelocity = motion.GetMaxLinearVelocity(),
+        .gravityFactor = motion.GetGravityFactor(),
+        .vertexRadius = motion.GetVertexRadius(),
+        .friction = body.GetFriction(),
+        .restitution = body.GetRestitution(),
+        .skinned = record.skinned,
+        .skinConstraints = motion.GetEnableSkinConstraints(),
+        .inverseMass = motion.GetInverseMass(),
+        .inverseInertia = motion.GetInverseInertiaDiagonal(),
+        .inertiaRotation = motion.GetInertiaRotation(),
+    };
+    stream.Write(settings);
+    for (const JPH::SoftBodyMotionProperties::Vertex& vertex : motion.GetVertices()) {
+        stream.Write(vertex.mInvMass);
+    }
+}
+
+void SoftBodies3D::restoreSettings(SoftBodyId id, JPH::StreamIn& stream) {
+    Settings settings;
+    stream.Read(settings);
+    JPH::Body& body = getBody(id);
+    body.SetFriction(settings.friction);
+    body.SetRestitution(settings.restitution);
+
+    JPH::SoftBodyMotionProperties& motion = getMotion(id);
+    motion.SetNumIterations(settings.iterations);
+    motion.SetPressure(settings.pressure);
+    motion.SetLinearDamping(settings.linearDamping);
+    motion.SetMaxLinearVelocity(settings.maxLinearVelocity);
+    motion.SetGravityFactor(settings.gravityFactor);
+    motion.SetVertexRadius(settings.vertexRadius);
+    motion.SetEnableSkinConstraints(settings.skinConstraints);
+    motion.SetInverseMass(settings.inverseMass);
+    motion.SetInverseInertia(settings.inverseInertia, settings.inertiaRotation);
+    for (JPH::SoftBodyMotionProperties::Vertex& vertex : motion.GetVertices()) {
+        stream.Read(vertex.mInvMass);
+    }
+
+    Record& record = getRecord(id);
+    record.filter = settings.filter;
+    record.skinned = settings.skinned;
+    system.GetBodyInterfaceNoLock().SetObjectLayer(body.GetID(), layers.getLayer(settings.filter, Layers3D::Part::Soft));
+}
+
+void SoftBodies3D::hashLayout(SoftBodyId id, JPH::StreamOut& hash) const {
+    hash.Write(static_cast<JPH::uint64>(getMotion(id).GetVertices().size()));
+}
+
 } // namespace haylen::physics3d::jolt

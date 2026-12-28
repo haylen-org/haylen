@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "haylen/3d/physics/Body3D.hpp"
@@ -12,7 +13,10 @@
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
+#include "haylen/3d/physics/WorldHelper3D.hpp"
+#include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -27,7 +31,7 @@ class PhysicsWorld3D;
 class WheeledVehicleMotion3D;
 
 // A car or a motorcycle of a 3D world: a dynamic body, its chassis, held up by wheels on springs that cast down to the ground in every step, driven by an engine through a gearbox and differentials, steered by its front wheels, which turn toward the steering of the driver at a speed and less far as the vehicle goes faster, and kept from rolling by its anti-roll bars. With `lean`, it is a motorcycle of two wheels, front wheel first, which leans into its turns and stays upright as it rides. The vehicle drives every step of its world until it or its world is destroyed, and the object of the world must outlive it.
-class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicle3D> {
+class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicle3D>, public WorldHelper3D {
   public:
     // A wheel, attached at `position` of the chassis, where its suspension starts, and travelling along `suspensionDirection` between the two lengths in meters, as a spring of the frequency in hertz and the damping ratio. The wheel turns around `steeringAxis` up to `maxSteerAngle` radians, and its brakes give at most the torques in newton meters. Directions are in the space of the chassis.
     // The friction of the tire is two curves of points, each a slip and the friction at that slip, joined by straight lines and flat past their ends: `longitudinalFriction` along the wheel over the slip ratio, 0 while the tire rolls with the ground and 1 when it slides locked, and `lateralFriction` across it over the slip angle in radians. The defaults are a road tire, which peaks at 1.2 just past a small slip and slides at 1. The friction of the ground combines with the curve, and the tire pushes the ground with at most that friction times its load, whichever way it pushes: what drives or brakes the wheel takes its share first, and the grip across the wheel keeps what is left of the ellipse of the two frictions, so a wheel that spins or locks slides sideways.
@@ -110,7 +114,7 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
 
     // Throws `std::invalid_argument` with a sentence that names the option for a missing shape or one without a volume, no wheels, a wheel, a differential or an anti-roll bar out of range, a motorcycle without two wheels and values that are not finite, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed.
     WheeledVehicle3D(PhysicsWorld3D& owner, Options settings);
-    ~WheeledVehicle3D();
+    ~WheeledVehicle3D() override;
 
     WheeledVehicle3D(const WheeledVehicle3D&) = delete;
     WheeledVehicle3D& operator=(const WheeledVehicle3D&) = delete;
@@ -158,11 +162,15 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
         return options;
     }
 
-  private:
-    friend class PhysicsWorld3D;
+    // The state of the helper, as `WorldHelper3D` describes.
+    void saveState(WorldState3D::Writer& state) const override;
+    [[nodiscard]] bool restoreState(WorldState3D::Reader& state) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
 
-    // The numbers of the state of a vehicle: its input and the steering that its wheels follow, which `PhysicsWorld3D::save` keeps next to what the simulation holds.
-    static constexpr std::size_t kStateSize = 5;
+  private:
+    // The name of the helper in the layout of a world.
+    static constexpr std::string_view kStateKind = "wheeledVehicle3d";
 
     // How far the shares of the engine of the differentials may add up from 1, which leaves room for the rounding of shares such as thirds.
     static constexpr float kShareTolerance = 1.0e-4F;
@@ -172,8 +180,6 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
     [[nodiscard]] static bool isFrictionCurve(const std::vector<math::Vec2>& points);
     void requireLive() const;
     void steer(float deltaSeconds);
-    void writeState(std::vector<float>& values) const;
-    void readState(std::span<const float> values) noexcept;
 
     PhysicsWorld3D& world;
     Options options;

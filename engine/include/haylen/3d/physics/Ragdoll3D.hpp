@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -14,7 +15,10 @@
 #include "haylen/3d/physics/CollisionFilter3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
+#include "haylen/3d/physics/WorldHelper3D.hpp"
+#include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -34,7 +38,7 @@ class RagdollModifier3D;
 class PhysicsWorld3D;
 
 // A ragdoll of a 3D world built from a skeleton: a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone, whose cone and twist limits keep the limb within its natural reach. The bodies of a joint never collide with each other, while the other parts of a ragdoll do, so an arm rests on the chest. A ragdoll goes limp, follows an animated pose with the motors of its joints by a strength from 0 to 1, or moves as kinematic bodies along an animated pose, which it leaves with the velocities it had for a smooth fall, and it reads its pose back into the pose of the skeleton, so an animation blends from it, such as getting up. Its skeleton modifier joins it to an animator, which then drives the ragdoll by its animation and shows where its bodies are. It owns its bodies and joints and takes them out of the world when it is destroyed.
-class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
+class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D>, public WorldHelper3D {
   public:
     // A part of the ragdoll on the bone named `bone`: its shape placed in the space of the bone, its mass in kilograms or the mass of its shape, and the limits of its joint to its parent part. The twist axis in the space of the bone points along the limb, the swing limit is the half angle of the cone that the limb turns in, and the twist limits turn it around its own axis, all in radians.
     struct Part {
@@ -64,7 +68,7 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
 
     // Throws `std::invalid_argument` with a sentence that names the option for a missing skeleton, no parts, a bone that the skeleton lacks or that two parts name, more than one root part, motor values out of range and the values that `PhysicsWorld3D::addBody` and `PhysicsWorld3D::addJoint` refuse, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed.
     Ragdoll3D(PhysicsWorld3D& owner, Options settings);
-    ~Ragdoll3D();
+    ~Ragdoll3D() override;
 
     Ragdoll3D(const Ragdoll3D&) = delete;
     Ragdoll3D& operator=(const Ragdoll3D&) = delete;
@@ -130,8 +134,17 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D> {
     // The skeleton modifier that joins the ragdoll to one animator of its skeleton: a kinematic ragdoll follows the pose before the modifier, which it leaves as it is, so the animated character pushes what it touches, and a dynamic ragdoll takes that pose as the target of its motors while the modifier writes the bones with parts as the bodies stand, mixed with the animation by the weight of the modifier. Fading that weight blends the animation into the fallen ragdoll and the fallen ragdoll back into a clip that gets up. The first update after it joins, or after `reset`, places the parts at the pose at rest, and once the ragdoll is destroyed the modifier leaves the pose as it is. The node of the animator has no scale.
     [[nodiscard]] std::shared_ptr<animation3d::SkeletonModifier3D> getModifier() const;
 
+    // The state of the helper, as `WorldHelper3D` describes.
+    void saveState(WorldState3D::Writer& state) const override;
+    [[nodiscard]] bool restoreState(WorldState3D::Reader& state) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
+
   private:
     friend class RagdollModifier3D;
+
+    // The name of the helper in the layout of a world.
+    static constexpr std::string_view kStateKind = "ragdoll3d";
 
     // A part as the ragdoll built it: its bone, its parent part, its body and joint, and the frame of its joint in the space of its own body and of the body of its parent.
     struct Built {

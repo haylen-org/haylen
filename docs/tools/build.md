@@ -1095,6 +1095,10 @@ A wheel of a Jolt vehicle keeps the point of the world where it met the ground i
 
 A hinge and a slider of Jolt hold limits anywhere in their range, and yet a debug build of Jolt stops at limits that leave out 0, the place where the joint was made, such as those of a sluice gate that never closes all the way. The patch keeps the checks that the limits stand in order and that those of a hinge lie within half a turn, and drops the one that they hold 0, so a debug build runs the joints that a release build runs.
 
+#### jolt-contact-cache-validation.patch
+
+Jolt marks a body whose shape changed, so the next step finds its contacts again instead of taking them from the last step, and it takes the mark back only as that step ends. A state of a world that was saved before the change therefore restores a body that is still marked, and the steps after it differ in their last bits from those that ran after the save. The patch adds the call that takes the mark from one body, so a restored world marks exactly the bodies that were marked at the save.
+
 #### clipper2-iterator.patch
 
 The core header of Clipper2 uses `std::back_inserter` without including the header `iterator`, which the standard library of Emscripten does not bring in through another header. The patch includes it.

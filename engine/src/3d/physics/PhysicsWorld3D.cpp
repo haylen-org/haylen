@@ -14,14 +14,10 @@
 #include "3d/physics/QueryValidator3D.hpp"
 #include "3d/physics/WorldSlots3D.hpp"
 #include "haylen/3d/physics/Articulation3D.hpp"
-#include "haylen/3d/physics/Character3D.hpp"
-#include "haylen/3d/physics/CharacterMotion3D.hpp"
-#include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/3d/physics/RigidCharacter3D.hpp"
 #include "haylen/3d/physics/RigidCharacterMotion3D.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
-#include "haylen/3d/physics/TrackedVehicle3D.hpp"
-#include "haylen/3d/physics/WheeledVehicle3D.hpp"
+#include "haylen/3d/physics/WorldHelper3D.hpp"
 #include "haylen/core/ContractCapabilities.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -406,6 +402,17 @@ void PhysicsWorld3D::breakJoints() {
     }
 }
 
+void PhysicsWorld3D::addHelper(WorldHelper3D& helper) {
+    checkLive();
+    if (std::ranges::find(helpers, &helper) == helpers.end()) {
+        helpers.push_back(&helper);
+    }
+}
+
+void PhysicsWorld3D::removeHelper(WorldHelper3D& helper) noexcept {
+    std::erase(helpers, &helper);
+}
+
 core::Connection PhysicsWorld3D::addStepHook(StepPhase phase, StepHook hook, core::Lifetime owner) {
     checkLive();
     core::Signal<float>& hooks = phase == StepPhase::Before ? beforeHooks : afterHooks;
@@ -666,28 +673,21 @@ void PhysicsWorld3D::drawDebug(const debug::DebugDrawClient& target) const {
     getSimulation().drawDebug(target);
 }
 
-// The characters, the trees of the articulations and the times of the force fields join the hash of the simulation, so a world without them keeps the hash of its simulation.
+// A helper that advances nothing of its own mixes nothing, so a world without the others keeps the hash of its simulation.
 std::uint64_t PhysicsWorld3D::computeStateHash() const {
-    const std::uint64_t simulated = getSimulation().computeStateHash();
-    if (articulations.empty() && characters.empty() && forceFields.empty()) {
-        return simulated;
+    core::Fnv1a<std::uint64_t> hash(getSimulation().computeStateHash());
+    for (const WorldHelper3D* helper : helpers) {
+        helper->hashState(hash);
     }
 
-    core::Fnv1a<std::uint64_t> hash(simulated);
-    for (const Character3D* character : characters) {
-        const auto [position, rotation] = character->motion->getTransform();
-        const math::Vec3 velocity = character->velocity;
-        for (const float value : {position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w, velocity.x, velocity.y, velocity.z}) {
-            hash.mix(std::bit_cast<std::uint32_t>(value));
-        }
-    }
+    return hash.getValue();
+}
 
-    for (const Articulation3D* articulation : articulations) {
-        articulation->mixState(hash);
-    }
-
-    for (const ForceField3D* field : forceFields) {
-        hash.mix(std::bit_cast<std::uint64_t>(field->time));
+std::uint64_t PhysicsWorld3D::computeLayoutHash() const {
+    core::Fnv1a<std::uint64_t> hash(getSimulation().computeLayoutHash());
+    hash.mix(static_cast<std::uint64_t>(helpers.size()));
+    for (const WorldHelper3D* helper : helpers) {
+        helper->hashLayout(hash);
     }
 
     return hash.getValue();
@@ -701,90 +701,103 @@ void PhysicsWorld3D::findGrounds() {
 
 void PhysicsWorld3D::save(WorldState3D& state) const {
     checkLive();
-    const Simulation3D& simulated = getSimulation();
-    state.layout = simulated.computeLayoutHash();
-    state.origin = origin;
-    state.bytes.clear();
-    simulated.saveState(state.bytes);
-    state.velocities.clear();
-    for (const Character3D* character : characters) {
-        state.velocities.push_back(character->velocity);
+    state.saved = false;
+    state.layout = computeLayoutHash();
+    state.simulation.clear();
+    simulation->saveState(state.simulation);
+    state.values.clear();
+    state.objects.clear();
+
+    WorldState3D::Writer writer(state);
+    writer.write(origin);
+    writer.write(settings);
+    writer.write(lastStep);
+    writer.writeList(std::span<const Breakable>(breakables));
+    writer.writeList(std::span<const SoftAttachment>(softAttachments));
+    writer.writeList(std::span<const ContactRules3D::IgnoredCategories>(contactRules.ignoredCategories));
+    writer.writeList(std::span<const ContactRules3D::IgnoredGroups>(contactRules.ignoredGroups));
+    writer.writeList(std::span<const ContactRules3D::Material>(contactRules.materials));
+    collectShapedBodies();
+    for (const Simulation3D::BodyId id : transformIds) {
+        writer.share(simulation->getBodyShape(id));
     }
 
-    state.articulations.clear();
-    for (const Articulation3D* articulation : articulations) {
-        articulation->writeState(state.articulations);
+    for (const WorldHelper3D* helper : helpers) {
+        helper->saveState(writer);
     }
 
-    state.vehicles.clear();
-    for (const WheeledVehicle3D* vehicle : wheeledVehicles) {
-        vehicle->writeState(state.vehicles);
-    }
-    for (const TrackedVehicle3D* vehicle : trackedVehicles) {
-        vehicle->writeState(state.vehicles);
-    }
-
-    state.times.clear();
-    for (const ForceField3D* field : forceFields) {
-        state.times.push_back(field->time);
-    }
+    state.saved = true;
 }
 
+// What helpers keep in the world moves to the origin of the state with the bodies first. The shapes of the bodies and the characters come before the state of the simulation, which holds the place, the mass and the contacts that the bodies had with them.
 void PhysicsWorld3D::restore(const WorldState3D& state) {
     checkLive();
     if (!state.isSaved()) {
         throw std::invalid_argument("No 3D physics world saved into this state. Save it with \"save\" before restoring it.");
     }
 
-    std::size_t articulated = 0;
-    for (const Articulation3D* articulation : articulations) {
-        articulated += articulation->getStateSize();
+    if (state.layout != computeLayoutHash()) {
+        throw std::invalid_argument("The state of the 3D physics world was saved from a world that holds other bodies, soft bodies or joints, or other characters, vehicles, boats, articulations, ragdolls, chains, grabbers or force fields. Restore it into a world that holds the same ones, made in the same order.");
     }
 
-    const std::size_t driven = wheeledVehicles.size() * WheeledVehicle3D::kStateSize + trackedVehicles.size() * TrackedVehicle3D::kStateSize;
-    const bool sameHelpers = state.velocities.size() == characters.size() && state.articulations.size() == articulated && state.vehicles.size() == driven && state.times.size() == forceFields.size();
-    if (state.layout != getSimulation().computeLayoutHash() || !sameHelpers) {
-        throw std::invalid_argument("The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters, articulations or force fields. Restore it into a world that holds the same ones, made in the same order.");
-    }
-
-    // What helpers keep in the world moves to the origin of the state with the bodies, which then take their places of the state.
-    setOrigin(state.origin);
-    if (!changeSimulation().restoreState(state.bytes)) {
+    finishReads();
+    WorldState3D::Reader reader(state);
+    if (!restoreSettings(reader) || !restoreShapes(reader) || !restoreHelpers(reader) || !reader.isAtEnd() || !simulation->restoreState(state.simulation)) {
         throw std::logic_error("Haylen hit an internal error while it restored the state of a 3D physics world. Please report it.");
     }
 
-    for (std::size_t index = 0; index < characters.size(); ++index) {
-        characters[index]->velocity = state.velocities[index];
-    }
-
-    std::size_t offset = 0;
-    for (Articulation3D* articulation : articulations) {
-        const std::size_t size = articulation->getStateSize();
-        articulation->readState(std::span<const float>(state.articulations).subspan(offset, size));
-        offset += size;
-    }
-
-    std::span<const float> vehicles = state.vehicles;
-    for (WheeledVehicle3D* vehicle : wheeledVehicles) {
-        vehicle->readState(vehicles.first(WheeledVehicle3D::kStateSize));
-        vehicles = vehicles.subspan(WheeledVehicle3D::kStateSize);
-    }
-    for (TrackedVehicle3D* vehicle : trackedVehicles) {
-        vehicle->readState(vehicles.first(TrackedVehicle3D::kStateSize));
-        vehicles = vehicles.subspan(TrackedVehicle3D::kStateSize);
-    }
-
-    for (std::size_t index = 0; index < forceFields.size(); ++index) {
-        forceFields[index]->time = state.times[index];
-    }
-
+    updateContactHandler();
     for (Motion& motion : motions) {
         motion.id = 0;
     }
 
     jointBreaks.clear();
     collectEvents();
-    findGrounds();
+}
+
+// The limits, the threads and the interpolation belong to the world that restores, which keeps them for its whole life and may differ in them from the one that saved.
+bool PhysicsWorld3D::restoreSettings(WorldState3D::Reader& reader) {
+    math::DVec3 savedOrigin;
+    WorldSettings3D saved;
+    if (!reader.read(savedOrigin) || !reader.read(saved)) {
+        return false;
+    }
+
+    setOrigin(savedOrigin);
+    saved.maxBodies = settings.maxBodies;
+    saved.maxBodyPairs = settings.maxBodyPairs;
+    saved.maxContactConstraints = settings.maxContactConstraints;
+    saved.threads = settings.threads;
+    saved.interpolate = settings.interpolate;
+    simulation->configure(saved);
+    settings = saved;
+    return reader.read(lastStep) && reader.readList(breakables) && reader.readList(softAttachments) && reader.readList(contactRules.ignoredCategories) && reader.readList(contactRules.ignoredGroups) && reader.readList(contactRules.materials);
+}
+
+bool PhysicsWorld3D::restoreShapes(WorldState3D::Reader& reader) {
+    collectShapedBodies();
+    for (const Simulation3D::BodyId id : transformIds) {
+        std::shared_ptr<const CollisionShape3D> shape;
+        if (!reader.take(shape)) {
+            return false;
+        }
+
+        if (shape != simulation->getBodyShape(id)) {
+            simulation->setBodyShape(id, shape, std::nullopt);
+        }
+    }
+
+    return true;
+}
+
+bool PhysicsWorld3D::restoreHelpers(WorldState3D::Reader& reader) {
+    return std::ranges::all_of(helpers, [&reader](WorldHelper3D* helper) { return helper->restoreState(reader); });
+}
+
+// A character gives its body the shape itself.
+void PhysicsWorld3D::collectShapedBodies() const {
+    simulation->collectBodies(transformIds);
+    std::erase_if(transformIds, [this](Simulation3D::BodyId id) { return simulation->getBodyOwner(id) == Simulation3D::BodyOwner::Character; });
 }
 
 void PhysicsWorld3D::encode(std::vector<std::byte>& bytes) const {

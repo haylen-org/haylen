@@ -43,6 +43,7 @@ TrackedVehicle3D::TrackedVehicle3D(PhysicsWorld3D& owner, Options settings) : wo
 
     ending = world.addDestroyHook([this] { destroy(); });
     world.trackedVehicles.push_back(this);
+    world.addHelper(*this);
 }
 
 TrackedVehicle3D::~TrackedVehicle3D() {
@@ -58,6 +59,7 @@ void TrackedVehicle3D::destroy() noexcept {
     // Ending the lifetime may let go of the last share of the vehicle, which stays until the call ends.
     const std::shared_ptr<TrackedVehicle3D> held = weak_from_this().lock();
     std::erase(world.trackedVehicles, this);
+    world.removeHelper(*this);
     ending.disconnect();
     motion.reset();
     world.changeSimulation().destroyBody(body.getId());
@@ -122,17 +124,6 @@ void TrackedVehicle3D::setInput(const Input& value) {
     }
 }
 
-void TrackedVehicle3D::writeState(std::vector<float>& values) const {
-    for (const float value : {input.forward, input.leftRatio, input.rightRatio, input.brake}) {
-        values.push_back(value);
-    }
-}
-
-// The motion takes its input back with the state of the simulation.
-void TrackedVehicle3D::readState(std::span<const float> values) noexcept {
-    input = {.forward = values[0], .leftRatio = values[1], .rightRatio = values[2], .brake = values[3]};
-}
-
 float TrackedVehicle3D::getEngineRPM() const {
     requireLive();
     return motion->getEngineRPM();
@@ -169,5 +160,22 @@ Body3D TrackedVehicle3D::getBody() const {
     requireLive();
     return body;
 }
+
+void TrackedVehicle3D::saveState(WorldState3D::Writer& state) const {
+    state.write(input);
+}
+
+// The motion takes its input back with the state of the simulation.
+bool TrackedVehicle3D::restoreState(WorldState3D::Reader& state) {
+    return state.read(input);
+}
+
+void TrackedVehicle3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+    hash.mix(static_cast<std::uint64_t>(options.wheels.size()));
+}
+
+// The motion holds the input in the state of the simulation, which the hash of the simulation covers.
+void TrackedVehicle3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
 
 } // namespace haylen::physics3d

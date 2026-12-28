@@ -17,6 +17,7 @@
 #include <variant>
 
 #include "3d/physics/jolt/BodyEvents3D.hpp"
+#include "3d/physics/jolt/BodySettings3D.hpp"
 #include "3d/physics/jolt/CollisionShape3D.hpp"
 #include "3d/physics/jolt/Converter3D.hpp"
 #include "3d/physics/jolt/DebugRenderer3D.hpp"
@@ -120,34 +121,50 @@ std::uint64_t Simulation3D::computeStateHash() const {
     return hasher.getHash();
 }
 
+// Jolt saves what its steps advance alone, and only for the bodies in the simulation, so the settings of every body and joint come first.
 void Simulation3D::saveState(std::vector<std::byte>& bytes) const {
     StateWriter3D writer(bytes);
+    writer.Write(subStep);
     system.GetBodies(layoutBodies);
     for (const JPH::BodyID& id : layoutBodies) {
-        const JPH::Body& body = getBody(Converter3D::fromJoltBody(id));
+        const BodyId place = Converter3D::fromJoltBody(id);
+        const JPH::Body& body = getBody(place);
         writer.Write(body.IsInBroadPhase());
+        if (body.IsSoftBody()) {
+            softBodies.saveSettings(place, writer);
+        } else {
+            writer.Write(BodySettings3D::of(body));
+            writer.Write(getBodyFilter(place));
+            writer.Write(getRecord(place).given);
+        }
+
         if (!body.IsInBroadPhase()) {
             body.SaveState(writer);
         }
     }
 
+    joints.saveSettings(writer);
     system.SaveState(writer);
     recorder.saveState(writer);
     for (const VirtualCharacter3D* character : virtualCharacters) {
         character->saveState(writer);
     }
 
-    joints.saveMotors(writer);
+    for (const DynamicCharacter3D* character : dynamicCharacters) {
+        character->saveState(writer);
+    }
 }
 
 // The bytes are those that a world of the same layout saved, so a part that Jolt, the recorder or a character cannot read, or bytes left after the last part, mean a defect of the engine.
 bool Simulation3D::restoreState(std::span<const std::byte> bytes) {
     StateReader3D reader(bytes);
+    reader.Read(subStep);
     system.GetBodies(layoutBodies);
     for (const JPH::BodyID& id : layoutBodies) {
-        restoreEnabled(id, reader);
+        restoreBody(id, reader);
     }
 
+    joints.restoreSettings(reader);
     if (!system.RestoreState(reader)) {
         return false;
     }
@@ -157,21 +174,31 @@ bool Simulation3D::restoreState(std::span<const std::byte> bytes) {
         character->restoreState(reader);
     }
 
-    joints.restoreMotors(reader);
+    for (DynamicCharacter3D* character : dynamicCharacters) {
+        character->restoreState(reader);
+    }
+
     return !reader.IsFailed() && reader.IsEOF();
 }
 
-// Jolt saves only the bodies in the simulation and wakes a body that the state holds awake wherever it is, so every body enters or leaves the simulation as the state had it first. One outside it is never awake and stands in no broad phase that a restore through the system would tell, so it reads its own state.
-void Simulation3D::restoreEnabled(const JPH::BodyID& id, StateReader3D& reader) {
-    JPH::Body& body = getBody(Converter3D::fromJoltBody(id));
+// Jolt wakes a body that the state holds awake wherever it is, so every body enters or leaves the simulation as the state had it first. One outside it is never awake and stands in no broad phase that a restore through the system would tell, so it reads its own state.
+void Simulation3D::restoreBody(const JPH::BodyID& id, StateReader3D& reader) {
+    const BodyId place = Converter3D::fromJoltBody(id);
+    JPH::Body& body = getBody(place);
     bool enabled = false;
     reader.Read(enabled);
-    if (enabled && !body.IsInBroadPhase()) {
-        system.GetBodyInterfaceNoLock().AddBody(id, JPH::EActivation::DontActivate);
-    }
-
     if (!enabled && body.IsInBroadPhase()) {
         system.GetBodyInterfaceNoLock().RemoveBody(id);
+    }
+
+    if (body.IsSoftBody()) {
+        softBodies.restoreSettings(place, reader);
+    } else {
+        restoreSettings(body, reader);
+    }
+
+    if (enabled && !body.IsInBroadPhase()) {
+        system.GetBodyInterfaceNoLock().AddBody(id, JPH::EActivation::DontActivate);
     }
 
     if (!enabled) {
@@ -179,17 +206,54 @@ void Simulation3D::restoreEnabled(const JPH::BodyID& id, StateReader3D& reader) 
     }
 }
 
+// The world gave the body its shape back, which a center of mass that the app set wraps again, so the state of the system places the body around the center that it had.
+void Simulation3D::restoreSettings(JPH::Body& body, StateReader3D& reader) {
+    BodySettings3D settings;
+    CollisionFilter3D filter;
+    const BodyId id = Converter3D::fromJoltBody(body.GetID());
+    Record& record = getRecord(id);
+    const std::optional<math::Vec3> center = record.given.centerOfMass;
+    reader.Read(settings);
+    reader.Read(filter);
+    reader.Read(record.given);
+
+    JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
+    bodies.SetMotionType(body.GetID(), settings.type, JPH::EActivation::DontActivate);
+    bodies.SetMotionQuality(body.GetID(), settings.quality);
+    if (record.given.centerOfMass != center) {
+        bodies.SetShape(body.GetID(), getJoltShape(record), false, JPH::EActivation::DontActivate);
+    }
+
+    JPH::MotionProperties& motion = *body.GetMotionPropertiesUnchecked();
+    if (motion.GetAllowedDOFs() != settings.axes) {
+        motion.SetMassProperties(settings.axes, getMass(record.given, *body.GetShape()));
+    }
+
+    settings.applyTo(body);
+    applyLayer(id, filter);
+    if (settings.contactCacheInvalid) {
+        bodies.InvalidateContactCache(body.GetID());
+    } else {
+        bodies.ValidateContactCache(body.GetID());
+    }
+}
+
 std::uint64_t Simulation3D::computeLayoutHash() const {
     StateHasher3D hasher;
     system.GetBodies(layoutBodies);
-    const JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
     for (const JPH::BodyID& id : layoutBodies) {
+        const JPH::Body& body = getBody(Converter3D::fromJoltBody(id));
         hasher.Write(id.GetIndexAndSequenceNumber());
-        hasher.Write(bodies.GetMotionType(id));
+        hasher.Write(body.GetBodyType());
+        if (body.IsSoftBody()) {
+            softBodies.hashLayout(Converter3D::fromJoltBody(id), hasher);
+        }
     }
 
+    joints.hashLayout(hasher);
     hasher.Write(static_cast<JPH::uint64>(system.GetConstraints().size()));
     hasher.Write(static_cast<JPH::uint64>(virtualCharacters.size()));
+    hasher.Write(static_cast<JPH::uint64>(dynamicCharacters.size()));
     return hasher.getHash();
 }
 
@@ -248,6 +312,14 @@ void Simulation3D::joinCharacter(VirtualCharacter3D& character) {
 
 void Simulation3D::leaveCharacter(VirtualCharacter3D& character) {
     std::erase(virtualCharacters, &character);
+}
+
+void Simulation3D::joinCharacter(DynamicCharacter3D& character) {
+    dynamicCharacters.push_back(&character);
+}
+
+void Simulation3D::leaveCharacter(DynamicCharacter3D& character) {
+    std::erase(dynamicCharacters, &character);
 }
 
 JPH::EMotionType Simulation3D::toJolt(Body3D::Type value) noexcept {
@@ -335,13 +407,15 @@ void Simulation3D::adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<con
 
     Record record;
     record.shape = std::move(shape);
-    record.mass = mass;
+    record.given.mass = mass;
     record.owner = BodyOwner::Character;
     records[slot] = std::move(record);
 }
 
 void Simulation3D::setCharacterBodyShape(BodyId id, std::shared_ptr<const physics3d::CollisionShape3D> shape) {
-    getRecord(id).shape = std::move(shape);
+    Record& record = getRecord(id);
+    joints.followCenter(id, CollisionShape3D::of(*shape).GetCenterOfMass() - CollisionShape3D::of(*record.shape).GetCenterOfMass());
+    record.shape = std::move(shape);
 }
 
 // The joints and the contacts of the body end with it, as they do for a body that the world destroys.
@@ -389,54 +463,34 @@ void Simulation3D::wakeAround(BodyId id, const std::optional<JPH::AABox>& before
     }
 }
 
-void Simulation3D::takeShape(Record& record, const std::shared_ptr<const physics3d::CollisionShape3D>& shape) const {
-    record.compound = nullptr;
-    record.children.clear();
-    if (shape->getKind() != physics3d::CollisionShape3D::Kind::MutableCompound) {
-        record.shape = shape;
-        return;
-    }
-
-    const auto& source = dynamic_cast<const JPH::MutableCompoundShape&>(CollisionShape3D::of(*shape));
-    record.compound = source.Clone();
-    record.children = std::get<physics3d::CollisionShape3D::MutableCompound>(shape->getGeometry()).children;
-    record.shape = makeCompoundShape(record);
-}
-
-// The shape of the engine that reports the own compound of a body, with the children it holds now.
-std::shared_ptr<const physics3d::CollisionShape3D> Simulation3D::makeCompoundShape(const Record& record) {
-    const physics3d::CollisionShape3D::MutableCompound held{.children = record.children};
-    return std::make_shared<const CollisionShape3D>(physics3d::CollisionShape3D::Kind::MutableCompound, JPH::RefConst<JPH::Shape>(record.compound.GetPtr()), CollisionShape3D::isSolid(*record.compound), held);
-}
-
 JPH::RefConst<JPH::Shape> Simulation3D::getJoltShape(const Record& record) const {
-    const JPH::RefConst<JPH::Shape> base = record.compound != nullptr ? JPH::RefConst<JPH::Shape>(record.compound.GetPtr()) : JPH::RefConst<JPH::Shape>(&CollisionShape3D::of(*record.shape));
-    if (!record.centerOfMass) {
+    const JPH::RefConst<JPH::Shape> base = &CollisionShape3D::of(*record.shape);
+    if (!record.given.centerOfMass) {
         return base;
     }
 
-    const JPH::Vec3 offset = Converter3D::toJolt(*record.centerOfMass) - base->GetCenterOfMass();
+    const JPH::Vec3 offset = Converter3D::toJolt(*record.given.centerOfMass) - base->GetCenterOfMass();
     JPH::OffsetCenterOfMassShapeSettings settings(offset, base);
     settings.SetEmbedded();
     return settings.Create().Get();
 }
 
 // A shape without a volume has no mass, and only static and kinematic bodies take one, which never use their mass, so their motion takes the mass that was set or a mass of one kilogram that Jolt needs.
-JPH::MassProperties Simulation3D::getMass(const Record& record, const JPH::Shape& shape) {
+JPH::MassProperties Simulation3D::getMass(const Mass& given, const JPH::Shape& shape) {
     if (!CollisionShape3D::isSolid(shape)) {
         JPH::MassProperties properties;
-        properties.mMass = record.mass.value_or(1.0F);
-        properties.mInertia = JPH::Mat44::sScale(record.inertia ? Converter3D::toJolt(*record.inertia) : JPH::Vec3::sReplicate(properties.mMass));
+        properties.mMass = given.mass.value_or(1.0F);
+        properties.mInertia = JPH::Mat44::sScale(given.inertia ? Converter3D::toJolt(*given.inertia) : JPH::Vec3::sReplicate(properties.mMass));
         return properties;
     }
 
     JPH::MassProperties properties = shape.GetMassProperties();
-    if (record.mass) {
-        properties.ScaleToMass(*record.mass);
+    if (given.mass) {
+        properties.ScaleToMass(*given.mass);
     }
 
-    if (record.inertia) {
-        properties.mInertia = JPH::Mat44::sScale(Converter3D::toJolt(*record.inertia));
+    if (given.inertia) {
+        properties.mInertia = JPH::Mat44::sScale(Converter3D::toJolt(*given.inertia));
     }
 
     return properties;
@@ -457,14 +511,18 @@ void Simulation3D::applyMass(BodyId id) {
     }
 
     JPH::MotionProperties& motion = *body.GetMotionProperties();
-    motion.SetMassProperties(motion.GetAllowedDOFs(), getMass(getRecord(id), *body.GetShape()));
+    motion.SetMassProperties(motion.GetAllowedDOFs(), getMass(getRecord(id).given, *body.GetShape()));
     motion.SetLinearVelocityClamped(motion.GetLinearVelocity());
     motion.SetAngularVelocityClamped(motion.GetAngularVelocity());
     wake(id);
 }
 
+// Jolt holds the points of a joint around the centers of mass of its bodies, so they follow a center that moves.
 void Simulation3D::applyShape(BodyId id) {
-    system.GetBodyInterfaceNoLock().SetShape(Converter3D::toJoltBody(id), getJoltShape(getRecord(id)), false, activationOf(id));
+    const JPH::Body& body = getBody(id);
+    const JPH::Vec3 center = body.GetShape()->GetCenterOfMass();
+    system.GetBodyInterfaceNoLock().SetShape(body.GetID(), getJoltShape(getRecord(id)), false, activationOf(id));
+    joints.followCenter(id, body.GetShape()->GetCenterOfMass() - center);
     applyMass(id);
 }
 
@@ -472,10 +530,8 @@ void Simulation3D::applyShape(BodyId id) {
 std::optional<Simulation3D::BodyId> Simulation3D::addBody(const Body3D::Options& options) {
     core::ContractChain::requireKnown(options.next, {}, Simulation3DClient::kName, "addBody");
     Record record;
-    takeShape(record, options.shape);
-    record.mass = options.mass;
-    record.inertia = options.inertia;
-    record.centerOfMass = options.centerOfMass;
+    record.shape = options.shape;
+    record.given = {.mass = options.mass, .inertia = options.inertia, .centerOfMass = options.centerOfMass};
 
     const JPH::RefConst<JPH::Shape> shape = getJoltShape(record);
     const bool moving = options.type != Body3D::Type::Static;
@@ -497,7 +553,7 @@ std::optional<Simulation3D::BodyId> Simulation3D::addBody(const Body3D::Options&
     creation.mMaxAngularVelocity = options.maxAngularSpeed;
     creation.mGravityFactor = options.gravityScale;
     creation.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
-    creation.mMassPropertiesOverride = getMass(record, *shape);
+    creation.mMassPropertiesOverride = getMass(record.given, *shape);
 
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
     JPH::Body* body = interface.CreateBody(creation);
@@ -581,7 +637,7 @@ Body3D::MotionLocks Simulation3D::getMotionLocks(BodyId id) const {
 void Simulation3D::setMotionLocks(BodyId id, const Body3D::MotionLocks& value) {
     JPH::Body& body = getBody(id);
     JPH::MotionProperties& motion = *body.GetMotionPropertiesUnchecked();
-    motion.SetMassProperties(toJolt(value), getMass(getRecord(id), *body.GetShape()));
+    motion.SetMassProperties(toJolt(value), getMass(getRecord(id).given, *body.GetShape()));
     motion.SetLinearVelocityClamped(motion.GetLinearVelocity());
     motion.SetAngularVelocityClamped(motion.GetAngularVelocity());
     wake(id);
@@ -644,7 +700,7 @@ math::Vec3 Simulation3D::getBodyVector(BodyId id, Body3D::Vector which) const {
     case Body3D::Vector::CenterOfMass:
         return Converter3D::fromJolt(body.GetShape()->GetCenterOfMass());
     case Body3D::Vector::Inertia: {
-        const JPH::Mat44 inertia = getMass(getRecord(id), *body.GetShape()).mInertia;
+        const JPH::Mat44 inertia = getMass(getRecord(id).given, *body.GetShape()).mInertia;
         return {inertia(0, 0), inertia(1, 1), inertia(2, 2)};
     }
     case Body3D::Vector::WorldCenter:
@@ -664,11 +720,11 @@ void Simulation3D::setBodyVector(BodyId id, Body3D::Vector which, math::Vec3 val
         interface.SetAngularVelocity(Converter3D::toJoltBody(id), Converter3D::toJolt(value));
         return;
     case Body3D::Vector::CenterOfMass:
-        getRecord(id).centerOfMass = value;
+        getRecord(id).given.centerOfMass = value;
         applyShape(id);
         return;
     case Body3D::Vector::Inertia:
-        getRecord(id).inertia = value;
+        getRecord(id).given.inertia = value;
         applyMass(id);
         return;
     case Body3D::Vector::WorldCenter:
@@ -681,7 +737,7 @@ float Simulation3D::getBodyValue(BodyId id, Body3D::Value which) const {
     const JPH::MotionProperties& motion = *body.GetMotionPropertiesUnchecked();
     switch (which) {
     case Body3D::Value::Mass:
-        return CollisionShape3D::isSolid(*body.GetShape()) || getRecord(id).mass ? getMass(getRecord(id), *body.GetShape()).mMass : 0.0F;
+        return CollisionShape3D::isSolid(*body.GetShape()) || getRecord(id).given.mass ? getMass(getRecord(id).given, *body.GetShape()).mMass : 0.0F;
     case Body3D::Value::LinearDamping:
         return motion.GetLinearDamping();
     case Body3D::Value::AngularDamping:
@@ -706,7 +762,7 @@ void Simulation3D::setBodyValue(BodyId id, Body3D::Value which, float value) {
     JPH::MotionProperties& motion = *body.GetMotionPropertiesUnchecked();
     switch (which) {
     case Body3D::Value::Mass:
-        getRecord(id).mass = value;
+        getRecord(id).given.mass = value;
         applyMass(id);
         return;
     case Body3D::Value::LinearDamping:
@@ -817,10 +873,7 @@ void Simulation3D::setCombineRule(BodyId id, Body3D::Material which, Body3D::Com
 }
 
 void Simulation3D::resetMass(BodyId id) {
-    Record& record = getRecord(id);
-    record.mass.reset();
-    record.inertia.reset();
-    record.centerOfMass.reset();
+    getRecord(id).given = {};
     applyShape(id);
 }
 
@@ -950,7 +1003,7 @@ std::shared_ptr<const physics3d::CollisionShape3D> Simulation3D::getBodyShape(Bo
 
 void Simulation3D::setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value, const std::optional<math::Box3D>& changed) {
     const std::optional<JPH::AABox> before = getReach(id);
-    takeShape(getRecord(id), value);
+    getRecord(id).shape = value;
     applyShape(id);
     if (!changed) {
         wakeAround(id, before);
@@ -960,49 +1013,51 @@ void Simulation3D::setBodyShape(BodyId id, const std::shared_ptr<const physics3d
 }
 
 std::size_t Simulation3D::getChildCount(BodyId id) const {
-    return getRecord(id).compound->GetNumSubShapes();
+    return getCompound(id).GetNumSubShapes();
+}
+
+std::vector<physics3d::CollisionShape3D::Child> Simulation3D::copyChildren(BodyId id) const {
+    return std::get<physics3d::CollisionShape3D::MutableCompound>(getRecord(id).shape->getGeometry()).children;
+}
+
+const JPH::MutableCompoundShape& Simulation3D::getCompound(BodyId id) const {
+    return dynamic_cast<const JPH::MutableCompoundShape&>(CollisionShape3D::of(*getRecord(id).shape));
 }
 
 // Jolt keeps the children of a compound around its center of mass, which moves as children change, so the body keeps where its shape is in the world.
-void Simulation3D::changeCompound(BodyId id, JPH::Vec3 previousCenter) {
+void Simulation3D::placeCompound(BodyId id, JPH::MutableCompoundShape& compound, std::vector<physics3d::CollisionShape3D::Child> children) {
     const std::optional<JPH::AABox> before = getReach(id);
-    Record& record = getRecord(id);
-    record.compound->AdjustCenterOfMass();
-    record.shape = makeCompoundShape(record);
-    if (record.centerOfMass) {
-        applyShape(id);
-    } else {
-        system.GetBodyInterfaceNoLock().NotifyShapeChanged(Converter3D::toJoltBody(id), previousCenter, false, activationOf(id));
-        applyMass(id);
-    }
-
+    compound.AdjustCenterOfMass();
+    const physics3d::CollisionShape3D::MutableCompound held{.children = std::move(children)};
+    getRecord(id).shape = std::make_shared<const CollisionShape3D>(physics3d::CollisionShape3D::Kind::MutableCompound, JPH::RefConst<JPH::Shape>(&compound), CollisionShape3D::isSolid(compound), held);
+    applyShape(id);
     wakeAround(id, before);
 }
 
 std::size_t Simulation3D::addChild(BodyId id, const physics3d::CollisionShape3D::Child& child) {
-    Record& record = getRecord(id);
-    const JPH::Vec3 previousCenter = record.compound->GetCenterOfMass();
-    const JPH::uint index = record.compound->AddShape(Converter3D::toJolt(child.position), Converter3D::toJolt(child.rotation), &CollisionShape3D::of(*child.shape));
-    record.children.push_back(child);
-    changeCompound(id, previousCenter);
+    const JPH::Ref<JPH::MutableCompoundShape> compound = getCompound(id).Clone();
+    const JPH::uint index = compound->AddShape(Converter3D::toJolt(child.position), Converter3D::toJolt(child.rotation), &CollisionShape3D::of(*child.shape));
+    std::vector<physics3d::CollisionShape3D::Child> children = copyChildren(id);
+    children.push_back(child);
+    placeCompound(id, *compound, std::move(children));
     return index;
 }
 
 void Simulation3D::removeChild(BodyId id, std::size_t index) {
-    Record& record = getRecord(id);
-    const JPH::Vec3 previousCenter = record.compound->GetCenterOfMass();
-    record.compound->RemoveShape(static_cast<JPH::uint>(index));
-    record.children.erase(record.children.begin() + static_cast<std::ptrdiff_t>(index));
-    changeCompound(id, previousCenter);
+    const JPH::Ref<JPH::MutableCompoundShape> compound = getCompound(id).Clone();
+    compound->RemoveShape(static_cast<JPH::uint>(index));
+    std::vector<physics3d::CollisionShape3D::Child> children = copyChildren(id);
+    children.erase(children.begin() + static_cast<std::ptrdiff_t>(index));
+    placeCompound(id, *compound, std::move(children));
 }
 
 void Simulation3D::setChildTransform(BodyId id, std::size_t index, const Body3D::Transform& value) {
-    Record& record = getRecord(id);
-    const JPH::Vec3 previousCenter = record.compound->GetCenterOfMass();
-    record.compound->ModifyShape(static_cast<JPH::uint>(index), Converter3D::toJolt(value.position), Converter3D::toJolt(value.rotation));
-    record.children[index].position = value.position;
-    record.children[index].rotation = value.rotation;
-    changeCompound(id, previousCenter);
+    const JPH::Ref<JPH::MutableCompoundShape> compound = getCompound(id).Clone();
+    compound->ModifyShape(static_cast<JPH::uint>(index), Converter3D::toJolt(value.position), Converter3D::toJolt(value.rotation));
+    std::vector<physics3d::CollisionShape3D::Child> children = copyChildren(id);
+    children[index].position = value.position;
+    children[index].rotation = value.rotation;
+    placeCompound(id, *compound, std::move(children));
 }
 
 std::optional<Simulation3D::SoftBodyId> Simulation3D::addSoftBody(const SoftBody3D::Options& options) {

@@ -174,7 +174,16 @@ local function rollBack(frame, present)
 end
 ```
 
-A state holds every body, soft body, joint and vehicle, the contacts between them, the motors and targets of every joint, every character with its place, turn and velocity, every articulation with the coordinates and velocities of its tree and the targets of its joints and the time of every force field, so the waves of a sea go back with the boats on them. Saving into a state that the app passes again reuses its memory, so a rollback that saves every step allocates nothing once its states are made. A world takes back only a state of a world that holds the same ones, made in the same order: its own state, or that of another world that the app builds the same way. A world that added or removed a body since the save refuses the state with a sentence that says so and stays as it was. The other settings of bodies and joints, such as the mass and friction of a body or the limits of a joint, stay as the app set them last, so a game that changes one of them while it plays sets it back itself. What the step hooks of the app keep, such as the input of a vehicle, belongs to the app, which keeps it next to the state.
+A state holds everything that the steps of the world read. So a game goes back over whatever happened since the save, such as a player who crouched, a crate that caught fire and lost its weight or a door that locked:
+
+- Every body and soft body with its place, its velocities, its sleep and every setting, such as its type, its shape, its mass, its friction, its filter and its pinned vertices.
+- Every joint with its settings, its motors and its targets, and the contacts between the bodies.
+- The settings, the contact rules and the origin of the world.
+- Every helper with its settings and what it keeps: characters with their shape, their ground and their velocity, vehicles and boats with their input, articulations with their trees, ragdolls with their motors, chains, grabbers with the body they hold, and force fields with the time of their waves.
+
+A state shares the shapes of the bodies, which never change once they are made, instead of copying them, so a level with large meshes saves as fast as one of boxes. A mutable compound whose children change gets a new shape at each change, so a state keeps the children that the body had. Saving into a state that the app passes again reuses its memory, so a rollback that saves every step allocates nothing once its states are made.
+
+A world takes back only a state of a world that holds the same bodies, joints and helpers, made in the same order: its own state, or that of another world that the app builds the same way. A world that added or removed one since the save, such as a joint that broke, refuses the state with a sentence that says so and stays as it was. A game that rolls back therefore keeps the bodies that it will need, and turns them off and on with `body.enabled`. What [senses](#senses-of-agents) remember, what contact listeners decide by and what the step hooks of the app keep belong to the app, which keeps them next to the state.
 
 A network model, a replay or a tool that saves the whole simulation at every step adds the world to the [snapshots](../lua-api/snapshots.md) as a part, which saves and restores it by the number of each step and reuses the states of the steps it discarded, so the world rolls back with the timers and the state of the game:
 
@@ -1340,6 +1349,8 @@ Every backend simulates bodies: it adds and moves them, steps them, pushes them,
 An app that asks for a capability that its backend does not name gets the error `unsupported`, such as `The 3D physics backend "dust" simulates no joints.` An option that needs a capability asks for it too, such as `locks` of a body, and a helper of the world fails as it is made and never inside a step. The app asks first with [`physics3d.capabilities`](../lua-api/physics3d.md#physics3dcapabilitiesbackend) or `world.capabilities`, and C++ with `Backend3D::getCapabilities` or `PhysicsWorld3D::getCapabilities`.
 
 The engine compares the functions of a backend with its capabilities. The registry checks those of the backend itself as it is added, and a new world checks those of the simulation that the backend makes for it. A function that is missing for a named capability, or that is there for one without a name, fails with a sentence that names both. In C++, a provider passes `this` to its base class, which leaves out of the table what the class does not override, so a forgotten function shows there too.
+
+A backend with `snapshots` saves what its own steps read, with every setting that the functions of bodies, soft bodies and joints change, since the world cannot tell which of them a solver keeps. The world saves the rest, the shapes of the bodies and the options of characters, and gives them back through `setBodyShape`, `setShape` with the fit `forced` and `configure` before it calls `restoreState`, whose state then takes the place of what those calls changed, such as the bodies that they woke.
 
 A backend may also leave out `getVelocityAt`, which needs no capability, since the world works it out from the velocities and the center of mass of the body.
 

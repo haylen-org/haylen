@@ -21,7 +21,7 @@ class LentRigidCharacterMotion3D final : public RigidCharacterMotion3DProvider {
     [[nodiscard]] BodyTransform3D getTransform() noexcept override;
     void setTransform(const BodyTransform3D& value) override;
     [[nodiscard]] CharacterMotion3DClient::Ground getGround() noexcept override;
-    [[nodiscard]] bool setShape(Shape3DClient shape) override;
+    [[nodiscard]] bool setShape(Shape3DClient shape, CharacterMotion3DClient::Fit fit) override;
     void configure(const RigidCharacterMotion3DClient::Options& options) override;
     [[nodiscard]] HaylenHandle getBodyId() noexcept override;
     void release() noexcept override;

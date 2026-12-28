@@ -6,11 +6,14 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/CollisionFilter3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/WorldHelper3D.hpp"
+#include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Fnv1a.hpp"
@@ -27,7 +30,7 @@ class ArticulationSolver3D;
 class PhysicsWorld3D;
 
 // An articulated body of a 3D world in reduced coordinates, such as a chain under a heavy load, a ragdoll that never comes apart, a crane or a robot arm: a tree of links whose state is the place of its root and the angles and offsets of its joints alone, so no joint can open, stretch or drift whatever the masses and loads, which the joints between separate bodies cannot promise. Each step solves the whole tree at once with its mass matrix, including its contacts with the bodies it touches, the limits of its joints and the springs that drive them, and then moves each link as a kinematic body of the world to where the tree puts it, so raycasts, contacts and nodes see the links as bodies and dynamic bodies are pushed by them. The links never collide with each other. It falls asleep as bodies do and wakes when something touches it, and its root holds to the world or to a body that carries it: a dynamic body that the tree and the world move together, or a kinematic or static body that moves the base of the tree as it moves. It owns its links, which the app reads but never moves, retypes, reshapes or destroys, and takes them out of the world when it is destroyed. It must go before its world, and the state that `PhysicsWorld3D::save` keeps and the hash of the world hold its state.
-class Articulation3D final {
+class Articulation3D final : public WorldHelper3D {
   public:
     static constexpr std::size_t kMaxLinks = 64;
     static constexpr int kMaxSubsteps = 16;
@@ -72,7 +75,7 @@ class Articulation3D final {
 
     // Throws `std::invalid_argument` with a sentence that names the option for no links, too many, a root that is not the first link, a parent that does not come before its link, a free joint below the root, a free root that hangs from a parent, a parent that is not a live body of the world, a shape that has no volume, values that are not finite or out of their range, limits that a joint does not take and the values that `PhysicsWorld3D::addBody` refuses, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed. An articulation that fails leaves none of its links in the world.
     Articulation3D(PhysicsWorld3D& owner, Options settings);
-    ~Articulation3D();
+    ~Articulation3D() override;
 
     Articulation3D(const Articulation3D&) = delete;
     Articulation3D& operator=(const Articulation3D&) = delete;
@@ -125,16 +128,20 @@ class Articulation3D final {
         return options;
     }
 
+    // The state of the helper, as `WorldHelper3D` describes.
+    void saveState(WorldState3D::Writer& state) const override;
+    [[nodiscard]] bool restoreState(WorldState3D::Reader& state) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
+
   private:
     friend class ArticulationIslands3D;
-    friend class PhysicsWorld3D;
 
-    // The time the tree has been still, whether it is awake and whether it still has to stop its links.
-    static constexpr std::size_t kSleepStateSize = 2;
+    // The name of the helper in the layout of a world.
+    static constexpr std::string_view kStateKind = "articulation3d";
 
-    // The velocities of the base that a parent carries, its angular velocity and the velocity of its origin, and the velocities of a dynamic parent that the tree gives it, which it keeps after the step of the world adds its gravity unless something else acts on it.
+    // The velocities of the base that a parent carries, its angular velocity and the velocity of its origin.
     static constexpr std::size_t kBaseDegrees = 6;
-    static constexpr std::size_t kParentStateSize = 6;
 
     // The meters and the change of the cosine of half the turn within which a parent still stands where a sleeping tree left it.
     static constexpr float kStillDistance = 1.0e-3F;
@@ -216,12 +223,6 @@ class Articulation3D final {
     // Places the links at once where the state puts them, after the app changed it.
     void placeLinks();
 
-    // The state of the tree, its coordinates, its velocities, the targets of its joints, the velocities that it gave a dynamic parent and then its sleep, which `PhysicsWorld3D::save` keeps. The hash of the world mixes all of it but the targets, which the app sets.
-    [[nodiscard]] std::size_t getStateSize() const noexcept;
-    void writeState(std::vector<float>& values) const;
-    void readState(std::span<const float> values);
-    void mixState(core::Fnv1a<std::uint64_t>& hash) const noexcept;
-
     PhysicsWorld3D& world;
     Options options;
     std::vector<Body3D> links;
@@ -232,6 +233,8 @@ class Articulation3D final {
     std::array<double, kBaseDegrees> held{};
     Body3D::Transform startTransform{};
     math::Vec3 startCenter{};
+
+    // The velocities that the tree gave a dynamic parent, which the parent keeps after the step of the world adds its gravity unless something else acts on it.
     math::Vec3 givenLinear{};
     math::Vec3 givenAngular{};
     float sleepTime = 0.0F;

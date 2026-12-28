@@ -669,4 +669,21 @@ void ArticulationDynamics3D::shiftOrigin(math::Vec3 offset) {
     update();
 }
 
+void ArticulationDynamics3D::saveState(WorldState3D::Writer& state) const {
+    state.writeList(std::span<const float>(positions));
+    state.writeList(std::span<const float>(velocities));
+    state.writeList(std::span<const float>(targets));
+    state.writeList(std::span<const Load>(loads));
+    state.write(joints.front().anchorInParent);
+}
+
+bool ArticulationDynamics3D::restoreState(WorldState3D::Reader& state) {
+    if (!state.readList(positions) || !state.readList(velocities) || !state.readList(targets) || !state.readList(loads) || !state.read(joints.front().anchorInParent)) {
+        return false;
+    }
+
+    update();
+    return true;
+}
+
 } // namespace haylen::physics3d

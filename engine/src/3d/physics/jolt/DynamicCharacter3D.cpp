@@ -1,5 +1,7 @@
 #include "3d/physics/jolt/DynamicCharacter3D.hpp"
 
+#include <cfloat>
+
 #include "3d/physics/jolt/CollisionShape3D.hpp"
 #include "3d/physics/jolt/Converter3D.hpp"
 #include "3d/physics/jolt/GroundReader3D.hpp"
@@ -28,6 +30,7 @@ DynamicCharacter3D::DynamicCharacter3D(Simulation3D& owner, const RigidCharacter
     character->AddToPhysicsSystem(JPH::EActivation::Activate, false);
     simulation.adoptCharacterBody(character->GetBodyID(), options.shape, options.mass);
     simulation.setCombineRule(Converter3D::fromJoltBody(character->GetBodyID()), Body3D::Material::Friction, Body3D::CombineRule::Minimum);
+    simulation.joinCharacter(*this);
 }
 
 // Jolt destroys the body with the character once it left the physics system.
@@ -36,6 +39,7 @@ DynamicCharacter3D::~DynamicCharacter3D() {
         return;
     }
 
+    simulation.leaveCharacter(*this);
     simulation.releaseCharacterBody(Converter3D::fromJoltBody(character->GetBodyID()));
     character->RemoveFromPhysicsSystem(false);
 }
@@ -46,6 +50,14 @@ bool DynamicCharacter3D::hasBody() const noexcept {
 
 std::optional<std::uint64_t> DynamicCharacter3D::getBodyId() const {
     return hasBody() ? std::optional(Converter3D::fromJoltBody(character->GetBodyID())) : std::nullopt;
+}
+
+void DynamicCharacter3D::saveState(JPH::StateRecorder& stream) const {
+    character->SaveState(stream);
+}
+
+void DynamicCharacter3D::restoreState(JPH::StateRecorder& stream) {
+    character->RestoreState(stream);
 }
 
 void DynamicCharacter3D::findGround() {
@@ -75,8 +87,8 @@ CharacterGround3D::Found DynamicCharacter3D::getGround() const {
     return GroundReader3D::read(*character);
 }
 
-bool DynamicCharacter3D::setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) {
-    if (!character->SetShape(&CollisionShape3D::of(*value), kShapeOverlap, false)) {
+bool DynamicCharacter3D::setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value, CharacterFit3D fit) {
+    if (!character->SetShape(&CollisionShape3D::of(*value), fit == CharacterFit3D::Checked ? kShapeOverlap : FLT_MAX, false)) {
         return false;
     }
 

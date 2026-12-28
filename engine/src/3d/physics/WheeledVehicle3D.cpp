@@ -55,6 +55,7 @@ WheeledVehicle3D::WheeledVehicle3D(PhysicsWorld3D& owner, Options settings) : wo
     ending = world.addDestroyHook([this] { destroy(); });
     steering = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { steer(deltaSeconds); });
     world.wheeledVehicles.push_back(this);
+    world.addHelper(*this);
 }
 
 WheeledVehicle3D::~WheeledVehicle3D() {
@@ -70,6 +71,7 @@ void WheeledVehicle3D::destroy() noexcept {
     // Ending the lifetime may let go of the last share of the vehicle, which stays until the call ends.
     const std::shared_ptr<WheeledVehicle3D> held = weak_from_this().lock();
     std::erase(world.wheeledVehicles, this);
+    world.removeHelper(*this);
     ending.disconnect();
     steering.disconnect();
     motion.reset();
@@ -195,18 +197,6 @@ void WheeledVehicle3D::steer(float deltaSeconds) {
     }
 }
 
-void WheeledVehicle3D::writeState(std::vector<float>& values) const {
-    for (const float value : {input.forward, input.right, input.brake, input.handBrake, applied}) {
-        values.push_back(value);
-    }
-}
-
-// The motion takes its input back with the state of the simulation.
-void WheeledVehicle3D::readState(std::span<const float> values) noexcept {
-    input = {.forward = values[0], .right = values[1], .brake = values[2], .handBrake = values[3]};
-    applied = values[4];
-}
-
 float WheeledVehicle3D::getSteering() const {
     requireLive();
     return applied;
@@ -248,5 +238,23 @@ Body3D WheeledVehicle3D::getBody() const {
     requireLive();
     return body;
 }
+
+void WheeledVehicle3D::saveState(WorldState3D::Writer& state) const {
+    state.write(input);
+    state.write(applied);
+}
+
+// The motion takes its input back with the state of the simulation.
+bool WheeledVehicle3D::restoreState(WorldState3D::Reader& state) {
+    return state.read(input) && state.read(applied);
+}
+
+void WheeledVehicle3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+    hash.mix(static_cast<std::uint64_t>(options.wheels.size()));
+}
+
+// The motion holds the input in the state of the simulation, which the hash of the simulation covers.
+void WheeledVehicle3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
 
 } // namespace haylen::physics3d

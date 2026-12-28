@@ -38,7 +38,7 @@ class LuaReachTest:
             "haylen/2d/navigation/delaunay/Delaunay2DPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua builds and walks its meshes with the backend `delaunay` through `haylen.navigation2d`.",
             "haylen/2d/nodes/NodePlacement2D.hpp": "The 2D node drawer splits the transforms of nodes with it, and Lua reads the transforms of the nodes.",
             "haylen/2d/nodes/NodeKeys2D.hpp": "The services of the contract find the trees that a call names by their keys with it, and Lua holds a tree itself.",
-            "haylen/2d/physics/StateBytes2D.hpp": "The simulations and the helpers of a 2D world write their saved state through it, and Lua saves and restores the world as a subject of the snapshots.",
+            "haylen/physics/StateBytes.hpp": "The simulations and the helpers of a world write their saved state through it, and Lua saves and restores the world as a subject of the snapshots.",
             "haylen/2d/physics/box2d/Box2DPlugin.hpp": "The program of an app adds the plugin before any Lua runs, and Lua names its backend `box2d` in the options of a world.",
             "haylen/2d/tiled/MapWriter2D.hpp": "A map writes its Tiled JSON through it, which Lua asks the map for.",
             "haylen/2d/tiled/ObjectFactories2D.hpp": "C++ apps spawn the objects of a map by their class, and Lua reads the objects of a map as tables.",

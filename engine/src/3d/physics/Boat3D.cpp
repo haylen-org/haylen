@@ -19,6 +19,7 @@ Boat3D::Boat3D(PhysicsWorld3D& owner, const ForceField3D& field, const Options& 
 
     check();
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    world.addHelper(*this);
 }
 
 Boat3D::~Boat3D() {
@@ -27,6 +28,7 @@ Boat3D::~Boat3D() {
 
 void Boat3D::destroy() noexcept {
     destroyed = true;
+    world.removeHelper(*this);
     hook.disconnect();
     inWater = false;
 }
@@ -132,5 +134,21 @@ void Boat3D::update(float deltaSeconds) {
     drag(forward, up, deltaSeconds);
     push(forward, up);
 }
+
+void Boat3D::saveState(WorldState3D::Writer& state) const {
+    state.write(input);
+    state.write(inWater);
+}
+
+bool Boat3D::restoreState(WorldState3D::Reader& state) {
+    return state.read(input) && state.read(inWater);
+}
+
+void Boat3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+// A boat advances nothing of its own: the app gives its input and its hull is a body of the world.
+void Boat3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
 
 } // namespace haylen::physics3d

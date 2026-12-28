@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 #include "3d/physics/CharacterChecks3D.hpp"
 #include "3d/physics/QueryValidator3D.hpp"
@@ -12,6 +14,7 @@
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/AngleLimit.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics3d {
 
@@ -44,6 +47,7 @@ Character3D::Character3D(PhysicsWorld3D& owner, Options settings) : world(owner)
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     ending = world.addDestroyHook([this] { destroy(); });
     world.characters.push_back(this);
+    world.addHelper(*this);
 }
 
 Character3D::~Character3D() {
@@ -59,6 +63,7 @@ void Character3D::destroy() noexcept {
     // Ending the lifetime may let go of the last share of the character, which stays until the call ends.
     const std::shared_ptr<Character3D> held = weak_from_this().lock();
     std::erase(world.characters, this);
+    world.removeHelper(*this);
     hook.disconnect();
     ending.disconnect();
     if (body) {
@@ -191,12 +196,77 @@ bool Character3D::isOnGround() const {
 bool Character3D::setShape(std::shared_ptr<const CollisionShape3D> value) {
     requireLive();
     CharacterChecks3D::checkShape(world, value);
-    if (!motion->setShape(value)) {
+    if (!motion->setShape(value, CharacterFit3D::Checked)) {
         return false;
     }
 
     options.shape = std::move(value);
     return true;
+}
+
+void Character3D::saveState(WorldState3D::Writer& state) const {
+    state.write(Settings::of(options));
+    state.write(velocity);
+    state.share(options.shape);
+}
+
+// The shape comes back without a look at the room around it, since the geometry of the world comes back after it, and only when it differs, so a character that kept its shape keeps the contacts of its body.
+bool Character3D::restoreState(WorldState3D::Reader& state) {
+    Settings settings;
+    std::shared_ptr<const CollisionShape3D> shape;
+    if (!state.read(settings) || !state.read(velocity) || !state.take(shape)) {
+        return false;
+    }
+
+    if (shape != options.shape) {
+        static_cast<void>(motion->setShape(shape, CharacterFit3D::Forced));
+        options.shape = std::move(shape);
+    }
+
+    settings.applyTo(options);
+    motion->configure(options);
+    return true;
+}
+
+void Character3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+    hash.mix(std::bit_cast<std::uint32_t>(options.padding));
+    hash.mix(std::bit_cast<std::uint32_t>(options.predictiveDistance));
+    hash.mix(static_cast<std::uint64_t>(options.innerBody));
+    hash.mix(static_cast<std::uint64_t>(options.innerShape != nullptr));
+}
+
+void Character3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    const auto [position, rotation] = motion->getTransform();
+    physics::StateBytes::mix(hash, {position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w, velocity.x, velocity.y, velocity.z});
+}
+
+Character3D::Settings Character3D::Settings::of(const Options& options) noexcept {
+    return {
+        .up = options.up,
+        .maxSlopeAngle = options.maxSlopeAngle,
+        .stepHeight = options.stepHeight,
+        .floorDistance = options.floorDistance,
+        .mass = options.mass,
+        .strength = options.strength,
+        .recoverySpeed = options.recoverySpeed,
+        .mask = options.mask,
+        .gravity = options.gravity,
+        .enabled = options.enabled,
+    };
+}
+
+void Character3D::Settings::applyTo(Options& target) const noexcept {
+    target.up = up;
+    target.maxSlopeAngle = maxSlopeAngle;
+    target.stepHeight = stepHeight;
+    target.floorDistance = floorDistance;
+    target.mass = mass;
+    target.strength = strength;
+    target.recoverySpeed = recoverySpeed;
+    target.mask = mask;
+    target.gravity = gravity;
+    target.enabled = enabled;
 }
 
 } // namespace haylen::physics3d

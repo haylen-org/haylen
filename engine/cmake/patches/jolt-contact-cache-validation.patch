@@ -1,0 +1,57 @@
+--- a/Jolt/Physics/Body/BodyInterface.cpp
++++ b/Jolt/Physics/Body/BodyInterface.cpp
+@@ -1095,4 +1095,11 @@
+ 		mBodyManager->InvalidateContactCacheForBody(lock.GetBody());
+ }
+ 
++void BodyInterface::ValidateContactCache(const BodyID &inBodyID)
++{
++	BodyLockWrite lock(*mBodyLockInterface, inBodyID);
++	if (lock.Succeeded())
++		mBodyManager->ValidateContactCacheForBody(lock.GetBody());
++}
++
+ JPH_NAMESPACE_END
+--- a/Jolt/Physics/Body/BodyInterface.h
++++ b/Jolt/Physics/Body/BodyInterface.h
+@@ -312,6 +312,9 @@
+ 	/// Set the Body::EFlags::InvalidateContactCache flag for the specified body. This means that the collision cache is invalid for any body pair involving that body until the next physics step.
+ 	void						InvalidateContactCache(const BodyID &inBodyID);
+ 
++	/// Reset the Body::EFlags::InvalidateContactCache flag for the specified body, as restoring a state needs that was saved while the collision cache of the body was valid.
++	void						ValidateContactCache(const BodyID &inBodyID);
++
+ private:
+ 	/// Helper function to activate a single body
+ 	JPH_INLINE void				ActivateBodyInternal(Body &ioBody) const;
+--- a/Jolt/Physics/Body/BodyManager.cpp
++++ b/Jolt/Physics/Body/BodyManager.cpp
+@@ -1088,6 +1088,16 @@
+ 	}
+ }
+ 
++void BodyManager::ValidateContactCacheForBody(Body &ioBody)
++{
++	if (ioBody.IsCollisionCacheInvalid())
++	{
++		lock_guard lock(mBodiesCacheInvalidMutex);
++		mBodiesCacheInvalid.erase(std::find(mBodiesCacheInvalid.begin(), mBodiesCacheInvalid.end(), ioBody.GetID()));
++		ioBody.ValidateContactCacheInternal();
++	}
++}
++
+ void BodyManager::ValidateContactCacheForAllBodies()
+ {
+ 	lock_guard lock(mBodiesCacheInvalidMutex);
+--- a/Jolt/Physics/Body/BodyManager.h
++++ b/Jolt/Physics/Body/BodyManager.h
+@@ -200,6 +200,9 @@
+ 	/// Set the Body::EFlags::InvalidateContactCache flag for the specified body. This means that the collision cache is invalid for any body pair involving that body until the next physics step.
+ 	void							InvalidateContactCacheForBody(Body &ioBody);
+ 
++	/// Reset the Body::EFlags::InvalidateContactCache flag for the specified body. All contact pairs in the contact cache involving only bodies without the flag will now be valid again.
++	void							ValidateContactCacheForBody(Body &ioBody);
++
+ 	/// Reset the Body::EFlags::InvalidateContactCache flag for all bodies. All contact pairs in the contact cache will now by valid again.
+ 	void							ValidateContactCacheForAllBodies();
+ 

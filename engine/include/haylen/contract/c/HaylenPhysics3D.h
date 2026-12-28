@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2482d6677c01416f6781d4ccf6d2273fc5721a1987d45cf8386ca2487ad2e395`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8333ad2845051ce640f6a6c92684425fecd2a8017e62794c18081935d1ab6910`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -134,6 +134,9 @@ static const uint64_t HAYLEN_PHYSICS3D_CONTACT_FILTER3D_CONTACT_MATERIAL_TYPE = 
 
 // Where a character stands.
 enum HaylenPhysics3DCharacterMotion3DGroundState { HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_GROUND_STATE_ON_GROUND = 0, HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_GROUND_STATE_ON_STEEP_GROUND = 1, HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_GROUND_STATE_NOT_SUPPORTED = 2, HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_GROUND_STATE_IN_AIR = 3 };
+
+// Whether a new shape needs room.
+enum HaylenPhysics3DCharacterMotion3DFit { HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_FIT_CHECKED = 0, HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_FIT_FORCED = 1 };
 
 // The motion of one step.
 typedef struct HaylenPhysics3DCharacterMotion3DMove {
@@ -1517,8 +1520,8 @@ typedef struct HaylenPhysics3DCharacterMotion3DTable {
     HaylenResult (*setTransform)(void* self, const HaylenPhysics3DBodyTransform3D* value, HaylenError* error);
     // Returns the ground under the character.
     void (*getGround)(void* self, HaylenPhysics3DCharacterMotion3DGround* result);
-    // Gives the character another shape of its backend when it fits where the character stands, and tells whether it fit.
-    HaylenResult (*setShape)(void* self, HaylenObject shape, bool* result, HaylenError* error);
+    // Gives the character another shape of its backend, only where it fits where the character stands unless the fit forces it, and tells whether the character took it. A shape that the character has already changes nothing.
+    HaylenResult (*setShape)(void* self, HaylenObject shape, uint32_t fit, bool* result, HaylenError* error);
     // Takes options that the character checked, keeping its shape and its place.
     HaylenResult (*configure)(void* self, const HaylenPhysics3DCharacterMotion3DOptions* options, HaylenError* error);
     // Returns the body that the character carries, or 0 without one.
@@ -1541,8 +1544,8 @@ typedef struct HaylenPhysics3DRigidCharacterMotion3DTable {
     HaylenResult (*setTransform)(void* self, const HaylenPhysics3DBodyTransform3D* value, HaylenError* error);
     // Returns the ground under the character.
     void (*getGround)(void* self, HaylenPhysics3DCharacterMotion3DGround* result);
-    // Gives the character another shape of its backend when it fits, and tells whether it fit.
-    HaylenResult (*setShape)(void* self, HaylenObject shape, bool* result, HaylenError* error);
+    // Gives the character another shape of its backend, only where it fits where the character stands unless the fit forces it, and tells whether the character took it. A shape that the character has already changes nothing.
+    HaylenResult (*setShape)(void* self, HaylenObject shape, uint32_t fit, bool* result, HaylenError* error);
     // Takes options that the character checked.
     HaylenResult (*configure)(void* self, const HaylenPhysics3DRigidCharacterMotion3DOptions* options, HaylenError* error);
     // Returns the body that the character carries, or 0 without one.
@@ -1605,13 +1608,13 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     // Hashes the whole state that the simulation advances bit for bit.
     // The pointer is null unless the backend names the capability `snapshots`.
     HaylenResult (*computeStateHash)(void* self, uint64_t* result, HaylenError* error);
-    // Writes the state that `computeStateHash` covers, with the state of the characters and of the contacts that the events follow, into the sink, in pieces that the caller appends in order.
+    // Writes the state that `computeStateHash` covers into the sink, in pieces that the caller appends in order, with everything else that the steps after a restore read: whether each body takes part, its type and every setting that the functions of bodies, soft bodies and joints change, the place and the ground of the characters, the contacts that the events follow and the bodies whose shape changed since the last step. The shapes stay out, since the world keeps them, as it keeps the options of characters.
     // The pointer is null unless the backend names the capability `snapshots`.
     HaylenResult (*saveState)(void* self, HaylenSink bytes, HaylenError* error);
-    // Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it.
+    // Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. The world first gives the bodies back the shapes and the characters the shapes and options that they had with that state, through `setBodyShape`, `setShape` and `configure`.
     // The pointer is null unless the backend names the capability `snapshots`.
     HaylenResult (*restoreState)(void* self, HaylenBytes state, bool* result, HaylenError* error);
-    // Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, with the type of each body, so a state restores only into a simulation that holds the same.
+    // Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, so a state restores only into a simulation that holds the same.
     // The pointer is null unless the backend names the capability `snapshots`.
     HaylenResult (*computeLayoutHash)(void* self, uint64_t* result, HaylenError* error);
     // Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot hold it, and returns 0 when the world holds `maxBodies` already.
@@ -1710,7 +1713,7 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     void (*getBodyFilter)(void* self, HaylenHandle body, HaylenPhysics3DSimulation3DFilter* result);
     // Changes which bodies a body collides with.
     HaylenResult (*setBodyFilter)(void* self, HaylenHandle body, const HaylenPhysics3DSimulation3DFilter* value, HaylenError* error);
-    // Returns the shape that a body took, or its own copy of a mutable compound, which the caller releases.
+    // Returns the shape that a body took, or its own copy of a mutable compound with the children that the body holds now, which a later change of the body leaves as it is, since a saved state of the world shares it. The caller releases it.
     HaylenResult (*getBodyShape)(void* self, HaylenHandle body, HaylenObject* result, HaylenError* error);
     // Gives a body another shape of this backend and wakes the bodies around the shape before and the new one, or only those around the part that changed.
     HaylenResult (*setBodyShape)(void* self, HaylenHandle body, HaylenObject shape, const HaylenPhysics3DSimulation3DShapeChange* change, HaylenError* error);

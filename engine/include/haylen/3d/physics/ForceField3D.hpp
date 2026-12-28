@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -9,8 +10,11 @@
 
 #include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
+#include "haylen/3d/physics/WorldHelper3D.hpp"
+#include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Obb3D.hpp"
@@ -23,7 +27,7 @@ namespace haylen::physics3d {
 class PhysicsWorld3D;
 
 // An area of a 3D world that acts on the awake dynamic bodies inside it before every step, in C++ without a call for each body: radial fields pull toward their center, like a magnet or the gravity of a small planet, or push away with a negative strength, directional fields push one way, like an area of other gravity or a jet of air, vortex fields swirl around their axis, wind fields drag bodies toward the velocity of their air and push the faces of soft bodies by the area they show it, and buoyancy fields are water that floats bodies by the volume they have under its surface. A field never wakes a body, so bodies that rest in it fall asleep, and changing the field wakes the bodies inside it. The field acts every step of its world until it is destroyed, so it must go before its world.
-class ForceField3D final {
+class ForceField3D final : public WorldHelper3D {
   public:
     enum class Kind : std::uint8_t {
         Radial,
@@ -83,7 +87,7 @@ class ForceField3D final {
 
     // Throws `std::invalid_argument` with a sentence that names the option for an area without size, a direction of zero, values that are not finite, negative drags, density or minimum distance, a rotation that is not of length one, an inverse square falloff without a minimum distance, water that is not a box, a flow map whose velocities do not fill its rows or are not finite and an exclusion without a size, with a rotation that is not of length one or with a body that is not a live body of the world.
     ForceField3D(PhysicsWorld3D& owner, const Options& settings);
-    ~ForceField3D();
+    ~ForceField3D() override;
 
     ForceField3D(const ForceField3D&) = delete;
     ForceField3D& operator=(const ForceField3D&) = delete;
@@ -128,9 +132,17 @@ class ForceField3D final {
         return bodyCount;
     }
 
+    // The state of the helper, as `WorldHelper3D` describes.
+    void saveState(WorldState3D::Writer& state) const override;
+    [[nodiscard]] bool restoreState(WorldState3D::Reader& state) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
+
   private:
     friend class Boat3D;
-    friend class PhysicsWorld3D;
+
+    // The name of the helper in the layout of a world.
+    static constexpr std::string_view kStateKind = "forceField3d";
 
     void check(const Options& value) const;
     // The current at a point of the water, its flow with the flow map there and without the motion of its waves.
@@ -150,6 +162,9 @@ class ForceField3D final {
 
     PhysicsWorld3D& world;
     Options options;
+
+    // The options as the last save shared them, so the states of the steps between two changes hold one copy of its waves and its flow map.
+    mutable std::shared_ptr<const Options> savedOptions;
     core::Connection hook;
     core::Connection originHook;
     bool destroyed = false;

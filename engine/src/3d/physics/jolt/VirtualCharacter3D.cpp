@@ -3,6 +3,7 @@
 #include <Jolt/Physics/Body/BodyLockInterface.h>
 
 #include <algorithm>
+#include <cfloat>
 
 #include "3d/physics/jolt/CollisionShape3D.hpp"
 #include "3d/physics/jolt/Converter3D.hpp"
@@ -74,23 +75,12 @@ void VirtualCharacter3D::configure(const Character3D::Options& value) {
     padding = value.padding;
 }
 
-void VirtualCharacter3D::saveState(JPH::StreamOut& stream) const {
-    stream.Write(character->GetPosition());
-    stream.Write(character->GetRotation());
-    stream.Write(character->GetLinearVelocity());
+void VirtualCharacter3D::saveState(JPH::StateRecorder& stream) const {
+    character->SaveState(stream);
 }
 
-void VirtualCharacter3D::restoreState(JPH::StreamIn& stream) {
-    JPH::RVec3 position;
-    JPH::Quat rotation;
-    JPH::Vec3 velocity;
-    stream.Read(position);
-    stream.Read(rotation);
-    stream.Read(velocity);
-    character->SetPosition(position);
-    character->SetRotation(rotation);
-    character->SetLinearVelocity(velocity);
-    refreshContacts();
+void VirtualCharacter3D::restoreState(JPH::StateRecorder& stream) {
+    character->RestoreState(stream);
 }
 
 void VirtualCharacter3D::refreshContacts() {
@@ -166,9 +156,10 @@ CharacterGround3D::Found VirtualCharacter3D::getGround() const {
 }
 
 // The new shape may overlap the geometry by a little more than the padding, which the next move resolves, as standing up from a crouch next to a wall does.
-bool VirtualCharacter3D::setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) {
+bool VirtualCharacter3D::setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value, CharacterFit3D fit) {
     const QueryFilter3D layerFilter(layers, mask, false);
-    if (!character->SetShape(&CollisionShape3D::of(*value), 1.5F * padding, {}, layerFilter, innerBodies, {}, allocator)) {
+    const float overlap = fit == CharacterFit3D::Checked ? 1.5F * padding : FLT_MAX;
+    if (!character->SetShape(&CollisionShape3D::of(*value), overlap, {}, layerFilter, innerBodies, {}, allocator)) {
         return false;
     }
 

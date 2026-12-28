@@ -173,13 +173,13 @@ class Simulation3D {
     // Hashes the whole state that the simulation advances bit for bit, so two runs that should match compare one number.
     [[nodiscard]] virtual std::uint64_t computeStateHash() const = 0;
 
-    // Writes the state that `computeStateHash` covers, with the state of the characters and of the contacts that the events follow, into the bytes after what they hold.
+    // Writes the state that `computeStateHash` covers into the bytes after what they hold, with everything else that the steps after a restore read: whether each body takes part, its type and every setting that the setters of bodies, soft bodies and joints change, such as a mass, a friction, a filter or a limit, the place and the ground of the characters, the contacts that the events follow and the bodies whose shape changed since the last step. The shapes stay out, since the world keeps them, as it keeps the options of characters.
     virtual void saveState(std::vector<std::byte>& bytes) const = 0;
 
-    // Takes back the state of bytes that `saveState` wrote in a simulation of the same layout, and returns false for bytes it cannot read to their end, after which the simulation may hold a part of them.
+    // Takes back the state of bytes that `saveState` wrote in a simulation of the same layout, once the world gave the bodies back the shapes and the characters the shapes and options that they had with that state, and returns false for bytes it cannot read to their end, after which the simulation may hold a part of them.
     [[nodiscard]] virtual bool restoreState(std::span<const std::byte> bytes) = 0;
 
-    // Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, with the type of each body, so a state restores only into a simulation that holds the same.
+    // Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, so a state restores only into a simulation that holds the same.
     [[nodiscard]] virtual std::uint64_t computeLayoutHash() const = 0;
 
     // Makes a body of options that the world checked, whose unset internal edge removal it set, and returns its id, or nothing when the world holds `maxBodies` already.

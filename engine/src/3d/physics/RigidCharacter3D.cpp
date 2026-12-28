@@ -39,6 +39,7 @@ RigidCharacter3D::RigidCharacter3D(PhysicsWorld3D& owner, Options settings) : wo
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float) { motion->findGround(); });
     ending = world.addDestroyHook([this] { destroy(); });
     world.rigidCharacters.push_back(this);
+    world.addHelper(*this);
 }
 
 RigidCharacter3D::~RigidCharacter3D() {
@@ -54,6 +55,7 @@ void RigidCharacter3D::destroy() noexcept {
     // Ending the lifetime may let go of the last share of the character, which stays until the call ends.
     const std::shared_ptr<RigidCharacter3D> held = weak_from_this().lock();
     std::erase(world.rigidCharacters, this);
+    world.removeHelper(*this);
     hook.disconnect();
     ending.disconnect();
     world.forgetBody(body.getId());
@@ -128,7 +130,7 @@ bool RigidCharacter3D::isOnGround() const {
 bool RigidCharacter3D::setShape(std::shared_ptr<const CollisionShape3D> value) {
     requireLive();
     CharacterChecks3D::checkShape(world, value);
-    if (!motion->setShape(value)) {
+    if (!motion->setShape(value, CharacterFit3D::Checked)) {
         return false;
     }
 
@@ -140,5 +142,34 @@ Body3D RigidCharacter3D::getBody() const {
     requireLive();
     return body;
 }
+
+void RigidCharacter3D::saveState(WorldState3D::Writer& state) const {
+    state.write(options.up);
+    state.write(options.maxSlopeAngle);
+    state.share(options.shape);
+}
+
+// The shape comes back without a look at the room around it, since the geometry of the world comes back after it, and only when it differs, so a character that kept its shape keeps the contacts of its body.
+bool RigidCharacter3D::restoreState(WorldState3D::Reader& state) {
+    std::shared_ptr<const CollisionShape3D> shape;
+    if (!state.read(options.up) || !state.read(options.maxSlopeAngle) || !state.take(shape)) {
+        return false;
+    }
+
+    if (shape != options.shape) {
+        static_cast<void>(motion->setShape(shape, CharacterFit3D::Forced));
+        options.shape = std::move(shape);
+    }
+
+    motion->configure(options);
+    return true;
+}
+
+void RigidCharacter3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+// The body of the character is a body of the world, whose state the hash of the simulation holds.
+void RigidCharacter3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
 
 } // namespace haylen::physics3d

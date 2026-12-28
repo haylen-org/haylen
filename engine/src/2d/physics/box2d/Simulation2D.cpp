@@ -388,30 +388,30 @@ void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
     const std::int32_t size = writeImage(bytes, start);
     std::memcpy(bytes.data() + start - sizeof(std::int32_t), &size, sizeof(std::int32_t));
 
-    StateBytes2D::write(bytes, settings);
-    StateBytes2D::write(bytes, lastStep);
-    StateBytes2D::write(bytes, static_cast<std::uint64_t>(droppingBodies.size()));
+    physics::StateBytes::write(bytes, settings);
+    physics::StateBytes::write(bytes, lastStep);
+    physics::StateBytes::write(bytes, static_cast<std::uint64_t>(droppingBodies.size()));
     for (const DroppingBody& dropping : droppingBodies) {
-        StateBytes2D::write(bytes, toLocalId(dropping.body));
-        StateBytes2D::write(bytes, dropping.seconds);
+        physics::StateBytes::write(bytes, toLocalId(dropping.body));
+        physics::StateBytes::write(bytes, dropping.seconds);
     }
 
-    StateBytes2D::write(bytes, static_cast<std::uint64_t>(heldVelocities.size()));
+    physics::StateBytes::write(bytes, static_cast<std::uint64_t>(heldVelocities.size()));
     for (const HeldVelocity& held : heldVelocities) {
-        StateBytes2D::write(bytes, toLocalId(held.body));
-        StateBytes2D::write(bytes, held.linear);
-        StateBytes2D::write(bytes, held.angular);
+        physics::StateBytes::write(bytes, toLocalId(held.body));
+        physics::StateBytes::write(bytes, held.linear);
+        physics::StateBytes::write(bytes, held.angular);
     }
 
-    StateBytes2D::write(bytes, static_cast<std::uint64_t>(sleepWatches.size()));
+    physics::StateBytes::write(bytes, static_cast<std::uint64_t>(sleepWatches.size()));
     for (const SleepWatch& watch : sleepWatches) {
-        StateBytes2D::write(bytes, toLocalId(watch.body));
-        StateBytes2D::write(bytes, watch.awake);
+        physics::StateBytes::write(bytes, toLocalId(watch.body));
+        physics::StateBytes::write(bytes, watch.awake);
     }
 
-    StateBytes2D::write(bytes, static_cast<std::uint64_t>(reshapedBodies.size()));
+    physics::StateBytes::write(bytes, static_cast<std::uint64_t>(reshapedBodies.size()));
     for (const BodyId body : reshapedBodies) {
-        StateBytes2D::write(bytes, toLocalId(body));
+        physics::StateBytes::write(bytes, toLocalId(body));
     }
 }
 
@@ -432,7 +432,7 @@ std::int32_t Simulation2D::writeImage(std::vector<std::byte>& bytes, std::size_t
 // Box2D keeps the ids of its bodies, parts and joints through a restore, so the handles of the world and what the simulation keeps by id stay valid. The threads and the interpolation belong to the world that restores, which may differ from the one that saved.
 bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
     std::int32_t size = 0;
-    if (!StateBytes2D::read(bytes, size) || size <= 0 || bytes.size() < static_cast<std::size_t>(size)) {
+    if (!physics::StateBytes::read(bytes, size) || size <= 0 || bytes.size() < static_cast<std::size_t>(size)) {
         return false;
     }
 
@@ -440,7 +440,7 @@ bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
     bytes = bytes.subspan(static_cast<std::size_t>(size));
     WorldSettings2D saved;
     float step = 0.0F;
-    if (!StateBytes2D::read(bytes, saved) || !StateBytes2D::read(bytes, step)) {
+    if (!physics::StateBytes::read(bytes, saved) || !physics::StateBytes::read(bytes, step)) {
         return false;
     }
 
@@ -485,7 +485,7 @@ void Simulation2D::giveBackParts() {
 
 bool Simulation2D::readDroppingBodies(std::span<const std::byte>& bytes) {
     std::uint64_t count = 0;
-    if (!StateBytes2D::read(bytes, count)) {
+    if (!physics::StateBytes::read(bytes, count)) {
         return false;
     }
 
@@ -493,7 +493,7 @@ bool Simulation2D::readDroppingBodies(std::span<const std::byte>& bytes) {
     for (std::uint64_t index = 0; index < count; ++index) {
         std::uint64_t body = 0;
         float seconds = 0.0F;
-        if (!StateBytes2D::read(bytes, body) || !StateBytes2D::read(bytes, seconds)) {
+        if (!physics::StateBytes::read(bytes, body) || !physics::StateBytes::read(bytes, seconds)) {
             return false;
         }
 
@@ -505,14 +505,14 @@ bool Simulation2D::readDroppingBodies(std::span<const std::byte>& bytes) {
 
 bool Simulation2D::readHeldVelocities(std::span<const std::byte>& bytes) {
     std::uint64_t count = 0;
-    if (!StateBytes2D::read(bytes, count)) {
+    if (!physics::StateBytes::read(bytes, count)) {
         return false;
     }
 
     heldVelocities.clear();
     for (std::uint64_t index = 0; index < count; ++index) {
         HeldVelocity held;
-        if (!StateBytes2D::read(bytes, held.body) || !StateBytes2D::read(bytes, held.linear) || !StateBytes2D::read(bytes, held.angular)) {
+        if (!physics::StateBytes::read(bytes, held.body) || !physics::StateBytes::read(bytes, held.linear) || !physics::StateBytes::read(bytes, held.angular)) {
             return false;
         }
 
@@ -525,14 +525,14 @@ bool Simulation2D::readHeldVelocities(std::span<const std::byte>& bytes) {
 
 bool Simulation2D::readSleepWatches(std::span<const std::byte>& bytes) {
     std::uint64_t count = 0;
-    if (!StateBytes2D::read(bytes, count)) {
+    if (!physics::StateBytes::read(bytes, count)) {
         return false;
     }
 
     sleepWatches.clear();
     for (std::uint64_t index = 0; index < count; ++index) {
         SleepWatch watch;
-        if (!StateBytes2D::read(bytes, watch.body) || !StateBytes2D::read(bytes, watch.awake)) {
+        if (!physics::StateBytes::read(bytes, watch.body) || !physics::StateBytes::read(bytes, watch.awake)) {
             return false;
         }
 
@@ -546,7 +546,7 @@ bool Simulation2D::readSleepWatches(std::span<const std::byte>& bytes) {
 // The parts came back with the geometry that they had, so the bodies whose shape changed before the save or after it take their shapes from them.
 bool Simulation2D::readReshapedBodies(std::span<const std::byte>& bytes) {
     std::uint64_t count = 0;
-    if (!StateBytes2D::read(bytes, count)) {
+    if (!physics::StateBytes::read(bytes, count)) {
         return false;
     }
 
@@ -557,7 +557,7 @@ bool Simulation2D::readReshapedBodies(std::span<const std::byte>& bytes) {
     reshapedBodies.clear();
     for (std::uint64_t index = 0; index < count; ++index) {
         std::uint64_t body = 0;
-        if (!StateBytes2D::read(bytes, body)) {
+        if (!physics::StateBytes::read(bytes, body)) {
             return false;
         }
 

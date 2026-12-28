@@ -2,9 +2,13 @@
 
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 #include "haylen/3d/physics/Body3D.hpp"
+#include "haylen/3d/physics/WorldHelper3D.hpp"
+#include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -14,7 +18,7 @@ namespace haylen::physics3d {
 class PhysicsWorld3D;
 
 // A hand that drags a dynamic body of a 3D world with a mouse, a finger or a controller. It holds the body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, which acts on the point with the mass that the point has, the weight of the body and its turn around its center of mass, so a point far from the center of mass follows as calmly as one on it at any step, and whose push stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it pulls flies off. A body that stops being dynamic or is destroyed slips out of the hand. The grabber acts every step of its world until it is destroyed, so it must go before its world.
-class Grabber3D final {
+class Grabber3D final : public WorldHelper3D {
   public:
     // The spring pulls with its frequency in hertz and its damping ratio, where 1 stops without a swing.
     struct Options {
@@ -26,7 +30,7 @@ class Grabber3D final {
 
     // Throws `std::invalid_argument` for a strength, frequency or damping ratio that is not positive and finite.
     Grabber3D(PhysicsWorld3D& owner, const Options& settings);
-    ~Grabber3D();
+    ~Grabber3D() override;
 
     Grabber3D(const Grabber3D&) = delete;
     Grabber3D& operator=(const Grabber3D&) = delete;
@@ -68,7 +72,19 @@ class Grabber3D final {
     // Throws as the constructor does.
     void setOptions(const Options& value);
 
+    // The state of the helper, as `WorldHelper3D` describes.
+    void saveState(WorldState3D::Writer& state) const override;
+    [[nodiscard]] bool restoreState(WorldState3D::Reader& state) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
+
   private:
+    // The name of the helper in the layout of a world.
+    static constexpr std::string_view kStateKind = "grabber3d";
+
+    // The id in a saved state of a grabber that holds no body, which no body has.
+    static constexpr std::uint64_t kNothing = ~std::uint64_t{0};
+
     static void check(const Options& value);
     [[nodiscard]] static math::Mat3 getEffectiveMass(const Body3D& body, math::Vec3 arm);
     void update(float deltaSeconds);

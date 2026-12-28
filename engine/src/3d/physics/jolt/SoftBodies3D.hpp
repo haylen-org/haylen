@@ -2,6 +2,8 @@
 
 #include <Jolt/Jolt.h>
 
+#include <Jolt/Core/StreamIn.h>
+#include <Jolt/Core/StreamOut.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/SoftBody/SoftBodyMotionProperties.h>
@@ -57,6 +59,13 @@ class SoftBodies3D final {
     void skin(SoftBodyId id, std::span<const math::Mat4> joints, bool hard);
     void collect(const math::Box3D& box, std::uint32_t mask, std::vector<SoftBodyId>& ids) const;
 
+    // Writes the settings of a soft body, its pinned vertices among them, which Jolt leaves out of its states, and takes them back.
+    void saveSettings(SoftBodyId id, JPH::StreamOut& stream) const;
+    void restoreSettings(SoftBodyId id, JPH::StreamIn& stream);
+
+    // Mixes what the state of a soft body needs to match.
+    void hashLayout(SoftBodyId id, JPH::StreamOut& hash) const;
+
   private:
     // A pinned vertex this near its target, in meters, stands at it.
     static constexpr float kStill = 1.0e-4F;
@@ -70,6 +79,24 @@ class SoftBodies3D final {
         std::vector<float> areas;
         JPH::Array<JPH::Mat44> joints;
         bool skinned = false;
+    };
+
+    // The settings of a soft body that its setters change, with the mass that its pinned vertices leave it.
+    struct Settings {
+        CollisionFilter3D filter{};
+        JPH::uint32 iterations = 0;
+        float pressure = 0.0F;
+        float linearDamping = 0.0F;
+        float maxLinearVelocity = 0.0F;
+        float gravityFactor = 0.0F;
+        float vertexRadius = 0.0F;
+        float friction = 0.0F;
+        float restitution = 0.0F;
+        bool skinned = false;
+        bool skinConstraints = false;
+        float inverseMass = 0.0F;
+        JPH::Vec3 inverseInertia = JPH::Vec3::sZero();
+        JPH::Quat inertiaRotation = JPH::Quat::sIdentity();
     };
 
     [[nodiscard]] JPH::Body& getBody(SoftBodyId id) const;

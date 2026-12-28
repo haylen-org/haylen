@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "haylen/3d/physics/Body3D.hpp"
@@ -12,7 +13,10 @@
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
+#include "haylen/3d/physics/WorldHelper3D.hpp"
+#include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -26,7 +30,7 @@ class PhysicsWorld3D;
 class TrackedVehicleMotion3D;
 
 // A vehicle of a 3D world that runs on two tracks, such as a tank or a bulldozer: a dynamic body, its chassis, held up by the wheels of its tracks on springs that cast down to the ground in every step, and driven by an engine through a gearbox into the driven wheel of each track, which moves every wheel of its track. It steers by running its tracks at different speeds, and turns on the spot when they run opposite ways. The vehicle drives every step of its world until it or its world is destroyed, and the object of the world must outlive it.
-class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicle3D> {
+class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicle3D>, public WorldHelper3D {
   public:
     // A wheel of a track, attached at `position` of the chassis, where its suspension starts, and travelling along `suspensionDirection` between the two lengths in meters, as a spring of the frequency in hertz and the damping ratio. The friction of the track on the ground under the wheel holds it along and across the direction of the vehicle. A track grips far more along than across, where its links slide so the vehicle can turn. Directions are in the space of the chassis.
     struct Wheel {
@@ -83,7 +87,7 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
 
     // Throws `std::invalid_argument` with a sentence that names the option for a missing shape or one without a volume, no wheels, a wheel without a track or in both, a track without wheels or whose driven wheel is not one of them, values out of range or not finite, `std::length_error` when the world holds `maxBodies` bodies already, and `std::logic_error` once the world is destroyed.
     TrackedVehicle3D(PhysicsWorld3D& owner, Options settings);
-    ~TrackedVehicle3D();
+    ~TrackedVehicle3D() override;
 
     TrackedVehicle3D(const TrackedVehicle3D&) = delete;
     TrackedVehicle3D& operator=(const TrackedVehicle3D&) = delete;
@@ -128,16 +132,18 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
         return options;
     }
 
-  private:
-    friend class PhysicsWorld3D;
+    // The state of the helper, as `WorldHelper3D` describes.
+    void saveState(WorldState3D::Writer& state) const override;
+    [[nodiscard]] bool restoreState(WorldState3D::Reader& state) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
 
-    // The numbers of the state of a vehicle: its input, which `PhysicsWorld3D::save` keeps next to what the simulation holds.
-    static constexpr std::size_t kStateSize = 4;
+  private:
+    // The name of the helper in the layout of a world.
+    static constexpr std::string_view kStateKind = "trackedVehicle3d";
 
     void check(const Options& value) const;
     void requireLive() const;
-    void writeState(std::vector<float>& values) const;
-    void readState(std::span<const float> values) noexcept;
 
     PhysicsWorld3D& world;
     Options options;

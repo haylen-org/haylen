@@ -28,7 +28,7 @@ void ContractSimulation3D::require(bool named, std::string_view lacks) const {
 }
 
 void ContractSimulation3D::trackBody(BodyId id, const std::shared_ptr<const CollisionShape3D>& shape) {
-    BodyShape body{.shape = shape, .children = {}, .copy = nullptr};
+    BodyShape body{.shape = shape, .children = {}, .copy = shape};
     if (shape->getKind() == CollisionShape3D::Kind::MutableCompound) {
         body.children = std::get<CollisionShape3D::MutableCompound>(shape->getGeometry()).children;
     }

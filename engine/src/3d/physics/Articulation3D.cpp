@@ -185,6 +185,7 @@ void Articulation3D::build() {
         }
 
         world.articulations.push_back(this);
+        world.addHelper(*this);
     } catch (...) {
         destroy();
         throw;
@@ -199,6 +200,7 @@ void Articulation3D::destroy() noexcept {
 
     destroyed = true;
     std::erase(world.articulations, this);
+    world.removeHelper(*this);
     ending.disconnect();
     origin.disconnect();
     for (std::size_t index = 0; index < links.size(); ++index) {
@@ -758,45 +760,26 @@ void Articulation3D::placeLinks() {
     }
 }
 
-std::size_t Articulation3D::getStateSize() const noexcept {
-    return dynamics->getPositions().size() + dynamics->getVelocities().size() + dynamics->getTargets().size() + kParentStateSize + kSleepStateSize;
+// The bodies of the links and the parent take their state back with the simulation, and the hash mixes all of the state but the targets and the pushes for the next step, which the app gives.
+void Articulation3D::saveState(WorldState3D::Writer& state) const {
+    dynamics->saveState(state);
+    state.write(givenLinear);
+    state.write(givenAngular);
+    state.write(sleepTime);
+    state.write(awake);
 }
 
-void Articulation3D::writeState(std::vector<float>& values) const {
-    const std::span<const float> positions = dynamics->getPositions();
-    const std::span<const float> speeds = dynamics->getVelocities();
-    const std::span<const float> targets = std::as_const(*dynamics).getTargets();
-    values.insert(values.end(), positions.begin(), positions.end());
-    values.insert(values.end(), speeds.begin(), speeds.end());
-    values.insert(values.end(), targets.begin(), targets.end());
-    for (const math::Vec3 given : {givenLinear, givenAngular}) {
-        values.push_back(given.x);
-        values.push_back(given.y);
-        values.push_back(given.z);
-    }
-
-    values.push_back(sleepTime);
-    values.push_back(awake ? 1.0F : 0.0F);
+bool Articulation3D::restoreState(WorldState3D::Reader& state) {
+    return dynamics->restoreState(state) && state.read(givenLinear) && state.read(givenAngular) && state.read(sleepTime) && state.read(awake);
 }
 
-// The bodies of the links come back with the state of the simulation, so only the tree reads where they stand again.
-void Articulation3D::readState(std::span<const float> values) {
-    const std::span<float> positions = dynamics->getPositions();
-    const std::span<float> speeds = dynamics->getVelocities();
-    const std::span<float> targets = dynamics->getTargets();
-    std::ranges::copy(values.first(positions.size()), positions.begin());
-    std::ranges::copy(values.subspan(positions.size(), speeds.size()), speeds.begin());
-    std::ranges::copy(values.subspan(positions.size() + speeds.size(), targets.size()), targets.begin());
-    const std::span<const float> given = values.subspan(positions.size() + speeds.size() + targets.size(), kParentStateSize);
-    givenLinear = {given[0], given[1], given[2]};
-    givenAngular = {given[3], given[4], given[5]};
-    const std::span<const float> sleep = values.last(kSleepStateSize);
-    sleepTime = sleep[0];
-    awake = sleep[1] != 0.0F;
-    dynamics->update();
+void Articulation3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+    hash.mix(static_cast<std::uint64_t>(links.size()));
+    hash.mix(static_cast<std::uint64_t>(dynamics->getDegrees()));
 }
 
-void Articulation3D::mixState(core::Fnv1a<std::uint64_t>& hash) const noexcept {
+void Articulation3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
     for (const std::span<const float> values : {dynamics->getPositions(), dynamics->getVelocities()}) {
         for (const float value : values) {
             hash.mix(std::bit_cast<std::uint32_t>(value));

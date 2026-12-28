@@ -18,7 +18,7 @@ class WorldHelper2D {
     WorldHelper2D(const WorldHelper2D&) = delete;
     WorldHelper2D& operator=(const WorldHelper2D&) = delete;
 
-    // Appends the state of the helper to the bytes through `StateBytes2D`.
+    // Appends the state of the helper to the bytes through `physics::StateBytes`.
     virtual void saveState(std::vector<std::byte>& bytes) const = 0;
 
     // Takes back the state that `saveState` appended from the front of the bytes and moves past it, or returns false for bytes that end first.

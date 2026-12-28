@@ -17,7 +17,7 @@
 #include "2d/physics/box2d/Queries2D.hpp"
 #include "2d/physics/box2d/StepTasks2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
-#include "haylen/2d/physics/StateBytes2D.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics2d::box2d {
 

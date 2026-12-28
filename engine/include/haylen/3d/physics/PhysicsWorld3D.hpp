@@ -50,11 +50,11 @@ namespace haylen::physics3d {
 class Articulation3D;
 class ArticulationIslands3D;
 class Character3D;
-class ForceField3D;
 class Ragdoll3D;
 class RigidCharacter3D;
 class TrackedVehicle3D;
 class WheeledVehicle3D;
+class WorldHelper3D;
 
 // A 3D physics world in meters, which the backend it was made with simulates. The world checks every value it receives, so each backend keeps the same contract, and reports once each limit that a step runs into.
 class PhysicsWorld3D final {
@@ -155,6 +155,10 @@ class PhysicsWorld3D final {
 
     // Runs the hooks before the step, solves the articulations, advances the world, breaks the joints loaded past their limits, records the transforms of the bodies that moved when the world interpolates and runs the hooks after the step. Throws `std::invalid_argument` for a negative time or one that is not a number.
     void step(float deltaSeconds);
+
+    // Adds a helper whose own state joins the saved states, the layout and the state hash of the world, as `WorldHelper3D` describes, until it is removed. The helper must outlive its place in the world. Adding a helper twice or removing one that the world does not hold does nothing. Throws `std::logic_error` once the world is destroyed.
+    void addHelper(WorldHelper3D& helper);
+    void removeHelper(WorldHelper3D& helper) noexcept;
 
     // Adds a function that runs at the given phase of every step until its connection or its owner ends or the world is destroyed, which is how helpers act on the world in C++. A hook may add and remove hooks, and may destroy the world, which ends the step: each phase runs the hooks it had when it began, except those that ended since. Throws `std::invalid_argument` without a function and `std::logic_error` once the world is destroyed.
     core::Connection addStepHook(StepPhase phase, StepHook hook, core::Lifetime owner = {});
@@ -316,10 +320,10 @@ class PhysicsWorld3D final {
     // Hashes the whole state that the steps advance bit for bit, so two runs that should match compare one number. Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] std::uint64_t computeStateHash() const;
 
-    // Writes the state of the world into `state`, reusing its memory: every body, soft body, joint and vehicle with the contacts that its steps advance, the motors and targets of every joint, every character with its place, turn and velocity, every articulation with the coordinates and velocities of its tree and the targets of its joints, and the time of every force field, so `restore` brings the world back to it and the steps after it run as they ran after the save, bit for bit, with the same state hash. What the hooks of the steps keep stays out, and the app keeps it itself. Throws `std::logic_error` once the world is destroyed.
+    // Writes the state of the world into `state`, reusing its memory: every body, soft body and joint with its settings and the contacts that its steps advance, the shape of every body and character, the settings, the contact rules and the origin of the world and the state of every helper, so `restore` brings the world back to it and the steps after it run as they ran after the save, bit for bit, with the same state hash. What the senses remember and what the hooks and the contact listeners of the app keep stays out, and the app keeps it itself. Throws `std::logic_error` once the world is destroyed.
     void save(WorldState3D& state) const;
 
-    // Takes the world back to a state that `save` wrote, in this world or in another one that holds the same bodies, soft bodies, joints, vehicles, characters, articulations and force fields, made in the same order. The bodies draw where the state puts them, without motion between. Throws `std::invalid_argument` with a sentence for a state that no world saved and for a state of a world that holds other ones, which leave the world as it was, and `std::logic_error` once the world is destroyed.
+    // Takes the world back to a state that `save` wrote, in this world or in another one that holds the same bodies, soft bodies, joints and helpers, made in the same order. The bodies draw where the state puts them, without motion between. Throws `std::invalid_argument` with a sentence for a state that no world saved and for a state of a world that holds other ones, which leave the world as it was, and `std::logic_error` once the world is destroyed.
     void restore(const WorldState3D& state);
 
     // Writes the portable state of the world into `bytes`, which it clears first, in a format of Haylen with a version that no update of the physics library changes: the gravity, every body that the app added with its type, the kind of its shape, its place, its velocities, its sleep and its properties, and every joint between those bodies with its state. A save of a game keeps the bytes in a file, and a server sends them to a player who joins a match or to every player to correct their worlds. The bodies of characters, vehicles and articulations, soft bodies and the joints that hold them stay out, and the app keeps their state itself. Throws `std::logic_error` once the world is destroyed.
@@ -421,7 +425,7 @@ class PhysicsWorld3D final {
     [[nodiscard]] Body3D::Transform blendMotion(Simulation3D::BodyId id, float blend) const;
     void checkTransforms(std::span<const Body3D> bodies, std::size_t valueCount) const;
 
-    // Fills `transformIds` with the ids of the bodies, the storage that every read and write of transforms reuses.
+    // Fills `transformIds` with the ids of the bodies, the storage that every read and write of transforms and every saved state reuses.
     void collectIds(std::span<const Body3D> bodies) const;
 
     // Counts the body that the simulation made, or throws `std::length_error` when the simulation made none because the world holds `maxBodies` bodies.
@@ -433,8 +437,19 @@ class PhysicsWorld3D final {
     // A teleport puts a body where the world did not see it move, so it draws there at once.
     void forgetMotion(Simulation3D::BodyId id);
 
-    // Finds the ground of every rigid character again, which a restored state put on other ground than the last step left it on.
+    // Finds the ground of every rigid character again, which a portable state put on other ground than the last step left it on.
     void findGrounds();
+
+    // Hashes the bodies, soft bodies and joints of the simulation and the helpers, which a state must match to restore.
+    [[nodiscard]] std::uint64_t computeLayoutHash() const;
+
+    // Takes back what a state holds beside the simulation, or returns false for a state that ends first.
+    [[nodiscard]] bool restoreSettings(WorldState3D::Reader& reader);
+    [[nodiscard]] bool restoreShapes(WorldState3D::Reader& reader);
+    [[nodiscard]] bool restoreHelpers(WorldState3D::Reader& reader);
+
+    // Fills `transformIds` with the bodies whose shape a state holds.
+    void collectShapedBodies() const;
 
     // The soft body leaves the simulation with its attachments.
     void destroySoftBody(Simulation3D::SoftBodyId id);
@@ -484,20 +499,18 @@ class PhysicsWorld3D final {
     bool destroyHooksWait = false;
     bool ending = false;
 
-    // The characters of the world in the order they were made, whose velocities a saved state holds.
-    std::vector<Character3D*> characters;
+    // The helpers in the order they were added, which saves, restores and hashes keep.
+    std::vector<WorldHelper3D*> helpers;
 
-    // The other helpers of the world that plugins reach, in the order they were made.
+    // The helpers of the world that plugins reach, in the order they were made.
+    std::vector<Character3D*> characters;
     std::vector<RigidCharacter3D*> rigidCharacters;
     std::vector<WheeledVehicle3D*> wheeledVehicles;
     std::vector<TrackedVehicle3D*> trackedVehicles;
     std::vector<Ragdoll3D*> ragdolls;
 
-    // The articulations of the world in the order they were made, whose trees a saved state and the hash hold.
+    // The articulations of the world in the order they were made, which each step solves.
     std::vector<Articulation3D*> articulations;
-
-    // The force fields of the world in the order they were made, whose times a saved state and the hash hold.
-    std::vector<ForceField3D*> forceFields;
 
     // Steps the articulations, once the world has one.
     std::unique_ptr<ArticulationIslands3D> articulationIslands;

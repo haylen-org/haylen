@@ -9,9 +9,9 @@
 
 #include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
-#include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics2d {
 
@@ -206,20 +206,20 @@ CharacterGround2D Character2D::getGround() const {
 
 void Character2D::saveState(std::vector<std::byte>& bytes) const {
     const CollisionShape2D::Capsule capsule = readCapsule(options.shape.get());
-    StateBytes2D::write(bytes, math::Vec3{capsule.first.y, capsule.second.y, capsule.radius});
-    StateBytes2D::write(bytes, options.maxSlopeAngle);
-    StateBytes2D::write(bytes, options.floorDistance);
-    StateBytes2D::write(bytes, position);
-    StateBytes2D::write(bytes, grounded);
-    StateBytes2D::write(bytes, onWall);
-    StateBytes2D::write(bytes, onCeiling);
+    physics::StateBytes::write(bytes, math::Vec3{capsule.first.y, capsule.second.y, capsule.radius});
+    physics::StateBytes::write(bytes, options.maxSlopeAngle);
+    physics::StateBytes::write(bytes, options.floorDistance);
+    physics::StateBytes::write(bytes, position);
+    physics::StateBytes::write(bytes, grounded);
+    physics::StateBytes::write(bytes, onWall);
+    physics::StateBytes::write(bytes, onCeiling);
     motion->saveState(bytes);
 }
 
 // A character leaves the world as it is destroyed, so a character that restores always has its motion. The parts of the simulation came back before it, so a shape that differs reaches the motion without a look at what stands around it.
 bool Character2D::restoreState(std::span<const std::byte>& bytes) {
     math::Vec3 saved;
-    if (!StateBytes2D::read(bytes, saved)) {
+    if (!physics::StateBytes::read(bytes, saved)) {
         return false;
     }
 
@@ -234,8 +234,8 @@ bool Character2D::restoreState(std::span<const std::byte>& bytes) {
         static_cast<void>(motion->setShape(options.shape, CharacterMotion2D::Fit::Forced));
     }
 
-    const bool settled = StateBytes2D::read(bytes, options.maxSlopeAngle) && StateBytes2D::read(bytes, options.floorDistance) && StateBytes2D::read(bytes, position);
-    if (!settled || !StateBytes2D::read(bytes, grounded) || !StateBytes2D::read(bytes, onWall) || !StateBytes2D::read(bytes, onCeiling)) {
+    const bool settled = physics::StateBytes::read(bytes, options.maxSlopeAngle) && physics::StateBytes::read(bytes, options.floorDistance) && physics::StateBytes::read(bytes, position);
+    if (!settled || !physics::StateBytes::read(bytes, grounded) || !physics::StateBytes::read(bytes, onWall) || !physics::StateBytes::read(bytes, onCeiling)) {
         return false;
     }
 
@@ -249,7 +249,7 @@ void Character2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
 
 void Character2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
     const CollisionShape2D::Capsule capsule = readCapsule(options.shape.get());
-    StateBytes2D::mix(hash, {capsule.first.y, capsule.second.y, capsule.radius, options.maxSlopeAngle, options.floorDistance, position.x, position.y});
+    physics::StateBytes::mix(hash, {capsule.first.y, capsule.second.y, capsule.radius, options.maxSlopeAngle, options.floorDistance, position.x, position.y});
     hash.mix((grounded ? 1U : 0U) | (onWall ? 2U : 0U) | (onCeiling ? 4U : 0U));
     motion->hashState(hash);
 }

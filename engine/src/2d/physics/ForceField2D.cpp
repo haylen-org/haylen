@@ -7,9 +7,9 @@
 #include "2d/physics/ValueValidator2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
-#include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics2d {
 
@@ -402,39 +402,39 @@ std::vector<math::Vec2> ForceField2D::clip(std::vector<math::Vec2> polygon) cons
 
 // The area, the kind, the filter and the bodies of the exclusions belong to the layout, so the state holds what the setters change besides them and the count of the last step.
 void ForceField2D::saveState(std::vector<std::byte>& bytes) const {
-    StateBytes2D::write(bytes, options.enabled);
-    StateBytes2D::write(bytes, options.position);
-    StateBytes2D::write(bytes, options.direction);
-    StateBytes2D::write(bytes, options.flow);
+    physics::StateBytes::write(bytes, options.enabled);
+    physics::StateBytes::write(bytes, options.position);
+    physics::StateBytes::write(bytes, options.direction);
+    physics::StateBytes::write(bytes, options.flow);
     for (const float value : {options.strength, options.density, options.linearDrag, options.angularDrag, options.airDrag, options.lift}) {
-        StateBytes2D::write(bytes, value);
+        physics::StateBytes::write(bytes, value);
     }
 
     for (const Exclusion& exclusion : options.exclusions) {
-        StateBytes2D::write(bytes, exclusion.position);
-        StateBytes2D::write(bytes, exclusion.rotation);
-        StateBytes2D::write(bytes, exclusion.size);
+        physics::StateBytes::write(bytes, exclusion.position);
+        physics::StateBytes::write(bytes, exclusion.rotation);
+        physics::StateBytes::write(bytes, exclusion.size);
     }
 
-    StateBytes2D::write(bytes, static_cast<std::uint64_t>(bodyCount));
+    physics::StateBytes::write(bytes, static_cast<std::uint64_t>(bodyCount));
 }
 
 bool ForceField2D::restoreState(std::span<const std::byte>& bytes) {
-    const bool placed = StateBytes2D::read(bytes, options.enabled) && StateBytes2D::read(bytes, options.position) && StateBytes2D::read(bytes, options.direction) && StateBytes2D::read(bytes, options.flow);
-    const bool strengths = placed && StateBytes2D::read(bytes, options.strength) && StateBytes2D::read(bytes, options.density) && StateBytes2D::read(bytes, options.linearDrag);
-    const bool drags = strengths && StateBytes2D::read(bytes, options.angularDrag) && StateBytes2D::read(bytes, options.airDrag) && StateBytes2D::read(bytes, options.lift);
+    const bool placed = physics::StateBytes::read(bytes, options.enabled) && physics::StateBytes::read(bytes, options.position) && physics::StateBytes::read(bytes, options.direction) && physics::StateBytes::read(bytes, options.flow);
+    const bool strengths = placed && physics::StateBytes::read(bytes, options.strength) && physics::StateBytes::read(bytes, options.density) && physics::StateBytes::read(bytes, options.linearDrag);
+    const bool drags = strengths && physics::StateBytes::read(bytes, options.angularDrag) && physics::StateBytes::read(bytes, options.airDrag) && physics::StateBytes::read(bytes, options.lift);
     if (!drags) {
         return false;
     }
 
     for (Exclusion& exclusion : options.exclusions) {
-        if (!StateBytes2D::read(bytes, exclusion.position) || !StateBytes2D::read(bytes, exclusion.rotation) || !StateBytes2D::read(bytes, exclusion.size)) {
+        if (!physics::StateBytes::read(bytes, exclusion.position) || !physics::StateBytes::read(bytes, exclusion.rotation) || !physics::StateBytes::read(bytes, exclusion.size)) {
             return false;
         }
     }
 
     std::uint64_t count = 0;
-    if (!StateBytes2D::read(bytes, count)) {
+    if (!physics::StateBytes::read(bytes, count)) {
         return false;
     }
 
@@ -451,10 +451,10 @@ void ForceField2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
 }
 
 void ForceField2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
-    StateBytes2D::mix(hash, {options.position.x, options.position.y, options.direction.x, options.direction.y, options.flow.x, options.flow.y});
-    StateBytes2D::mix(hash, {options.strength, options.density, options.linearDrag, options.angularDrag, options.airDrag, options.lift});
+    physics::StateBytes::mix(hash, {options.position.x, options.position.y, options.direction.x, options.direction.y, options.flow.x, options.flow.y});
+    physics::StateBytes::mix(hash, {options.strength, options.density, options.linearDrag, options.angularDrag, options.airDrag, options.lift});
     for (const Exclusion& exclusion : options.exclusions) {
-        StateBytes2D::mix(hash, {exclusion.position.x, exclusion.position.y, exclusion.rotation, exclusion.size.x, exclusion.size.y});
+        physics::StateBytes::mix(hash, {exclusion.position.x, exclusion.position.y, exclusion.rotation, exclusion.size.x, exclusion.size.y});
     }
 
     hash.mix(options.enabled ? 1U : 0U);

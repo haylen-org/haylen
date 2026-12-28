@@ -16,9 +16,9 @@
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
-#include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/physics/StateBytes.hpp"
 
 namespace haylen::physics2d {
 
@@ -880,12 +880,12 @@ void Fluid2D::step(float deltaSeconds) {
 
 // Each step starts its positions of the step before from the particles, so the state holds the particles alone, whose count the app changes.
 void Fluid2D::saveState(std::vector<std::byte>& bytes) const {
-    StateBytes2D::writeList(bytes, std::span<const math::Vec2>(positions));
-    StateBytes2D::writeList(bytes, std::span<const math::Vec2>(velocities));
+    physics::StateBytes::writeList(bytes, std::span<const math::Vec2>(positions));
+    physics::StateBytes::writeList(bytes, std::span<const math::Vec2>(velocities));
 }
 
 bool Fluid2D::restoreState(std::span<const std::byte>& bytes) {
-    if (!StateBytes2D::readList(bytes, positions) || !StateBytes2D::readList(bytes, velocities) || velocities.size() != positions.size()) {
+    if (!physics::StateBytes::readList(bytes, positions) || !physics::StateBytes::readList(bytes, velocities) || velocities.size() != positions.size()) {
         return false;
     }
 
@@ -900,7 +900,7 @@ void Fluid2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
 void Fluid2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
     hash.mix(static_cast<std::uint64_t>(positions.size()));
     for (std::size_t index = 0; index < positions.size(); ++index) {
-        StateBytes2D::mix(hash, {positions[index].x, positions[index].y, velocities[index].x, velocities[index].y});
+        physics::StateBytes::mix(hash, {positions[index].x, positions[index].y, velocities[index].x, velocities[index].y});
     }
 }
 

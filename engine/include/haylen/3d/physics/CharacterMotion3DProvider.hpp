@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8cb42c4a8447cd80e87860ad37e6ae5cac4630fca236bd3607c2c367e69fbc07`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `64803ea2fddf017ade38ff4f7aaad862e8ad787c429988433a417ca61958d8b4`.
 #pragma once
 
 #include <cstdint>
@@ -49,7 +49,7 @@ class CharacterMotion3DProvider {
     [[nodiscard]] virtual BodyTransform3D getTransform() noexcept = 0;
     virtual void setTransform(const BodyTransform3D& value) = 0;
     [[nodiscard]] virtual CharacterMotion3DClient::Ground getGround() noexcept = 0;
-    [[nodiscard]] virtual bool setShape(Shape3DClient shape) = 0;
+    [[nodiscard]] virtual bool setShape(Shape3DClient shape, CharacterMotion3DClient::Fit fit) = 0;
     virtual void configure(const CharacterMotion3DClient::Options& options) = 0;
     [[nodiscard]] virtual HaylenHandle getBodyId() noexcept = 0;
     virtual void release() noexcept = 0;
@@ -88,11 +88,11 @@ class CharacterMotion3DProvider {
         haylen::core::ContractGuard::call([&]() noexcept { *result = CharacterMotion3DClient::Ground::toC(static_cast<CharacterMotion3DProvider*>(self)->getGround()); });
     }
 
-    static HaylenResult setShapeEntry(void* self, HaylenObject shape, bool* result, HaylenError* error) noexcept {
+    static HaylenResult setShapeEntry(void* self, HaylenObject shape, uint32_t fit, bool* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, [&] {
             haylen::core::ContractArguments::require(shape, CharacterMotion3DClient::kName, "setShape", "shape");
-            *result = static_cast<CharacterMotion3DProvider*>(self)->setShape(Shape3DClient(shape));
+            *result = static_cast<CharacterMotion3DProvider*>(self)->setShape(Shape3DClient(shape), static_cast<CharacterMotion3DClient::Fit>(fit));
         });
         // clang-format on
     }

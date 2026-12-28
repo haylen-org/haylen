@@ -28,6 +28,7 @@ class JobSystem;
 
 namespace haylen::physics3d::jolt {
 
+class DynamicCharacter3D;
 class StateReader3D;
 class VirtualCharacter3D;
 
@@ -179,19 +180,24 @@ class Simulation3D final : public physics3d::Simulation3D {
     void setCharacterBodyShape(BodyId id, std::shared_ptr<const physics3d::CollisionShape3D> shape);
     void releaseCharacterBody(BodyId id);
 
-    // The virtual characters of the simulation in the order they joined, which its states save after the system.
+    // The characters of the simulation in the order they joined, which its states save after the system.
     void joinCharacter(VirtualCharacter3D& character);
     void leaveCharacter(VirtualCharacter3D& character);
+    void joinCharacter(DynamicCharacter3D& character);
+    void leaveCharacter(DynamicCharacter3D& character);
 
   private:
-    // What a body keeps beside its body of Jolt: the shape it took, its own copy of a mutable compound with the children it holds, and the mass, inertia and center of mass that were set.
-    struct Record {
-        std::shared_ptr<const physics3d::CollisionShape3D> shape;
-        JPH::Ref<JPH::MutableCompoundShape> compound;
-        std::vector<physics3d::CollisionShape3D::Child> children;
+    // The mass, inertia and center of mass that the app set in place of those of the shape of a body.
+    struct Mass {
         std::optional<float> mass;
         std::optional<math::Vec3> inertia;
         std::optional<math::Vec3> centerOfMass;
+    };
+
+    // What a body keeps beside its body of Jolt.
+    struct Record {
+        std::shared_ptr<const physics3d::CollisionShape3D> shape;
+        Mass given;
         BodyOwner owner = BodyOwner::World;
     };
 
@@ -211,8 +217,8 @@ class Simulation3D final : public physics3d::Simulation3D {
     // The shape the body of Jolt takes: the shape of the record, wrapped to move its center of mass when one was set.
     [[nodiscard]] JPH::RefConst<JPH::Shape> getJoltShape(const Record& record) const;
 
-    // The mass properties of the shape with the mass and inertia of the record.
-    [[nodiscard]] static JPH::MassProperties getMass(const Record& record, const JPH::Shape& shape);
+    // The mass properties of the shape with the mass and inertia that were set.
+    [[nodiscard]] static JPH::MassProperties getMass(const Mass& given, const JPH::Shape& shape);
 
     void wake(BodyId id);
 
@@ -227,8 +233,9 @@ class Simulation3D final : public physics3d::Simulation3D {
     void wakeAround(BodyId id, const std::optional<JPH::AABox>& before);
     void placeBody(BodyId id, const JPH::RVec3& position, const JPH::Quat& rotation);
 
-    // Brings the body into the simulation or takes it out as the state had it, with its own state when it stood outside.
-    void restoreEnabled(const JPH::BodyID& id, StateReader3D& reader);
+    // Gives the body its settings of the state and brings it into the simulation or takes it out as the state had it, with its own state when it stood outside.
+    void restoreBody(const JPH::BodyID& id, StateReader3D& reader);
+    void restoreSettings(JPH::Body& body, StateReader3D& reader);
 
     // Gives a dynamic body the mass of its record and shape, with its locks, and drops the velocities along the locked axes.
     void applyMass(BodyId id);
@@ -236,13 +243,11 @@ class Simulation3D final : public physics3d::Simulation3D {
     // Gives the body the shape of its record, keeping where its shape is in the world, and its mass.
     void applyShape(BodyId id);
 
-    // A mutable compound becomes the own copy of the body, and every other shape is shared.
-    void takeShape(Record& record, const std::shared_ptr<const physics3d::CollisionShape3D>& shape) const;
+    [[nodiscard]] const JPH::MutableCompoundShape& getCompound(BodyId id) const;
+    [[nodiscard]] std::vector<physics3d::CollisionShape3D::Child> copyChildren(BodyId id) const;
 
-    [[nodiscard]] static std::shared_ptr<const physics3d::CollisionShape3D> makeCompoundShape(const Record& record);
-
-    // Tells Jolt that the own compound of a body changed, and remakes the shape of the engine that reports it.
-    void changeCompound(BodyId id, JPH::Vec3 previousCenter);
+    // Gives the body a changed copy of its compound with the children of the copy. A change never touches the compound that the body has, which the states and the app share.
+    void placeCompound(BodyId id, JPH::MutableCompoundShape& compound, std::vector<physics3d::CollisionShape3D::Child> children);
 
     [[nodiscard]] static JPH::EMotionType toJolt(Body3D::Type value) noexcept;
     [[nodiscard]] static JPH::EAllowedDOFs toJolt(const Body3D::MotionLocks& value) noexcept;
@@ -265,9 +270,10 @@ class Simulation3D final : public physics3d::Simulation3D {
     Queries3D queries{system, layers};
     SoftBodies3D softBodies{system, layers, allocator};
 
-    // The characters of the world, which block each other, and the virtual characters that save their state.
+    // The virtual characters of the world, which block each other, and the characters that save their state.
     JPH::CharacterVsCharacterCollisionSimple characters;
     std::vector<VirtualCharacter3D*> virtualCharacters;
+    std::vector<DynamicCharacter3D*> dynamicCharacters;
 
     // The ids of the bodies, which the hash of the layout and the list of the bodies reuse.
     mutable JPH::BodyIDVector layoutBodies;

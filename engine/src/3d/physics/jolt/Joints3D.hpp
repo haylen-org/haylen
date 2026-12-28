@@ -86,12 +86,18 @@ class Joints3D final {
     // Gives the step after the joints that the step that ended went without.
     void endStep();
 
-    // Writes the motors and targets of every joint, which the app sets while a world runs, and takes them back, so a restored world drives them as it did after the save.
-    void saveMotors(JPH::StreamOut& stream) const;
-    void restoreMotors(JPH::StreamIn& stream);
+    // Moves the points of the joints of the body in its space as its center of mass moved, which Jolt holds them around, so they stay where they are on the body.
+    void followCenter(BodyId body, JPH::Vec3Arg moved);
+
+    // Writes the settings of every joint, which the app changes while a world runs and Jolt leaves out of its states, and takes them back before the state of the constraints.
+    void saveSettings(JPH::StreamOut& stream) const;
+    void restoreSettings(JPH::StreamIn& stream);
+
+    // Mixes the joints that a state needs to match.
+    void hashLayout(JPH::StreamOut& hash) const;
 
   private:
-    // A joint in its slot: the constraint, the bodies it holds, the motors, springs, targets and axes as the app set them, which the constraint follows, the hinges, or the hinge and the slider, that a gear or a rack and pinion follows, how a body on a path turns and the share of the path where it started, as Jolt measures it, the load that the solve of articulations held the joint with, which the world leaves out of the step that comes while `solvedNext` holds, and whether the step that runs goes without it.
+    // A joint in its slot: the constraint, the bodies it holds, the motors, springs, targets and axes as the app set them, which the constraint follows, the hinges, or the hinge and the slider, that a gear or a rack and pinion follows, how a body on a path turns and the share of the path where it started, as Jolt measures it, the angle of a cone, of which Jolt keeps the cosine alone, the load that the solve of articulations held the joint with, which the world leaves out of the step that comes while `solvedNext` holds, and whether the step that runs goes without it.
     struct Record {
         JPH::Ref<JPH::TwoBodyConstraint> constraint;
         Joint3D::Type type = Joint3D::Type::Fixed;
@@ -109,9 +115,29 @@ class Joints3D final {
         std::array<JPH::Ref<JPH::TwoBodyConstraint>, 2> parts{};
         Joint3D::PathRotation pathRotation = Joint3D::PathRotation::Free;
         float pathStart = 0.0F;
+        float halfConeAngle = 0.0F;
         std::optional<Simulation3D::Forces> solvedLoad{};
         bool solvedNext = false;
         bool leftOut = false;
+    };
+
+    // The settings of a joint as a saved state keeps them, with the points of the joint in the spaces of its two bodies of Jolt and the fixed points of a pulley. A setting that the type of the joint lacks stays at zero.
+    struct Settings {
+        int priority = 0;
+        float lower = 0.0F;
+        float upper = 0.0F;
+        float friction = 0.0F;
+        float halfConeAngle = 0.0F;
+        float planeHalfConeAngle = 0.0F;
+        Joint3D::Spring limitSpring{};
+        Joint3D::Motor main{};
+        Joint3D::Motor swing{};
+        std::array<Joint3D::AxisSettings, 6> axes{};
+        math::Quat targetRotation = math::Quat::identity();
+        math::Vec3 targetAngularVelocity{};
+        std::array<math::Vec3, 2> points{};
+        std::array<math::Vec3, 2> fixedPoints{};
+        std::optional<Simulation3D::Forces> solvedLoad{};
     };
 
     // How the second frame of a constraint stands in the first: its rotation, and its place along the axes of the first.
@@ -151,8 +177,24 @@ class Joints3D final {
     [[nodiscard]] static float limitOf(const Joint3D::AxisSettings& settings, bool lower) noexcept;
     [[nodiscard]] static JPH::Vec3 gatherLimits(const Record& record, std::size_t first, bool lower) noexcept;
 
+    [[nodiscard]] static bool hasLimits(Joint3D::Type type) noexcept;
+    [[nodiscard]] static bool hasFriction(Joint3D::Type type) noexcept;
     [[nodiscard]] static float getLimit(const Record& record, bool lower);
     [[nodiscard]] static float getFriction(const Record& record);
+
+    // Give the constraint a setting alone, without waking its bodies.
+    static void applyLimits(const Record& record, float lower, float upper);
+    static void applyFriction(const Record& record, float value);
+    static void applyConeAngle(Record& record, float value);
+    static void applyLimitSpring(const Record& record);
+    static void applyAxisLimits(const Record& record);
+    static void applyAxis(const Record& record, std::size_t index);
+
+    [[nodiscard]] static Settings readSettings(const Record& record);
+    static void applySettings(Record& record, const Settings& settings);
+
+    // Puts the point of a side of the constraint where a state had it in the space of its body.
+    static void placePoint(JPH::TwoBodyConstraint& constraint, const JPH::Body& body, JPH::Vec3Arg current, JPH::Vec3Arg wanted);
 
     // A spring of a frequency or a stiffness of 0 leaves its limit rigid.
     [[nodiscard]] static bool isRigid(const Joint3D::Spring& spring) noexcept;
@@ -206,9 +248,6 @@ class Joints3D final {
 
     // Gives the constraint the forces and springs of every motor of the joint.
     static void tuneMotors(const Record& record);
-
-    static void write(JPH::StreamOut& stream, const Joint3D::Motor& motor);
-    static void read(JPH::StreamIn& stream, Joint3D::Motor& motor);
 
     JPH::PhysicsSystem& system;
     ContactFilter3D& contacts;

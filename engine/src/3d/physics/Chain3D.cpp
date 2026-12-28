@@ -19,6 +19,7 @@ Chain3D::Chain3D(PhysicsWorld3D& owner, Options settings) : world(owner), option
     check();
     build();
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
+    world.addHelper(*this);
 }
 
 Chain3D::~Chain3D() {
@@ -152,6 +153,7 @@ void Chain3D::destroy() noexcept {
 
     destroyed = true;
     tethered = false;
+    world.removeHelper(*this);
     hook.disconnect();
     originHook.disconnect();
     if (endTether && endTether->isValid()) {
@@ -267,5 +269,25 @@ void Chain3D::cutBroken() {
 
     cut = hanging;
 }
+
+void Chain3D::saveState(WorldState3D::Writer& state) const {
+    state.write(tethered);
+    state.write(first.local);
+    state.write(last.local);
+}
+
+// The joints of the tethers turn on or off with the state of the simulation.
+bool Chain3D::restoreState(WorldState3D::Reader& state) {
+    return state.read(tethered) && state.read(first.local) && state.read(last.local);
+}
+
+void Chain3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+    hash.mix(static_cast<std::uint64_t>(links.size()));
+    hash.mix(static_cast<std::uint64_t>(cut));
+}
+
+// The links of the chain are bodies and joints of the world, whose state the hash of the simulation holds.
+void Chain3D::hashState(core::Fnv1a<std::uint64_t>&) const {}
 
 } // namespace haylen::physics3d

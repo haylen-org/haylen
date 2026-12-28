@@ -64,7 +64,7 @@ class CharacterMotion2D {
     // Takes the slope and the floor distance, which change while the character lives.
     virtual void configure(float maxSlopeAngle, float floorDistance) = 0;
 
-    // Appends what the motion keeps between moves, such as the ground it stands on, to the saved state of the world through `StateBytes2D`.
+    // Appends what the motion keeps between moves, such as the ground it stands on, to the saved state of the world through `physics::StateBytes`.
     virtual void saveState(std::vector<std::byte>& bytes) const = 0;
 
     // Takes back what `saveState` appended from the front of the bytes and moves past it, or returns false for bytes that end first.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `91cb5a5c97fec64601b7255041ec15edeb4e025ffb4b4c3c177317ff5d0de09d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `c0d72e6c26a83847e9c5871145ea05a8f464b124deff12b3c6a613e15a4f1096`.
 #pragma once
 
 #include <functional>
@@ -19,7 +19,7 @@ class FakePhysics3DRigidCharacterMotion3D final : public haylen::physics3d::Rigi
         std::function<haylen::physics3d::BodyTransform3D()> getTransform;
         std::function<void(const haylen::physics3d::BodyTransform3D& value)> setTransform;
         std::function<haylen::physics3d::CharacterMotion3DClient::Ground()> getGround;
-        std::function<bool(haylen::physics3d::Shape3DClient shape)> setShape;
+        std::function<bool(haylen::physics3d::Shape3DClient shape, haylen::physics3d::CharacterMotion3DClient::Fit fit)> setShape;
         std::function<void(const haylen::physics3d::RigidCharacterMotion3DClient::Options& options)> configure;
         std::function<HaylenHandle()> getBodyId;
         std::function<void()> release;
@@ -73,10 +73,10 @@ class FakePhysics3DRigidCharacterMotion3D final : public haylen::physics3d::Rigi
         return {};
     }
 
-    [[nodiscard]] bool setShape(haylen::physics3d::Shape3DClient shape) override {
+    [[nodiscard]] bool setShape(haylen::physics3d::Shape3DClient shape, haylen::physics3d::CharacterMotion3DClient::Fit fit) override {
         calls.emplace_back("setShape");
         if (answers.setShape) {
-            return answers.setShape(shape);
+            return answers.setShape(shape, fit);
         }
         return {};
     }
