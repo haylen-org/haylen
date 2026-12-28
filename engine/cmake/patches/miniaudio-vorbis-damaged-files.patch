@@ -1,0 +1,152 @@
+--- a/extras/stb_vorbis.c
++++ b/extras/stb_vorbis.c
+@@ -866,6 +866,10 @@
+    // the classes of the partitions of a residue, as large as the largest one of the headers
+    uint8 ***part_classdata;
+ 
++   // the temporary tables of the codebook that the headers build, which a header that ends in an error leaves here
++   uint8 *setup_lengths;
++   uint32 *setup_values;
++
+   // per-blocksize precomputed data
+ 
+    // twiddle factors
+@@ -950,9 +954,13 @@
+    return p;
+ }
+ 
+-static void *setup_malloc(vorb *f, int sz)
+-{
+-   sz = (sz+7) & ~7; // round up to nearest 8 for alignment of future allocs.
++// The memory that the headers of a file take at most, which no encoder comes near, so the counts of a damaged file never ask for more.
++#define STB_VORBIS_MAX_SETUP_MEMORY  (64u << 20)
++
++static void *setup_malloc(vorb *f, size_t sz)
++{
++   if (sz > STB_VORBIS_MAX_SETUP_MEMORY - f->setup_memory_required) return NULL;
++   sz = (sz+7) & ~(size_t) 7; // round up to nearest 8 for alignment of future allocs.
+    f->setup_memory_required += sz;
+    if (f->alloc.alloc_buffer) {
+       void *p = (char *) f->alloc.alloc_buffer + f->setup_offset;
+@@ -3133,8 +3141,8 @@
+    if (f->eof) return FALSE;
+    if (!maybe_start_packet(f))
+       return FALSE;
+-   // check packet type
+-   if (get_bits(f,1) != 0) {
++   // check packet type, which a packet without bytes has none of
++   if (get_bits(f,1) != 0 || f->valid_bits == INVALID_BITS) {
+       if (IS_PUSH_MODE(f))
+          return error(f,VORBIS_bad_packet_type);
+       while (EOP != get8_packet(f));
+@@ -3652,7 +3660,7 @@
+    if (!vorbis_validate(header))                    return error(f, VORBIS_invalid_setup);
+    //file vendor
+    len = get32_packet(f);
+-   f->vendor = (char*)setup_malloc(f, sizeof(char) * (len+1));
++   f->vendor = (char*)setup_malloc(f, (size_t) (uint32) len + 1);
+    if (f->vendor == NULL)                           return error(f, VORBIS_outofmem);
+    for(i=0; i < len; ++i) {
+       f->vendor[i] = get8_packet(f);
+@@ -3663,13 +3671,15 @@
+    f->comment_list = NULL;
+    if (f->comment_list_length > 0)
+    {
++      if (f->comment_list_length > (int) (STB_VORBIS_MAX_SETUP_MEMORY / sizeof(char*))) return error(f, VORBIS_outofmem);
+       f->comment_list = (char**) setup_malloc(f, sizeof(char*) * (f->comment_list_length));
+       if (f->comment_list == NULL)                  return error(f, VORBIS_outofmem);
++      memset(f->comment_list, 0, sizeof(char*) * (f->comment_list_length));
+    }
+ 
+    for(i=0; i < f->comment_list_length; ++i) {
+       len = get32_packet(f);
+-      f->comment_list[i] = (char*)setup_malloc(f, sizeof(char) * (len+1));
++      f->comment_list[i] = (char*)setup_malloc(f, (size_t) (uint32) len + 1);
+       if (f->comment_list[i] == NULL)               return error(f, VORBIS_outofmem);
+ 
+       for(j=0; j < len; ++j) {
+@@ -3739,7 +3749,7 @@
+       if (c->dimensions == 0 && c->entries != 0)    return error(f, VORBIS_invalid_setup);
+ 
+       if (c->sparse)
+-         lengths = (uint8 *) setup_temp_malloc(f, c->entries);
++         lengths = f->setup_lengths = (uint8 *) setup_temp_malloc(f, c->entries);
+       else
+          lengths = c->codeword_lengths = (uint8 *) setup_malloc(f, c->entries);
+ 
+@@ -3780,6 +3790,7 @@
+          if (c->codeword_lengths == NULL) return error(f, VORBIS_outofmem);
+          memcpy(c->codeword_lengths, lengths, c->entries);
+          setup_temp_free(f, lengths, c->entries); // note this is only safe if there have been no intervening temp mallocs!
++         f->setup_lengths = NULL;
+          lengths = c->codeword_lengths;
+          c->sparse = 0;
+       }
+@@ -3810,7 +3821,7 @@
+             if (!c->codeword_lengths)           return error(f, VORBIS_outofmem);
+             c->codewords = (uint32 *) setup_temp_malloc(f, sizeof(*c->codewords) * c->sorted_entries);
+             if (!c->codewords)                  return error(f, VORBIS_outofmem);
+-            values = (uint32 *) setup_temp_malloc(f, sizeof(*values) * c->sorted_entries);
++            values = f->setup_values = (uint32 *) setup_temp_malloc(f, sizeof(*values) * c->sorted_entries);
+             if (!values)                        return error(f, VORBIS_outofmem);
+          }
+          size = c->entries + (sizeof(*c->codewords) + sizeof(*values)) * c->sorted_entries;
+@@ -3818,10 +3829,7 @@
+             f->setup_temp_memory_required = size;
+       }
+ 
+-      if (!compute_codewords(c, lengths, c->entries, values)) {
+-         if (c->sparse) setup_temp_free(f, values, 0);
+-         return error(f, VORBIS_invalid_setup);
+-      }
++      if (!compute_codewords(c, lengths, c->entries, values)) return error(f, VORBIS_invalid_setup);
+ 
+       if (c->sorted_entries) {
+          // allocate an extra slot for sentinels
+@@ -3840,6 +3848,8 @@
+          setup_temp_free(f, values, sizeof(*values)*c->sorted_entries);
+          setup_temp_free(f, c->codewords, sizeof(*c->codewords)*c->sorted_entries);
+          setup_temp_free(f, lengths, c->entries);
++         f->setup_values = NULL;
++         f->setup_lengths = NULL;
+          c->codewords = NULL;
+       }
+ 
+@@ -3850,6 +3860,7 @@
+       if (c->lookup_type > 2) return error(f, VORBIS_invalid_setup);
+       if (c->lookup_type > 0) {
+          uint16 *mults;
++         if (c->entries == 0 || c->entries > (int) (STB_VORBIS_MAX_SETUP_MEMORY / sizeof(codetype)) / c->dimensions) return error(f, VORBIS_invalid_setup);
+          c->minimum_value = float32_unpack(get_bits(f, 32));
+          c->delta_value = float32_unpack(get_bits(f, 32));
+          c->value_bits = get_bits(f, 4)+1;
+@@ -4214,10 +4225,13 @@
+    int i,j;
+ 
+    setup_free(p, p->vendor);
+-   for (i=0; i < p->comment_list_length; ++i) {
+-      setup_free(p, p->comment_list[i]);
+-   }
+-   setup_free(p, p->comment_list);
++   if (p->comment_list) {
++      for (i=0; i < p->comment_list_length; ++i)
++         setup_free(p, p->comment_list[i]);
++      setup_free(p, p->comment_list);
++   }
++   setup_free(p, p->setup_lengths);
++   setup_free(p, p->setup_values);
+ 
+    if (p->residue_config) {
+       for (i=0; i < p->residue_count; ++i) {
+@@ -4460,8 +4474,10 @@
+    if (!IS_PUSH_MODE(f)) return error(f, VORBIS_invalid_api_mixing);
+ 
+    if (f->page_crc_tests >= 0) {
++      int used = vorbis_search_for_page_pushdata(f, (uint8 *) data, data_len);
+       *samples = 0;
+-      return vorbis_search_for_page_pushdata(f, (uint8 *) data, data_len);
++      f->error = used ? VORBIS__no_error : VORBIS_need_more_data;
++      return used;
+    }
+ 
+    f->stream     = (uint8 *) data;

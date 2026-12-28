@@ -34,6 +34,7 @@ class Fuzzers:
         "haylen-ogg-fuzzer",
         "haylen-opus-fuzzer",
         "haylen-vorbis-fuzzer",
+        "haylen-sound-fuzzer",
         "haylen-hrtf-fuzzer",
         "haylen-font-fuzzer",
         "haylen-gltf-fuzzer",
@@ -63,6 +64,7 @@ class Fuzzers:
         "haylen-particles3d-fuzzer": ("engine", "tests", "data", "particles3d"),
         "haylen-prefab-fuzzer": ("engine", "tests", "data", "prefabs"),
         "haylen-rich-text-fuzzer": ("engine", "tests", "data", "rich-text"),
+        "haylen-sound-fuzzer": ("engine", "tests", "data", "audio"),
         "haylen-vorbis-fuzzer": ("engine", "tests", "data", "audio"),
         "haylen-zip-package-fuzzer": ("engine", "tests", "data", "zip-packages"),
     }

@@ -121,7 +121,7 @@ bool VorbisStream::resume(const OggPageIndex::Page& start) {
     return true;
 }
 
-// Decodes packets until one gives frames, and tells whether one did before the file ended or its data stopped decoding. After a flush the decoder finds the page it starts on, takes its granule position and decodes one packet without frames, and from then on it counts the frame where each packet starts.
+// Decodes packets until one gives frames, and tells whether one did before the file ended or its data stopped decoding. After a flush the decoder finds the page it starts on, takes its granule position and decodes one packet without frames, and from then on it counts the frame where each packet starts. It goes on at the next page after a packet that it refuses, and it passes a packet without bytes, which takes nothing from the buffer and leaves no error.
 bool VorbisStream::decode() {
     while (true) {
         const int position = stb_vorbis_get_sample_offset(vorbis.get());
@@ -130,7 +130,7 @@ bool VorbisStream::decode() {
         const int used = stb_vorbis_decode_frame_pushdata(vorbis.get(), buffer.data() + bufferStart, static_cast<int>(bufferEnd - bufferStart), nullptr, &output, &frames);
         if (used == 0) {
             const int error = stb_vorbis_get_error(vorbis.get());
-            if ((error != VORBIS__no_error && error != VORBIS_need_more_data) || !fill()) {
+            if (error != VORBIS__no_error && (error != VORBIS_need_more_data || !fill())) {
                 return false;
             }
 

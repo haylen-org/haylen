@@ -1399,6 +1399,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_options(haylen-vorbis-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-vorbis-fuzzer)
 
+  add_executable(haylen-sound-fuzzer fuzz/SoundFuzzer.cpp support/OggPages.cpp)
+  set_target_properties(haylen-sound-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-sound-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-sound-fuzzer PRIVATE haylen::engine haylen-plugins haylen-miniaudio)
+  target_link_options(haylen-sound-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-sound-fuzzer)
+
   add_executable(haylen-font-fuzzer fuzz/FontFuzzer.cpp)
   set_target_properties(haylen-font-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   target_include_directories(haylen-font-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")

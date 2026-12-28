@@ -440,8 +440,8 @@ CPMAddPackage(
 )
 haylen_license(fast-float NAME "fast_float" SPDX MIT FILES "${fast_float_SOURCE_DIR}/LICENSE-MIT" TARGETS haylen-fast-float PACKAGES fast_float)
 
-# The Vorbis decoder that miniaudio vendors takes the residue of any number of channels coded together as that of two, which cuts it short and breaks every sound of more than two channels, so a patch counts the channels. It also takes the memory of the partitions of that residue from the stack, whatever a file asks for, so another patch takes it from the heap.
-set(miniaudio_patches "${CMAKE_CURRENT_LIST_DIR}/patches/miniaudio-surround-vorbis.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/miniaudio-vorbis-partition-memory.patch")
+# The Vorbis decoder that miniaudio vendors takes the residue of any number of channels coded together as that of two, which cuts it short and breaks every sound of more than two channels, so a patch counts the channels. It also takes the memory of the partitions of that residue from the stack, whatever a file asks for, so another patch takes it from the heap. A third patch keeps the counts of a damaged file from writing past the memory that they asked for.
+set(miniaudio_patches "${CMAKE_CURRENT_LIST_DIR}/patches/miniaudio-surround-vorbis.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/miniaudio-vorbis-partition-memory.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/miniaudio-vorbis-damaged-files.patch")
 set(miniaudio_hash 838ba55a21c9142adf7b76bdc4351e5cd8b7ae128f46b25ec25f94ae9969c600)
 haylen_patched_package_key(miniaudio_cache_key ${miniaudio_hash} ${miniaudio_patches})
 CPMAddPackage(
