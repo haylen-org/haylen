@@ -317,7 +317,7 @@ TEST_F(RenderWorld3DTest, DecalsReadAndWriteTheirWorldAndShowAtNodes) {
 TEST_F(RenderWorld3DTest, ReflectionProbesReadAndWriteTheirWorldAndLightAroundNodes) {
     fixture.runLua("sky = require('haylen.lighting3d').newEnvironment({resolution = 16}) hall = world:addReflectionProbe({position = {1, 2, 3}, size = {8, 4, 6}, update = 'interval', updateInterval = 0.5, facesPerFrame = 2, environment = sky})");
     EXPECT_EQ(lua("return world.reflectionProbeCount .. ' ' .. tostring(hall.valid) .. ' ' .. f(hall.position.x, hall.size.z, hall.updateInterval) .. ' ' .. hall.update .. ' ' .. hall.facesPerFrame .. ' ' .. tostring(hall.environment == sky)"), "1 true 1.00 6.00 0.50 interval 2 true");
-    EXPECT_EQ(lua("local plain = world:addReflectionProbe() local text = f(plain.size.x, plain.blendDistance, plain.intensity, plain.nearPlane, plain.farPlane) .. ' ' .. plain.resolution .. ' ' .. plain.update .. ' ' .. tostring(plain.boxProjection) .. ' ' .. tostring(plain.environment) .. ' ' .. tostring(plain == hall) world:removeReflectionProbe(plain) return text"), "10.00 0.50 1.00 0.10 100.00 128 once true nil false");
+    EXPECT_EQ(lua("local plain = world:addReflectionProbe() local text = f(plain.size.x, plain.blendDistance, plain.intensity, plain.nearPlane, plain.farPlane) .. ' ' .. plain.resolution .. ' ' .. plain.update .. ' ' .. tostring(plain.boxProjection) .. ' ' .. tostring(plain.environment) .. ' ' .. tostring(plain == hall) world:removeReflectionProbe(plain) return text"), "10.00 0.50 1.00 0.10 100.00 128 sky true nil false");
 
     fixture.runLua("hall.environment = nil hall.boxProjection = false hall.priority = 2 hall.captureOffset = {0, 1, 0} hall.captureLayers = 5 hall:refresh()");
     EXPECT_EQ(lua("return tostring(hall.environment) .. ' ' .. tostring(hall.boxProjection) .. ' ' .. hall.priority .. ' ' .. f(hall.captureOffset.y) .. ' ' .. hall.captureLayers"), "nil false 2 1.00 5");
@@ -339,7 +339,7 @@ TEST_F(RenderWorld3DTest, ReflectionProbesReadAndWriteTheirWorldAndLightAroundNo
     )");
     // clang-format on
     fixture.frames(1);
-    EXPECT_EQ(lua("return world.reflectionProbeCount .. ' ' .. room:get('update') .. ' ' .. room:get('resolution') .. ' ' .. room:get('priority') .. ' ' .. f(room:get('size').z)"), "1 once 64 3 5.00");
+    EXPECT_EQ(lua("return world.reflectionProbeCount .. ' ' .. room:get('update') .. ' ' .. room:get('resolution') .. ' ' .. room:get('priority') .. ' ' .. f(room:get('size').z)"), "1 sky 64 3 5.00");
     EXPECT_NE(lua("graphics3d.setReflectionProbe(tree:add({}):addComponent('light3d'), {})").find("A reflection probe of a node needs a component of the type \"reflectionProbe3d\"."), std::string::npos);
 }
 

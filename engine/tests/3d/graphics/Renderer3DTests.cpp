@@ -1869,7 +1869,7 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenADecalChanges) {
 TEST_F(Renderer3DTest, CapturesAReflectionProbeWhenItsUpdateModeSays) {
     using Update = lighting3d::ReflectionProbe3D::Update;
     static_cast<void>(addAt({}, Material3D::create()));
-    lighting3d::ReflectionProbe3D options{.size = {3.0F, 3.0F, 3.0F}, .resolution = 16, .facesPerFrame = 2};
+    lighting3d::ReflectionProbe3D options{.size = {3.0F, 3.0F, 3.0F}, .resolution = 16, .update = Update::Once, .facesPerFrame = 2};
     const ReflectionProbeInstance3D probe = world->addReflectionProbe(options);
     renderWorldEachFrame();
     // clang-format off
@@ -1909,6 +1909,17 @@ TEST_F(Renderer3DTest, CapturesAReflectionProbeWhenItsUpdateModeSays) {
     options.position = {1.0F, 0.0F, 0.0F};
     world->setReflectionProbe(probe, options);
     EXPECT_EQ(countFaces(10), 6U);
+
+    // Another sky and another sun start a capture each, and a lamp starts none.
+    options.update = Update::Sky;
+    world->setReflectionProbe(probe, options);
+    static_cast<void>(countFaces(10));
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .resolution = 16}));
+    EXPECT_EQ(countFaces(20), 6U);
+    static_cast<void>(world->addLight({.intensity = 2.0F, .direction = {0.0F, -1.0F, 0.0F}}));
+    EXPECT_EQ(countFaces(20), 6U);
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 1.0F, 0.0F}}));
+    EXPECT_EQ(countFaces(20), 0U);
 
     // The interval of a second starts with the capture of the refresh, which draws in the first frames of the count.
     options.update = Update::Interval;

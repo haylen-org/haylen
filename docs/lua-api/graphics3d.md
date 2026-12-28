@@ -1236,7 +1236,7 @@ The properties of the `reflectionProbe3d` component, which `node:addComponent('r
 | `intensity` | number | `1` | The scale of the light of the probe, which tweens animate. |
 | `priority` | integer | `0` | Which probe gives its share first where the light of two meets. |
 | `resolution` | integer | `128` | The side in pixels of the faces of the capture. |
-| `update` | string | `'once'` | `'once'`, `'interval'` or `'move'`. |
+| `update` | string | `'sky'` | `'sky'`, `'once'`, `'interval'` or `'move'`. |
 | `updateInterval` | number | `0` | The seconds between the captures of `'interval'`. |
 | `facesPerFrame` | integer or `nil` | `nil` | The faces of a capture that one frame draws, or `nil` for those of the [quality](#graphics3dquality). Until the app shows its first complete frame, a frame draws all six. |
 | `layers` | integer | every layer | The layers of the instances that take the light of the probe. |
@@ -6213,7 +6213,7 @@ A reflection probe of a render world, which keeps its world alive and lets the s
 | `intensity` | number | `1` | The scale of the light of the probe, 0 or more. Another value raises `The intensity of a reflection probe must be a finite number of 0 or more.` |
 | `priority` | integer | `0` | Which probe gives its share first where the light of two meets: the one of the higher priority, and among probes of one priority the one with the smaller box. |
 | `resolution` | integer | `128` | The side in pixels of the faces of the capture, a power of 2 from 16 to 512. Another value raises `The resolution of a reflection probe must be a power of 2 from 16 to 512.` |
-| `update` | string | `'once'` | When the probe captures the world again: `'once'`, never by itself, `'interval'`, every `updateInterval` seconds while a view sees its box, or `'move'`, whenever the place of its capture changed. |
+| `update` | string | `'sky'` | When the probe captures the world again: `'sky'`, whenever the environment, its turn or the sun or the moon of the world changed, `'once'`, never by itself, `'interval'`, every `updateInterval` seconds while a view sees its box, or `'move'`, whenever the place of its capture changed. |
 | `updateInterval` | number | `0` | The seconds from the start of a capture to the next one with `'interval'`, 0 or more, where 0 starts the next one as soon as the last one shows. Another value raises `The update interval of a reflection probe must be a finite number of seconds of 0 or more.` |
 | `facesPerFrame` | integer or `nil` | `nil` | The faces of a capture that one frame draws, or `nil` for those of the [quality](#graphics3dquality). Until the app shows its first complete frame, a frame draws all six. A count outside 1 to 6 raises `A reflection probe draws from 1 to 6 faces of its capture in a frame.` |
 | `layers` | integer | every layer | The layers of the instances that take the light of the probe, as bits. |

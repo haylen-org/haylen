@@ -2601,6 +2601,91 @@ TEST_P(GpuRenderer3DTest, MirrorsAnEnvironmentThroughAProbeAsTheWorldDoes) {
     EXPECT_LE(result.differing, kSize * kSize / 100) << "by " << result.largest;
 }
 
+// A smooth metal mirrors the sky of the moment after the world took another one and after its options changed, by the sky itself and through a probe that captured the sky before, and still water mirrors it through a view of its own.
+TEST_P(GpuRenderer3DTest, MirrorsTheSkyThatTookThePlaceOfAnother) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    enum class Mirror : std::uint8_t { Sky, Probe, Water };
+    // clang-format off
+    const auto makeSky = [](const math::Color& color) {
+        return lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .color = color, .resolution = 16});
+    };
+    // clang-format on
+    const math::Color red{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
+    const math::Color green{.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F};
+    const math::Color blue{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F};
+    for (const auto& [mirror, name] : {std::pair{Mirror::Sky, "the sky itself"}, std::pair{Mirror::Probe, "a probe"}, std::pair{Mirror::Water, "water"}}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->setEnvironment(makeSky(red));
+        if (mirror == Mirror::Water) {
+            graphics3d::Material3D sea = addSea(4, 40.0F);
+            sea.set("water_color", std::array{0.0F, 0.0F, 0.0F, 1.0F});
+            sea.set("water_foam", std::array{1.0F, 1.0F, 1.0F, 10.0F});
+            sea.set("water_surface", std::array{0.0F, 0.0F, 1.0F, 0.0F});
+            const std::shared_ptr<graphics3d::Water3D> water = addWater(sea);
+            water->setReflections(graphics3d::Water3D::Reflections::Planar);
+            camera.clear = graphics3d::Camera3D::Clear::Environment;
+            camera.position = {0.0F, 1.0F, 6.0F};
+            camera.lookAt({0.0F, 0.0F, 0.0F});
+        } else {
+            static_cast<void>(world->add({.mesh = makeWall(true), .materials = {graphics3d::Material3D::create({.metallic = 1.0F, .roughness = 0.0F})}, .layers = 2}));
+        }
+
+        if (mirror == Mirror::Probe) {
+            static_cast<void>(world->addReflectionProbe({.size = {40.0F, 40.0F, 40.0F}, .boxProjection = false, .resolution = 16, .facesPerFrame = 6, .captureLayers = 1}));
+        }
+
+        // The faces of a probe draw after the views of a frame, and their light lands in the next one.
+        const int frames = mirror == Mirror::Probe ? 3 : 1;
+        const math::Color before = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+        EXPECT_GT(before.r, 0.05F) << name;
+
+        lighting3d::Environment3D next = makeSky(green);
+        world->setEnvironment(next);
+        const math::Color swapped = readScene({}, frames).getPixel(kSize / 2, kSize / 2).getLinear();
+        EXPECT_NEAR(swapped.g, before.r, kLightTolerance) << name;
+        EXPECT_NEAR(swapped.r, 0.0F, kLightTolerance) << name;
+
+        lighting3d::Environment3D::Options options = next.getOptions();
+        options.color = blue;
+        next.setOptions(options);
+        const math::Color changed = readScene({}, frames).getPixel(kSize / 2, kSize / 2).getLinear();
+        EXPECT_NEAR(changed.b, before.r, kLightTolerance) << name;
+        EXPECT_NEAR(changed.g, 0.0F, kLightTolerance) << name;
+    }
+}
+
+// The reflection of a sky that its shader turns with the time turns with it, and stands still under a light interval of 0.
+TEST_P(GpuRenderer3DTest, MirrorsTheSkyOfAShaderAsTheTimeTurnsIt) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    std::array<float, 24> colors{};
+    for (std::size_t face = 0; face < lighting3d::Environment3D::kDebugColors.size(); ++face) {
+        const math::Color color = math::Color::fromHex(lighting3d::Environment3D::kDebugColors[face]).getLinear();
+        std::ranges::copy(std::array<float, 4>{color.r, color.g, color.b, 1.0F}, colors.begin() + static_cast<std::ptrdiff_t>(face * 4));
+    }
+
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getSkyFacesShader());
+    lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Shader, .shader = shader, .resolution = 64});
+    sky.set("face_colors", colors);
+    sky.set("brightness", std::array<float, 4>{1.0F, 0.0F, 0.0F, 0.0F});
+    sky.set("spin", std::array<float, 1>{1.0F});
+    static_cast<void>(world->add({.mesh = makeSphere(1.2F), .materials = {graphics3d::Material3D::create({.metallic = 1.0F, .roughness = 0.0F})}}));
+    world->setEnvironment(sky);
+    const graphics::Image start = readScene();
+    EXPECT_GT(countDiffering(start, readScene({}, 90)), kSize * kSize / 20);
+
+    lighting3d::Environment3D::Options options = sky.getOptions();
+    options.lightInterval = 0.0F;
+    sky.setOptions(options);
+    const graphics::Image still = readScene({}, 40);
+    EXPECT_EQ(countDiffering(still, readScene({}, 90)), 0);
+}
+
 // A grid of light probes between a wall of green light on its right and a red sky on its left gives a ball inside its box the light of both, from the side each comes from, although the box is turned. Each half of the surroundings gives a surface that faces it all of its light, one that turns away none, and one between them its share by the sine of the angle.
 TEST_P(GpuRenderer3DTest, LightsABallByTheWallsThatAGridOfLightProbesCaptured) {
     if (!bakesEnvironments()) {

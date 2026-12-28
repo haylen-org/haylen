@@ -12,6 +12,7 @@
 #include "3d/graphics/LightLayers3D.hpp"
 #include "3d/graphics/ProbeFace3D.hpp"
 #include "3d/graphics/ProbeTiles3D.hpp"
+#include "3d/graphics/SkyBodies3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
@@ -23,6 +24,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -87,9 +89,23 @@ class ReflectionProbes3D final {
   private:
     static constexpr std::size_t kFaces = ProbeFace3D::kFaces;
 
-    // What a capture shows: its place in the world, the options that change it and the refreshes that the app asked for so far.
+    // The sky over a capture: the environment of the world with the last light of it that settled, its turn, and the sun and the moon. The light of a sky that is on its way to another one counts once it arrived, since only the end of that way shows the whole of it.
+    struct Sky {
+        std::uint32_t id = 0;
+        std::uint32_t version = 0;
+        std::uint32_t revision = 0;
+        math::Quat turn = math::Quat::identity();
+        SkyBodies3D bodies{};
+
+        [[nodiscard]] bool isNear(const Sky& other) const noexcept {
+            return id == other.id && version == other.version && revision == other.revision && turn == other.turn && bodies.isNear(other.bodies);
+        }
+    };
+
+    // What a capture shows: its place in the world, the sky over it, the options that change it and the refreshes that the app asked for so far.
     struct Subject {
         math::DVec3 place{};
+        Sky sky{};
         int resolution = 0;
         std::uint32_t layers = 0;
         float nearPlane = 0.0F;
@@ -97,7 +113,7 @@ class ReflectionProbes3D final {
         math::Color clearColor{};
         std::uint64_t refreshes = 0;
 
-        // Whether another subject differs in anything but its place.
+        // Whether another subject differs in anything but its place and its sky.
         [[nodiscard]] bool isSameBut(const Subject& other) const noexcept {
             return resolution == other.resolution && layers == other.layers && nearPlane == other.nearPlane && farPlane == other.farPlane && clearColor == other.clearColor && refreshes == other.refreshes;
         }
@@ -171,6 +187,9 @@ class ReflectionProbes3D final {
 
     [[nodiscard]] Entry* find(const RenderWorld3D* world, std::uint64_t turn) noexcept;
     [[nodiscard]] static Subject getSubject(const RenderWorld3D& world, const RenderWorld3D::ReflectionProbe& reflection) noexcept;
+
+    // The sky of a world over a place, with the light that the probe saw before while the new one is on its way.
+    [[nodiscard]] Sky findSky(const RenderWorld3D& world, math::Vec3 place, const Sky& seen);
 
     // Whether the probe has something new to capture.
     [[nodiscard]] bool isDue(const Entry& entry) const noexcept;

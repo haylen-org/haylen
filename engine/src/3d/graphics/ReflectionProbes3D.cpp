@@ -79,6 +79,8 @@ bool ReflectionProbes3D::isDue(const Entry& entry) const noexcept {
         return clock >= entry.startedAt + static_cast<double>(entry.probe.updateInterval);
     case Update::Move:
         return math::DVec3::distance(entry.captured->place, entry.subject.place) > kLeastMove;
+    case Update::Sky:
+        return !entry.captured->sky.isNear(entry.subject.sky);
     }
 
     return false;
@@ -218,7 +220,12 @@ std::optional<ReflectionProbes3D::Light> ReflectionProbes3D::request(const std::
     }
 
     entry->seenFrame = frame;
+    const Sky seen = entry->subject.sky;
     entry->subject = getSubject(*world, reflection);
+    if (entry->probe.update == lighting3d::ReflectionProbe3D::Update::Sky && !entry->probe.environment) {
+        entry->subject.sky = findSky(*world, reflection.probe.getCapturePosition(), seen);
+    }
+
     if (entry->probe.environment) {
         followEnvironment(*entry, *world);
     } else if (entry->source) {
@@ -231,6 +238,27 @@ std::optional<ReflectionProbes3D::Light> ReflectionProbes3D::request(const std::
     }
 
     return Light{.layer = layers.getPageLayer(entry->tile->page), .x = entry->tile->x, .y = entry->tile->y, .side = entry->tile->height, .levels = countLevels(entry->tile->height), .revision = entry->revision};
+}
+
+// The time alone starts no capture, and neither does a light that is still on its way. No view waits for the sky that a probe asks for.
+ReflectionProbes3D::Sky ReflectionProbes3D::findSky(const RenderWorld3D& world, math::Vec3 place, const Sky& seen) {
+    Sky sky{.turn = world.getEnvironmentRotation(), .bodies = SkyBodies3D::find(world)};
+    const std::optional<lighting3d::Environment3D>& environment = world.getEnvironment();
+    if (!environment) {
+        return sky;
+    }
+
+    sky.id = environment->getId();
+    sky.version = environment->getVersion();
+    const SkySight3D sight = SkySight3D::find(world, environment->getOptions(), place, sky.turn);
+    if (const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*environment, sight, frame)) {
+        environments.excuse(*environment, sight, frame);
+        const bool same = seen.id == sky.id && seen.version == sky.version;
+        const bool settles = bake->follows || bake->pending;
+        sky.revision = same && settles ? seen.revision : bake->steadyRevision;
+    }
+
+    return sky;
 }
 
 // The baker keeps the cubes of an environment only while something asks for it, so a probe stops asking once its light holds the whole of it. The sky of an atmosphere changes with the sun and that of a shader with the sun and the time, so a probe goes on asking for them.

@@ -14,11 +14,12 @@ namespace haylen::lighting3d {
 
 // A reflection probe of a 3D world: what the surfaces inside a box mirror of the place around them, such as the walls of a room, in front of the environment of the world. The renderer captures the world around the probe into the six faces of a cube, blurs it for each roughness and keeps it with the captures of the other probes. The surfaces inside its box, those on its faces included, take its light instead of that of the sky, and those outside it by a share that shrinks to nothing over its `blendDistance`.
 struct ReflectionProbe3D {
-    // When the renderer captures the world again: only once, over every interval of seconds, or whenever the probe moved. A probe captures again in every mode once a refresh asks for it, once the world gives it other options of what its capture draws, and after a lost GPU device.
+    // When the renderer captures the world again: only once, over every interval of seconds, whenever the probe moved, or whenever the sky or a light that shows the sun or the moon of its world changed. A probe captures again in every mode once a refresh asks for it, once the world gives it other options of what its capture draws, and after a lost GPU device.
     enum class Update : std::uint8_t {
         Once,
         Interval,
         Move,
+        Sky,
     };
 
     // The sides in pixels of the faces of a capture.
@@ -51,7 +52,7 @@ struct ReflectionProbe3D {
     // The side in pixels of the faces of the capture, a power of 2 from 16 to 512.
     int resolution = 128;
 
-    Update update = Update::Once;
+    Update update = Update::Sky;
 
     // The seconds from the start of a capture to the next one for a probe that updates by an interval, where 0 starts the next one as soon as the last one shows.
     float updateInterval = 0.0F;
@@ -97,7 +98,7 @@ struct ReflectionProbe3D {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::lighting3d::ReflectionProbe3D::Update> : EnumTable<haylen::lighting3d::ReflectionProbe3D::Update> {
-    static constexpr std::array<Entry, 3> kNames{{{"once", Value::Once}, {"interval", Value::Interval}, {"move", Value::Move}}};
+    static constexpr std::array<Entry, 4> kNames{{{"once", Value::Once}, {"interval", Value::Interval}, {"move", Value::Move}, {"sky", Value::Sky}}};
 };
 
 } // namespace haylen::core

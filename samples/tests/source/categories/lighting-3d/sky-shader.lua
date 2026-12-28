@@ -1,4 +1,4 @@
--- The sky of a shader: a mirror, a matte ball, a crate and a pot in the night of a cold planet, whose sky the shader `content/shaders/aurora-sky.glsl` draws, stars that turn, the moon of the world and an aurora that moves from green to violet and back. The background moves in every frame, and the light that it gives the objects stands still until the person asks for a new bake every half a second with `lightInterval`, or until a value of the shader changes.
+-- The sky of a shader: a mirror, a matte ball, a crate and a pot in the night of a cold planet, whose sky the shader `content/shaders/aurora-sky.glsl` draws, stars that turn, the moon of the world and an aurora that moves from green to violet and back. The background moves in every frame, and the light and the reflections that it gives the objects follow it by a new bake every half a second, until the person stops them with a `lightInterval` of 0, which leaves them as they are until a value of the shader changes.
 local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -55,10 +55,10 @@ function SkyShader:enter()
     self:eye().clear = 'environment'
     self:buildObjects(world)
     self:frame({
-        hint = 'The aurora changes its color all the time, and the objects keep the light of its first color. Let the light follow the time, and the plaster turns with the aurora behind it. Another aurora is a new value of the shader, whose light always follows. The mirror shows the baked sky, without the moon and the stars.',
+        hint = 'The aurora changes its color all the time, and the mirror and the plaster change with it. Stop the light, and the objects keep the color of that moment while the aurora moves on. Another aurora is a new value of the shader, whose light always follows. The mirror shows the baked sky, without the moon and the stars.',
         code = self:source(),
         controls = {
-            ui.toggle{id = 'follows', text = 'The light follows the time', checked = false, onChange = function(event) self:follow(event.checked) end},
+            ui.toggle{id = 'follows', text = 'The light follows the time', checked = true, onChange = function(event) self:follow(event.checked) end},
             ui.formField{label = 'Colors of the aurora', ui.stepper{id = 'aurora', items = SkyShader.auroras, selected = 'forest', wrap = true, onChange = function(event) self:pickAurora(event.value) end}},
             ui.formField{label = 'Speed of the stars', ui.slider{id = 'stars', min = 0, max = 0.3, step = 0.01, decimals = 2, value = SkyShader.starSpeed, showValue = true, onChange = function(event) self.sky:set('star_speed', event.value) end}},
         },

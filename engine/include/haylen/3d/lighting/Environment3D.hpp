@@ -149,7 +149,7 @@ class Environment3D final {
         std::array<std::optional<CloudLayer>, kMaxCloudLayers> clouds{};
         graphics::Shader shader{};
         graphics::ShaderValues values{};
-        float lightInterval = 0.0F;
+        float lightInterval = 0.5F;
         float starIntensity = 1.0F;
         float intensity = 1.0F;
         math::Quat rotation = math::Quat::identity();

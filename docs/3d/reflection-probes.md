@@ -39,11 +39,12 @@ The capture stands in the middle of the box. When a column or a table fills that
 
 The option `update` says when the probe captures the world again:
 
-- With `'once'`, the default, the probe captures the first time a view sees its box and keeps that light. It fits a room whose walls and lamps stay.
+- With `'sky'`, the default, the probe captures the first time a view sees its box, and again whenever the sky of the world changed: another environment or other options of it, its turn, and the light that shows the sun or the moon. A lamp that goes off starts no capture. Under a sun that moves all day, one capture follows the other.
+- With `'once'`, it captures the first time a view sees its box and keeps that light. It fits a room without windows.
 - With `'interval'`, it captures again every `updateInterval` seconds while a view sees its box, and at 0 as soon as the last capture shows. It fits a room with moving things that its surfaces should mirror.
 - With `'move'`, it captures again whenever the place of its capture changed, such as a probe that rides with a car.
 
-In every mode, `probe:refresh()` captures again, and so does a change of what the capture shows, such as `resolution`, `captureLayers` or `clearColor`. Nothing else starts a capture of a probe that captures once, so call `refresh` after a door opened, a lamp went off, the environment changed or a texture finished streaming.
+In every mode, `probe:refresh()` captures again, and so does a change of what the capture shows, such as `resolution`, `captureLayers` or `clearColor`. Nothing else starts a capture, so call `refresh` after a door opened, a lamp went off or a texture finished streaming, and under `'once'` after the sky changed too.
 
 ```lua
 local hall = world:addReflectionProbe({size = m.vec3(20, 6, 10), update = 'interval', updateInterval = 0.5, facesPerFrame = 2})

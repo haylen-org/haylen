@@ -455,9 +455,10 @@ void EnvironmentBaker3D::followSky(Entry& entry, std::uint64_t frame) {
         return;
     }
 
-    // The clouds of a sharp reflection would jump from one cube to the next.
+    // The clouds and the pictures of a shader in a sharp reflection would jump from one cube to the next.
     entry.followStep = 0;
-    if (CloudLayers3D::isVisible(entry.baked) && device.getGpu().getCapabilities().getFormat(kFormat).blend) {
+    const bool pictured = CloudLayers3D::isVisible(entry.baked) || entry.baked.sky == lighting3d::Environment3D::Sky::Shader;
+    if (pictured && device.getGpu().getCapabilities().getFormat(kFormat).blend) {
         entry.cubeBlend = pace.blendFrames;
     } else {
         showCube(entry, frame);

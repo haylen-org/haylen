@@ -430,10 +430,10 @@ sky:set('horizon_color', {r = 0.54, g = 0.09, b = 0.15, a = 1})
 
 ### The time of a sky shader
 
-A sky shader that reads `time` moves in the background of every frame, while the light that it gives the surfaces stands still until the app asks for more. Most skies move without changing the color of their light, such as clouds that drift or stars that turn, and a bake that nobody sees costs time. The option `lightInterval` names the seconds of the time of the world between two bakes, and its default 0 bakes none for the time alone. An aurora that turns from green to red lights the snow below it with one line:
+A sky shader that reads `time` moves in the background of every frame, and the light that it gives the surfaces follows, so a mirror shows the aurora that stands over it now. The option `lightInterval` names the seconds of the time of the world between two bakes of that light, half a second by default. A sky that changes little, such as one whose stars turn slowly over a field without a mirror, takes a longer interval and saves the bakes that nobody sees. An interval of 0 bakes nothing for the time alone, so the light stands still until a value changes:
 
 ```lua
-aurora.lightInterval = 0.5
+aurora.lightInterval = 0
 ```
 
 The time stops while the world is paused, and so does the light. It is a number of 32 bits, the same that a [surface shader](surfaces.md) reads, so its steps grow with it: about a millisecond after three hours and 8 milliseconds after a day. A sky that moves fast in an app that runs for days, such as a sign in a shop, takes its phase from a uniform that the app sets and starts over.
@@ -442,7 +442,7 @@ An app whose `window.redraw` is `onChange` draws a frame at every refresh while 
 
 ### When the light of a sky shader follows
 
-The first sky of a view bakes whole before the view shows, so no frame shows surfaces without their light. After that, the background shows a new value in the same frame, and the light follows [through a bake of 7 frames](#what-it-costs) and moves to its new colors over 8 more. These changes start such a bake: a value or a texture that `set` changed, a new `intensity`, the sun and the moon of the world where the shader reads them, and the time that `lightInterval` names. A change while a bake runs waits for its end, and the next bake takes the newest values, so a value that a tween moves in every frame costs one bake after another and never two at once. A `set` with the value that the uniform already holds bakes nothing. A sun or a moon that jumps, as at a cut, bakes the light whole in one frame, as in an atmosphere.
+The first sky of a view bakes whole before the view shows, so no frame shows surfaces without their light. After that, the background shows a new value in the same frame, and the light follows [through a bake of 7 frames](#what-it-costs) and moves to its new colors, and the reflections to their new picture, over 8 more. These changes start such a bake: a value or a texture that `set` changed, a new `intensity`, the sun and the moon of the world where the shader reads them, and the time that `lightInterval` names. A change while a bake runs waits for its end, and the next bake takes the newest values, so a value that a tween moves in every frame costs one bake after another and never two at once. A `set` with the value that the uniform already holds bakes nothing. A sun or a moon that jumps, as at a cut, bakes the light whole in one frame, as in an atmosphere.
 
 Another shader, or a shader that hot reload compiled again, compiles in the background while the view keeps the sky and the light that it had, those of another environment too. A shader that does not compile leaves the sky as it is, and the log names the mistake.
 
