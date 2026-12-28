@@ -6,7 +6,7 @@ return {
     tests = {
         {code = 'ALG-001', dimension = '2d', title = 'A* on a grid', description = 'A* with its four heuristics, weighted A* and jump point search run side by side through a garden of hedges that you plant.', module = 'astar'},
         {code = 'ALG-002', dimension = '2d', title = 'Hex and isometric grids', description = 'Paths over a land of painted tiles on hexagonal, isometric and staggered grids laid out like Tiled maps, around the water that you dig.', module = 'hex-iso'},
-        {code = 'ALG-003', dimension = '2d', title = 'Waypoint graph', description = 'A* and Dijkstra over waypoints with weights, and doors that close.', module = 'waypoints'},
+        {code = 'ALG-003', dimension = '2d', title = 'Waypoint graph', description = 'A* and Dijkstra over the crossings of a village, with muddy crossings that cost more, one-way roads and gates that close.', module = 'waypoints'},
         {code = 'ALG-004', dimension = '2d', title = 'Flow field', description = 'Hundreds of units heading to the pointer through one field computed on a worker thread.', module = 'flow-field'},
         {code = 'ALG-005', dimension = '2d', title = 'Dijkstra and flee maps', description = 'Monsters that chase the player downhill on a Dijkstra map and others that flee on its flee map.', module = 'dijkstra'},
         {code = 'ALG-006', dimension = '2d', title = 'Hierarchical path finding', description = 'HPA* on a 256 by 256 map against A* and jump point search, with local updates.', module = 'hpa'},
