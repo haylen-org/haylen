@@ -17,6 +17,7 @@ from haylen_art.gltf_scene import GltfScene
 from haylen_art.mesh_shape import MeshShape
 from haylen_art.png_image import Image
 from haylen_art.srgb import Srgb
+from haylen_art.toy_parts import ToyParts
 from haylen_art.vector_math import VectorMath
 
 
@@ -208,23 +209,74 @@ class ModelFiles:
         stone = builder.material("Stone", "#9C8F88", 0.9)
         leaves = builder.material("Leaves", "#5CB85C", 0.9)
 
+        trim = builder.material("Trim", "#FFF6E0", 0.7)
+        beams = builder.material("Beams", "#6B4630", 0.8)
+        brass = builder.material("Brass", "#D9A441", 0.35, 0.9)
+        blossom = builder.material("Blossom", "#F07C9B", 0.8)
+
+        door = ToyParts.door(0.36, 0.56, (0, 0, 0))
+        panes = ToyParts.window(0.3, 0.3, (0, 0, 0))
+        box = ToyParts.block((0.36, 0.09, 0.12), (0, -0.23, 0.07))
+        flowers = ToyParts.lump([((-0.12 + 0.06 * index, -0.165 + 0.02 * (index % 2), 0.09), 0.036) for index in range(5)])
         parts = [
-            ("Ground", MeshShape.cylinder(1.35, 0.1, 32), grass, (0, 0, 0)),
-            ("Walls", MeshShape.place(MeshShape.box((1.6, 1.0, 1.3)), (0, 0.5, 0)), walls, (0, 0.1, 0)),
-            ("Roof", MeshShape.prism(1.9, 0.75, 1.6, 0.5), roof, (0, 1.1, 0)),
-            ("Door", MeshShape.place(MeshShape.box((0.38, 0.6, 0.06)), (0, 0.3, 0)), wood, (0, 0.1, 0.66)),
-            ("Window Left", MeshShape.box((0.3, 0.3, 0.05)), glass, (-0.5, 0.75, 0.66)),
-            ("Window Right", MeshShape.box((0.3, 0.3, 0.05)), glass, (0.5, 0.75, 0.66)),
-            ("Chimney", MeshShape.place(MeshShape.box((0.22, 0.6, 0.22)), (0, 0.3, 0)), stone, (0.5, 1.3, -0.3)),
-            ("Bush Left", MeshShape.sphere(0.28, 10, 16), leaves, (-0.95, 0.32, 0.6)),
-            ("Bush Right", MeshShape.sphere(0.2, 10, 16), leaves, (0.98, 0.26, 0.55)),
+            (
+                "Ground",
+                [
+                    (ToyParts.meadow(1.35), grass),
+                    (MeshShape.merge(*[MeshShape.place(MeshShape.sphere(0.12, 8, 14), (0.04 * (-1) ** step, 0.1, 0.8 + 0.2 * step), (1.2, 0.16, 0.8)) for step in range(3)]), stone),
+                ],
+                (0, 0, 0),
+            ),
+            (
+                "Walls",
+                [
+                    (MeshShape.place(MeshShape.box((1.6, 1.0, 1.3)), (0, 0.5, 0)), walls),
+                    (ModelFiles.gables(), walls),
+                    (ToyParts.block((1.68, 0.14, 1.38), (0, 0.07, 0), 0.03), stone),
+                    (ModelFiles.beams(), beams),
+                ],
+                (0, 0.1, 0),
+            ),
+            ("Roof", [(ModelFiles.roof_slabs(1.9, 0.75, 1.6, 0.05), roof), (ToyParts.gable_trim(1.9, 0.75, 1.6, 0.0), beams)], (0, 1.1, 0)),
+            ("Door", [(door["leaf"], wood), (door["frame"], trim), (door["knob"], brass), (ToyParts.block((0.56, 0.07, 0.24), (0, 0.0, 0.12), 0.02), stone)], (0, 0.13, 0.66)),
+            *[(name, [(panes["glass"], glass), (panes["frame"], trim), (box, beams), (flowers, blossom)], (x, 0.77, 0.66)) for name, x in (("Window Left", -0.5), ("Window Right", 0.5))],
+            ("Chimney", [(ToyParts.chimney((0, 0, 0), 0.52), stone)], (0.5, 1.3, -0.3)),
+            ("Bush Left", [(ToyParts.lump([((0, 0, 0), 0.25), ((0.19, -0.06, 0.08), 0.18), ((-0.16, -0.07, 0.1), 0.17), ((0.03, 0.15, 0.04), 0.17)]), leaves)], (-0.95, 0.27, 0.62)),
+            ("Bush Right", [(ToyParts.lump([((0, 0, 0), 0.18), ((-0.13, -0.04, 0.06), 0.13), ((0.12, -0.03, 0.08), 0.13)]), leaves)], (0.98, 0.22, 0.58)),
         ]
-        children = []
-        for name, mesh, material, place in parts:
-            children.append(builder.node(name, mesh=builder.add_mesh(name, [(mesh, material)]), translation=list(place)))
+        children = [builder.node(name, mesh=builder.add_mesh(name, meshes), translation=list(place)) for name, meshes, place in parts]
         root = builder.node("Cottage")
         builder.adopt(root, children)
         builder.scene("Cottage", [root])
+
+    @staticmethod
+    def gables() -> dict:
+        """Returns the two ends of the walls of a cottage from their top up to its roof."""
+        mesh = MeshShape.empty()
+        for x in (-0.8, 0.8):
+            corners = [(x, 0.98, 0.65), (x, 0.98, -0.65), (x, 1.12, -0.65), (x, 1.72, 0.0), (x, 1.12, 0.65)]
+            MeshShape.polygon(mesh, corners if x > 0 else corners[::-1])
+        return mesh
+
+    @staticmethod
+    def roof_slabs(width: float, height: float, depth: float, thick: float) -> dict:
+        """Returns the two sides of a roof as slabs of tiles that meet at the ridge, open toward the gables under them."""
+        mesh = MeshShape.empty()
+        x, z = width / 2, depth / 2
+        for side in (1, -1):
+            top = [(-side * x, 0, side * z), (side * x, 0, side * z), (side * x, height, 0), (-side * x, height, 0)]
+            MeshShape.polygon(mesh, top, 0.5)
+            MeshShape.polygon(mesh, [(point[0], point[1] - thick, point[2]) for point in reversed(top)], 0.5)
+            MeshShape.polygon(mesh, [(-side * x, -thick, side * z), (side * x, -thick, side * z), top[1], top[0]], 0.5)
+        return mesh
+
+    @staticmethod
+    def beams() -> dict:
+        """Returns the timber of the walls of a cottage: a post at each corner, a rail around the top and a pair of braces on each side."""
+        posts = [ToyParts.block((0.09, 0.98, 0.09), (x, 0.5, z), 0.015) for x in (-0.79, 0.79) for z in (-0.64, 0.64)]
+        rails = [ToyParts.block((1.64, 0.08, 0.05), (0, 0.95, z), 0.012) for z in (-0.645, 0.645)] + [ToyParts.block((0.05, 0.08, 1.34), (x, 0.95, 0), 0.012) for x in (-0.795, 0.795)]
+        braces = [ToyParts.rod((x, 0.2, side * 0.58), (x, 0.9, side * 0.12), 0.03, 8) for x in (-0.79, 0.79) for side in (-1, 1)]
+        return MeshShape.merge(*posts, *rails, *braces)
 
     @staticmethod
     def cottage_files(files: dict) -> None:
@@ -294,10 +346,34 @@ class ModelFiles:
 
     @staticmethod
     def tree(builder: GltfScene, name: str, place: tuple, height: float, bark: int, leaves: int) -> int:
-        trunk = MeshShape.cylinder(0.09, height * 0.35, 10)
-        crown = MeshShape.merge(MeshShape.place(MeshShape.cone(0.45, height * 0.55, 12), (0, height * 0.3, 0)), MeshShape.place(MeshShape.cone(0.33, height * 0.45, 12), (0, height * 0.55, 0)))
-        mesh = builder.add_mesh(name, [(trunk, bark), (crown, leaves)])
+        trunk = ToyParts.lathe([(0.0, 0.0), (0.13, 0.0), (0.08, 0.12), (0.07, height * 0.3), (0.0, height * 0.3)], 12)
+        mesh = builder.add_mesh(name, [(trunk, bark), (ToyParts.pine(height), leaves)])
         return builder.node(name, mesh=mesh, translation=list(place))
+
+    @staticmethod
+    def tent() -> dict:
+        """Returns a ridge tent 1.4 meters wide along `x`, 1 meter high and open at the end that looks along `x`: the canvas in two layers with the flaps rolled aside, the poles, the pegs with their ropes and the mat inside."""
+        slope, length = math.atan2(1.0, 0.65), math.hypot(1.0, 0.65)
+        canvas, wood = [], []
+        for side in (-1, 1):
+            sheet = ToyParts.pitch(MeshShape.rounded_box((1.4, 0.035, length + 0.06), 0.015, 2), side * slope)
+            canvas.append(MeshShape.place(sheet, (0, 0.5, side * 0.325)))
+            canvas.append(ToyParts.rod((0.71, 0.02, side * 0.6), (0.71, 0.93, side * 0.05), 0.05, 10))
+            wood.append(ToyParts.rod((-0.72, 0.0, side * 0.68), (-0.72, 1.06, side * -0.03), 0.022, 8))
+            wood.append(ToyParts.rod((0.76, 0.0, side * 0.7), (0.76, 1.1, side * -0.05), 0.022, 8))
+            for x in (-0.6, 0.6):
+                wood.append(ToyParts.rod((x, 0.12, side * 0.62), (x, 0.0, side * 0.92), 0.008, 6))
+                wood.append(ToyParts.rod((x, 0.0, side * 0.92), (x, 0.08, side * 0.97), 0.018, 6))
+        back = MeshShape.empty()
+        MeshShape.polygon(back, [(-0.66, 0.0, -0.64), (-0.66, 0.0, 0.64), (-0.66, 0.98, 0.0)])
+        MeshShape.polygon(back, [(-0.65, 0.0, 0.64), (-0.65, 0.0, -0.64), (-0.65, 0.98, 0.0)])
+        wood.append(ToyParts.rod((-0.8, 1.02, 0), (0.84, 1.02, 0), 0.024, 8))
+        return {
+            "canvas": MeshShape.merge(*canvas, back),
+            "wood": MeshShape.merge(*wood),
+            "mat": ToyParts.block((1.25, 0.07, 0.95), (0.02, 0.035, 0), 0.03),
+            "pillow": ToyParts.block((0.24, 0.1, 0.5), (-0.42, 0.11, 0), 0.045),
+        }
 
     @staticmethod
     def campsite_file(files: dict) -> None:
@@ -322,13 +398,44 @@ class ModelFiles:
         leaves = builder.material("Pine", "#3F8F58", 0.9)
         metal = builder.material("Metal", "#4A4E5A", 0.4, 1.0)
 
-        stones = [MeshShape.place(MeshShape.sphere(0.09, 6, 10), (0.32 * math.cos(angle), 0.05, 0.32 * math.sin(angle)), (1, 0.7, 1)) for angle in (index * math.pi / 4 for index in range(8))]
-        logs = MeshShape.merge(MeshShape.place(MeshShape.box((0.5, 0.09, 0.09)), (0, 0.05, 0), yaw=0.5), MeshShape.place(MeshShape.box((0.5, 0.09, 0.09)), (0, 0.1, 0), yaw=-0.6))
-        fire_mesh = builder.add_mesh("Campfire", [(MeshShape.merge(*stones), stone), (logs, wood), (MeshShape.place(MeshShape.cone(0.16, 0.42, 10), (0, 0.1, 0)), flame)])
-        lantern_mesh = builder.add_mesh("Lantern", [(MeshShape.cylinder(0.04, 1.5, 8), metal), (MeshShape.place(MeshShape.box((0.18, 0.24, 0.18)), (0, 1.62, 0)), glow)])
+        mat = builder.material("Blanket", "#3E7CB1", 0.95)
+        linen = builder.material("Pillow", "#FFF6E0", 0.95)
+        embers = builder.material("Embers", "#5A2A1E", 0.9, emissive="#FF5A1E", strength=2)
+
+        stones = [
+            MeshShape.place(MeshShape.sphere(0.1, 8, 12), (0.36 * math.cos(angle), 0.04, 0.36 * math.sin(angle)), (1, 0.7, 0.85), yaw=angle) for angle in (index * math.tau / 9 for index in range(9))
+        ]
+        logs = [
+            ToyParts.rod((0.24 * math.cos(angle), 0.03, 0.24 * math.sin(angle)), (-0.05 * math.cos(angle), 0.32, -0.05 * math.sin(angle)), 0.036, 9)
+            for angle in (index * math.tau / 5 + 0.3 for index in range(5))
+        ]
+        tongue = [(0.0, 0.0), (0.07, 0.02), (0.1, 0.09), (0.085, 0.18), (0.045, 0.29), (0.0, 0.42)]
+        flames = [
+            MeshShape.place(ToyParts.lathe(tongue, 12), place, (size, tall, size))
+            for place, size, tall in (((0, 0.08, 0), 1.25, 1.1), ((0.09, 0.07, 0.05), 0.75, 0.72), ((-0.08, 0.07, 0.06), 0.7, 0.6), ((0.01, 0.07, -0.1), 0.75, 0.66))
+        ]
+        ash = MeshShape.place(MeshShape.sphere(0.28, 8, 16), (0, 0.0, 0), (1, 0.16, 1))
+        fire_mesh = builder.add_mesh("Campfire", [(MeshShape.merge(*stones), stone), (MeshShape.merge(*logs), wood), (ash, embers), (MeshShape.merge(*flames), flame)])
+        crook = MeshShape.merge(
+            ToyParts.lathe([(0.0, 0.0), (0.09, 0.0), (0.08, 0.04), (0.035, 0.08), (0.03, 1.86), (0.0, 1.9)], 12),
+            ToyParts.rod((0, 1.8, 0), (-0.24, 1.86, 0), 0.02, 8),
+            ToyParts.rod((-0.22, 1.86, 0), (-0.22, 1.74, 0), 0.008, 6),
+            MeshShape.place(ToyParts.lathe([(0.0, 0.0), (0.1, 0.0), (0.1, 0.02), (0.03, 0.08), (0.0, 0.09)], 14), (-0.22, 1.68, 0)),
+            MeshShape.place(ToyParts.lathe([(0.0, 0.0), (0.085, 0.0), (0.085, 0.03), (0.0, 0.03)], 14), (-0.22, 1.46, 0)),
+            *[
+                ToyParts.rod((-0.22 + 0.075 * math.cos(turn), 1.48, 0.075 * math.sin(turn)), (-0.22 + 0.075 * math.cos(turn), 1.69, 0.075 * math.sin(turn)), 0.007, 6)
+                for turn in (index * math.pi / 2 for index in range(4))
+            ],
+        )
+        lantern_mesh = builder.add_mesh(
+            "Lantern", [(crook, metal), (MeshShape.place(ToyParts.lathe([(0.0, 0.0), (0.055, 0.0), (0.065, 0.09), (0.055, 0.18), (0.0, 0.18)], 14), (-0.22, 1.49, 0)), glow)]
+        )
+        tent = ModelFiles.tent()
+        tent_mesh = builder.add_mesh("Tent", [(tent["canvas"], canvas), (tent["wood"], wood), (tent["mat"], mat), (tent["pillow"], linen)])
+        seat = ToyParts.rod((1.05, 0.13, 1.35), (0.15, 0.13, 1.55), 0.13, 14)
         children = [
-            builder.node("Ground", mesh=builder.add_mesh("Ground", [(MeshShape.cylinder(2.8, 0.1, 40), grass)]), translation=[0, -0.1, 0]),
-            builder.node("Tent", mesh=builder.add_mesh("Tent", [(MeshShape.prism(1.4, 1.0, 1.3), canvas)]), translation=[-0.9, 0, -0.5], rotation=VectorMath.axis_angle((0, 1, 0), 1.2)),
+            builder.node("Ground", mesh=builder.add_mesh("Ground", [(ToyParts.meadow(2.8), grass), (MeshShape.place(seat, (0, 0.1, 0)), wood)]), translation=[0, -0.1, 0]),
+            builder.node("Tent", mesh=tent_mesh, translation=[-0.9, 0, -0.5], rotation=VectorMath.axis_angle((0, 1, 0), -0.6)),
             builder.node("Campfire", mesh=fire_mesh, translation=[0.5, 0, 0.5]),
             builder.node("Lantern", mesh=lantern_mesh, translation=[1.5, 0, -0.9]),
             ModelFiles.tree(builder, "Pine Left", (-2.0, 0, 0.7), 2.2, wood, leaves),
@@ -337,7 +444,7 @@ class ModelFiles:
         ]
         fire_light = builder.node("Fire Light", translation=[0.5, 0.45, 0.5], extensions={"KHR_lights_punctual": {"light": 0}})
         lantern_light = builder.node(
-            "Lantern Light", translation=[1.5, 1.55, -0.9], rotation=VectorMath.look_rotation((1.5, 1.55, -0.9), (-0.6, 0, -0.3)), extensions={"KHR_lights_punctual": {"light": 1}}
+            "Lantern Light", translation=[1.28, 1.44, -0.9], rotation=VectorMath.look_rotation((1.28, 1.44, -0.9), (-0.6, 0, -0.3)), extensions={"KHR_lights_punctual": {"light": 1}}
         )
         moon = builder.node("Moon", rotation=VectorMath.look_rotation((2, 4, 3), (0, 0, 0)), extensions={"KHR_lights_punctual": {"light": 2}})
         builder.add("cameras", {"name": "Overview", "type": "perspective", "perspective": {"yfov": 0.85, "znear": 0.1, "zfar": 60, "aspectRatio": 1.78}})
@@ -360,18 +467,44 @@ class ModelFiles:
         cab = builder.material("Cab", "#E0533F", 0.5)
         window = builder.material("Cab Window", "#9ED8FF", 0.1)
         hook = builder.material("Hook", "#E0533F", 0.35, 0.8)
-        base = builder.add_mesh("Base", [(MeshShape.place(MeshShape.box((1.4, 0.3, 1.4)), (0, 0.15, 0)), dark)])
-        turret = builder.add_mesh(
-            "Turret",
-            [
-                (MeshShape.cylinder(0.5, 0.25, 24), paint),
-                (MeshShape.place(MeshShape.box((0.6, 0.55, 0.6)), (-0.1, 0.52, 0)), cab),
-                (MeshShape.place(MeshShape.box((0.05, 0.25, 0.4)), (0.21, 0.6, 0)), window),
-            ],
+        rubber = builder.material("Tracks", "#23263A", 0.85)
+        cream = builder.material("Stripes", "#F6E7C8", 0.6)
+
+        tracks, wheels = [], []
+        for side in (-1, 1):
+            tracks.append(ToyParts.block((1.5, 0.26, 0.3), (0, 0.14, side * 0.55), 0.12))
+            tracks.extend(ToyParts.block((0.06, 0.03, 0.32), (-0.6 + 0.12 * index, 0.275, side * 0.55), 0.01) for index in range(11))
+            wheels.extend(ToyParts.rod((x, 0.14, side * 0.68), (x, 0.14, side * 0.72), 0.08, 18) for x in (-0.55, -0.18, 0.18, 0.55))
+        chassis = MeshShape.merge(ToyParts.block((1.0, 0.14, 0.86), (0, 0.2, 0), 0.04), MeshShape.place(MeshShape.cylinder(0.42, 0.06, 28), (0, 0.25, 0)))
+        base = builder.add_mesh("Base", [(MeshShape.merge(*tracks), rubber), (chassis, dark), (MeshShape.merge(*wheels), paint)])
+
+        deck = MeshShape.merge(ToyParts.lathe([(0.0, 0.0), (0.44, 0.0), (0.46, 0.04), (0.46, 0.08), (0.0, 0.08)], 28), ToyParts.block((1.1, 0.14, 0.66), (-0.12, 0.14, 0), 0.04))
+        house = MeshShape.merge(ToyParts.block((0.42, 0.36, 0.6), (-0.38, 0.37, 0), 0.05), ToyParts.block((0.44, 0.5, 0.26), (0.14, 0.45, 0.2), 0.05))
+        weight = ToyParts.block((0.2, 0.34, 0.7), (-0.68, 0.32, 0), 0.05)
+        panes = [
+            ToyParts.block((0.02, 0.26, 0.19), (0.362, 0.5, 0.2), 0.008),
+            ToyParts.block((0.27, 0.24, 0.02), (0.15, 0.51, 0.332), 0.008),
+            ToyParts.block((0.27, 0.24, 0.02), (0.15, 0.51, 0.068), 0.008),
+        ]
+        grille = [ToyParts.block((0.2, 0.02, 0.02), (-0.38, 0.32 + 0.045 * index, 0.305), 0.006) for index in range(4)]
+        mast = [ToyParts.rod((-0.3, 0.52, side * 0.12), (-0.12, 1.08, side * 0.04), 0.024, 8) for side in (-1, 1)]
+        exhaust = ToyParts.rod((-0.48, 0.5, -0.2), (-0.48, 0.74, -0.2), 0.03, 10)
+        turret = builder.add_mesh("Turret", [(deck, paint), (house, cab), (MeshShape.merge(*panes), window), (MeshShape.merge(weight, *grille, *mast, exhaust), dark)])
+
+        joint = [ToyParts.rod((0, 0, -0.15), (0, 0, 0.15), 0.075, 18)]
+        boom = builder.add_mesh("Boom", [(ToyParts.lattice(1.8, 0.24, 0.22, 7, 0.72), paint), (MeshShape.merge(*joint), dark)])
+        knee = ToyParts.rod((0, 0, -0.115), (0, 0, 0.115), 0.065, 18)
+        tip = ToyParts.rod((1.1, 0, -0.065), (1.1, 0, 0.065), 0.055, 18)
+        arm = builder.add_mesh("Arm", [(ToyParts.lattice(1.1, 0.17, 0.158, 5, 0.6), paint), (MeshShape.merge(knee, tip), dark)])
+
+        cable = ToyParts.rod((0, 0, 0), (0, -0.46, 0), 0.01, 8)
+        pulley = ToyParts.block((0.13, 0.17, 0.1), (0, -0.52, 0), 0.03)
+        bend = [(0, -0.6, 0), (0, -0.66, 0), (0.035, -0.715, 0), (0.03, -0.785, 0), (-0.03, -0.815, 0), (-0.085, -0.785, 0), (-0.1, -0.725, 0)]
+        claw = MeshShape.merge(
+            *[ToyParts.rod(first, second, 0.026 - 0.002 * index, 10) for index, (first, second) in enumerate(itertools.pairwise(bend))],
+            *[MeshShape.place(MeshShape.sphere(0.026 - 0.002 * index, 8, 10), point) for index, point in enumerate(bend)],
         )
-        boom = builder.add_mesh("Boom", [(MeshShape.place(MeshShape.box((1.8, 0.18, 0.22)), (0.9, 0, 0)), paint)])
-        arm = builder.add_mesh("Arm", [(MeshShape.place(MeshShape.box((1.1, 0.14, 0.18)), (0.55, 0, 0)), paint)])
-        hook_mesh = builder.add_mesh("Hook", [(MeshShape.place(MeshShape.box((0.03, 0.6, 0.03)), (0, -0.3, 0)), dark), (MeshShape.place(MeshShape.sphere(0.1, 8, 12), (0, -0.66, 0)), hook)])
+        hook_mesh = builder.add_mesh("Hook", [(cable, dark), (pulley, cream), (claw, hook)])
         hook_node = builder.node("Hook", mesh=hook_mesh, translation=[1.1, 0, 0])
         arm_node = builder.node("Arm", mesh=arm, translation=[1.8, 0, 0], rotation=VectorMath.axis_angle((0, 0, 1), -0.6), children=[hook_node])
         boom_node = builder.node("Boom", mesh=boom, translation=[0.15, 0.6, 0], rotation=VectorMath.axis_angle((0, 0, 1), 0.5), children=[arm_node])
@@ -404,19 +537,62 @@ class ModelFiles:
         wool = builder.material("Wool", "#FAF7F0", 1.0)
         face = builder.material("Face", "#3B3340", 0.7)
 
-        ground = builder.node("Ground", mesh=builder.add_mesh("Ground", [(MeshShape.cylinder(2.6, 0.1, 40), grass)]), translation=[0, -0.1, 0])
-        tower = builder.add_mesh("Tower", [(MeshShape.cylinder(0.75, 2.0, 8, 0.5), walls), (MeshShape.place(MeshShape.box((0.4, 0.6, 0.06)), (0, 0.3, 0.7)), wood)])
-        cap = builder.add_mesh("Cap", [(MeshShape.cone(0.7, 0.8, 8), roof)])
-        blade = MeshShape.place(MeshShape.box((0.26, 1.2, 0.04)), (0, 0.72, 0))
-        sails = [MeshShape.roll(blade, quarter * math.pi / 2) for quarter in range(4)]
-        hub = builder.add_mesh("Sails", [(MeshShape.merge(*sails), sail), (MeshShape.sphere(0.13, 8, 12), wood)])
-        pole = builder.add_mesh("Flag", [(MeshShape.cylinder(0.02, 0.5, 6), wood), (MeshShape.place(MeshShape.box((0.3, 0.18, 0.02)), (0.15, 0.4, 0)), flag)])
-        body = MeshShape.merge(
-            MeshShape.place(MeshShape.sphere(0.32, 10, 16), (0, 0.42, 0), (1.25, 0.95, 1)),
-            *[MeshShape.place(MeshShape.cylinder(0.05, 0.2, 8), (x, 0.0, z)) for x in (-0.2, 0.2) for z in (-0.13, 0.13)],
+        stone = builder.material("Stone", "#9C8F88", 0.9)
+        glass = builder.material("Window", "#9ED8FF", 0.15, emissive="#3C5A70")
+        eye = builder.material("Eyes", "#FFFFFF", 0.4)
+
+        path = [MeshShape.place(MeshShape.sphere(0.15, 8, 14), (0.1 * math.sin(step * 1.7), 0.1, 1.05 + 0.3 * step), (1.2, 0.14, 0.8)) for step in range(5)]
+        bushes = ToyParts.lump([((-1.7, 0.22, -0.5), 0.26), ((-1.5, 0.18, -0.36), 0.18), ((-1.88, 0.17, -0.34), 0.17), ((1.5, 0.2, -1.0), 0.24), ((1.68, 0.17, -0.86), 0.17)])
+        leaves = builder.material("Leaves", "#5CB85C", 0.9)
+        ground = builder.node("Ground", mesh=builder.add_mesh("Ground", [(ToyParts.meadow(2.6), grass), (MeshShape.merge(*path), stone), (bushes, leaves)]), translation=[0, -0.1, 0])
+
+        shaft = ToyParts.lathe([(0.0, 0.16), (0.72, 0.16), (0.65, 0.7), (0.55, 1.4), (0.52, 2.0), (0.0, 2.0)], 28)
+        footing = ToyParts.lathe([(0.0, 0.0), (0.84, 0.0), (0.84, 0.1), (0.8, 0.18), (0.0, 0.18)], 28)
+        bands = MeshShape.merge(
+            *[
+                MeshShape.place(ToyParts.lathe([(radius - 0.03, 0.0), (radius + 0.03, 0.01), (radius + 0.03, 0.07), (radius - 0.03, 0.08)], 28), (0, height, 0))
+                for radius, height in ((0.605, 1.02), (0.52, 1.9))
+            ]
         )
-        head = MeshShape.place(MeshShape.box((0.22, 0.24, 0.24)), (0.45, 0.55, 0))
-        sheep_mesh = builder.add_mesh("Sheep", [(body, wool), (head, face)])
+        door = ToyParts.door(0.36, 0.58, (0, 0.18, 0.7))
+        panes = [ToyParts.window(0.2, 0.24, (0, 1.42, 0.555))]
+        side = [{name: MeshShape.place(mesh, yaw=turn) for name, mesh in ToyParts.window(0.18, 0.22, (0, 0.78, 0.65)).items()} for turn in (math.pi / 2, -math.pi / 2)]
+        frames = MeshShape.merge(door["frame"], bands, *[pane["frame"] for pane in (*panes, *side)])
+        tower = builder.add_mesh(
+            "Tower",
+            [
+                (shaft, walls),
+                (MeshShape.merge(footing, ToyParts.block((0.5, 0.12, 0.3), (0, 0.06, 0.92))), stone),
+                (MeshShape.merge(door["leaf"], frames), wood),
+                (MeshShape.merge(*[pane["glass"] for pane in (*panes, *side)]), glass),
+            ],
+        )
+
+        dome = ToyParts.lathe([(0.0, -0.02), (0.64, -0.02), (0.66, 0.03), (0.6, 0.12), (0.6, 0.12), (0.54, 0.34), (0.38, 0.58), (0.16, 0.73), (0.0, 0.76)], 28)
+        axle = ToyParts.rod((0, 0.25, 0.3), (0, 0.25, 0.72), 0.06, 14)
+        cap = builder.add_mesh("Cap", [(dome, roof), (axle, wood)])
+
+        blades, cloth = [], []
+        for quarter in range(4):
+            turn = quarter * math.pi / 2
+            spars = [ToyParts.rod((0, 0.05, 0.02), (0, 1.32, 0.02), 0.028, 8), ToyParts.rod((0.24, 0.32, 0.02), (0.24, 1.3, 0.02), 0.014, 6)]
+            rungs = [ToyParts.rod((-0.02, 0.34 + 0.16 * rung, 0.03), (0.25, 0.34 + 0.16 * rung, 0.03), 0.011, 6) for rung in range(7)]
+            blades.extend(MeshShape.roll(bar, turn) for bar in (*spars, *rungs))
+            cloth.append(MeshShape.roll(ToyParts.block((0.21, 0.94, 0.016), (0.125, 0.82, 0.008), 0.006), turn))
+        nose = MeshShape.merge(ToyParts.pitch(ToyParts.lathe([(0.0, -0.06), (0.11, -0.06), (0.12, 0.0), (0.09, 0.07), (0.0, 0.12)], 16), math.pi / 2), *blades)
+        hub = builder.add_mesh("Sails", [(MeshShape.merge(*cloth), sail), (nose, wood)])
+        pennant = MeshShape.merge(*[ToyParts.block((0.09, 0.2 - 0.045 * index, 0.02), (0.055 + 0.075 * index, 0.39, 0.012 * (-1) ** index), 0.008) for index in range(4)])
+        pole = builder.add_mesh("Flag", [(MeshShape.merge(MeshShape.cylinder(0.018, 0.5, 8), MeshShape.place(MeshShape.sphere(0.034, 8, 10), (0, 0.51, 0))), wood), (pennant, flag)])
+
+        fleece = [((0.0, 0.44, 0.0), 0.27), ((0.2, 0.47, 0.0), 0.22), ((-0.21, 0.46, 0.0), 0.22), ((-0.36, 0.5, 0.0), 0.08), ((0.4, 0.68, 0.0), 0.11)]
+        fleece.extend(((0.17 * math.cos(turn) * 1.3, 0.47 + 0.13 * math.sin(turn * 2 + 0.6), 0.2 * math.sin(turn)), 0.14) for turn in (index * math.tau / 8 for index in range(8)))
+        legs = [MeshShape.place(ToyParts.lathe([(0.0, 0.0), (0.05, 0.0), (0.05, 0.04), (0.036, 0.09), (0.036, 0.26), (0.0, 0.26)], 10), (x, 0.0, z)) for x in (-0.17, 0.18) for z in (-0.12, 0.12)]
+        muzzle = MeshShape.merge(
+            MeshShape.place(MeshShape.sphere(0.13, 10, 16), (0.45, 0.58, 0), (1.15, 0.95, 0.85)),
+            *[MeshShape.place(MeshShape.sphere(0.055, 8, 12), (0.4, 0.62, sign * 0.15), (0.6, 0.55, 1.3)) for sign in (-1, 1)],
+        )
+        eyes = ToyParts.lump([((0.54, 0.62, sign * 0.075), 0.026) for sign in (-1, 1)])
+        sheep_mesh = builder.add_mesh("Sheep", [(ToyParts.lump(fleece), wool), (MeshShape.merge(muzzle, *legs), face), (eyes, eye)])
 
         hub_node = builder.node("Sails", mesh=hub, translation=[0, 0.25, 0.72])
         flag_node = builder.node("Flag", mesh=pole, translation=[0, 0.75, 0])
@@ -567,23 +743,38 @@ class ModelFiles:
         stone = builder.material("Stone", "#9C8F88", 0.9)
         leaves = builder.material("Leaves", "#5CB85C", 0.9)
 
+        beams = builder.material("Beams", "#6B4630", 0.8)
+        trim = builder.material("Trim", "#FFF6E0", 0.7)
+        frame = ToyParts.door(0.38, 0.56, (0, 0.165, 0.67))["frame"]
+        windows = [ToyParts.window(0.3, 0.3, (x, 0.77, 0.66)) for x in (-0.52, 0.52)]
         house = [
-            (MeshShape.cylinder(1.35, 0.1, 40), grass),
+            (ToyParts.meadow(1.35), grass),
             (MeshShape.place(MeshShape.box((1.6, 1.0, 1.3)), (0, 0.6, 0)), walls),
-            (MeshShape.place(MeshShape.prism(1.9, 0.75, 1.6), (0, 1.1, 0)), roof),
+            (MeshShape.place(ModelFiles.gables(), (0, 0.1, 0)), walls),
+            (MeshShape.place(ModelFiles.roof_slabs(1.9, 0.75, 1.6, 0.05), (0, 1.1, 0)), roof),
+            (MeshShape.merge(MeshShape.place(ModelFiles.beams(), (0, 0.1, 0)), ToyParts.gable_trim(1.9, 0.75, 1.6, 1.1)), beams),
             (MeshShape.place(MeshShape.box((0.34, 0.52, 0.02)), (0, 0.43, 0.65)), room),
-            (MeshShape.merge(*[MeshShape.place(MeshShape.box((0.3, 0.3, 0.05)), (x, 0.75, 0.66)) for x in (-0.52, 0.52)]), glass),
-            (MeshShape.merge(MeshShape.place(MeshShape.box((0.22, 0.6, 0.22)), (0.5, 1.6, -0.3)), MeshShape.place(MeshShape.box((0.5, 0.06, 0.26)), (0, 0.13, 0.82))), stone),
-            (MeshShape.place(MeshShape.sphere(0.24, 10, 16), (-0.9, 0.28, 0.66)), leaves),
+            (MeshShape.merge(*[pane["glass"] for pane in windows]), glass),
+            (MeshShape.merge(frame, *[pane["frame"] for pane in windows]), trim),
+            (MeshShape.merge(ToyParts.block((1.68, 0.14, 1.38), (0, 0.17, 0), 0.03), ToyParts.chimney((0.5, 1.3, -0.3), 0.52), ToyParts.block((0.56, 0.07, 0.28), (0, 0.13, 0.82))), stone),
+            (ToyParts.lump([((-0.9, 0.27, 0.66), 0.21), ((-0.74, 0.21, 0.74), 0.15), ((-1.04, 0.21, 0.72), 0.14)]), leaves),
         ]
-        leaf = MeshShape.place(MeshShape.box((0.38, 0.56, 0.06)), (0.19, 0.28, 0))
-        knob = MeshShape.place(MeshShape.sphere(0.03, 8, 12), (0.32, 0.3, 0.05))
-        post = MeshShape.merge(MeshShape.cylinder(0.09, 0.05, 16), MeshShape.cylinder(0.03, 0.8, 12), MeshShape.place(MeshShape.cone(0.13, 0.12, 16), (0, 0.99, 0)))
-        lantern = MeshShape.place(MeshShape.cylinder(0.08, 0.2, 16, 0.1), (0, 0.8, 0))
+        door = ToyParts.door(0.38, 0.56, (0.19, 0, 0))
+        leaf, knob = door["leaf"], door["knob"]
+        post = MeshShape.merge(
+            ToyParts.lathe([(0.0, 0.0), (0.1, 0.0), (0.1, 0.03), (0.05, 0.08), (0.03, 0.14), (0.026, 0.72), (0.05, 0.76), (0.09, 0.79), (0.09, 0.81), (0.0, 0.81)], 18),
+            MeshShape.place(ToyParts.lathe([(0.0, 0.0), (0.14, 0.0), (0.14, 0.02), (0.06, 0.09), (0.02, 0.11), (0.03, 0.14), (0.0, 0.16)], 18), (0, 1.0, 0)),
+            *[
+                ToyParts.rod((0.08 * math.cos(turn), 0.8, 0.08 * math.sin(turn)), (0.1 * math.cos(turn), 1.0, 0.1 * math.sin(turn)), 0.009, 6)
+                for turn in (index * math.pi / 2 + math.pi / 4 for index in range(4))
+            ],
+        )
+        lantern = ToyParts.lathe([(0.0, 0.81), (0.06, 0.81), (0.075, 0.9), (0.08, 0.99), (0.0, 0.99)], 18)
         arrow = MeshShape.merge(
-            MeshShape.place(MeshShape.box((0.42, 0.025, 0.025)), (0, 0.3, 0)),
-            MeshShape.place(MeshShape.box((0.12, 0.13, 0.02)), (-0.2, 0.3, 0)),
+            ToyParts.rod((-0.2, 0.3, 0), (0.22, 0.3, 0), 0.013, 8),
+            ToyParts.block((0.13, 0.14, 0.022), (-0.2, 0.3, 0), 0.01),
             MeshShape.place(MeshShape.roll(MeshShape.cone(0.06, 0.14, 12), -math.pi / 2), (0.2, 0.3, 0)),
+            MeshShape.place(MeshShape.sphere(0.03, 8, 12), (0, 0.37, 0)),
         )
         children = [
             builder.node("House", mesh=builder.add_mesh("House", house)),
