@@ -33,6 +33,9 @@ local sound = require('systems.sound')
 
 local City = haylen.class('City')
 
+-- The meters that a muzzle keeps from what stands before it.
+City.muzzleRoom = 0.05
+
 -- The seconds of a faint: the picture darkens, a neighbor carries the mechanic to the kiosk and the picture comes back.
 City.faintTime = 3.4
 City.carryTime = 1.7
@@ -423,6 +426,15 @@ function City:update(dt, intent)
     end
 end
 
+-- Where a shot leaves the launcher for a direction. A robot that stands closer than the launcher is long would have the muzzle inside of it or behind it, so its shot leaves before what stands there.
+function City:findMuzzle(direction)
+    local muzzle = self.player:muzzleToward(direction)
+    local chest = self.player:chest()
+    local way = muzzle - chest
+    local hit = self.physics:raycast(m.ray3d(chest, way:normalized(), way:length() + City.muzzleRoom), {mask = Weapon.targets})
+    return hit and hit.point - way:normalized() * City.muzzleRoom or muzzle
+end
+
 -- Lets the player change the weapon and use the one in the hand.
 function City:updateArsenal(dt, intent)
     local player = self.player
@@ -439,7 +451,7 @@ function City:updateArsenal(dt, intent)
     if intent.aim or intent.fire or intent.firing then
         player:aim(direction, intent.aim and 0.1 or nil)
     end
-    if self.arsenal:current():pull(dt, intent.fire, intent.firing, player:muzzleToward(direction), direction) then
+    if self.arsenal:current():pull(dt, intent.fire, intent.firing, self:findMuzzle(direction), direction) then
         player:kick()
     end
 end

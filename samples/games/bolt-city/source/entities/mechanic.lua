@@ -133,11 +133,21 @@ function Mechanic:aim(direction, seconds)
     self.pitch = math.asin(m.clamp(direction.y, -1, 1))
 end
 
--- Where a bolt leaves the launcher for a direction.
-function Mechanic:muzzleToward(direction)
+-- The middle of the mechanic at the height of the launcher.
+function Mechanic:chest()
+    return self.position + m.vec3(0, Mechanic.grip.up, 0)
+end
+
+-- Where the hand holds the launcher for a direction.
+function Mechanic:gripToward(direction)
     local ahead = m.vec3(direction.x, 0, direction.z):normalized()
     local grip = Mechanic.grip
-    return self.position + m.vec3(-ahead.z * grip.right, grip.up, ahead.x * grip.right) + ahead * grip.ahead + direction * Mechanic.barrel
+    return self.position + m.vec3(-ahead.z * grip.right, grip.up, ahead.x * grip.right) + ahead * grip.ahead
+end
+
+-- Where a bolt leaves the launcher for a direction.
+function Mechanic:muzzleToward(direction)
+    return self:gripToward(direction) + direction * Mechanic.barrel
 end
 
 -- Where the muzzle of the launcher in the hand is in the picture.

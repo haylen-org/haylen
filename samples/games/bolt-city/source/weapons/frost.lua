@@ -9,6 +9,9 @@ local Frost = haylen.class('Frost', Weapon)
 
 Frost.color = '#BFEFFF'
 
+-- The meters from the blower within which the breath reaches all of what stands there, since the middle of a robot that touches the blower lies in no direction.
+Frost.touch = 1.2
+
 -- The snow that leaves the blower in a second, and the seconds between two calls that frighten the people around.
 Frost.snow = 90
 Frost.beat = 0.6
@@ -64,15 +67,17 @@ function Frost:chillAround(dt, muzzle, direction)
     end
 end
 
--- How much of the breath reaches a point: all of it near the blower, half of it at its end and nothing outside of its cone or behind a wall.
+-- How much of the breath reaches a point: all of it at the blower, half of it at its end and nothing outside of its cone or behind a wall.
 function Frost:shareAt(point, muzzle, direction)
     local way = point - muzzle
     local distance = way:length()
-    if distance > self.values.reach or distance < 0.01 then
+    if distance > self.values.reach then
         return 0
+    elseif distance < Frost.touch then
+        return 1
     end
     local angle = math.acos(m.clamp(way:dot(direction) / distance, -1, 1))
-    local wide = self.values.angle + 0.6 / math.max(distance, 0.6)
+    local wide = self.values.angle + 0.6 / distance
     if angle > wide or not self.city.view:isFree(muzzle, point) then
         return 0
     end

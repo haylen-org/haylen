@@ -25,6 +25,9 @@ View.rest = 1.1
 View.walkTurn = 1.1
 View.carTurn = 2.6
 
+-- The meters from the chest of the mechanic within which the launcher, which reaches about as far, points from the chest at the target instead of from the hand beside it.
+View.closest = 1
+
 -- The meters from the camera to the mechanic on foot, while the launcher aims and in each car.
 View.arms = {foot = 4.4, aim = 2.6, van = 7.6, compact = 6.8, truck = 10}
 View.zoomStep = 0.1
@@ -317,8 +320,9 @@ function View:aim()
         self.sighted, self.sightLeft = helped, View.sightRest
     end
     local target = helped or self:look(camera.position + camera.forward * self.control.armLength)
-    local direction = target - player:muzzleToward(camera.forward)
-    if direction:length() < 0.6 or direction:dot(camera.forward) <= 0 then
+    local near = target:distance(player:chest()) < View.closest
+    local direction = target - (near and player:chest() or player:gripToward(camera.forward))
+    if direction:length() < 0.01 or direction:dot(camera.forward) <= 0 then
         return camera.forward
     end
     return direction:normalized()
