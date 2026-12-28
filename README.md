@@ -44,7 +44,7 @@ The engine compiles once for each target, into an SDK. Every app of the machine 
 - 🔁 **Development:** Hot reload that keeps the state of the app, a Lua debugger for editors, a console, an inspector and an error screen that keeps the app alive.
 
 <p align="center">
-    <img width="49%" src="extras/images/haylen-raft.jpg" alt="Four round animals push each other off a raft in Haylen Raft, a 2D game">
+    <img width="49%" src="extras/images/haylen-aces.jpg" alt="Planes seen from above fight over a sea of islands in Haylen Aces, a 2D game for many players">
     <img width="49%" src="extras/images/haylen-bolts.jpg" alt="A yellow van in the streets of a city in Haylen Bolts, a 3D game">
 </p>
 

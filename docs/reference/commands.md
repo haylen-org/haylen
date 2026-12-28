@@ -99,7 +99,7 @@ On a simulator of an Apple platform, the install ends the app when it still runs
 
 ```sh
 haylen app run samples/tests --target android -- --test PLG-030
-haylen app run samples/games/raft-rumble --target web --open --with-server
+haylen app run samples/games/sky-arena --target web --open --with-server
 ```
 
 | Option | Meaning |
