@@ -10,6 +10,7 @@
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -199,6 +200,20 @@ TEST_F(ChartTest, ShowsTheValuesOfTheSlotUnderTheMouseAndStepsWithTheArrows) {
     frames(2);
     static_cast<void>(findDrawnText(getUi(), "Feb"));
     static_cast<void>(findDrawnText(getUi(), "sales: 2.5"));
+}
+
+// A chart between other controls is no trap for a gamepad or a remote: a press past its first value moves the focus on.
+TEST_F(ChartTest, LetsTheFocusLeavePastTheEndsOfItsValues) {
+    auto gui = mount(R"({"kind": "row", "gap": 20, "children": [{"kind": "button", "id": "day", "text": "Day"}, {"kind": "chart", "id": "chart", "width": 400, "height": 200, "series": [{"id": "visits", "values": [0, 5, 10]}]}]})");
+    gui->command(getUi().getContext(), "chart", "focus", core::Json::object());
+    frames(3);
+    button(input::GamepadButton::DpadRight);
+    button(input::GamepadButton::DpadRight);
+    ASSERT_TRUE(isFocused(*gui, "chart"));
+    static_cast<void>(findDrawnText(getUi(), "visits: 0"));
+
+    button(input::GamepadButton::DpadLeft);
+    EXPECT_TRUE(isFocused(*gui, "day"));
 }
 
 TEST_F(ChartTest, ZoomsAroundThePointerWithTheTrackpadAndPansSideways) {

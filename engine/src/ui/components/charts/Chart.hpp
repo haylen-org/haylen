@@ -59,9 +59,7 @@ class Chart final : public Component {
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
-    [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override {
-        return direction == FocusDirection::Left || direction == FocusDirection::Right;
-    }
+    [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override;
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
@@ -141,6 +139,7 @@ class Chart final : public Component {
     [[nodiscard]] bool isPointsOnly() const noexcept;
     [[nodiscard]] std::size_t getSlotCount() const noexcept;
     [[nodiscard]] std::size_t getPointCount() const noexcept;
+    [[nodiscard]] std::size_t getStepCount() const noexcept;
     [[nodiscard]] std::pair<std::size_t, std::size_t> locatePoint(std::size_t point) const noexcept;
     [[nodiscard]] double getSlotCenter(std::size_t slot) const noexcept;
     [[nodiscard]] double getSlotWidth() const noexcept;
@@ -217,6 +216,9 @@ class Chart final : public Component {
     // The slot, bin or point that the values show for, and whether a tap or the arrows keep it shown once the pointer leaves.
     std::optional<std::size_t> inspected;
     bool pinned = false;
+
+    // Whether the last frame drew the plot from right to left, which turns the arrows around.
+    bool drawnRightToLeft = false;
     float paintedOffset = 0.0F;
     double paintedZoom = 1.0;
 

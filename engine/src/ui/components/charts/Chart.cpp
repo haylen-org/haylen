@@ -585,6 +585,7 @@ GestureInterest Chart::getGestureInterest(const PointerEvent& down) const {
 void Chart::render(Context& context, const math::Rect2D& bounds) {
     const Areas areas = getAreas(context, bounds);
     drawnPlot = areas.plot;
+    drawnRightToLeft = context.isRightToLeft();
 
     const Widgets::Interaction state = Widgets::interact(context, bounds, 0.0F, "##chart");
     followZoom(context, areas.plot);
@@ -684,10 +685,25 @@ void Chart::followPointer(Context& context, const math::Rect2D& plot) {
     inspect(shown);
 }
 
+// Left and right belong to the chart while it has a value to show that way, so a press past the first or the last one moves the focus on.
+bool Chart::usesFocusDirection(FocusDirection direction) const noexcept {
+    const std::size_t count = getStepCount();
+    if (count == 0 || (direction != FocusDirection::Left && direction != FocusDirection::Right)) {
+        return false;
+    }
+
+    const bool forward = (direction == FocusDirection::Right) != drawnRightToLeft;
+    return !inspected || (forward ? *inspected + 1 < count : *inspected > 0);
+}
+
+std::size_t Chart::getStepCount() const noexcept {
+    return isPointsOnly() ? getPointCount() : getSlotCount();
+}
+
 // Left and right show the values of the slot, bin or point before or after the one shown, which stays shown, and the plot moves to keep it in view.
 void Chart::followKeys(Context& context, const math::Rect2D& plot, FocusDirection direction) {
     const bool pointsOnly = isPointsOnly();
-    const std::size_t count = pointsOnly ? getPointCount() : getSlotCount();
+    const std::size_t count = getStepCount();
     if (count == 0) {
         return;
     }
