@@ -445,4 +445,17 @@ TEST_F(AppConfigTest, TakesTheSectionsOfTheToolingAndChecksTheirTypes) {
     EXPECT_EQ(failure(R"({"profiles": {"steam": []}})"), "The key \"profiles.steam\" of \"haylen.json\" needs an object, not [].");
 }
 
+TEST_F(AppConfigTest, ReadsTheLocalizationSectionOfHaylenJson) {
+    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"localization": {"folder": "./locale", "fallback": "EN", "language": "pt_br"}})"));
+    EXPECT_EQ(config.localization.folder, "locale");
+    EXPECT_EQ(config.localization.fallback, "en");
+    EXPECT_EQ(config.localization.language, "pt-BR");
+    EXPECT_EQ(config.toJson().at("localization"), Json::parse(R"({"folder": "locale", "fallback": "en", "language": "pt-BR"})"));
+    EXPECT_EQ(AppConfig::fromJson(Json::object()).toJson().at("localization"), Json::object());
+
+    EXPECT_EQ(refusal(R"({"localization": {"language": "Portuguese"}})"), "The \"localization.language\" value \"Portuguese\" in \"haylen.json\" is no language tag. Write a language such as \"en\", \"pt-BR\" or \"pt_BR\".");
+    EXPECT_EQ(refusal(R"({"localization": {"fallback": "en"}})"), "The \"localization.fallback\" of \"haylen.json\" needs a \"localization.folder\" that holds its language file.");
+    EXPECT_EQ(refusal(R"({"localization": {"default": "en"}})"), "The key \"localization\" of \"haylen.json\" has the unknown key \"default\". It takes \"folder\", \"fallback\" or \"language\".");
+}
+
 } // namespace haylen::core

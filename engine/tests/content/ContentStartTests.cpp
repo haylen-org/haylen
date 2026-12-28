@@ -8,28 +8,35 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/io/MemoryPackage.hpp"
+#include "haylen/localization/Catalog.hpp"
 #include "support/ContentAppFixture.hpp"
 #include "support/TestFiles.hpp"
 
-namespace haylen::lua::content {
+namespace haylen::content {
 
 // An app whose `haylen.json` names content that the engine reads before the app starts: a folder of languages and the group manifest of its delivery rules, which a release may not hold on the device yet, as on a web page.
 class ContentStartTest : public test::ContentAppFixture {
   protected:
+    ContentStartTest() {
+        onStart = [this](core::Engine& running) { greeting = running.getService<localization::Catalog>().getText("menu.play"); };
+    }
+
     // Builds and publishes the game again with the languages and the sections of `haylen.json` that read them.
     void rebuild(const std::string& sections) {
         game["haylen.json"] = test::TestFiles::bytes(R"({"name": "Start", "identifier": "com.haylen.app.tests", )" + sections + "}");
-        game["source/main.lua"] = test::TestFiles::bytes("greeting = require('haylen.localization').text('menu.play')\nstarted = true");
         game.emplace("content/locale/en.json", test::TestFiles::bytes(R"({"menu": {"play": "Play"}})"));
         game.emplace("content/locale/pt-BR.json", test::TestFiles::bytes(R"({"menu": {"play": "Jogar"}})"));
         game.emplace("content/groups.json", test::TestFiles::bytes(R"({"groups": {"forest": ["levels/"]}})"));
-        release.build(haylen::io::MemoryPackage("source", game));
+        release.build(io::MemoryPackage("source", game));
         publish(game);
     }
 
     [[nodiscard]] std::string getServer() const {
         return R"("updates": {"baseUrl": ")" + server.getUrl() + R"(", "enabled": false})";
     }
+
+    // What the app reads in its languages as it starts.
+    std::string greeting;
 };
 
 TEST_F(ContentStartTest, LoadsTheLanguagesOfAppJsonOnceTheyDownload) {
@@ -38,7 +45,7 @@ TEST_F(ContentStartTest, LoadsTheLanguagesOfAppJsonOnceTheyDownload) {
 
     EXPECT_FALSE(hasStarted());
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); })) << (engine->getError() != nullptr ? engine->getError()->getMessage() : "");
-    EXPECT_EQ(getGlobalText("greeting"), "Play") << "The main module reads the languages, so they loaded before it ran.";
+    EXPECT_EQ(greeting, "Play") << "The app reads the languages as it starts, so they loaded before.";
     EXPECT_TRUE(engine->getContent().isLocal("locale/pt-BR.json"));
 }
 
@@ -48,7 +55,7 @@ TEST_F(ContentStartTest, BringsTheLanguagesThatARuleDeliversLaterBeforeTheAppSta
 
     EXPECT_FALSE(engine->getContent().isLocal("locale/en.json"));
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); })) << (engine->getError() != nullptr ? engine->getError()->getMessage() : "");
-    EXPECT_EQ(getGlobalText("greeting"), "Play");
+    EXPECT_EQ(greeting, "Play");
     EXPECT_TRUE(engine->getContent().isLocal("locale/en.json"));
 }
 
@@ -57,14 +64,14 @@ TEST_F(ContentStartTest, ShowsWhyTheLanguagesCannotDownloadAndTriesAgain) {
     setPacksStatus(503);
     run(ship());
 
-    ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == haylen::content::ContentManager::Status::Failed; }));
+    ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == ContentManager::Status::Failed; }));
     EXPECT_FALSE(hasStarted());
     EXPECT_TRUE(engine->getContent().isHoldingStart()) << "The update screen shows the failure and offers to try again.";
 
     setPacksStatus(0);
     engine->getContent().retry();
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
-    EXPECT_EQ(getGlobalText("greeting"), "Play");
+    EXPECT_EQ(greeting, "Play");
 }
 
 // The Portuguese texts ship with the app and the English ones download, so the person reads why the download failed in the language of the system.
@@ -75,16 +82,16 @@ TEST_F(ContentStartTest, TellsWhatHappensInTheLanguageOfTheAppWhileItsOtherLangu
     run(ship());
     app->device().setLanguages(std::vector<std::string>{"pt-PT"});
 
-    ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == haylen::content::ContentManager::Status::Failed; }));
+    ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == ContentManager::Status::Failed; }));
     EXPECT_FALSE(hasStarted());
-    const haylen::content::UpdateTexts texts(*engine);
+    const UpdateTexts texts(*engine);
     EXPECT_EQ(texts.getStatus(engine->getContent()), "Não foi possível baixar o conteúdo.");
-    EXPECT_EQ(texts.get(haylen::content::UpdateTexts::Id::TryAgain), "Try again") << "A text that no language of the app holds reads in English.";
+    EXPECT_EQ(texts.get(UpdateTexts::Id::TryAgain), "Try again") << "A text that no language of the app holds reads in English.";
 
     setPacksStatus(0);
     engine->getContent().retry();
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); })) << (engine->getError() != nullptr ? engine->getError()->getMessage() : "");
-    EXPECT_EQ(getGlobalText("greeting"), "Jogar");
+    EXPECT_EQ(greeting, "Jogar");
 }
 
 TEST_F(ContentStartTest, ExpandsTheGroupsOfItsRulesOnceTheGroupManifestDownloads) {
@@ -97,4 +104,4 @@ TEST_F(ContentStartTest, ExpandsTheGroupsOfItsRulesOnceTheGroupManifestDownloads
     EXPECT_FALSE(engine->getContent().isLocal("levels/forest.json")) << "The group delivers the level on demand, so the start never downloaded it.";
 }
 
-} // namespace haylen::lua::content
+} // namespace haylen::content

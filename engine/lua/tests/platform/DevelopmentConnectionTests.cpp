@@ -1,106 +1,24 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <atomic>
-#include <chrono>
-#include <memory>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
-#include "platform/ConsoleRelay.hpp"
-#include "runtime/Player.hpp"
-#include "runtime/Process.hpp"
 #include "runtime/headless/Player.hpp"
-#include "support/EngineFixture.hpp"
-#include "support/EventLoop.hpp"
 #include "support/LogListener.hpp"
-#include "support/LoopbackServer.hpp"
-#include "support/LoopbackWebSocket.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/PushingServer.hpp"
 #include "support/TemporaryDirectory.hpp"
 
 namespace haylen::lua::platform {
 
-// A development server that pushes a line of the console, a request for the commands and then one batch to every app that says hello, with a module, an asset and a path outside the package, restarts the app once it reports the batch, as the developer asks with R, and keeps the messages the app sends.
-class PushingServer final {
-  public:
-    [[nodiscard]] std::string getUrl() const {
-        return server.getUrl("ws", "/haylen/development?token=test");
-    }
-
-    [[nodiscard]] std::vector<haylen::core::Json> getMessages() {
-        const std::scoped_lock lock(mutex);
-        return messages;
-    }
-
-  private:
-    using Opcode = test::LoopbackWebSocket::Opcode;
-
-    // The app drops its connection when its development session ends, which ends the handler without a close frame.
-    void serve(test::LoopbackPeer& peer) {
-        test::LoopbackWebSocket socket(peer);
-        const std::optional<test::LoopbackWebSocket::Request> request = socket.readRequest();
-        if (!request || !socket.accept(*request)) {
-            return;
-        }
-
-        while (const std::optional<test::LoopbackWebSocket::Frame> frame = socket.receive()) {
-            if (frame->opcode == Opcode::Close) {
-                return;
-            }
-
-            const haylen::core::Json message = haylen::core::Json::parse(frame->payload);
-            record(message);
-
-            if (message.at("type") == "hello") {
-                push(socket);
-            } else if (message.at("type") == "report" && !message.value("restarted", false)) {
-                socket.send(Opcode::Text, R"({"type": "restart"})");
-            }
-        }
-    }
-
-    // Messages of the wrong shape come first, and the app drops them without stopping.
-    static void push(test::LoopbackWebSocket& socket) {
-        for (const std::string_view console : {R"({"type": "console", "id": 1, "line": "help"})", R"({"type": "console", "id": 2, "line": "lua '\\255'"})", R"({"type": "consoleCommands"})"}) {
-            socket.send(Opcode::Text, console);
-        }
-
-        for (const std::string_view malformed : {R"({"type": 1})", R"({"type": "files", "files": [1]})", R"({"type": "files", "files": [], "removed": [2]})", R"({"type": "files", "files": [], "revision": "one"})", R"({"type": "shaderError", "path": 3})"}) {
-            socket.send(Opcode::Text, malformed);
-        }
-
-        const std::vector<std::pair<std::string, std::string>> files{{"source/counter.lua", "return {value = 'pushed'}"}, {"content/data.json", R"({"level": 9})"}, {"../secret.lua", "return 'stolen'"}};
-        haylen::core::Json listed = haylen::core::Json::array();
-        for (const auto& [path, content] : files) {
-            listed.push_back({{"path", path}, {"size", content.size()}});
-        }
-
-        socket.send(Opcode::Text, haylen::core::Json{{"type", "files"}, {"session", "run"}, {"revision", 1}, {"files", listed}, {"removed", haylen::core::Json::array()}}.dump());
-        for (const auto& [path, content] : files) {
-            socket.send(Opcode::Binary, content);
-        }
-    }
-
-    void record(haylen::core::Json message) {
-        const std::scoped_lock lock(mutex);
-        messages.push_back(std::move(message));
-    }
-
-    std::mutex mutex;
-    std::vector<haylen::core::Json> messages;
-    test::LoopbackServer server{[this](test::LoopbackPeer& peer) { serve(peer); }};
-};
-
 TEST(DevelopmentConnectionTest, AppliesPushedFilesAndRefusesPathsOutsideThePackage) {
-    PushingServer server;
+    test::PushingServer server;
     std::vector<std::string> lines;
     std::mutex linesMutex;
     // clang-format off
@@ -150,7 +68,7 @@ TEST(DevelopmentConnectionTest, AppliesPushedFilesAndRefusesPathsOutsideThePacka
 
 // An app that launches another app with the address of a development server, as a runner of apps does, plays that app in development with the files the server sends, and starts again as it ships once that app quits.
 TEST(DevelopmentConnectionTest, PlaysALaunchedAppInDevelopmentWithTheServerItNames) {
-    PushingServer server;
+    test::PushingServer server;
     test::TemporaryDirectory guest;
     guest.write("haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.tests"})");
     guest.write("source/counter.lua", "return {value = 'packaged'}");
@@ -190,7 +108,7 @@ TEST(DevelopmentConnectionTest, PlaysALaunchedAppInDevelopmentWithTheServerItNam
 
 // An app that runs another app inside it with the address of a development server, as an editor runs the app it edits, plays that app in development with a session of its own, which takes the files the server sends while the app around it plays as it ships.
 TEST(DevelopmentConnectionTest, PlaysAnEmbeddedAppInDevelopmentWithTheServerItNames) {
-    PushingServer server;
+    test::PushingServer server;
     test::TemporaryDirectory guest;
     guest.write("haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})");
     guest.write("source/counter.lua", "return {value = 'packaged'}");
@@ -217,60 +135,6 @@ TEST(DevelopmentConnectionTest, PlaysAnEmbeddedAppInDevelopmentWithTheServerItNa
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return heard") == "pushed"; }));
     EXPECT_EQ(fixture.engine().getDevelopmentSession(), nullptr);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-}
-
-// A line of the console that the server sends just before the session ends, such as the session of a launched app that quits in the frame the line arrives, never answers into the connection that is gone.
-TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
-    PushingServer server;
-    test::EngineFixture fixture;
-    haylen::platform::ConsoleRelay& relay = haylen::platform::Process::getCurrent().getConsoleRelay();
-    static_cast<void>(relay.take());
-    static_cast<void>(relay.takeCommandRequests());
-
-    // The batch of files follows the messages of the console, so its changes tell that they arrived.
-    auto session = std::make_unique<haylen::platform::DevelopmentSession>(haylen::platform::Player::getKernel(), relay, false, std::nullopt, server.getUrl());
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    bool arrived = false;
-    while (!arrived && std::chrono::steady_clock::now() < deadline) {
-        session->pump();
-        arrived = !session->takeChanges().paths.empty();
-        test::EventLoop::yield();
-    }
-
-    ASSERT_TRUE(arrived);
-
-    session.reset();
-    EXPECT_TRUE(relay.take().empty());
-    EXPECT_TRUE(relay.takeCommandRequests().empty());
-}
-
-// An app that goes on after its run ended, such as on a phone, tries to connect for as long as it plays, and its log tells once that the server is away.
-TEST(DevelopmentConnectionTest, TellsOnceThatTheServerIsAway) {
-    std::atomic<int> attempts = 0;
-    // clang-format off
-    const test::LoopbackServer server([&attempts](test::LoopbackPeer& peer) {
-        test::LoopbackWebSocket socket(peer);
-        static_cast<void>(socket.readRequest());
-        ++attempts;
-    });
-    std::atomic<int> warnings = 0;
-    test::LogListener listener([&warnings](haylen::core::Log::Level, std::string_view line) {
-        warnings += line.find("The development server is out of reach") != std::string_view::npos ? 1 : 0;
-    });
-    // clang-format on
-
-    test::EngineFixture fixture;
-    haylen::platform::ConsoleRelay& relay = haylen::platform::Process::getCurrent().getConsoleRelay();
-    haylen::platform::DevelopmentSession session(haylen::platform::Player::getKernel(), relay, false, std::nullopt, server.getUrl("ws", "/haylen/development?token=test"));
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
-    while (attempts < 3 && std::chrono::steady_clock::now() < deadline) {
-        session.pump();
-        test::EventLoop::yield();
-    }
-
-    // The third attempt starts only once the first two failed.
-    ASSERT_GE(attempts.load(), 3);
-    EXPECT_EQ(warnings.load(), 1);
 }
 
 } // namespace haylen::lua::platform

@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "content/BytecodeCompiler.hpp"
 #include "content/ReleasePackage.hpp"
 #include "content/format/CatalogWriter.hpp"
 #include "content/format/ChannelDescriptor.hpp"
@@ -17,12 +16,12 @@
 #include "content/format/ShardIndex.hpp"
 #include "content/format/StoreEntry.hpp"
 #include "content/format/StoreState.hpp"
-#include "haylen/lua/Application.hpp"
 #include "support/ContentParsers.hpp"
+#include "support/MarkingModuleCompiler.hpp"
 #include "support/ReleaseFixture.hpp"
 #include "support/TestFiles.hpp"
 
-namespace haylen::lua::content {
+namespace haylen::content {
 
 // Every parser of the content formats meets random bytes and damaged copies of valid files, and must reject them with a content error, never with a crash, an overread or another exception. The fuzzer of the content formats drives the same parsers without a limit.
 class HostileInputTest : public ::testing::Test {
@@ -39,7 +38,7 @@ class HostileInputTest : public ::testing::Test {
 
         const std::vector<std::uint8_t> plain = test::TestFiles::bytes("chunk");
         std::vector<std::uint8_t> ciphertext;
-        const haylen::content::ChunkRecord::Header header = haylen::content::RecordSealer::seal(*release.getContentKey(), plain, haylen::content::ChunkRecord::identifyContent(plain), ciphertext).serialize();
+        const ChunkRecord::Header header = RecordSealer::seal(*release.getContentKey(), plain, ChunkRecord::identifyContent(plain), ciphertext).serialize();
         seeds.push_back(withParser(0, {header.begin(), header.end()}));
 
         for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(release.getFolder())) {
@@ -48,25 +47,25 @@ class HostileInputTest : public ::testing::Test {
             }
         }
 
-        seeds.push_back(withParser(2, haylen::content::ShardIndex({{.storedId = haylen::content::Digest::of(plain), .recordOffset = 160, .encodedSize = 5, .plainSize = 5}, {.storedId = haylen::content::Digest::of(header), .recordOffset = 300, .encodedSize = 5, .plainSize = 5}}).serialize()));
+        seeds.push_back(withParser(2, ShardIndex({{.storedId = Digest::of(plain), .recordOffset = 160, .encodedSize = 5, .plainSize = 5}, {.storedId = Digest::of(header), .recordOffset = 300, .encodedSize = 5, .plainSize = 5}}).serialize()));
 
-        haylen::content::CatalogWriter catalog;
-        catalog.addChunk({.storedId = haylen::content::Digest::of(plain), .contentId = haylen::content::Digest::of(header), .plainSize = 5, .encodedSize = 5, .shard = 3});
-        catalog.addFile("content/a.txt", haylen::content::Delivery::Prefetch, std::vector{haylen::content::Digest::of(plain), haylen::content::Digest::of(plain)});
-        catalog.addFile("content/b/c.txt", haylen::content::Delivery::Required, {});
+        CatalogWriter catalog;
+        catalog.addChunk({.storedId = Digest::of(plain), .contentId = Digest::of(header), .plainSize = 5, .encodedSize = 5, .shard = 3});
+        catalog.addFile("content/a.txt", Delivery::Prefetch, std::vector{Digest::of(plain), Digest::of(plain)});
+        catalog.addFile("content/b/c.txt", Delivery::Required, {});
         seeds.push_back(withParser(3, catalog.write()));
 
-        seeds.push_back(withParser(4, test::TestFiles::read(release.getFolder() / haylen::content::ReleasePackage::kContentManifestFile)));
-        const haylen::content::ChannelDescriptor descriptor{.application = haylen::content::Manifest::identifyApplication("com.haylen.app.tests"), .channel = "stable", .generation = 2};
-        seeds.push_back(withParser(5, haylen::content::ChannelWriter::write(descriptor, release.getSigningKey())));
-        seeds.push_back(withParser(6, haylen::content::StoreState{.application = descriptor.application, .channel = "stable", .acceptedGeneration = 2}.write()));
-        const haylen::content::StoreEntry::Bytes entry = haylen::content::StoreEntry{.storedId = haylen::content::Digest::of(plain), .segment = 1, .offset = 16, .size = 200}.write();
+        seeds.push_back(withParser(4, test::TestFiles::read(release.getFolder() / ReleasePackage::kContentManifestFile)));
+        const ChannelDescriptor descriptor{.application = Manifest::identifyApplication("com.haylen.app.tests"), .channel = "stable", .generation = 2};
+        seeds.push_back(withParser(5, ChannelWriter::write(descriptor, release.getSigningKey())));
+        seeds.push_back(withParser(6, StoreState{.application = descriptor.application, .channel = "stable", .acceptedGeneration = 2}.write()));
+        const StoreEntry::Bytes entry = StoreEntry{.storedId = Digest::of(plain), .segment = 1, .offset = 16, .size = 200}.write();
         seeds.push_back(withParser(7, {entry.begin(), entry.end()}));
-        seeds.push_back(withParser(8, haylen::content::PartialRecord{.shardId = haylen::content::Digest::of(plain), .recordOffset = 160, .recordSize = 300, .validator = "\"v\"", .bytes = plain}.write()));
+        seeds.push_back(withParser(8, PartialRecord{.shardId = Digest::of(plain), .recordOffset = 160, .recordSize = 300, .validator = "\"v\"", .bytes = plain}.write()));
         return seeds;
     }
 
-    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>()};
+    test::ReleaseFixture release{std::make_shared<test::MarkingModuleCompiler>()};
 };
 
 TEST_F(HostileInputTest, ParsersRejectRandomBytes) {
@@ -104,4 +103,4 @@ TEST_F(HostileInputTest, ParsersRejectDamagedFiles) {
     }
 }
 
-} // namespace haylen::lua::content
+} // namespace haylen::content

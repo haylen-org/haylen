@@ -1,18 +1,14 @@
 #include <gtest/gtest.h>
 #include <lua.hpp>
 
-#include <functional>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "content/BytecodeCompiler.hpp"
-#include "content/ReleasePackage.hpp"
 #include "core/ErrorScreen.hpp"
-#include "haylen/content/Error.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/ReleaseFixture.hpp"
@@ -85,19 +81,6 @@ TEST_F(ReleaseTest, LoadsBytecodeOnlyFromAnAuthenticatedRelease) {
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(fixture.engine().getError()->getMessage().find("binary chunk"), std::string::npos) << fixture.engine().getError()->getMessage();
     EXPECT_FALSE(fixture.package().isModuleBytecode("source/main.lua"));
-}
-
-TEST_F(ReleaseTest, RefusesBytecodeOfAnotherAbi) {
-    release.build({{"haylen.json", R"({"name": "Release Lua", "identifier": "com.haylen.app.tests"})"}, {"source/main.lua", "loaded = true"}});
-    haylen::content::Compatibility other = release.getCompatibility();
-    other.moduleAbi = "lua-5.4-f0-i4-x4-l8-n8-le";
-    const haylen::content::VerifyingKey trusted = release.getSigningKey().getVerifyingKey();
-    try {
-        static_cast<void>(haylen::content::ReleasePackage::open(release.getFiles(), release.getKeys(), std::span(&trusted, 1), other));
-        FAIL() << "A release of another module ABI must not open.";
-    } catch (const haylen::content::Error& error) {
-        EXPECT_EQ(error.getCode(), haylen::content::Error::Code::ModuleBytecodeIncompatible) << error.what();
-    }
 }
 
 } // namespace haylen::lua::content

@@ -2,9 +2,7 @@
 
 #include <algorithm>
 #include <array>
-#include <filesystem>
 #include <format>
-#include <iterator>
 #include <string>
 #include <vector>
 
@@ -15,7 +13,7 @@
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
-namespace haylen::lua::content {
+namespace haylen::content {
 
 class BootstrapWriterTest : public ::testing::Test {
   protected:
@@ -60,21 +58,21 @@ TEST_F(BootstrapWriterTest, WritesTheIdentityAndSealedKeysOfTheApp) {
 
     // Each sealed key opens to the key of its file, while the source holds neither a key nor the seed of the signing key in any form.
     for (std::size_t index = 0; index < keys.getContentKeyIds().size(); ++index) {
-        const haylen::content::Digest& id = keys.getContentKeyIds()[index];
-        const haylen::content::EmbeddedKeyProvider provider({{.id = readArray(source, "id", index), .mask = readArray(source, "mask", index), .sealed = readArray(source, "sealed", index)}});
-        haylen::content::KeyProvider::KeyId keyId{};
+        const Digest& id = keys.getContentKeyIds()[index];
+        const EmbeddedKeyProvider provider({{.id = readArray(source, "id", index), .mask = readArray(source, "mask", index), .sealed = readArray(source, "sealed", index)}});
+        KeyProvider::KeyId keyId{};
         std::ranges::copy(id.getBytes(), keyId.begin());
-        haylen::content::KeyProvider::Key opened{};
+        KeyProvider::Key opened{};
         ASSERT_TRUE(provider.getKey(keyId, opened));
         const std::vector<std::uint8_t> key = test::TestFiles::read(directory.getPath() / "keys" / ("content-" + id.toHex() + ".key"));
         EXPECT_TRUE(std::ranges::equal(opened, key));
         EXPECT_EQ(source.find(writeLiterals(key)), std::string::npos);
-        EXPECT_EQ(source.find(haylen::content::Digest(std::span(key).first<32>()).toHex()), std::string::npos);
+        EXPECT_EQ(source.find(Digest(std::span(key).first<32>()).toHex()), std::string::npos);
     }
 
     const std::vector<std::uint8_t> seed = test::TestFiles::read(directory.getPath() / "keys" / tools::content::KeyStore::kSigningKeyFile);
     EXPECT_EQ(source.find(writeLiterals(seed)), std::string::npos);
-    EXPECT_EQ(source.find(haylen::content::Digest(std::span(seed).first<32>()).toHex()), std::string::npos);
+    EXPECT_EQ(source.find(Digest(std::span(seed).first<32>()).toHex()), std::string::npos);
 }
 
 TEST_F(BootstrapWriterTest, EscapesTheTextItWrites) {
@@ -83,4 +81,4 @@ TEST_F(BootstrapWriterTest, EscapesTheTextItWrites) {
     EXPECT_NE(source.find(".identifier = \"dev.haylen.\\042quoted\\134\""), std::string::npos) << source;
 }
 
-} // namespace haylen::lua::content
+} // namespace haylen::content

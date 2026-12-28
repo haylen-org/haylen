@@ -1,0 +1,205 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <variant>
+
+#include "haylen/2d/graphics/DrawList2D.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/ImageLibrary.hpp"
+#include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "support/UiFixture.hpp"
+
+namespace haylen::ui {
+
+class ImageLibraryTest : public ::testing::Test, public test::UiFixture {
+  protected:
+    static constexpr std::string_view kBadge = R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 12"><rect width="24" height="12" rx="6" fill="#FF3366"/><circle cx="6" cy="6" r="4" fill="currentColor"/></svg>)";
+    static constexpr std::string_view kSquare = R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3366FF"/></svg>)";
+
+    ImageLibraryTest() : UiFixture({{"content/icons/badge.svg", std::string(kBadge)}, {"content/icons/square.svg", std::string(kSquare)}, {"content/icons/broken.svg", "not a picture"}, {"plugins/ocean-kit/plugin.json", "{}"}, {"plugins/ocean-kit/content/icons/buoy.svg", std::string(kBadge)}}) {}
+
+    [[nodiscard]] Context& getContext() {
+        return getUi().getContext();
+    }
+
+    // The pixels a picture drawn over a size in UI units covers on the screen.
+    [[nodiscard]] math::Vec2 toPixels(math::Vec2 size) {
+        return size * getUi().getBackend().getDensity();
+    }
+
+    // Returns the box the pictures of a tint the GUIs drew in the last frame cover, in UI units.
+    [[nodiscard]] math::Rect2D findColorBox(math::Color color) {
+        const std::uint32_t packed = color.toRgba8();
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        math::Vec2 minimum{1e9F, 1e9F};
+        math::Vec2 maximum{-1e9F, -1e9F};
+        for (const graphics2d::DrawList2D::Image& image : drawn.images) {
+            if (image.tint.toRgba8() == packed) {
+                minimum = math::Vec2::min(minimum, image.area.getMin());
+                maximum = math::Vec2::max(maximum, image.area.getMax());
+            }
+        }
+
+        return math::Rect2D::fromMinMax(minimum, maximum);
+    }
+
+    // Tells whether a list paints rounded corners of the radius, as a rounded shape or a rounded clip.
+    [[nodiscard]] static bool roundsCorners(const DrawList& list, float radius) {
+        // clang-format off
+        return std::ranges::any_of(list.getDraws().getCommands(), [radius](const graphics2d::DrawList2D::Command& command) {
+            const auto* const clip = std::get_if<graphics2d::DrawList2D::PushClip>(&command);
+            const auto* const shape = std::get_if<graphics2d::DrawList2D::Shape>(&command);
+            return (clip != nullptr && clip->radius == radius) || (shape != nullptr && shape->shape.radii[0] == radius);
+        });
+        // clang-format on
+    }
+};
+
+TEST_F(ImageLibraryTest, ShowsThePicturesOfTheContentOfAPlugin) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "image", "id": "buoy", "image": "@ocean-kit/icons/buoy.svg"}]})");
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getBounds(*gui, "buoy").width > 0.0F || getEngine().getError() != nullptr; }));
+    EXPECT_EQ(getBounds(*gui, "buoy").getSize(), math::Vec2(24.0F, 12.0F));
+}
+
+// A frame that leaves the place of a picture empty while it loads is not complete, and the first complete frame shows the picture.
+TEST_F(ImageLibraryTest, CompletesTheFrameOnceEveryPictureItShowsArrived) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "image", "id": "square", "image": "icons/square.svg", "width": 64, "height": 64}]})");
+    frames(1);
+    EXPECT_FALSE(getEngine().isFrameComplete());
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getEngine().isFrameComplete(); }));
+    EXPECT_TRUE(getContext().getImage("icons/square.svg", {64.0F, 64.0F}).isValid());
+}
+
+TEST_F(ImageLibraryTest, RastersSvgDocumentsForThePixelsTheyCover) {
+    const auto raster = [&](math::Vec2 size) { return getContext().getImage("icons/badge.svg", size); };
+    ASSERT_TRUE(getFixture().frameUntil([&] { return raster({96.0F, 48.0F}).isValid(); }));
+
+    // A raster covers the pixels of the draw and is at most a quarter of an octave larger.
+    const math::Vec2 pixels = toPixels({96.0F, 48.0F});
+    const math::Vec2 size = raster({96.0F, 48.0F}).getSize();
+    EXPECT_GE(size.x, std::floor(pixels.x));
+    EXPECT_LE(size.x, std::ceil(pixels.x * std::exp2(0.25F)) + 1.0F);
+    EXPECT_NEAR(size.x / size.y, 2.0F, 0.1F);
+    EXPECT_EQ(raster({96.0F, 48.0F}).getOptions().filter, graphics::Texture::Filter::Linear);
+
+    // A larger draw rasters again, and the raster it has stands in until the new one arrives.
+    const graphics::Texture small = raster({96.0F, 48.0F});
+    EXPECT_EQ(raster({960.0F, 480.0F}), small);
+    ASSERT_TRUE(getFixture().frameUntil([&] { return raster({960.0F, 480.0F}) != small; }));
+    EXPECT_GE(raster({960.0F, 480.0F}).getSize().x, std::floor(toPixels({960.0F, 480.0F}).x));
+    EXPECT_EQ(raster({96.0F, 48.0F}), small);
+}
+
+// A transform that scales a picture rasterizes it for the pixels it covers once scaled, so it stays sharp while it grows.
+TEST_F(ImageLibraryTest, RastersPicturesForTheScaleOfTheirTransforms) {
+    // clang-format off
+    const auto scaled = [&] {
+        getContext().pushReshape({.scale = {3.0F, 3.0F}}, {});
+        const graphics::Texture texture = getContext().getImage("icons/badge.svg", {96.0F, 48.0F});
+        getContext().popReshape();
+        return texture;
+    };
+    // clang-format on
+    ASSERT_TRUE(getFixture().frameUntil([&] { return scaled().getSize().x >= std::floor(toPixels({288.0F, 144.0F}).x); }));
+}
+
+TEST_F(ImageLibraryTest, DrawsSvgPicturesInEveryComponentThatShowsOne) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "icon", "image": "icons/badge.svg", "size": 48, "color": "accent"},
+        {"kind": "button", "id": "cart", "text": "Cart", "icon": "icons/badge.svg", "variant": "toolbar"},
+        {"kind": "avatar", "image": "icons/square.svg", "size": 64},
+        {"kind": "emptyState", "image": "icons/square.svg", "title": "Nothing"},
+        {"kind": "list", "items": [{"id": "one", "text": "One", "image": "icons/badge.svg"}]},
+        {"kind": "slotGrid", "slots": [{"id": "slot", "image": "icons/square.svg"}]}
+    ]})");
+    // clang-format on
+    frames(30);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+    EXPECT_GT(getBounds(*gui, "cart").width, 0.0F);
+}
+
+TEST_F(ImageLibraryTest, RoundsTheCornersOfImages) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "image", "id": "photo", "image": "icons/square.svg", "width": 200, "height": 120, "fit": "cover"}]})");
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getContext().getImage("icons/square.svg", {200.0F, 200.0F}).isValid(); }));
+    frames(2);
+    EXPECT_FALSE(roundsCorners(getComponent(*gui, "photo").getPaint(), 24.0F));
+    gui->set("photo", {{"radius", 24}});
+    frames(2);
+    EXPECT_TRUE(roundsCorners(getComponent(*gui, "photo").getPaint(), 24.0F));
+
+    EXPECT_THROW(gui->set("photo", {{"radius", -1}}), std::invalid_argument);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
+TEST_F(ImageLibraryTest, PlacesTheIconOfAButtonAboveItsLabelOrWithTheContentAtTheStart) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "alignItems": "start", "children": [
+        {"kind": "button", "id": "tab", "text": "Home", "icon": "icons/badge.svg", "iconColor": "danger", "iconPlacement": "top"},
+        {"kind": "button", "id": "search", "text": "Search", "icon": "icons/badge.svg", "iconColor": "success", "justify": "start", "width": 600}
+    ]})");
+    // clang-format on
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getContext().getImage("icons/badge.svg", {36.0F, 36.0F}).isValid(); }));
+    frames(2);
+    const Theme& theme = getUi().getTheme();
+    const float iconSize = theme.getMetric(Theme::Metric::IconSize);
+
+    // The icon stands above the label, in the middle of a button taller than a control.
+    const math::Rect2D tab = getBounds(*gui, "tab");
+    const math::Rect2D tabIcon = findColorBox(theme.getColor(Theme::Color::Danger));
+    EXPECT_GT(tab.height, theme.getMetric(Theme::Metric::ControlHeight));
+    EXPECT_NEAR(tabIcon.getCenter().x, tab.getCenter().x, 1.0F);
+    EXPECT_LT(tabIcon.y, tab.getCenter().y - iconSize * 0.5F);
+    EXPECT_NEAR(tabIcon.width, iconSize, 1.0F);
+
+    // The content of the search bar starts after the padding of the control.
+    const math::Rect2D search = getBounds(*gui, "search");
+    const math::Rect2D searchIcon = findColorBox(theme.getColor(Theme::Color::Success));
+    EXPECT_NEAR(searchIcon.x, search.x + theme.getMetric(Theme::Metric::ControlPaddingX), 1.0F);
+    EXPECT_NEAR(searchIcon.getCenter().y, search.getCenter().y, 1.0F);
+
+    gui->set("search", {{"justify", "end"}});
+    frames(2);
+    EXPECT_GT(findColorBox(theme.getColor(Theme::Color::Success)).x, search.getCenter().x);
+    EXPECT_THROW(gui->set("tab", {{"iconPlacement", "bottom"}}), std::invalid_argument);
+    EXPECT_THROW(gui->set("tab", {{"justify", "spaceBetween"}}), std::invalid_argument);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
+TEST_F(ImageLibraryTest, ReportsSvgDocumentsThatFailToLoad) {
+    mount(R"({"kind": "image", "image": "icons/broken.svg"})");
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getEngine().getError() != nullptr; }));
+    EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The UI image \"icons/broken.svg\" could not be loaded."), std::string::npos);
+}
+
+TEST_F(ImageLibraryTest, ReleasesTheRastersNoFrameDrewOnceTheyPassTheBudget) {
+    ImageLibrary library(getEngine().getAssets(), getEngine().getGraphics(), getEngine().getJobs(), 64U * 1024U);
+    const auto raster = [&](float scale) { return library.getTexture("icons/square.svg", graphics::Texture::Filter::Linear, scale); };
+    ASSERT_TRUE(getFixture().frameUntil([&] { return raster(1.0F).isValid(); }));
+    const std::size_t first = library.getRasterBytes();
+    EXPECT_EQ(first, std::size_t{100} * 100U * 4U);
+
+    // The larger raster starts while the first one stands in, and arrives frames later.
+    library.beginFrame();
+    library.beginFrame();
+    static_cast<void>(raster(2.0F));
+    library.beginFrame();
+    library.beginFrame();
+    ASSERT_TRUE(getFixture().frameUntil([&] { return library.getRasterBytes() > first; }));
+    EXPECT_EQ(library.getRasterBytes(), first + std::size_t{200} * 200U * 4U);
+
+    // The raster no frame drew lately goes, and the one drawn now stays even past the budget.
+    library.beginFrame();
+    EXPECT_EQ(library.getRasterBytes(), std::size_t{200} * 200U * 4U);
+    EXPECT_EQ(raster(1.0F).getSize().x, 200.0F);
+}
+
+} // namespace haylen::ui

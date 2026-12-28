@@ -2,24 +2,20 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <filesystem>
 #include <map>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "content/BytecodeCompiler.hpp"
-#include "content/ReleaseBuilder.hpp"
 #include "content/ReleaseInspector.hpp"
 #include "content/ReleasePackage.hpp"
 #include "haylen/io/MemoryPackage.hpp"
-#include "haylen/lua/Application.hpp"
+#include "support/MarkingModuleCompiler.hpp"
 #include "support/ReleaseFiles.hpp"
 #include "support/ReleaseFixture.hpp"
-#include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
-namespace haylen::lua::content {
+namespace haylen::content {
 
 // The release scenarios that a shipped app goes through: a small offline game and a game of many shards that changes one file.
 class ReleaseAcceptanceTest : public ::testing::Test {
@@ -51,18 +47,18 @@ class ReleaseAcceptanceTest : public ::testing::Test {
         return {release.getKeys(), {release.getSigningKey().getVerifyingKey()}};
     }
 
-    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>()};
+    test::ReleaseFixture release{std::make_shared<test::MarkingModuleCompiler>()};
 };
 
 TEST_F(ReleaseAcceptanceTest, ShipsASmallGameWithoutAnyReadableFile) {
     const Files game = makeGame();
-    release.build(haylen::io::MemoryPackage("source", game));
+    release.build(io::MemoryPackage("source", game));
 
     // The release is the two manifests and one shard of each domain, and no file of it holds a path, a line of code or a byte of an asset.
     const auto shipped = test::ReleaseFiles::read(release.getFolder());
     ASSERT_EQ(shipped.size(), 4U);
-    EXPECT_TRUE(shipped.contains(std::string(haylen::content::ReleasePackage::kAppManifestFile)));
-    EXPECT_TRUE(shipped.contains(std::string(haylen::content::ReleasePackage::kContentManifestFile)));
+    EXPECT_TRUE(shipped.contains(std::string(ReleasePackage::kAppManifestFile)));
+    EXPECT_TRUE(shipped.contains(std::string(ReleasePackage::kContentManifestFile)));
 
     for (const auto& [name, bytes] : shipped) {
         for (const auto& [path, content] : game) {
@@ -85,12 +81,12 @@ TEST_F(ReleaseAcceptanceTest, SplitsALargeGameIntoShardsAndPatchesOnlyWhatChange
     }
 
     const std::uint64_t target = kMegabyte;
-    release.build(haylen::io::MemoryPackage("source", game), target);
+    release.build(io::MemoryPackage("source", game), target);
     const tools::content::ReleaseInspector::Report base = makeInspector().inspect(release.getFolder());
     ASSERT_GE(base.content.envelope.shards.size(), 6U);
 
     game["content/world/region5.bin"][kMegabyte / 8] ^= 1;
-    release.build(haylen::io::MemoryPackage("source", game), target);
+    release.build(io::MemoryPackage("source", game), target);
     const tools::content::ReleaseInspector::Report update = makeInspector().inspect(release.getFolder());
     const tools::content::ReleaseInspector::Difference difference = tools::content::ReleaseInspector::compare(base.content, update.content);
     ASSERT_EQ(difference.newShards.size(), 1U);
@@ -100,4 +96,4 @@ TEST_F(ReleaseAcceptanceTest, SplitsALargeGameIntoShardsAndPatchesOnlyWhatChange
     EXPECT_EQ(release.open()->readAsset("world/region5.bin"), game.at("content/world/region5.bin"));
 }
 
-} // namespace haylen::lua::content
+} // namespace haylen::content

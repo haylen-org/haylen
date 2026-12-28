@@ -2,24 +2,12 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <map>
 #include <string>
-#include <string_view>
-#include <vector>
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
-#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape2D.hpp"
-#include "haylen/core/Connection.hpp"
-#include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonReader.hpp"
-#include "haylen/platform/Event.hpp"
-#include "haylen/platform/Window.hpp"
-#include "haylen/ui/Context.hpp"
-#include "haylen/ui/Gui.hpp"
-#include "haylen/ui/Style.hpp"
 #include "haylen/ui/Theme.hpp"
-#include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -43,70 +31,7 @@ class StyleTest : public ::testing::Test, public test::LuaUiFixture {
         const bool image = std::ranges::any_of(drawn.images, [packed](const haylen::graphics2d::DrawList2D::Image& candidate) { return candidate.tint.toRgba8() == packed; });
         return shape || text || image;
     }
-
-    // Runs a frame and tells whether the renderer drew a quad of the texture.
-    [[nodiscard]] bool drawsTexture(std::string_view path) {
-        bool found = false;
-        haylen::graphics2d::Renderer2D& renderer = getEngine().getService<haylen::graphics2d::Renderer2D>();
-        // clang-format off
-        haylen::core::Connection overlay = renderer.addCanvasOverlay([&found, path](haylen::graphics2d::Renderer2D& drawing) {
-            drawing.visitDrawn([&found, path](const haylen::graphics2d::Renderer2D::Drawn& drawn) {
-                found = found || drawn.label == path;
-            });
-        });
-        // clang-format on
-        frames();
-        overlay.disconnect();
-        return found;
-    }
 };
-
-TEST_F(StyleTest, OverridesTheThemeForANodeAndTheNodesInsideIt) {
-    // clang-format off
-    auto gui = mount(R"({"kind": "column", "children": [
-        {"kind": "button", "id": "plain", "text": "Plain"},
-        {"kind": "row", "id": "styled", "style": {"metrics": {"controlHeight": 100}, "fonts": {"button": {"size": 50}}, "colors": {"accent": "#FF00FF00"}}, "children": [
-            {"kind": "button", "id": "inside", "text": "Plain"},
-            {"kind": "column", "style": {"metrics": {"controlHeight": 40}}, "children": [{"kind": "button", "id": "deeper", "text": "Plain"}]}
-        ]}
-    ]})");
-    // clang-format on
-    EXPECT_EQ(getBounds(*gui, "plain").height, getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ControlHeight));
-    EXPECT_EQ(getBounds(*gui, "inside").height, 100.0F);
-    EXPECT_GT(getBounds(*gui, "inside").width, getBounds(*gui, "plain").width);
-    EXPECT_EQ(getBounds(*gui, "deeper").height, 40.0F);
-
-    // A style set again replaces the one before, and a null style goes back to the theme.
-    gui->set("styled", {{"style", {{"metrics", {{"controlHeight", 80}}}}}});
-    frames();
-    EXPECT_EQ(getBounds(*gui, "inside").height, 80.0F);
-    gui->set("styled", {{"style", nullptr}});
-    frames();
-    EXPECT_EQ(getBounds(*gui, "inside").height, getBounds(*gui, "plain").height);
-}
-
-// A role a style names for a color comes from the theme of its node or from the layers outside the style, never from the same style.
-TEST_F(StyleTest, ResolvesTheThemeColorsAStyleNames) {
-    haylen::ui::Context& context = getUi().getContext();
-    const haylen::ui::Style outer = haylen::ui::Style::fromJson(haylen::core::Json::parse(R"({"colors": {"accent": "#FF00FF00"}})"), "row.style");
-    const haylen::ui::Style inner = haylen::ui::Style::fromJson(haylen::core::Json::parse(R"({"colors": {"panel": "accent", "success": "#FFFF0000", "border": "success"}})"), "row.style");
-    context.pushStyle("", &inner, false);
-    EXPECT_EQ(context.getColor(haylen::ui::Theme::Color::Panel), getThemeColor(haylen::ui::Theme::Color::Accent));
-    EXPECT_EQ(context.getColor(haylen::ui::Theme::Color::Border), getThemeColor(haylen::ui::Theme::Color::Success));
-    EXPECT_EQ(context.getColor(haylen::ui::Theme::Color::Success), haylen::math::Color::fromHex(0xFF0000FFU));
-    context.popStyle();
-
-    context.pushStyle("", &outer, false);
-    context.pushStyle("", &inner, false);
-    EXPECT_EQ(context.getColor(haylen::ui::Theme::Color::Panel), haylen::math::Color::fromHex(0x00FF00FFU));
-    context.popStyle();
-    const haylen::ui::Theme* light = getUi().findTheme("light");
-    ASSERT_NE(light, nullptr);
-    context.pushStyle("light", &inner, false);
-    EXPECT_EQ(context.getColor(haylen::ui::Theme::Color::Panel), light->getColor(haylen::ui::Theme::Color::Accent));
-    context.popStyle();
-    context.popStyle();
-}
 
 // The role resolves each frame against the active theme, so a styled node follows a theme switch without being built again.
 TEST_F(StyleTest, FollowsTheActiveThemeInTheColorsAStyleNames) {
@@ -120,58 +45,6 @@ TEST_F(StyleTest, FollowsTheActiveThemeInTheColorsAStyleNames) {
     EXPECT_TRUE(drawsColor(getThemeColor(haylen::ui::Theme::Color::Accent)));
     EXPECT_FALSE(drawsColor(dark));
     EXPECT_NE(getFixture().lua("gui:set('styled', {style = {colors = {text = 'ink'}}})").find(R"(needs a color such as "#FF2E7D32" or a theme color such as "accent" or "textMuted", not "ink".)"), std::string::npos);
-}
-
-TEST_F(StyleTest, DrawsASubtreeWithAnotherRegisteredTheme) {
-    getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "roomy", "metrics": {"controlHeight": 90}})"), "theme.json"), "light");
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "dark", "text": "Dark"}, {"kind": "panel", "theme": "roomy", "children": [{"kind": "button", "id": "roomy", "text": "Roomy"}]}]})");
-    EXPECT_EQ(getBounds(*gui, "roomy").height, 90.0F);
-    EXPECT_EQ(getBounds(*gui, "dark").height, getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ControlHeight));
-
-    // A theme that is not registered stops the app when the node draws.
-    gui->set("dark", {{"theme", "missing"}});
-    frames();
-    ASSERT_NE(getEngine().getError(), nullptr);
-    EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The UI has no theme named \"missing\"."), std::string::npos);
-}
-
-TEST_F(StyleTest, PaintsTheSurfacesAStyleGivesOnceTheirImagesLoad) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "framed", "text": "Framed", "style": {"surfaces": {"button": {"image": "ui/frame.png", "slice": 8}}}}, {"kind": "button", "text": "Flat"}]})");
-    EXPECT_TRUE(getFixture().frameUntil([&] { return drawsTexture("ui/frame.png"); }));
-
-    // A style that sets a surface to flat colors paints it so, whatever the theme has.
-    gui->set("framed", {{"style", {{"surfaces", {{"button", false}}}}}});
-    EXPECT_FALSE(drawsTexture("ui/frame.png"));
-}
-
-TEST_F(StyleTest, ReportsTheProblemsOfAStyle) {
-    // clang-format off
-    const std::vector<std::pair<std::string, std::string>> cases{
-        {R"({"kind": "button", "style": "big"})", R"(The property "style" of a "button" must be a table of style values, parts and blocks of states and conditions.)"},
-        {R"({"kind": "button", "style": {"sizes": {}}})", R"(The property "style.sizes" of a "button" names no part of a "button", whose parts are "focusRing", "icon" and "label".)"},
-        {R"({"kind": "button", "style": {"colors": {"purple": "#FFFFFFFF"}}})", R"(The key "colors" of the property "style" of a "button" has the unknown key "purple".)"},
-        {R"({"kind": "button", "style": {"colors": {"accent": "blue"}}})", R"(The key "colors.accent" of the property "style" of a "button" needs a color such as "#FF2E7D32" or a theme color such as "accent" or "textMuted", not "blue".)"},
-        {R"({"kind": "button", "style": {"colors": {"accent": "#blue"}}})", R"(The key "colors.accent" of the property "style" of a "button" needs a color such as "#RRGGBB" or "#AARRGGBB", not "#blue".)"},
-        {R"({"kind": "button", "style": {"metrics": {"controlHeight": -1}}})", R"(The key "metrics.controlHeight" of the property "style" of a "button" needs a number of 0 or more, not -1.)"},
-        {R"({"kind": "button", "style": {"fonts": {"button": {"size": 0}}}})", R"(The key "fonts.button.size" of the property "style" of a "button" needs a number above 0, not 0.)"},
-        {R"({"kind": "button", "style": {"fonts": {"huge": {}}}})", R"(The key "fonts" of the property "style" of a "button" has the unknown key "huge".)"},
-        {R"({"kind": "button", "style": {"surfaces": {"floor": false}}})", R"(The key "surfaces" of the property "style" of a "button" has the unknown key "floor".)"},
-        {R"({"kind": "button", "style": {"surfaces": {"button": {"slice": 8}}}})", R"(The surface "button" of the property "style" of a "button" lacks the key "image".)"},
-        {R"({"kind": "button", "style": {"sounds": {"click": false}}})", R"(The key "sounds" of the property "style" of a "button" has the unknown key "click".)"},
-        {R"({"kind": "button", "style": {"sounds": {"press": "ui/tap.wav"}}})", R"(The key "sounds.press" of the property "style" of a "button" needs an object, not "ui/tap.wav".)"},
-        {R"({"kind": "button", "style": {"sounds": {"press": {"volume": 1}}}})", R"(The property "style" of a "button" lacks the key "sounds.press.sound".)"},
-        {R"({"kind": "button", "style": {"sounds": {"press": {"sound": "ui/tap.wav", "loud": true}}}})", R"(The key "sounds.press" of the property "style" of a "button" has the unknown key "loud". It takes "sound", "bus", "volume" or "interval".)"},
-        {R"({"kind": "button", "cursor": "hand"})", R"(The property "cursor" of a "button" must be "default", "arrow", "iBeam", "crosshair", "pointingHand", "resizeHorizontal", "resizeVertical", "resizeDiagonalDown", "resizeDiagonalUp", "resizeAll" or "notAllowed".)"},
-    };
-    // clang-format on
-    for (const auto& [node, message] : cases) {
-        try {
-            static_cast<void>(getUi().createGui(haylen::core::Json::parse(node)));
-            ADD_FAILURE() << node;
-        } catch (const std::invalid_argument& error) {
-            EXPECT_EQ(std::string(error.what()), message);
-        }
-    }
 }
 
 TEST_F(StyleTest, SetsTheStyleOfANodeFromLua) {
@@ -290,16 +163,6 @@ TEST_F(StyleTest, MovesStylesThroughTransitionsFromLua) {
     EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transition = {spring = 'motion.snappy', duration = 0.2}})"), R"(error: test:1: The property "style.transition" of a "button" takes a "duration" and an "easing", or a "spring", which has no duration of its own.)");
     EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transform = {scale = 2, scaleX = 1}})"), R"(error: test:1: The property "style.transform" of a "button" takes either "scale" or "scaleX" and "scaleY".)");
     EXPECT_EQ(getFixture().lua("gui:set('list', {animateLayout = 'fast'})"), R"(error: test:1: The property "animateLayout" of a "column" must name a duration of the theme such as "motion.short", "motion.medium" or "motion.long", or a spring of the theme such as "motion.snappy" or "motion.bouncy".)");
-}
-
-TEST_F(StyleTest, ShowsTheCursorOfTheNodeUnderThePointer) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "link", "text": "Open the map", "cursor": "pointingHand"}, {"kind": "label", "id": "plain", "text": "Plain"}]})");
-    pointer(haylen::platform::Event::Type::MouseMove, getBounds(*gui, "link").getCenter());
-    frames(2);
-    EXPECT_EQ(getFixture().device().getCursor(), haylen::platform::Window::Cursor::PointingHand);
-    pointer(haylen::platform::Event::Type::MouseMove, getBounds(*gui, "plain").getCenter());
-    frames(2);
-    EXPECT_EQ(getFixture().device().getCursor(), haylen::platform::Window::Cursor::Default);
 }
 
 } // namespace haylen::lua::ui

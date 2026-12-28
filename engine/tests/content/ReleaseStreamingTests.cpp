@@ -12,22 +12,21 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
-#include "content/BytecodeCompiler.hpp"
 #include "content/format/Chunker.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
 #include "haylen/io/MemoryPackage.hpp"
-#include "haylen/lua/Application.hpp"
 #include "support/CountingPackage.hpp"
+#include "support/MarkingModuleCompiler.hpp"
 #include "support/ReleaseFixture.hpp"
 #include "support/TestFiles.hpp"
 
-namespace haylen::lua::content {
+namespace haylen::content {
 
 // Plays sounds that stream from a protected release, whose reader decrypts the chunks that a range covers and nothing else. The release is the first base, so its folder goes only after the mixer of the second base let go of the voices whose readers hold its files open.
-class ReleaseStreamingTest : protected test::ReleaseFixture, public haylen::audio::MixerFixture {
+class ReleaseStreamingTest : protected test::ReleaseFixture, public audio::MixerFixture {
   protected:
-    ReleaseStreamingTest() : test::ReleaseFixture(std::make_shared<lua::content::BytecodeCompiler>()) {}
+    ReleaseStreamingTest() : test::ReleaseFixture(std::make_shared<test::MarkingModuleCompiler>()) {}
 };
 
 TEST_F(ReleaseStreamingTest, DecryptsOnlyTheChunksAroundTheCursorOfAVoice) {
@@ -36,9 +35,9 @@ TEST_F(ReleaseStreamingTest, DecryptsOnlyTheChunksAroundTheCursorOfAVoice) {
     files.emplace("haylen.json", test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests"})"));
     files.emplace("source/main.lua", test::TestFiles::bytes("return {}"));
     files.emplace("content/music/long.wav", makePositions(kFrames));
-    build(haylen::io::MemoryPackage("source", std::move(files)));
+    build(io::MemoryPackage("source", std::move(files)));
     const auto counting = std::make_shared<test::CountingPackage>(getFiles());
-    const std::shared_ptr<haylen::io::Package> package = open(counting);
+    const std::shared_ptr<io::Package> package = open(counting);
     std::uint64_t shardBytes = 0;
     for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(getFolder())) {
         shardBytes += entry.path().extension() == ".hpak" ? entry.file_size() : 0;
@@ -46,14 +45,14 @@ TEST_F(ReleaseStreamingTest, DecryptsOnlyTheChunksAroundTheCursorOfAVoice) {
 
     // The sound reads the header of its file, which decrypts the first chunk alone.
     counting->reset();
-    const haylen::audio::Sound sound = stream(package->openAssetReader("music/long.wav"));
+    const audio::Sound sound = stream(package->openAssetReader("music/long.wav"));
     EXPECT_EQ(sound.getFrameCount(), kFrames);
-    EXPECT_LT(counting->getReadBytes(), haylen::content::Chunker::kMaximumSize);
+    EXPECT_LT(counting->getReadBytes(), Chunker::kMaximumSize);
 
     // A voice that starts half a minute in decrypts the chunks of that part of the file, and the thread that mixes never reads.
     counting->watch(std::this_thread::get_id());
     counting->reset();
-    const haylen::audio::Mixer::VoiceId voice = mixer.play(sound, {.startAt = 30.0F});
+    const audio::Mixer::VoiceId voice = mixer.play(sound, {.startAt = 30.0F});
     const std::vector<std::uint64_t> played = listen(voice, kRate / 2 + 4096);
     const auto first = std::ranges::find(played, 30 * kRate);
     ASSERT_NE(first, played.end());
@@ -63,4 +62,4 @@ TEST_F(ReleaseStreamingTest, DecryptsOnlyTheChunksAroundTheCursorOfAVoice) {
     EXPECT_EQ(counting->getWatchedReads(), 0U);
 }
 
-} // namespace haylen::lua::content
+} // namespace haylen::content

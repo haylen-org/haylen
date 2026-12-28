@@ -2,18 +2,13 @@
 
 #include <cstddef>
 #include <map>
-#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
-#include "haylen/core/Engine.hpp"
-#include "haylen/core/EventBus.hpp"
 #include "haylen/input/Key.hpp"
-#include "haylen/platform/AccessibilitySettings.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -141,53 +136,6 @@ TEST_F(ThemeSoundTest, PlaysTheFocusSoundOnlyWhenThePlayerMovesTheFocus) {
     EXPECT_EQ(playing("focus"), 0U);
 }
 
-TEST_F(ThemeSoundTest, CutsTheLastSoundOfAnInteractionAndSkipsPlaysWithinItsInterval) {
-    useTheme(R"({name = 'sounding', sounds = {press = {sound = 'ui/long.wav', bus = 'press', interval = 0}}})");
-    // clang-format off
-    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
-        {"kind": "button", "id": "a", "text": "A"},
-        {"kind": "button", "id": "b", "text": "B"},
-        {"kind": "button", "id": "slow", "text": "Slow", "style": {"sounds": {"press": {"sound": "ui/short.wav", "bus": "other", "interval": 10}}}}
-    ]})");
-    // clang-format on
-
-    // A press sooner than the interval of its sound after the last press plays nothing.
-    click(*gui, "slow");
-    EXPECT_EQ(playing("other"), 1U);
-    settle();
-    EXPECT_EQ(playing("other"), 0U);
-    click(*gui, "slow");
-    EXPECT_EQ(playing("other"), 0U);
-
-    // A press cuts the long sound of the press before it, so presses never pile up.
-    click(*gui, "a");
-    click(*gui, "b");
-    click(*gui, "a");
-    EXPECT_EQ(playing("press"), 1U);
-}
-
-TEST_F(ThemeSoundTest, StylesReplaceOrSilenceTheSoundsOfTheirNodes) {
-    useTheme(R"({name = 'sounding', sounds = {press = {sound = 'ui/short.wav', bus = 'press'}}})");
-    // clang-format off
-    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
-        {"kind": "button", "id": "plain", "text": "Plain"},
-        {"kind": "button", "id": "quiet", "text": "Quiet", "style": {"sounds": {"press": false}}},
-        {"kind": "row", "style": {"sounds": {"press": {"sound": "ui/short.wav", "bus": "other"}}}, "children": [{"kind": "button", "id": "inner", "text": "Inner"}]}
-    ]})");
-    // clang-format on
-    frames(2);
-
-    click(*gui, "plain");
-    EXPECT_EQ(playing("press"), 1U);
-    settle();
-    click(*gui, "quiet");
-    EXPECT_EQ(playing("press"), 0U);
-    EXPECT_EQ(playing("other"), 0U);
-    click(*gui, "inner");
-    EXPECT_EQ(playing("other"), 1U);
-    EXPECT_EQ(playing("press"), 0U);
-}
-
 TEST_F(ThemeSoundTest, KeepsTheSoundsOfTheChosenThemeWhileTheSystemAsksForHigherContrast) {
     useTheme(R"({name = 'sounding', sounds = {press = {sound = 'ui/short.wav', bus = 'press'}}})");
     auto gui = mount(R"({"kind": "button", "id": "play", "text": "Play"})");
@@ -212,28 +160,6 @@ TEST_F(ThemeSoundTest, ReportsASoundThatFailedToLoadWhenItPlays) {
     click(*gui, "play");
     ASSERT_NE(getEngine().getError(), nullptr);
     EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The UI sound \"ui/broken.wav\" could not be loaded."), std::string::npos);
-}
-
-TEST_F(ThemeSoundTest, PlaysTheNewSoundOfAChangedFile) {
-    useTheme(R"({name = 'sounding', sounds = {press = {sound = 'ui/short.wav', bus = 'press'}}})");
-    auto gui = mount(R"({"kind": "button", "id": "play", "text": "Play"})");
-
-    click(*gui, "play");
-    settle();
-    ASSERT_EQ(playing("press"), 0U);
-
-    // The file now holds a long sound, which still plays once the short one would have ended, as soon as it arrived.
-    getFixture().package().setFile("content/ui/short.wav", makeTone(kRate * 2));
-    getEngine().getAssets().reload("ui/short.wav");
-    const std::vector<std::string> changed{"content/ui/short.wav"};
-    getEngine().getEvents().emit(haylen::core::Engine::PackageChanged{.paths = changed});
-    // clang-format off
-    EXPECT_TRUE(getFixture().frameUntil([&] {
-        click(*gui, "play");
-        settle();
-        return playing("press") == 1U;
-    }));
-    // clang-format on
 }
 
 TEST_F(ThemeSoundTest, ReadsTheSoundsOfThemesAndRejectsBrokenOnes) {

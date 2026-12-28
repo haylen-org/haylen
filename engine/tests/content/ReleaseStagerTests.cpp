@@ -7,18 +7,17 @@
 #include <string>
 #include <vector>
 
-#include "content/BytecodeCompiler.hpp"
 #include "content/ReleaseInspector.hpp"
 #include "content/ReleaseStager.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/io/MemoryPackage.hpp"
-#include "haylen/lua/Application.hpp"
+#include "support/MarkingModuleCompiler.hpp"
 #include "support/ReleaseFiles.hpp"
 #include "support/ReleaseFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
-namespace haylen::lua::content {
+namespace haylen::content {
 
 // How a release splits for the stores that deliver it: what ships with the app, what stays for the server and the packs of named content, such as the expansions that a store installs on their own, and how little of it changes between two builds.
 class ReleaseStagerTest : public ::testing::Test {
@@ -39,17 +38,17 @@ class ReleaseStagerTest : public ::testing::Test {
 
     [[nodiscard]] tools::content::ReleaseStager::Layout stage(const std::filesystem::path& folder, tools::content::ReleaseStager::Content content = tools::content::ReleaseStager::Content::Required) const {
         const tools::content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
-        const haylen::core::AppConfig config = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(kApp));
+        const core::AppConfig config = core::AppConfig::fromJson(core::Json::parse(kApp));
         return tools::content::ReleaseStager(inspector, config.content).stage(release.getFolder(), folder / "shipped", folder / "deferred", folder / "packs", content);
     }
 
-    test::ReleaseFixture release{std::make_shared<lua::content::BytecodeCompiler>()};
+    test::ReleaseFixture release{std::make_shared<test::MarkingModuleCompiler>()};
     Files files;
     test::TemporaryDirectory work;
 };
 
 TEST_F(ReleaseStagerTest, ShipsTheRequiredContentAndGivesEachPackItsOwnShards) {
-    release.build(haylen::io::MemoryPackage("source", files));
+    release.build(io::MemoryPackage("source", files));
     const tools::content::ReleaseStager::Layout layout = stage(work.getPath());
 
     ASSERT_EQ(layout.packs.size(), 1U);
@@ -73,14 +72,14 @@ TEST_F(ReleaseStagerTest, ShipsTheRequiredContentAndGivesEachPackItsOwnShards) {
 }
 
 TEST_F(ReleaseStagerTest, ChangesOnlyTheShardsOfWhatAnUpdateChanged) {
-    release.build(haylen::io::MemoryPackage("source", files));
+    release.build(io::MemoryPackage("source", files));
     const std::filesystem::path before = work.getPath() / "before";
     static_cast<void>(stage(before));
 
     // A new build of a store changes one Lua module and one small asset, and its depots keep every other file byte for byte.
     files["source/scenes/menu.lua"] = test::TestFiles::bytes("return {title = 'new menu'}");
     files["content/data/config.json"] = test::TestFiles::bytes(R"({"level": 2})");
-    release.build(haylen::io::MemoryPackage("source", files));
+    release.build(io::MemoryPackage("source", files));
     const std::filesystem::path after = work.getPath() / "after";
     static_cast<void>(stage(after));
 
@@ -107,4 +106,4 @@ TEST_F(ReleaseStagerTest, ChangesOnlyTheShardsOfWhatAnUpdateChanged) {
     EXPECT_LE(added.size(), 2U) << "Only the new shards of each domain are new.";
 }
 
-} // namespace haylen::lua::content
+} // namespace haylen::content

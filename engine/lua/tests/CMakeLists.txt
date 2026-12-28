@@ -135,27 +135,13 @@ set(HAYLEN_LUA_TEST_SOURCES
   audio/BinauralTests.cpp
   audio/MixerTests.cpp
   audio/RemoteSoundTests.cpp
-  content/BootstrapTests.cpp
-  content/BootstrapWriterTests.cpp
   content/BytecodeCompilerTests.cpp
-  content/CatalogTests.cpp
-  content/ChannelPublisherTests.cpp
   content/ContentManagerTests.cpp
   content/ContentPackTests.cpp
-  content/ContentStartTests.cpp
   content/ContentTests.cpp
   content/ContentToolTests.cpp
-  content/HostileInputTests.cpp
   content/HpakPackageTests.cpp
-  content/KeyStoreTests.cpp
-  content/ManifestTests.cpp
-  content/ReleaseAcceptanceTests.cpp
-  content/ReleaseBuilderTests.cpp
-  content/ReleaseInspectorTests.cpp
-  content/ReleaseStagerTests.cpp
-  content/ReleaseStreamingTests.cpp
   content/ReleaseTests.cpp
-  content/UpdaterTests.cpp
   conversation/ConversationTests.cpp
   core/BytesTests.cpp
   core/CollectionsTests.cpp
@@ -268,7 +254,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   runtime/YieldTests.cpp
   storage/CloudSavesTests.cpp
   storage/StorageTests.cpp
-  support/ContentAppFixture.cpp
   support/DebugClient.cpp
   support/LuaFixture.cpp
   text/DocumentTests.cpp
@@ -299,7 +284,6 @@ set(HAYLEN_LUA_TEST_SOURCES
   ui/PlayAreaTests.cpp
   ui/RouterTests.cpp
   ui/SceneGuiTests.cpp
-  ui/ScrollbarTests.cpp
   ui/StyleTests.cpp
   ui/SurfaceTests.cpp
   ui/TextInputTests.cpp

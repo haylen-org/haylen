@@ -12,20 +12,15 @@
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/Signal.hpp"
 #include "haylen/graphics/Viewport.hpp"
-#include "haylen/input/AppTextField.hpp"
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
-#include "haylen/platform/SystemInfo.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
-#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -33,7 +28,6 @@
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
 #include "runtime/headless/Device.hpp"
-#include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/RecordedEvent.hpp"
@@ -227,35 +221,6 @@ TEST_F(TextInputTest, OpensTheNativeFieldOnceThePressOfAcceptEnds) {
     EXPECT_EQ(getPublished().id, getInput().getVisibleFields().front().id);
 }
 
-TEST_F(TextInputTest, TakesTheKeyboardFromTheFieldOfTheAppAndGivesItBack) {
-    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Ana"})");
-    haylen::input::AppTextField& appField = getEngine().getService<haylen::input::AppTextField>();
-    appField.edit({.text = "abc", .selectionStart = 3, .selectionEnd = 3, .bounds = {10.0F, 10.0F, 200.0F, 40.0F}});
-    EXPECT_EQ(getPublished().id, haylen::input::AppTextField::kField);
-
-    // The field of the UI takes the keyboard, and what the app gives meanwhile waits.
-    focus(*gui, "name");
-    EXPECT_NE(getPublished().id, haylen::input::AppTextField::kField);
-    EXPECT_FALSE(appField.isEditing());
-    const std::size_t published = getInput().getPublished().size();
-    appField.edit({.text = "abcd", .selectionStart = 4, .selectionEnd = 4, .bounds = {10.0F, 10.0F, 200.0F, 40.0F}});
-    fixture.frames(1);
-    EXPECT_EQ(getInput().getPublished().size(), published);
-
-    // Once the UI lets go, the field of the app edits again with what the app gave last.
-    getUi().getContext().getItems().clearActive();
-    fixture.frames(1);
-    EXPECT_TRUE(getInput().isEditing());
-    EXPECT_EQ(getPublished().id, haylen::input::AppTextField::kField);
-    EXPECT_EQ(getPublished().text, "abcd");
-    EXPECT_TRUE(appField.isEditing());
-
-    // The app ending its field leaves a field of the UI that edits alone.
-    focus(*gui, "name");
-    appField.finish();
-    EXPECT_TRUE(getInput().isEditing());
-}
-
 // A field of the UI takes the native input from the plain keyboard of the app and gives it back when it finishes, and closing the plain keyboard meanwhile leaves the field editing.
 TEST_F(TextInputTest, SharesTheNativeInputWithThePlainKeyboardOfTheApp) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Ana"}, {"kind": "textField", "id": "town"}]})");
@@ -275,128 +240,6 @@ TEST_F(TextInputTest, SharesTheNativeInputWithThePlainKeyboardOfTheApp) {
     EXPECT_FALSE(getInput().isEditing());
 }
 
-TEST_F(TextInputTest, StopsEditingWhenTheAppRestarts) {
-    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Ana"})");
-    focus(*gui, "name");
-    ASSERT_TRUE(getInput().isEditing());
-    fixture.restart();
-    EXPECT_FALSE(getInput().isEditing());
-
-    getEngine().getService<haylen::input::AppTextField>().edit({.text = "abc"});
-    ASSERT_TRUE(getInput().isEditing());
-    fixture.restart();
-    EXPECT_FALSE(getInput().isEditing());
-}
-
-TEST_F(TextInputTest, AppliesEditsOfTheCurrentRevisionOnly) {
-    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Ana"})");
-    focus(*gui, "name");
-    const std::uint64_t revision = getPublished().revision;
-    const std::uint64_t id = getPublished().id;
-    events.clear();
-
-    edit("Ana é", 5, 5);
-    EXPECT_EQ(events, std::vector<std::string>{R"(name:change {"value":"Ana é"})"});
-    EXPECT_EQ(getPublished().revision, revision) << "An edit of the platform is no change of the UI.";
-    EXPECT_EQ(getPublished().text, "Ana é");
-    EXPECT_EQ(getPublished().selectionStart, 5) << "Selections count code points.";
-
-    // An edit against an older revision or another field answers a text the field no longer shows.
-    send({.type = haylen::platform::Event::Type::TextEdited, .textEdit = {.field = id, .revision = revision - 1, .text = "stale"}});
-    send({.type = haylen::platform::Event::Type::TextEdited, .textEdit = {.field = id + 1, .revision = revision, .text = "other"}});
-    EXPECT_EQ(events.size(), 1U);
-
-    edit("Ana é", 0, 3);
-    EXPECT_EQ(events.size(), 1U);
-    EXPECT_EQ(getPublished().selectionStart, 0);
-    EXPECT_EQ(getPublished().selectionEnd, 3);
-    EXPECT_EQ(getPublished().revision, revision);
-}
-
-TEST_F(TextInputTest, WaitsForTheInputMethodToCommit) {
-    auto gui = mount(R"({"kind": "textField", "id": "name", "maxLength": 3})");
-    focus(*gui, "name");
-    const std::size_t published = getInput().getPublished().size();
-    const haylen::ui::ItemStack::Id field = static_cast<haylen::ui::ItemStack::Id>(getPublished().id);
-    const haylen::ui::TextSession& session = getUi().getBackend().getTextSession();
-
-    edit("かな", 2, 2, 0, 2);
-    EXPECT_EQ(session.getComposition(field), (std::pair{0, 2}));
-    EXPECT_EQ(getInput().getPublished().size(), published) << "Nothing reaches the platform while it composes.";
-
-    edit("仮名", 2, 2);
-    EXPECT_FALSE(session.getComposition(field));
-    EXPECT_EQ(getPublished().text, "仮名");
-
-    // The limit cuts what the platform typed, which the UI then pushes back as a change of its own.
-    const std::uint64_t revision = getPublished().revision;
-    edit("仮名です", 4, 4);
-    EXPECT_EQ(getPublished().text, "仮名で");
-    EXPECT_GT(getPublished().revision, revision);
-    EXPECT_EQ(getPublished().selectionEnd, 3);
-}
-
-// A text of the app past the limit is cut, and the app hears what the field kept.
-TEST_F(TextInputTest, TellsTheTextOfTheAppThatTheLimitCuts) {
-    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Fernando", "maxLength": 4})");
-    fixture.frames(2);
-    EXPECT_EQ(gui->getProperties("name")->at("value"), "Fern");
-    EXPECT_EQ(getLastEvent(), R"(name:change {"value":"Fern"})");
-}
-
-// Keys held in play, with fields on screen that nobody edits, never turn on the text input of the platform, so no input method, such as the accent menu of macOS, opens for them.
-TEST_F(TextInputTest, LeavesTheTextInputOfThePlatformOffInPlay) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "jump", "text": "Jump"}, {"kind": "textField", "id": "name"}]})");
-
-    for (int repeat = 0; repeat < 30; ++repeat) {
-        getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A, .repeat = repeat > 0});
-        fixture.frames(1);
-    }
-
-    getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyUp, .key = haylen::input::Key::A});
-    fixture.frames(1);
-    EXPECT_FALSE(getInput().isEditing());
-    EXPECT_TRUE(getInput().getPublished().empty());
-    EXPECT_FALSE(fixture.device().isKeyboardVisible());
-}
-
-// A platform that reports the repeats of a held key, as Windows and Linux do, deletes once for every repeat, also when several repeats arrive in one frame of a slow app, and the UI makes no repeats of its own.
-TEST_F(TextInputTest, DeletesOnceForEveryRepeatThatTheSystemReports) {
-    fixture.device().setNativeTextInput(false);
-    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "abcdefgh"})");
-    focus(*gui, "name");
-    press(haylen::input::Key::End, 0);
-    events.clear();
-
-    getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::Backspace});
-    for (int repeat = 0; repeat < 3; ++repeat) {
-        getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::Backspace, .repeat = true});
-    }
-
-    // The field edits in the frame that the keys reach, and reports the change at the next one.
-    fixture.frames(2);
-    EXPECT_EQ(getLastEvent(), R"(name:change {"value":"abcd"})");
-
-    // A key that stays down for a second without a repeat of the system deletes nothing more.
-    fixture.frames(60);
-    getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyUp, .key = haylen::input::Key::Backspace});
-    fixture.frames(1);
-    EXPECT_EQ(getLastEvent(), R"(name:change {"value":"abcd"})");
-    EXPECT_EQ(events.size(), 1U);
-}
-
-TEST_F(TextInputTest, LeavesTypingToTheNativeField) {
-    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "abc"})");
-    focus(*gui, "name");
-    events.clear();
-
-    send({.type = haylen::platform::Event::Type::Character, .character = U'x'});
-    send({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::Backspace});
-    send({.type = haylen::platform::Event::Type::KeyUp, .key = haylen::input::Key::Backspace});
-    EXPECT_TRUE(events.empty());
-    EXPECT_EQ(getPublished().text, "abc");
-}
-
 // The keys and the characters that the app emits type into the field while the native field of the platform edits it, which receives the new text.
 TEST_F(TextInputTest, TypesTheInputThatTheAppEmitsWhileTheNativeFieldEdits) {
     auto gui = mount(R"({"kind": "textField", "id": "name"})");
@@ -408,206 +251,6 @@ TEST_F(TextInputTest, TypesTheInputThatTheAppEmitsWhileTheNativeFieldEdits) {
     fixture.frames(3);
     EXPECT_EQ(getLastEvent(), R"(name:change {"value":"oi"})");
     EXPECT_EQ(getPublished().text, "oi");
-}
-
-// A platform with a native field may send the keys and the characters of a keystroke next to the edit of the field, and the field types each keystroke once.
-TEST_F(TextInputTest, TypesEachKeystrokeOnceNextToItsKeys) {
-    auto gui = mount(R"({"kind": "textField", "id": "name"})");
-    focus(*gui, "name");
-    events.clear();
-
-    press(haylen::input::Key::O, U'o');
-    edit("o", 1, 1);
-    press(haylen::input::Key::I, U'i');
-    edit("oi", 2, 2);
-    EXPECT_EQ(events, (std::vector<std::string>{R"(name:change {"value":"o"})", R"(name:change {"value":"oi"})"}));
-    EXPECT_EQ(getPublished().text, "oi");
-}
-
-// Suggestions and compositions of the native field, taken or refused, and the Backspace right after them all reach the field, which keeps taking every edit after them.
-TEST_F(TextInputTest, KeepsTypingAfterSuggestionsAndCompositions) {
-    auto gui = mount(R"({"kind": "textField", "id": "name"})");
-    focus(*gui, "name");
-    const std::uint64_t revision = getPublished().revision;
-    const haylen::ui::ItemStack::Id field = static_cast<haylen::ui::ItemStack::Id>(getPublished().id);
-    const haylen::ui::TextSession& session = getUi().getBackend().getTextSession();
-    // clang-format off
-    const auto expectText = [&](const std::string& text) {
-        fixture.frames(1);
-        EXPECT_EQ(getPublished().text, text);
-        EXPECT_EQ(getPublished().revision, revision) << "No edit of the platform is a change of the UI.";
-    };
-    // clang-format on
-
-    // A suggestion shown after the caret composes until the user takes or refuses it, and Backspace refuses it.
-    edit("he", 2, 2);
-    edit("hello", 2, 2, 2, 5);
-    EXPECT_EQ(session.getComposition(field), (std::pair{2, 5}));
-    edit("h", 1, 1);
-    EXPECT_FALSE(session.getComposition(field));
-    expectText("h");
-    edit("hi", 2, 2);
-    expectText("hi");
-
-    // A correction that replaces a word, and the Backspace right after it.
-    edit("hi tehre", 8, 8);
-    edit("hi there ", 9, 9);
-    expectText("hi there ");
-    edit("hi there", 8, 8);
-    expectText("hi there");
-
-    // A composition of an input method that commits, and the Backspace right after it.
-    edit("hi thereか", 9, 9, 8, 9);
-    edit("hi there家", 9, 9);
-    expectText("hi there家");
-    edit("hi there", 8, 8);
-    expectText("hi there");
-    edit("hi there!", 9, 9);
-    expectText("hi there!");
-}
-
-// Where the UI edits the text itself, Space and Enter type into the field even though they also press the focused control.
-TEST_F(TextInputTest, TypesTheKeysThatPressControls) {
-    fixture.device().setNativeTextInput(false);
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name"}, {"kind": "textArea", "id": "notes"}]})");
-
-    focus(*gui, "name");
-    events.clear();
-    press(haylen::input::Key::A, U'a');
-    press(haylen::input::Key::Space, U' ');
-    press(input::Key::B, U'b');
-    ASSERT_FALSE(events.empty());
-    EXPECT_EQ(getLastEvent(), R"(name:change {"value":"a b"})");
-    press(haylen::input::Key::Enter, U'\r');
-    EXPECT_EQ(getLastEvent(), R"(name:submit {"value":"a b"})");
-
-    focus(*gui, "notes");
-    events.clear();
-    press(haylen::input::Key::A, U'a');
-    press(haylen::input::Key::Enter, U'\r');
-    press(haylen::input::Key::B, U'b');
-    ASSERT_FALSE(events.empty());
-    EXPECT_EQ(getLastEvent(), R"(notes:change {"value":"a\nb"})");
-}
-
-// Where the UI edits the text itself, the shortcuts of copying and pasting go through the clipboard of the system.
-TEST_F(TextInputTest, CopiesAndPastesThroughTheClipboardOfTheSystem) {
-    fixture.device().setNativeTextInput(false);
-    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Copy me"})");
-    focus(*gui, "name");
-    const bool mac = getUi().getBackend().getSystem().getInfo().os == haylen::platform::SystemInfo::Os::MacOs;
-    const haylen::input::KeyModifiers shortcut = mac ? haylen::input::KeyModifiers{.super = true} : haylen::input::KeyModifiers{.control = true};
-
-    press(haylen::input::Key::A, 0, shortcut);
-    press(haylen::input::Key::C, 0, shortcut);
-    EXPECT_EQ(fixture.device().getClipboard(), "Copy me");
-
-    fixture.device().setClipboard("Pasted", [](haylen::platform::SystemAnswer) {});
-    events.clear();
-    press(haylen::input::Key::V, 0, shortcut);
-    ASSERT_FALSE(events.empty());
-    EXPECT_EQ(getLastEvent(), R"(name:change {"value":"Pasted"})");
-}
-
-// Where the UI edits the text itself, the shortcuts of cutting, undoing, redoing and moving by words work as each system has them.
-TEST_F(TextInputTest, CutsUndoesRedoesAndMovesByWordsThroughTheShortcuts) {
-    fixture.device().setNativeTextInput(false);
-    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Red fox"})");
-    focus(*gui, "name");
-    const bool mac = getUi().getBackend().getSystem().getInfo().os == haylen::platform::SystemInfo::Os::MacOs;
-    const haylen::input::KeyModifiers shortcut = mac ? haylen::input::KeyModifiers{.super = true} : haylen::input::KeyModifiers{.control = true};
-    const haylen::input::KeyModifiers word = mac ? haylen::input::KeyModifiers{.alt = true} : haylen::input::KeyModifiers{.control = true};
-
-    press(haylen::input::Key::End, 0);
-    press(haylen::input::Key::Left, 0, word);
-    EXPECT_EQ(getPublished().selectionStart, 4);
-    press(haylen::input::Key::End, 0, {.shift = true});
-    press(haylen::input::Key::X, 0, shortcut);
-    EXPECT_EQ(fixture.device().getClipboard(), "fox");
-    EXPECT_EQ(getPublished().text, "Red ");
-
-    press(haylen::input::Key::Z, 0, shortcut);
-    EXPECT_EQ(getPublished().text, "Red fox");
-    press(haylen::input::Key::Z, 0, {.shift = true, .control = shortcut.control, .super = shortcut.super});
-    EXPECT_EQ(getPublished().text, "Red ");
-}
-
-// A shift press selects from the caret where it stands, also after typing moved it.
-TEST_F(TextInputTest, SelectsFromTheCaretAfterTyping) {
-    fixture.device().setNativeTextInput(false);
-    auto gui = mount(R"({"kind": "textField", "id": "name"})");
-    focus(*gui, "name");
-    press(haylen::input::Key::A, U'a');
-    press(haylen::input::Key::B, U'b');
-    press(haylen::input::Key::C, U'c');
-    press(haylen::input::Key::Left, 0, {.shift = true});
-    EXPECT_EQ(getPublished().text, "abc");
-    EXPECT_EQ(getPublished().selectionStart, 2);
-    EXPECT_EQ(getPublished().selectionEnd, 3);
-}
-
-// A quick click with Shift selects from the caret up to it, also where the key goes up in the frame of the press.
-TEST_F(TextInputTest, SelectsUpToAShiftClickWhoseKeyGoesUpInTheSameFrame) {
-    fixture.device().setNativeTextInput(false);
-    auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Red fox"})");
-    const std::vector<TextInput::Field> fields = getInput().getVisibleFields();
-    ASSERT_EQ(fields.size(), 1U);
-    focus(*gui, "name");
-    press(haylen::input::Key::Home, 0);
-    const haylen::math::Vec2 end{fields[0].bounds.getRight() - 4.0F, fields[0].bounds.getCenter().y};
-    send({.type = haylen::platform::Event::Type::MouseMove, .position = end});
-
-    getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::LeftShift, .modifiers = {.shift = true}});
-    getEngine().handleEvent({.type = haylen::platform::Event::Type::MouseDown, .modifiers = {.shift = true}, .position = end});
-    getEngine().handleEvent({.type = haylen::platform::Event::Type::KeyUp, .key = haylen::input::Key::LeftShift});
-    getEngine().handleEvent({.type = haylen::platform::Event::Type::MouseUp, .position = end});
-    fixture.frames(3);
-    EXPECT_EQ(getPublished().selectionStart, 0);
-    EXPECT_EQ(getPublished().selectionEnd, 7);
-}
-
-TEST_F(TextInputTest, TurnsActionsIntoSubmitNextPreviousCancelAndDismiss) {
-    // clang-format off
-    auto gui = mount(R"({"kind": "column", "children": [
-        {"kind": "textField", "id": "first", "value": "a"},
-        {"kind": "textField", "id": "second", "returnKey": "next"},
-        {"kind": "textField", "id": "third"}
-    ]})");
-    // clang-format on
-    const std::vector<TextInput::Field> fields = getInput().getVisibleFields();
-    ASSERT_EQ(fields.size(), 3U);
-
-    focus(*gui, "first");
-    act(TextInput::Action::Submit);
-    ASSERT_FALSE(events.empty());
-    EXPECT_EQ(getLastEvent(), R"(first:submit {"value":"a"})");
-    EXPECT_FALSE(getInput().isEditing());
-
-    focus(*gui, "first");
-    act(TextInput::Action::Next);
-    EXPECT_EQ(getPublished().id, fields[1].id);
-    act(TextInput::Action::Previous);
-    EXPECT_EQ(getPublished().id, fields[0].id);
-    act(TextInput::Action::Next);
-    EXPECT_EQ(getPublished().id, fields[1].id);
-
-    // A return key labelled `next` moves on like tab.
-    events.clear();
-    act(TextInput::Action::Submit);
-    EXPECT_EQ(getPublished().id, fields[2].id);
-    EXPECT_TRUE(events.empty());
-
-    // Cancel reverts what the field took since it was focused.
-    edit("typo", 4, 4);
-    act(TextInput::Action::Cancel);
-    EXPECT_FALSE(getInput().isEditing());
-    EXPECT_EQ(getLastEvent(), R"(third:change {"value":""})");
-
-    focus(*gui, "first");
-    events.clear();
-    act(TextInput::Action::Dismissed);
-    EXPECT_FALSE(getInput().isEditing());
-    EXPECT_TRUE(events.empty());
 }
 
 TEST_F(TextInputTest, LiftsTheFocusedFieldAboveTheKeyboard) {
@@ -753,25 +396,6 @@ TEST_F(TextInputTest, KeepsEditingATextAreaThatAFingerTapsAgain) {
     EXPECT_TRUE(getInput().isEditing());
     EXPECT_GT(getPublished().selectionStart, 8);
     EXPECT_EQ(getPublished().selectionStart, getPublished().selectionEnd);
-}
-
-// A field that edits with its text selected draws the same frames as it does unfocused, without allocating.
-TEST_F(TextInputTest, DrawsAFieldWithASelectionWithoutAllocating) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "A long name that a person typed into the field", "width": 900}]})");
-    // clang-format off
-    const auto measure = [this] {
-        fixture.frames(5);
-        const test::AllocationTracker tracker;
-        fixture.frames(10);
-        return tracker.getTotal();
-    };
-    // clang-format on
-    const std::size_t unfocused = measure();
-
-    focus(*gui, "name");
-    ASSERT_TRUE(getInput().isEditing());
-    ASSERT_NE(getPublished().selectionStart, getPublished().selectionEnd);
-    EXPECT_EQ(measure(), unfocused);
 }
 
 // A finger that swipes along a field that is not editing is no tap, so the field stays as it was.
@@ -920,50 +544,6 @@ TEST_F(TextInputTest, StartsEditingAFieldThatAClickReachesAtOnce) {
     EXPECT_EQ(getPublished().id, fields[0].id);
 }
 
-// The focus that a GUI asks for holds only while the person chooses no other control, so a click on another field before the focus arrives, in the frame the GUI asks for it or in the frame the focus lands, keeps the editing in the field the person clicked.
-TEST_F(TextInputTest, KeepsTheFieldThatAClickChoseBeforeTheFocusThatTheGuiAskedFor) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name"}, {"kind": "textField", "id": "crew"}]})");
-    const std::vector<TextInput::Field> fields = getInput().getVisibleFields();
-    ASSERT_EQ(fields.size(), 2U);
-    const haylen::math::Vec2 crew = fields[1].bounds.getCenter();
-    send({.type = haylen::platform::Event::Type::MouseMove, .position = crew});
-
-    for (int framesBeforeClick = 0; framesBeforeClick < 2; ++framesBeforeClick) {
-        getUi().getContext().getItems().clearActive();
-        fixture.frames(2);
-        ASSERT_FALSE(getInput().isEditing());
-
-        gui->command(getUi().getContext(), "name", "focus", haylen::core::Json::object());
-        fixture.frames(framesBeforeClick);
-        getEngine().handleEvent({.type = haylen::platform::Event::Type::MouseDown, .position = crew});
-        getEngine().handleEvent({.type = haylen::platform::Event::Type::MouseUp, .position = crew});
-        fixture.frames(6);
-        ASSERT_TRUE(getInput().isEditing());
-        EXPECT_EQ(getPublished().id, fields[1].id) << "The focus that the GUI asked for took the clicked field, with " << framesBeforeClick << " frames between the request and the click.";
-    }
-}
-
-// A screen that turns lays the GUI out again around the field being edited, which keeps its text, its focus and the keyboard.
-TEST_F(TextInputTest, KeepsEditingWhenTheScreenTurns) {
-    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "label", "text": "Name"}, {"kind": "textField", "id": "name", "align": "stretch"}]})");
-    focus(*gui, "name");
-    edit("Ada", 3, 3);
-    const haylen::math::Rect2D wide = getPublished().bounds;
-
-    // The field edits in every frame of the turn, so the keyboard never closes.
-    fixture.device().resize({1080.0F, 1920.0F});
-
-    for (int frame = 0; frame < 3; ++frame) {
-        fixture.frames(1);
-        EXPECT_TRUE(getInput().isEditing());
-    }
-
-    EXPECT_EQ(getPublished().text, "Ada");
-    EXPECT_NE(getPublished().bounds, wide) << "The native field follows the field to its new place.";
-    edit("Ada L", 5, 5);
-    EXPECT_EQ(getPublished().text, "Ada L");
-}
-
 // A screen that builds its content again, as an app that rebuilds it on every change does, keeps the field being edited, with its text, its focus and the keyboard, and so does a field with an id whose siblings come and go.
 TEST_F(TextInputTest, KeepsEditingWhenTheGuiBuildsTheFieldAgain) {
     auto gui = mount(R"({"kind": "scroll", "height": 600, "children": [{"kind": "column", "id": "content", "children": [{"kind": "label", "text": "Filter"}, {"kind": "filterField", "value": ""}]}]})");
@@ -1029,20 +609,6 @@ TEST_F(TextInputTest, PaintsTheCaretWithTheThemeColor) {
     const std::vector<haylen::graphics2d::Shape2D>& shapes = drawn.shapes;
     const auto caret = std::ranges::find_if(shapes, [&field](const haylen::graphics2d::Shape2D& shape) { return shape.color == haylen::math::Color::fromHex(0xFF0000FFU) && field.contains(shape.bounds.getCenter()); });
     EXPECT_NE(caret, shapes.end());
-}
-
-// The caret of a focused empty field stands before its placeholder with a caret width of room between them, so it never touches the first letter.
-TEST_F(TextInputTest, KeepsTheCaretOfAnEmptyFieldClearOfItsPlaceholder) {
-    auto gui = mount(R"({"kind": "column", "style": {"colors": {"caret": "#FFFF0000"}}, "children": [{"kind": "textField", "id": "name", "placeholder": "Island name"}]})");
-    focus(*gui, "name");
-    const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
-    const std::vector<haylen::graphics2d::Shape2D>& shapes = drawn.shapes;
-    const auto caret = std::ranges::find_if(shapes, [](const haylen::graphics2d::Shape2D& shape) { return shape.color == haylen::math::Color::fromHex(0xFF0000FFU); });
-    const std::vector<haylen::ui::DrawListPlayer::DrawnText>& texts = drawn.texts;
-    const auto placeholder = std::ranges::find_if(texts, [](const haylen::ui::DrawListPlayer::DrawnText& text) { return text.content == "Island name"; });
-    ASSERT_NE(caret, shapes.end());
-    ASSERT_NE(placeholder, texts.end());
-    EXPECT_FLOAT_EQ(placeholder->origin.x - caret->bounds.getRight(), getUi().getTheme().getMetric(haylen::ui::Theme::Metric::CaretWidth));
 }
 
 // A caret that blinks records its own layer alone, so the text of the field never records again while the caret goes on and off.
@@ -1113,32 +679,6 @@ TEST_F(TextInputTest, LiftsAnchoredFieldsWithTheRestOfTheInterface) {
     send({.type = haylen::platform::Event::Type::KeyboardChanged});
     fixture.frames(60);
     EXPECT_EQ(test::LuaUiFixture::getComponent(*gui, "message").getBounds(), resting);
-}
-
-// A mouse that drags across a field selects by the text the field draws, also in a field whose text stands in its middle, so the selection runs from where the press landed to where the mouse is.
-TEST_F(TextInputTest, SelectsTheTextThatAMouseDragsAcross) {
-    fixture.device().setNativeTextInput(false);
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "numberField", "id": "count", "value": 12345, "max": 100000, "width": 600}]})");
-    const std::vector<TextInput::Field> fields = getInput().getVisibleFields();
-    ASSERT_EQ(fields.size(), 1U);
-    const haylen::math::Rect2D field = fields[0].bounds;
-    const haylen::math::Vec2 middle = field.getCenter();
-    const haylen::math::Vec2 end{field.getRight() - 4.0F, middle.y};
-    send({.type = haylen::platform::Event::Type::MouseMove, .position = middle});
-    send({.type = haylen::platform::Event::Type::MouseDown, .position = middle});
-
-    for (int step = 1; step <= 10; ++step) {
-        const float share = static_cast<float>(step) / 10.0F;
-        send({.type = haylen::platform::Event::Type::MouseMove, .position = middle + (end - middle) * share});
-    }
-
-    send({.type = haylen::platform::Event::Type::MouseUp, .position = end});
-    ASSERT_TRUE(getInput().isEditing());
-    const int start = std::min(getPublished().selectionStart, getPublished().selectionEnd);
-    const int finish = std::max(getPublished().selectionStart, getPublished().selectionEnd);
-    EXPECT_GT(start, 0) << "The selection starts where the press landed, inside the digits in the middle of the field.";
-    EXPECT_LT(start, 5);
-    EXPECT_EQ(finish, 5) << "The selection runs to the end of the digits under the mouse.";
 }
 
 // A press of the mouse on another control ends the editing of the field and presses the control, as a click outside a native field does.
@@ -1262,30 +802,6 @@ TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiOverTheWordAFingerHolds) {
     EXPECT_TRUE(getInput().isEditing());
     EXPECT_EQ(getPublished().text, "Red fox");
     EXPECT_FALSE(session.getEditMenu().has_value());
-}
-
-// The return keys walk a form as the keyboards of phones do: `next` moves the editing to the next field of the form, and `go` sends the form and ends the editing, while the fields keep what the person typed.
-TEST_F(TextInputTest, WalksAFormWithItsReturnKeysAndSendsIt) {
-    // clang-format off
-    auto gui = mount(R"({"kind": "form", "id": "signIn", "children": [
-        {"kind": "textField", "id": "email", "keyboard": "email", "returnKey": "next"},
-        {"kind": "secretField", "id": "password", "returnKey": "go"}
-    ]})");
-    // clang-format on
-    focus(*gui, "email");
-    edit("ilha@haylen.dev", 15, 15);
-    act(TextInput::Action::Submit);
-    fixture.frames(2);
-    const TextInput::Field password = getPublished();
-    EXPECT_EQ(password.options.keyboard, TextInput::Keyboard::Password);
-
-    edit("mar", 3, 3);
-    events.clear();
-    act(TextInput::Action::Submit);
-    EXPECT_FALSE(getInput().isEditing());
-    EXPECT_TRUE(std::ranges::any_of(events, [](const std::string& event) { return event.starts_with("signIn:submit"); }));
-    EXPECT_EQ(getInput().getVisibleFields()[0].text, "ilha@haylen.dev");
-    EXPECT_EQ(getInput().getVisibleFields()[1].text, "mar");
 }
 
 } // namespace haylen::lua::ui

@@ -408,15 +408,33 @@ set(HAYLEN_TEST_SOURCES
   audio/StreamedSoundTests.cpp
   audio/WaveformTests.cpp
   content/BinaryTests.cpp
+  content/BootstrapTests.cpp
+  content/BootstrapWriterTests.cpp
+  content/CatalogTests.cpp
+  content/ChannelPublisherTests.cpp
   content/ChunkerTests.cpp
   content/CompressionTests.cpp
   content/ContentContractTests.cpp
   content/ContentBuilderTests.cpp
   content/ContentCryptoTests.cpp
+  content/ContentManagerTests.cpp
+  content/ContentPackTests.cpp
+  content/ContentStartTests.cpp
+  content/HostileInputTests.cpp
+  content/HpakPackageTests.cpp
   content/HttpTransportTests.cpp
+  content/KeyStoreTests.cpp
   content/LocalStoreTests.cpp
+  content/ManifestTests.cpp
   content/RecordCacheTests.cpp
+  content/ReleaseAcceptanceTests.cpp
+  content/ReleaseBuilderTests.cpp
+  content/ReleaseInspectorTests.cpp
+  content/ReleaseStagerTests.cpp
+  content/ReleaseStreamingTests.cpp
+  content/ReleaseTests.cpp
   content/ShardTests.cpp
+  content/UpdaterTests.cpp
   conversation/ConversationTests.cpp
   conversation/ConversationsServiceTests.cpp
   core/AppConfigTests.cpp
@@ -678,6 +696,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/android/ThermalStatusTests.cpp
   runtime/CrashGuardTests.cpp
   runtime/CrashReportsServiceTests.cpp
+  platform/DevelopmentConnectionTests.cpp
   platform/FoldTests.cpp
   platform/LaunchStackTests.cpp
   platform/NativeOverlaysTests.cpp
@@ -815,6 +834,7 @@ set(HAYLEN_TEST_SOURCES
   tweens/TweensTests.cpp
   ui/accessibility/AccessibilityTreeTests.cpp
   ui/AnchoredLayoutTests.cpp
+  ui/AnchorTests.cpp
   ui/BackendTests.cpp
   ui/ChartTests.cpp
   ui/CodeEditorTests.cpp
@@ -826,6 +846,7 @@ set(HAYLEN_TEST_SOURCES
   ui/components/containers/SplitterTests.cpp
   ui/components/containers/SplitterTouchTests.cpp
   ui/components/containers/TabsTests.cpp
+  ui/ComponentTests.cpp
   ui/DataGridTests.cpp
   ui/DatePickerTests.cpp
   ui/DerivedThemesTests.cpp
@@ -846,8 +867,17 @@ set(HAYLEN_TEST_SOURCES
   ui/GuiLayerTests.cpp
   ui/GuiTests.cpp
   ui/GuisServiceTests.cpp
+  ui/ImageLibraryTests.cpp
+  ui/MessageTests.cpp
+  ui/NavigationTests.cpp
+  ui/NodeEventTests.cpp
   ui/OutputPluginTests.cpp
+  ui/PlayAreaTests.cpp
   ui/RoutersServiceTests.cpp
+  ui/RouterTests.cpp
+  ui/SceneGuiTests.cpp
+  ui/ScrollbarTests.cpp
+  ui/StyleTests.cpp
   ui/SurfacesServiceTests.cpp
   ui/ImmediateGuiTests.cpp
   ui/InspectorTests.cpp
@@ -896,7 +926,9 @@ set(HAYLEN_TEST_SOURCES
   ui/style/StyleWriterTests.cpp
   ui/style/ThemeTokenTests.cpp
   ui/TextEditorTests.cpp
+  ui/TextFieldTests.cpp
   ui/ThemeFontsTests.cpp
+  ui/ThemeSoundTests.cpp
   ui/ThemeTests.cpp
   ui/ThemesServiceTests.cpp
   ui/TimePickerTests.cpp
@@ -928,6 +960,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/BehaviorGraphRun.cpp
   support/BehaviorModel.cpp
   support/ConsoleRequests.cpp
+  support/ContentAppFixture.cpp
   support/ContentServer.cpp
   support/CountingPackage.cpp
   support/DamagedFonts.cpp
@@ -978,7 +1011,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
 
 # The tests of the platform layer of SDL compile the translation of its events, the controllers, which virtual controllers of SDL stand in for, and the requests of fullscreen, which need no window.
 add_library(haylen-test-support OBJECT ${HAYLEN_TEST_SUPPORT_SOURCES})
-target_link_libraries(haylen-test-support PUBLIC haylen::engine haylen-plugins haylen-content-writer haylen::headless haylen::gpu SDL3::SDL3-static haylen-harfbuzz haylen-miniaudio haylen-stb haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static GTest::gtest)
+target_link_libraries(haylen-test-support PUBLIC haylen::engine haylen-plugins haylen-content-releases haylen::headless haylen::gpu SDL3::SDL3-static haylen-harfbuzz haylen-miniaudio haylen-stb haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static GTest::gtest)
 # The tests reach into the engine's private headers on purpose, to check internals the public API hides.
 target_include_directories(haylen-test-support PUBLIC "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
 haylen_enable_warnings(haylen-test-support)

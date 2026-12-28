@@ -1,10 +1,8 @@
 #include <gtest/gtest.h>
 
-#include <stdexcept>
 #include <string>
 #include <vector>
 
-#include "haylen/core/AppConfig.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::localization {
@@ -164,30 +162,6 @@ TEST(LocalizationPluginTest, RefusesTheFilesThatItsFolderLacks) {
     // clang-format on
     EXPECT_EQ(refusal(R"({"folder": "locale", "fallback": "de"})", "content/locale/en.json"), "The \"localization.fallback\" of \"haylen.json\" names \"de\", whose file the folder \"locale\" lacks.");
     EXPECT_EQ(refusal(R"({"folder": "texts"})", "content/other/en.json"), "The folder \"texts\" of \"localization.folder\" in \"haylen.json\" holds no language file. Add a file such as \"texts/en.json\".");
-}
-
-TEST(LocalizationPluginTest, ReadsTheLocalizationSectionOfHaylenJson) {
-    const haylen::core::AppConfig config = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"localization": {"folder": "./locale", "fallback": "EN", "language": "pt_br"}})"));
-    EXPECT_EQ(config.localization.folder, "locale");
-    EXPECT_EQ(config.localization.fallback, "en");
-    EXPECT_EQ(config.localization.language, "pt-BR");
-    EXPECT_EQ(config.toJson().at("localization"), haylen::core::Json::parse(R"({"folder": "locale", "fallback": "en", "language": "pt-BR"})"));
-    EXPECT_EQ(haylen::core::AppConfig::fromJson(haylen::core::Json::object()).toJson().at("localization"), haylen::core::Json::object());
-
-    // clang-format off
-    const auto error = [](const char* document) {
-        try {
-            static_cast<void>(haylen::core::AppConfig::fromJson(haylen::core::Json::parse(document)));
-        } catch (const std::invalid_argument& failure) {
-            return std::string(failure.what());
-        }
-
-        return std::string();
-    };
-    // clang-format on
-    EXPECT_EQ(error(R"({"localization": {"language": "Portuguese"}})"), "The \"localization.language\" value \"Portuguese\" in \"haylen.json\" is no language tag. Write a language such as \"en\", \"pt-BR\" or \"pt_BR\".");
-    EXPECT_EQ(error(R"({"localization": {"fallback": "en"}})"), "The \"localization.fallback\" of \"haylen.json\" needs a \"localization.folder\" that holds its language file.");
-    EXPECT_EQ(error(R"({"localization": {"default": "en"}})"), "The key \"localization\" of \"haylen.json\" has the unknown key \"default\". It takes \"folder\", \"fallback\" or \"language\".");
 }
 
 } // namespace haylen::lua::localization

@@ -12,7 +12,7 @@
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
-namespace haylen::lua::content {
+namespace haylen::content {
 
 class KeyStoreTest : public ::testing::Test {
   protected:
@@ -29,7 +29,7 @@ class KeyStoreTest : public ::testing::Test {
         }
     }
 
-    void writeIndex(const haylen::core::Json& index) const {
+    void writeIndex(const core::Json& index) const {
         test::TestFiles::write(getFolder() / tools::content::KeyStore::kIndexFile, index.dump());
     }
 
@@ -61,7 +61,7 @@ TEST_F(KeyStoreTest, CreatesKeysThatOnlyTheirOwnerReads) {
 
 TEST_F(KeyStoreTest, RotatesContentKeysAndKeepsTheEarlierOnes) {
     tools::content::KeyStore store = tools::content::KeyStore::create(getFolder(), "com.haylen.app.tests");
-    const haylen::content::Digest first = store.getActiveKeyId();
+    const Digest first = store.getActiveKeyId();
     store.rotate();
     EXPECT_NE(store.getActiveKeyId(), first);
 
@@ -78,12 +78,12 @@ TEST_F(KeyStoreTest, RefusesDamagedKeyFolders) {
     EXPECT_THROW(static_cast<void>(tools::content::KeyStore::open(directory.getPath() / "missing")), std::runtime_error);
 
     // An index that is no JSON, that names a content key by anything but its ID or that names another signing key than the folder holds is never used.
-    const haylen::core::Json valid = haylen::core::Json::parse(test::TestFiles::readText(getFolder() / tools::content::KeyStore::kIndexFile));
+    const core::Json valid = core::Json::parse(test::TestFiles::readText(getFolder() / tools::content::KeyStore::kIndexFile));
     const std::string damaged = "The key folder \"" + getFolder().generic_string() + "\" is damaged or was not made by Haylen. Restore it from a backup, since every release of the app needs its keys.";
     test::TestFiles::write(getFolder() / tools::content::KeyStore::kIndexFile, "keys");
     expectError(damaged, [&] { static_cast<void>(tools::content::KeyStore::open(getFolder())); });
-    haylen::core::Json changed = valid;
-    changed["contentKeys"] = haylen::core::Json::array({"abc"});
+    core::Json changed = valid;
+    changed["contentKeys"] = core::Json::array({"abc"});
     writeIndex(changed);
     expectError(damaged, [&] { static_cast<void>(tools::content::KeyStore::open(getFolder())); });
     changed = valid;
@@ -108,4 +108,4 @@ TEST_F(KeyStoreTest, RefusesDamagedKeyFolders) {
     EXPECT_THROW(static_cast<void>(tools::content::KeyStore::open(getFolder())), std::runtime_error);
 }
 
-} // namespace haylen::lua::content
+} // namespace haylen::content
