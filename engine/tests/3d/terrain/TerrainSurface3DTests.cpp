@@ -77,6 +77,23 @@ TEST_F(TerrainSurface3DTest, GivesTheMaterialTheAreaOfTheWeightsAndTheLookOfEach
     EXPECT_EQ(material.getTexture("terrain_weights"), surface.getWeights());
 }
 
+// A ground whose material holds no texture of normals gives its layers no strength of them, so the shader reads none, and takes the strength of each layer once the material holds one.
+TEST_F(TerrainSurface3DTest, GivesTheLayersTheStrengthOfTheirNormalsOnlyWithATextureOfNormals) {
+    graphics::Device& device = fixture.engine().getGraphics();
+    const std::shared_ptr<Terrain3D> terrain = makeTerrain(2);
+    TerrainSurface3D surface({.layers = {{.normalStrength = 0.5F}, {.normalStrength = 1.0F}}});
+    surface.update(device, terrain, material);
+    const std::vector<float> bare = material.get("terrain_layers");
+    EXPECT_FLOAT_EQ(bare[3], 0.0F);
+    EXPECT_FLOAT_EQ(bare[7], 0.0F);
+
+    material.setTexture("terrain_normals", device.createTexture({.type = gpu::Device::TextureType::Array, .width = 4, .height = 4, .layers = 2}, math::Color{0.5F, 0.5F, 1.0F, 1.0F}));
+    surface.update(device, terrain, material);
+    const std::vector<float> dressed = material.get("terrain_layers");
+    EXPECT_FLOAT_EQ(dressed[3], 0.5F);
+    EXPECT_FLOAT_EQ(dressed[7], 1.0F);
+}
+
 // The array takes the weights again only where a brush painted, so an update of a terrain that stays the same or whose ground alone moved writes nothing, and the update of a small stroke writes the chunks that it touched.
 TEST_F(TerrainSurface3DTest, WritesTheWeightsAgainOnlyWhereABrushPaints) {
     const std::shared_ptr<Terrain3D> terrain = makeTerrain(16);

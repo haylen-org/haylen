@@ -205,7 +205,7 @@ print(#tufts / 8)
 
 ## Surfaces
 
-The terrain surface shader of the engine, `graphics3d.surfaceShader('terrain')`, draws the chunks of a terrain with up to 16 paint layers, of which each point blends its 8 strongest ones, as the [surface shaders guide](surfaces.md) explains for every surface. A `TerrainSurface3D` keeps the weights of the layers on the GPU in one texture array, four paint layers in the channels of each of its layers, writes again only the chunks that a brush painted and gives a material the array, the area it covers and how each layer looks: the size of its tile in meters, its roughness, its metallic share and the strength of its normals. The colors and normals of the layers are two texture arrays that the app gives the material as `terrain_colors` and `terrain_normals`, one layer of each array for each paint layer, with the height of the layer in the alpha channel of its colors. The colors light the ground as the base color of a material does, whether their texture holds `'srgb'` values, the default, or `'linear'` ones, and `update` reads the color space of the texture each time.
+The terrain surface shader of the engine, `graphics3d.surfaceShader('terrain')`, draws the chunks of a terrain with up to 16 paint layers, of which each point blends its 8 strongest ones, as the [surface shaders guide](surfaces.md) explains for every surface. A `TerrainSurface3D` keeps the weights of the layers on the GPU in one texture array, four paint layers in the channels of each of its layers, writes again only the chunks that a brush painted and gives a material the array, the area it covers and how each layer looks: the size of its tile in meters, its roughness, its metallic share and the strength of its normals. The colors and normals of the layers are two texture arrays that the app gives the material as `terrain_colors` and `terrain_normals`, one layer of each array for each paint layer, with the height of the layer in the alpha channel of its colors. A ground without relief leaves `terrain_normals` out, and a layer without relief takes a `normalStrength` of `0`. The shader then reads no normal there, while a texture of flat normals costs as many lookups as one with relief and shows nothing for them. The colors light the ground as the base color of a material does, whether their texture holds `'srgb'` values, the default, or `'linear'` ones, and `update` reads the color space of the texture each time.
 
 The surface hides what gives a terrain away. Layers blend by their heights where they meet, so stones show through sand before the sand covers them, instead of a smooth fade. The option `blendDepth` sets how wide that blend is: `0` gives a hard edge, and a larger value lets more of both layers show together. Steep slopes from `slopeStart` to `slopeFinish` take their textures along the three axes of the world, so cliffs show no stretched texels. Far ground from `farStart` to `farFinish` meters takes tiles `farScale` times larger, so the repeats fade with the distance, and a `stochasticCell` above 0 shifts the tiles of every layer at random over their whole size, one shift for each corner of a grid of that many meters, so a texture repeated over a valley shows no pattern.
 
@@ -214,18 +214,13 @@ local graphics = require('haylen.graphics')
 local graphics3d = require('haylen.graphics3d')
 local terrain3d = require('haylen.terrain3d')
 
--- One layer of each array for each paint layer, grass and then rock, each a color with its height in alpha and a flat normal.
+-- One layer of the array for each paint layer, grass and then rock, each a color with its height in alpha.
 local colors = graphics.newTexture(4, 4, {kind = 'array', layers = 2, dynamic = true, filter = 'linear'})
-local normals = graphics.newTexture(4, 4, {kind = 'array', layers = 2, dynamic = true, filter = 'linear', colorSpace = 'linear'})
 colors:update(string.rep(string.char(70, 120, 40, 60), 16), {layer = 0})
 colors:update(string.rep(string.char(110, 105, 100, 200), 16), {layer = 1})
-for layer = 0, 1 do
-    normals:update(string.rep(string.char(128, 128, 255, 255), 16), {layer = layer})
-end
 
 local ground = graphics3d.newMaterial({shader = graphics3d.surfaceShader('terrain')})
 ground:set('terrain_colors', colors)
-ground:set('terrain_normals', normals)
 local surface = terrain3d.newSurface({layers = {{tile = 4}, {tile = 8, roughness = 0.7}}, stochasticCell = 6})
 
 function Scene:update(dt)
@@ -233,7 +228,7 @@ function Scene:update(dt)
 end
 ```
 
-The `terrain3d` component of a node keeps such a surface for each tile by itself, so an app gives it only the material with the two texture arrays, and the look of the layers as its properties. The textures tile by the meters from the first sample of the terrain, which the meshes hold in `uv0`. So the pattern, with the shifts of the stochastic tiling, stays in its place on the ground when the terrain or the origin of the world moves.
+The `terrain3d` component of a node keeps such a surface for each tile by itself, so an app gives it only the material with its texture arrays, and the look of the layers as its properties. The textures tile by the meters from the first sample of the terrain, which the meshes hold in `uv0`. So the pattern, with the shifts of the stochastic tiling, stays in its place on the ground when the terrain or the origin of the world moves.
 
 ## Physics and navigation
 

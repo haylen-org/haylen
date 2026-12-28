@@ -624,7 +624,7 @@ The listener receives one table with the `column` and the `row` of the tile.
 
 ## TerrainSurface3D
 
-A `TerrainSurface3D` paints a terrain with the terrain surface shader of [`graphics3d.surfaceShader('terrain')`](graphics3d.md#graphics3dsurfaceshadername), as the [terrain guide](../3d/terrain.md#surfaces) explains. It keeps the weights of up to 16 paint layers on the GPU, blends the 8 strongest ones at each point, and gives a material the uniforms of the surface, while the app gives the material the texture arrays `terrain_colors`, with the height of each layer in its alpha channel, and `terrain_normals`.
+A `TerrainSurface3D` paints a terrain with the terrain surface shader of [`graphics3d.surfaceShader('terrain')`](graphics3d.md#graphics3dsurfaceshadername), as the [terrain guide](../3d/terrain.md#surfaces) explains. It keeps the weights of up to 16 paint layers on the GPU, blends the 8 strongest ones at each point, and gives a material the uniforms of the surface, while the app gives the material the texture arrays `terrain_colors`, with the height of each layer in its alpha channel, and, for a ground with relief, `terrain_normals`.
 
 ### terrain3d.newSurface(options)
 

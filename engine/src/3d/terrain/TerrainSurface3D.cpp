@@ -147,13 +147,15 @@ void TerrainSurface3D::writeUniforms(const Terrain3D& terrain, graphics3d::Mater
     material.set("terrain_distance", std::array<float, 4>{options.farStart, options.farFinish, options.farScale, options.stochasticCell});
     material.set("terrain_textures", std::array<float, 4>{material.getTexture("terrain_colors").isSampledEncoded() ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F});
 
+    // Without a texture of normals the ground keeps its shape, and the shader reads none.
+    const bool hasNormals = material.getTexture("terrain_normals").isValid();
     std::array<float, kMaxLayers * 4> layers{};
     for (std::size_t index = 0; index < options.layers.size(); ++index) {
         const Layer& layer = options.layers[index];
         layers[index * 4] = layer.tile;
         layers[index * 4 + 1] = layer.roughness;
         layers[index * 4 + 2] = layer.metallic;
-        layers[index * 4 + 3] = layer.normalStrength;
+        layers[index * 4 + 3] = hasNormals ? layer.normalStrength : 0.0F;
     }
 
     material.set("terrain_layers", layers);
