@@ -191,6 +191,38 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
         return std::min((point - circle.center).getLength() - circle.radius, toBox);
     }
 
+    // How far two images of one drawing may lie apart in a channel that rounds its values up and down.
+    static constexpr float kRounding = 2.0F;
+
+    // The pixels by which two images of a drawing that other triangles made may move apart. Every graphics API lets a GPU move the corners of a triangle onto a grid of 16 steps in each pixel, each by up to half a step.
+    static constexpr float kSnapping = 1.0F / 16.0F;
+
+    // How many pixels of a drawing lie further from those of the same drawing through other triangles than the snapping of the corners moves them, by the steps of the colors to the pixels beside, above and below them.
+    [[nodiscard]] static int countStrays(const graphics::Image& drawn, const graphics::Image& wanted) {
+        const std::span<const std::uint8_t> got = drawn.getPixels();
+        const std::span<const std::uint8_t> kept = wanted.getPixels();
+        const int width = wanted.getWidth();
+        const int height = wanted.getHeight();
+        const auto read = [width](std::span<const std::uint8_t> pixels, int x, int y, int channel) { return static_cast<float>(pixels[static_cast<std::size_t>((y * width + x) * 4 + channel)]); };
+
+        int strays = 0;
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                bool strayed = false;
+                for (int channel = 0; channel < 4; ++channel) {
+                    const float middle = read(kept, x, y, channel);
+                    const float across = std::max(std::abs(read(kept, std::max(x - 1, 0), y, channel) - middle), std::abs(read(kept, std::min(x + 1, width - 1), y, channel) - middle));
+                    const float down = std::max(std::abs(read(kept, x, std::max(y - 1, 0), channel) - middle), std::abs(read(kept, x, std::min(y + 1, height - 1), channel) - middle));
+                    strayed = strayed || std::abs(read(got, x, y, channel) - middle) > kRounding + (across + down) * kSnapping;
+                }
+
+                strays += strayed ? 1 : 0;
+            }
+        }
+
+        return strays;
+    }
+
     // A camera that shows the target with the world origin at its top-left corner.
     [[nodiscard]] static graphics2d::Camera2D topLeft() {
         graphics2d::Camera2D camera;
@@ -255,8 +287,8 @@ TEST_P(GpuRenderer2DTest, DrawsSpritesThroughTheirOutlineAsThroughTheirRectangle
         ASSERT_TRUE(whole.has_value() && tight.has_value());
         EXPECT_GT(whole->getPixel(16, 34).b, lit ? 0.3F : 0.5F) << "The first sprite does not show.";
 
-        const test::ImageComparison::Result result = test::ImageComparison::compare(*tight, *whole, 2);
-        EXPECT_EQ(result.differing, 0) << (lit ? "The lit" : "The plain") << " sprites lose or change pixels through their outlines.";
+        ASSERT_EQ(tight->getPixels().size(), whole->getPixels().size());
+        EXPECT_EQ(countStrays(*tight, *whole), 0) << (lit ? "The lit" : "The plain") << " sprites lose or change pixels through their outlines.";
     }
 }
 
