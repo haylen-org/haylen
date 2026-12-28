@@ -598,7 +598,7 @@ bool Device::ensureFrame() {
     return true;
 }
 
-// The GPU time of a frame runs from the start of its uploads to the end of its passes.
+// The GPU time of a frame runs from the start of its uploads, or the end of the frame before it, to the end of its passes. A frame during which the counter of the queue wraps gives no time.
 void Device::completeFrame(std::size_t slot) {
     Frame& frame = frames[slot];
     frame.submitted = false;
@@ -616,8 +616,13 @@ void Device::completeFrame(std::size_t slot) {
 
     const std::uint32_t bits = context->getTimestampBits();
     const std::uint64_t mask = bits >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << bits) - 1;
-    const std::uint64_t elapsed = ((ticks[1] & mask) - (ticks[0] & mask)) & mask;
-    gpuFrameTime = {.seconds = static_cast<double>(elapsed) * static_cast<double>(context->getProperties().limits.timestampPeriod) * 1e-9, .frame = frame.serial};
+    const double period = static_cast<double>(context->getProperties().limits.timestampPeriod);
+    std::array<std::uint64_t, 2> span{};
+    std::ranges::transform(ticks, span.begin(), [mask, period](std::uint64_t tick) { return static_cast<std::uint64_t>(static_cast<double>(tick & mask) * period) + 1U; });
+    if (const std::optional<double> seconds = timeline.addFrame(frame.serial, span)) {
+        gpuFrameTime = {.seconds = *seconds, .frame = frame.serial};
+    }
+
     collectPassTimes(slot);
 }
 

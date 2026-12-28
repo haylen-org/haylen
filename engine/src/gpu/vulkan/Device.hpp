@@ -26,6 +26,7 @@
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PassTimeline.hpp"
 #include "gpu/PassTimes.hpp"
 #include "gpu/PipelineCompiles.hpp"
 #include "gpu/PipelineRules.hpp"
@@ -673,6 +674,7 @@ class Device final : public gpu::Device {
     std::uint64_t nextSerial = 1;
     std::uint64_t completedSerial = 0;
     std::optional<GpuFrameTime> gpuFrameTime;
+    PassTimeline timeline;
     PassTimes passTimes{kFramesInFlight};
     // The pass that is being timed and the occlusion query that is open.
     std::optional<std::size_t> timedPass;

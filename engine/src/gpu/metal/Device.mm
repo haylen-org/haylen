@@ -33,6 +33,7 @@
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PassTimeline.hpp"
 #include "gpu/PipelineRules.hpp"
 #include "gpu/PipelineTally.hpp"
 #include "gpu/ProgramSlots.hpp"
@@ -223,6 +224,7 @@ struct Device::Native {
         std::mutex mutex;
         std::vector<std::string> errors;
         std::optional<GpuFrameTime> gpuTime;
+        PassTimeline timeline;
     };
 
     // The number of the first frame, since the count of the frames that the GPU finished is 0 before any.
@@ -248,6 +250,7 @@ struct Device::Native {
     [[nodiscard]] static std::string describeError(id<MTLCommandBuffer> commands);
     [[nodiscard]] static bool isLostError(NSInteger code) noexcept;
     static void complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame);
+    [[nodiscard]] static std::uint64_t toNanoseconds(CFTimeInterval seconds) noexcept;
     static void reportFailure(Signals& state, id<MTLCommandBuffer> commands, std::string_view work);
     static void receivePipeline(Compilations& landing, CompiledPipeline compiled, NSError* error);
 
@@ -551,14 +554,18 @@ bool Device::Native::isLostError(NSInteger code) noexcept {
     return code == MTLCommandBufferErrorAccessRevoked || code == MTLCommandBufferErrorInternal;
 }
 
+std::uint64_t Device::Native::toNanoseconds(CFTimeInterval seconds) noexcept {
+    return static_cast<std::uint64_t>(seconds * 1e9);
+}
+
 // Runs on a thread of Metal once the GPU finished the frame. Command buffers of one queue finish in the order they were committed.
 void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame) {
     state.failed[static_cast<std::size_t>(frame % kFramesInFlight)].store(commands.status != MTLCommandBufferStatusCompleted, std::memory_order_relaxed);
     if (commands.status == MTLCommandBufferStatusCompleted) {
-        const double seconds = commands.GPUEndTime - commands.GPUStartTime;
-        if (seconds > 0.0) {
-            const std::scoped_lock lock(state.mutex);
-            state.gpuTime = {.seconds = seconds, .frame = frame};
+        const std::array<std::uint64_t, 2> span{toNanoseconds(commands.GPUStartTime), toNanoseconds(commands.GPUEndTime)};
+        const std::scoped_lock lock(state.mutex);
+        if (const std::optional<double> seconds = state.timeline.addFrame(frame, span)) {
+            state.gpuTime = {.seconds = *seconds, .frame = frame};
         }
     } else if (commands.status == MTLCommandBufferStatusError) {
         reportFailure(state, commands, "a frame");
