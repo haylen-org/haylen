@@ -1007,7 +1007,7 @@ The app draws in one window. So on Mac Catalyst and iPad the windows of screens 
 // A paywall of an SDK in a controller that reports the purchase, which ends the screen and dismisses the controller.
 context.addScreen("offer") { (params: Offer, screen: HaylenScreen) in
     let controller = PaywallController(offering: params.offering) { purchase in
-        try? screen.finish(encoding: purchase)
+        screen.finish(encoding: purchase)
     }
     screen.present(controller)
 }
@@ -1639,7 +1639,8 @@ The folder `engine/platform/apple/swift/` adds Swift helpers on top of the Objec
 | `context.addHandler(method) { (params: Params) async throws -> Result in ... }` | Answers `<id>.<method>` with an async function on the main actor and returns its `HaylenConnection`. `Params` decodes from the parameters of the call with `JSONDecoder`, and `Result` encodes the answer with `JSONEncoder`. A thrown `HaylenFailure(message, code:, data:)` fails the call with its code and data. Any other error fails it with the code `exception` and the type of the error in `data.type`. The task of the call is cancelled when the app cancels the call or its timeout passes. |
 | `try context.emit(event, payload, options: [])` | Sends `<id>.<event>` with an `Encodable` payload as the `HaylenEmitOptions` say, `.retain`, `.batched`, both or none. It throws the error of the encoder when the payload does not encode. |
 | `context.addScreen(name) { (params: Params, screen: HaylenScreen) in ... }` | Opens the screen `<id>.<name>` with an opener on the main actor, whose `Params` decode from the parameters of the app with `JSONDecoder`. A thrown `HaylenFailure` fails the screen with its code and data, and any other error fails it with the code `exception`. |
-| `try screen.finish(encoding: result)` | Ends a screen with an `Encodable` result. It throws the error of the encoder when the result does not encode. |
+| `screen.finish(encoding: result)` | Ends a screen with an `Encodable` result. A result that does not encode fails the screen with the code `exception`. |
+| `screen.fail(error)` | Ends a screen with an error, a `HaylenFailure` with its code and data and any other error with the code `exception`. |
 | `try context.require(.usageDescription("NSCameraUsageDescription"), ...)` | Throws a `HaylenFailure` with the code `unsupported` and `data.missing` when the project lacks any of the [requirements](#apple-requirements), after it logged each missing one once. A handler that lets it through fails its call with it. |
 
 These helpers carry JSON alone. So bytes cross through the dictionaries of `addHandler:handler:`, `emit:payload:options:` and `finishWithResult:`.

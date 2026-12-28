@@ -504,7 +504,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             let via = "UIKit"
             #endif
             let controller = NativeDemoConfirm(title: params.title, question: params.question) { confirmed in
-                try? screen.finish(encoding: Confirmed(confirmed: confirmed, via: via, language: Self.language))
+                screen.finish(encoding: Confirmed(confirmed: confirmed, via: via, language: Self.language))
             }
             #if os(macOS)
             screen.presentSheet(controller)
@@ -521,7 +521,7 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             let via = "SwiftUI"
             #endif
             let view = NativeDemoConfirmView(title: params.title, question: params.question) { confirmed in
-                try? screen.finish(encoding: Confirmed(confirmed: confirmed, via: via, language: Self.language))
+                screen.finish(encoding: Confirmed(confirmed: confirmed, via: via, language: Self.language))
             } closed: {
                 screen.fail("The person closed the screen.", code: "cancelled", data: nil)
             }

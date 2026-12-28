@@ -14,10 +14,8 @@ extension HaylenPluginContext {
             do {
                 let input = try HaylenJson.data(params)
                 try opener(JSONDecoder().decode(Params.self, from: input), screen)
-            } catch let failure as HaylenFailure {
-                screen.fail(failure.message, code: failure.code, data: failure.data.flatMap { try? HaylenJson.object($0) })
             } catch {
-                screen.fail(String(describing: error), code: "exception", data: ["type": String(reflecting: type(of: error))])
+                screen.fail(error)
             }
         }
     }

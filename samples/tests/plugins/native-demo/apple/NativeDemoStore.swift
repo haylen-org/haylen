@@ -111,7 +111,7 @@ final class NativeDemoStore {
                 }
                 let receipt = Data("{\"productId\":\"\(purchase.productId)\",\"transactionId\":\"\(purchase.transactionId)\"}".utf8).base64EncodedString()
                 context.emit("purchaseUpdated", payload: ["productId": purchase.productId, "transactionId": purchase.transactionId, "state": "purchased", "language": Self.language], options: [])
-                try? screen.finish(encoding: Purchased(productId: purchase.productId, transactionId: purchase.transactionId, receipt: receipt, language: Self.language))
+                screen.finish(encoding: Purchased(productId: purchase.productId, transactionId: purchase.transactionId, receipt: receipt, language: Self.language))
             }
         }
     }
@@ -122,7 +122,7 @@ final class NativeDemoStore {
             let color = CGColor(srgbRed: 0.42, green: 0.17, blue: 0.52, alpha: 1)
             let detail = "A fake full-screen ad of the demo plugin, which covers the app until it closes."
             let ad = NativeDemoScreen.controller(title: "Demo ad", detail: detail, color: color, action: "Continue to the app") {
-                try? screen.finish(encoding: Closed(closed: true, language: Self.language))
+                screen.finish(encoding: Closed(closed: true, language: Self.language))
             }
             #if os(macOS)
             screen.presentSheet(ad)
@@ -138,7 +138,7 @@ final class NativeDemoStore {
                 if rewarded {
                     context.emit("adRewarded", payload: ["amount": 50, "currency": "coins", "language": Self.language], options: [])
                 }
-                try? screen.finish(encoding: Reward(rewarded: rewarded, amount: rewarded ? 50 : 0, currency: "coins", language: Self.language))
+                screen.finish(encoding: Reward(rewarded: rewarded, amount: rewarded ? 50 : 0, currency: "coins", language: Self.language))
             }
         }
     }
@@ -156,7 +156,7 @@ final class NativeDemoStore {
                 let encoded = try? JSONEncoder().encode(account)
                 self.defaults.set(encoded, forKey: Self.accountKey)
                 context.emit("userChanged", payload: encoded.flatMap { try? JSONSerialization.jsonObject(with: $0) }, options: [])
-                try? screen.finish(encoding: account)
+                screen.finish(encoding: account)
             }
         }
     }
