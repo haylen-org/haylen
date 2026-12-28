@@ -1,3 +1,4 @@
+#include <format>
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -551,20 +552,24 @@ TEST_F(PhysicsVehicle3DTest, DrivesATrackedVehicleStraightAndShiftsUp) {
 
 // Running the left track forward and the right track backward turns the tank clockwise as seen from above, where it stands, also a heavy one that is long for the width between its tracks, from the ground of a street to one that grips as rubber does.
 TEST_F(PhysicsVehicle3DTest, TurnsATrackedVehicleOnTheSpotWhenItsTracksRunOppositeWays) {
-    for (const float ground : {Body3D::kDefaultFriction, 1.0F}) {
-        SCOPED_TRACE(ground);
+    TrackedVehicle3D::Options heavy = tank();
+    heavy.mass = 12000.0F;
+    heavy.engine.maxTorque = 1500.0F;
+    for (TrackedVehicle3D::Wheel& wheel : heavy.wheels) {
+        wheel.position = {wheel.position.x * 0.85F, -0.3F, wheel.position.z};
+        wheel.radius = 0.4F;
+        wheel.suspensionMinLength = 0.2F;
+        wheel.suspensionMaxLength = 0.4F;
+    }
+
+    struct Case {
+        TrackedVehicle3D::Options options;
+        float ground = 0.0F;
+    };
+    for (const auto& [options, ground] : {Case{tank(), Body3D::kDefaultFriction}, Case{tank(), 1.0F}, Case{heavy, Body3D::kDefaultFriction}, Case{heavy, 1.0F}}) {
+        SCOPED_TRACE(std::format("{} kg on a ground of {}", options.mass, ground));
         PhysicsWorld3D world({}, backend);
         addFloor(world).setFriction(ground);
-        TrackedVehicle3D::Options options = tank();
-        options.mass = 12000.0F;
-        options.engine.maxTorque = 1500.0F;
-        for (TrackedVehicle3D::Wheel& wheel : options.wheels) {
-            wheel.position = {wheel.position.x * 0.85F, -0.3F, wheel.position.z};
-            wheel.radius = 0.4F;
-            wheel.suspensionMinLength = 0.2F;
-            wheel.suspensionMaxLength = 0.4F;
-        }
-
         TrackedVehicle3D vehicle(world, options);
         drive(world, vehicle, TrackedVehicle3D::Input{}, 60);
         const math::Vec3 start = vehicle.getBody().getPosition();

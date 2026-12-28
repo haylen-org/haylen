@@ -181,7 +181,7 @@ TEST_F(SoftBody3DTest, CatchesARigidBodyOnAClothPinnedAtItsCorners) {
     const SoftBody3D trampoline = world.addSoftBody({.shape = make(settings), .position = {0.0F, 1.0F, 0.0F}, .rotation = flat, .iterations = 10, .linearDamping = 1.0F});
     const Body3D ball = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}, .density = 50.0F}), .position = {0.0F, 2.0F, 0.0F}, .locks = {.x = true, .z = true}});
 
-    // The cloth throws the ball up a few times before it rests, and it never lets the ball through. The ball moves up and down alone, since a bounce that is a little off would carry it over the edge.
+    // The cloth throws the ball up a few times before it rests, and it never lets the ball through. The ball moves up and down alone, since the solver relaxes the links of the cloth one after the other, which leans it by a few centimeters under the ball, and every bounce multiplies what the first one gives the ball to the side, with any friction.
     float lowest = ball.getPosition().y;
     for (int step = 0; step < 480; ++step) {
         world.step(kStep);
