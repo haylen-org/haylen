@@ -88,10 +88,10 @@ function Mirror:welcome(data)
     return true
 end
 
--- Starts once the host told the ID that this player has in the match. A host that stood still for a moment drops the steps that it missed, so the clock may slow down by a seventh to come back to it within seconds.
+-- Starts once the host told the ID that this player has in the match.
 function Mirror:begin(player)
     self.player = player
-    self.time = MatchTime.new(self.peer, self.host, {minInputDelay = 2, maxInputDelay = 30, maxSpeedChange = 0.15})
+    self.time = MatchTime.new(self.peer, self.host, {minInputDelay = 2, maxInputDelay = 30})
     self.state = net.newStateReplicator({types = Replica.types(self.world.mode), localPlayer = player})
     self.state:addPlayer(self.host)
 end
