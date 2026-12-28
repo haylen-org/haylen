@@ -1,0 +1,179 @@
+Refuses a damaged KTX2 file wherever the transcoder asserts on what the file holds or reads past the end of it, since a file decides those values and an assertion ends the app of a development build.
+
+--- a/encoder/basisu_astc_hdr_6x6_enc.cpp
++++ b/encoder/basisu_astc_hdr_6x6_enc.cpp
+@@ -2954,7 +2954,10 @@
+ 			if (!cur_bx && !cur_by)
+ 				return false;
+ 
+-			const uint32_t run_len = decoder.decode_vlc(5) + 1;
++			uint32_t run_len = 0;
++			if (!decoder.decode_vlc(5, run_len))
++				return false;
++			run_len++;
+ 			
+ 			uint32_t num_blocks_remaining = total_blocks - (cur_bx + cur_by * num_blocks_x);
+ 			if (run_len > num_blocks_remaining)
+--- a/transcoder/basisu_transcoder.cpp
++++ b/transcoder/basisu_transcoder.cpp
+@@ -8677,7 +8677,15 @@
+ 							cur_pred_bits = sym_codec.decode_huffman(m_endpoint_pred_model);
+ 							if (cur_pred_bits == ENDPOINT_PRED_REPEAT_LAST_SYMBOL)
+ 							{
+-								endpoint_pred_repeat_count = sym_codec.decode_vlc(ENDPOINT_PRED_COUNT_VLC_BITS) + ENDPOINT_PRED_MIN_REPEAT_COUNT - 1;
++								uint32_t repeat_count = 0;
++								if (!sym_codec.decode_vlc(ENDPOINT_PRED_COUNT_VLC_BITS, repeat_count))
++								{
++									BASISU_DEVEL_ERROR("basisu_lowlevel_etc1s_transcoder::transcode_slice: invalid datastream (6)\n");
++									if (pPVRTC_work_mem)
++										free(pPVRTC_work_mem);
++									return false;
++								}
++								endpoint_pred_repeat_count = repeat_count + ENDPOINT_PRED_MIN_REPEAT_COUNT - 1;
+ 
+ 								cur_pred_bits = prev_endpoint_pred_sym;
+ 							}
+@@ -8783,7 +8791,17 @@
+ 							int run_sym = sym_codec.decode_huffman(m_selector_history_buf_rle_model);
+ 
+ 							if (run_sym == (SELECTOR_HISTORY_BUF_RLE_COUNT_TOTAL - 1))
+-								cur_selector_rle_count = sym_codec.decode_vlc(7) + SELECTOR_HISTORY_BUF_RLE_COUNT_THRESH;
++							{
++								uint32_t rle_count = 0;
++								if (!sym_codec.decode_vlc(7, rle_count))
++								{
++									BASISU_DEVEL_ERROR("basisu_lowlevel_etc1s_transcoder::transcode_slice: invalid datastream (7)\n");
++									if (pPVRTC_work_mem)
++										free(pPVRTC_work_mem);
++									return false;
++								}
++								cur_selector_rle_count = rle_count + SELECTOR_HISTORY_BUF_RLE_COUNT_THRESH;
++							}
+ 							else
+ 								cur_selector_rle_count = run_sym + SELECTOR_HISTORY_BUF_RLE_COUNT_THRESH;
+ 
+@@ -11099,6 +11117,13 @@
+ 								return false;
+ 							}
+ 
++							// BC6H holds no negative color, which only a solid block carries, as in bc6h_enc_block_solid_color().
++							if (log_blk.m_solid_color_flag_hdr && ((log_blk.m_solid_color[0] | log_blk.m_solid_color[1] | log_blk.m_solid_color[2]) & 0x8000))
++							{
++								BASISU_DEVEL_ERROR("basisu_lowlevel_astc_hdr_6x6_transcoder::transcode_slice: BC6H holds no negative color\n");
++								return false;
++							}
++
+ 							for (uint32_t y = 0; y < 6; y++)
+ 							{
+ 								for (uint32_t x = 0; x < 6; x++)
+@@ -20719,7 +20744,11 @@
+ 			const uint32_t num_blocks6_y = (level_height + 5) / 6;
+ 
+ 			// Compute length and offset to uncompressed 2D UASTC texture data, given the face/layer indices.
+-			assert(uncomp_level_data_size == m_levels[level_index].m_uncompressed_byte_length.get_uint64());
++			if (uncomp_level_data_size != m_levels[level_index].m_uncompressed_byte_length.get_uint64())
++			{
++				BASISU_DEVEL_ERROR("ktx2_transcoder::transcode_image_level: m_uncompressed_byte_length is invalid\n");
++				return false;
++			}
+ 
+ 			const uint64_t total_2D_image_size = (uint64_t)num_blocks6_x * num_blocks6_y * sizeof(astc_helpers::astc_block);
+ 
+@@ -20884,7 +20913,11 @@
+ 			// UASTC LDR 4x4 and UASTC HDR 4x4
+ 			
+ 			// Compute length and offset to uncompressed 2D UASTC texture data, given the face/layer indices.
+-			assert(uncomp_level_data_size == m_levels[level_index].m_uncompressed_byte_length.get_uint64());
++			if (uncomp_level_data_size != m_levels[level_index].m_uncompressed_byte_length.get_uint64())
++			{
++				BASISU_DEVEL_ERROR("ktx2_transcoder::transcode_image_level: m_uncompressed_byte_length is invalid\n");
++				return false;
++			}
+ 			const uint64_t total_2D_image_size = (uint64_t)num_blocks4_x * num_blocks4_y * KTX2_UASTC_BLOCK_SIZE;
+ 						
+ 			const uint64_t uncomp_ofs = (layer_index * m_header.m_face_count + face_index) * total_2D_image_size;
+@@ -21103,6 +21136,12 @@
+ 
+ 		const uint8_t* pSrc = m_pData + m_header.m_sgd_byte_offset.get_uint64();
+ 
++		if (m_header.m_sgd_byte_length.get_uint64() < sizeof(ktx2_etc1s_global_data_header))
++		{
++			BASISU_DEVEL_ERROR("ktx2_transcoder::decompress_etc1s_global_data: SGD byte length is too small, file is invalid or corrupted\n");
++			return false;
++		}
++
+ 		memcpy((void *)&m_etc1s_header, pSrc, sizeof(ktx2_etc1s_global_data_header));
+ 		pSrc += sizeof(ktx2_etc1s_global_data_header);
+ 
+@@ -24595,7 +24634,7 @@
+ 				max_g = ((omax_g - omin_g) * 31) / 32 + omin_g;
+ 				max_b = ((omax_b - omin_b) * 31) / 32 + omin_b;
+ 
+-				assert((max_r < MAX_HALF_FLOAT_AS_INT_BITS) && (max_g < MAX_HALF_FLOAT_AS_INT_BITS) && (max_b < MAX_HALF_FLOAT_AS_INT_BITS));
++				assert((max_r <= MAX_HALF_FLOAT_AS_INT_BITS) && (max_g <= MAX_HALF_FLOAT_AS_INT_BITS) && (max_b <= MAX_HALF_FLOAT_AS_INT_BITS));
+ 
+ 				bc6h_quant_dequant_endpoints(min_r, min_g, min_b, max_r, max_g, max_b, 10);
+ 
+@@ -24940,7 +24979,10 @@
+ 					if (!cur_bx && !cur_by)
+ 						return false;
+ 
+-					const uint32_t run_len = decoder.decode_vlc(5) + 1;
++					uint32_t run_len = 0;
++					if (!decoder.decode_vlc(5, run_len))
++						return false;
++					run_len++;
+ 
+ 					uint32_t num_blocks_remaining = total_blocks - (cur_bx + cur_by * num_blocks_x);
+ 					if (run_len > num_blocks_remaining)
+@@ -25131,6 +25173,10 @@
+ 						if (bmd.m_cem != neighbor_blk.m_color_endpoint_modes[0])
+ 							return false;
+ 
++						// The endpoints of a neighbor serve one partition, so no encoder writes them for a mode with more.
++						if (bmd.m_num_partitions != 1)
++							return false;
++
+ 						astc_helpers::log_astc_block& log_blk = decoded_log_blocks(cur_bx, calc_row_index(cur_by, cur_by, cur_row_index));
+ 						astc_helpers::astc_block& phys_blk = decoded_blocks(cur_bx, cur_by);
+ 
+@@ -25208,6 +25254,10 @@
+ 						const uint32_t num_endpoint_values = get_num_endpoint_vals(bmd.m_cem);
+ 
+ 						if (bmd.m_cem != neighbor_blk.m_color_endpoint_modes[0])
++							return false;
++
++						// The endpoints of a neighbor serve one partition, so no encoder writes them for a mode with more.
++						if (bmd.m_num_partitions != 1)
+ 							return false;
+ 
+ 						astc_helpers::log_astc_block& log_blk = decoded_log_blocks(cur_bx, calc_row_index(cur_by, cur_by, cur_row_index));
+--- a/transcoder/basisu_transcoder_internal.h
++++ b/transcoder/basisu_transcoder_internal.h
+@@ -595,7 +595,8 @@
+ 			return (q << m) + (get_bits(m + 1) >> 1);
+ 		}
+ 
+-		inline uint32_t decode_vlc(uint32_t chunk_bits)
++		// Returns false for a code that does not end within the bits of a value, which only a damaged file holds.
++		inline bool decode_vlc(uint32_t chunk_bits, uint32_t& value)
+ 		{
+ 			assert(chunk_bits);
+ 
+@@ -615,13 +616,11 @@
+ 					break;
+ 				
+ 				if (ofs >= 32)
+-				{
+-					assert(0);
+-					break;
+-				}
++					return false;
+ 			}
+ 
+-			return v;
++			value = v;
++			return true;
+ 		}
+ 
+ 		inline uint32_t decode_huffman(const huffman_decoding_table &ct, int fast_lookup_bits = basisu::cHuffmanFastLookupBits)

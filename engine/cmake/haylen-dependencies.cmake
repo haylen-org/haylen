@@ -588,8 +588,8 @@ CPMAddPackage(
 )
 haylen_license(recast NAME "Recast Navigation" SPDX Zlib FILES "${recastnavigation_SOURCE_DIR}/License.txt" TARGETS haylen-recast PACKAGES recastnavigation)
 
-# The transcoder of Basis Universal turns the textures of KTX2 files in ETC1S, UASTC, UASTC HDR and ASTC HDR into the compressed format that each device samples, behind `graphics::BasisTexture`. The engine compiles its one source in a library of its own, and the model tool of the desktop SDK compiles its encoder too, which writes the textures of apps in ETC1S, UASTC, UASTC HDR, BC7 and BC6H. A patch builds both on the Zstandard of the engine instead of the copy that the project bundles, and another leaves the readers and writers of image files out of the encoder, since the tool hands it the pixels that the engine decoded.
-set(basis_universal_patches "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-engine-zstd.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-encoder-pixels.patch")
+# The transcoder of Basis Universal turns the textures of KTX2 files in ETC1S, UASTC, UASTC HDR and ASTC HDR into the compressed format that each device samples, behind `graphics::BasisTexture`. The engine compiles its one source in a library of its own, and the model tool of the desktop SDK compiles its encoder too, which writes the textures of apps in ETC1S, UASTC, UASTC HDR, BC7 and BC6H. A patch builds both on the Zstandard of the engine instead of the copy that the project bundles, another leaves the readers and writers of image files out of the encoder, since the tool hands it the pixels that the engine decoded, and a third refuses a damaged file wherever the transcoder asserts on what the file holds.
+set(basis_universal_patches "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-engine-zstd.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-encoder-pixels.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/basis-universal-damaged-files.patch")
 set(basis_universal_hash e1b418c145136c0c53a90222b22020bba1f9a839f2b3cdf5ac1c232e653d926d)
 haylen_patched_package_key(basis_universal_cache_key ${basis_universal_hash} ${basis_universal_patches})
 CPMAddPackage(

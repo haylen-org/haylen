@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -62,6 +63,19 @@ class BasisTextureTest : public ::testing::Test {
 
         return {};
     }
+
+    static void put(std::vector<std::uint8_t>& bytes, std::size_t offset, std::uint64_t value) {
+        for (std::size_t index = 0; index < sizeof(value); ++index) {
+            bytes.at(offset + index) = static_cast<std::uint8_t>(value >> (8U * index));
+        }
+    }
+
+    // The places of the header of a KTX2 file and of the first entry of its level index.
+    static constexpr std::size_t kSupercompression = 44;
+    static constexpr std::size_t kGlobalDataOffset = 64;
+    static constexpr std::size_t kGlobalDataLength = 72;
+    static constexpr std::size_t kLevelOffset = 80;
+    static constexpr std::size_t kLevelUnpackedLength = 96;
 };
 
 // Each kind of texture takes the best format that the device samples, in the order of quality, and the uncompressed format only where the device samples none of the compressed ones.
@@ -163,9 +177,36 @@ TEST_F(BasisTextureTest, RefusesADamagedFileAndAFormatItDoesNotTranscode) {
 
     // The header says that the levels are not supercompressed, while the level index gives them another size once they are read.
     std::vector<std::uint8_t> lying = file("basis-alpha-uastc.ktx2");
-    lying.at(44) = 0;
+    lying.at(kSupercompression) = 0;
     EXPECT_EQ(refusal(lying), "The texture \"textures/crate.ktx2\" is damaged, or it holds what Basis Universal does not transcode.");
     EXPECT_EQ(refusal(file("basis-opaque-xuastc.ktx2")), "The texture \"textures/crate.ktx2\" holds a format of Basis Universal that Haylen does not transcode. Encode it in ETC1S, UASTC, UASTC HDR 4x4, ASTC HDR 6x6 or UASTC HDR 6x6.");
+}
+
+// A file decides nothing that the transcoder asserts on, so a hostile one fails with the sentence of a damaged file in every build.
+TEST_F(BasisTextureTest, RefusesAHostileFileInsteadOfEndingTheApp) {
+    const std::string damaged = "The texture \"textures/crate.ktx2\" is damaged, or it holds what Basis Universal does not transcode.";
+
+    // The blocks follow the six bytes of the size of the image: one of a single color, in 48 bits, and a run of blocks whose length never ends.
+    std::vector<std::uint8_t> endless = file("basis-light-hdr6x6.ktx2");
+    const std::size_t blocks = static_cast<std::size_t>(endless.at(kLevelOffset)) + 6;
+    ASSERT_GT(endless.size(), blocks + 16);
+    std::fill(endless.begin() + static_cast<std::ptrdiff_t>(blocks), endless.end(), std::uint8_t{0xFF});
+    put(endless, blocks, 0xFFF8'0000'0000'0004);
+    EXPECT_EQ(refusal(endless), damaged);
+
+    // The scheme of UASTC HDR 6x6 declares no size unpacked, which the levels of UASTC need, and its table of slices reads the length of the level.
+    std::vector<std::uint8_t> borrowed = file("basis-alpha-uastc.ktx2");
+    borrowed.at(kSupercompression) = 4;
+    put(borrowed, kGlobalDataOffset, kLevelOffset + 4);
+    put(borrowed, kGlobalDataLength, 12);
+    put(borrowed, kLevelUnpackedLength, 0);
+    EXPECT_EQ(refusal(borrowed), damaged);
+
+    // The global data starts where the file ends.
+    std::vector<std::uint8_t> empty = file("basis-opaque-etc1s.ktx2");
+    put(empty, kGlobalDataOffset, empty.size());
+    put(empty, kGlobalDataLength, 0);
+    EXPECT_EQ(refusal(empty), damaged);
 }
 
 } // namespace haylen::graphics
