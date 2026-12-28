@@ -58,7 +58,14 @@
         "handBrake": "Hand brake",
         "gas": "Accelerate",
         "jump": "Jump",
-        "fire": "Shoot"
+        "fire": "Shoot",
+        "weapon": "Next weapon"
+    },
+    "weapon": {
+        "bolt": "Bolts",
+        "bubble": "Bubbles",
+        "frost": "Frost",
+        "rocket": "Rockets"
     },
     "notice": {
         "start": "Follow the yellow mark. The map shows the way.",

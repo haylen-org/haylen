@@ -4,6 +4,7 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
+local Hud = require('ui.hud')
 local Map = require('scenes.map')
 local Settings = require('scenes.settings')
 local sound = require('systems.sound')
@@ -15,6 +16,23 @@ function Pause:init(streets)
     self.streets = streets
     self.transparent = true
     self.processMode = 'whenPaused'
+end
+
+-- The weapons by their names, which gives a remote without a button for them a place to change.
+function Pause.weapons()
+    local items = {}
+    for index, name in ipairs(Hud.weaponNames) do
+        items[index] = {id = name, text = widgets.text('weapon.' .. name)}
+    end
+    return items
+end
+
+function Pause:arm(picked)
+    for index, name in ipairs(Hud.weaponNames) do
+        if name == picked then
+            self.streets.city.arsenal:select(index)
+        end
+    end
 end
 
 function Pause:enter()
@@ -30,6 +48,7 @@ function Pause:enter()
             gap = 24,
             ui.label{text = widgets.text('pause.title'), font = 'title', textAlign = 'center', align = 'center'},
             widgets.button('resume', 'pause.resume', function() self:close() end),
+            ui.segmentedControl{id = 'weapon', align = 'stretch', selected = Hud.weaponNames[self.streets.city.arsenal.index], items = Pause.weapons(), onChange = function(event) self:arm(event.value) end},
             widgets.button('map', 'pause.map', function() scene.push(Map(self.streets.city)) end, {variant = 'default'}),
             widgets.button('settings', 'pause.settings', function() scene.push(Settings()) end, {variant = 'default'}),
             widgets.button('quit', 'pause.quit', function()

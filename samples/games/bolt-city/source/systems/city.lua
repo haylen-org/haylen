@@ -5,13 +5,13 @@ local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local physics3d = require('haylen.physics3d')
 
+local Arsenal = require('systems.arsenal')
 local Car = require('entities.car')
 local Clock = require('systems.clock')
 local Crowns = require('world.crowns')
 local Debris = require('systems.debris')
 local Districts = require('world.districts')
 local Effects = require('systems.effects')
-local Launcher = require('systems.launcher')
 local Lights = require('world.lights')
 local Mechanic = require('entities.mechanic')
 local Missions = require('systems.missions')
@@ -24,6 +24,7 @@ local Signals = require('world.signals')
 local Sky = require('world.sky')
 local Traffic = require('systems.traffic')
 local View = require('systems.view')
+local Weapon = require('weapons.weapon')
 local Weather = require('systems.weather')
 local config = require('config')
 local preferences = require('systems.preferences')
@@ -73,7 +74,7 @@ function City:loadAsync(progress)
     self.crowns = Crowns(self.districts)
     self.signals = Signals(self.districts)
     self.debris = Debris(self.world, self.physics)
-    self.launcher = Launcher(self)
+    self.arsenal = Arsenal(self)
     self.player = Mechanic(self)
     self:parkCars()
     self.view = View(self)
@@ -83,7 +84,7 @@ function City:loadAsync(progress)
     self.missions = Missions(self, saved and saved.story)
     self.weather:reset(self.missions:repaired() / #config.districts)
     self:restore(saved)
-    self.physics:on('contactBegin', function(first, second) Launcher.touch(first, second) end, {owner = self.owner})
+    self.physics:on('contactBegin', function(first, second) Weapon.touch(first, second) end, {owner = self.owner})
     progress(0.9)
 
     self:setDetail(preferences.get('detail') == 'rich')
@@ -121,6 +122,7 @@ function City:restore(saved)
     end
     self.player.hearts = saved.hearts
     self.robots.beaten = saved.beaten or 0
+    self.arsenal:select(saved.weapon or 1)
     self.player:wakeAt(saved.place[1], saved.place[2] + 0.1, saved.place[3], saved.angle)
 end
 
@@ -144,6 +146,7 @@ function City:save()
         place = {place.x, place.y, place.z},
         angle = player.angle,
         hearts = player.hearts,
+        weapon = self.arsenal.index,
         beaten = self.robots.beaten,
         cars = cars,
         hour = self.clock.hour,
@@ -171,24 +174,25 @@ function City:noise(place, range)
     self.people:hear(place, range * 0.5)
 end
 
--- A charged bolt or a machine bursts: it hurts robots, throws what is loose and breaks what is wooden.
-function City:burst(place)
-    local values = config.launcher
+-- A charged bolt, a rocket or a machine bursts: it hurts robots by at most `damage`, throws what is loose and breaks what is wooden.
+function City:burst(place, damage)
+    local values = config.burst
+    damage = damage or values.damage
     self.effects:burst(place)
     sound.play('burst', place)
-    self:noise(place, values.noise * 1.4)
+    self:noise(place, values.noise)
     for _, robot in ipairs(self.robots.robots) do
-        local chest = robot.alive and robot.position + m.vec3(0, robot.values.height * 0.5, 0)
+        local chest = robot.alive and robot:middle()
         local distance = chest and chest:distance(place)
-        if distance and distance < values.blast then
-            robot:hurt(math.ceil(values.blastDamage * (1 - distance / values.blast * 0.6)), chest - place)
+        if distance and distance < values.radius then
+            robot:hurt(math.ceil(damage * (1 - distance / values.radius * 0.6)), chest - place)
         end
     end
     local runaway = self.missions.runaway
-    if runaway and runaway.alive and runaway.position:distance(place) < values.blast then
+    if runaway and runaway.alive and runaway.position:distance(place) < values.radius then
         runaway:hurt(2)
     end
-    local thrown = self.physics:explode({center = place, radius = values.blast, impulse = values.blastImpulse, falloff = 'linear', mask = {'props', 'cars', 'bolts'}})
+    local thrown = self.physics:explode({center = place, radius = values.radius, impulse = values.impulse, falloff = 'linear', mask = {'props', 'cars', 'bolts'}})
     self:breakWood(place, thrown)
     self.view:knock(0.5 * m.saturate(1 - place:distance(self.player.position) / 25))
 end
@@ -197,7 +201,7 @@ end
 function City:breakWood(place, thrown)
     for _, hit in ipairs(thrown) do
         local node = physics3d.node(hit.body)
-        if node and node.worldPosition:distance(place) < config.launcher.blast * 0.5 then
+        if node and node.worldPosition:distance(place) < config.burst.radius * 0.5 then
             sound.play('crunch', hit.point)
             self.debris:shatter(node, place)
         end
@@ -226,7 +230,7 @@ function City:hurtPlayer(robot)
     if self.triumph or not player:hurt(robot.position, robot.values.throw) then
         return
     end
-    self.launcher:release()
+    self.arsenal:release()
     self.view:knock(0.6)
     self.effects:sparks(player.position + m.vec3(0, 0.9, 0))
     if not player:isAlive() then
@@ -257,7 +261,7 @@ function City:updateFaint(dt)
             self.missions:fail()
         end
         self.robots:restart()
-        self.launcher:restart()
+        self.arsenal:restart()
         self.player:restart()
         self.player:wakeAt(place.x, place.y, place.z, 2.7)
         self.view:startBehind()
@@ -309,7 +313,7 @@ function City:act()
 end
 
 function City:board(car)
-    self.launcher:release()
+    self.arsenal:release()
     self.player:board(car)
     car:setDriven(true)
     sound.play('door', car.position)
@@ -400,7 +404,7 @@ function City:update(dt, intent)
         self:act()
     end
     self:updateRepair(dt, intent.acting)
-    self:updateLauncher(dt, intent)
+    self:updateArsenal(dt, intent)
     if intent.horn and self.player.car then
         self.player.car:honk()
         self.people:hear(self.player.car.position, 9)
@@ -417,19 +421,23 @@ function City:update(dt, intent)
     end
 end
 
-function City:updateLauncher(dt, intent)
+-- Lets the player change the weapon and use the one in the hand.
+function City:updateArsenal(dt, intent)
     local player = self.player
     if self.faint or self.triumph or not player:canShoot() then
-        self.launcher:release()
+        self.arsenal:release()
         return
+    end
+    if intent.weapon then
+        self.arsenal:select(intent.weapon)
+    elseif intent.nextWeapon then
+        self.arsenal:cycle(intent.nextWeapon)
     end
     local direction = self.view:aim()
     if intent.aim or intent.fire or intent.firing then
         player:aim(direction, intent.aim and 0.1 or nil)
     end
-    local energy = self.launcher.energy
-    self.launcher:pull(dt, intent.fire, intent.firing, player:muzzleToward(direction), direction)
-    if self.launcher.energy < energy then
+    if self.arsenal:current():pull(dt, intent.fire, intent.firing, player:muzzleToward(direction), direction) then
         player:kick()
     end
 end
@@ -466,7 +474,7 @@ function City:move(dt)
     self.traffic:update(dt)
     self.people:update(dt)
     self.player:update(dt)
-    self.launcher:update(dt)
+    self.arsenal:update(dt)
     self.debris:update(dt)
 end
 
@@ -481,7 +489,7 @@ function City:show(dt)
     local eye = self.view.camera.position
     local light = self:daylight()
     self.player:placeLauncher()
-    self.launcher:showTraces(self.player:muzzle())
+    self.arsenal:show(self.player:muzzle())
     self.sky:update(self.clock.hour, darkness, self.weather.storm, self.weather.flash)
     self.sky:rain(self.view.camera, self.weather.storm, self.weather.flash, dt)
     self.sea:update(eye, light)

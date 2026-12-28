@@ -58,7 +58,14 @@
         "handBrake": "Freio de mão",
         "gas": "Acelerar",
         "jump": "Pular",
-        "fire": "Atirar"
+        "fire": "Atirar",
+        "weapon": "Próxima arma"
+    },
+    "weapon": {
+        "bolt": "Raios",
+        "bubble": "Bolhas",
+        "frost": "Gelo",
+        "rocket": "Foguetes"
     },
     "notice": {
         "start": "Siga a marca amarela. O mapa mostra o caminho.",

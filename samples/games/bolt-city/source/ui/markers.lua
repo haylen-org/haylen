@@ -61,7 +61,7 @@ function Markers.draw(city)
         end
     end
     if city.player:canShoot() then
-        Markers.drawCrosshair(city.launcher, city.view.crosshair)
+        Markers.drawCrosshair(city.arsenal:current(), city.view.crosshair)
     elseif city.repair > 0.01 then
         Markers.drawRing(area.x + area.width / 2, area.y + area.height / 2, 54, city.repair, '#FFFFD76A')
     end
@@ -90,7 +90,7 @@ function Markers.drawMood(city, robot, area)
     if not sign or robot.position:distance(city.player.position) > Markers.moodReach then
         return
     end
-    local top = robot.position + m.vec3(0, robot.values.height + 0.9, 0)
+    local top = robot.position + m.vec3(0, robot.lift + robot.values.height + 0.9, 0)
     if sign == '!' then
         local x, y = Markers.place(city.view.camera, top, area)
         Markers.text(sign, x, y - 30, 54, '#FFFF5A48')
@@ -107,13 +107,13 @@ function Markers.drawRing(x, y, radius, share, color)
     graphics2d.drawArc(x, y, radius, 6, -math.pi / 2, -math.pi / 2 + share * math.pi * 2, color)
 end
 
-function Markers.drawCrosshair(launcher, place)
+function Markers.drawCrosshair(weapon, place)
     local x, y = place.x, place.y
     graphics2d.drawCircle(x, y, 6, '#C01E1B33')
     graphics2d.drawCircle(x, y, 3.5, '#FFFFFFFF')
-    local charge = launcher:charge()
+    local charge = weapon:charge()
     if charge > 0.25 then
-        Markers.drawRing(x, y, 26, charge, launcher:isCharged() and '#FF5BE7D8' or '#FFFFFFFF')
+        Markers.drawRing(x, y, 26, charge, weapon:isCharged() and '#FF5BE7D8' or '#FFFFFFFF')
     end
 end
 

@@ -30,11 +30,19 @@ return {
         faint = 3,
     },
 
-    -- The launcher: a quick bolt is a ray, and a charged one flies and bursts.
-    launcher = {
-        energy = 10, refill = 2.4, wait = 0.45, interval = 0.2, range = 60, damage = 1, noise = 34,
-        charge = 0.6, chargeCost = 4, chargeSpeed = 34, blast = 4.6, blastDamage = 4, blastImpulse = 420, assist = 0.16,
+    -- How far the view looks for a target, and the angle within which it helps to aim.
+    aim = {range = 60, assist = 0.16},
+
+    -- The weapons. Each holds `most` shots or units of cold, spends `cost` of them with a shot or `drain` of them in a second, waits `wait` seconds after the last one and gains `refill` in a second, with `interval` seconds between two shots.
+    weapons = {
+        bolt = {most = 10, refill = 2.4, wait = 0.45, interval = 0.2, cost = 1, range = 60, damage = 1, noise = 34, charge = 0.6, chargeCost = 4, chargeSpeed = 34},
+        bubble = {most = 5, refill = 0.6, wait = 0.9, interval = 0.4, cost = 1, speed = 17, life = 2.6, hold = 6, noise = 12},
+        frost = {most = 100, refill = 24, wait = 0.8, interval = 0, drain = 26, reach = 9, angle = 0.3, freeze = 0.9, hold = 5, noise = 14},
+        rocket = {most = 3, refill = 0.16, wait = 1.5, interval = 0.7, cost = 1, speed = 24, life = 2.8, reach = 45, damage = 6, noise = 40},
     },
+
+    -- A burst of a charged bolt or a rocket: how far it reaches in meters, what it does to a robot in its middle, how hard it throws and how far it is heard.
+    burst = {radius = 4.6, damage = 4, impulse = 420, noise = 48},
 
     robots = {
         most = 9, near = 34, far = 95, gone = 150, forget = 6, respawn = 70,

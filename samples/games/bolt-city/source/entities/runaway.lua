@@ -26,6 +26,7 @@ function Runaway:appear(lane, share)
     Driver.appear(self, lane, share)
     self.hits = 0
     self.mercy = 0
+    self.cold = 0
     self.body.data = {runaway = self}
 end
 
@@ -65,6 +66,15 @@ function Runaway:hurt(strength)
     self.city.effects:burst(self.position + m.vec3(0, 1.6, 0))
     sound.play('clang', self.position)
     return true
+end
+
+-- Cools the truck by a share, whose engine coughs each time it is cold through.
+function Runaway:chill(share)
+    self.cold = self.cold + share * 0.5
+    if self.cold >= 1 and self:hurt(1) then
+        self.cold = 0
+        self.city.effects:freeze(self.position + m.vec3(0, 1.4, 0))
+    end
 end
 
 function Runaway:update(dt)

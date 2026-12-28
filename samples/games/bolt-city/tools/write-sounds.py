@@ -138,6 +138,42 @@ class GameSounds:
         GameSounds.write("effects/burst", GameSounds.finish(burst, 0.9))
 
     @staticmethod
+    def write_weapons() -> None:
+        """Writes the bubble horn, the frost blower and the firework tube."""
+        GameSounds.write("effects/swap", GameSounds.finish(GameSounds.ring(0.22, [(620, 1.0, 0.03), (1240, 0.5, 0.02)]) + 0.5 * GameSounds.hiss(0.22, 201, 1200, 5000, 0.004, 0.02), 0.45))
+        for index, pitch in enumerate((300, 350), 1):
+            blow = GameSounds.glide(0.4, pitch, pitch * 2.3, 0.14) + 0.35 * GameSounds.glide(0.4, pitch * 2, pitch * 3.8, 0.09) + 0.25 * GameSounds.hiss(0.4, 203 + index, 500, 2600, 0.03, 0.07)
+            GameSounds.write(f"effects/bubble-{index}", GameSounds.finish(blow, 0.55))
+        caught = np.zeros(round(0.9 * GameSounds.RATE))
+        for index, note in enumerate((67, 71, 74, 79)):
+            GameSounds.mix(caught, GameSounds.glide(0.4, GameSounds.pitch(note), GameSounds.pitch(note + 1), 0.13), 0.09 * index, 0.8)
+        GameSounds.write("effects/caught", GameSounds.finish(caught, 0.55))
+        pop = GameSounds.glide(0.16, 420, 1500, 0.025) + 0.6 * GameSounds.hiss(0.16, 207, 1500, 9000, 0.001, 0.012)
+        GameSounds.write("effects/pop", GameSounds.finish(pop, 0.6))
+        t = GameSounds.time(2.0)
+        breath = GameSounds.noise(2.0, 209, 1400, 7500) * (0.85 + 0.15 * np.sin(2 * np.pi * 7 * t)) + 0.3 * GameSounds.noise(2.0, 210, 250, 900)
+        GameSounds.write("loops/frost", GameSounds.level(breath, 0.5))
+        freeze = GameSounds.ring(1.1, [(1760, 0.8, 0.2), (2637, 0.8, 0.25), (3520, 0.6, 0.18), (4699, 0.4, 0.14)]) * np.minimum(GameSounds.time(1.1) / 0.05, 1.0)
+        for crack in range(6):
+            GameSounds.mix(freeze, GameSounds.hiss(0.05, 211 + crack, 2500, 9000, 0.001, 0.008), 0.04 + 0.055 * crack, 0.7)
+        GameSounds.write("effects/freeze", GameSounds.finish(freeze, 0.55))
+        shatter = 0.8 * GameSounds.hiss(1.0, 221, 1500, 9000, 0.001, 0.05)
+        for shard in range(12):
+            GameSounds.mix(shatter, GameSounds.ring(0.3, [(2300 + 330 * (shard * 5 % 9), 1.0, 0.05), (4700 + 210 * shard, 0.4, 0.03)]), 0.02 + 0.045 * shard, 0.5 - 0.03 * shard)
+        GameSounds.write("effects/shatter", GameSounds.finish(shatter, 0.65))
+        flight = GameSounds.hiss(1.0, 231, 600, 6000, 0.04, 0.3) + 0.8 * GameSounds.glide(1.0, 520, 1700, 0.45) * np.minimum(GameSounds.time(1.0) / 0.03, 1.0)
+        GameSounds.write("effects/rocket", GameSounds.finish(flight, 0.6))
+        stars = 0.6 * GameSounds.glide(1.6, 120, 40, 0.2)
+        for spark in range(22):
+            GameSounds.mix(
+                stars,
+                GameSounds.hiss(0.05, 241 + spark, 2500, 10000, 0.001, 0.007) + 0.4 * GameSounds.ring(0.05, [(2600 + 190 * (spark * 7 % 11), 1.0, 0.012)]),
+                0.12 + 0.05 * spark,
+                0.9 - 0.03 * spark,
+            )
+        GameSounds.write("effects/stars", GameSounds.finish(stars, 0.7))
+
+    @staticmethod
     def write_machines() -> None:
         for index in (1, 2):
             clang = GameSounds.ring(0.5, [(410 + 60 * index, 1.0, 0.09), (1130 + 90 * index, 0.7, 0.07), (1870 + 70 * index, 0.4, 0.05), (2950, 0.2, 0.03)]) + 0.3 * GameSounds.hiss(
@@ -362,6 +398,7 @@ class GameSounds:
         GameSounds.write_interface()
         GameSounds.write_steps()
         GameSounds.write_launcher()
+        GameSounds.write_weapons()
         GameSounds.write_machines()
         GameSounds.write_thunder()
         GameSounds.write_motors()

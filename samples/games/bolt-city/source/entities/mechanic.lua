@@ -26,10 +26,13 @@ Mechanic.aimRest = 1.1
 
 -- The height of the grip of the launcher over the feet while it aims, how far it lies to the right and ahead, and how far its muzzle lies before the grip.
 Mechanic.grip = {up = 1.02, right = 0.2, ahead = 0.34}
-Mechanic.barrel = 0.36
+Mechanic.barrel = 0.4
 
 -- How the launcher hangs in the hand while nobody aims it, as the way it points in the space of the mechanic.
 Mechanic.lowered = m.vec3(0.05, -0.75, 0.65):normalized()
+
+-- The model of each weapon.
+Mechanic.models = {bolt = 'launcher', bubble = 'horn', frost = 'blower', rocket = 'tube'}
 
 -- The color that comes and goes over the mechanic while a blow gives mercy, and how many times in a second.
 Mechanic.hurtColor = {r = 1, g = 0.45, b = 0.42}
@@ -61,9 +64,21 @@ function Mechanic:init(city)
     self.animator:addLayer('aim', {clip = 'aim', weight = 0, mask = Mechanic.upperBody})
     self.animator:addModifier('feet', {kind = 'footPlacement', legs = Mechanic.legs, hips = 'Hips', ground = {'world'}, height = 0.4, depth = 0.4, smoothing = 0.08})
 
-    local launcher = assets.load('models/props/launcher.glb')
-    self.launcher = city.world:add({mesh = launcher.meshes[1], materials = launcher.materials})
+    self.tools = {}
+    for name, model in pairs(Mechanic.models) do
+        local tool = assets.load('models/props/' .. model .. '.glb')
+        self.tools[name] = city.world:add({mesh = tool.meshes[1], materials = tool.materials, visible = false})
+    end
+    self:hold('bolt')
     self:restart()
+end
+
+-- Takes a weapon into the hand.
+function Mechanic:hold(name)
+    if self.launcher then
+        self.launcher.visible = false
+    end
+    self.launcher = self.tools[name]
 end
 
 -- Rests the mechanic for a new start.

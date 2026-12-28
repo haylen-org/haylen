@@ -1,6 +1,6 @@
-"""Writes the props of the city, one file for each, into `content/models/props/`: the trees, what stands on the sidewalks, what a car knocks over, the parts of the relays and the launcher of the mechanic.
+"""Writes the props of the city, one file for each, into `content/models/props/`: the trees, what stands on the sidewalks, what a car knocks over, the parts of the relays and the weapons of the mechanic.
 
-A prop stands on `y` 0 around its middle and faces positive `z`, besides the launcher, which points along negative `z` from its grip, and the bolt, the spring and the cell, which turn around their middle. The lamps have a material of their own, `streetlight`, which the game lights at night. Run it from the repository with `uv run samples/games/bolt-city/tools/write-props.py`. The same run always writes the same files.
+A prop stands on `y` 0 around its middle and faces positive `z`, besides the weapons, which point along negative `z` from their grip, and the rocket, which flies along it, and the bolt, the spring and the cell, which turn around their middle. The lamps have a material of their own, `streetlight`, which the game lights at night. Run it from the repository with `uv run samples/games/bolt-city/tools/write-props.py`. The same run always writes the same files.
 """
 
 import math
@@ -41,6 +41,10 @@ class PropModels:
         "bolt",
         "spring",
         "launcher",
+        "horn",
+        "blower",
+        "tube",
+        "rocket",
     )
 
     # The colors in sRGB, from the palette of the style guide of the game.
@@ -48,6 +52,7 @@ class PropModels:
     WHITE = (0.95, 0.95, 0.98)
     CORAL = (0.95, 0.45, 0.42)
     YELLOW = (1.0, 0.76, 0.22)
+    MAGENTA = (0.93, 0.42, 0.70)
     ORANGE = (0.98, 0.52, 0.20)
     TEAL = (0.13, 0.55, 0.60)
     NAVY = (0.20, 0.23, 0.42)
@@ -336,7 +341,7 @@ class PropModels:
         lift = 0.35 * max(along, 0.0) ** 3 if height > 0.4 and wide else 0.0
         return (1.35 * wide * math.copysign(abs(across) ** 0.8, across) * narrow, height + lift, z)
 
-    # The parts that the missions ask for, what a broken robot drops and the launcher.
+    # The parts that the missions ask for, what a broken robot drops and the weapons.
 
     @staticmethod
     def toothed(teeth: int, root: float, tip: float) -> list:
@@ -460,6 +465,78 @@ class PropModels:
         mesh.ellipsoid((0.0, 0.06, -0.31), (0.035, 0.035, 0.02), ColorMesh.plain((0.45, 0.93, 1.0)), rings=5, segments=8, part="relay")
         PropModels.block(mesh, (0.05, 0.16, 0.07), (0.0, -0.12, 0.03), PropModels.NAVY, 0.015)
         PropModels.block(mesh, (0.05, 0.05, 0.14), (0.0, 0.12, -0.02), PropModels.NAVY, 0.015)
+        return mesh
+
+    @staticmethod
+    def along(point: tuple) -> tuple:
+        """Lays a turned profile down along negative `z`, over the grip of a weapon."""
+        return (point[0], point[2] + 0.06, -point[1])
+
+    @staticmethod
+    def grip(mesh: ColorMesh, color: tuple) -> None:
+        """Adds the grip of a weapon with its trigger."""
+        PropModels.block(mesh, (0.05, 0.16, 0.07), (0.0, -0.12, 0.03), color, 0.015)
+        PropModels.block(mesh, (0.025, 0.05, 0.02), (0.0, -0.045, -0.035), PropModels.STEEL, 0.006)
+
+    @staticmethod
+    def ring(bottom: float, top: float, inner: float, outer: float) -> list:
+        """Returns the profile of a ring with hard edges around the barrel of a weapon, which keeps its color apart from that of the barrel."""
+        return [(bottom, 0.0), (bottom, inner), (bottom, outer), (bottom, outer), (top, outer), (top, outer), (top, inner), (top, 0.0)]
+
+    @staticmethod
+    def horn() -> ColorMesh:
+        """The bubble horn: a pink trumpet with a yellow lip over a round glass of soap."""
+        mesh = ColorMesh()
+        bell = [(-0.20, 0.0), (-0.20, 0.034), (-0.16, 0.034), (0.10, 0.045), (0.20, 0.07), (0.27, 0.115), (0.315, 0.165), (0.335, 0.17), (0.335, 0.14), (0.28, 0.085), (0.20, 0.0)]
+        mesh.revolve(bell, lambda position, normal: PropModels.YELLOW if position[2] < -0.30 else PropModels.MAGENTA, segments=20, shape=PropModels.along)
+        mesh.ellipsoid((0.0, 0.155, 0.02), (0.075, 0.07, 0.075), ColorMesh.two_tone((0.98, 0.80, 0.92), (0.90, 0.42, 0.72)), rings=10, segments=14)
+        PropModels.drum(mesh, 0.03, 0.215, 0.245, PropModels.YELLOW, (0.0, 0.0, 0.02), segments=12)
+        PropModels.grip(mesh, PropModels.NAVY)
+        return mesh
+
+    @staticmethod
+    def blower() -> ColorMesh:
+        """The frost blower: a white tank with a blue ring and a nozzle between fins of ice."""
+        mesh = ColorMesh()
+        ice = (0.62, 0.88, 1.0)
+        tank = [(-0.24, 0.0), (-0.23, 0.05), (-0.18, 0.085), (0.04, 0.085), (0.10, 0.05), (0.22, 0.04), (0.22, 0.055), (0.34, 0.085), (0.34, 0.06), (0.26, 0.0)]
+        mesh.revolve(tank, lambda position, normal: ice if position[2] < -0.21 else PropModels.WHITE, segments=18, shape=PropModels.along)
+        mesh.revolve(PropModels.ring(-0.12, -0.06, 0.07, 0.092), ColorMesh.plain(PropModels.TEAL), segments=18, shape=PropModels.along)
+        for step in range(5):
+            angle = math.tau * (step + 0.5) / 5
+            x, y = math.sin(angle), math.cos(angle)
+            mesh.limb((0.06 * x, 0.06 + 0.06 * y, -0.20), (0.135 * x, 0.06 + 0.135 * y, -0.34), (0.022, 0.004), ColorMesh.plain(ice), rings=6, segments=5)
+        PropModels.block(mesh, (0.05, 0.05, 0.14), (0.0, 0.135, 0.06), PropModels.NAVY, 0.015)
+        PropModels.grip(mesh, PropModels.NAVY)
+        return mesh
+
+    @staticmethod
+    def tube() -> ColorMesh:
+        """The firework tube: a striped mortar of card with a brass mouth and the tip of a rocket in it."""
+        mesh = ColorMesh()
+        barrel = [(-0.24, 0.0), (-0.24, 0.076), (0.30, 0.076), (0.30, 0.06), (0.20, 0.0)]
+        mesh.revolve(barrel, ColorMesh.plain(PropModels.CREAM), segments=20, shape=PropModels.along)
+        for step in range(4):
+            bottom = -0.15 + 0.11 * step
+            mesh.revolve(PropModels.ring(bottom, bottom + 0.055, 0.07, 0.081), ColorMesh.plain(PropModels.CORAL), segments=20, shape=PropModels.along)
+        for bottom, top, radius in ((-0.27, -0.21, 0.09), (0.27, 0.33, 0.098)):
+            mesh.revolve(PropModels.ring(bottom, top, 0.066, radius), ColorMesh.plain(PropModels.YELLOW), segments=20, shape=PropModels.along)
+        mesh.revolve([(0.18, 0.05), (0.30, 0.05), (0.40, 0.0)], ColorMesh.plain(PropModels.TEAL), segments=14, shape=PropModels.along)
+        PropModels.block(mesh, (0.03, 0.05, 0.03), (0.0, 0.135, -0.20), PropModels.NAVY, 0.008)
+        PropModels.grip(mesh, PropModels.WOOD_DARK)
+        return mesh
+
+    @staticmethod
+    def rocket() -> ColorMesh:
+        """A rocket of the firework tube, which flies along negative `z`, with four fins and a stick."""
+        mesh = ColorMesh()
+        body = [(-0.16, 0.0), (-0.16, 0.055), (0.12, 0.065), (0.12, 0.08), (0.28, 0.0)]
+        mesh.revolve(body, lambda position, normal: PropModels.CORAL if position[2] < -0.11 else PropModels.CREAM, segments=16, shape=lambda point: (point[0], point[2], -point[1]))
+        for turn in range(4):
+            angle = math.tau * turn / 4
+            x, y = math.sin(angle), math.cos(angle)
+            mesh.limb((0.05 * x, 0.05 * y, 0.04), (0.13 * x, 0.13 * y, 0.19), (0.03, 0.012), ColorMesh.plain(PropModels.TEAL), rings=6, segments=6)
+        mesh.limb((0.0, 0.0, 0.1), (0.0, 0.0, 0.5), (0.014, 0.012), ColorMesh.plain(PropModels.WOOD), rings=4, segments=6)
         return mesh
 
     @staticmethod

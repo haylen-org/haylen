@@ -59,7 +59,7 @@ function View:init(city)
     self.camera = graphics3d.newCamera({position = m.vec3(0, 40, 0), fieldOfView = View.lens.foot, nearPlane = 0.12, farPlane = 1600, clear = 'environment'})
     self.arm = View.arms.foot
     self.aside = 0
-    self.focus = config.launcher.range
+    self.focus = config.aim.range
     self.sight = m.vec2(0, 0)
     self.sightLeft = 0
     self.control = graphics3d.newFollowControl(self.camera, {
@@ -78,7 +78,7 @@ function View:init(city)
     self.shake = graphics3d.newCameraShake({maxAngles = m.vec3(0.03, 0.03, 0.05), maxOffset = m.vec3(0.08, 0.08, 0), decay = 2.2})
     self.idle = 0
     self.time = 0
-    self.assist = system.info().deviceKind == 'tv' and View.remoteAssist or config.launcher.assist
+    self.assist = system.info().deviceKind == 'tv' and View.remoteAssist or config.aim.assist
 end
 
 function View:setDetail(rich)
@@ -272,7 +272,7 @@ function View:nearLine(from, direction, within)
     local best, least = nil, within
     for _, robot in ipairs(self.city.robots.robots) do
         if robot.alive then
-            local chest = robot.position + m.vec3(0, robot.values.height * 0.55, 0)
+            local chest = robot:middle()
             local angle = View.angleTo(chest, from, direction)
             if angle and angle < least and self:isFree(from, chest) then
                 best, least = chest, angle
@@ -299,7 +299,7 @@ end
 
 -- The point that the middle of the picture shows, seen from a point on its line.
 function View:look(from)
-    local reach = config.launcher.range
+    local reach = config.aim.range
     local ahead = self.camera.forward
     local hit = self.city.physics:raycast(m.ray3d(from, ahead, reach), {mask = {'world', 'props', 'cars', 'robots', 'people'}})
     return hit and hit.point or from + ahead * reach

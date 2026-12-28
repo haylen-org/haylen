@@ -1,4 +1,4 @@
--- The automatic run of the headless platform: it plays the task of the old town through the actions of the player, from the talk at the kiosk over the delivery with the van to the repair of the relay, beats a robot and quits, so an unattended run checks the whole game. A step that takes too long fails the run.
+-- The automatic run of the headless platform: it plays the task of the old town through the actions of the player, from the talk at the kiosk over the delivery with the van to the repair of the relay, uses each weapon on a robot and quits, so an unattended run checks the whole game. A step that takes too long fails the run.
 local haylen = require('haylen')
 local input = require('haylen.input')
 local log = require('haylen.log')
@@ -158,23 +158,47 @@ function Tour.repair()
     log.info('The tour repaired the relay and the game saved it.')
 end
 
--- Calls a robot, looks at it and shoots until it falls to pieces.
+-- What the tour does with each weapon: how near a robot it uses it, for how long it holds the trigger, and what has to happen to the robot.
+Tour.weapons = {
+    {name = 'bolt', reach = 25, hold = Tour.beat, works = function(robot) return not robot.alive end},
+    {name = 'bubble', reach = 14, hold = Tour.beat, works = function(robot) return robot.lift > 1 end},
+    {name = 'frost', reach = 6, hold = 1.6, works = function(robot) return robot.held and robot.held.kind == 'ice' end},
+    {name = 'rocket', reach = 25, hold = Tour.beat, works = function(robot) return not robot.alive end},
+}
+
+function Tour.lookAt(robot)
+    local city = Tour.city()
+    local toward = robot.position - city.player.position
+    city.view:lookAlong(m.vec3(toward.x, 0, toward.z):normalized())
+    return toward:length()
+end
+
+-- Calls a robot for each weapon, goes near it and uses the weapon until it does its work.
 function Tour.fight()
     local city = Tour.city()
-    local beaten = city.robots.beaten
     Tour.waitFor('cheer', 5, function() return not city.cheer end)
-    local robot = city.robots:call('sweeper', city.player.position, 'tour')
-    if not robot then
-        Tour.fail('call a robot')
-    end
-    Tour.waitFor('beat a robot', 40, function() return city.robots.beaten > beaten end, function()
-        local toward = robot.position - city.player.position
-        city.view:lookAlong(m.vec3(toward.x, 0, toward.z):normalized())
-        if toward:length() < 25 then
-            Tour.press('fire')
+    for index, weapon in ipairs(Tour.weapons) do
+        city.player.hearts = config.player.hearts
+        while city.arsenal.index ~= index do
+            Tour.press('nextWeapon')
         end
-    end)
-    log.info('The tour beat a robot.')
+        local robot = city.robots:call('sweeper', city.player.position, 'tour')
+        if not robot then
+            Tour.fail('call a robot')
+        end
+        Tour.waitFor('use the weapon "' .. weapon.name .. '"', 40, function() return weapon.works(robot) end, function()
+            local far = Tour.lookAt(robot) >= weapon.reach
+            input.setVirtualStick('move', 0, far and -1 or 0)
+            if not far then
+                input.setVirtualButton('fire', true)
+                timer.waitAsync(weapon.hold, {owner = Tour}):await()
+                input.setVirtualButton('fire', false)
+            end
+        end)
+        input.clearVirtual()
+        log.info(string.format('The tour used the weapon "%s".', weapon.name))
+        city.robots:dismiss('tour')
+    end
 end
 
 function Tour.start(streets)

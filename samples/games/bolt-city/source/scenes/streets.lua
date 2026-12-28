@@ -217,6 +217,15 @@ function Streets.easeSteering(push)
     return push * m.lerp(0.35, 1, math.abs(push))
 end
 
+-- The place of the weapon whose key was pressed, or `nil`.
+function Streets.readWeapon()
+    for index = 1, 4 do
+        if input.pressed('weapon' .. index) then
+            return index
+        end
+    end
+end
+
 function Streets:fixedUpdate(step)
     if self.mode == 'play' then
         self.city:step(step, self:readIntent())
@@ -250,6 +259,8 @@ function Streets:update(dt)
         fire = not driving and input.pressed('fire'),
         firing = self.trigger,
         aim = input.down('aim'),
+        weapon = self:readWeapon(),
+        nextWeapon = input.pressed('nextWeapon') and 1 or input.pressed('lastWeapon') and -1 or nil,
         horn = input.pressed('horn'),
     })
     self.screen:update()

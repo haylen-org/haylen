@@ -164,7 +164,7 @@ function Robots:ram()
         return
     end
     for _, robot in ipairs(self.robots) do
-        if robot.alive and robot.stun <= 0 and car:distanceTo(robot.position) < robot.values.radius then
+        if robot.alive and robot.stun <= 0 and robot.lift < 0.6 and car:distanceTo(robot.position) < robot.values.radius then
             local away = m.vec3(robot.position.x - car.position.x, 0, robot.position.z - car.position.z):normalized()
             if car.speed > 4 then
                 car.body:applyImpulse(car.body.linearVelocity * (-0.12 * car.body.mass))

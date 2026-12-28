@@ -1,4 +1,4 @@
--- The heads-up display of the game: the hearts, the charge of the launcher and the task on the left, the round map with the hour and the relays on the right, the action of the moment under the middle and the touch controls at the bottom. The city itself is a play area, which keeps the keys and the gamepad for the game.
+-- The heads-up display of the game: the hearts, the weapons with their ammunition and the task on the left, the round map with the hour and the relays on the right, the action of the moment under the middle and the touch controls at the bottom. The city itself is a play area, which keeps the keys and the gamepad for the game.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -22,6 +22,10 @@ Hud.gamepadKeys = {letters = 'Y', swappedLetters = 'X', shapes = '△', unknown 
 -- The buttons of a remote: play gets out of a car, whose gas is the select button, which does everything else.
 Hud.remoteKeys = {leave = 'Play', upright = 'Play', other = 'OK'}
 
+Hud.weaponNames = {'bolt', 'bubble', 'frost', 'rocket'}
+Hud.pickedWeapon = {padding = {6, 8}, radius = 14, background = '#402F86F6', border = {width = 3, color = '#FFFFC93C'}}
+Hud.otherWeapon = {padding = {6, 8}, radius = 14, opacity = 0.5, border = {width = 3, color = '#00FFFFFF'}}
+
 -- The radius of the round map, its distance from the edges and the size of a meter on foot and in a car.
 Hud.map = {radius = 128, margin = 32, foot = 1.7, car = 0.95}
 
@@ -37,6 +41,7 @@ function Hud.touchControls()
         ui.touchButton{id = 'touchHandBrake', action = 'handBrake', image = widgets.icon('hand-brake'), accessibilityLabel = widgets.text('touch.handBrake'), size = 110, margin = {0, 60, 230, 0}, touchOnly = true, visible = false},
         ui.touchButton{id = 'touchBrake', action = 'brake', image = widgets.icon('brake'), accessibilityLabel = widgets.text('touch.brake'), size = 170, touchOnly = true, visible = false},
         ui.touchButton{id = 'touchGas', action = 'gas', image = widgets.icon('gas'), accessibilityLabel = widgets.text('touch.gas'), size = 190, touchOnly = true, visible = false},
+        ui.touchButton{id = 'touchWeapon', action = 'nextWeapon', image = widgets.icon('weapon-bolt'), accessibilityLabel = widgets.text('touch.weapon'), size = 140, touchOnly = true},
         ui.touchButton{id = 'touchJump', action = 'jump', image = widgets.icon('jump'), accessibilityLabel = widgets.text('touch.jump'), size = 160, touchOnly = true},
         ui.touchButton{id = 'touchFire', action = 'fire', image = widgets.icon('fire'), accessibilityLabel = widgets.text('touch.fire'), size = 190, touchOnly = true},
     }
@@ -48,6 +53,15 @@ function Hud.hearts()
         hearts[index] = ui.icon{id = 'heart' .. index, image = widgets.icon('heart'), size = 48}
     end
     return ui.row{gap = 6, class = 'chip', align = 'start', children = hearts}
+end
+
+-- The weapons in the order of their keys, each over what is left of its ammunition. The one in the hand shows whole and the others faded.
+function Hud.weapons()
+    local weapons = {}
+    for index, name in ipairs(Hud.weaponNames) do
+        weapons[index] = ui.column{id = 'weapon' .. index, gap = 4, alignItems = 'center', ui.icon{image = widgets.icon('weapon-' .. name), size = 52}, ui.progress{id = 'ammo' .. index, width = 60, height = 12, value = 1}}
+    end
+    return ui.row{gap = 14, class = 'chip', align = 'start', children = weapons}
 end
 
 function Hud.taskPanel()
@@ -80,7 +94,7 @@ function Hud:init(city, onPause)
                 ui.column{
                     gap = 12,
                     Hud.hearts(),
-                    ui.row{gap = 12, class = 'chip', align = 'start', alignItems = 'center', ui.icon{image = widgets.icon('energy'), size = 40}, ui.progress{id = 'energy', width = 220, value = 1}},
+                    Hud.weapons(),
                     Hud.taskPanel(),
                 },
                 ui.spacer{grow = 1},
@@ -96,6 +110,9 @@ function Hud:init(city, onPause)
             Hud.touchControls(),
         },
 
+        -- The notices stand under the hour and the relays, which they would cover on a narrow screen.
+        ui.column{id = 'news', anchor = 'stretch', margin = {104, 0, 0, 0}},
+
         -- The speed and what the mechanic may do stand at the bottom, under the mechanic and between the touch controls.
         ui.column{
             anchor = 'bottom',
@@ -105,6 +122,7 @@ function Hud:init(city, onPause)
             ui.row{id = 'prompt', align = 'center', gap = 14, class = 'chip', visible = false, ui.label{id = 'promptKey', font = 'button', class = 'key', wrap = false}, ui.label{id = 'promptText', font = 'button', wrap = false}},
         },
     }, {owner = self})
+    ui.setMessageArea{gui = self.gui, id = 'news'}
     self:update()
 end
 
@@ -125,7 +143,12 @@ function Hud:update()
     for index = 1, config.player.hearts do
         self:show('heart' .. index, 'image', widgets.icon(index <= city.player.hearts and 'heart' or 'heart-empty'))
     end
-    self:show('energy', 'value', math.floor(city.launcher.energy / config.launcher.energy * 50) / 50)
+    for index, weapon in ipairs(city.arsenal.weapons) do
+        self:show('ammo' .. index, 'value', math.floor(weapon:share() * 50) / 50)
+        local picked = index == city.arsenal.index
+        self:show('weapon' .. index, 'style', picked and Hud.pickedWeapon or Hud.otherWeapon, picked)
+    end
+    self:show('touchWeapon', 'image', widgets.icon('weapon-' .. city.arsenal:current().name))
 
     local sky = city.weather.storm > 0.3 and 'rain' or city.clock:darkness() > 0.5 and 'moon' or 'sun'
     self:show('sky', 'image', widgets.icon(sky))
@@ -165,6 +188,7 @@ function Hud:showCar()
     self:show('touchHandBrake', 'visible', car ~= nil)
     self:show('touchFire', 'visible', car == nil)
     self:show('touchJump', 'visible', car == nil)
+    self:show('touchWeapon', 'visible', car == nil)
 end
 
 -- Whether the player holds the remote of a television, which presses keys on Android TV and is a gamepad without a maker's labels on the Apple TV.

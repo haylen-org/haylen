@@ -7,6 +7,7 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 
+local Bubble = require('weapons.bubble')
 local config = require('config')
 local sound = require('systems.sound')
 
@@ -31,6 +32,10 @@ Robot.courtesy = {distance = 4.5, seconds = 2.5, away = 9}
 Robot.eyes = {patrol = '#8FD3FF', search = '#FFD76A', chase = '#FF5A48', flee = '#C9A7FF'}
 Robot.looks = {}
 
+-- How a robot hangs in a bubble: how high, how much it rocks and how fast, and the damage of its fall. A robot of ice takes a hit as many times as strong, and the share of the cold that leaves it in a second.
+Robot.bubble = {height = 1.5, rock = 0.22, speed = 2.6, fall = 2, room = 1.12}
+Robot.ice = {factor = 3, thaw = 0.35, color = '#BFE8FF'}
+
 function Robot:init(city, kind)
     self.city = city
     self.kind = kind
@@ -51,6 +56,12 @@ function Robot.newLooks(model)
     for mood, color in pairs(Robot.eyes) do
         looks[mood] = model:meshMaterials(1)
         looks[mood][model:findMaterialSlot(1, 'eye')] = graphics3d.newMaterial({baseColor = '#2A2A3A', roughness = 0.4, emissiveColor = color, emissiveStrength = 1.6})
+    end
+
+    -- A robot of ice is one clear blue all over, whose paint only tints it.
+    looks.ice = model:meshMaterials(1)
+    for slot in ipairs(looks.ice) do
+        looks.ice[slot] = graphics3d.newMaterial({baseColor = Robot.ice.color, roughness = 0.12, emissiveColor = '#3F9FDC', emissiveStrength = 0.35})
     end
     return looks
 end
@@ -87,6 +98,9 @@ function Robot:appear(place, points, task)
     self.wait, self.stun, self.think, self.afraid, self.unseen = 0, 0, math.random() * Robot.thinkTime, 0, 0
     self.striking = nil
     self.push = nil
+    self.held = nil
+    self.falls = false
+    self.lift, self.drop, self.cold = 0, 0, 0
     self.tree:reset()
     self.node.visible = true
     self.agent = self.city.paths.crowd:addAgent({position = place, radius = self.values.radius, height = self.values.height, maxSpeed = self.values.speed, maxAcceleration = 12, separation = true, separationWeight = 3})
@@ -140,7 +154,7 @@ function Robot:isAfraid()
 end
 
 function Robot:isAttacking()
-    return self.alive and self.mood == 'chase'
+    return self.alive and not self.held and self.mood == 'chase'
 end
 
 function Robot:distanceToPlayer()
@@ -170,7 +184,7 @@ function Robot:hide(dt)
     if self.unseen == 0 and distance > Robot.courtesy.distance then
         return
     end
-    local middle = self.position + m.vec3(0, self.values.height / 2, 0)
+    local middle = self:middle()
     self.unseen = self.city.view:shows(middle) and Robot.courtesy.seconds or self.unseen + dt
 end
 
@@ -264,10 +278,107 @@ function Robot:strike(dt)
     return 'success'
 end
 
--- Takes a hit of `damage` that came along a direction.
+-- The middle of the robot, which hangs higher in a bubble.
+function Robot:middle()
+    return self.position + m.vec3(0, self.lift + self.values.height * 0.55, 0)
+end
+
+-- Catches the robot in a bubble for some seconds, and returns whether it did, since a robot of ice or in a bubble takes no other one.
+function Robot:trap(seconds)
+    if not self.alive or self.held then
+        return false
+    end
+    self:hold('bubble', seconds)
+    self.held.radius = math.sqrt((self.values.radius * 1.2) ^ 2 + (self.values.height / 2) ^ 2) * Robot.bubble.room
+    self.held.instance = self.city.arsenal:newBubble()
+    self.animator.loop = 'loop'
+    self.animator:crossfade('move', {seconds = 0.1})
+    return true
+end
+
+-- Cools the robot by a share, which turns to ice for some seconds once it is cold through.
+function Robot:chill(share, seconds)
+    if self.held or self.falls then
+        return
+    end
+    self.cold = self.cold + share
+    if self.cold >= 1 then
+        self.cold = 0
+        self:hold('ice', seconds)
+        self:setMood('ice')
+        self.city.effects:freeze(self:middle())
+        sound.play('freeze', self.position)
+    end
+end
+
+-- Takes the robot out of the game for some seconds.
+function Robot:hold(kind, seconds)
+    self.held = {kind = kind, left = seconds, age = 0}
+    self.striking = nil
+    self.push = nil
+    self.falls = false
+    self.tree:reset()
+    self:halt()
+end
+
+-- Lets the robot go, which falls out of its bubble or shakes off its ice.
+function Robot:letGo()
+    local held = self.held
+    self.held = nil
+    if held.kind == 'bubble' then
+        self.city.world:remove(held.instance)
+        self.city.effects:pop(self:middle())
+        sound.play('pop', self.position)
+        self.drop = 0
+        self.falls = true
+    else
+        self.city.effects:shatter(self:middle())
+        sound.play('shatter', self.position)
+        self:setMood('search')
+    end
+end
+
+-- Hangs the robot in its bubble or stands it still in its ice, until its time ends.
+function Robot:updateHeld(dt)
+    local held = self.held
+    held.age = held.age + dt
+    held.left = held.left - dt
+    self.speed = 0
+    if held.kind == 'ice' then
+        self.animator.speed = 0
+        self.node.position = self.position
+    else
+        local bubble = Robot.bubble
+        self.animator.speed = 1.6
+        self.lift = m.lerp(self.lift, bubble.height + math.sin(held.age * bubble.speed) * 0.12, m.dampFactor(3, dt))
+        self.node.position = self.position + m.vec3(0, self.lift, 0)
+        self.node.rotation = m.fromAxisAngle(m.up(), self.angle + held.age * 0.7) * m.fromAxisAngle(m.vec3(1, 0, 0), math.sin(held.age * bubble.speed * 0.8) * bubble.rock)
+        held.instance.transform = m.compose(self.position + m.vec3(0, self.lift + self.values.height * 0.42, 0), nil, Bubble.wobbling(held.age, held.radius * m.lerp(0.3, 1, m.smoothstep(0, 0.25, held.age))))
+    end
+    if held.left <= 0 then
+        self:letGo()
+    end
+end
+
+-- Lets the robot fall back to the ground, where the fall hurts it.
+function Robot:fall(dt)
+    self.drop = self.drop + 9.81 * dt
+    self.lift = math.max(0, self.lift - self.drop * dt)
+    if self.lift == 0 then
+        self.falls = false
+        self.city.effects:dust(self.position)
+        self:hurt(Robot.bubble.fall, m.vec3(0, 1, 0))
+    end
+end
+
+-- Takes a hit of `damage` that came along a direction. Ice breaks with the first one, which counts more, and a bubble pops.
 function Robot:hurt(damage, direction)
     if not self.alive then
         return
+    end
+    if self.held then
+        damage = self.held.kind == 'ice' and damage * Robot.ice.factor or damage
+        self:letGo()
     end
     self.health = self.health - damage
     self.push = m.vec3(direction.x, 0, direction.z) * 5
@@ -275,7 +386,7 @@ function Robot:hurt(damage, direction)
     self.striking = nil
     self.tree:reset()
     self.clue = self.city.player.position
-    local chest = self.position + m.vec3(0, self.values.height * 0.6, 0)
+    local chest = self:middle()
     self.city.effects:sparks(chest)
     sound.play('clang', chest)
     if self.health <= 0 then
@@ -295,6 +406,11 @@ function Robot:vanish()
         return
     end
     self.alive = false
+    if self.held and self.held.instance then
+        self.city.world:remove(self.held.instance)
+    end
+    self.held = nil
+    self.falls = false
     self.node.visible = false
     self.city.paths.crowd:removeAgent(self.agent)
     self.agent = nil
@@ -307,8 +423,19 @@ function Robot:update(dt)
     self.position = self.city.paths:placeOf(self.agent)
     self.afraid = math.max(0, self.afraid - dt)
     self.stun = math.max(0, self.stun - dt)
+    self.cold = math.max(0, self.cold - Robot.ice.thaw * dt)
+    if self.held then
+        self:updateHeld(dt)
+        return
+    end
+    if self.falls then
+        self:fall(dt)
+    end
+    if not self.alive then
+        return
+    end
     self:hide(dt)
-    if self.stun > 0 then
+    if self.stun > 0 or self.falls then
         self:halt()
     else
         self.think = self.think + dt
@@ -323,7 +450,7 @@ function Robot:update(dt)
     self:slide(dt)
     self:turn(dt)
     self:animate()
-    self.node.position = self.position
+    self.node.position = self.position + m.vec3(0, self.lift, 0)
     self.node.rotation = m.fromAxisAngle(m.up(), self.angle)
 end
 
@@ -360,7 +487,7 @@ end
 
 function Robot:animate()
     local animator = self.animator
-    if self.striking or self.stun > 0 then
+    if self.striking or self.stun > 0 or self.falls then
         animator.speed = 1
         return
     end
@@ -374,7 +501,7 @@ end
 
 -- Moves the body of the robot with it, before the physics take a step.
 function Robot:step(step)
-    self.body:moveTo(self.position, m.fromAxisAngle(m.up(), self.angle), step)
+    self.body:moveTo(self.position + m.vec3(0, self.lift, 0), m.fromAxisAngle(m.up(), self.angle), step)
 end
 
 return Robot

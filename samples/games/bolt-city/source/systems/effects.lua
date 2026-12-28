@@ -19,6 +19,15 @@ Effects.kinds = {
     smoke = {soft = 0.6, maxParticles = 240, shape = 'hemisphere', shapeSize = {0.5, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.6, 1.1}, speed = {0.6, 1.8}, gravity = m.vec3(0.4, 3, 0.1), damping = 1, startSize = {0.35, 0.6}, endSize = {0.8, 1.2}, colors = {'#785C6072', '#005C6072'}},
     rain = {wet = true, maxParticles = 1500, shape = 'ring', shapeSize = {10, 0, 0}, shapeThickness = 10, spread = 0, direction = m.vec3(0.08, -1, 0.05), lifetime = {0.55, 0.75}, speed = {17, 21}, startSize = {0.012, 0.018}, endSize = 0.012, facing = 'velocity', stretch = 0.075, colors = {'#70DCE8F6', '#70DCE8F6'}},
     ripples = {wet = true, maxParticles = 260, shape = 'box', shapeSize = {13, 0.02, 13}, spread = 0, lifetime = {0.15, 0.3}, speed = {0.4, 1.1}, startSize = {0.05, 0.09}, endSize = 0.12, facing = 'horizontal', colors = {'#A0D8E8F6', '#00D8E8F6'}},
+    foam = {maxParticles = 160, shape = 'sphere', shapeSize = {0.2, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.4, 0.8}, speed = {0.1, 0.4}, gravity = m.vec3(0, 0.5, 0), startSize = {0.05, 0.1}, endSize = 0.02, colors = {'#C0FFE0F4', '#00FFC4E8'}},
+    pop = {glow = 1.6, maxParticles = 220, shape = 'sphere', shapeSize = {0.55, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.25, 0.5}, speed = {1.5, 3.5}, damping = 3, gravity = m.vec3(0, -5, 0), startSize = {0.07, 0.13}, endSize = 0.02, colors = {'#FFFFD0EC', '#00FF8FD0'}},
+    frost = {maxParticles = 320, shape = 'sphere', shapeSize = {0.04, 0, 0}, spread = 0.42, lifetime = {0.45, 0.7}, speed = {11, 14}, damping = 0.6, startSize = {0.1, 0.18}, endSize = {0.9, 1.3}, colors = {'#90F2FBFF', '#00CFEFFF'}},
+    flakes = {glow = 2, maxParticles = 260, shape = 'sphere', shapeSize = {0.5, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.5, 1}, speed = {0.4, 1.6}, damping = 1.5, gravity = m.vec3(0, -1.2, 0), startSize = {0.04, 0.09}, endSize = 0.02, colors = {'#FFE8F8FF', '#0080CFFF'}},
+    shards = {maxParticles = 200, shape = 'sphere', shapeSize = {0.45, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.5, 0.9}, speed = {2.5, 5.5}, gravity = m.vec3(0, -9.81, 0), startSize = {0.1, 0.2}, endSize = 0.05, colors = {'#F0DDF4FF', '#80A8DCFF'}},
+    embers = {glow = 5, maxParticles = 360, shape = 'sphere', shapeSize = {0.05, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.3, 0.6}, speed = {0.3, 1.1}, gravity = m.vec3(0, -1.5, 0), startSize = {0.12, 0.2}, endSize = 0.02, colors = {'#FFFFE6A8', '#00FF6A3D'}},
+    coral = {glow = 7, maxParticles = 160, shape = 'sphere', shapeSize = {0.15, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.7, 1.2}, speed = {7, 9}, damping = 1.8, gravity = m.vec3(0, -4, 0), startSize = {0.16, 0.24}, endSize = 0.03, colors = {'#FFFF8C7A', '#00FF4A5C'}},
+    gold = {glow = 7, maxParticles = 160, shape = 'sphere', shapeSize = {0.15, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.6, 1.1}, speed = {4.5, 6}, damping = 1.6, gravity = m.vec3(0, -4, 0), startSize = {0.14, 0.22}, endSize = 0.03, colors = {'#FFFFE08A', '#00FFB02E'}},
+    mint = {glow = 7, maxParticles = 160, shape = 'sphere', shapeSize = {0.15, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.5, 1}, speed = {2, 3.5}, damping = 1.4, gravity = m.vec3(0, -4, 0), startSize = {0.14, 0.2}, endSize = 0.03, colors = {'#FF9CFFE0', '#0036D8B0'}},
     beacon = {glow = 3, maxParticles = 120, shape = 'ring', shapeSize = {1.5, 0, 0}, spread = 0, direction = m.vec3(0, 1, 0), lifetime = {0.8, 1.3}, speed = {0.8, 1.6}, startSize = {0.09, 0.15}, endSize = 0.03, colors = {'#FFFFD76A', '#00FFB636'}},
 }
 
@@ -111,6 +120,35 @@ end
 function Effects:breakdown(position)
     self:emit('sparks', position, 40)
     self:emit('smoke', self:overGround(position), 8)
+end
+
+-- A bubble that pops.
+function Effects:pop(position)
+    self:emit('pop', position, 26)
+end
+
+-- The breath of the frost blower along a direction, with a few flakes in it.
+function Effects:blow(position, direction, amount, stream)
+    self.emitters.frost.emitter.rotation = m.rotationBetween(m.up(), direction)
+    self:pour('frost', stream, position, amount)
+    self:pour('flakes', stream, position + direction * (2 + math.random() * 5), amount * 0.3)
+end
+
+function Effects:freeze(position)
+    self:emit('flakes', position, 40)
+    self:emit('frost', position, 4)
+end
+
+function Effects:shatter(position)
+    self:emit('shards', position, 34)
+    self:emit('flakes', position, 20)
+end
+
+-- Three shells of stars, one inside of the other.
+function Effects:firework(position)
+    self:emit('coral', position, 46)
+    self:emit('gold', position, 38)
+    self:emit('mint', position, 26)
 end
 
 function Effects:trail(position, dt, stream)
