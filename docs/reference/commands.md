@@ -170,10 +170,10 @@ Result: on the web `app`, `configuration`, `graphicsApis`, `site` and `log`, whi
 ### app package
 
 ```sh
-haylen app package [app] --target <name> [--format <format>] [--config] [--engine-config] [--architecture] [--profile <name>] [--previous-release <folder>] [-o <folder>] [--option <name>=<value>]
+haylen app package [app] --target <name> [--format <format>] [--config] [--engine-config] [--architecture] [--profile <name>] [--previous-release <folder>] [--output <folder>] [--option <name>=<value>]
 ```
 
-Checks that the backend of the target packages apps, or that a plugin of the app adds the format, and that no plugin of the app works only in other formats, then builds and verifies the app, in Release by default, and packages it in a format of the backend of its target or of a [tool extension](../tools/extensions.md#kinds) of a plugin. The package steps of the plugins run before the package and their signers after it. The packages go to `dist/` of the app folder unless `-o` names another folder. The release of the build follows the release that `--previous-release` names, as for `app prepare`, such as the depots of the live Steam build. The format comes from `--format`, and a build profile without `--format` packages the app in every format of its `formats`, while `--format` with such a profile names one of them.
+Checks that the backend of the target packages apps, or that a plugin of the app adds the format, and that no plugin of the app works only in other formats, then builds and verifies the app, in Release by default, and packages it in a format of the backend of its target or of a [tool extension](../tools/extensions.md#kinds) of a plugin. The package steps of the plugins run before the package and their signers after it. The packages go to `dist/` of the app folder unless `--output`, or `-o` for short, names another folder. The release of the build follows the release that `--previous-release` names, as for `app prepare`, such as the depots of the live Steam build. The format comes from `--format`, and a build profile without `--format` packages the app in every format of its `formats`, while `--format` with such a profile names one of them.
 
 | Target | Format | Options |
 | --- | --- | --- |
@@ -209,10 +209,10 @@ Result: `files`, the paths that the command wrote.
 ### app zip
 
 ```sh
-haylen app zip [app] [--profile <name>] [-o <file>]
+haylen app zip [app] [--profile <name>] [--output <file>]
 ```
 
-Zips the package of the app: `haylen.json`, `content/` and the `plugin.json` of every plugin under `plugins/<id>/`, wherever the plugin comes from, with `source/` and the `source/` of every plugin for an app that runs Lua. It compiles the shaders and encodes the images of the profiles of `textures` first, with the tools of the SDK of this machine. The zip belongs to no platform, so its textures take the formats that every device reads, and a format that a profile lists for one platform shows only in a build of that platform. The zip goes to `app.zip` in the current folder unless `-o` names another file. Any player and the web runtime run it as it is. It holds no [shader packages of 3D](../3d/rendering.md#features-of-3d) of the engine, which belong to a device, so an app that draws in 3D plays from the zip in a player of the SDK, or inside an app that [launches or embeds](../platform/embedded-apps.md#the-shaders-of-3d) it and carries them.
+Zips the package of the app: `haylen.json`, `content/` and the `plugin.json` of every plugin under `plugins/<id>/`, wherever the plugin comes from, with `source/` and the `source/` of every plugin for an app that runs Lua. It compiles the shaders and encodes the images of the profiles of `textures` first, with the tools of the SDK of this machine. The zip belongs to no platform, so its textures take the formats that every device reads, and a format that a profile lists for one platform shows only in a build of that platform. The zip goes to `app.zip` in the current folder unless `--output`, or `-o` for short, names another file. Any player and the web runtime run it as it is. It holds no [shader packages of 3D](../3d/rendering.md#features-of-3d) of the engine, which belong to a device, so an app that draws in 3D plays from the zip in a player of the SDK, or inside an app that [launches or embeds](../platform/embedded-apps.md#the-shaders-of-3d) it and carries them.
 
 Result: `output`, the path of the zip, and `files`, the number of files it holds.
 
