@@ -1269,7 +1269,7 @@ HTTP requests with Varn "http" and WebSockets with "haylen.net" against public e
 | `NET-014` | Replicated state | A server shares its buoys with a player over a network inside the app with latency and loss, as differences to what the player confirmed, near the player alone and within its bytes, and the player joins in the middle. |  |
 | `NET-015` | WebRTC match | Two players of the app find each other over WebRTC, send each other messages in order, a message that may be lost and a large one, and one hears the other leave. |  |
 | `NET-016` | Tools of a match | Two players inside the app over a simulated network with latency, jitter and loss, how late each message arrives, the figures of the connection and a recording of the player that plays again. |  |
-| `NET-017` | Rollback | Two players of one match side by side, whose messages take as long as a slider says. Each side guesses the command of the other player, plays the steps again once the real one arrives, and both end with the same field, by the hash that the page shows. |  |
+| `NET-017` | Rollback | Two boats of one match that push a beach ball, on the machine of each player side by side, whose messages take as long as a slider says. Each side guesses the command of the other player, plays the steps again once the real one arrives, and both end with the same harbor, by the hash that the page shows. |  |
 | `NET-018` | Prediction | A server and a player side by side, with a switch for the prediction. With it the disc of the player answers its command at once, ahead of the ring that the server confirmed, and glides to its place once the server pushed it. |  |
 
 #### Platform (PLT)
