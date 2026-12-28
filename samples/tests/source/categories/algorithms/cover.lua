@@ -10,6 +10,7 @@ local Cover = haylen.class('Cover')
 -- The painted grounds, each with the world units that one repeat of its image spans. A ground that is one tile of a sheet names its `area` there, which becomes an image of its own that repeats.
 Cover.grounds = {
     lawn = {path = 'physics-2d/lawn.png', span = 380},
+    asphalt = {path = 'physics-2d/asphalt.png', span = 260},
     soil = {path = 'physics-2d/soil.png', span = 300},
     rock = {path = 'physics-2d/rock.png', span = 340},
     stone = {path = 'lighting-2d/courtyard.png', span = 300},

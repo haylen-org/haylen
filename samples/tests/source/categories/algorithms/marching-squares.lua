@@ -1,4 +1,4 @@
--- Marching squares tracing the outlines of a height field you raise and lower, or of the bitmap of its cells above the threshold, simplified with Ramer-Douglas-Peucker.
+-- The coasts of a land that you raise from the sea: marching squares trace the outlines of the heights above the sea level, or of the same heights as a bitmap, and Ramer-Douglas-Peucker simplifies them.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -7,7 +7,9 @@ local profiler = require('haylen.debug')
 local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
+local Art = require('categories.algorithms.art')
 local Board = require('categories.algorithms.board')
+local Cover = require('categories.algorithms.cover')
 local picture = require('categories.algorithms.picture')
 
 local MarchingSquares = haylen.class('MarchingSquares', AlgorithmTest)
@@ -19,18 +21,20 @@ local simpler = m.polygon.simplify(outlines[1], 4)  -- Ramer-Douglas-Peucker.]]
 
 local kColumns, kRows, kSpacing = 80, 44, 18
 local kBrush = 3.5
+-- The grass starts this many units inside the coast, and the rocks this much above the sea level.
+local kBeach, kPeak = 13, 0.25
 
 function MarchingSquares:enter()
     self:frame{
-        hint = 'Hold on the field to raise it, or to lower it with the other brush. The outlines follow the threshold between the samples. R or the X button makes a new field.',
+        hint = 'Hold on the map to raise land from the sea, or to sink it with the other brush. The coasts follow the sea level between the samples of the heights. R or the X button makes a new land.',
         code = MarchingSquares.code,
         controls = {
-            ui.formField{label = 'Brush', ui.segmentedControl{id = 'brush', items = {{id = 'raise', text = 'Raise'}, {id = 'lower', text = 'Lower'}}, selected = 'raise', onChange = function(event) self.brush = event.value end}},
-            ui.formField{label = 'What to trace', ui.radioGroup{id = 'source', items = {{id = 'field', text = 'Trace the field'}, {id = 'bitmap', text = 'Trace the bitmap'}}, selected = 'field', onChange = function(event) self:change('source', event.value) end}},
-            ui.formField{label = 'Threshold', ui.slider{id = 'threshold', value = 0.5, min = 0.2, max = 0.8, step = 0.02, showValue = true, onChange = function(event) self:change('threshold', event.value) end}},
+            ui.formField{label = 'Brush', ui.segmentedControl{id = 'brush', items = {{id = 'raise', text = 'Raise'}, {id = 'lower', text = 'Sink'}}, selected = 'raise', onChange = function(event) self.brush = event.value end}},
+            ui.formField{label = 'What to trace', ui.radioGroup{id = 'source', items = {{id = 'field', text = 'Trace the heights'}, {id = 'bitmap', text = 'Trace the bitmap'}}, selected = 'field', onChange = function(event) self:change('source', event.value) end}},
+            ui.formField{label = 'Threshold, the sea level', ui.slider{id = 'threshold', value = 0.5, min = 0.2, max = 0.8, step = 0.02, showValue = true, onChange = function(event) self:change('threshold', event.value) end}},
             ui.formField{label = 'Simplify tolerance', ui.slider{id = 'tolerance', value = 0, min = 0, max = 12, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:change('tolerance', event.value) end}},
-            ui.label{text = 'Gold outlines go around the areas above the threshold, and cyan outlines around the holes inside them, wound the other way.', color = 'textMuted', font = 'caption'},
-            ui.button{id = 'reset', text = 'New field', onClick = function() self:build() end},
+            ui.label{text = 'White outlines go around the land above the threshold, and blue outlines around the lakes inside it, wound the other way.', color = 'textMuted', font = 'caption'},
+            ui.button{id = 'reset', text = 'New land', onClick = function() self:build() end},
         },
         focus = 'brush',
     }
@@ -38,6 +42,7 @@ function MarchingSquares:enter()
     self.options = {source = 'field', threshold = 0.5, tolerance = 0}
     self.random = m.random(101)
     self.board = Board(kColumns, kRows, kSpacing)
+    self.sea, self.beach, self.grass, self.rock = Cover('water'), Cover('sand'), Cover('lawn'), Cover('rock')
     self:build()
 end
 
@@ -83,9 +88,20 @@ function MarchingSquares:trace()
     for _, outline in ipairs(outlines) do
         self.points = self.points + #outline
     end
-    self.picture = picture.cells(kColumns, kRows, function(column, row)
-        local value = self.values[row * kColumns + column + 1]
-        return m.color(0.1 + value * 0.25, 0.15 + value * 0.35, 0.2 + value * 0.25):toHex()
+    self:shape(origin)
+end
+
+-- Fills the outlines with land: a beach along every coast, grass inside it and rocks where the heights rise well above the sea, and shades the sea by its depth.
+function MarchingSquares:shape(origin)
+    self.beach:clear()
+    self.beach:addOutlines(self.outlines)
+    self.grass:clear()
+    self.grass:addOutlines(m.polygon.offset(self.outlines, -kBeach))
+    self.rock:clear()
+    self.rock:addOutlines(m.marchingSquares.trace(self.values, kColumns, kRows, {threshold = self.options.threshold + kPeak, spacing = kSpacing, origin = origin}))
+    self.depths = picture.cells(kColumns, kRows, function(column, row)
+        local depth = m.saturate((self.options.threshold - self.values[row * kColumns + column + 1]) * 3.2)
+        return m.color(0.02, 0.16, 0.36, math.floor(depth * 24) / 24 * 0.72):toHex()
     end, true)
 end
 
@@ -120,17 +136,20 @@ function MarchingSquares:update(dt)
 end
 
 function MarchingSquares:draw(area)
-    self.board:drawPicture(self.picture)
+    local board = self.board
+    self.sea:paint(board.left, board.top, board.width, board.height, 0)
+    board:drawPicture(self.depths, {layer = 1})
+    self.beach:draw(2, {})
+    self.grass:draw(5, {lineWidth = 2, line = '#FF4F9A3A'})
+    self.rock:draw(8, {height = 8, side = '#FF6E6892', lineWidth = 2, line = Art.outline})
     for _, outline in ipairs(self.outlines) do
-        local points = {}
-        for _, point in ipairs(outline) do
-            points[#points + 1] = point.x or point[1]
-            points[#points + 1] = point.y or point[2]
-        end
-        if #points >= 4 then
-            graphics2d.drawStroke(points, {width = 4, color = m.polygonSignedArea(outline) >= 0 and '#FFFFC93C' or '#FF2FB3C4', closed = true, join = 'round', layer = 1})
+        if #outline >= 2 then
+            local points, hole = Cover.flat(outline), m.polygonSignedArea(outline) < 0
+            graphics2d.drawStroke(points, {width = 9, color = '#C01E1B33', closed = true, join = 'round', layer = 12})
+            graphics2d.drawStroke(points, {width = 5, color = hole and '#FF4FC3FF' or '#FFFFFFFF', closed = true, join = 'round', layer = 13})
         end
     end
+    Art.frame(board:bounds(), 20)
 end
 
 return MarchingSquares

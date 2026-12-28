@@ -23,7 +23,7 @@ return {
         {code = 'ALG-018', dimension = '2d', title = 'Voronoi and Delaunay', description = 'A kingdom of Voronoi cells, one for each house, with the Delaunay triangulation of the houses and the Lloyd relaxation that evens their lands out.', module = 'voronoi'},
         {code = 'ALG-019', dimension = '2d', title = 'Autotiling', description = 'Tiles picked from their neighbors with 4-bit masks, 47-tile blob masks and a Wang set.', module = 'autotile'},
         {code = 'ALG-020', dimension = '2d', title = 'Polygon booleans', description = 'Union, difference, intersection, exclusion, offsets and convex decomposition of cookie dough with holes.', module = 'polygons'},
-        {code = 'ALG-021', dimension = '2d', title = 'Marching squares', description = 'Outlines traced from a field you paint, simplified with Ramer-Douglas-Peucker.', module = 'marching-squares'},
+        {code = 'ALG-021', dimension = '2d', title = 'Marching squares', description = 'The coasts of a land that you raise from the sea, traced from its heights and simplified with Ramer-Douglas-Peucker.', module = 'marching-squares'},
         {code = 'ALG-022', dimension = '2d', title = 'Splines', description = 'Catmull-Rom, Bezier and B-spline curves walked at a steady speed.', module = 'splines'},
         {code = 'ALG-023', dimension = '2d', title = 'Behavior trees', description = 'Guards that patrol, chase what they see and rest, driven by behavior trees.', module = 'behavior-tree'},
         {code = 'ALG-024', dimension = '2d', title = 'Utility AI', description = 'Villagers that weigh hunger, energy and fun with response curves.', module = 'utility'},
