@@ -75,7 +75,7 @@ function Entry:update()
         self:fail('code', self.lobby.message)
     elseif self.lobby and self.lobby.state == 'entered' and not self.match then
         self.match = self:open()
-    elseif not self.lobby then
+    elseif not self.lobby or self.lobby.state == 'entering' then
         self:watchServer()
     end
 end
@@ -95,9 +95,10 @@ function Entry:join(role)
     return net.newPeer(Entry.lobbies, role, {lobby = self.lobby.id})
 end
 
+-- Hears from the socket or the session itself that no server answers, also while a lobby still waits for one.
 function Entry:watchServer()
     if self.socket and self.socket.state == 'closed' then
-        self:fail('server', 'The WebSocket of the arena closed.')
+        self:fail('server', 'The WebSocket to the server closed.')
     end
     for _, notice in ipairs(self.session and self.session:receive() or {}) do
         self:fail('server', notice.text)

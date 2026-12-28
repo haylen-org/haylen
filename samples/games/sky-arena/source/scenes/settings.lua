@@ -30,16 +30,16 @@ function Settings:enter()
             ui.settingsForm{
                 self:field('name', {maxLength = 14, autocapitalize = 'words', contentType = 'name'}),
                 self:field('server', {maxLength = 120, keyboard = 'url'}),
-                ui.settingsRow{label = widgets.text('settings.effects'), ui.slider{value = preferences.get('effects'), width = 480, onChange = function(event)
+                ui.settingsRow{label = widgets.text('settings.effects'), ui.slider{id = 'effects', value = preferences.get('effects'), width = 480, onChange = function(event)
                     preferences.set('effects', event.value)
                 end}},
-                ui.settingsRow{label = widgets.text('settings.language'), ui.combo{items = Settings.languages, selected = preferences.get('language'), width = 480, onChange = function(event)
+                ui.settingsRow{label = widgets.text('settings.language'), ui.combo{id = 'language', items = Settings.languages, selected = preferences.get('language'), width = 480, onChange = function(event)
                     preferences.set('language', event.value)
                 end}},
-                ui.settingsRow{label = widgets.text('settings.help'), ui.toggle{checked = preferences.get('help'), onChange = function(event)
+                ui.settingsRow{label = widgets.text('settings.help'), ui.toggle{id = 'help', checked = preferences.get('help'), onChange = function(event)
                     preferences.set('help', event.checked)
                 end}},
-                ui.settingsRow{label = widgets.text('settings.touch'), ui.toggle{checked = preferences.get('touch'), onChange = function(event)
+                ui.settingsRow{label = widgets.text('settings.touch'), ui.toggle{id = 'touch', checked = preferences.get('touch'), onChange = function(event)
                     preferences.set('touch', event.checked)
                 end}},
             },
