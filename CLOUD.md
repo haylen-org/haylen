@@ -6,12 +6,12 @@
 | --- | --- | --- | --- | --- | --- |
 | ⚪ | 🔶 AWS EC2 | None, and nothing until January | About US$306 with tax (Cost Explorer of 2026-12-23 and the estimate of the batch of 2026-12-25) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the prepared Windows machine is deallocated | About US$5.80 (the disk and the batch of 529 minutes, estimate) | US$10 | 🟡 |
-| 🟢 | 🏠 Own Machines | The Mac, with the small checks of the streams | No cost | No cost | 🟢 |
+| 🟢 | 🏠 Own Machines | The Mac, with the builds and the checks of the lines, and the Windows laptop, with the engine and its tests under MSVC | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
-| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3, which runs a queue of 110 jobs alone since 2026-12-25 10:00 UTC | About €105 before tax: €97.20 by the consumption of Scaleway of 2026-12-24 and about €7.50 for the Linux machine of 2026-12-25 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
-| 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web and the Android devices, started by hand | Not measured | Public repository | 🟢 |
+| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3, which runs the whole test programs for the lines and, between them, the jobs of its queue that wait since 2026-12-25 | About €105 before tax: €97.20 by the consumption of Scaleway of 2026-12-24 and about €7.50 for the Linux machine of 2026-12-25 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
+| 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web at every push to main, and the GPU tests of the web and of Linux and the browsers by hand on a branch | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-25 11:11, with the end of the Linux machine and the queue of the M4
+Last updated: 2026-12-28 10:45, with the work of the lines of the day
 
 ## 🏃 Running Now
 
@@ -37,8 +37,8 @@ Last updated: 2026-12-25 11:11, with the end of the Linux machine and the queue 
 
 | Status | Machine (by role) | Platform | Lock held | Started | What it runs | Free disk |
 | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | The Mac | 🍎 macOS | Yes, one build at a time | 2026-11-30 | The small checks of the streams before they land on main, with no new full build | 33 GB |
-| 🟢 | The Windows laptop | 🪟 Windows, 🎮 GPU | Yes, one build at a time | 2026-12-25 01:18 | A queue of 25 jobs that runs alone: main in Debug under MSVC, both test programs with repeats, the GPU tests on both of its GPUs, the test project | 40 GB |
+| 🟢 | The Mac | 🍎 macOS | Yes, one engine build at a time | 2026-11-30 | The builds of the lines, their checks before they land on main and the captures in the browser | 195 GB |
+| 🟢 | The Windows laptop | 🪟 Windows, 🎮 GPU | Yes, one build at a time | 2026-12-28 | Main in Debug under MSVC with warnings as errors, then both test programs and the GPU tests on its Intel GPU and on WARP. Its NVIDIA GPU is turned off in Windows and waits for the word of the owner | Not measured |
 
 ### 📱 AWS Device Farm
 
@@ -50,13 +50,8 @@ Last updated: 2026-12-25 11:11, with the end of the Linux machine and the queue 
 
 | Status | Run | Workflow | Ref | Started by | Started | Runners | Minutes | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 51775754325 | CI on linux | main `1109eae240` | The coordinator | 2026-12-25 11:11 UTC | GitHub | Not measured | Waiting for a runner |
-| 🟢 | 51775758188 | CI on windows | main `1109eae240` | The coordinator | 2026-12-25 11:11 UTC | GitHub | Not measured | Waiting for a runner |
-| 🟢 | 51775761998 | CI on web | main `1109eae240` | The coordinator | 2026-12-25 11:11 UTC | GitHub | Not measured | Waiting for a runner |
-| 🟢 | 51775765506 | Android Devices | main `1109eae240` | The coordinator | 2026-12-25 11:11 UTC | GitHub | Not measured | Waiting for a runner |
-| 🟢 | 51775768971 | Web Browsers | main `1109eae240` | The coordinator | 2026-12-25 11:11 UTC | GitHub | Not measured | Waiting for a runner |
-| 🟢 | 51731931845 | CI on linux | main `45a8b5a31c` | The coordinator | 2026-12-25 05:27 UTC | GitHub | Not measured | Running, ❌ the fuzzer of images (KB-803), GCC and the port, both repaired on main |
-| 🟢 | 51731935510 | CI on windows | main `45a8b5a31c` | The coordinator | 2026-12-25 05:27 UTC | GitHub | Not measured | Running |
+| 🟢 | 52301217219 | CI on web and Linux GPU | The branch gpu-1228-web | The line of the GPU tests | 2026-12-28 13:06 UTC | GitHub | Not measured | Running |
+| 🟢 | 52301222159 | Web Browsers | The branch gpu-1228-web | The line of the GPU tests | 2026-12-28 13:06 UTC | GitHub | Not measured | Running |
 
 ## 🧹 Open Cleanup Items
 
@@ -66,7 +61,7 @@ Last updated: 2026-12-25 11:11, with the end of the Linux machine and the queue 
 
 ## 💰 Budget
 
-Monthly limit: US$220 from 2026-11-30, and US$310 for 2026-12, which the owner set as the last word on 2026-12-21. Month: 2026-12. Days left in the month: 7.
+Monthly limit: US$310 for 2026-12, which the owner set as the last word on 2026-12-21, and US$50 for AWS and Azure together in 2027-01, which the owner set on 2026-12-28. Month: 2026-12. Days left in the month: 3.
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
