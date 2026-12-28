@@ -1,10 +1,12 @@
--- Pixel art effects: `pixelSnap` rounds every drawn position to the grid of the art, `rotationStep` turns particles only by quarter turns and `colorBlend = 'steps'` holds each color of the palette instead of blending into colors the palette lacks. The left half uses them and the right half draws the same effects without them.
+-- Pixel art effects: `pixelSnap` rounds every drawn position to the grid of the art, `rotationStep` turns particles only by quarter turns and `colorBlend = 'steps'` holds each color of the palette instead of blending into colors the palette lacks. The left half uses them and the right half draws the same effects without them, both over the same pixel island, whose pixels are as large as those of the effects.
+local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
 
+local Festival = require('categories.particles-2d.festival')
 local ParticleTest = require('categories.particles-2d.particle-test')
 
 local PixelArt = haylen.class('PixelArt', ParticleTest)
@@ -24,8 +26,12 @@ PixelArt.smoke = {'#00A8A8B8', '#C0A8A8B8', '#C0707080', '#00484858'}
 PixelArt.leaves = {'#00F8D860', '#FFF8D860', '#FFF09838', '#FFD8602C', '#00D8602C'}
 -- The frames of the explosion hold their own colors, which a white tint keeps.
 PixelArt.painted = {'#FFFFFFFF', '#FFFFFFFF', '#00FFFFFF'}
-PixelArt.divider = {-3, -1000, 6, 2000}
-PixelArt.order = {layer = 1}
+-- The column of the island at the line between the halves, which the right half mirrors, and the evening light on it.
+PixelArt.seam = 262
+PixelArt.evening = '#FF8088B4'
+-- The logs of the fire and the chest of the coins as blocks of the pixel grid, each with its place from the effect it belongs to, its size and its color.
+PixelArt.logs = {{-12, 0, 24, 5, '#FF2A1A20'}, {-11, 1, 22, 3, '#FF7A4A2A'}, {-8, -2, 16, 3, '#FF5A3420'}}
+PixelArt.chest = {{-9, -1, 18, 12, '#FF2A1A20'}, {-8, 0, 16, 10, '#FF9A5A2C'}, {-8, 4, 16, 1, '#FF5A3420'}, {-1, 3, 3, 4, '#FFFFD84A'}}
 PixelArt.interval = 2.5
 
 -- Returns the effects of the left half with their places, which the right half mirrors.
@@ -42,10 +48,12 @@ end
 
 function PixelArt:init(entry)
     PixelArt.super.init(self, entry)
+    self.island = assets.texture('camera-2d/pixel-island.png', {filter = 'nearest', wrap = 'repeat'})
+    self.knight = assets.texture('camera-2d/knight.png', {filter = 'nearest'})
     self.snap = PixelArt.pixel
     self.quarterTurns = true
     self.steps = true
-    self.clock = 0
+    self.clock, self.time = 0, 0
     self.snapped, self.smooth, self.explosions, self.emitters = {}, {}, {}, {}
     for index, effect in ipairs(PixelArt.effects()) do
         for side, list in ipairs({self.snapped, self.smooth}) do
@@ -104,6 +112,7 @@ end
 
 function PixelArt:update(dt)
     PixelArt.super.update(self, dt)
+    self.time = self.time + dt
     self.clock = self.clock + dt
     if self:pressed() or self.clock > PixelArt.interval then
         self:explode()
@@ -113,12 +122,34 @@ function PixelArt:update(dt)
     self:report('The left half snaps to %.0f units with %d particles, and the right half draws %d particles freely.', self.snap, left, right)
 end
 
+-- Draws blocks of the pixel grid around a point.
+function PixelArt.blocks(list, x, y)
+    local pixel = PixelArt.pixel
+    for _, block in ipairs(list) do
+        graphics2d.drawRect({x + block[1] * pixel, y + block[2] * pixel, block[3] * pixel, block[4] * pixel}, block[5], {layer = 1})
+    end
+end
+
+-- Draws one half of the scene, the left one with the side -1 and the right one, its mirror, with 1: the island, a knight at the fire and the chest of the coins.
+function PixelArt:drawHalf(side)
+    local view, pixel = graphics2d.canvasBounds(), PixelArt.pixel
+    local width = side < 0 and -view.x or view:right()
+    local columns, rows = width / pixel, view.height / pixel
+    graphics2d.draw(self.island, side < 0 and view.x or 0, view.y, {source = {PixelArt.seam - columns, (view.y + 540) / pixel, columns, rows}, width = width, height = view.height, pivotX = 0, pivotY = 0, flipHorizontal = side > 0, color = PixelArt.evening, layer = -5})
+    PixelArt.blocks(PixelArt.logs, side * 260, 330)
+    PixelArt.blocks(PixelArt.chest, side * 780, 320)
+    graphics2d.draw(self.knight, side * 400, 350, {source = {self.time % 1 < 0.5 and 0 or 16, 0, 16, 16}, width = 16 * pixel, height = 16 * pixel, pivotY = 1, flipHorizontal = side > 0, layer = 1})
+end
+
 function PixelArt:draw(area)
-    ParticleTest.backdrop({0.16, 0.2, 0.34}, {0.28, 0.24, 0.36})
-    graphics2d.drawRect(PixelArt.divider, '#FF1E1B33', PixelArt.order)
+    local view = graphics2d.canvasBounds()
+    self:drawHalf(-1)
+    self:drawHalf(1)
+    graphics2d.drawRect({-9, view.y, 18, view.height}, Festival.outline, {layer = 1})
+    graphics2d.drawRect({-5, view.y, 10, view.height}, '#FFA8682F', {layer = 1})
     ParticleTest.drawAll(self.emitters)
-    ParticleTest.label('Pixel art kept', -480, 410, 'On the grid, by quarter turns, in the palette')
-    ParticleTest.label('Smooth', 480, 410, 'The same effects without the three options')
+    Festival.caption('Pixel art kept', -480, 410, 'On the grid, by quarter turns, in the palette')
+    Festival.caption('Smooth', 480, 410, 'The same effects without the three options')
 end
 
 return PixelArt

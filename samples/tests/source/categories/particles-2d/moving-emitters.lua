@@ -1,9 +1,12 @@
--- Moving emitters: an emitter measures how fast it moves between updates, so the exhaust of a spaceship takes the share `inheritVelocity` of that velocity, a trail with `rateOverDistance` spawns along the way it moved and leaves no gaps where a trail with only a `rate` does, and its `scale` and `rotation` resize and turn what it spawns from then on. The ship flies a figure eight on its autopilot until the cursor moves.
+-- Moving emitters: an emitter measures how fast it moves between updates, so the exhaust of a spaceship takes the share `inheritVelocity` of that velocity, a trail with `rateOverDistance` spawns along the way it moved and leaves no gaps where a trail with only a `rate` does, and its `scale` and `rotation` resize and turn what it spawns from then on. The ship flies a figure eight between planets on its autopilot until the cursor moves.
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
 
+local Festival = require('categories.particles-2d.festival')
 local ParticleTest = require('categories.particles-2d.particle-test')
 
 local MovingEmitters = haylen.class('MovingEmitters', ParticleTest)
@@ -15,7 +18,14 @@ local trail = particles2d.newEmitter({texture = dot, rate = 0, rateOverDistance 
 exhaust.x, exhaust.y = nozzleX, nozzleY  -- The emitter measures its own velocity.
 exhaust.scale, exhaust.rotation = 1.5, heading  -- Applies to what it spawns from now on.]]
 
-MovingEmitters.scale = 0.45
+MovingEmitters.scale = 0.52
+-- The planets behind the ship, each with its place, its size and how fast it turns.
+MovingEmitters.planets = {
+    {name = 'gas', x = 900, y = -270, size = 420, spin = 0.03},
+    {name = 'ice', x = -900, y = 300, size = 300, spin = -0.05},
+    {name = 'desert', x = 180, y = 430, size = 170, spin = 0.08},
+}
+MovingEmitters.planetTint = '#FF9094BC'
 -- The two nozzles at the back of the ship, from the middle of its picture of 424 by 332 pixels.
 MovingEmitters.nozzles = {{-182, -45}, {-182, 56}}
 MovingEmitters.legend = {
@@ -25,6 +35,10 @@ MovingEmitters.legend = {
 
 function MovingEmitters:init(entry)
     MovingEmitters.super.init(self, entry)
+    self.festival = Festival()
+    for _, planet in ipairs(MovingEmitters.planets) do
+        planet.texture = assets.texture('physics-2d/planet-' .. planet.name .. '.png', {filter = 'linear', mipmaps = true})
+    end
     self.inherit = 0.8
     self.scale = 1
     self.rotation = 0
@@ -36,9 +50,9 @@ function MovingEmitters:init(entry)
     self.speed = 0
     local dot = 'soft-dot'
 
-    self.exhaust = particles2d.newEmitter(ParticleTest.look('flame-soft', {rate = 140, lifetime = {0.4, 0.7}, speed = {260, 340}, direction = math.pi, spread = 0.2, inheritVelocity = self.inherit, startSize = {40, 52}, endSize = 6, colors = {'#C0FFF0C0', '#A0FFB040', '#80FF5020', '#00602010'}, blend = 'additive', maxParticles = 256, layer = 3, seed = 271}))
-    self.plain = particles2d.newEmitter(ParticleTest.look(dot, {rate = 60, lifetime = 1.2, speed = 0, startSize = 24, endSize = 4, colors = {'#E0FFB040', '#00FF6020'}, blend = 'additive', maxParticles = 256, layer = 2, seed = 272}))
-    self.spaced = particles2d.newEmitter(ParticleTest.look(dot, {rate = 0, rateOverDistance = 0.25, lifetime = 1.2, speed = 0, startSize = 24, endSize = 4, colors = {'#E060E0FF', '#002080FF'}, blend = 'additive', maxParticles = 2048, layer = 2, seed = 273}))
+    self.exhaust = particles2d.newEmitter(ParticleTest.look('flame-soft', {rate = 140, lifetime = {0.4, 0.7}, speed = {260, 340}, direction = math.pi, spread = 0.2, inheritVelocity = self.inherit, startSize = {50, 64}, endSize = 8, colors = {'#C0FFF0C0', '#A0FFB040', '#80FF5020', '#00602010'}, blend = 'additive', maxParticles = 256, layer = 3, seed = 271}))
+    self.plain = particles2d.newEmitter(ParticleTest.look(dot, {rate = 60, lifetime = 1.2, speed = 0, startSize = 32, endSize = 6, colors = {'#E0FFB040', '#00FF6020'}, blend = 'additive', maxParticles = 256, layer = 2, seed = 272}))
+    self.spaced = particles2d.newEmitter(ParticleTest.look(dot, {rate = 0, rateOverDistance = 0.25, lifetime = 1.2, speed = 0, startSize = 32, endSize = 6, colors = {'#E060E0FF', '#002080FF'}, blend = 'additive', maxParticles = 2048, layer = 2, seed = 273}))
     self.emitters = {self.exhaust, self.plain, self.spaced}
 end
 
@@ -82,6 +96,7 @@ function MovingEmitters:update(dt)
         self.autopilot = false
         self:set('autopilot', {checked = false})
     end
+    self.festival:update(dt)
     local x, y = self.cursorX, self.cursorY
     if self.autopilot then
         self.time = self.time + dt
@@ -108,7 +123,10 @@ function MovingEmitters:update(dt)
 end
 
 function MovingEmitters:draw(area)
-    ParticleTest.backdrop({0.02, 0.03, 0.08}, {0.06, 0.05, 0.14})
+    self.festival:sky()
+    for _, planet in ipairs(MovingEmitters.planets) do
+        graphics2d.draw(planet.texture, planet.x, planet.y, {width = planet.size, height = planet.size, rotation = self.festival.time * planet.spin, color = MovingEmitters.planetTint, layer = -8})
+    end
     ParticleTest.drawAll(self.emitters)
     ParticleTest.prop('ship', self.shipX, self.shipY, MovingEmitters.scale, {rotation = self.heading, flipVertical = math.cos(self.heading) < 0, layer = 4})
     ParticleTest.legend(MovingEmitters.legend)
