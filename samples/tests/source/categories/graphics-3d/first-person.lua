@@ -1,4 +1,4 @@
--- First-person view: the person walks a closed room under two ceiling lamps with a screwdriver held in front of the camera, up to the walls and away from them. A second camera with a field of view of its own, which clears only the depth, draws the tool over the world, so it never sinks into a wall, or the tool draws with the world, where it sinks into the wall as the camera comes close. The person switches between the two, sets the field of view of the tool, and walks and looks around with the keys, the sticks, the remote, the mouse or a finger. The code card shows the calls with the values on screen.
+-- First-person view: the person walks a workshop under two ceiling lamps with a screwdriver held in front of the camera, up to the walls and away from them. A second camera with a field of view of its own, which clears only the depth, draws the tool over the world, so it never sinks into a wall, or the tool draws with the world, where it sinks into the wall as the camera comes close. The person switches between the two, sets the field of view of the tool, and walks and looks around with the keys, the sticks, the remote, the mouse or a finger. The code card shows the calls with the values on screen.
 local debugging = require('haylen.debug')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -10,7 +10,7 @@ local viewport = require('haylen.viewport')
 
 local OrbitView = require('harness.orbit-view')
 local Stage3D = require('harness.stage3d')
-local shapes = require('categories.graphics-3d.shapes')
+local Workshop = require('categories.graphics-3d.workshop')
 
 local FirstPerson = haylen.class('FirstPerson', Stage3D)
 
@@ -47,8 +47,7 @@ FirstPerson.toolParts = {
     {material = 'metal', size = m.vec3(0.016, 0.004, 0.03), ahead = 0.38},
 }
 
--- The room: its walls, as boxes of their middle and size, the height of its ceiling and the two lamps under it, each at its place.
-FirstPerson.ceiling = 3
+-- The two lamps under the ceiling, each at its place.
 FirstPerson.lamps = {m.vec3(0.33, 2.85, -1.6), m.vec3(0.33, 2.85, 2.8)}
 
 -- The keys, the sticks, the directional pad and the remote walk and turn while the play area has the focus. The arrows and the directional pad walk ahead and back and turn, as a remote does, and WASD and the left stick walk in every direction.
@@ -75,7 +74,7 @@ function FirstPerson:enter()
     self.stride = 0
     self.touchPress = nil
     local layer = FirstPerson.worldLayer
-    self:buildRoom(world, layer)
+    Workshop(world, layer)
     self:light(world, layer)
     self:buildTool(world)
     self.headCamera = OrbitView.newEye({fieldOfView = 1.2, layers = FirstPerson.worldLayer})
@@ -93,30 +92,11 @@ function FirstPerson:enter()
     })
 end
 
--- The closed room: a floor, four walls of stone and a ceiling, two wooden crates with a yellow one stacked on the larger.
-function FirstPerson:buildRoom(world, layer)
-    local wall = self:material('stone')
-    local wood = self:material('wood')
-    local primitives = graphics3d.primitives
-    local slab = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.02, segments = 2}))
-    local crate = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.06, segments = 3}))
-    local height = FirstPerson.ceiling
-    world:add({mesh = shapes.floor(20), materials = {self:material('ground')}, layers = layer})
-    world:add({mesh = slab, materials = {wall}, transform = m.compose({0.33, height / 2, -3}, nil, {6, height, 0.4}), layers = layer})
-    world:add({mesh = slab, materials = {wall}, transform = m.compose({-2.5, height / 2, 0.95}, nil, {0.4, height, 8.3}), layers = layer})
-    world:add({mesh = slab, materials = {wall}, transform = m.compose({3.15, height / 2, 0.95}, nil, {0.4, height, 8.3}), layers = layer})
-    world:add({mesh = slab, materials = {wall}, transform = m.compose({0.33, height / 2, 4.9}, nil, {6, height, 0.4}), layers = layer})
-    world:add({mesh = slab, materials = {wall}, transform = m.compose({0.33, height + 0.15, 0.95}, nil, {6.1, 0.3, 8.3}), layers = layer})
-    world:add({mesh = crate, materials = {wood}, transform = m.compose({1.6, 0.4, -1.8}, m.fromAxisAngle(m.up(), 0.3), {0.8, 0.8, 0.8}), layers = layer})
-    world:add({mesh = crate, materials = {wood}, transform = m.compose({-1.5, 0.3, 1.2}, m.fromAxisAngle(m.up(), -0.4), {0.6, 0.6, 0.6}), layers = layer})
-    world:add({mesh = crate, materials = {self:material('accent')}, transform = m.compose({1.75, 1.05, -1.75}, m.fromAxisAngle(m.up(), -0.2), {0.5, 0.5, 0.5}), layers = layer})
-end
-
--- The ceiling closes the room to the sun of the stage, so two lamps under it light the room and cast the shadows of the crates, each a warm point light in a metal cup with a glowing bulb, over a dim fill of the light that the walls throw back.
+-- The ceiling closes the room to the sun of the stage, so two lamps under it light the room and cast the shadows of its furniture, each a warm point light in a metal cup with a glowing bulb, over a dim fill of the light that the walls throw back.
 function FirstPerson:light(world, layer)
     local rig = self:rig()
     rig.sun.visible = false
-    rig.sky.intensity = 1.2
+    rig.sky.intensity = 2
     local primitives = graphics3d.primitives
     local cup = graphics3d.newMesh(primitives.cylinder({topRadius = 0.12, bottomRadius = 0.2, height = 0.12, radialSegments = 32}))
     local bulb = graphics3d.newMesh(primitives.sphere({radius = 0.07}))
