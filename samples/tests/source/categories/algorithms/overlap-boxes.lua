@@ -1,4 +1,4 @@
--- Overlap boxes without physics: fighters on a belt of depth rows whose punches reach the bodies of the other team only within the depth band, placed and read through float buffers in two calls per step, with a rest after every hit and the boxes of the overlap world drawn over them.
+-- Overlap boxes without physics: two teams of fighters on the wooden floor of a training hall, a belt of depth rows, whose punches reach the bodies of the other team only within the depth band, placed and read through float buffers in two calls per step, with a rest after every hit and the boxes of the overlap world drawn over them.
 local assets = require('haylen.assets')
 local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
@@ -8,6 +8,8 @@ local spatial2d = require('haylen.spatial2d')
 local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
+local Art = require('categories.algorithms.art')
+local Cover = require('categories.algorithms.cover')
 
 local OverlapBoxes = haylen.class('OverlapBoxes', AlgorithmTest)
 
@@ -29,7 +31,7 @@ local kBelt = {top = -340, bottom = 380, row = 40}
 
 function OverlapBoxes:enter()
     self:frame{
-        hint = 'Fighters of the blue and the red team wander a belt of depth rows and punch. A punch lands only on the other team within the depth band, a fighter flashes white when it is hit, and a pair rests after each hit.',
+        hint = 'Fighters of the blue and the red team wander the floor of a training hall and punch. A punch lands only on the other team within the depth band, a fighter flashes white when it is hit, and a pair rests after each hit.',
         code = OverlapBoxes.code,
         controls = {
             ui.toggle{id = 'boxes', text = 'Draw the boxes', checked = true, onChange = function(event) self.drawBoxes = event.checked end},
@@ -38,6 +40,7 @@ function OverlapBoxes:enter()
     }
     self.drawBoxes = true
     self.random = m.random(11)
+    self.floor = Cover('planks')
     self.sheets = {}
     for team, rule in ipairs(kTeams) do
         self.sheets[team] = assets.texture(rule.sheet, {filter = 'linear'})
@@ -49,7 +52,7 @@ function OverlapBoxes:enter()
     self.fighters = {}
     self.values = {}
     for index = 1, kFighters do
-        self.fighters[index] = {id = self.world:add(), team = index % 2 + 1, x = self.random:range(-720, 720), depth = self.random:range(-300, 340), facing = 1, punch = 0, flash = 0, vx = self.random:range(-80, 80), vy = self.random:range(-30, 30)}
+        self.fighters[index] = {id = self.world:add(), team = index % 2 + 1, x = self.random:range(-690, 690), depth = self.random:range(-300, 340), facing = 1, punch = 0, flash = 0, vx = self.random:range(-80, 80), vy = self.random:range(-30, 30)}
     end
     self.hits = 0
     self.reaches = {}
@@ -78,7 +81,7 @@ function OverlapBoxes:fixedUpdate(step)
     for index, fighter in ipairs(self.fighters) do
         fighter.x = fighter.x + fighter.vx * step
         fighter.depth = fighter.depth + fighter.vy * step
-        if math.abs(fighter.x) > 740 then
+        if math.abs(fighter.x) > 700 then
             fighter.vx = -fighter.vx
         end
         if fighter.depth < -320 or fighter.depth > 360 then
@@ -111,12 +114,14 @@ function OverlapBoxes:update(dt)
     self:status(string.format('%d fighters have landed %d %s so far.', kFighters, self.hits, self.hits == 1 and 'hit' or 'hits'))
 end
 
--- The fighters stand on a belt of rows painted on the floor, the lower ones in front, with the boxes of the overlap world over them when they are on.
+-- The fighters stand on the rows of the belt, painted on the floor, the lower ones in front, with the boxes of the overlap world over them when they are on.
 function OverlapBoxes:draw(area)
-    graphics2d.drawShape({-790, kBelt.top - 20, 1580, kBelt.bottom - kBelt.top + 40}, {radius = 16, color = '#FF2B2F3E', borderWidth = 3, borderColor = '#FF3A4560', layer = -2})
+    local top, height = kBelt.top - 50, kBelt.bottom - kBelt.top + 84
+    self.floor:paint(-776, top, 1552, height, -3, '#FFE8D8CC')
     for y = kBelt.top, kBelt.bottom - kBelt.row, kBelt.row * 2 do
-        graphics2d.drawRect({-780, y, 1560, kBelt.row}, '#14FFFFFF', {layer = -1})
+        graphics2d.drawRect({-776, y, 1552, kBelt.row}, '#2CFFF0D0', {layer = -2})
     end
+    Art.frame({-776, top, 1552, height}, -1)
     local order = self.order
     for _, fighter in ipairs(self.fighters) do
         order.source = fighter.punch > 0 and kPunching or kStanding
