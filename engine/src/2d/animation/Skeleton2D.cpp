@@ -470,6 +470,35 @@ class Skeleton2D::Reader final {
         }
     }
 
+    // The offsets that a deform gives a mesh, two for each vertex or weight. The skins that have the mesh share its deforms, so all of them have it with the same vertices.
+    [[nodiscard]] std::size_t countOffsets(std::size_t target, const std::string& attachment, const std::string& where, const std::string& in) const {
+        std::optional<std::size_t> count;
+        for (const Skin& skin : data.skins) {
+            const auto found = skin.slots[target].find(attachment);
+            if (found == skin.slots[target].end()) {
+                continue;
+            }
+
+            const Attachment& mesh = found->second;
+            if (mesh.kind != Attachment::Kind::Mesh) {
+                throw std::invalid_argument(describe("The deform" + in) + " names " + where + ", which is no mesh in the skin \"" + skin.name + "\".");
+            }
+
+            const std::size_t offsets = (mesh.isWeighted() ? mesh.influences.size() : mesh.vertices.size()) * 2;
+            if (count.value_or(offsets) != offsets) {
+                throw std::invalid_argument(describe("The deform" + in) + " names " + where + ", whose meshes in the skins of the skeleton have different numbers of vertices. Give the mesh the same vertices in every skin, or another name in one of them.");
+            }
+
+            count = offsets;
+        }
+
+        if (!count) {
+            throw std::invalid_argument(describe("The deform" + in) + " names " + where + ", which no skin has.");
+        }
+
+        return *count;
+    }
+
     void readDeformTracks(Clip2D& clip, const core::JsonReader& described, const std::string& in) const {
         for (const std::string& slotName : keysOf(described)) {
             const std::size_t target = slot(slotName, "The clip \"" + clip.name + "\"");
@@ -478,17 +507,7 @@ class Skeleton2D::Reader final {
                 const core::JsonReader list = attachments.at(attachmentName);
                 const std::string where = "the deform of \"" + attachmentName + "\" of the slot \"" + slotName + "\"" + in;
                 Clip2D::Track track{.property = Clip2D::Property::Deform, .target = target, .keys = keys(list, where, {"offsets"}, [](const core::JsonReader&, auto&) {}), .attachment = attachmentName};
-                const Attachment* mesh = nullptr;
-                for (const Skin& skin : data.skins) {
-                    const auto found = skin.slots[target].find(attachmentName);
-                    mesh = found != skin.slots[target].end() ? &found->second : mesh;
-                }
-
-                if (mesh == nullptr || mesh->kind != Attachment::Kind::Mesh) {
-                    throw std::invalid_argument(describe("The deform" + in) + " names \"" + attachmentName + "\" of the slot \"" + slotName + "\", which is no mesh.");
-                }
-
-                const std::size_t expected = (mesh->isWeighted() ? mesh->influences.size() : mesh->vertices.size()) * 2;
+                const std::size_t expected = countOffsets(target, attachmentName, "\"" + attachmentName + "\" of the slot \"" + slotName + "\"", in);
                 for (std::size_t index = 0; index < track.keys.size(); ++index) {
                     track.offsets.push_back(readFloats(list.item(index).at("offsets")));
 

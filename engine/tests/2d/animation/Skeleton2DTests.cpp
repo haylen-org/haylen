@@ -56,6 +56,9 @@ TEST_F(Skeleton2DTest, ExplainsBadFiles) {
     EXPECT_EQ(readError(fixture, (mesh + "[0, 1, 4294967296]}}}}}").c_str()), "The key \"skins.default.cape.cape.triangles[2]\" of \"hero.skeleton\" needs a whole number from 0 to 4294967295, not 4294967296.");
     EXPECT_EQ(readError(fixture, (mesh + "[0, 1, 3]}}}}}").c_str()), "A triangle of the attachment \"cape\" of the slot \"cape\" of \"hero.skeleton\" refers to a vertex that does not exist.");
 
+    const std::string wave = R"(, "clips": {"wave": {"deform": {"cape": {"cape": [{"offsets": [0, 0, 0, 0, 0, 0]}]}}}}})";
+    EXPECT_EQ(readError(fixture, (mesh + "[0, 1, 2]}}}, \"summer\": {\"cape\": {\"cape\": {\"type\": \"mesh\", \"vertices\": [0, 0, 10, 0, 10, 10, 0, 10], \"uvs\": [0, 0, 1, 0, 1, 1, 0, 1], \"triangles\": [0, 1, 2]}}}}" + wave).c_str()), "The deform in the clip \"wave\" of \"hero.skeleton\" names \"cape\" of the slot \"cape\", whose meshes in the skins of the skeleton have different numbers of vertices. Give the mesh the same vertices in every skin, or another name in one of them.");
+
     EXPECT_EQ(readError(fixture, R"({"bones": []})"), "The skeleton \"hero.skeleton\" needs at least one bone.");
     EXPECT_EQ(readError(fixture, R"({"bones": [{"name": "root"}], "bonus": 1})"), "The file \"hero.skeleton\" has the unknown key \"bonus\". It takes \"atlas\", \"bones\", \"slots\", \"skins\", \"ik\", \"transform\" or \"clips\".");
     EXPECT_EQ(readError(fixture, R"({"bones": [{"name": "root", "roation": 90}]})"), "The key \"bones[0]\" of \"hero.skeleton\" has the unknown key \"roation\". It takes \"name\", \"parent\", \"x\", \"y\", \"rotation\", \"scaleX\", \"scaleY\" or \"length\".");
