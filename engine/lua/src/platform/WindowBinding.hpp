@@ -30,8 +30,6 @@ class WindowBinding final {
 
   private:
     // What a call of the window answers with once the system took or refused it.
-    using Answer = std::function<void(haylen::platform::SystemAnswer)>;
-
     static constexpr std::array<std::string_view, 2> kFullscreenOptions{"display", "mode"};
     static constexpr std::array<std::string_view, 1> kMouseModeOptions{"raw"};
     static constexpr std::array<std::string_view, 2> kMouseRequestOptions{"raw", "owner"};
@@ -47,7 +45,6 @@ class WindowBinding final {
     static void pushArea(lua_State* L, const haylen::graphics::Viewport& viewport, const haylen::math::Rect2D& pixels);
     static void pushFoldChanged(lua_State* L, const haylen::core::Engine::WindowFoldChanged& event);
     static void pushCutoutsChanged(lua_State* L, const haylen::core::Engine::WindowCutoutsChanged& event);
-    static int ask(lua_State* L, int options, std::string_view function, const std::function<void(haylen::platform::Window& window, Answer answer)>& call);
 
     // The answer of a request of a script, which only the log hears since the request returns its connection.
     [[nodiscard]] static std::function<void(haylen::platform::SystemAnswer)> logAnswer(std::string_view function);

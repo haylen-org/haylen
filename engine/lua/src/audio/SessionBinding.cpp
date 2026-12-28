@@ -56,19 +56,8 @@ int SessionBinding::addSessionRequest(lua_State* L) {
 }
 
 int SessionBinding::endInterruptionAsync(lua_State* L) {
-    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const lua::Promise promise(engine);
-    if (promise.begin(L, 1, "audio.endInterruptionAsync")) {
-        // clang-format off
-        std::function<void(haylen::platform::SystemAnswer)> settled = engine.getSystem().awaitAnswer([&engine, promise](const haylen::platform::SystemAnswer& answer) {
-            platform::SystemAnswerBinding::settle(engine, promise, answer);
-        });
-        // clang-format on
-        getClient(L).endInterruption(haylen::platform::ContractAnswers::make(std::move(settled)));
-    }
-
-    promise.push(L);
-    return 1;
+    const haylen::audio::SessionClient client = getClient(L);
+    return platform::SystemAnswerBinding::ask(L, 1, "audio.endInterruptionAsync", [&client](platform::SystemAnswerBinding::Answer answer) { client.endInterruption(haylen::platform::ContractAnswers::make(std::move(answer))); });
 }
 
 int SessionBinding::session(lua_State* L) {

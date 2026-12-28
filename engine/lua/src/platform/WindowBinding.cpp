@@ -181,6 +181,7 @@ haylen::platform::Display::Mode WindowBinding::readMode(lua_State* L, int index)
 // Takes `setFullscreenAsync(enabled, {display, mode, owner, cancel})`, where `display` and `mode` choose the display that the window covers and a mode of it for exclusive fullscreen, and returns a promise of the answer.
 int WindowBinding::setFullscreen(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    haylen::platform::Window& window = engine.getWindow();
     const bool enabled = lua::Stack::read<bool>(L, 1);
     haylen::platform::Window::Fullscreen target;
     if (!lua_isnoneornil(L, 2)) {
@@ -196,26 +197,14 @@ int WindowBinding::setFullscreen(lua_State* L) {
     }
 
     if (target.display.empty() && !target.mode) {
-        return ask(L, 2, "window.setFullscreenAsync", [enabled](haylen::platform::Window& window, Answer answer) { window.setFullscreen(enabled, std::move(answer)); });
+        return SystemAnswerBinding::ask(L, 2, "window.setFullscreenAsync", [enabled, &window](SystemAnswerBinding::Answer answer) { window.setFullscreen(enabled, std::move(answer)); });
     }
 
     luaL_argcheck(L, enabled, 2, "a display or a mode only goes with true");
 
     // A display that is not connected or a mode that it does not list raises before the call waits for an answer.
     static_cast<void>(haylen::platform::FullscreenTarget::resolve(engine.getDisplays().getAll(), engine.getDisplays().getWindowDisplay().id, target));
-    return ask(L, 2, "window.setFullscreenAsync", [&target](haylen::platform::Window& window, Answer answer) { window.enterFullscreen(target, std::move(answer)); });
-}
-
-// Makes a call of the window and pushes the promise that its answer settles at the next frame, tied to the `owner` and the `cancel` of the options at index. The window keeps a call that the owner or the cancellation gives up later, since a request to the system cannot be taken back.
-int WindowBinding::ask(lua_State* L, int options, std::string_view function, const std::function<void(haylen::platform::Window& window, Answer answer)>& call) {
-    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const lua::Promise promise(engine);
-    if (promise.begin(L, options, function)) {
-        call(engine.getWindow(), engine.getSystem().awaitAnswer([&engine, promise](const haylen::platform::SystemAnswer& answer) { SystemAnswerBinding::settle(engine, promise, answer); }));
-    }
-
-    promise.push(L);
-    return 1;
+    return SystemAnswerBinding::ask(L, 2, "window.setFullscreenAsync", [&target, &window](SystemAnswerBinding::Answer answer) { window.enterFullscreen(target, std::move(answer)); });
 }
 
 int WindowBinding::resizable(lua_State* L) {
@@ -333,7 +322,8 @@ int WindowBinding::setMouseMode(lua_State* L) {
     }
 
     haylen::platform::Window::requireMouseModeOptions(mode, options);
-    return ask(L, 2, "window.setMouseModeAsync", [mode, &options](haylen::platform::Window& window, Answer answer) { window.setMouseMode(mode, options, std::move(answer)); });
+    haylen::platform::Window& window = lua::Runtime::getEngine(L).getWindow();
+    return SystemAnswerBinding::ask(L, 2, "window.setMouseModeAsync", [mode, &options, &window](SystemAnswerBinding::Answer answer) { window.setMouseMode(mode, options, std::move(answer)); });
 }
 
 int WindowBinding::setKeyboardVisible(lua_State* L) {
@@ -349,7 +339,8 @@ int WindowBinding::orientation(lua_State* L) {
 int WindowBinding::lockOrientation(lua_State* L) {
     const auto orientation = lua::Stack::read<haylen::platform::Orientation>(L, 1);
     lua::Promise::checkOptions(L, 2);
-    return ask(L, 2, "window.lockOrientationAsync", [orientation](haylen::platform::Window& window, Answer answer) { window.lockOrientation(orientation, std::move(answer)); });
+    haylen::platform::Window& window = lua::Runtime::getEngine(L).getWindow();
+    return SystemAnswerBinding::ask(L, 2, "window.lockOrientationAsync", [orientation, &window](SystemAnswerBinding::Answer answer) { window.lockOrientation(orientation, std::move(answer)); });
 }
 
 // Returns the fold across the window as a table with its `bounds` in design units, its `axis`, its `state` and whether it is `separating` and `occluding`, or `nil` without one.
@@ -554,7 +545,8 @@ int WindowBinding::keepScreenOn(lua_State* L) {
 int WindowBinding::setKeepScreenOn(lua_State* L) {
     const bool kept = lua::Stack::read<bool>(L, 1);
     lua::Promise::checkOptions(L, 2);
-    return ask(L, 2, "window.setKeepScreenOnAsync", [kept](haylen::platform::Window& window, Answer answer) { window.setKeepScreenOn(kept, std::move(answer)); });
+    haylen::platform::Window& window = lua::Runtime::getEngine(L).getWindow();
+    return SystemAnswerBinding::ask(L, 2, "window.setKeepScreenOnAsync", [kept, &window](SystemAnswerBinding::Answer answer) { window.setKeepScreenOn(kept, std::move(answer)); });
 }
 
 int WindowBinding::frameRate(lua_State* L) {

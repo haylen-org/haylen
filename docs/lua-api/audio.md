@@ -1129,6 +1129,7 @@ Asks the system for the sound that an interruption took, and returns a promise. 
 
 - The promise resolves without a value once the system gave the sound, after the voices play on and `audioResumed` was published. It resolves at once when nothing interrupts the app.
 - It rejects with the code `denied` and the reason while the system keeps the sound, such as during a phone call. The interruption then goes on, and its end resumes the voices as always.
+- It rejects with the code `unsupported` and the reason when the audio session of a plugin or a port takes no such request.
 - It rejects with the code `cancelled` when its owner ended or its cancellation came first, while the request to the system goes on.
 
 | Option | Type | Default | Description |

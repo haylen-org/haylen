@@ -6,6 +6,7 @@
 
 #include "audio/MixerFixture.hpp"
 #include "haylen/audio/Audio.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/platform/AudioSessionClient.hpp"
 #include "haylen/platform/ContractAnswers.hpp"
@@ -70,6 +71,13 @@ TEST_F(AudioSessionTest, ScriptsAskForTheSoundThatAnInterruptionTook) {
     fixture.runLua("ask()");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "2"; }));
     EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "denied: A call keeps the sound. true | granted false");
+
+    // A session that takes no such request refuses it at once, which the promise tells too.
+    session.answers.endInterruption = [](HaylenCallback) { throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "This session keeps its sound."); };
+    fixture.engine().getService<haylen::audio::Audio>().getMixer().beginInterruption();
+    fixture.runLua("ask()");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "3"; }));
+    EXPECT_NE(fixture.lua("return answers[3]").find("unsupported: "), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
