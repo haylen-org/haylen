@@ -16,7 +16,8 @@ vec3 haylen_fit_gamut(vec3 light, vec3 weights) {
         return vec3(0.0);
     }
 
-    return luminance + (light - luminance) * (luminance / (luminance - lowest));
+    // The lowest channel subtracts itself, so it ends at 0 and never a rounding below it, which a power after the fit could not take.
+    return (light - lowest) * (luminance / (luminance - lowest));
 }
 @end
 

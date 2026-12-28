@@ -5806,6 +5806,36 @@ TEST_P(GpuRenderer3DTest, TakesTheLightOfAViewThroughEveryCurveLookAndGrading) {
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x808080FFU));
 }
 
+// A bright yellow whose blue the saturation takes below 0 comes into the gamut with its blue at 0 in every pixel, so the contrast after it keeps the glow smooth, while a blue that a rounding left below 0 would turn single pixels into noise.
+TEST_P(GpuRenderer3DTest, KeepsABrightSaturatedGlowSmoothThroughTheContrast) {
+    graphics::Image ramp(kSize, kSize);
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const float light = 0.7F + 0.3F * static_cast<float>(x + y) / static_cast<float>(2 * kSize);
+            ramp.setPixel(x, y, {.r = light, .g = light, .b = light, .a = 1.0F});
+        }
+    }
+
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(ramp, {.mipmaps = false});
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFD21EFFU), .emissiveTexture = texture, .emissiveStrength = 14.0F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}, .transform = getSquare({kSize * 0.5F, kSize * 0.5F}, kSize * 0.5F)}));
+    camera.post.toneMapping = "neutral";
+    camera.post.grading.saturation = 1.06F;
+    camera.post.grading.contrast = 1.04F;
+
+    const graphics::Image image = readScene();
+    float largest = 0.0F;
+    for (int y = kSize / 4; y < kSize * 3 / 4; ++y) {
+        for (int x = kSize / 4; x < kSize * 3 / 4; ++x) {
+            const math::Color pixel = image.getPixel(x, y);
+            const math::Color next = image.getPixel(x + 1, y);
+            largest = std::max({largest, std::abs(pixel.r - next.r), std::abs(pixel.g - next.g), std::abs(pixel.b - next.b)});
+        }
+    }
+
+    EXPECT_LT(largest, 0.03F);
+}
+
 // A camera that adapts its exposure takes a dim gray wall to middle gray at once in the first frame of its view, then follows a wall twice as bright only by the speed of its adaptation, and stops at the most stops of its range for a wall too dark to reach middle gray.
 TEST_P(GpuRenderer3DTest, AdaptsTheExposureOfAViewTowardMiddleGray) {
     const Device::Capabilities& able = fixture->engine().getGraphics().getGpu().getCapabilities();
