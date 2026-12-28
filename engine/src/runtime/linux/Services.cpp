@@ -174,7 +174,14 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     runtime.addObserver(std::make_unique<Network>());
     runtime.addObserver(std::make_unique<Memory>());
     runtime.addObserver(std::make_unique<AudioPorts>(audioRoute));
-    runtime.setPhases({.launch = [accessibility] { accessibility->start(); }, .end = [fonts] { fonts->release(); }});
+    // clang-format off
+    runtime.setPhases({
+        .launch = [accessibility] { accessibility->start(); },
+        .end = [accessibility, fonts] {
+            accessibility->stop();
+            fonts->release();
+        }});
+    // clang-format on
 }
 
 std::shared_ptr<io::Package> Services::openBundledPackage() {

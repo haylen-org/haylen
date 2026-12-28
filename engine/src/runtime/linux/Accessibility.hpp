@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -26,6 +28,9 @@ class Accessibility final {
   public:
     // Connects to the accessibility bus in the background, embeds the app in its registry and follows whether assistive technologies run.
     void start();
+
+    // Leaves both buses as the process ends, and an answer that is still on its way reaches nothing.
+    void stop();
 
     // Whether an assistive technology runs, as the bus reports, or asked for the elements of the app.
     [[nodiscard]] bool isWanted() const noexcept;
@@ -77,6 +82,12 @@ class Accessibility final {
         Introspect introspect = nullptr;
         Dispatch dispatch = nullptr;
         std::array<void*, 8> padding{};
+    };
+
+    // What an asynchronous call of the bus hands its callback. GLib delivers every answer in a later turn of its main context, which outlives the process that asked, such as in the tests that start one after another.
+    struct Question {
+        Accessibility& asker;
+        core::Lifetime lifetime;
     };
 
     // The root of the accessible tree of a native view on the bus, and the element of the node of the view that embeds it with the output of its window, or 0 while no element shows the view.
@@ -261,13 +272,18 @@ class Accessibility final {
     void (*connect)(const char* address, int flags, void* observer, void* cancellable, ReadyCallback callback, void* data) = nullptr;
     void* (*connectFinish)(void* result, void** error) = nullptr;
     unsigned int (*registerSubtree)(void* connection, const char* path, const SubtreeTable* table, int flags, void* data, void (*destroy)(void*), void** error) = nullptr;
+    int (*unregisterSubtree)(void* connection, unsigned int registration) = nullptr;
     unsigned int (*registerObject)(void* connection, const char* path, void* interface, const InterfaceTable* table, void* data, void (*destroy)(void*), void** error) = nullptr;
+    int (*unregisterObject)(void* connection, unsigned int registration) = nullptr;
     int (*emitSignal)(void* connection, const char* destination, const char* path, const char* interface, const char* signal, void* parameters, void** error) = nullptr;
     unsigned int (*subscribe)(void* connection, const char* sender, const char* interface, const char* member, const char* path, const char* argument, int flags, SignalCallback callback, void* data, void (*release)(void*)) = nullptr;
+    void (*unsubscribe)(void* connection, unsigned int subscription) = nullptr;
+    void (*unrefObject)(void* object) = nullptr;
     const char* (*getUniqueName)(void* connection) = nullptr;
     void (*returnValue)(void* invocation, void* value) = nullptr;
     void (*returnError)(void* invocation, const char* name, const char* message) = nullptr;
     void* (*parseNode)(const char* xml, void** error) = nullptr;
+    void (*unrefNode)(void* node) = nullptr;
     void* (*lookupInterface)(void* node, const char* name) = nullptr;
     void* (*refInterface)(void* info) = nullptr;
     void* (*newVariant)(const char* format, ...) = nullptr;
@@ -288,8 +304,13 @@ class Accessibility final {
     static const InterfaceTable kCacheTable;
     static const SubtreeTable kSubtreeTable;
 
+    core::LifetimeSource serving;
+    void* session = nullptr;
     void* bus = nullptr;
     void* node = nullptr;
+    unsigned int statusSubscription = 0;
+    unsigned int subtree = 0;
+    unsigned int cache = 0;
     std::string uniqueName;
     std::string parentName;
     std::string parentPath = kNullPath;
@@ -304,6 +325,10 @@ class Accessibility final {
     std::unordered_map<std::uint64_t, Plug> plugs;
 
     [[nodiscard]] bool load(void* library);
+
+    // The data of an asynchronous call, which its callback takes back with `takeAsker`, null once the accessibility stopped.
+    [[nodiscard]] void* ask();
+    [[nodiscard]] static Accessibility* takeAsker(void* data);
 
     static void sessionReady(void* source, void* result, void* data);
     static void statusRead(void* source, void* result, void* data);

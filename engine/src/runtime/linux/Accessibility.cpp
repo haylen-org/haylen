@@ -32,35 +32,75 @@ void Accessibility::start() {
 
     node = parseNode(kIntrospection, nullptr);
     if (node != nullptr) {
-        busGet(kSessionBus, nullptr, sessionReady, this);
+        busGet(kSessionBus, nullptr, sessionReady, ask());
+    }
+}
+
+void Accessibility::stop() {
+    serving.restart();
+
+    if (void* served = std::exchange(bus, nullptr); served != nullptr) {
+        unregisterSubtree(served, subtree);
+        unregisterObject(served, cache);
+        unrefObject(served);
+    }
+
+    if (void* followed = std::exchange(session, nullptr); followed != nullptr) {
+        unsubscribe(followed, statusSubscription);
+        unrefObject(followed);
+    }
+
+    if (void* described = std::exchange(node, nullptr); described != nullptr) {
+        unrefNode(described);
     }
 }
 
 bool Accessibility::load(void* library) {
-    return Glib::find(library, busGet, "g_bus_get") && Glib::find(library, busGetFinish, "g_bus_get_finish") && Glib::find(library, call, "g_dbus_connection_call") && Glib::find(library, callFinish, "g_dbus_connection_call_finish") && Glib::find(library, connect, "g_dbus_connection_new_for_address") && Glib::find(library, connectFinish, "g_dbus_connection_new_for_address_finish") && Glib::find(library, registerSubtree, "g_dbus_connection_register_subtree") && Glib::find(library, registerObject, "g_dbus_connection_register_object") && Glib::find(library, emitSignal, "g_dbus_connection_emit_signal") && Glib::find(library, subscribe, "g_dbus_connection_signal_subscribe") && Glib::find(library, getUniqueName, "g_dbus_connection_get_unique_name") && Glib::find(library, returnValue, "g_dbus_method_invocation_return_value") && Glib::find(library, returnError, "g_dbus_method_invocation_return_dbus_error") && Glib::find(library, parseNode, "g_dbus_node_info_new_for_xml") && Glib::find(library, lookupInterface, "g_dbus_node_info_lookup_interface") && Glib::find(library, refInterface, "g_dbus_interface_info_ref") && Glib::find(library, newVariant, "g_variant_new") && Glib::find(library, unpack, "g_variant_get") && Glib::find(library, getChild, "g_variant_get_child_value") && Glib::find(library, countChildren, "g_variant_n_children") && Glib::find(library, getString, "g_variant_get_string") && Glib::find(library, getBoolean, "g_variant_get_boolean") && Glib::find(library, getInner, "g_variant_get_variant") && Glib::find(library, unref, "g_variant_unref") && Glib::find(library, newBuilder, "g_variant_builder_new") && Glib::find(library, addToBuilder, "g_variant_builder_add") && Glib::find(library, endBuilder, "g_variant_builder_end") && Glib::find(library, unrefBuilder, "g_variant_builder_unref") && Glib::find(library, allocateZeroed, "g_malloc0");
+    return Glib::find(library, busGet, "g_bus_get") && Glib::find(library, busGetFinish, "g_bus_get_finish") && Glib::find(library, call, "g_dbus_connection_call") && Glib::find(library, callFinish, "g_dbus_connection_call_finish") && Glib::find(library, connect, "g_dbus_connection_new_for_address") && Glib::find(library, connectFinish, "g_dbus_connection_new_for_address_finish") && Glib::find(library, registerSubtree, "g_dbus_connection_register_subtree") && Glib::find(library, unregisterSubtree, "g_dbus_connection_unregister_subtree") && Glib::find(library, registerObject, "g_dbus_connection_register_object") && Glib::find(library, unregisterObject, "g_dbus_connection_unregister_object") && Glib::find(library, emitSignal, "g_dbus_connection_emit_signal") && Glib::find(library, subscribe, "g_dbus_connection_signal_subscribe") && Glib::find(library, unsubscribe, "g_dbus_connection_signal_unsubscribe") && Glib::find(library, unrefObject, "g_object_unref") && Glib::find(library, getUniqueName, "g_dbus_connection_get_unique_name") && Glib::find(library, returnValue, "g_dbus_method_invocation_return_value") && Glib::find(library, returnError, "g_dbus_method_invocation_return_dbus_error") && Glib::find(library, parseNode, "g_dbus_node_info_new_for_xml") && Glib::find(library, unrefNode, "g_dbus_node_info_unref") && Glib::find(library, lookupInterface, "g_dbus_node_info_lookup_interface") && Glib::find(library, refInterface, "g_dbus_interface_info_ref") && Glib::find(library, newVariant, "g_variant_new") && Glib::find(library, unpack, "g_variant_get") && Glib::find(library, getChild, "g_variant_get_child_value") && Glib::find(library, countChildren, "g_variant_n_children") && Glib::find(library, getString, "g_variant_get_string") && Glib::find(library, getBoolean, "g_variant_get_boolean") && Glib::find(library, getInner, "g_variant_get_variant") && Glib::find(library, unref, "g_variant_unref") && Glib::find(library, newBuilder, "g_variant_builder_new") && Glib::find(library, addToBuilder, "g_variant_builder_add") && Glib::find(library, endBuilder, "g_variant_builder_end") && Glib::find(library, unrefBuilder, "g_variant_builder_unref") && Glib::find(library, allocateZeroed, "g_malloc0");
 }
 
 bool Accessibility::isWanted() const noexcept {
     return bus != nullptr && (enabled || screenReader || asked);
 }
 
+void* Accessibility::ask() {
+    return std::make_unique<Question>(*this, serving.getLifetime()).release();
+}
+
+Accessibility* Accessibility::takeAsker(void* data) {
+    const std::unique_ptr<Question> question(static_cast<Question*>(data));
+    return question->lifetime.isEnded() ? nullptr : &question->asker;
+}
+
 void Accessibility::sessionReady(void*, void* result, void* data) {
-    BoundaryGuard::run(__func__, [&] { static_cast<Accessibility*>(data)->openSession(result); });
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (Accessibility* asker = takeAsker(data); asker != nullptr) {
+            asker->openSession(result);
+        }
+    });
+    // clang-format on
 }
 
 void Accessibility::openSession(void* result) {
-    void* session = busGetFinish(result, nullptr);
+    session = busGetFinish(result, nullptr);
     if (session == nullptr) {
         return;
     }
 
-    subscribe(session, "org.a11y.Bus", "org.freedesktop.DBus.Properties", "PropertiesChanged", "/org/a11y/bus", "org.a11y.Status", 0, statusChanged, this, nullptr);
-    call(session, "org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", "GetAll", newVariant("(s)", "org.a11y.Status"), "(a{sv})", 0, kTimeoutMilliseconds, nullptr, statusRead, this);
-    call(session, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", nullptr, "(s)", 0, kTimeoutMilliseconds, nullptr, addressRead, this);
+    statusSubscription = subscribe(session, "org.a11y.Bus", "org.freedesktop.DBus.Properties", "PropertiesChanged", "/org/a11y/bus", "org.a11y.Status", 0, statusChanged, this, nullptr);
+    call(session, "org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", "GetAll", newVariant("(s)", "org.a11y.Status"), "(a{sv})", 0, kTimeoutMilliseconds, nullptr, statusRead, ask());
+    call(session, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", nullptr, "(s)", 0, kTimeoutMilliseconds, nullptr, addressRead, ask());
 }
 
 void Accessibility::statusRead(void* source, void* result, void* data) {
-    BoundaryGuard::run(__func__, [&] { static_cast<Accessibility*>(data)->readStatus(source, result); });
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (Accessibility* asker = takeAsker(data); asker != nullptr) {
+            asker->readStatus(source, result);
+        }
+    });
+    // clang-format on
 }
 
 void Accessibility::readStatus(void* source, void* result) {
@@ -108,7 +148,13 @@ void Accessibility::applyStatus(void* entries) {
 }
 
 void Accessibility::addressRead(void* source, void* result, void* data) {
-    BoundaryGuard::run(__func__, [&] { static_cast<Accessibility*>(data)->openBus(source, result); });
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (Accessibility* asker = takeAsker(data); asker != nullptr) {
+            asker->openBus(source, result);
+        }
+    });
+    // clang-format on
 }
 
 void Accessibility::openBus(void* source, void* result) {
@@ -118,14 +164,20 @@ void Accessibility::openBus(void* source, void* result) {
     }
 
     void* address = getChild(reply, 0);
-    connect(getString(address, nullptr), kConnectionFlags, nullptr, nullptr, busReady, this);
+    connect(getString(address, nullptr), kConnectionFlags, nullptr, nullptr, busReady, ask());
     unref(address);
     unref(reply);
 }
 
 // The objects of the app answer under one path, and the registry of the bus lists the app once it embeds its root.
 void Accessibility::busReady(void*, void* result, void* data) {
-    BoundaryGuard::run(__func__, [&] { static_cast<Accessibility*>(data)->serve(result); });
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (Accessibility* asker = takeAsker(data); asker != nullptr) {
+            asker->serve(result);
+        }
+    });
+    // clang-format on
 }
 
 void Accessibility::serve(void* result) {
@@ -135,15 +187,21 @@ void Accessibility::serve(void* result) {
     }
 
     uniqueName = getUniqueName(bus);
-    registerSubtree(bus, kPrefix, &kSubtreeTable, kDispatchToUnenumerated, this, nullptr, nullptr);
-    registerObject(bus, kCachePath, lookupInterface(node, kCache), &kCacheTable, this, nullptr, nullptr);
+    subtree = registerSubtree(bus, kPrefix, &kSubtreeTable, kDispatchToUnenumerated, this, nullptr, nullptr);
+    cache = registerObject(bus, kCachePath, lookupInterface(node, kCache), &kCacheTable, this, nullptr, nullptr);
     embedPlugs();
-    call(bus, "org.a11y.atspi.Registry", kRootPath, kSocket, "Embed", newVariant("((so))", uniqueName.c_str(), kRootPath), "((so))", 0, kTimeoutMilliseconds, nullptr, embedded, this);
+    call(bus, "org.a11y.atspi.Registry", kRootPath, kSocket, "Embed", newVariant("((so))", uniqueName.c_str(), kRootPath), "((so))", 0, kTimeoutMilliseconds, nullptr, embedded, ask());
 }
 
 // The registry answers with the desktop, the parent of the root of the app.
 void Accessibility::embedded(void* source, void* result, void* data) {
-    BoundaryGuard::run(__func__, [&] { static_cast<Accessibility*>(data)->readParent(source, result); });
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        if (Accessibility* asker = takeAsker(data); asker != nullptr) {
+            asker->readParent(source, result);
+        }
+    });
+    // clang-format on
 }
 
 void Accessibility::readParent(void* source, void* result) {
