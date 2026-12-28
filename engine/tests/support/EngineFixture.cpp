@@ -271,10 +271,10 @@ bool EngineFixture::canTakeFrame() {
 }
 
 void EngineFixture::waitUntilTheGpuTakesAFrame() {
-    const auto deadline = std::chrono::steady_clock::now() + kGpuTimeout;
+    const auto deadline = std::chrono::steady_clock::now() + kCompileTimeout;
     while (!canTakeFrame()) {
         if (std::chrono::steady_clock::now() > deadline) {
-            throw std::runtime_error(std::format("The GPU did not finish its frames in flight within {} seconds.", kGpuTimeout.count()));
+            throw std::runtime_error(std::format("The GPU did not finish its frames in flight within {} seconds.", kCompileTimeout.count()));
         }
 
         EventLoop::yield();

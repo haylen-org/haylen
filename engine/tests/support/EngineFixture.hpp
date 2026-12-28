@@ -36,7 +36,7 @@ namespace haylen::test {
 // A running app on the headless device with an in-memory package, which the player plays in a process of the fixture the way the runtime of a platform plays it, with a C++ application, by default one that does nothing, so the tests of the core run without Lua. The fixtures of a test program live one after another, since one process lives at a time.
 class EngineFixture {
   public:
-    // The time that a device may take to compile the programs that views of 3D need, which a processor that draws in place of a GPU takes for most of a minute.
+    // The time that a device may take to compile the programs that views of 3D need, which a processor that draws in place of a GPU takes for most of a minute. Such a processor compiles some of them only inside the first frame that draws with them, so the end of that frame and the read of its image wait as long.
     static constexpr std::chrono::seconds kCompileTimeout{60};
 
     // Makes the application of the fixture when a test gives none, at the start and at every restart.
@@ -140,9 +140,6 @@ class EngineFixture {
     EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Application> application, Options options, ApplicationMaker maker);
 
   private:
-    // The time that the GPU may take to finish a frame before a test fails.
-    static constexpr std::chrono::seconds kGpuTimeout{10};
-
     // A compute program that views of 3D run, with its shader package and the storage buffers it binds, which a device that binds fewer never runs.
     struct ViewProgram {
         std::string_view package;

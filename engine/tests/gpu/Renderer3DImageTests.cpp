@@ -695,29 +695,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
 
     // Reads the pixels of the render target back, after the frames that drew it.
     [[nodiscard]] graphics::Image readTarget(const graphics::RenderTarget& read) {
-        std::optional<graphics::Image> image;
-        std::string failure;
-        bool done = false;
-        // The read ends with this call, so a read that the wait gave up on never writes into it later.
-        const core::LifetimeSource reading;
-        // clang-format off
-        fixture->engine().getGraphics().readTarget(read, [&](core::Result<graphics::Image> pixels) {
-            if (pixels.isOk()) {
-                image = std::move(pixels).getValue();
-            } else {
-                failure = pixels.getFailure().message;
-            }
-
-            done = true;
-        }, reading.getLifetime());
-        // clang-format on
-        EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the target never finished.";
-        if (!image) {
-            ADD_FAILURE() << failure;
-            return graphics::Image(1, 1, math::Color::transparent());
-        }
-
-        return std::move(*image);
+        return test::ViewCapture3D::read(*fixture, read);
     }
 
     // The light of the small bright spots that a view under temporal antialiasing shows in the last of a row of frames, squared so that spots smeared over their neighbors count for less. The view of each frame takes the camera that `place` gives it for the frames that are left, and keeps its last image after them. The row starts a history of its own once the programs of the view are ready, and each of its frames has its own offset of the jitter, so every run measures the same frame.
