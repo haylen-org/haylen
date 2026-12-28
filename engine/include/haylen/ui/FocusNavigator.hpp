@@ -473,7 +473,10 @@ class FocusNavigator final {
     void remember(const Frame& frame, const Target& next);
     void keepControl(const Target& next);
     void restore();
-    void focusNearest();
+    void park(const Gui& gui, TargetId item);
+    void parkHistory();
+    void focusNearest(const Gui* gui, const math::Rect2D& from);
+    bool resumeFocus(const KeyState& keys);
     void unpark();
     void enterSought();
     void focusOverlay();
@@ -490,6 +493,9 @@ class FocusNavigator final {
 
     // The control that had the focus in each GUI that stopped drawing its controls, such as the GUI of a covered scene.
     std::vector<std::pair<const Gui*, TargetId>> parked;
+
+    // Where the focus was when the GUI that held it left the GUIs that share the focus with it and nothing took the focus, so the next direction goes on from there.
+    std::optional<math::Rect2D> lostPlace;
 
     // The GUI that came, whose first control `seekFocus` asks for, and that control once it took the focus and until the player acts on it.
     const Gui* sought = nullptr;
@@ -565,6 +571,7 @@ class FocusNavigator final {
     bool cancelPressed = false;
     bool editing = false;
     bool focusedPlay = false;
+    bool focusedShared = false;
     bool cancelAnswered = false;
     bool acceptAnswered = false;
     bool focusAnswered = false;

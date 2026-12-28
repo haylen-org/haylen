@@ -341,6 +341,64 @@ TEST_F(FocusTest, MovesBetweenGuisThatShareTheFocus) {
     EXPECT_TRUE(isFocused(*bar, "pause"));
 }
 
+// A list under a page that opened over it gives the focus back to its row once it shows again, also when something else covered the page before both left.
+TEST_F(FocusTest, GivesTheFocusBackToAGuiUnderSeveralOthers) {
+    auto list = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "first", "text": "First"}, {"kind": "button", "id": "second", "text": "Second"}]})");
+    list->command(getUi().getContext(), "second", "focus", core::Json::object());
+    frames(2);
+    button(input::GamepadButton::DpadDown);
+    ASSERT_TRUE(isFocused(*list, "second"));
+
+    auto page = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "play", "text": "Play", "autofocus": true}]})");
+    list->setVisible(false);
+    frames(2);
+    ASSERT_TRUE(isFocused(*page, "play"));
+
+    page->setVisible(false);
+    frames(2);
+    getUi().unmount(*page);
+    list->setVisible(true);
+    frames(2);
+    EXPECT_TRUE(isFocused(*list, "second"));
+}
+
+// A page that shows again while the sheet over it still slides away takes the focus back once the sheet left.
+TEST_F(FocusTest, GivesTheFocusBackOnceASheetThatLeavesStopsDrawing) {
+    auto page = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "first", "text": "First"}, {"kind": "button", "id": "second", "text": "Second"}]})");
+    page->command(getUi().getContext(), "second", "focus", core::Json::object());
+    frames(2);
+    button(input::GamepadButton::DpadDown);
+    ASSERT_TRUE(isFocused(*page, "second"));
+
+    page->setVisible(false);
+    frames(2);
+    auto sheet = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "close", "text": "Close", "autofocus": true}]})", Placement::Screen, 1);
+    frames(2);
+    page->setVisible(true);
+    frames(2);
+    ASSERT_TRUE(isFocused(*sheet, "close"));
+
+    getUi().unmount(*sheet);
+    frames(2);
+    EXPECT_TRUE(isFocused(*page, "second"));
+}
+
+// A panel that closes with the focus leaves a player who navigates a way on: the next direction reaches the nearest control of the GUIs that share the focus with it.
+TEST_F(FocusTest, GoesOnFromAPanelThatClosedAmongTheGuisThatShareTheFocus) {
+    auto dock = mount(R"({"kind": "row", "anchor": "stretchBottom", "height": 100, "children": [{"kind": "button", "id": "home", "text": "Home"}, {"kind": "button", "id": "music", "text": "Music"}]})", Placement::Screen, 1);
+    auto panel = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "button", "id": "play", "text": "Play", "autofocus": true}]})");
+    dock->setSharedFocus(true);
+    panel->setSharedFocus(true);
+    button(input::GamepadButton::DpadUp);
+    ASSERT_TRUE(isFocused(*panel, "play"));
+
+    getUi().unmount(*panel);
+    frames(2);
+    EXPECT_EQ(getUi().getFocus().getFocusedGui(), nullptr);
+    button(input::GamepadButton::DpadDown);
+    EXPECT_TRUE(isFocused(*dock, "home"));
+}
+
 // A GUI that went away with the focus is never read again, since the focus keeps with each node whether its GUI shares the focus.
 TEST_F(FocusTest, ForgetsAGuiThatWentAwayWithTheFocus) {
     auto first = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "a", "text": "A", "autofocus": true}]})");

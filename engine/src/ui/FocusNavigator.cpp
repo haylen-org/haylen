@@ -128,6 +128,10 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
         cancel(current);
     }
 
+    if (current == nullptr && resumeFocus(keys)) {
+        return;
+    }
+
     // The directions, accept and menu of a play area belong to the game, which reads them from the action map.
     if (current == nullptr || current->play || takeRevealing(*current, keys, accept)) {
         return;
@@ -149,6 +153,19 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
             return;
         }
     }
+}
+
+// The first direction after the focus left with its GUI, such as a panel that the player closed, brings it to the control nearest to where it was among the GUIs that share the focus.
+bool FocusNavigator::resumeFocus(const KeyState& keys) {
+    const bool directed = std::ranges::any_of(kDirectionActions, [&keys](const auto& entry) { return keys.isPressed(entry.first); });
+    if (!lostPlace || !directed) {
+        return false;
+    }
+
+    const math::Rect2D from = *std::exchange(lostPlace, std::nullopt);
+    ringVisible = true;
+    focusNearest(nullptr, from);
+    return true;
 }
 
 // A direction or accept while the focused control lies outside the clip of its pane, such as an item that the wheel scrolled away, brings it back into view instead of moving or pressing.
@@ -433,6 +450,9 @@ bool FocusNavigator::focusFirstSince(std::size_t first) {
 void FocusNavigator::endDraw() {
     const TargetId active = items.getActive();
     const TargetId lost = hasLostView() ? focusId : 0;
+    const math::Rect2D place = focusedBounds;
+    const bool leaves = focusedShared && !cleared;
+    const bool dropped = cleared;
     std::swap(drawn, building);
     levels.clear();
     notices.clear();
@@ -456,16 +476,16 @@ void FocusNavigator::endDraw() {
     editedAtEnd = active;
     activeAtEnd = active != 0 ? active : heldId;
 
+    parkHistory();
     if (find(drawn, focusId) == nullptr && focusedItem != 0 && (focusId == focusedItem || focusId == 0)) {
         const bool draws = hasTargets(focusedGui);
-        if (!draws) {
-            std::erase_if(parked, [this](const auto& entry) { return entry.first == focusedGui; });
-            parked.emplace_back(focusedGui, focusedItem);
+        if (!draws && focusedGui != nullptr) {
+            park(*focusedGui, focusedItem);
         }
 
         restore();
         if (!cleared && !awaited && draws && focusId == 0) {
-            focusNearest();
+            focusNearest(focusedGui, focusedBounds);
         }
     }
 
@@ -473,6 +493,12 @@ void FocusNavigator::endDraw() {
     focusOverlay();
     unpark();
     enterSought();
+
+    if (dropped || find(drawn, focusId) != nullptr) {
+        lostPlace.reset();
+    } else if (leaves) {
+        lostPlace = place;
+    }
 
     // A control that its area showed stays in view once the area gets smaller, such as when a bar comes, while one that the player scrolled away stays there.
     if (lost != 0 && lost == focusId) {
@@ -505,6 +531,7 @@ void FocusNavigator::hold(const Target* focused) {
     const Node* node = focused != nullptr ? &drawn.nodes[focused->node] : nullptr;
     focusedItem = focused != nullptr ? focused->id : 0;
     focusedPlay = focused != nullptr && focused->play;
+    focusedShared = node != nullptr && node->gui != nullptr && node->gui->hasSharedFocus();
     focusedGui = node != nullptr ? node->gui : nullptr;
     focusedHandle = node != nullptr ? node->handle : NodeHandle();
     focusedName.assign(node != nullptr ? std::string_view(node->name) : std::string_view());
@@ -587,8 +614,27 @@ void FocusNavigator::parkFocus() {
         return;
     }
 
-    std::erase_if(parked, [this](const auto& entry) { return entry.first == focusedGui; });
-    parked.emplace_back(focusedGui, focusedItem);
+    park(*focusedGui, focusedItem);
+}
+
+void FocusNavigator::park(const Gui& gui, TargetId item) {
+    std::erase_if(parked, [&gui](const auto& entry) { return entry.first == &gui; });
+    parked.emplace_back(&gui, item);
+}
+
+// A GUI that stops drawing after the focus left it for another GUI, such as the list under a scene that opened over it, keeps the control that the focus left there, whatever the GUIs above it do until it draws again.
+void FocusNavigator::parkHistory() {
+    for (auto item = history.begin(); item != history.end();) {
+        const Target* last = find(building, *item);
+        const Gui* gui = last != nullptr ? building.nodes[last->node].gui : nullptr;
+        if (gui == nullptr || hasTargets(gui)) {
+            ++item;
+            continue;
+        }
+
+        park(*gui, *item);
+        item = history.erase(item);
+    }
 }
 
 void FocusNavigator::seekFocus(const Gui& gui) noexcept {
@@ -1287,17 +1333,19 @@ void FocusNavigator::restore() {
     focusId = 0;
 }
 
-// A control that went away while its GUI still draws, such as a button that its own press disabled, hands the focus of a player who navigates to the control nearest to where it was, since no direction starts from nothing.
-void FocusNavigator::focusNearest() {
+// A control that went away while its GUI still draws, such as a button that its own press disabled, hands the focus of a player who navigates to the control of the GUI nearest to where it was, or of the GUIs that share the focus for null, since no direction starts from nothing.
+void FocusNavigator::focusNearest(const Gui* gui, const math::Rect2D& from) {
     if (!ringVisible) {
         return;
     }
 
-    const math::Vec2 place = focusedBounds.getCenter();
+    const math::Vec2 place = from.getCenter();
     const Target* nearest = nullptr;
     float closest = std::numeric_limits<float>::max();
     for (const Target& target : drawn.targets) {
-        if (target.play || !target.navigable || drawn.nodes[target.node].gui != focusedGui) {
+        const Gui* own = drawn.nodes[target.node].gui;
+        const bool reachable = gui != nullptr ? own == gui : own != nullptr && own->hasSharedFocus();
+        if (target.play || !target.navigable || !reachable) {
             continue;
         }
 
@@ -1345,7 +1393,7 @@ bool FocusNavigator::hasTargets(const Gui* gui) const noexcept {
     return std::ranges::any_of(drawn.targets, [this, gui](const Target& target) { return drawn.nodes[target.node].gui == gui; });
 }
 
-// A GUI that draws its controls again gives the focus back to the control it parked, unless the focus went elsewhere meanwhile.
+// A GUI that draws its controls again gives the focus back to the control it parked. While the focus is elsewhere, such as in a sheet that still slides away over it, the control waits as the first place that the focus came from.
 void FocusNavigator::unpark() {
     for (auto entry = parked.begin(); entry != parked.end();) {
         if (!hasTargets(entry->first)) {
@@ -1357,6 +1405,8 @@ void FocusNavigator::unpark() {
         if (target != nullptr && find(drawn, focusId) == nullptr) {
             focusId = target->id;
             revealNext = target->id;
+        } else if (target != nullptr && target->id != focusId && history.size() < kHistoryLimit && std::ranges::find(history, target->id) == history.end()) {
+            history.insert(history.begin(), target->id);
         }
 
         entry = parked.erase(entry);
