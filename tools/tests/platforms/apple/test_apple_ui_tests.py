@@ -302,7 +302,7 @@ class AppleUiTestsTest:
         for platform in AppleUiTests.PLATFORMS:
             AppleUiTests.require_watch_app(platform, None, ())
         AppleUiTests.require_watch_app("ios-simulator", tmp_path / "Tests Watch.app", ("WatchMessageTests",))
-        with pytest.raises(InvalidManifestError, match='"WatchMessageTests" drive the watch app.*"--profile"'):
+        with pytest.raises(InvalidManifestError, match=r'"WatchMessageTests" drive the watch app.*"--profile"'):
             AppleUiTests.require_watch_app("ios-simulator", None, ("WatchMessageTests",))
 
         assert "embeds no watch app" in AppleUiTests.left_out_watch_tests("ios-simulator", tmp_path)
