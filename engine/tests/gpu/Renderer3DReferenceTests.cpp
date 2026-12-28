@@ -322,6 +322,7 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsTheGridOfMaterialsOfAGltfFile) {
 
 // The cube of the glTF file with its grid of colors, its metal and roughness in bands and its normal map of domes, turned to show three faces under a sun from the upper left and a dim sky.
 TEST_P(GpuRenderer3DReferenceTest, DrawsTheTexturesOfTheMaterialOfAGltfFile) {
+    useSize(kLargeSize);
     const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), 0.6F) * math::Quat::fromAxisAngle(math::Vec3::right(), 0.45F);
     const std::shared_ptr<nodes::World> nodes = makeNodes();
     addModel(*nodes, "textured-materials.glb", core::EmbeddedFiles::getTexturedMaterialsModel(), {.rotation = turn, .scale = {2.0F, 2.0F, 2.0F}});
@@ -330,7 +331,7 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsTheTexturesOfTheMaterialOfAGltfFile) {
     camera.post.toneMapping = "agx";
 
     // Each GPU picks the mip levels of the faces that lean away and blends their texels with its own precision, and the domes of the normal map turn small differences of the normals into differences of light.
-    expectScene("textured-materials", {.channel = 6, .allowedPixels = kSize * kSize / 50});
+    expectScene("textured-materials", {.channel = 6, .allowedPixels = kLargeSize * kLargeSize / 50});
 }
 
 // The files of the core of glTF on one page, seen through the orthographic camera of one of them and in its point, spot and sun lights, each file in a square of 2 meters: the modes of primitives, the accessors, whose three colored squares match besides the corner that sparse values pull in, the samplers under the alpha modes and interleaved vertices, then a textured cube, a cylinder, a sphere without indices and a box mirrored and stretched under a scaled parent, then a square between two morph targets, a character bent by its joints, the same one swollen by a morph target, and boxes that share a mesh in a hierarchy, one of them mirrored.
