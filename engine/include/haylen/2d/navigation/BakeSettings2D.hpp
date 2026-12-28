@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `1bda773b7785e54094b64f93b0cab8d8c06a6f0f2f5415319a1709cc166e0215`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `a307948e58b6bd4d4ca220ea17babdbe1374da3ef81528067c6d93bcf207c8f5`.
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation2D.h"
@@ -12,6 +13,9 @@ namespace haylen::navigation2d {
 
 // How a mesh bakes, which the engine checked, in the units of the world.
 struct BakeSettings2D {
+    static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_BAKE_SETTINGS2D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.navigation2d.BakeSettings2D";
+
     float tileSize{};
     std::uint32_t maxObstacles{};
     bool hasBounds{};
@@ -20,7 +24,7 @@ struct BakeSettings2D {
 
     [[nodiscard]] static HaylenNavigation2DBakeSettings2D toC(const BakeSettings2D& value) noexcept {
         HaylenNavigation2DBakeSettings2D result{};
-        result.header.type = HAYLEN_NAVIGATION2D_BAKE_SETTINGS2D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.tileSize = value.tileSize;
         result.maxObstacles = value.maxObstacles;

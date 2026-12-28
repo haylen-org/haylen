@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `62cac486e64a53e7517c37e5c9ca8adad28cae9aba756205eaa80498ec809e7e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `87dc69137fe260d8c1db311ea6f2951d7873565f96129563c59d59e5dc6b452d`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -334,7 +335,7 @@ class ScenesClientBinding final {
     }
 
     static void pushCScenesScenesEnded(lua_State* L, const void* value) {
-        pushScenesScenesEnded(L, haylen::scenes::ScenesClient::Ended::fromC(*static_cast<const HaylenScenesScenesEnded*>(value)));
+        pushScenesScenesEnded(L, haylen::core::ContractStruct::read<haylen::scenes::ScenesClient::Ended>(value));
     }
 
     static void pushScenesScenesDescription(lua_State* L, const haylen::scenes::ScenesClient::Description& value) {

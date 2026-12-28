@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `17fe99116182f44ef4e0c51307cb996838244f02f23d8d923ef314fcc78646ba`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `603d47b066c4a3822f91c1d7d07fd853b7be528cab497048e3408f651009a7f1`.
 #pragma once
 
 #include <array>
@@ -35,6 +35,9 @@ class UdpSocketClient final {
 
     // What happened to the socket, with what it carries, which stays valid while the callback runs.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_NET_UDP_SOCKET_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.UdpSocket.Event";
+
         UdpSocketClient::EventKind kind{};
         std::span<const std::byte> data{};
         std::string_view host{};
@@ -44,7 +47,7 @@ class UdpSocketClient final {
 
         [[nodiscard]] static HaylenNetUdpSocketEvent toC(const Event& value) noexcept {
             HaylenNetUdpSocketEvent result{};
-            result.header.type = HAYLEN_NET_UDP_SOCKET_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.data = haylen::core::ContractValues::toC(value.data);

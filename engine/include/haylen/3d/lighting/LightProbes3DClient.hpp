@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lighting3d.json`, and the digest of the rest of the file is `d9672a04098c9c1aa4b97efe293c7961467f43d281d3eeb9b76db0f3e31f3fe0`.
+// The command "haylen engine contract" generates this file from `engine/contract/lighting3d.json`, and the digest of the rest of the file is `51db01d254bafd461cf521b9bb02d262d1ddfd07eb9ad24a877fd0078a4294c1`.
 #pragma once
 
 #include <cstdint>
@@ -15,6 +15,9 @@ class LightProbes3DClient final {
   public:
     // The probes that `create` makes.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_LIGHTING3D_LIGHT_PROBES3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.lighting3d.LightProbes3D.Options";
+
         std::uint32_t countX{};
         std::uint32_t countY{};
         std::uint32_t countZ{};
@@ -24,7 +27,7 @@ class LightProbes3DClient final {
 
         [[nodiscard]] static HaylenLighting3DLightProbes3DOptions toC(const Options& value) noexcept {
             HaylenLighting3DLightProbes3DOptions result{};
-            result.header.type = HAYLEN_LIGHTING3D_LIGHT_PROBES3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.countX = value.countX;
             result.countY = value.countY;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `56cca8ccd5dfe6f2c7df9d4e020da5ed9f223dc2d3026fc145cc9cda2384561c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `db6dc7dcead7cb5f81fb33cebd0cc46302b303adfb0cd8a499063a9b598e1f3d`.
 #pragma once
 
 #include <cstdint>
@@ -15,6 +15,9 @@ class CurveShapeClient final {
   public:
     // The numbers of a curve, which each shape reads as it needs.
     struct Curve {
+        static constexpr std::uint64_t kType = HAYLEN_AI_CURVE_SHAPE_CURVE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.CurveShape.Curve";
+
         float slope{};
         float exponent{};
         float shift{};
@@ -23,7 +26,7 @@ class CurveShapeClient final {
 
         [[nodiscard]] static HaylenAiCurveShapeCurve toC(const Curve& value) noexcept {
             HaylenAiCurveShapeCurve result{};
-            result.header.type = HAYLEN_AI_CURVE_SHAPE_CURVE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slope = value.slope;
             result.exponent = value.exponent;

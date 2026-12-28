@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7a3b964062180d13e4ba0999667b7631343e7b55c246af53bc7475184edb5e2f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7130520efcee21926debb71081e7507a2fab02ef4b9110b7dc1ad1c131f19e1b`.
 #pragma once
 
 #include <cstdint>
@@ -20,12 +20,15 @@ class ComponentKindClient final {
   public:
     // What the UI tells of a node that a kind makes.
     struct Node {
+        static constexpr std::uint64_t kType = HAYLEN_UI_COMPONENT_KIND_NODE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.ComponentKind.Node";
+
         std::string_view kind{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiComponentKindNode toC(const Node& value) noexcept {
             HaylenUiComponentKindNode result{};
-            result.header.type = HAYLEN_UI_COMPONENT_KIND_NODE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = haylen::core::ContractValues::toC(value.kind);
             return result;

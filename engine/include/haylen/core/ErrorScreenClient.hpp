@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `01e1355374232df4d6b34422bccace4b4c34fa78e6aaacd04bdeda181a40c4db`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4c0a32c94d662c077449db79852d5adab926c0a73d8a0ba53ca46fc42fb79457`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class ErrorScreenClient final {
   public:
     // The error that stopped the app.
     struct Error {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_ERROR_SCREEN_ERROR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.ErrorScreen.Error";
+
         std::string_view message{};
         std::string_view file{};
         std::int32_t line{};
@@ -29,7 +32,7 @@ class ErrorScreenClient final {
 
         [[nodiscard]] static HaylenCoreErrorScreenError toC(const Error& value) noexcept {
             HaylenCoreErrorScreenError result{};
-            result.header.type = HAYLEN_CORE_ERROR_SCREEN_ERROR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.message = core::ContractValues::toC(value.message);
             result.file = core::ContractValues::toC(value.file);

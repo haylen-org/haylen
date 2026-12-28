@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `af3d658c96a3bfec22836c082e02fdebdb5e6702a31027800026eb98835ee12c`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `463fc4568562858f3c6692c086c720f8bcd91edffb64f3f4742b7e8c300289bb`.
 #pragma once
 
 #include <cstdint>
@@ -21,6 +21,9 @@ class LobbiesClient final {
   public:
     // How a player meets the others of the server.
     struct ConnectOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_LOBBIES_CONNECT_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Lobbies.ConnectOptions";
+
         std::string_view playerName{};
         bool relayedOnly{};
         std::span<const HaylenNetSessionsIceServer> iceServers{};
@@ -29,7 +32,7 @@ class LobbiesClient final {
 
         [[nodiscard]] static HaylenNetLobbiesConnectOptions toC(const ConnectOptions& value) noexcept {
             HaylenNetLobbiesConnectOptions result{};
-            result.header.type = HAYLEN_NET_LOBBIES_CONNECT_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.playerName = haylen::core::ContractValues::toC(value.playerName);
             result.relayedOnly = value.relayedOnly;
@@ -51,6 +54,9 @@ class LobbiesClient final {
 
     // What a server takes. A field of 0 takes the default that it names.
     struct ServerOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_LOBBIES_SERVER_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Lobbies.ServerOptions";
+
         std::uint32_t maxLobbies{};
         std::uint32_t maxMembers{};
         std::uint32_t maxLobbiesPerPlayer{};
@@ -62,7 +68,7 @@ class LobbiesClient final {
 
         [[nodiscard]] static HaylenNetLobbiesServerOptions toC(const ServerOptions& value) noexcept {
             HaylenNetLobbiesServerOptions result{};
-            result.header.type = HAYLEN_NET_LOBBIES_SERVER_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.maxLobbies = value.maxLobbies;
             result.maxMembers = value.maxMembers;

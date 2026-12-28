@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `118cdf49cfbaa72db4790141b1ffbde511e3150aa6286485b14a78cfa0325d4f`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `c2bc66b2e7f20ee8b62312e8487b84f819007f82c97720e4e9984c43140c9bd1`.
 #pragma once
 
 #include <array>
@@ -25,12 +25,15 @@ class PainterClient final {
 
     // A stroke of a painter.
     struct Stroke {
+        static constexpr std::uint64_t kType = HAYLEN_TEST_PAINTER_STROKE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.test.Painter.Stroke";
+
         float width{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTestPainterStroke toC(const Stroke& value) noexcept {
             HaylenTestPainterStroke result{};
-            result.header.type = HAYLEN_TEST_PAINTER_STROKE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             return result;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `db5796433d28f6541e08f43c4a180df996047d5c6843876cafb3727c7b8459c5`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `0bf0b4eda258e96e1422c8656ca384cf228e45b7a2294ac32414d8a19dbb1acd`.
 #pragma once
 
 #include <array>
@@ -39,6 +39,9 @@ class Shapes2DClient final {
 
     // The geometry of a shape, of which its kind reads the fields that it has.
     struct Shape {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SHAPES2D_SHAPE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Shapes2D.Shape";
+
         Shapes2DClient::ShapeKind kind{};
         float radius{};
         haylen::math::Vec2 size{};
@@ -52,7 +55,7 @@ class Shapes2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DShapes2DShape toC(const Shape& value) noexcept {
             HaylenPhysics2DShapes2DShape result{};
-            result.header.type = HAYLEN_PHYSICS2D_SHAPES2D_SHAPE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.radius = value.radius;
@@ -83,12 +86,15 @@ class Shapes2DClient final {
 
     // One point of a shape.
     struct Point {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SHAPES2D_POINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Shapes2D.Point";
+
         haylen::math::Vec2 value{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DShapes2DPoint toC(const Point& value) noexcept {
             HaylenPhysics2DShapes2DPoint result{};
-            result.header.type = HAYLEN_PHYSICS2D_SHAPES2D_POINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.value = haylen::core::ContractValues::toC(value.value);
             return result;
@@ -103,6 +109,9 @@ class Shapes2DClient final {
 
     // A child of a compound.
     struct Child {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SHAPES2D_CHILD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Shapes2D.Child";
+
         HaylenHandle shape{};
         haylen::math::Vec2 position{};
         float rotation{};
@@ -115,7 +124,7 @@ class Shapes2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DShapes2DChild toC(const Child& value) noexcept {
             HaylenPhysics2DShapes2DChild result{};
-            result.header.type = HAYLEN_PHYSICS2D_SHAPES2D_CHILD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -144,6 +153,9 @@ class Shapes2DClient final {
 
     // A new shape, of which its kind reads the fields that it has.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SHAPES2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Shapes2D.Options";
+
         Shapes2DClient::ShapeKind kind{};
         float radius{};
         haylen::math::Vec2 size{};
@@ -156,7 +168,7 @@ class Shapes2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DShapes2DOptions toC(const Options& value) noexcept {
             HaylenPhysics2DShapes2DOptions result{};
-            result.header.type = HAYLEN_PHYSICS2D_SHAPES2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.radius = value.radius;

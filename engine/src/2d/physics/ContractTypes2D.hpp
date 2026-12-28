@@ -25,6 +25,7 @@
 #include "haylen/2d/physics/WorldStats2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
@@ -148,10 +149,9 @@ class ContractTypes2D final {
 
   private:
     template <typename Item, typename Value> static void append(void* user, const void* item) noexcept {
-        using CForm = decltype(Item::toC(std::declval<const Item&>()));
         // clang-format off
         platform::BoundaryGuard::run(__func__, [user, item] {
-            const Item value = Item::fromC(*static_cast<const CForm*>(item));
+            const Item value = core::ContractStruct::read<Item>(item);
             static_cast<std::vector<Value>*>(user)->push_back(ContractTypes2D::fromContract(value));
         });
         // clang-format on

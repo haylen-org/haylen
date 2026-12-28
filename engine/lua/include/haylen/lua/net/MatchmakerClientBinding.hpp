@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `06c857854123209a04e14e98ee115804d3945f8af73fb53759e14b85e83099c5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fe327c25213cabf8dbd023317d8ed5676db03753dd0f2ff1607f36cb17380430`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -78,11 +79,11 @@ class MatchmakerClientBinding final {
     }
 
     static void pushCNetLobbyEvent(lua_State* L, const void* value) {
-        pushNetLobbyEvent(L, haylen::net::LobbyClient::Event::fromC(*static_cast<const HaylenNetLobbyEvent*>(value)));
+        pushNetLobbyEvent(L, haylen::core::ContractStruct::read<haylen::net::LobbyClient::Event>(value));
     }
 
     static void pushCNetMatchmakerFound(lua_State* L, const void* value) {
-        pushNetMatchmakerFound(L, haylen::net::MatchmakerClient::Found::fromC(*static_cast<const HaylenNetMatchmakerFound*>(value)));
+        pushNetMatchmakerFound(L, haylen::core::ContractStruct::read<haylen::net::MatchmakerClient::Found>(value));
     }
 
     static void pushNetLobbyEvent(lua_State* L, const haylen::net::LobbyClient::Event& value) {

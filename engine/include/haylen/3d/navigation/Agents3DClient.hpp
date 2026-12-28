@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `43ea083d1573dc06088fa45c178da24abe9d63fe54b953a62f20e04c58cdfdf4`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `fcc3efbdff499c827617182c2f04fb5c4b553ca7ad3206954aad615327aae259`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class Agents3DClient final {
   public:
     // What an agent does.
     struct Facts {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_AGENTS3D_FACTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.Agents3D.Facts";
+
         Crowd3DClient::AgentState state{};
         bool hasTarget{};
         haylen::math::Vec3 target{};
@@ -30,7 +33,7 @@ class Agents3DClient final {
 
         [[nodiscard]] static HaylenNavigation3DAgents3DFacts toC(const Facts& value) noexcept {
             HaylenNavigation3DAgents3DFacts result{};
-            result.header.type = HAYLEN_NAVIGATION3D_AGENTS3D_FACTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.hasTarget = value.hasTarget;

@@ -4,6 +4,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "io/ContractPackageReader.hpp"
 
@@ -53,7 +54,7 @@ std::vector<std::string> ContractPackage::list(std::string_view directory) const
 void ContractPackage::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const PackageClient::File file = PackageClient::File::fromC(*static_cast<const HaylenIoPackageFile*>(item));
+        const PackageClient::File file = core::ContractStruct::read<PackageClient::File>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(file.path);
     });
     // clang-format on

@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `69a49c1ef9df11ae273f70502b222f0e3d076d21fd2c6b5ac629694e7f492cb0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a4e23e1c76275f1c9b5582ebfaa22fdc78d1bef9a0705f49198de075f5030451`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -89,15 +90,15 @@ class SaveBackendClientBinding final {
     }
 
     static void pushCStorageSaveBackendDone(lua_State* L, const void* value) {
-        pushStorageSaveBackendDone(L, haylen::storage::SaveBackendClient::Done::fromC(*static_cast<const HaylenStorageSaveBackendDone*>(value)));
+        pushStorageSaveBackendDone(L, haylen::core::ContractStruct::read<haylen::storage::SaveBackendClient::Done>(value));
     }
 
     static void pushCStorageSaveBackendDownloaded(lua_State* L, const void* value) {
-        pushStorageSaveBackendDownloaded(L, haylen::storage::SaveBackendClient::Downloaded::fromC(*static_cast<const HaylenStorageSaveBackendDownloaded*>(value)));
+        pushStorageSaveBackendDownloaded(L, haylen::core::ContractStruct::read<haylen::storage::SaveBackendClient::Downloaded>(value));
     }
 
     static void pushCStorageSaveBackendListed(lua_State* L, const void* value) {
-        pushStorageSaveBackendListed(L, haylen::storage::SaveBackendClient::Listed::fromC(*static_cast<const HaylenStorageSaveBackendListed*>(value)));
+        pushStorageSaveBackendListed(L, haylen::core::ContractStruct::read<haylen::storage::SaveBackendClient::Listed>(value));
     }
 
     static void pushStorageSaveBackendDone(lua_State* L, const haylen::storage::SaveBackendClient::Done& value) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `516784acdbe44bf4a258104dc11e3c57e13df391d0f73ca3fbf10946dde046d2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a78dc043b5fce1b8ba83dcd5a66423aaf5e9c64da89ee781bfe36caf7f6bc973`.
 #pragma once
 
 #include <array>
@@ -36,6 +36,9 @@ class VideoReaderClient final {
 
     // What the reader knows of its video.
     struct Info {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_VIDEO_READER_INFO_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.VideoReader.Info";
+
         double duration{};
         std::int32_t width{};
         std::int32_t height{};
@@ -48,7 +51,7 @@ class VideoReaderClient final {
 
         [[nodiscard]] static HaylenPlatformVideoReaderInfo toC(const Info& value) noexcept {
             HaylenPlatformVideoReaderInfo result{};
-            result.header.type = HAYLEN_PLATFORM_VIDEO_READER_INFO_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.duration = value.duration;
             result.width = value.width;
@@ -77,6 +80,9 @@ class VideoReaderClient final {
 
     // What a read of a frame found.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_VIDEO_READER_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.VideoReader.Frame";
+
         VideoReaderClient::Read read{};
         std::span<const std::byte> pixels{};
         std::int32_t width{};
@@ -86,7 +92,7 @@ class VideoReaderClient final {
 
         [[nodiscard]] static HaylenPlatformVideoReaderFrame toC(const Frame& value) noexcept {
             HaylenPlatformVideoReaderFrame result{};
-            result.header.type = HAYLEN_PLATFORM_VIDEO_READER_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.read = static_cast<std::uint32_t>(value.read);
             result.pixels = haylen::core::ContractValues::toC(value.pixels);
@@ -109,13 +115,16 @@ class VideoReaderClient final {
 
     // The audio that a read of audio decoded.
     struct Audio {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_VIDEO_READER_AUDIO_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.VideoReader.Audio";
+
         std::span<const float> samples{};
         bool ended{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformVideoReaderAudio toC(const Audio& value) noexcept {
             HaylenPlatformVideoReaderAudio result{};
-            result.header.type = HAYLEN_PLATFORM_VIDEO_READER_AUDIO_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.samples = value.samples.data();
             result.samplesCount = value.samples.size();

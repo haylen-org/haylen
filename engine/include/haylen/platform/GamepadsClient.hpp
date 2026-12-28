@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6a5806b5021e121b3b6b4ab614f7965b65c5e83c8ad221f9ae38574456789c91`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `77e62dcf09df1c82edb0fb2e11b5bb5ded7df597c9c457fc70068309739eb098`.
 #pragma once
 
 #include <array>
@@ -32,6 +32,9 @@ class GamepadsClient final {
 
     // A finger on a touchpad of a gamepad.
     struct Finger {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_GAMEPADS_FINGER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Gamepads.Finger";
+
         bool down{};
         std::uint32_t touchpad{};
         haylen::math::Vec2 position{};
@@ -40,7 +43,7 @@ class GamepadsClient final {
 
         [[nodiscard]] static HaylenPlatformGamepadsFinger toC(const Finger& value) noexcept {
             HaylenPlatformGamepadsFinger result{};
-            result.header.type = HAYLEN_PLATFORM_GAMEPADS_FINGER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.down = value.down;
             result.touchpad = value.touchpad;
@@ -61,6 +64,9 @@ class GamepadsClient final {
 
     // What a slot of gamepads holds in a frame. The axes of the motion sensors follow the face of a gamepad that lies flat in the hands, with x to the right, y away from the person and z out of the face.
     struct Pad {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_GAMEPADS_PAD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Gamepads.Pad";
+
         bool connected{};
         std::string_view name{};
         GamepadsClient::Labels labels{};
@@ -79,7 +85,7 @@ class GamepadsClient final {
 
         [[nodiscard]] static HaylenPlatformGamepadsPad toC(const Pad& value) noexcept {
             HaylenPlatformGamepadsPad result{};
-            result.header.type = HAYLEN_PLATFORM_GAMEPADS_PAD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.connected = value.connected;
             result.name = haylen::core::ContractValues::toC(value.name);
@@ -126,12 +132,15 @@ class GamepadsClient final {
 
     // The slots of gamepads in a frame, which stay valid until the next poll.
     struct Pads {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_GAMEPADS_PADS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Gamepads.Pads";
+
         std::span<const HaylenPlatformGamepadsPad> slots{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformGamepadsPads toC(const Pads& value) noexcept {
             HaylenPlatformGamepadsPads result{};
-            result.header.type = HAYLEN_PLATFORM_GAMEPADS_PADS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slots = value.slots.data();
             result.slotsCount = value.slots.size();

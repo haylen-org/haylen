@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `704b98432eaf8c2061229b78de9c963a088c02ef8b0ff9695f1a3c23fb97f119`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `efcb23267fae8bd93361427c73bc1e44405a41f0ef8f8235ed1fbfc151a4baec`.
 #pragma once
 
 #include <cstdint>
@@ -17,12 +17,15 @@ class StateMachinesClient final {
   public:
     // How a machine starts.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_AI_STATE_MACHINES_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.StateMachines.Options";
+
         std::string_view initial{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAiStateMachinesOptions toC(const Options& value) noexcept {
             HaylenAiStateMachinesOptions result{};
-            result.header.type = HAYLEN_AI_STATE_MACHINES_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.initial = haylen::core::ContractValues::toC(value.initial);
             return result;

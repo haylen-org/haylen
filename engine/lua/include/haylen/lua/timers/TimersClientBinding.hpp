@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c6184829d9151d77fad17135a9098f03848dcc2377444e11a588b6435099226e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `368a9648c61b551f3234c22759d71401e952db7be6fee257313a5eb049da5203`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/ProcessModeSourceClient.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -138,7 +139,7 @@ class TimersClientBinding final {
     }
 
     static void pushCTimersTimersFired(lua_State* L, const void* value) {
-        pushTimersTimersFired(L, haylen::timers::TimersClient::Fired::fromC(*static_cast<const HaylenTimersTimersFired*>(value)));
+        pushTimersTimersFired(L, haylen::core::ContractStruct::read<haylen::timers::TimersClient::Fired>(value));
     }
 
     static void pushTimersTimersFired(lua_State* L, const haylen::timers::TimersClient::Fired& value) {

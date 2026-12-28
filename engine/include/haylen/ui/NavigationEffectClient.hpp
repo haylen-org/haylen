@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f82a38b5747a149188cf00de2adbe483ccc01c2dcd09bf4bc3dacc9c5f19dab4`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `cf160971bff3770eb3d047e90d61f0388d634276332363e97bb95683c50b917c`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class NavigationEffectClient final {
   public:
     // Where a screen stands in its transition.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_EFFECT_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.NavigationEffect.Frame";
+
         float distance{};
         haylen::math::Vec2 across{};
         float below{};
@@ -27,7 +30,7 @@ class NavigationEffectClient final {
 
         [[nodiscard]] static HaylenUiNavigationEffectFrame toC(const Frame& value) noexcept {
             HaylenUiNavigationEffectFrame result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_EFFECT_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.distance = value.distance;
             result.across = haylen::core::ContractValues::toC(value.across);
@@ -50,6 +53,9 @@ class NavigationEffectClient final {
 
     // How the screen draws. Every field counts, so the pose of a screen where it rests has no offset, a scale of 1 on both axes, an opacity of 1 and a white tint.
     struct Pose {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_EFFECT_POSE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.NavigationEffect.Pose";
+
         haylen::math::Vec2 offset{};
         haylen::math::Vec2 scale{};
         float opacity{};
@@ -58,7 +64,7 @@ class NavigationEffectClient final {
 
         [[nodiscard]] static HaylenUiNavigationEffectPose toC(const Pose& value) noexcept {
             HaylenUiNavigationEffectPose result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_EFFECT_POSE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.offset = haylen::core::ContractValues::toC(value.offset);
             result.scale = haylen::core::ContractValues::toC(value.scale);

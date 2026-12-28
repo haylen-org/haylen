@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `47d227d6114e9537ebb68ee992d82b2264955f9950cf805125c8849651581ebd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d07e6f8ea3f1559401d2ce4bf87b6c648ee5514a97d162bf92e21e9c295dda53`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -95,15 +96,15 @@ class SocketsClientBinding final {
     }
 
     static void pushCNetSocketEvent(lua_State* L, const void* value) {
-        pushNetSocketEvent(L, haylen::net::SocketClient::Event::fromC(*static_cast<const HaylenNetSocketEvent*>(value)));
+        pushNetSocketEvent(L, haylen::core::ContractStruct::read<haylen::net::SocketClient::Event>(value));
     }
 
     static void pushCNetUdpSocketEvent(lua_State* L, const void* value) {
-        pushNetUdpSocketEvent(L, haylen::net::UdpSocketClient::Event::fromC(*static_cast<const HaylenNetUdpSocketEvent*>(value)));
+        pushNetUdpSocketEvent(L, haylen::core::ContractStruct::read<haylen::net::UdpSocketClient::Event>(value));
     }
 
     static void pushCNetWebSocketEvent(lua_State* L, const void* value) {
-        pushNetWebSocketEvent(L, haylen::net::WebSocketClient::Event::fromC(*static_cast<const HaylenNetWebSocketEvent*>(value)));
+        pushNetWebSocketEvent(L, haylen::core::ContractStruct::read<haylen::net::WebSocketClient::Event>(value));
     }
 
     static void pushNetSocketEvent(lua_State* L, const haylen::net::SocketClient::Event& value) {

@@ -8,6 +8,7 @@
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/MixerClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -57,7 +58,7 @@ void Stats::addTracked(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
         auto& tracked = *static_cast<std::vector<core::MemoryClient::Category>*>(user);
-        tracked.push_back(core::MemoryClient::Category::fromC(*static_cast<const HaylenCoreMemoryCategory*>(item)));
+        tracked.push_back(core::ContractStruct::read<core::MemoryClient::Category>(item));
     });
     // clang-format on
 }
@@ -67,7 +68,7 @@ void Stats::addBus(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
         auto& stats = *static_cast<Stats*>(user);
-        const audio::MixerClient::BusStats bus = audio::MixerClient::BusStats::fromC(*static_cast<const HaylenAudioMixerBusStats*>(item));
+        const audio::MixerClient::BusStats bus = core::ContractStruct::read<audio::MixerClient::BusStats>(item);
         if (stats.busCount == stats.buses.size()) {
             stats.buses.emplace_back();
         }

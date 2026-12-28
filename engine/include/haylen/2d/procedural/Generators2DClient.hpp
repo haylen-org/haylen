@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `2c0590b90ada812d617c0402607ea3c692c3a1c5472edd65db5b98aadf5aa2d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `abbcbcda8a9e1296fcd5f22803feb2dd95ac38ca72a5ee35346c640d465d416b`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class Generators2DClient final {
   public:
     // A grid of cells by rows, where the maps of walls hold 1 for walls and 0 for floors.
     struct Grid {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL2D_GENERATORS2D_GRID_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural2d.Generators2D.Grid";
+
         std::int32_t width{};
         std::int32_t height{};
         std::span<const int32_t> cells{};
@@ -25,7 +28,7 @@ class Generators2DClient final {
 
         [[nodiscard]] static HaylenProcedural2DGenerators2DGrid toC(const Grid& value) noexcept {
             HaylenProcedural2DGenerators2DGrid result{};
-            result.header.type = HAYLEN_PROCEDURAL2D_GENERATORS2D_GRID_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -45,6 +48,9 @@ class Generators2DClient final {
 
     // How a cellular automaton grows a cave: random walls smoothed by counting the walls around each cell.
     struct CaveOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL2D_GENERATORS2D_CAVE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural2d.Generators2D.CaveOptions";
+
         std::int32_t width{};
         std::int32_t height{};
         float fillChance{};
@@ -57,7 +63,7 @@ class Generators2DClient final {
 
         [[nodiscard]] static HaylenProcedural2DGenerators2DCaveOptions toC(const CaveOptions& value) noexcept {
             HaylenProcedural2DGenerators2DCaveOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL2D_GENERATORS2D_CAVE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -86,6 +92,9 @@ class Generators2DClient final {
 
     // How random walkers carve winding caves from the center until a share of the map is open. The outermost cells stay walls.
     struct WalkOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL2D_GENERATORS2D_WALK_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural2d.Generators2D.WalkOptions";
+
         std::int32_t width{};
         std::int32_t height{};
         float coverage{};
@@ -96,7 +105,7 @@ class Generators2DClient final {
 
         [[nodiscard]] static HaylenProcedural2DGenerators2DWalkOptions toC(const WalkOptions& value) noexcept {
             HaylenProcedural2DGenerators2DWalkOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL2D_GENERATORS2D_WALK_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -121,6 +130,9 @@ class Generators2DClient final {
 
     // How a dungeon lays out rooms joined by corridors, so every room reaches every other one.
     struct DungeonOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL2D_GENERATORS2D_DUNGEON_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural2d.Generators2D.DungeonOptions";
+
         DungeonMethod2D method{};
         std::int32_t width{};
         std::int32_t height{};
@@ -135,7 +147,7 @@ class Generators2DClient final {
 
         [[nodiscard]] static HaylenProcedural2DGenerators2DDungeonOptions toC(const DungeonOptions& value) noexcept {
             HaylenProcedural2DGenerators2DDungeonOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL2D_GENERATORS2D_DUNGEON_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.method = static_cast<std::uint32_t>(value.method);
             result.width = value.width;
@@ -168,6 +180,9 @@ class Generators2DClient final {
 
     // A room of a dungeon, in cells.
     struct Room {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL2D_GENERATORS2D_ROOM_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural2d.Generators2D.Room";
+
         std::int32_t x{};
         std::int32_t y{};
         std::int32_t width{};
@@ -176,7 +191,7 @@ class Generators2DClient final {
 
         [[nodiscard]] static HaylenProcedural2DGenerators2DRoom toC(const Room& value) noexcept {
             HaylenProcedural2DGenerators2DRoom result{};
-            result.header.type = HAYLEN_PROCEDURAL2D_GENERATORS2D_ROOM_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.x = value.x;
             result.y = value.y;
@@ -197,6 +212,9 @@ class Generators2DClient final {
 
     // How a maze is carved.
     struct MazeOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL2D_GENERATORS2D_MAZE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural2d.Generators2D.MazeOptions";
+
         std::int32_t columns{};
         std::int32_t rows{};
         MazeAlgorithm2D algorithm{};
@@ -205,7 +223,7 @@ class Generators2DClient final {
 
         [[nodiscard]] static HaylenProcedural2DGenerators2DMazeOptions toC(const MazeOptions& value) noexcept {
             HaylenProcedural2DGenerators2DMazeOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL2D_GENERATORS2D_MAZE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.columns = value.columns;
             result.rows = value.rows;
@@ -226,6 +244,9 @@ class Generators2DClient final {
 
     // How a grid follows the neighbors of a sample, the simple tiled model of wave function collapse.
     struct CollapseOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL2D_GENERATORS2D_COLLAPSE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural2d.Generators2D.CollapseOptions";
+
         std::int32_t width{};
         std::int32_t height{};
         bool periodic{};
@@ -235,7 +256,7 @@ class Generators2DClient final {
 
         [[nodiscard]] static HaylenProcedural2DGenerators2DCollapseOptions toC(const CollapseOptions& value) noexcept {
             HaylenProcedural2DGenerators2DCollapseOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL2D_GENERATORS2D_COLLAPSE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -258,6 +279,9 @@ class Generators2DClient final {
 
     // How the cells of one terrain turn into the variants of an autotile.
     struct AutotileOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL2D_GENERATORS2D_AUTOTILE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural2d.Generators2D.AutotileOptions";
+
         std::int32_t value{};
         bool corners{};
         bool edgesMatch{};
@@ -265,7 +289,7 @@ class Generators2DClient final {
 
         [[nodiscard]] static HaylenProcedural2DGenerators2DAutotileOptions toC(const AutotileOptions& value) noexcept {
             HaylenProcedural2DGenerators2DAutotileOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL2D_GENERATORS2D_AUTOTILE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.value = value.value;
             result.corners = value.corners;

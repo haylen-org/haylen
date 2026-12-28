@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `df36eaf908e116c3a1abd1c3632949af9d718177cbe397995fc577d5d1f60b43`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `279157fbbf3e486068efc1abb623acf8296af7c1f5ff4d63de7fd1c17b5b0e05`.
 #pragma once
 
 #include <array>
@@ -32,12 +32,15 @@ class JobsClient final {
 
     // What the work of a job receives on the thread of its pool.
     struct Run {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_JOBS_RUN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Jobs.Run";
+
         HaylenHandle job{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreJobsRun toC(const Run& value) noexcept {
             HaylenCoreJobsRun result{};
-            result.header.type = HAYLEN_CORE_JOBS_RUN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.job = value.job;
             return result;
@@ -52,6 +55,9 @@ class JobsClient final {
 
     // How a job ended, which its completion receives on the frame thread.
     struct Completion {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_JOBS_COMPLETION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Jobs.Completion";
+
         HaylenHandle job{};
         JobsClient::Outcome outcome{};
         std::string_view message{};
@@ -59,7 +65,7 @@ class JobsClient final {
 
         [[nodiscard]] static HaylenCoreJobsCompletion toC(const Completion& value) noexcept {
             HaylenCoreJobsCompletion result{};
-            result.header.type = HAYLEN_CORE_JOBS_COMPLETION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.job = value.job;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
@@ -78,6 +84,9 @@ class JobsClient final {
 
     // How a job runs.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_JOBS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Jobs.Options";
+
         JobsClient::Pool pool{};
         HaylenHandle queue{};
         std::span<const HaylenHandle> after{};
@@ -87,7 +96,7 @@ class JobsClient final {
 
         [[nodiscard]] static HaylenCoreJobsOptions toC(const Options& value) noexcept {
             HaylenCoreJobsOptions result{};
-            result.header.type = HAYLEN_CORE_JOBS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.pool = static_cast<std::uint32_t>(value.pool);
             result.queue = value.queue;
@@ -111,12 +120,15 @@ class JobsClient final {
 
     // How a serial queue runs its jobs.
     struct QueueOptions {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_JOBS_QUEUE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Jobs.QueueOptions";
+
         JobsClient::Pool pool{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreJobsQueueOptions toC(const QueueOptions& value) noexcept {
             HaylenCoreJobsQueueOptions result{};
-            result.header.type = HAYLEN_CORE_JOBS_QUEUE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.pool = static_cast<std::uint32_t>(value.pool);
             return result;

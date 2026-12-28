@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `6a4992488ff06fe48169aaadb523ae68bb7e86906168555b402c34859cbe6b93`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a9bd0afefcc7db5f3f63b0f8b237f55849016fa2dd33f6b60826cbc65010e4d6`.
 #pragma once
 
 #include <cstddef>
@@ -19,12 +19,15 @@ class VectorFormatClient final {
   public:
     // One extension of the files of the format.
     struct Extension {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_VECTOR_FORMAT_EXTENSION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.VectorFormat.Extension";
+
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsVectorFormatExtension toC(const Extension& value) noexcept {
             HaylenGraphicsVectorFormatExtension result{};
-            result.header.type = HAYLEN_GRAPHICS_VECTOR_FORMAT_EXTENSION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.text = haylen::core::ContractValues::toC(value.text);
             return result;

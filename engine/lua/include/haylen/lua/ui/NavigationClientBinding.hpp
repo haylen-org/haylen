@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b31ab008fb665ce93a8390a0d96d8cd24c0f8ef7f77980275fdc7e7709308a0b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a435e6778528136127212923f4748205c132a3ac185ab328c8f9445a4f55b549`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -338,7 +339,7 @@ class NavigationClientBinding final {
     }
 
     static void pushCUiNavigationMessageReport(lua_State* L, const void* value) {
-        pushUiNavigationMessageReport(L, haylen::ui::NavigationClient::MessageReport::fromC(*static_cast<const HaylenUiNavigationMessageReport*>(value)));
+        pushUiNavigationMessageReport(L, haylen::core::ContractStruct::read<haylen::ui::NavigationClient::MessageReport>(value));
     }
 
     static void pushUiNavigationMessageReport(lua_State* L, const haylen::ui::NavigationClient::MessageReport& value) {

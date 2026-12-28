@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ca9237aa57dbb53cde3356027f79d6d0cbd45154de99a6288b6aa09e11b9abaa`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ed229e07392412fc25bbb3c8b381e66195e963266c6363b222120226319199b1`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -110,11 +111,11 @@ class BridgeClientBinding final {
     }
 
     static void pushCPlatformBridgeAnswer(lua_State* L, const void* value) {
-        pushPlatformBridgeAnswer(L, haylen::platform::BridgeClient::Answer::fromC(*static_cast<const HaylenPlatformBridgeAnswer*>(value)));
+        pushPlatformBridgeAnswer(L, haylen::core::ContractStruct::read<haylen::platform::BridgeClient::Answer>(value));
     }
 
     static void pushCPlatformBridgeEvent(lua_State* L, const void* value) {
-        pushPlatformBridgeEvent(L, haylen::platform::BridgeClient::Event::fromC(*static_cast<const HaylenPlatformBridgeEvent*>(value)));
+        pushPlatformBridgeEvent(L, haylen::core::ContractStruct::read<haylen::platform::BridgeClient::Event>(value));
     }
 
     static void pushPlatformBridgeAnswer(lua_State* L, const haylen::platform::BridgeClient::Answer& value) {

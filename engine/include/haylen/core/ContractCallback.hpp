@@ -8,6 +8,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractStruct.hpp"
 
 namespace haylen::core {
 
@@ -49,7 +50,7 @@ class ContractCallback final {
         }
     }
 
-    // Makes a callback of the contract from a function that receives the arguments as a struct of the C++ layer, such as `EventsClient::Delivery`, which frees the function once the receiver releases it.
+    // Makes a callback of the contract from a function that receives the arguments as a struct of the C++ layer, such as `EventsClient::Delivery`, which frees the function once the receiver releases it. A call with another struct fails with `HAYLEN_RESULT_INVALID` and never reaches the function.
     template <typename Arguments> [[nodiscard]] static HaylenCallback make(std::function<void(const Arguments&)> function) {
         auto box = std::make_unique<std::function<void(const Arguments&)>>(std::move(function));
         return {.invoke = &ContractCallback::invokeEntry<Arguments>, .user = box.release(), .release = &ContractCallback::releaseEntry<Arguments>};
@@ -115,14 +116,11 @@ class ContractCallback final {
         HaylenError error{.user = this, .write = &Failure::write};
     };
 
-    template <typename Arguments> using CForm = decltype(Arguments::toC(std::declval<const Arguments&>()));
-
-    // The header is the first member of every struct of the contract, so the pointer to the header is the pointer to the struct.
     template <typename Arguments> static HaylenResult invokeEntry(void* user, const HaylenStruct* arguments, HaylenError* error) noexcept {
         // clang-format off
         return ContractCallback::run(error, [user, arguments] {
             const auto& function = *static_cast<const std::function<void(const Arguments&)>*>(user);
-            function(Arguments::fromC(*reinterpret_cast<const CForm<Arguments>*>(arguments)));
+            function(ContractStruct::read<Arguments>(arguments));
         });
         // clang-format on
     }

@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -56,7 +57,7 @@ ImageDecoder::Decoded ContractImageDecoder::decode(std::span<const std::uint8_t>
 void ContractImageDecoder::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const ImageDecoderClient::Extension extension = ImageDecoderClient::Extension::fromC(*static_cast<const HaylenGraphicsImageDecoderExtension*>(item));
+        const ImageDecoderClient::Extension extension = core::ContractStruct::read<ImageDecoderClient::Extension>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(extension.text);
     });
     // clang-format on

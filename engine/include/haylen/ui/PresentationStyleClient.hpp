@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a7835ea28018e95b65dfcccb0108732dd07d9bb5eea9ff8c07462165ea7ed341`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `36f46100213eec340f2d71cb5565ae620b8b354becefcffe22311ccc7ce65813`.
 #pragma once
 
 #include <array>
@@ -29,6 +29,9 @@ class PresentationStyleClient final {
 
     // What every presentation of the style takes as it is presented.
     struct Traits {
+        static constexpr std::uint64_t kType = HAYLEN_UI_PRESENTATION_STYLE_TRAITS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.PresentationStyle.Traits";
+
         std::string_view effect{};
         float duration{};
         bool modeless{};
@@ -37,7 +40,7 @@ class PresentationStyleClient final {
 
         [[nodiscard]] static HaylenUiPresentationStyleTraits toC(const Traits& value) noexcept {
             HaylenUiPresentationStyleTraits result{};
-            result.header.type = HAYLEN_UI_PRESENTATION_STYLE_TRAITS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.effect = haylen::core::ContractValues::toC(value.effect);
             result.duration = value.duration;
@@ -58,6 +61,9 @@ class PresentationStyleClient final {
 
     // What the layout of a presentation depends on, with the options of the presentation.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_UI_PRESENTATION_STYLE_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.PresentationStyle.Frame";
+
         haylen::math::Rect2D display{};
         haylen::math::Rect2D safe{};
         float pointsPerUnit{};
@@ -80,7 +86,7 @@ class PresentationStyleClient final {
 
         [[nodiscard]] static HaylenUiPresentationStyleFrame toC(const Frame& value) noexcept {
             HaylenUiPresentationStyleFrame result{};
-            result.header.type = HAYLEN_UI_PRESENTATION_STYLE_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.display = haylen::core::ContractValues::toC(value.display);
             result.safe = haylen::core::ContractValues::toC(value.safe);
@@ -129,6 +135,9 @@ class PresentationStyleClient final {
 
     // Where a presentation lays out its screen and how it looks.
     struct Layout {
+        static constexpr std::uint64_t kType = HAYLEN_UI_PRESENTATION_STYLE_LAYOUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.PresentationStyle.Layout";
+
         haylen::math::Rect2D area{};
         haylen::math::Rect2D surface{};
         haylen::math::Vec4 radii{};
@@ -145,7 +154,7 @@ class PresentationStyleClient final {
 
         [[nodiscard]] static HaylenUiPresentationStyleLayout toC(const Layout& value) noexcept {
             HaylenUiPresentationStyleLayout result{};
-            result.header.type = HAYLEN_UI_PRESENTATION_STYLE_LAYOUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.area = haylen::core::ContractValues::toC(value.area);
             result.surface = haylen::core::ContractValues::toC(value.surface);

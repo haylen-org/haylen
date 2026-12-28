@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `64b35ea50240aa866de7e74f8e16d31ccec40e72ab1167add52efb1558555891`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `3f49616b543167b3843dfe1acdbc114e33491144606cb871c0f887822c1d68d3`.
 #pragma once
 
 #include <array>
@@ -28,6 +28,9 @@ class Models3DClient final {
 
     // A node of a model that `create` makes, whose struct of zeros holds nothing at the root.
     struct Node {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MODELS3D_NODE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Models3D.Node";
+
         std::string_view name{};
         bool setsParent{};
         std::uint32_t parent{};
@@ -40,7 +43,7 @@ class Models3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DModels3DNode toC(const Node& value) noexcept {
             HaylenGraphics3DModels3DNode result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MODELS3D_NODE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.setsParent = value.setsParent;
@@ -70,13 +73,16 @@ class Models3DClient final {
 
     // The model that `create` makes.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MODELS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Models3D.Options";
+
         std::string_view name{};
         std::span<const HaylenGraphics3DModels3DNode> nodes{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DModels3DOptions toC(const Options& value) noexcept {
             HaylenGraphics3DModels3DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MODELS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.nodes = value.nodes.data();
@@ -94,6 +100,9 @@ class Models3DClient final {
 
     // The most that a glTF file may ask the load to hold, so a file of somebody else never fills the memory. A limit of 0 is the one that the asset type `model3d` has without options.
     struct Limits {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MODELS3D_LIMITS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Models3D.Limits";
+
         std::uint64_t maxJsonBytes{};
         std::uint64_t maxJsonDepth{};
         std::uint64_t maxNodeDepth{};
@@ -111,7 +120,7 @@ class Models3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DModels3DLimits toC(const Limits& value) noexcept {
             HaylenGraphics3DModels3DLimits result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MODELS3D_LIMITS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.maxJsonBytes = value.maxJsonBytes;
             result.maxJsonDepth = value.maxJsonDepth;
@@ -150,6 +159,9 @@ class Models3DClient final {
 
     // How `decode` reads a glTF file. A struct of zeros reads it as the asset type `model3d` does.
     struct DecodeOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MODELS3D_DECODE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Models3D.DecodeOptions";
+
         std::string_view name{};
         bool keepData{};
         bool mergeStatic{};
@@ -158,7 +170,7 @@ class Models3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DModels3DDecodeOptions toC(const DecodeOptions& value) noexcept {
             HaylenGraphics3DModels3DDecodeOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MODELS3D_DECODE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.keepData = value.keepData;
@@ -179,6 +191,9 @@ class Models3DClient final {
 
     // How a decode ended.
     struct Decoded {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MODELS3D_DECODED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Models3D.Decoded";
+
         Models3DClient::Outcome outcome{};
         HaylenHandle model{};
         std::string_view message{};
@@ -186,7 +201,7 @@ class Models3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DModels3DDecoded toC(const Decoded& value) noexcept {
             HaylenGraphics3DModels3DDecoded result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MODELS3D_DECODED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.model = value.model;
@@ -205,6 +220,9 @@ class Models3DClient final {
 
     // What a model holds.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MODELS3D_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Models3D.Description";
+
         std::uint32_t meshes{};
         std::uint32_t materials{};
         std::uint32_t textures{};
@@ -216,7 +234,7 @@ class Models3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DModels3DDescription toC(const Description& value) noexcept {
             HaylenGraphics3DModels3DDescription result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MODELS3D_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.meshes = value.meshes;
             result.materials = value.materials;

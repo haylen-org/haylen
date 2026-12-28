@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `b361eb8eca192e0282a0f13cd04268118488ee7513e17fb946def4a6cd533a07`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `eabe0768ae8a55285f1b1f50a180439b8a184118144097e494dc63869756ba95`.
 #pragma once
 
 #include <cstdint>
@@ -20,13 +20,16 @@ class DevicesClient final {
   public:
     // A control of a device.
     struct Control {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_DEVICES_CONTROL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Devices.Control";
+
         std::string_view name{};
         ControlKind kind{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputDevicesControl toC(const Control& value) noexcept {
             HaylenInputDevicesControl result{};
-            result.header.type = HAYLEN_INPUT_DEVICES_CONTROL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.kind = static_cast<std::uint32_t>(value.kind);
@@ -43,6 +46,9 @@ class DevicesClient final {
 
     // What a device is and the controls it has.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_DEVICES_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Devices.Description";
+
         std::string_view layout{};
         std::string_view name{};
         std::span<const HaylenInputDevicesControl> controls{};
@@ -50,7 +56,7 @@ class DevicesClient final {
 
         [[nodiscard]] static HaylenInputDevicesDescription toC(const Description& value) noexcept {
             HaylenInputDevicesDescription result{};
-            result.header.type = HAYLEN_INPUT_DEVICES_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.layout = haylen::core::ContractValues::toC(value.layout);
             result.name = haylen::core::ContractValues::toC(value.name);
@@ -70,13 +76,16 @@ class DevicesClient final {
 
     // The value of one control of a device.
     struct Value {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_DEVICES_VALUE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Devices.Value";
+
         std::uint32_t control{};
         haylen::math::Vec4 value{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputDevicesValue toC(const Value& value) noexcept {
             HaylenInputDevicesValue result{};
-            result.header.type = HAYLEN_INPUT_DEVICES_VALUE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.control = value.control;
             result.value = haylen::core::ContractValues::toC(value.value);

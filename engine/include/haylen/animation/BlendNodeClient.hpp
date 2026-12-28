@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `03a761dabf70348daf0b770a7af8ee5bd05e4c3a52779f92b1f5ce58d7957317`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `ae497b7b1dc29b7be959469ab98d54176ecae6e4075f4d31a699124fae946667`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class BlendNodeClient final {
   public:
     // The layers of one animator in one update, with the view of their weights that the blend node writes, which stays valid for the call alone.
     struct Step {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_BLEND_NODE_STEP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.BlendNode.Step";
+
         std::uint64_t tree{};
         std::uint64_t node{};
         haylen::math::Vec2 parameter{};
@@ -27,7 +30,7 @@ class BlendNodeClient final {
 
         [[nodiscard]] static HaylenAnimationBlendNodeStep toC(const Step& value) noexcept {
             HaylenAnimationBlendNodeStep result{};
-            result.header.type = HAYLEN_ANIMATION_BLEND_NODE_STEP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tree = value.tree;
             result.node = value.node;

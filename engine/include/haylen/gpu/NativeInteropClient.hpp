@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `07ab59247289f124aefbdc177e45bbf03bf930d8e9615a13da22a7507d21ab9f`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3efc4b2cb487bcd75afbf2165cf17bd19e497835923f76341566d03cf41ed891`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class NativeInteropClient final {
   public:
     // The native object of an image and the state it rests in between the calls of the device.
     struct Image {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_NATIVE_INTEROP_IMAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.NativeInterop.Image";
+
         std::uint64_t handle{};
         std::uint32_t format{};
         std::uint32_t state{};
@@ -26,7 +29,7 @@ class NativeInteropClient final {
 
         [[nodiscard]] static HaylenGpuNativeInteropImage toC(const Image& value) noexcept {
             HaylenGpuNativeInteropImage result{};
-            result.header.type = HAYLEN_GPU_NATIVE_INTEROP_IMAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.handle = value.handle;
             result.format = value.format;
@@ -45,6 +48,9 @@ class NativeInteropClient final {
 
     // The native object of a buffer, where the buffer starts in it and the state it holds.
     struct Buffer {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_NATIVE_INTEROP_BUFFER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.NativeInterop.Buffer";
+
         std::uint64_t handle{};
         std::uint64_t offset{};
         std::uint32_t state{};
@@ -52,7 +58,7 @@ class NativeInteropClient final {
 
         [[nodiscard]] static HaylenGpuNativeInteropBuffer toC(const Buffer& value) noexcept {
             HaylenGpuNativeInteropBuffer result{};
-            result.header.type = HAYLEN_GPU_NATIVE_INTEROP_BUFFER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.handle = value.handle;
             result.offset = value.offset;
@@ -71,6 +77,9 @@ class NativeInteropClient final {
 
     // An image or a buffer that a native scope uses, with the state that the scope asks for it as it begins or leaves it in as it ends.
     struct Use {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_NATIVE_INTEROP_USE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.NativeInterop.Use";
+
         std::uint64_t image{};
         std::uint64_t buffer{};
         std::uint32_t state{};
@@ -78,7 +87,7 @@ class NativeInteropClient final {
 
         [[nodiscard]] static HaylenGpuNativeInteropUse toC(const Use& value) noexcept {
             HaylenGpuNativeInteropUse result{};
-            result.header.type = HAYLEN_GPU_NATIVE_INTEROP_USE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.image = value.image;
             result.buffer = value.buffer;
@@ -97,6 +106,9 @@ class NativeInteropClient final {
 
     // What a native scope hands the plugin. Every field is 0 where the frame records nothing, such as on a lost device or in a pass into a window that shows nothing, where the plugin records nothing either.
     struct Scope {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_NATIVE_INTEROP_SCOPE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.NativeInterop.Scope";
+
         std::uint64_t commands{};
         std::uint64_t encoder{};
         std::uint64_t target{};
@@ -107,7 +119,7 @@ class NativeInteropClient final {
 
         [[nodiscard]] static HaylenGpuNativeInteropScope toC(const Scope& value) noexcept {
             HaylenGpuNativeInteropScope result{};
-            result.header.type = HAYLEN_GPU_NATIVE_INTEROP_SCOPE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.commands = value.commands;
             result.encoder = value.encoder;

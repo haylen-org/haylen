@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bbada38cd1de4ed99d6ff5209c313cefacc80ce7970deae09844b9a18d6603e4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5e979a72e42ad24c4d3b2abe8160eaa2794b4c25f229c073450a1b03aa3e8981`.
 #pragma once
 
 #include <cstdint>
@@ -13,6 +13,9 @@ namespace haylen::platform {
 
 // A surface that the GPU device of the app draws into, with the size of its drawable and of the window that shows it in pixels. The window is larger while the app caps its pixel density.
 struct GpuSurface {
+    static constexpr std::uint64_t kType = HAYLEN_PLATFORM_GPU_SURFACE_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.platform.GpuSurface";
+
     haylen::gpu::SurfaceKind kind{};
     std::uint64_t layer{};
     std::uint64_t window{};
@@ -31,7 +34,7 @@ struct GpuSurface {
 
     [[nodiscard]] static HaylenPlatformGpuSurface toC(const GpuSurface& value) noexcept {
         HaylenPlatformGpuSurface result{};
-        result.header.type = HAYLEN_PLATFORM_GPU_SURFACE_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.kind = static_cast<std::uint32_t>(value.kind);
         result.layer = value.layer;

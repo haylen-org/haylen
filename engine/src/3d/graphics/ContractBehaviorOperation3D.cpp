@@ -10,6 +10,7 @@
 #include "haylen/3d/nodes/BehaviorValue3D.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
@@ -124,7 +125,7 @@ void ContractBehaviorOperation3D::declare(BehaviorSetup3D& setup, const Declared
 void ContractBehaviorOperation3D::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const auto socket = BehaviorOperation3DClient::Socket::fromC(*static_cast<const HaylenGraphics3DBehaviorOperation3DSocket*>(item));
+        const auto socket = core::ContractStruct::read<BehaviorOperation3DClient::Socket>(item);
         static_cast<std::vector<Declared>*>(user)->push_back({.kind = socket.kind, .id = std::string(socket.id), .type = socket.type});
     });
     // clang-format on

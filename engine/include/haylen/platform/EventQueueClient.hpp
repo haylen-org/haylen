@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `463c9374cfd37c6ab05fa1ccaf03ca21cd5ac6f2b898bb3a8008a4def585ff23`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `edce1225bc0b108571c58050e830cde9c4475d1c5bfb170de8d6ecefbd01bc4c`.
 #pragma once
 
 #include <array>
@@ -100,6 +100,9 @@ class EventQueueClient final {
 
     // What a pen reports besides its place, which a platform or a pen that does not report a value leaves at rest.
     struct Pen {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_EVENT_QUEUE_PEN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.EventQueue.Pen";
+
         float pressure{};
         haylen::math::Vec2 tilt{};
         float rotation{};
@@ -107,7 +110,7 @@ class EventQueueClient final {
 
         [[nodiscard]] static HaylenPlatformEventQueuePen toC(const Pen& value) noexcept {
             HaylenPlatformEventQueuePen result{};
-            result.header.type = HAYLEN_PLATFORM_EVENT_QUEUE_PEN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.pressure = value.pressure;
             result.tilt = haylen::core::ContractValues::toC(value.tilt);
@@ -126,6 +129,9 @@ class EventQueueClient final {
 
     // A finger on the screen, or a pen that touches it.
     struct TouchPoint {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_EVENT_QUEUE_TOUCH_POINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.EventQueue.TouchPoint";
+
         std::uint64_t id{};
         haylen::math::Vec2 position{};
         bool changed{};
@@ -135,7 +141,7 @@ class EventQueueClient final {
 
         [[nodiscard]] static HaylenPlatformEventQueueTouchPoint toC(const TouchPoint& value) noexcept {
             HaylenPlatformEventQueueTouchPoint result{};
-            result.header.type = HAYLEN_PLATFORM_EVENT_QUEUE_TOUCH_POINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -158,6 +164,9 @@ class EventQueueClient final {
 
     // An event, whose fields beyond `type` carry what its type tells.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.EventQueue.Event";
+
         EventQueueClient::Type type{};
         std::string_view key{};
         bool repeat{};
@@ -198,7 +207,7 @@ class EventQueueClient final {
 
         [[nodiscard]] static HaylenPlatformEventQueueEvent toC(const Event& value) noexcept {
             HaylenPlatformEventQueueEvent result{};
-            result.header.type = HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.key = haylen::core::ContractValues::toC(value.key);

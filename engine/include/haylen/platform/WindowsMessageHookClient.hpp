@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c19c3c14e7bdcefd4ae07b96fcb0f01db49c1e1e03cff10cba5cf7ca1be9f290`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `11164e729521b0567252c37b374a64c980a08d4853252a59d028f528a78128ca`.
 #pragma once
 
 #include <cstdint>
@@ -15,6 +15,9 @@ class WindowsMessageHookClient final {
   public:
     // A message of the queue, as the `MSG` of Windows holds it.
     struct Message {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOWS_MESSAGE_HOOK_MESSAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WindowsMessageHook.Message";
+
         std::uint64_t window{};
         std::uint32_t message{};
         std::uint64_t wParam{};
@@ -23,7 +26,7 @@ class WindowsMessageHookClient final {
 
         [[nodiscard]] static HaylenPlatformWindowsMessageHookMessage toC(const Message& value) noexcept {
             HaylenPlatformWindowsMessageHookMessage result{};
-            result.header.type = HAYLEN_PLATFORM_WINDOWS_MESSAGE_HOOK_MESSAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.window = value.window;
             result.message = value.message;

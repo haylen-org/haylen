@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `9145850333bedbb7c1c3b7520dcb369e8dab508dc462cbd748e366b3c58ad7e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6683f03cd0d52fd0f22bb7e6b1458e432811259b18198ccde2f11d04fbf49f28`.
 #pragma once
 
 #include <cstdint>
@@ -17,13 +17,16 @@ class ActionSourceClient final {
   public:
     // What a source reads in a frame.
     struct Reading {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_ACTION_SOURCE_READING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.ActionSource.Reading";
+
         float value{};
         haylen::math::Vec2 vector{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputActionSourceReading toC(const Reading& value) noexcept {
             HaylenInputActionSourceReading result{};
-            result.header.type = HAYLEN_INPUT_ACTION_SOURCE_READING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.value = value.value;
             result.vector = haylen::core::ContractValues::toC(value.vector);

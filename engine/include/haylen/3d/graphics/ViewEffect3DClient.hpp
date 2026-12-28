@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5f9027403db0ce67a8a87aab37f3eb464ba038593901217ff4070bdf7e1e0b75`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `8b344e744321cd56fe73e36561acb823593319a1812b7d6180d33ba92bd89ce1`.
 #pragma once
 
 #include <array>
@@ -36,13 +36,16 @@ class ViewEffect3DClient final {
 
     // How the effect runs on a device.
     struct Support {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_SUPPORT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.ViewEffect3D.Support";
+
         ViewEffect3DClient::State state{};
         std::string_view reason{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DViewEffect3DSupport toC(const Support& value) noexcept {
             HaylenGraphics3DViewEffect3DSupport result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_SUPPORT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.reason = haylen::core::ContractValues::toC(value.reason);
@@ -59,6 +62,9 @@ class ViewEffect3DClient final {
 
     // What the effect reads of a view beyond its depth and normals.
     struct Needs {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_NEEDS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.ViewEffect3D.Needs";
+
         bool motion{};
         bool previousLight{};
         float voxelSize{};
@@ -67,7 +73,7 @@ class ViewEffect3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DViewEffect3DNeeds toC(const Needs& value) noexcept {
             HaylenGraphics3DViewEffect3DNeeds result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_NEEDS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.motion = value.motion;
             result.previousLight = value.previousLight;
@@ -88,6 +94,9 @@ class ViewEffect3DClient final {
 
     // The images of the light of the screen that the effect writes. An effect writes every pixel of them, and keeps what an effect before it wrote by drawing over or under it.
     struct Outputs {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_OUTPUTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.ViewEffect3D.Outputs";
+
         std::uint32_t occlusion{};
         bool reflections{};
         bool indirect{};
@@ -95,7 +104,7 @@ class ViewEffect3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DViewEffect3DOutputs toC(const Outputs& value) noexcept {
             HaylenGraphics3DViewEffect3DOutputs result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_OUTPUTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.occlusion = value.occlusion;
             result.reflections = value.reflections;
@@ -114,6 +123,9 @@ class ViewEffect3DClient final {
 
     // The matrices of one eye of a view and the numbers that turn a pixel and a depth of its depth image into a point in the space of the camera and back, which the functions of `haylen/3d/view3d.glsl` of the shader library take as four rows.
     struct Eye {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_EYE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.ViewEffect3D.Eye";
+
         haylen::math::Mat4 viewMatrix{};
         haylen::math::Mat4 projection{};
         haylen::math::Vec4 size{};
@@ -124,7 +136,7 @@ class ViewEffect3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DViewEffect3DEye toC(const Eye& value) noexcept {
             HaylenGraphics3DViewEffect3DEye result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_EYE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.viewMatrix = haylen::core::ContractValues::toC(value.viewMatrix);
             result.projection = haylen::core::ContractValues::toC(value.projection);
@@ -149,6 +161,9 @@ class ViewEffect3DClient final {
 
     // A light of the view that asks for contact shadows, in the space of the camera.
     struct ContactLight {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_CONTACT_LIGHT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.ViewEffect3D.ContactLight";
+
         haylen::math::Vec3 direction{};
         haylen::math::Vec3 position{};
         bool positional{};
@@ -158,7 +173,7 @@ class ViewEffect3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DViewEffect3DContactLight toC(const ContactLight& value) noexcept {
             HaylenGraphics3DViewEffect3DContactLight result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_CONTACT_LIGHT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.direction = haylen::core::ContractValues::toC(value.direction);
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -181,6 +196,9 @@ class ViewEffect3DClient final {
 
     // A level of the volume of voxels, whose voxels are twice as large as those of the level before. Its four numbers are those of the block `haylen_voxels` of `haylen/3d/voxels3d.glsl`.
     struct VoxelLevel {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_VOXEL_LEVEL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.ViewEffect3D.VoxelLevel";
+
         std::uint64_t light{};
         std::uint64_t surfaces{};
         std::uint64_t normals{};
@@ -191,7 +209,7 @@ class ViewEffect3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DViewEffect3DVoxelLevel toC(const VoxelLevel& value) noexcept {
             HaylenGraphics3DViewEffect3DVoxelLevel result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_VOXEL_LEVEL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.light = value.light;
             result.surfaces = value.surfaces;
@@ -216,6 +234,9 @@ class ViewEffect3DClient final {
 
     // The volume of voxels around the camera, with the light of the world.
     struct Voxels {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_VOXELS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.ViewEffect3D.Voxels";
+
         std::span<const HaylenGraphics3DViewEffect3DVoxelLevel> levels{};
         haylen::math::Vec4 counts{};
         std::uint64_t sampler{};
@@ -223,7 +244,7 @@ class ViewEffect3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DViewEffect3DVoxels toC(const Voxels& value) noexcept {
             HaylenGraphics3DViewEffect3DVoxels result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_VOXELS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.levels = value.levels.data();
             result.levelsCount = value.levels.size();
@@ -243,6 +264,9 @@ class ViewEffect3DClient final {
 
     // The place of the view in the larger image that it draws a part of, as each tile of a capture does, in pixels.
     struct Tile {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TILE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.ViewEffect3D.Tile";
+
         std::int32_t x{};
         std::int32_t y{};
         std::int32_t width{};
@@ -253,7 +277,7 @@ class ViewEffect3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DViewEffect3DTile toC(const Tile& value) noexcept {
             HaylenGraphics3DViewEffect3DTile result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TILE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.x = value.x;
             result.y = value.y;
@@ -278,6 +302,9 @@ class ViewEffect3DClient final {
 
     // The view that the effect draws for. Images are the ids of `haylen.gpu.NativeInterop`, which `haylen.gpu.GraphicsDevice` takes as its images too, 0 where the view has none, and an image of a view of two eyes is an array of two layers, one for each eye. The lists stay valid until `render` returns.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.ViewEffect3D.Frame";
+
         std::uint64_t view{};
         std::uint64_t frame{};
         std::uint64_t stillFrames{};
@@ -304,7 +331,7 @@ class ViewEffect3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DViewEffect3DFrame toC(const Frame& value) noexcept {
             HaylenGraphics3DViewEffect3DFrame result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.view = value.view;
             result.frame = value.frame;
@@ -364,12 +391,15 @@ class ViewEffect3DClient final {
 
     // How the effect draws in the tiles of a capture otherwise than in a whole view.
     struct TileChange {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TILE_CHANGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.ViewEffect3D.TileChange";
+
         std::string_view sentence{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DViewEffect3DTileChange toC(const TileChange& value) noexcept {
             HaylenGraphics3DViewEffect3DTileChange result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEW_EFFECT3D_TILE_CHANGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sentence = haylen::core::ContractValues::toC(value.sentence);
             return result;

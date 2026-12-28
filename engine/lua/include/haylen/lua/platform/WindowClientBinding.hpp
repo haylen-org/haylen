@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7bda2678f6c784f8eda5d66a63d8f2c5e95ccf06ff8147f4a06b28e1f55f7794`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1284a7b70541564cc4f414b9101f957cffa4a333ca15abd3a1d4dab699b0228a`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/gpu/Api.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -351,7 +352,7 @@ class WindowClientBinding final {
     }
 
     static void pushCPlatformAnswer(lua_State* L, const void* value) {
-        pushPlatformAnswer(L, haylen::platform::Answer::fromC(*static_cast<const HaylenPlatformAnswer*>(value)));
+        pushPlatformAnswer(L, haylen::core::ContractStruct::read<haylen::platform::Answer>(value));
     }
 
     static void pushPlatformAnswer(lua_State* L, const haylen::platform::Answer& value) {

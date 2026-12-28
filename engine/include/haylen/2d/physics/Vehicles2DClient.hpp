@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `526e36d1bd4157e342ce029771c50b173cf409c8b4c2ccc1dbfafbc8047fbbc4`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `501f2c9d31672bed2bf89dd72c4cd9169167e587dab378cc0c999ee57ab2c354`.
 #pragma once
 
 #include <array>
@@ -33,6 +33,9 @@ class Vehicles2DClient final {
 
     // A new vehicle seen from the side, whose every option counts as it is. The wheels are places in the space of the chassis.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_VEHICLES2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Vehicles2D.Options";
+
         haylen::math::Vec2 position{};
         haylen::math::Vec2 chassisSize{};
         float wheelRadius{};
@@ -58,7 +61,7 @@ class Vehicles2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DVehicles2DOptions toC(const Options& value) noexcept {
             HaylenPhysics2DVehicles2DOptions result{};
-            result.header.type = HAYLEN_PHYSICS2D_VEHICLES2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.chassisSize = haylen::core::ContractValues::toC(value.chassisSize);
@@ -113,6 +116,9 @@ class Vehicles2DClient final {
 
     // A new vehicle seen from above, whose every option counts as it is. It faces its positive x axis.
     struct TopDownOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_VEHICLES2D_TOP_DOWN_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Vehicles2D.TopDownOptions";
+
         haylen::math::Vec2 position{};
         float rotation{};
         haylen::math::Vec2 size{};
@@ -140,7 +146,7 @@ class Vehicles2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DVehicles2DTopDownOptions toC(const TopDownOptions& value) noexcept {
             HaylenPhysics2DVehicles2DTopDownOptions result{};
-            result.header.type = HAYLEN_PHYSICS2D_VEHICLES2D_TOP_DOWN_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.rotation = value.rotation;
@@ -199,6 +205,9 @@ class Vehicles2DClient final {
 
     // What the driver does, whose values outside their range are clamped. Each kind of vehicle reads its own fields and leaves the others.
     struct Input {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_VEHICLES2D_INPUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Vehicles2D.Input";
+
         float forward{};
         float right{};
         float brake{};
@@ -207,7 +216,7 @@ class Vehicles2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DVehicles2DInput toC(const Input& value) noexcept {
             HaylenPhysics2DVehicles2DInput result{};
-            result.header.type = HAYLEN_PHYSICS2D_VEHICLES2D_INPUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.forward = value.forward;
             result.right = value.right;
@@ -228,6 +237,9 @@ class Vehicles2DClient final {
 
     // How a vehicle moves. Each kind of vehicle fills its own fields and leaves the others at 0 and `false`.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_VEHICLES2D_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Vehicles2D.State";
+
         float speed{};
         bool onGround{};
         float steeringAngle{};
@@ -237,7 +249,7 @@ class Vehicles2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DVehicles2DState toC(const State& value) noexcept {
             HaylenPhysics2DVehicles2DState result{};
-            result.header.type = HAYLEN_PHYSICS2D_VEHICLES2D_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.speed = value.speed;
             result.onGround = value.onGround;
@@ -260,6 +272,9 @@ class Vehicles2DClient final {
 
     // The wheels of a vehicle seen from the side.
     struct Wheels {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_VEHICLES2D_WHEELS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Vehicles2D.Wheels";
+
         HaylenHandle rearWheel{};
         HaylenHandle frontWheel{};
         HaylenHandle rearJoint{};
@@ -268,7 +283,7 @@ class Vehicles2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DVehicles2DWheels toC(const Wheels& value) noexcept {
             HaylenPhysics2DVehicles2DWheels result{};
-            result.header.type = HAYLEN_PHYSICS2D_VEHICLES2D_WHEELS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.rearWheel = value.rearWheel;
             result.frontWheel = value.frontWheel;
@@ -289,13 +304,16 @@ class Vehicles2DClient final {
 
     // A vehicle of a world.
     struct VehicleEntry {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_VEHICLES2D_VEHICLE_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Vehicles2D.VehicleEntry";
+
         HaylenHandle vehicle{};
         Vehicles2DClient::Kind kind{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DVehicles2DVehicleEntry toC(const VehicleEntry& value) noexcept {
             HaylenPhysics2DVehicles2DVehicleEntry result{};
-            result.header.type = HAYLEN_PHYSICS2D_VEHICLES2D_VEHICLE_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vehicle = value.vehicle;
             result.kind = static_cast<std::uint32_t>(value.kind);
@@ -312,13 +330,16 @@ class Vehicles2DClient final {
 
     // A vehicle with its world.
     struct VehicleOfWorld {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_VEHICLES2D_VEHICLE_OF_WORLD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Vehicles2D.VehicleOfWorld";
+
         HaylenHandle world{};
         HaylenHandle vehicle{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DVehicles2DVehicleOfWorld toC(const VehicleOfWorld& value) noexcept {
             HaylenPhysics2DVehicles2DVehicleOfWorld result{};
-            result.header.type = HAYLEN_PHYSICS2D_VEHICLES2D_VEHICLE_OF_WORLD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.world = value.world;
             result.vehicle = value.vehicle;

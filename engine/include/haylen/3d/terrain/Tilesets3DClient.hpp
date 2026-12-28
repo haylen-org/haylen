@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `ccc3924894d3ee80fd432874adc42965c5bf8d315a1852d2fe12e776d00292ac`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `1e942671b39ad8669290dba610cf09f2cf998aa0725620123b5000f288a9afc0`.
 #pragma once
 
 #include <array>
@@ -28,6 +28,9 @@ class Tilesets3DClient final {
 
     // A tile. Its space has the middle of the floor of its cell as the origin and y up. The tileset keeps the meshes and the materials after their handles are released.
     struct Tile {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TILESETS3D_TILE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.Tilesets3D.Tile";
+
         std::string_view name{};
         HaylenHandle mesh{};
         std::span<const HaylenHandle> materials{};
@@ -44,7 +47,7 @@ class Tilesets3DClient final {
 
         [[nodiscard]] static HaylenTerrain3DTilesets3DTile toC(const Tile& value) noexcept {
             HaylenTerrain3DTilesets3DTile result{};
-            result.header.type = HAYLEN_TERRAIN3D_TILESETS3D_TILE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.mesh = value.mesh;
@@ -82,12 +85,15 @@ class Tilesets3DClient final {
 
     // What a tileset starts with.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TILESETS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.Tilesets3D.Options";
+
         std::span<const HaylenTerrain3DTilesets3DTile> tiles{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTerrain3DTilesets3DOptions toC(const Options& value) noexcept {
             HaylenTerrain3DTilesets3DOptions result{};
-            result.header.type = HAYLEN_TERRAIN3D_TILESETS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tiles = value.tiles.data();
             result.tilesCount = value.tiles.size();
@@ -103,13 +109,16 @@ class Tilesets3DClient final {
 
     // What a tileset is now.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TILESETS3D_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.Tilesets3D.Description";
+
         std::uint32_t tileCount{};
         std::uint64_t revision{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTerrain3DTilesets3DDescription toC(const Description& value) noexcept {
             HaylenTerrain3DTilesets3DDescription result{};
-            result.header.type = HAYLEN_TERRAIN3D_TILESETS3D_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tileCount = value.tileCount;
             result.revision = value.revision;

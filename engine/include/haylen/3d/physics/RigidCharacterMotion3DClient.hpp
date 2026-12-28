@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8d34b3dfe1dac004a22174b3c8c81261fb43d752cc8af2a923bbfd1c8e1579d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `6bd386fc1beb744a2551b253c9230928c32f6e0e959d419da3ae4db981be644b`.
 #pragma once
 
 #include <cstdint>
@@ -21,6 +21,9 @@ class RigidCharacterMotion3DClient final {
   public:
     // A new rigid character.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_RIGID_CHARACTER_MOTION3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.RigidCharacterMotion3D.Options";
+
         Shape3DClient shape{};
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
@@ -35,7 +38,7 @@ class RigidCharacterMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DRigidCharacterMotion3DOptions toC(const Options& value) noexcept {
             HaylenPhysics3DRigidCharacterMotion3DOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_RIGID_CHARACTER_MOTION3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape.getObject();
             result.position = haylen::core::ContractValues::toC(value.position);

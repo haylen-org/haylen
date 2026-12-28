@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `a38faa40f5770c16c6343188cca653b4c72f55aa156200662cf10e5bbd83034e`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `f893cae09cb2a0663640598b63fe65170aaf113a036acbcffb8bff9b86516eda`.
 #pragma once
 
 #include <cstdint>
@@ -17,12 +17,15 @@ class TimersClient final {
   public:
     // What the callback of a timer receives each time it fires.
     struct Fired {
+        static constexpr std::uint64_t kType = HAYLEN_TIMERS_TIMERS_FIRED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.timers.Timers.Fired";
+
         HaylenHandle timer{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTimersTimersFired toC(const Fired& value) noexcept {
             HaylenTimersTimersFired result{};
-            result.header.type = HAYLEN_TIMERS_TIMERS_FIRED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.timer = value.timer;
             return result;
@@ -37,6 +40,9 @@ class TimersClient final {
 
     // How a timer runs.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.timers.Timers.Options";
+
         haylen::core::ProcessMode processMode{};
         haylen::core::ProcessModeSourceClient parent{};
         bool unscaled{};
@@ -46,7 +52,7 @@ class TimersClient final {
 
         [[nodiscard]] static HaylenTimersTimersOptions toC(const Options& value) noexcept {
             HaylenTimersTimersOptions result{};
-            result.header.type = HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.processMode = static_cast<std::uint32_t>(value.processMode);
             result.parent = value.parent.getObject();

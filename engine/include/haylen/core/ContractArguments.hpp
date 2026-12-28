@@ -66,7 +66,7 @@ class ContractArguments final {
         }
     }
 
-    // Returns whether the argument of a function without errors holds an object. The call does nothing without one, and the development checks write the sentence to their reporter.
+    // Returns whether the argument of a function without errors holds an object. The call does nothing without one, and the checks of the contract write the sentence to their reporter.
     [[nodiscard]] static bool admit(HaylenObject object, std::string_view holder, std::string_view function, std::string_view argument) noexcept {
         if (object.table != nullptr) {
             return true;

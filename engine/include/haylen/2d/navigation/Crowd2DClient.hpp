@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `e1773707800aec0b8e9c1009afd048eb69a89b83a188f7203b210c113445d6c9`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `80cd4a35d095bf077e01b6bd082431f6b290cbc425c082cb1c43283c899d73a4`.
 #pragma once
 
 #include <array>
@@ -47,6 +47,9 @@ class Crowd2DClient final {
 
     // The size of a crowd, which the engine checked.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_CROWD2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.Crowd2D.Options";
+
         std::uint32_t maxAgents{};
         float maxAgentRadius{};
         std::uint32_t pathBudget{};
@@ -54,7 +57,7 @@ class Crowd2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DCrowd2DOptions toC(const Options& value) noexcept {
             HaylenNavigation2DCrowd2DOptions result{};
-            result.header.type = HAYLEN_NAVIGATION2D_CROWD2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.maxAgents = value.maxAgents;
             result.maxAgentRadius = value.maxAgentRadius;
@@ -73,6 +76,9 @@ class Crowd2DClient final {
 
     // An agent that the engine checked, in the units of the world and seconds.
     struct Agent {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_CROWD2D_AGENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.Crowd2D.Agent";
+
         haylen::math::Vec2 position{};
         float radius{};
         float maxSpeed{};
@@ -92,7 +98,7 @@ class Crowd2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DCrowd2DAgent toC(const Agent& value) noexcept {
             HaylenNavigation2DCrowd2DAgent result{};
-            result.header.type = HAYLEN_NAVIGATION2D_CROWD2D_AGENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.radius = value.radius;
@@ -135,6 +141,9 @@ class Crowd2DClient final {
 
     // Where an agent is and what it does.
     struct AgentFacts {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_CROWD2D_AGENT_FACTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.Crowd2D.AgentFacts";
+
         haylen::math::Vec2 position{};
         haylen::math::Vec2 velocity{};
         Crowd2DClient::AgentState state{};
@@ -145,7 +154,7 @@ class Crowd2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DCrowd2DAgentFacts toC(const AgentFacts& value) noexcept {
             HaylenNavigation2DCrowd2DAgentFacts result{};
-            result.header.type = HAYLEN_NAVIGATION2D_CROWD2D_AGENT_FACTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.velocity = haylen::core::ContractValues::toC(value.velocity);
@@ -170,6 +179,9 @@ class Crowd2DClient final {
 
     // An agent with its position and velocity.
     struct AgentMotion {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_CROWD2D_AGENT_MOTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.Crowd2D.AgentMotion";
+
         std::uint32_t agent{};
         haylen::math::Vec2 position{};
         haylen::math::Vec2 velocity{};
@@ -177,7 +189,7 @@ class Crowd2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DCrowd2DAgentMotion toC(const AgentMotion& value) noexcept {
             HaylenNavigation2DCrowd2DAgentMotion result{};
-            result.header.type = HAYLEN_NAVIGATION2D_CROWD2D_AGENT_MOTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.agent = value.agent;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -196,6 +208,9 @@ class Crowd2DClient final {
 
     // An agent that reached a link in the last step.
     struct LinkEntry {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_CROWD2D_LINK_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.Crowd2D.LinkEntry";
+
         std::uint32_t agent{};
         std::uint32_t link{};
         LinkKind2D kind{};
@@ -205,7 +220,7 @@ class Crowd2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DCrowd2DLinkEntry toC(const LinkEntry& value) noexcept {
             HaylenNavigation2DCrowd2DLinkEntry result{};
-            result.header.type = HAYLEN_NAVIGATION2D_CROWD2D_LINK_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.agent = value.agent;
             result.link = value.link;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `036378fbf43f4d6d9ec99936bb77d41ad9228fd5f70fe48a4b8c6f10a74ab24a`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `61256e4912b5c7e293f50e1bc71d3ed0a70d86cb2bb073438f5dd1a57898cd96`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class LobbyServerClient final {
   public:
     // How busy the server is.
     struct Stats {
+        static constexpr std::uint64_t kType = HAYLEN_NET_LOBBY_SERVER_STATS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.LobbyServer.Stats";
+
         std::uint32_t players{};
         std::uint32_t lobbies{};
         std::uint32_t members{};
@@ -24,7 +27,7 @@ class LobbyServerClient final {
 
         [[nodiscard]] static HaylenNetLobbyServerStats toC(const Stats& value) noexcept {
             HaylenNetLobbyServerStats result{};
-            result.header.type = HAYLEN_NET_LOBBY_SERVER_STATS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.players = value.players;
             result.lobbies = value.lobbies;

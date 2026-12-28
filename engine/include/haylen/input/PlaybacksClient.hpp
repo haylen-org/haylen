@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `f278b6ee150df8fde4f3a98342674f56717cf731a2872016676d9bc92d56f7ae`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a84bcbaf104253f18ac83421e41a99558963573202adc753f70b5c6fd5d9efa7`.
 #pragma once
 
 #include <cstdint>
@@ -15,12 +15,15 @@ class PlaybacksClient final {
   public:
     // How a playback starts.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_PLAYBACKS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Playbacks.Options";
+
         std::uint32_t step{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputPlaybacksOptions toC(const Options& value) noexcept {
             HaylenInputPlaybacksOptions result{};
-            result.header.type = HAYLEN_INPUT_PLAYBACKS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.step = value.step;
             return result;
@@ -35,6 +38,9 @@ class PlaybacksClient final {
 
     // Where a playback stands.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_PLAYBACKS_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Playbacks.State";
+
         std::uint32_t step{};
         std::uint32_t steps{};
         bool finished{};
@@ -44,7 +50,7 @@ class PlaybacksClient final {
 
         [[nodiscard]] static HaylenInputPlaybacksState toC(const State& value) noexcept {
             HaylenInputPlaybacksState result{};
-            result.header.type = HAYLEN_INPUT_PLAYBACKS_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.step = value.step;
             result.steps = value.steps;

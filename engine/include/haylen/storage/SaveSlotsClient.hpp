@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `b201473cc65a4dfa232146b0372b90399d790f30ab20bb9fdf9cc65bb4e46663`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `25a29f67194d45b0418c7fc5ff87f9965225d2bd7be792893b6495ec41fe79a4`.
 #pragma once
 
 #include <array>
@@ -36,6 +36,9 @@ class SaveSlotsClient final {
 
     // What a slot tells without its data, for a menu that loads a game.
     struct Info {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_SLOTS_INFO_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveSlots.Info";
+
         std::string_view slot{};
         std::string_view id{};
         std::int64_t savedAt{};
@@ -47,7 +50,7 @@ class SaveSlotsClient final {
 
         [[nodiscard]] static HaylenStorageSaveSlotsInfo toC(const Info& value) noexcept {
             HaylenStorageSaveSlotsInfo result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_INFO_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slot = haylen::core::ContractValues::toC(value.slot);
             result.id = haylen::core::ContractValues::toC(value.id);
@@ -74,6 +77,9 @@ class SaveSlotsClient final {
 
     // What a write keeps.
     struct Save {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_SLOTS_SAVE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveSlots.Save";
+
         std::string_view slot{};
         std::string_view data{};
         std::string_view summary{};
@@ -82,7 +88,7 @@ class SaveSlotsClient final {
 
         [[nodiscard]] static HaylenStorageSaveSlotsSave toC(const Save& value) noexcept {
             HaylenStorageSaveSlotsSave result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_SAVE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slot = haylen::core::ContractValues::toC(value.slot);
             result.data = haylen::core::ContractValues::toC(value.data);
@@ -103,6 +109,9 @@ class SaveSlotsClient final {
 
     // The answer of a write.
     struct Written {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_SLOTS_WRITTEN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveSlots.Written";
+
         SaveSlotsClient::Info info{};
         std::string_view code{};
         std::string_view message{};
@@ -110,7 +119,7 @@ class SaveSlotsClient final {
 
         [[nodiscard]] static HaylenStorageSaveSlotsWritten toC(const Written& value) noexcept {
             HaylenStorageSaveSlotsWritten result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_WRITTEN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.info = SaveSlotsClient::Info::toC(value.info);
             result.code = haylen::core::ContractValues::toC(value.code);
@@ -129,6 +138,9 @@ class SaveSlotsClient final {
 
     // The answer of a read.
     struct Loaded {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_SLOTS_LOADED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveSlots.Loaded";
+
         bool found{};
         std::string_view data{};
         std::string_view code{};
@@ -137,7 +149,7 @@ class SaveSlotsClient final {
 
         [[nodiscard]] static HaylenStorageSaveSlotsLoaded toC(const Loaded& value) noexcept {
             HaylenStorageSaveSlotsLoaded result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_LOADED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.data = haylen::core::ContractValues::toC(value.data);
@@ -158,6 +170,9 @@ class SaveSlotsClient final {
 
     // The answer of a removal.
     struct Removed {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_SLOTS_REMOVED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveSlots.Removed";
+
         bool removed{};
         std::string_view code{};
         std::string_view message{};
@@ -165,7 +180,7 @@ class SaveSlotsClient final {
 
         [[nodiscard]] static HaylenStorageSaveSlotsRemoved toC(const Removed& value) noexcept {
             HaylenStorageSaveSlotsRemoved result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_REMOVED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.removed = value.removed;
             result.code = haylen::core::ContractValues::toC(value.code);
@@ -184,6 +199,9 @@ class SaveSlotsClient final {
 
     // The answer of a listing.
     struct Listing {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_SLOTS_LISTING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveSlots.Listing";
+
         std::span<const HaylenStorageSaveSlotsInfo> slots{};
         std::string_view code{};
         std::string_view message{};
@@ -191,7 +209,7 @@ class SaveSlotsClient final {
 
         [[nodiscard]] static HaylenStorageSaveSlotsListing toC(const Listing& value) noexcept {
             HaylenStorageSaveSlotsListing result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_LISTING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slots = value.slots.data();
             result.slotsCount = value.slots.size();
@@ -211,6 +229,9 @@ class SaveSlotsClient final {
 
     // The answer of an export.
     struct Exported {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_SLOTS_EXPORTED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveSlots.Exported";
+
         bool found{};
         std::span<const std::byte> bytes{};
         std::string_view code{};
@@ -219,7 +240,7 @@ class SaveSlotsClient final {
 
         [[nodiscard]] static HaylenStorageSaveSlotsExported toC(const Exported& value) noexcept {
             HaylenStorageSaveSlotsExported result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_EXPORTED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.bytes = haylen::core::ContractValues::toC(value.bytes);
@@ -240,6 +261,9 @@ class SaveSlotsClient final {
 
     // The answer of an import.
     struct Imported {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_SLOTS_IMPORTED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveSlots.Imported";
+
         SaveSlotsClient::SyncState state{};
         std::string_view code{};
         std::string_view message{};
@@ -247,7 +271,7 @@ class SaveSlotsClient final {
 
         [[nodiscard]] static HaylenStorageSaveSlotsImported toC(const Imported& value) noexcept {
             HaylenStorageSaveSlotsImported result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_SLOTS_IMPORTED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.code = haylen::core::ContractValues::toC(value.code);

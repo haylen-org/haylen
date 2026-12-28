@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6b8057f0d58c8df68beaa71f659f2f8b6d8d81bdb1fd180aa2f0e96ed1090792`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `39cf8a77131a077478d9b41d7178acfbe20ebcd99ce0bb2ef42eb3338a113242`.
 #pragma once
 
 #include <array>
@@ -24,6 +24,9 @@ class UsersClient final {
   public:
     // The devices of a user.
     struct Pairing {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_USERS_PAIRING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Users.Pairing";
+
         bool keyboard{};
         bool mouse{};
         std::uint32_t gamepad{};
@@ -33,7 +36,7 @@ class UsersClient final {
 
         [[nodiscard]] static HaylenInputUsersPairing toC(const Pairing& value) noexcept {
             HaylenInputUsersPairing result{};
-            result.header.type = HAYLEN_INPUT_USERS_PAIRING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.keyboard = value.keyboard;
             result.mouse = value.mouse;
@@ -56,13 +59,16 @@ class UsersClient final {
 
     // The gamepad of a user disconnected, in the stage `haylen.stage.input` of the frame that it left.
     struct UserDeviceLost {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_USERS_USER_DEVICE_LOST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Users.UserDeviceLost";
+
         std::uint32_t user{};
         std::uint32_t gamepad{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputUsersUserDeviceLost toC(const UserDeviceLost& value) noexcept {
             HaylenInputUsersUserDeviceLost result{};
-            result.header.type = HAYLEN_INPUT_USERS_USER_DEVICE_LOST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.user = value.user;
             result.gamepad = value.gamepad;
@@ -129,13 +135,16 @@ class UsersClient final {
 
     // A gamepad connected again where the gamepad of a lost user was, in the stage `haylen.stage.input` of the frame that it came back.
     struct UserDeviceRegained {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_USERS_USER_DEVICE_REGAINED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Users.UserDeviceRegained";
+
         std::uint32_t user{};
         std::uint32_t gamepad{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputUsersUserDeviceRegained toC(const UserDeviceRegained& value) noexcept {
             HaylenInputUsersUserDeviceRegained result{};
-            result.header.type = HAYLEN_INPUT_USERS_USER_DEVICE_REGAINED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.user = value.user;
             result.gamepad = value.gamepad;

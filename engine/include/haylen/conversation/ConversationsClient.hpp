@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `0be020fa28a2a890798dfe0436ad9e86dca42c3d2b6e2e4d364aafe583cc89b2`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `f3d9c871e3d3f749339278abb9df0e8101c9d99dbb079da8f5342c71a8b4ef51`.
 #pragma once
 
 #include <cstdint>
@@ -18,13 +18,16 @@ class ConversationsClient final {
   public:
     // How a walk starts.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_CONVERSATION_CONVERSATIONS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.conversation.Conversations.Options";
+
         haylen::core::Variant variables{};
         std::uint64_t seed{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenConversationConversationsOptions toC(const Options& value) {
             HaylenConversationConversationsOptions result{};
-            result.header.type = HAYLEN_CONVERSATION_CONVERSATIONS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.variables = haylen::core::ContractValues::toC(value.variables);
             result.seed = value.seed;
@@ -41,6 +44,9 @@ class ConversationsClient final {
 
     // The line that a walk shows.
     struct Line {
+        static constexpr std::uint64_t kType = HAYLEN_CONVERSATION_CONVERSATIONS_LINE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.conversation.Conversations.Line";
+
         std::string_view speaker{};
         std::string_view text{};
         std::span<const HaylenString> tags{};
@@ -48,7 +54,7 @@ class ConversationsClient final {
 
         [[nodiscard]] static HaylenConversationConversationsLine toC(const Line& value) noexcept {
             HaylenConversationConversationsLine result{};
-            result.header.type = HAYLEN_CONVERSATION_CONVERSATIONS_LINE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.speaker = haylen::core::ContractValues::toC(value.speaker);
             result.text = haylen::core::ContractValues::toC(value.text);
@@ -68,12 +74,15 @@ class ConversationsClient final {
 
     // A choice that a walk offers.
     struct Choice {
+        static constexpr std::uint64_t kType = HAYLEN_CONVERSATION_CONVERSATIONS_CHOICE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.conversation.Conversations.Choice";
+
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenConversationConversationsChoice toC(const Choice& value) noexcept {
             HaylenConversationConversationsChoice result{};
-            result.header.type = HAYLEN_CONVERSATION_CONVERSATIONS_CHOICE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.text = haylen::core::ContractValues::toC(value.text);
             return result;
@@ -88,13 +97,16 @@ class ConversationsClient final {
 
     // A command of the app that a walk ran.
     struct Command {
+        static constexpr std::uint64_t kType = HAYLEN_CONVERSATION_CONVERSATIONS_COMMAND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.conversation.Conversations.Command";
+
         std::string_view name{};
         haylen::core::Variant arguments{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenConversationConversationsCommand toC(const Command& value) {
             HaylenConversationConversationsCommand result{};
-            result.header.type = HAYLEN_CONVERSATION_CONVERSATIONS_COMMAND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.arguments = haylen::core::ContractValues::toC(value.arguments);

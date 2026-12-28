@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `314b432adb2b50482ae282c54dadc162a768af6476be46e81fe2f5c58a84539c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d0b68c0a6693655034f8fd4e55693ef2839238828a2b5365d53029cbd197c3bf`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -131,19 +132,19 @@ class CloudSavesClientBinding final {
     }
 
     static void pushCStorageCloudSavesListing(lua_State* L, const void* value) {
-        pushStorageCloudSavesListing(L, haylen::storage::CloudSavesClient::Listing::fromC(*static_cast<const HaylenStorageCloudSavesListing*>(value)));
+        pushStorageCloudSavesListing(L, haylen::core::ContractStruct::read<haylen::storage::CloudSavesClient::Listing>(value));
     }
 
     static void pushCStorageCloudSavesSynced(lua_State* L, const void* value) {
-        pushStorageCloudSavesSynced(L, haylen::storage::CloudSavesClient::Synced::fromC(*static_cast<const HaylenStorageCloudSavesSynced*>(value)));
+        pushStorageCloudSavesSynced(L, haylen::core::ContractStruct::read<haylen::storage::CloudSavesClient::Synced>(value));
     }
 
     static void pushCStorageSaveBackendDone(lua_State* L, const void* value) {
-        pushStorageSaveBackendDone(L, haylen::storage::SaveBackendClient::Done::fromC(*static_cast<const HaylenStorageSaveBackendDone*>(value)));
+        pushStorageSaveBackendDone(L, haylen::core::ContractStruct::read<haylen::storage::SaveBackendClient::Done>(value));
     }
 
     static void pushCStorageSaveSlotsLoaded(lua_State* L, const void* value) {
-        pushStorageSaveSlotsLoaded(L, haylen::storage::SaveSlotsClient::Loaded::fromC(*static_cast<const HaylenStorageSaveSlotsLoaded*>(value)));
+        pushStorageSaveSlotsLoaded(L, haylen::core::ContractStruct::read<haylen::storage::SaveSlotsClient::Loaded>(value));
     }
 
     static void pushStorageCloudSavesListing(lua_State* L, const haylen::storage::CloudSavesClient::Listing& value) {

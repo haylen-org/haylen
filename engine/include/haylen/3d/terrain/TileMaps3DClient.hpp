@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `65276d128c5ff6d8be64d9fc84060b0f5ee69ab2cb933db3f87cfbee92ff377d`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `aa007a17c7e3f02b1ebb1df0c78324dd83927cdaa2f2b43d16437d2c69e79d11`.
 #pragma once
 
 #include <cstdint>
@@ -17,13 +17,16 @@ class TileMaps3DClient final {
   public:
     // How `create` makes a map.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TILE_MAPS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.TileMaps3D.Options";
+
         HaylenHandle tileset{};
         haylen::math::Vec3 cellSize{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTerrain3DTileMaps3DOptions toC(const Options& value) noexcept {
             HaylenTerrain3DTileMaps3DOptions result{};
-            result.header.type = HAYLEN_TERRAIN3D_TILE_MAPS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tileset = value.tileset;
             result.cellSize = haylen::core::ContractValues::toC(value.cellSize);
@@ -40,6 +43,9 @@ class TileMaps3DClient final {
 
     // A box of cells.
     struct Region {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TILE_MAPS3D_REGION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.TileMaps3D.Region";
+
         std::int32_t x{};
         std::int32_t y{};
         std::int32_t z{};
@@ -50,7 +56,7 @@ class TileMaps3DClient final {
 
         [[nodiscard]] static HaylenTerrain3DTileMaps3DRegion toC(const Region& value) noexcept {
             HaylenTerrain3DTileMaps3DRegion result{};
-            result.header.type = HAYLEN_TERRAIN3D_TILE_MAPS3D_REGION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.x = value.x;
             result.y = value.y;
@@ -75,13 +81,16 @@ class TileMaps3DClient final {
 
     // The tiles of a region, the cells along x next to each other, then the rows along y and then the layers along z.
     struct Cells {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TILE_MAPS3D_CELLS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.TileMaps3D.Cells";
+
         varn_dataview* tiles = nullptr;
         varn_dataview* orientations = nullptr;
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTerrain3DTileMaps3DCells toC(const Cells& value) noexcept {
             HaylenTerrain3DTileMaps3DCells result{};
-            result.header.type = HAYLEN_TERRAIN3D_TILE_MAPS3D_CELLS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tiles = value.tiles;
             result.orientations = value.orientations;
@@ -98,6 +107,9 @@ class TileMaps3DClient final {
 
     // What a map is now.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TILE_MAPS3D_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.TileMaps3D.Description";
+
         haylen::math::Vec3 cellSize{};
         TileMaps3DClient::Region extent{};
         std::uint64_t revision{};
@@ -105,7 +117,7 @@ class TileMaps3DClient final {
 
         [[nodiscard]] static HaylenTerrain3DTileMaps3DDescription toC(const Description& value) noexcept {
             HaylenTerrain3DTileMaps3DDescription result{};
-            result.header.type = HAYLEN_TERRAIN3D_TILE_MAPS3D_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.cellSize = haylen::core::ContractValues::toC(value.cellSize);
             result.extent = TileMaps3DClient::Region::toC(value.extent);
@@ -124,6 +136,9 @@ class TileMaps3DClient final {
 
     // The first cell with a tile that a ray enters, whatever the shape of the tile.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TILE_MAPS3D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.TileMaps3D.Hit";
+
         bool hit{};
         std::int32_t x{};
         std::int32_t y{};
@@ -138,7 +153,7 @@ class TileMaps3DClient final {
 
         [[nodiscard]] static HaylenTerrain3DTileMaps3DHit toC(const Hit& value) noexcept {
             HaylenTerrain3DTileMaps3DHit result{};
-            result.header.type = HAYLEN_TERRAIN3D_TILE_MAPS3D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.hit = value.hit;
             result.x = value.x;

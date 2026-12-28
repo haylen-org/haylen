@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `95cf47b5ee0d716c39eb3bedaf6b4838d20f36d550c5667b17b5bbf8500ecefa`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9d4793c5356b62f8958407fdf0702d5ffa5a50c20aed97666eec4af2869d96b9`.
 #pragma once
 
 #include <cstdint>
@@ -20,12 +20,15 @@ class CameraControl3DClient final {
   public:
     // What an app asks of a new control.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.CameraControl3D.Options";
+
         std::string_view settings{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DCameraControl3DOptions toC(const Options& value) noexcept {
             HaylenGraphics3DCameraControl3DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.settings = haylen::core::ContractValues::toC(value.settings);
             return result;
@@ -40,6 +43,9 @@ class CameraControl3DClient final {
 
     // What a control moves of a camera.
     struct Pose {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_POSE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.CameraControl3D.Pose";
+
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
         float fieldOfView{};
@@ -47,7 +53,7 @@ class CameraControl3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DCameraControl3DPose toC(const Pose& value) noexcept {
             HaylenGraphics3DCameraControl3DPose result{};
-            result.header.type = HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_POSE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.rotation = haylen::core::ContractValues::toC(value.rotation);
@@ -66,6 +72,9 @@ class CameraControl3DClient final {
 
     // The input of a frame, gathered from the mouse, the touch, the keyboard and the gamepad as the controls of the engine take it.
     struct Input {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_INPUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.CameraControl3D.Input";
+
         haylen::math::Vec2 rotate{};
         haylen::math::Vec2 pan{};
         float zoom{};
@@ -82,7 +91,7 @@ class CameraControl3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DCameraControl3DInput toC(const Input& value) noexcept {
             HaylenGraphics3DCameraControl3DInput result{};
-            result.header.type = HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_INPUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.rotate = haylen::core::ContractValues::toC(value.rotate);
             result.pan = haylen::core::ContractValues::toC(value.pan);

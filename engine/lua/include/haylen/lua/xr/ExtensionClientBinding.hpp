@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e80fe5fb95df7db3d1d79ce3375ce96c58efb8fc63c7ba29a55e09bb758712e8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5c858591be1e5198e759b79d3840a21c6e47ccafa2642deedfba66eae236c2d4`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Reference.hpp"
@@ -102,7 +103,7 @@ class ExtensionClientBinding final {
     }
 
     static void pushCXrExtensionFeature(lua_State* L, const void* value) {
-        pushXrExtensionFeature(L, haylen::xr::ExtensionClient::Feature::fromC(*static_cast<const HaylenXrExtensionFeature*>(value)));
+        pushXrExtensionFeature(L, haylen::core::ContractStruct::read<haylen::xr::ExtensionClient::Feature>(value));
     }
 
     static void pushXrExtensionFeature(lua_State* L, const haylen::xr::ExtensionClient::Feature& value) {

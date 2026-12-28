@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `ba367f5368732d23d4b76ee99c67e9b740079181281867d8e7f44b1232c52193`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `9b242a59024b3cdd91dbb8735738eb17f0183131930eaab2cea6621dd5ebdfa3`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class PrefabKindClient final {
   public:
     // What the nodes come from.
     struct Source {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_PREFAB_KIND_SOURCE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.PrefabKind.Source";
+
         std::string_view path{};
         haylen::core::Variant options{};
         HaylenInstance asset{};
@@ -24,7 +27,7 @@ class PrefabKindClient final {
 
         [[nodiscard]] static HaylenNodesPrefabKindSource toC(const Source& value) {
             HaylenNodesPrefabKindSource result{};
-            result.header.type = HAYLEN_NODES_PREFAB_KIND_SOURCE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.path = haylen::core::ContractValues::toC(value.path);
             result.options = haylen::core::ContractValues::toC(value.options);
@@ -43,13 +46,16 @@ class PrefabKindClient final {
 
     // Where the nodes go.
     struct Target {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_PREFAB_KIND_TARGET_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.PrefabKind.Target";
+
         std::uint64_t tree{};
         std::uint64_t parent{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNodesPrefabKindTarget toC(const Target& value) noexcept {
             HaylenNodesPrefabKindTarget result{};
-            result.header.type = HAYLEN_NODES_PREFAB_KIND_TARGET_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tree = value.tree;
             result.parent = value.parent;

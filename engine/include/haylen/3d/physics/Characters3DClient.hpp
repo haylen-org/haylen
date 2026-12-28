@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `4891c6903f28a4cb0daf123dfb017fc6075081534c1314be1b4199d39f8e2402`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d9d361e4348ef42c6fcfb154f2fe1140e7531fa5263a7ec633ddfcb63ce94888`.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +20,9 @@ class Characters3DClient final {
   public:
     // A new character, whose every option counts as it is.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_CHARACTERS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Characters3D.Options";
+
         HaylenHandle shape{};
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
@@ -42,7 +45,7 @@ class Characters3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DCharacters3DOptions toC(const Options& value) noexcept {
             HaylenPhysics3DCharacters3DOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_CHARACTERS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -91,6 +94,9 @@ class Characters3DClient final {
 
     // A new rigid character, whose every option counts as it is.
     struct RigidOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_CHARACTERS3D_RIGID_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Characters3D.RigidOptions";
+
         HaylenHandle shape{};
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
@@ -105,7 +111,7 @@ class Characters3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DCharacters3DRigidOptions toC(const RigidOptions& value) noexcept {
             HaylenPhysics3DCharacters3DRigidOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_CHARACTERS3D_RIGID_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -138,13 +144,16 @@ class Characters3DClient final {
 
     // The settings of a rigid character that change while it lives, while the others are those of its body.
     struct RigidSettings {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_CHARACTERS3D_RIGID_SETTINGS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Characters3D.RigidSettings";
+
         haylen::math::Vec3 up{};
         float maxSlopeAngle{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DCharacters3DRigidSettings toC(const RigidSettings& value) noexcept {
             HaylenPhysics3DCharacters3DRigidSettings result{};
-            result.header.type = HAYLEN_PHYSICS3D_CHARACTERS3D_RIGID_SETTINGS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.up = haylen::core::ContractValues::toC(value.up);
             result.maxSlopeAngle = value.maxSlopeAngle;
@@ -161,12 +170,15 @@ class Characters3DClient final {
 
     // A character of a world.
     struct CharacterEntry {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_CHARACTERS3D_CHARACTER_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Characters3D.CharacterEntry";
+
         HaylenHandle character{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DCharacters3DCharacterEntry toC(const CharacterEntry& value) noexcept {
             HaylenPhysics3DCharacters3DCharacterEntry result{};
-            result.header.type = HAYLEN_PHYSICS3D_CHARACTERS3D_CHARACTER_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.character = value.character;
             return result;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `edbfd726e06b7b99a4c44d7d4250a5c47c9581eb1d40fe853403f7dd3ed107aa`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `2643a68eccdddb484b7ec772024241d49b78376cfd08872f49c5c3632d7d91d8`.
 #pragma once
 
 #include <array>
@@ -30,6 +30,9 @@ class CharacterMotion3DClient final {
 
     // The motion of one step.
     struct Move {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_MOVE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.CharacterMotion3D.Move";
+
         haylen::math::Vec3 velocity{};
         haylen::math::Vec3 gravity{};
         float deltaSeconds{};
@@ -37,7 +40,7 @@ class CharacterMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DCharacterMotion3DMove toC(const Move& value) noexcept {
             HaylenPhysics3DCharacterMotion3DMove result{};
-            result.header.type = HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_MOVE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.velocity = haylen::core::ContractValues::toC(value.velocity);
             result.gravity = haylen::core::ContractValues::toC(value.gravity);
@@ -56,6 +59,9 @@ class CharacterMotion3DClient final {
 
     // The ground under a character.
     struct Ground {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_GROUND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.CharacterMotion3D.Ground";
+
         CharacterMotion3DClient::GroundState state{};
         haylen::math::Vec3 position{};
         haylen::math::Vec3 normal{};
@@ -65,7 +71,7 @@ class CharacterMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DCharacterMotion3DGround toC(const Ground& value) noexcept {
             HaylenPhysics3DCharacterMotion3DGround result{};
-            result.header.type = HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_GROUND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -88,6 +94,9 @@ class CharacterMotion3DClient final {
 
     // A new character.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.CharacterMotion3D.Options";
+
         Shape3DClient shape{};
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
@@ -110,7 +119,7 @@ class CharacterMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DCharacterMotion3DOptions toC(const Options& value) noexcept {
             HaylenPhysics3DCharacterMotion3DOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_CHARACTER_MOTION3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape.getObject();
             result.position = haylen::core::ContractValues::toC(value.position);

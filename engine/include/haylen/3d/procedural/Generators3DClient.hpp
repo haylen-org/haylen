@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `65e104055d0d5c2871f34d46b56a71c5e700b8640d03c23e4573baceee66449d`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `dae1864118785ad60a10b2f5b2ddadb7283b6d9c4caab7f962b8e25425c929d5`.
 #pragma once
 
 #include <array>
@@ -95,6 +95,9 @@ class Generators3DClient final {
 
     // A grid of heights.
     struct Heights {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_HEIGHTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Heights";
+
         std::int32_t width{};
         std::int32_t depth{};
         float spacing{};
@@ -103,7 +106,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DHeights toC(const Heights& value) noexcept {
             HaylenProcedural3DGenerators3DHeights result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_HEIGHTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.depth = value.depth;
@@ -125,6 +128,9 @@ class Generators3DClient final {
 
     // A box of cells that each hold a tile, the cells along `x` next to each other, then the rows along `y` and then the layers along `z`.
     struct TileGrid {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_TILE_GRID_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.TileGrid";
+
         std::int32_t width{};
         std::int32_t height{};
         std::int32_t depth{};
@@ -134,7 +140,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DTileGrid toC(const TileGrid& value) noexcept {
             HaylenProcedural3DGenerators3DTileGrid result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_TILE_GRID_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -159,6 +165,9 @@ class Generators3DClient final {
 
     // A box of blocks in the order of `TileGrid`.
     struct Blocks {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_BLOCKS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Blocks";
+
         std::int32_t width{};
         std::int32_t height{};
         std::int32_t depth{};
@@ -167,7 +176,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DBlocks toC(const Blocks& value) noexcept {
             HaylenProcedural3DGenerators3DBlocks result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_BLOCKS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -189,6 +198,9 @@ class Generators3DClient final {
 
     // Noise in the space of the world.
     struct Noise {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_NOISE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Noise";
+
         std::uint64_t seed{};
         float frequency{};
         Generators3DClient::NoiseBasis basis{};
@@ -201,7 +213,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DNoise toC(const Noise& value) noexcept {
             HaylenProcedural3DGenerators3DNoise result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_NOISE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.seed = value.seed;
             result.frequency = value.frequency;
@@ -230,6 +242,9 @@ class Generators3DClient final {
 
     // Drops of rain that run downhill, take ground where they run fast and leave it where they slow down.
     struct Rain {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_RAIN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Rain";
+
         std::uint64_t seed{};
         std::int32_t drops{};
         std::int32_t steps{};
@@ -243,7 +258,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DRain toC(const Rain& value) noexcept {
             HaylenProcedural3DGenerators3DRain result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_RAIN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.seed = value.seed;
             result.drops = value.drops;
@@ -274,6 +289,9 @@ class Generators3DClient final {
 
     // Ground that slides where it stands too steep, which turns cliffs into slopes of rubble.
     struct Slides {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_SLIDES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Slides";
+
         std::int32_t passes{};
         float restAngle{};
         float rate{};
@@ -281,7 +299,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DSlides toC(const Slides& value) noexcept {
             HaylenProcedural3DGenerators3DSlides result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_SLIDES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.passes = value.passes;
             result.restAngle = value.restAngle;
@@ -300,13 +318,16 @@ class Generators3DClient final {
 
     // What wears the ground, the rain before the slides.
     struct ErosionOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_EROSION_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.ErosionOptions";
+
         Generators3DClient::Rain rain{};
         Generators3DClient::Slides slides{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DErosionOptions toC(const ErosionOptions& value) noexcept {
             HaylenProcedural3DGenerators3DErosionOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_EROSION_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.rain = Generators3DClient::Rain::toC(value.rain);
             result.slides = Generators3DClient::Slides::toC(value.slides);
@@ -323,6 +344,9 @@ class Generators3DClient final {
 
     // Worn ground, whose lists stay valid while the callback runs.
     struct Eroded {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_ERODED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Eroded";
+
         Generators3DClient::Outcome outcome{};
         std::span<const float> heights{};
         std::span<const float> worn{};
@@ -332,7 +356,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DEroded toC(const Eroded& value) noexcept {
             HaylenProcedural3DGenerators3DEroded result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_ERODED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.heights = value.heights.data();
@@ -358,6 +382,9 @@ class Generators3DClient final {
 
     // A name for each side of a tile as it stands without a turn, or of a box, where an empty text is no name.
     struct Sides {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_SIDES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Sides";
+
         std::string_view right{};
         std::string_view up{};
         std::string_view back{};
@@ -368,7 +395,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DSides toC(const Sides& value) noexcept {
             HaylenProcedural3DGenerators3DSides result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_SIDES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.right = haylen::core::ContractValues::toC(value.right);
             result.up = haylen::core::ContractValues::toC(value.up);
@@ -393,6 +420,9 @@ class Generators3DClient final {
 
     // A tile that the box may hold.
     struct Tile {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_TILE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Tile";
+
         Generators3DClient::Sides sides{};
         std::int32_t turns{};
         float weight{};
@@ -400,7 +430,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DTile toC(const Tile& value) noexcept {
             HaylenProcedural3DGenerators3DTile result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_TILE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sides = Generators3DClient::Sides::toC(value.sides);
             result.turns = value.turns;
@@ -419,13 +449,16 @@ class Generators3DClient final {
 
     // Two names of sides that fit each other besides themselves, such as `wall` and `air`.
     struct Connection {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_CONNECTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Connection";
+
         std::string_view first{};
         std::string_view second{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DConnection toC(const Connection& value) noexcept {
             HaylenProcedural3DGenerators3DConnection result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_CONNECTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.first = haylen::core::ContractValues::toC(value.first);
             result.second = haylen::core::ContractValues::toC(value.second);
@@ -442,6 +475,9 @@ class Generators3DClient final {
 
     // Two tiles that may sit next to each other, which holds from both of them.
     struct Pair {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_PAIR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Pair";
+
         std::int32_t first{};
         std::int32_t firstTurns{};
         std::int32_t second{};
@@ -451,7 +487,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DPair toC(const Pair& value) noexcept {
             HaylenProcedural3DGenerators3DPair result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_PAIR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.first = value.first;
             result.firstTurns = value.firstTurns;
@@ -474,6 +510,9 @@ class Generators3DClient final {
 
     // The axes that something holds for.
     struct Axes {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_AXES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Axes";
+
         bool x{};
         bool y{};
         bool z{};
@@ -481,7 +520,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DAxes toC(const Axes& value) noexcept {
             HaylenProcedural3DGenerators3DAxes result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_AXES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.x = value.x;
             result.y = value.y;
@@ -500,6 +539,9 @@ class Generators3DClient final {
 
     // Which tiles may sit next to which: by the names on their sides, by a sample or by single pairs. Tiles are numbered from 0.
     struct TileRules {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_TILE_RULES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.TileRules";
+
         std::span<const HaylenProcedural3DGenerators3DTile> tiles{};
         std::span<const HaylenProcedural3DGenerators3DConnection> connections{};
         std::span<const HaylenString> oneSided{};
@@ -514,7 +556,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DTileRules toC(const TileRules& value) noexcept {
             HaylenProcedural3DGenerators3DTileRules result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_TILE_RULES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tiles = value.tiles.data();
             result.tilesCount = value.tiles.size();
@@ -554,6 +596,9 @@ class Generators3DClient final {
 
     // The box that tiles fill, by the solver of wave function collapse.
     struct CollapseOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_COLLAPSE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.CollapseOptions";
+
         std::int32_t width{};
         std::int32_t height{};
         std::int32_t depth{};
@@ -566,7 +611,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DCollapseOptions toC(const CollapseOptions& value) noexcept {
             HaylenProcedural3DGenerators3DCollapseOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_COLLAPSE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -595,6 +640,9 @@ class Generators3DClient final {
 
     // A box of tiles, whose lists stay valid while the callback runs.
     struct Collapsed {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_COLLAPSED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Collapsed";
+
         Generators3DClient::Outcome outcome{};
         Generators3DClient::TileGrid grid{};
         std::string_view message{};
@@ -602,7 +650,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DCollapsed toC(const Collapsed& value) noexcept {
             HaylenProcedural3DGenerators3DCollapsed result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_COLLAPSED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.grid = Generators3DClient::TileGrid::toC(value.grid);
@@ -621,13 +669,16 @@ class Generators3DClient final {
 
     // A layer of the ground, from the top of a column down.
     struct Layer {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_LAYER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Layer";
+
         std::int32_t block{};
         std::int32_t thickness{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DLayer toC(const Layer& value) noexcept {
             HaylenProcedural3DGenerators3DLayer result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_LAYER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.block = value.block;
             result.thickness = value.thickness;
@@ -644,6 +695,9 @@ class Generators3DClient final {
 
     // A block that noise writes into the ground, such as ore, or air for caves.
     struct Veins {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_VEINS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Veins";
+
         std::int32_t block{};
         bool replacesOne{};
         std::int32_t replaced{};
@@ -655,7 +709,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DVeins toC(const Veins& value) noexcept {
             HaylenProcedural3DGenerators3DVeins result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_VEINS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.block = value.block;
             result.replacesOne = value.replacesOne;
@@ -682,6 +736,9 @@ class Generators3DClient final {
 
     // The box of blocks that the ground fills, a part of a world that boxes next to each other continue.
     struct BlockOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_BLOCK_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.BlockOptions";
+
         std::int32_t x{};
         std::int32_t y{};
         std::int32_t z{};
@@ -692,7 +749,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DBlockOptions toC(const BlockOptions& value) noexcept {
             HaylenProcedural3DGenerators3DBlockOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_BLOCK_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.x = value.x;
             result.y = value.y;
@@ -719,6 +776,9 @@ class Generators3DClient final {
 
     // A box of blocks, whose list stays valid while the callback runs.
     struct Filled {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_FILLED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Filled";
+
         Generators3DClient::Outcome outcome{};
         Generators3DClient::Blocks blocks{};
         std::string_view message{};
@@ -726,7 +786,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DFilled toC(const Filled& value) noexcept {
             HaylenProcedural3DGenerators3DFilled result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_FILLED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.blocks = Generators3DClient::Blocks::toC(value.blocks);
@@ -745,12 +805,15 @@ class Generators3DClient final {
 
     // A closed outline on the ground, where the `x` of a point is `x` in the world and its `y` is `z`.
     struct Outline {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_OUTLINE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Outline";
+
         std::span<const HaylenVec2> points{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DOutline toC(const Outline& value) noexcept {
             HaylenProcedural3DGenerators3DOutline result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_OUTLINE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.points = value.points.data();
             result.pointsCount = value.points.size();
@@ -766,6 +829,9 @@ class Generators3DClient final {
 
     // A range of the indices of a geometry that draws with one material.
     struct Group {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_GROUP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Group";
+
         std::uint32_t firstIndex{};
         std::uint32_t indexCount{};
         std::uint32_t material{};
@@ -773,7 +839,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DGroup toC(const Group& value) noexcept {
             HaylenProcedural3DGenerators3DGroup result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_GROUP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.firstIndex = value.firstIndex;
             result.indexCount = value.indexCount;
@@ -792,6 +858,9 @@ class Generators3DClient final {
 
     // The vertices and triangles that a generator built, in meters.
     struct Geometry {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_GEOMETRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Geometry";
+
         std::span<const HaylenVec3> positions{};
         std::span<const HaylenVec3> normals{};
         std::span<const HaylenVec2> uvs{};
@@ -802,7 +871,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DGeometry toC(const Geometry& value) noexcept {
             HaylenProcedural3DGenerators3DGeometry result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_GEOMETRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.positions = value.positions.data();
             result.positionsCount = value.positions.size();
@@ -833,6 +902,9 @@ class Generators3DClient final {
 
     // A geometry, whose lists stay valid while the callback runs.
     struct Built {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_BUILT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Built";
+
         Generators3DClient::Outcome outcome{};
         Generators3DClient::Geometry geometry{};
         std::string_view message{};
@@ -840,7 +912,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DBuilt toC(const Built& value) noexcept {
             HaylenProcedural3DGenerators3DBuilt result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_BUILT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.geometry = Generators3DClient::Geometry::toC(value.geometry);
@@ -859,6 +931,9 @@ class Generators3DClient final {
 
     // The windows of a building. Every wall has as many beside each other as fit between its margins, in every floor.
     struct Windows {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_WINDOWS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Windows";
+
         haylen::math::Vec2 size{};
         float sill{};
         float spacing{};
@@ -869,7 +944,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DWindows toC(const Windows& value) noexcept {
             HaylenProcedural3DGenerators3DWindows result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_WINDOWS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.size = haylen::core::ContractValues::toC(value.size);
             result.sill = value.sill;
@@ -894,6 +969,9 @@ class Generators3DClient final {
 
     // The roof of a building.
     struct Roof {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_ROOF_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Roof";
+
         Generators3DClient::RoofShape shape{};
         float parapetHeight{};
         float parapetWidth{};
@@ -904,7 +982,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DRoof toC(const Roof& value) noexcept {
             HaylenProcedural3DGenerators3DRoof result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_ROOF_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = static_cast<std::uint32_t>(value.shape);
             result.parapetHeight = value.parapetHeight;
@@ -929,6 +1007,9 @@ class Generators3DClient final {
 
     // A building over a floor plan.
     struct BuildingOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_BUILDING_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.BuildingOptions";
+
         std::span<const HaylenProcedural3DGenerators3DOutline> plan{};
         std::int32_t floors{};
         float floorHeight{};
@@ -939,7 +1020,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DBuildingOptions toC(const BuildingOptions& value) noexcept {
             HaylenProcedural3DGenerators3DBuildingOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_BUILDING_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.plan = value.plan.data();
             result.planCount = value.plan.size();
@@ -965,6 +1046,9 @@ class Generators3DClient final {
 
     // The land of a city and how its streets and lots cut it.
     struct CityOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_CITY_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.CityOptions";
+
         std::span<const HaylenVec2> outline{};
         float blockArea{};
         float streetWidth{};
@@ -982,7 +1066,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DCityOptions toC(const CityOptions& value) noexcept {
             HaylenProcedural3DGenerators3DCityOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_CITY_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outline = value.outline.data();
             result.outlineCount = value.outline.size();
@@ -1022,6 +1106,9 @@ class Generators3DClient final {
 
     // A straight street.
     struct CityStreet {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_CITY_STREET_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.CityStreet";
+
         haylen::math::Vec2 from{};
         haylen::math::Vec2 to{};
         float width{};
@@ -1030,7 +1117,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DCityStreet toC(const CityStreet& value) noexcept {
             HaylenProcedural3DGenerators3DCityStreet result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_CITY_STREET_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.from = haylen::core::ContractValues::toC(value.from);
             result.to = haylen::core::ContractValues::toC(value.to);
@@ -1052,13 +1139,16 @@ class Generators3DClient final {
 
     // The land between the streets.
     struct CityBlock {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_CITY_BLOCK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.CityBlock";
+
         std::span<const HaylenVec2> outline{};
         std::span<const HaylenVec2> yard{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DCityBlock toC(const CityBlock& value) noexcept {
             HaylenProcedural3DGenerators3DCityBlock result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_CITY_BLOCK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outline = value.outline.data();
             result.outlineCount = value.outline.size();
@@ -1077,6 +1167,9 @@ class Generators3DClient final {
 
     // A piece of the yard of a block, on which `meshBuilding` raises a building.
     struct CityLot {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_CITY_LOT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.CityLot";
+
         std::span<const HaylenVec2> outline{};
         std::uint32_t block{};
         std::uint32_t front{};
@@ -1084,7 +1177,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DCityLot toC(const CityLot& value) noexcept {
             HaylenProcedural3DGenerators3DCityLot result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_CITY_LOT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outline = value.outline.data();
             result.outlineCount = value.outline.size();
@@ -1104,6 +1197,9 @@ class Generators3DClient final {
 
     // A city, whose lists stay valid while the callback runs.
     struct Planned {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_PLANNED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Planned";
+
         Generators3DClient::Outcome outcome{};
         std::span<const HaylenProcedural3DGenerators3DCityStreet> streets{};
         std::span<const HaylenProcedural3DGenerators3DCityBlock> blocks{};
@@ -1114,7 +1210,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DPlanned toC(const Planned& value) noexcept {
             HaylenProcedural3DGenerators3DPlanned result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_PLANNED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.streets = value.streets.data();
@@ -1142,6 +1238,9 @@ class Generators3DClient final {
 
     // How thick wood grows from its tips down.
     struct Thickness {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_THICKNESS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Thickness";
+
         float tipRadius{};
         float exponent{};
         float taper{};
@@ -1149,7 +1248,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DThickness toC(const Thickness& value) noexcept {
             HaylenProcedural3DGenerators3DThickness result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_THICKNESS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tipRadius = value.tipRadius;
             result.exponent = value.exponent;
@@ -1168,6 +1267,9 @@ class Generators3DClient final {
 
     // One text that a symbol turns into.
     struct PlantRule {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_PLANT_RULE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.PlantRule";
+
         std::string_view symbol{};
         std::string_view text{};
         float weight{};
@@ -1175,7 +1277,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DPlantRule toC(const PlantRule& value) noexcept {
             HaylenProcedural3DGenerators3DPlantRule result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_PLANT_RULE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.symbol = haylen::core::ContractValues::toC(value.symbol);
             result.text = haylen::core::ContractValues::toC(value.text);
@@ -1194,6 +1296,9 @@ class Generators3DClient final {
 
     // The rules of a plant and the pen that draws their last text. The symbols of the pen are `F` for a step of wood, `f` for a step without wood, `+` and `-` for a turn left and right, `&` and `^` for a pitch down and up, `\` and `/` for a roll left and right, `|` for a turn around, `[` and `]` around a branch and `L` for a leaf.
     struct PlantOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_PLANT_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.PlantOptions";
+
         std::string_view axiom{};
         std::span<const HaylenProcedural3DGenerators3DPlantRule> rules{};
         std::int32_t rounds{};
@@ -1209,7 +1314,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DPlantOptions toC(const PlantOptions& value) noexcept {
             HaylenProcedural3DGenerators3DPlantOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_PLANT_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.axiom = haylen::core::ContractValues::toC(value.axiom);
             result.rules = value.rules.data();
@@ -1245,6 +1350,9 @@ class Generators3DClient final {
 
     // The room that the crown of a tree fills. Points of light fill it, every tip grows toward the points closest to it, and a point goes out once wood came near.
     struct CrownOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_CROWN_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.CrownOptions";
+
         haylen::math::Box3D crown{};
         Generators3DClient::CrownShape shape{};
         std::int32_t pointCount{};
@@ -1260,7 +1368,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DCrownOptions toC(const CrownOptions& value) noexcept {
             HaylenProcedural3DGenerators3DCrownOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_CROWN_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.crown = haylen::core::ContractValues::toC(value.crown);
             result.shape = static_cast<std::uint32_t>(value.shape);
@@ -1296,6 +1404,9 @@ class Generators3DClient final {
 
     // A point of the wood of a tree.
     struct TreeNode {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_TREE_NODE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.TreeNode";
+
         haylen::math::Vec3 position{};
         std::int32_t parent{};
         float radius{};
@@ -1303,7 +1414,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DTreeNode toC(const TreeNode& value) noexcept {
             HaylenProcedural3DGenerators3DTreeNode result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_TREE_NODE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.parent = value.parent;
@@ -1322,13 +1433,16 @@ class Generators3DClient final {
 
     // A leaf of a tree that a rule placed.
     struct TreeLeaf {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_TREE_LEAF_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.TreeLeaf";
+
         std::uint32_t node{};
         haylen::math::Vec3 direction{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DTreeLeaf toC(const TreeLeaf& value) noexcept {
             HaylenProcedural3DGenerators3DTreeLeaf result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_TREE_LEAF_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.node = value.node;
             result.direction = haylen::core::ContractValues::toC(value.direction);
@@ -1345,13 +1459,16 @@ class Generators3DClient final {
 
     // The wood of a tree with its leaves, from a generator or from the caller.
     struct Tree {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_TREE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Tree";
+
         std::span<const HaylenProcedural3DGenerators3DTreeNode> nodes{};
         std::span<const HaylenProcedural3DGenerators3DTreeLeaf> leaves{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DTree toC(const Tree& value) noexcept {
             HaylenProcedural3DGenerators3DTree result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_TREE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.nodes = value.nodes.data();
             result.nodesCount = value.nodes.size();
@@ -1370,6 +1487,9 @@ class Generators3DClient final {
 
     // A tree, whose lists stay valid while the callback runs.
     struct Grown {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_GROWN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Grown";
+
         Generators3DClient::Outcome outcome{};
         Generators3DClient::Tree tree{};
         std::string_view message{};
@@ -1377,7 +1497,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DGrown toC(const Grown& value) noexcept {
             HaylenProcedural3DGenerators3DGrown result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_GROWN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.tree = Generators3DClient::Tree::toC(value.tree);
@@ -1396,6 +1516,9 @@ class Generators3DClient final {
 
     // The leaves of a tree, flat cards with their stem at the bottom of their picture, along thin wood and wherever a rule placed one.
     struct Leaves {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_LEAVES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Leaves";
+
         std::int32_t cards{};
         haylen::math::Vec2 size{};
         float spacing{};
@@ -1407,7 +1530,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DLeaves toC(const Leaves& value) noexcept {
             HaylenProcedural3DGenerators3DLeaves result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_LEAVES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.cards = value.cards;
             result.size = haylen::core::ContractValues::toC(value.size);
@@ -1434,6 +1557,9 @@ class Generators3DClient final {
 
     // How the mesh of a tree looks.
     struct TreeMeshOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_TREE_MESH_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.TreeMeshOptions";
+
         std::int32_t sides{};
         float minRadius{};
         float barkLength{};
@@ -1443,7 +1569,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DTreeMeshOptions toC(const TreeMeshOptions& value) noexcept {
             HaylenProcedural3DGenerators3DTreeMeshOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_TREE_MESH_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sides = value.sides;
             result.minRadius = value.minRadius;
@@ -1466,6 +1592,9 @@ class Generators3DClient final {
 
     // How a block looks.
     struct BlockKind {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_BLOCK_KIND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.BlockKind";
+
         std::uint32_t top{};
         std::uint32_t side{};
         std::uint32_t bottom{};
@@ -1475,7 +1604,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DBlockKind toC(const BlockKind& value) noexcept {
             HaylenProcedural3DGenerators3DBlockKind result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_BLOCK_KIND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.top = value.top;
             result.side = value.side;
@@ -1498,6 +1627,9 @@ class Generators3DClient final {
 
     // How the mesh of a box of blocks looks and where it lies.
     struct BlockMeshOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_BLOCK_MESH_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.BlockMeshOptions";
+
         std::int32_t x{};
         std::int32_t y{};
         std::int32_t z{};
@@ -1510,7 +1642,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DBlockMeshOptions toC(const BlockMeshOptions& value) noexcept {
             HaylenProcedural3DGenerators3DBlockMeshOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_BLOCK_MESH_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.x = value.x;
             result.y = value.y;
@@ -1540,6 +1672,9 @@ class Generators3DClient final {
 
     // A solid of any form on a grid of samples, where each one holds its distance to the surface in meters, below 0 inside the solid. The samples lie in the order of `TileGrid`.
     struct Field {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_FIELD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Field";
+
         std::int32_t width{};
         std::int32_t height{};
         std::int32_t depth{};
@@ -1552,7 +1687,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DField toC(const Field& value) noexcept {
             HaylenProcedural3DGenerators3DField result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_FIELD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -1583,13 +1718,16 @@ class Generators3DClient final {
 
     // Noise that moves the surface of a shape out and in, sampled at the places of the world, so shapes side by side share it.
     struct Relief {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_RELIEF_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Relief";
+
         float amplitude{};
         Generators3DClient::Noise noise{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DRelief toC(const Relief& value) noexcept {
             HaylenProcedural3DGenerators3DRelief result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_RELIEF_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.amplitude = value.amplitude;
             result.noise = Generators3DClient::Noise::toC(value.noise);
@@ -1606,6 +1744,9 @@ class Generators3DClient final {
 
     // A shape around its center.
     struct FieldShape {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_FIELD_SHAPE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.FieldShape";
+
         Generators3DClient::FieldForm form{};
         haylen::math::Vec3 center{};
         haylen::math::Quat rotation{};
@@ -1620,7 +1761,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DFieldShape toC(const FieldShape& value) noexcept {
             HaylenProcedural3DGenerators3DFieldShape result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_FIELD_SHAPE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.form = static_cast<std::uint32_t>(value.form);
             result.center = haylen::core::ContractValues::toC(value.center);
@@ -1653,6 +1794,9 @@ class Generators3DClient final {
 
     // One edit of the solid of a field.
     struct FieldEdit {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_FIELD_EDIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.FieldEdit";
+
         Generators3DClient::FieldOperation operation{};
         Generators3DClient::FieldShape shape{};
         float blend{};
@@ -1662,7 +1806,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DFieldEdit toC(const FieldEdit& value) noexcept {
             HaylenProcedural3DGenerators3DFieldEdit result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_FIELD_EDIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.operation = static_cast<std::uint32_t>(value.operation);
             result.shape = Generators3DClient::FieldShape::toC(value.shape);
@@ -1685,6 +1829,9 @@ class Generators3DClient final {
 
     // The samples of a field after its edits, whose lists stay valid while the callback runs.
     struct Edited {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_EDITED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.Edited";
+
         Generators3DClient::Outcome outcome{};
         std::span<const float> values{};
         std::span<const HaylenColor> colors{};
@@ -1695,7 +1842,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DEdited toC(const Edited& value) noexcept {
             HaylenProcedural3DGenerators3DEdited result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_EDITED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.values = value.values.data();
@@ -1722,6 +1869,9 @@ class Generators3DClient final {
 
     // Which part of the surface of a field to build and how.
     struct SurfaceOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_GENERATORS3D_SURFACE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.SurfaceOptions";
+
         Generators3DClient::SurfaceMethod method{};
         float level{};
         bool limited{};
@@ -1730,7 +1880,7 @@ class Generators3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DGenerators3DSurfaceOptions toC(const SurfaceOptions& value) noexcept {
             HaylenProcedural3DGenerators3DSurfaceOptions result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_GENERATORS3D_SURFACE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.method = static_cast<std::uint32_t>(value.method);
             result.level = value.level;

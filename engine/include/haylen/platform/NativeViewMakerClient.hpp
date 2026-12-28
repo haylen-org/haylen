@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b26ffcb4f161e11360af747f20b05380de276bd806068de59298d8b0bbeb9027`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9e9a3c4c47d8bd06b7f747ba42ad36616d8fae04a100b7b3a672bb3d2f49de03`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class NativeViewMakerClient final {
   public:
     // The view that a node asks a maker for.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_VIEW_MAKER_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeViewMaker.Request";
+
         std::uint64_t id{};
         std::string_view params{};
         NativeViewsClient::Mode mode{};
@@ -28,7 +31,7 @@ class NativeViewMakerClient final {
 
         [[nodiscard]] static HaylenPlatformNativeViewMakerRequest toC(const Request& value) noexcept {
             HaylenPlatformNativeViewMakerRequest result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEW_MAKER_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.params = haylen::core::ContractValues::toC(value.params);

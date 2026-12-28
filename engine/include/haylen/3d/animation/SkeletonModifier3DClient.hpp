@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `a6529bbcd2f210075e5f2ae202af72797fda16a1239e82558d9c160bceed0884`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `1de5d0e9aa7268ca11e0c361c0c6a78e4cd480c9b27a3697d9a2073933e3d267`.
 #pragma once
 
 #include <cstdint>
@@ -21,12 +21,15 @@ class SkeletonModifier3DClient final {
   public:
     // What an app asks of a new modifier.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_SKELETON_MODIFIER3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.SkeletonModifier3D.Options";
+
         haylen::core::Variant description{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation3DSkeletonModifier3DOptions toC(const Options& value) {
             HaylenAnimation3DSkeletonModifier3DOptions result{};
-            result.header.type = HAYLEN_ANIMATION3D_SKELETON_MODIFIER3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.description = haylen::core::ContractValues::toC(value.description);
             return result;
@@ -41,12 +44,15 @@ class SkeletonModifier3DClient final {
 
     // A run of the values that a modifier keeps between updates.
     struct Values {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_SKELETON_MODIFIER3D_VALUES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.SkeletonModifier3D.Values";
+
         std::span<const float> values{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation3DSkeletonModifier3DValues toC(const Values& value) noexcept {
             HaylenAnimation3DSkeletonModifier3DValues result{};
-            result.header.type = HAYLEN_ANIMATION3D_SKELETON_MODIFIER3D_VALUES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.values = value.values.data();
             result.valuesCount = value.values.size();

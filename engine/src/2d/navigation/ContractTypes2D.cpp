@@ -5,6 +5,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 
 namespace haylen::navigation2d {
@@ -30,7 +31,7 @@ HaylenSink ContractTypes2D::appendTrianglesTo(NavMesh2D::Triangles& triangles) n
 void ContractTypes2D::appendBytes(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const NavMesh2DClient::Piece piece = NavMesh2DClient::Piece::fromC(*static_cast<const HaylenNavigation2DNavMesh2DPiece*>(item));
+        const NavMesh2DClient::Piece piece = core::ContractStruct::read<NavMesh2DClient::Piece>(item);
         auto& bytes = *static_cast<std::vector<std::uint8_t>*>(user);
         for (const std::byte value : piece.data) {
             bytes.push_back(static_cast<std::uint8_t>(value));
@@ -42,7 +43,7 @@ void ContractTypes2D::appendBytes(void* user, const void* item) noexcept {
 void ContractTypes2D::appendArea(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const NavMesh2DClient::Area area = NavMesh2DClient::Area::fromC(*static_cast<const HaylenNavigation2DNavMesh2DArea*>(item));
+        const NavMesh2DClient::Area area = core::ContractStruct::read<NavMesh2DClient::Area>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(area.name);
     });
     // clang-format on
@@ -51,7 +52,7 @@ void ContractTypes2D::appendArea(void* user, const void* item) noexcept {
 void ContractTypes2D::appendPoint(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const NavMesh2DClient::PathPoint point = NavMesh2DClient::PathPoint::fromC(*static_cast<const HaylenNavigation2DNavMesh2DPathPoint*>(item));
+        const NavMesh2DClient::PathPoint point = core::ContractStruct::read<NavMesh2DClient::PathPoint>(item);
         auto& path = *static_cast<NavMesh2D::Path*>(user);
         path.points.push_back(point.position);
         path.links.push_back(point.link);
@@ -62,7 +63,7 @@ void ContractTypes2D::appendPoint(void* user, const void* item) noexcept {
 void ContractTypes2D::appendTriangle(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const NavMesh2DClient::Triangle triangle = NavMesh2DClient::Triangle::fromC(*static_cast<const HaylenNavigation2DNavMesh2DTriangle*>(item));
+        const NavMesh2DClient::Triangle triangle = core::ContractStruct::read<NavMesh2DClient::Triangle>(item);
         auto& triangles = *static_cast<NavMesh2D::Triangles*>(user);
         triangles.corners.push_back(triangle.a);
         triangles.corners.push_back(triangle.b);

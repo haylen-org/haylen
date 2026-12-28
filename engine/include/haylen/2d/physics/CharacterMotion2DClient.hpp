@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ba96555d5579bbbd6ddbf6dbdf21dcf2d48d69f08a9b1ac5b0b1a2e44f57cf41`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `0ea6820be8bfa64ad5af53bc91b888826b98a730f9b81af3929625e708efa75a`.
 #pragma once
 
 #include <array>
@@ -34,6 +34,9 @@ class CharacterMotion2DClient final {
 
     // Where the character stands after a move or a teleport, and what it touches.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.CharacterMotion2D.State";
+
         haylen::math::Vec2 position{};
         bool grounded{};
         bool onWall{};
@@ -42,7 +45,7 @@ class CharacterMotion2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DCharacterMotion2DState toC(const State& value) noexcept {
             HaylenPhysics2DCharacterMotion2DState result{};
-            result.header.type = HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.grounded = value.grounded;
@@ -63,6 +66,9 @@ class CharacterMotion2DClient final {
 
     // The ground under the feet.
     struct Ground {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_GROUND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.CharacterMotion2D.Ground";
+
         CharacterMotion2DClient::GroundState state{};
         haylen::math::Vec2 position{};
         haylen::math::Vec2 normal{};
@@ -72,7 +78,7 @@ class CharacterMotion2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DCharacterMotion2DGround toC(const Ground& value) noexcept {
             HaylenPhysics2DCharacterMotion2DGround result{};
-            result.header.type = HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_GROUND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -95,13 +101,16 @@ class CharacterMotion2DClient final {
 
     // The settings of a character that change while it lives.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.CharacterMotion2D.Options";
+
         float maxSlopeAngle{};
         float floorDistance{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DCharacterMotion2DOptions toC(const Options& value) noexcept {
             HaylenPhysics2DCharacterMotion2DOptions result{};
-            result.header.type = HAYLEN_PHYSICS2D_CHARACTER_MOTION2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.maxSlopeAngle = value.maxSlopeAngle;
             result.floorDistance = value.floorDistance;

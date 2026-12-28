@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e9c70f94ec495bed4a108369f33433d5dd4de21af37f849b3bccd67f0eb94cf9`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `cb2f11bbc741818f638e0cc2b2807b8649ea8dcd893ec115ad42c92b62b3959f`.
 #pragma once
 
 #include <array>
@@ -28,6 +28,9 @@ class OutputClient final {
 
     // The output that the mixer asks for.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_OUTPUT_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Output.Request";
+
         std::uint32_t sampleRate{};
         std::uint32_t channels{};
         OutputClient::Latency latency{};
@@ -35,7 +38,7 @@ class OutputClient final {
 
         [[nodiscard]] static HaylenAudioOutputRequest toC(const Request& value) noexcept {
             HaylenAudioOutputRequest result{};
-            result.header.type = HAYLEN_AUDIO_OUTPUT_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;

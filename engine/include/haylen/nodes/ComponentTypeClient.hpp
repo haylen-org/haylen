@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `e90c62cc7b8a16d9628aaf7a27a2eafd6c7b08086beae809c88644217d079e31`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `4091dabb8dd6b2eb08604f89a7799139433a197c28a1aeca2fd712528c7284ac`.
 #pragma once
 
 #include <cstdint>
@@ -18,12 +18,15 @@ class ComponentTypeClient final {
   public:
     // What the engine tells of a component that a type makes.
     struct Component {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_COMPONENT_TYPE_COMPONENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.ComponentType.Component";
+
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNodesComponentTypeComponent toC(const Component& value) noexcept {
             HaylenNodesComponentTypeComponent result{};
-            result.header.type = HAYLEN_NODES_COMPONENT_TYPE_COMPONENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             return result;
@@ -38,6 +41,9 @@ class ComponentTypeClient final {
 
     // The components of one tree that a phase runs, those whose nodes are on in the hierarchy, in the order of the components of the type in the tree.
     struct Batch {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_COMPONENT_TYPE_BATCH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.ComponentType.Batch";
+
         float seconds{};
         std::span<const HaylenInstance> components{};
         std::span<const HaylenInstance> nodes{};
@@ -45,7 +51,7 @@ class ComponentTypeClient final {
 
         [[nodiscard]] static HaylenNodesComponentTypeBatch toC(const Batch& value) noexcept {
             HaylenNodesComponentTypeBatch result{};
-            result.header.type = HAYLEN_NODES_COMPONENT_TYPE_BATCH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.seconds = value.seconds;
             result.components = value.components.data();

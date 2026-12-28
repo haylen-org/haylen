@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `60bf36a16ebd14593dce77f3ea112e015de2bad8cf6ca346a66b3ddb3af5c948`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `67b2c8ecd7bf1f68c9ab4759374c20643236bbb975cb4ca19db124378f631546`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class ExtensionReader3DClient final {
   public:
     // One use of the extension by an object of the file.
     struct Use {
+        static constexpr std::uint64_t kType = HAYLEN_GLTF_EXTENSION_READER3D_USE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gltf.ExtensionReader3D.Use";
+
         std::string_view extension{};
         std::string_view pointer{};
         haylen::core::Variant data{};
@@ -25,7 +28,7 @@ class ExtensionReader3DClient final {
 
         [[nodiscard]] static HaylenGltfExtensionReader3DUse toC(const Use& value) {
             HaylenGltfExtensionReader3DUse result{};
-            result.header.type = HAYLEN_GLTF_EXTENSION_READER3D_USE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.extension = haylen::core::ContractValues::toC(value.extension);
             result.pointer = haylen::core::ContractValues::toC(value.pointer);

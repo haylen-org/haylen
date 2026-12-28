@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b033e6ce89f9d99133926595c8bcb0a1a5a04a8ab0b6f6e3adb67cabd2b73595`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `4ea0c144a9cbb28a35138aa5418944a703902af0584c92a350ee7b997453afbb`.
 #pragma once
 
 #include <array>
@@ -53,6 +53,9 @@ class LanguageProviderClient final {
 
     // What a provider offers, which the registry takes with it.
     struct Capabilities {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_CAPABILITIES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.Capabilities";
+
         std::span<const uint32_t> services{};
         std::string_view suggestionTriggers{};
         std::string_view signatureTriggers{};
@@ -61,7 +64,7 @@ class LanguageProviderClient final {
 
         [[nodiscard]] static HaylenUiLanguageProviderCapabilities toC(const Capabilities& value) noexcept {
             HaylenUiLanguageProviderCapabilities result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_CAPABILITIES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.services = value.services.data();
             result.servicesCount = value.services.size();
@@ -83,13 +86,16 @@ class LanguageProviderClient final {
 
     // A place in the text, its line and its column both counted from 1, the column in code points.
     struct Position {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_POSITION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.Position";
+
         std::uint32_t line{};
         std::uint32_t column{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiLanguageProviderPosition toC(const Position& value) noexcept {
             HaylenUiLanguageProviderPosition result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_POSITION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.line = value.line;
             result.column = value.column;
@@ -106,6 +112,9 @@ class LanguageProviderClient final {
 
     // What the editor asks about.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.Request";
+
         std::uint64_t id{};
         std::uint64_t revision{};
         std::string_view document{};
@@ -118,7 +127,7 @@ class LanguageProviderClient final {
 
         [[nodiscard]] static HaylenUiLanguageProviderRequest toC(const Request& value) noexcept {
             HaylenUiLanguageProviderRequest result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.revision = value.revision;
@@ -147,6 +156,9 @@ class LanguageProviderClient final {
 
     // A suggestion that completes the word at the caret.
     struct Suggestion {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.Suggestion";
+
         std::string_view label{};
         LanguageProviderClient::SuggestionKind kind{};
         std::string_view detail{};
@@ -156,7 +168,7 @@ class LanguageProviderClient final {
 
         [[nodiscard]] static HaylenUiLanguageProviderSuggestion toC(const Suggestion& value) noexcept {
             HaylenUiLanguageProviderSuggestion result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.label = haylen::core::ContractValues::toC(value.label);
             result.kind = static_cast<std::uint32_t>(value.kind);
@@ -179,6 +191,9 @@ class LanguageProviderClient final {
 
     // An edit of the text of the request it answers, from one place to another.
     struct Edit {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_EDIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.Edit";
+
         LanguageProviderClient::Position from{};
         LanguageProviderClient::Position to{};
         std::string_view text{};
@@ -186,7 +201,7 @@ class LanguageProviderClient final {
 
         [[nodiscard]] static HaylenUiLanguageProviderEdit toC(const Edit& value) noexcept {
             HaylenUiLanguageProviderEdit result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_EDIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.from = LanguageProviderClient::Position::toC(value.from);
             result.to = LanguageProviderClient::Position::toC(value.to);
@@ -205,13 +220,16 @@ class LanguageProviderClient final {
 
     // A change that the provider offers for the selection, such as the fix of a diagnostic.
     struct Action {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_ACTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.Action";
+
         std::string_view title{};
         std::span<const HaylenUiLanguageProviderEdit> edits{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiLanguageProviderAction toC(const Action& value) noexcept {
             HaylenUiLanguageProviderAction result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_ACTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.title = haylen::core::ContractValues::toC(value.title);
             result.edits = value.edits.data();
@@ -229,6 +247,9 @@ class LanguageProviderClient final {
 
     // A diagnostic of a line over its columns, or of the whole line.
     struct Diagnostic {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_DIAGNOSTIC_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.Diagnostic";
+
         std::uint32_t line{};
         std::uint32_t from{};
         std::uint32_t to{};
@@ -238,7 +259,7 @@ class LanguageProviderClient final {
 
         [[nodiscard]] static HaylenUiLanguageProviderDiagnostic toC(const Diagnostic& value) noexcept {
             HaylenUiLanguageProviderDiagnostic result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_DIAGNOSTIC_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.line = value.line;
             result.from = value.from;
@@ -261,12 +282,15 @@ class LanguageProviderClient final {
 
     // The answer to `suggest`.
     struct SuggestionsAnswer {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTIONS_ANSWER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.SuggestionsAnswer";
+
         std::span<const HaylenUiLanguageProviderSuggestion> suggestions{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiLanguageProviderSuggestionsAnswer toC(const SuggestionsAnswer& value) noexcept {
             HaylenUiLanguageProviderSuggestionsAnswer result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_SUGGESTIONS_ANSWER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.suggestions = value.suggestions.data();
             result.suggestionsCount = value.suggestions.size();
@@ -282,6 +306,9 @@ class LanguageProviderClient final {
 
     // The answer to `hover`.
     struct HoverAnswer {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_HOVER_ANSWER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.HoverAnswer";
+
         bool found{};
         std::string_view text{};
         LanguageProviderClient::Position from{};
@@ -290,7 +317,7 @@ class LanguageProviderClient final {
 
         [[nodiscard]] static HaylenUiLanguageProviderHoverAnswer toC(const HoverAnswer& value) noexcept {
             HaylenUiLanguageProviderHoverAnswer result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_HOVER_ANSWER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.text = haylen::core::ContractValues::toC(value.text);
@@ -311,6 +338,9 @@ class LanguageProviderClient final {
 
     // The answer to `signature`.
     struct SignatureAnswer {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_SIGNATURE_ANSWER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.SignatureAnswer";
+
         bool found{};
         std::string_view label{};
         std::span<const HaylenString> parameters{};
@@ -320,7 +350,7 @@ class LanguageProviderClient final {
 
         [[nodiscard]] static HaylenUiLanguageProviderSignatureAnswer toC(const SignatureAnswer& value) noexcept {
             HaylenUiLanguageProviderSignatureAnswer result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_SIGNATURE_ANSWER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.label = haylen::core::ContractValues::toC(value.label);
@@ -344,12 +374,15 @@ class LanguageProviderClient final {
 
     // The answer to `findActions`.
     struct ActionsAnswer {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_ACTIONS_ANSWER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.ActionsAnswer";
+
         std::span<const HaylenUiLanguageProviderAction> actions{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiLanguageProviderActionsAnswer toC(const ActionsAnswer& value) noexcept {
             HaylenUiLanguageProviderActionsAnswer result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_ACTIONS_ANSWER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.actions = value.actions.data();
             result.actionsCount = value.actions.size();
@@ -365,12 +398,15 @@ class LanguageProviderClient final {
 
     // The answer to `format`.
     struct EditsAnswer {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_EDITS_ANSWER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.EditsAnswer";
+
         std::span<const HaylenUiLanguageProviderEdit> edits{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiLanguageProviderEditsAnswer toC(const EditsAnswer& value) noexcept {
             HaylenUiLanguageProviderEditsAnswer result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_EDITS_ANSWER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.edits = value.edits.data();
             result.editsCount = value.edits.size();
@@ -386,12 +422,15 @@ class LanguageProviderClient final {
 
     // The answer to `diagnose`.
     struct DiagnosticsAnswer {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LANGUAGE_PROVIDER_DIAGNOSTICS_ANSWER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.LanguageProvider.DiagnosticsAnswer";
+
         std::span<const HaylenUiLanguageProviderDiagnostic> diagnostics{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiLanguageProviderDiagnosticsAnswer toC(const DiagnosticsAnswer& value) noexcept {
             HaylenUiLanguageProviderDiagnosticsAnswer result{};
-            result.header.type = HAYLEN_UI_LANGUAGE_PROVIDER_DIAGNOSTICS_ANSWER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.diagnostics = value.diagnostics.data();
             result.diagnosticsCount = value.diagnostics.size();

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/spatial3d.json`, and the digest of the rest of the file is `a30d943d7657f72781a611ca38b842374cfa74748308e182c80949fdaa498df0`.
+// The command "haylen engine contract" generates this file from `engine/contract/spatial3d.json`, and the digest of the rest of the file is `2272e01581b146d3b02f5352bd6df23017316f63018679272e1d7005ea9485af`.
 #pragma once
 
 #include <array>
@@ -36,6 +36,9 @@ class Indexes3DClient final {
 
     // How an index is made.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_SPATIAL3D_INDEXES3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.spatial3d.Indexes3D.Options";
+
         Indexes3DClient::Structure structure{};
         float margin{};
         float cellSize{};
@@ -47,7 +50,7 @@ class Indexes3DClient final {
 
         [[nodiscard]] static HaylenSpatial3DIndexes3DOptions toC(const Options& value) noexcept {
             HaylenSpatial3DIndexes3DOptions result{};
-            result.header.type = HAYLEN_SPATIAL3D_INDEXES3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.structure = static_cast<std::uint32_t>(value.structure);
             result.margin = value.margin;
@@ -74,12 +77,15 @@ class Indexes3DClient final {
 
     // An entry that a query found.
     struct Entry {
+        static constexpr std::uint64_t kType = HAYLEN_SPATIAL3D_INDEXES3D_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.spatial3d.Indexes3D.Entry";
+
         std::uint64_t id{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenSpatial3DIndexes3DEntry toC(const Entry& value) noexcept {
             HaylenSpatial3DIndexes3DEntry result{};
-            result.header.type = HAYLEN_SPATIAL3D_INDEXES3D_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             return result;
@@ -94,6 +100,9 @@ class Indexes3DClient final {
 
     // Where a ray meets the bounds of an entry. Bounds are solid, so a ray that starts inside them hits at distance zero with a zero normal.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_SPATIAL3D_INDEXES3D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.spatial3d.Indexes3D.Hit";
+
         std::uint64_t id{};
         haylen::math::Vec3 point{};
         haylen::math::Vec3 normal{};
@@ -102,7 +111,7 @@ class Indexes3DClient final {
 
         [[nodiscard]] static HaylenSpatial3DIndexes3DHit toC(const Hit& value) noexcept {
             HaylenSpatial3DIndexes3DHit result{};
-            result.header.type = HAYLEN_SPATIAL3D_INDEXES3D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.point = haylen::core::ContractValues::toC(value.point);
@@ -123,13 +132,16 @@ class Indexes3DClient final {
 
     // An entry near a point.
     struct Neighbor {
+        static constexpr std::uint64_t kType = HAYLEN_SPATIAL3D_INDEXES3D_NEIGHBOR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.spatial3d.Indexes3D.Neighbor";
+
         std::uint64_t id{};
         float distance{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenSpatial3DIndexes3DNeighbor toC(const Neighbor& value) noexcept {
             HaylenSpatial3DIndexes3DNeighbor result{};
-            result.header.type = HAYLEN_SPATIAL3D_INDEXES3D_NEIGHBOR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.distance = value.distance;

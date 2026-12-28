@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `d4347dcb2cf2c8d3654cadb5d30f15d7f4903fa0d3abb6360064c4a66e74477d`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `cb69fd46fce929547f492a777d9ff7cdaf6325c2ac1149026ebecff965e8e980`.
 #pragma once
 
 #include <cstddef>
@@ -18,12 +18,15 @@ class Materials2DClient final {
   public:
     // How a material shades.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_MATERIALS2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.Materials2D.Options";
+
         std::span<const std::byte> shader{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DMaterials2DOptions toC(const Options& value) noexcept {
             HaylenGraphics2DMaterials2DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS2D_MATERIALS2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shader = haylen::core::ContractValues::toC(value.shader);
             return result;

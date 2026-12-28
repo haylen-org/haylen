@@ -10,6 +10,7 @@
 #include "gpu/PlatformFrames.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractEnums.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu {
@@ -107,7 +108,7 @@ std::span<const Device::PassTime> ContractDevice::getPassTimes() const noexcept 
 void ContractDevice::collectPassTime(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const auto time = GraphicsDeviceClient::PassTime::fromC(*static_cast<const HaylenGpuGraphicsDevicePassTime*>(item));
+        const auto time = core::ContractStruct::read<GraphicsDeviceClient::PassTime>(item);
         Timeline& kept = *static_cast<Timeline*>(user);
         if (kept.count == kept.labels.size()) {
             kept.labels.emplace_back();
@@ -132,7 +133,7 @@ void ContractDevice::readPools(std::vector<Pool>& pools) const {
 void ContractDevice::collectPool(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const auto pool = GraphicsDeviceClient::Pool::fromC(*static_cast<const HaylenGpuGraphicsDevicePool*>(item));
+        const auto pool = core::ContractStruct::read<GraphicsDeviceClient::Pool>(item);
         static_cast<std::vector<Pool>*>(user)->push_back({.name = pool.name, .used = pool.used, .size = pool.size});
     });
     // clang-format on

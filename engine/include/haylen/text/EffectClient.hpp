@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `a0d5a906afaafa1921252defe8927375e71bfbda2ee60275c253b8a935a6b6c8`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `9a59b241e4171b57b4adf7a13d44995614cf97b2553c3e240e0c80ffef62bd26`.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +20,9 @@ class EffectClient final {
   public:
     // One glyph of the tag, whose `offset`, `color` and `visible` the effect changes in place, while the engine reads nothing back from the other fields.
     struct Glyph {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_EFFECT_GLYPH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.Effect.Glyph";
+
         std::uint32_t index{};
         std::uint32_t character{};
         char32_t codePoint{};
@@ -31,7 +34,7 @@ class EffectClient final {
 
         [[nodiscard]] static HaylenTextEffectGlyph toC(const Glyph& value) noexcept {
             HaylenTextEffectGlyph result{};
-            result.header.type = HAYLEN_TEXT_EFFECT_GLYPH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.index = value.index;
             result.character = value.character;
@@ -58,13 +61,16 @@ class EffectClient final {
 
     // The glyphs of one tag in one frame.
     struct Run {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_EFFECT_RUN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.Effect.Run";
+
         double time{};
         std::span<HaylenTextEffectGlyph> glyphs{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTextEffectRun toC(const Run& value) noexcept {
             HaylenTextEffectRun result{};
-            result.header.type = HAYLEN_TEXT_EFFECT_RUN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.time = value.time;
             result.glyphs = value.glyphs.data();

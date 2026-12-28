@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `67372bce02490ad1076791061f1c0501b30fd1d517e51360b6a0b01f09026443`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e5c192660c162b9d66477b8188512f10dc4136954557f9698902767a2999c180`.
 #pragma once
 
 #include <cstdint>
@@ -19,13 +19,16 @@ class HostAppClient final {
   public:
     // A message of the app around this one, valid while the listener runs.
     struct Message {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_HOST_APP_MESSAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.HostApp.Message";
+
         std::string_view name{};
         std::string_view data{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformHostAppMessage toC(const Message& value) noexcept {
             HaylenPlatformHostAppMessage result{};
-            result.header.type = HAYLEN_PLATFORM_HOST_APP_MESSAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.data = haylen::core::ContractValues::toC(value.data);

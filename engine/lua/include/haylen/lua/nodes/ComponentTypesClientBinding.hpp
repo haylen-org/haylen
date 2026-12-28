@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5bd6b30277fc832c44d198bc82f1827fe75d8dc991290843e1726e10fd4acfd6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `35760cde6334da2a4f9be839daddc83ca6a25164795e20683bf8132a5b96ef57`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -94,7 +95,7 @@ class ComponentTypesClientBinding final {
     }
 
     static void pushCNodesComponentTypesEvent(lua_State* L, const void* value) {
-        pushNodesComponentTypesEvent(L, haylen::nodes::ComponentTypesClient::Event::fromC(*static_cast<const HaylenNodesComponentTypesEvent*>(value)));
+        pushNodesComponentTypesEvent(L, haylen::core::ContractStruct::read<haylen::nodes::ComponentTypesClient::Event>(value));
     }
 
     static void pushNodesComponentTypesEvent(lua_State* L, const haylen::nodes::ComponentTypesClient::Event& value) {

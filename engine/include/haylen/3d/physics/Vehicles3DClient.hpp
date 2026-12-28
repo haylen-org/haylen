@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `70e310b22bfc0335c0e646a40dc46b9a78f7b021dea366b2bfbfe0888b0427f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `0e11f10c5fa131d238cce1e3609be2c9ff18ba79a83822c067cbaf9dad7d0c81`.
 #pragma once
 
 #include <array>
@@ -29,6 +29,9 @@ class Vehicles3DClient final {
 
     // A new vehicle on wheels, whose every option counts as it is.
     struct WheeledOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_VEHICLES3D_WHEELED_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Vehicles3D.WheeledOptions";
+
         HaylenHandle shape{};
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
@@ -55,7 +58,7 @@ class Vehicles3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DVehicles3DWheeledOptions toC(const WheeledOptions& value) noexcept {
             HaylenPhysics3DVehicles3DWheeledOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_VEHICLES3D_WHEELED_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -115,6 +118,9 @@ class Vehicles3DClient final {
 
     // A new vehicle on tracks, whose every option counts as it is.
     struct TrackedOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_VEHICLES3D_TRACKED_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Vehicles3D.TrackedOptions";
+
         HaylenHandle shape{};
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
@@ -135,7 +141,7 @@ class Vehicles3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DVehicles3DTrackedOptions toC(const TrackedOptions& value) noexcept {
             HaylenPhysics3DVehicles3DTrackedOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_VEHICLES3D_TRACKED_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -181,6 +187,9 @@ class Vehicles3DClient final {
 
     // What the driver does. Each kind of vehicle reads its own fields and leaves the others.
     struct Input {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_VEHICLES3D_INPUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Vehicles3D.Input";
+
         float forward{};
         float right{};
         float brake{};
@@ -191,7 +200,7 @@ class Vehicles3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DVehicles3DInput toC(const Input& value) noexcept {
             HaylenPhysics3DVehicles3DInput result{};
-            result.header.type = HAYLEN_PHYSICS3D_VEHICLES3D_INPUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.forward = value.forward;
             result.right = value.right;
@@ -216,13 +225,16 @@ class Vehicles3DClient final {
 
     // A vehicle of a world.
     struct VehicleEntry {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_VEHICLES3D_VEHICLE_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Vehicles3D.VehicleEntry";
+
         HaylenHandle vehicle{};
         Vehicles3DClient::Kind kind{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DVehicles3DVehicleEntry toC(const VehicleEntry& value) noexcept {
             HaylenPhysics3DVehicles3DVehicleEntry result{};
-            result.header.type = HAYLEN_PHYSICS3D_VEHICLES3D_VEHICLE_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vehicle = value.vehicle;
             result.kind = static_cast<std::uint32_t>(value.kind);
@@ -239,13 +251,16 @@ class Vehicles3DClient final {
 
     // A vehicle with its world.
     struct VehicleOfWorld {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_VEHICLES3D_VEHICLE_OF_WORLD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Vehicles3D.VehicleOfWorld";
+
         HaylenHandle world{};
         HaylenHandle vehicle{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DVehicles3DVehicleOfWorld toC(const VehicleOfWorld& value) noexcept {
             HaylenPhysics3DVehicles3DVehicleOfWorld result{};
-            result.header.type = HAYLEN_PHYSICS3D_VEHICLES3D_VEHICLE_OF_WORLD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.world = value.world;
             result.vehicle = value.vehicle;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `731da1fedda4bbd784c1c9bc7b102a241695f53c0213e42b7edbdecc00ee1d06`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `325b62810dab22b8167c4e49b3b482e5f6e8f8e7c8d3f1b566104e91885a9c01`.
 #pragma once
 
 #include <cstdint>
@@ -18,12 +18,15 @@ class DecoderClient final {
   public:
     // One extension of the files of the format.
     struct Extension {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_DECODER_EXTENSION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Decoder.Extension";
+
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAudioDecoderExtension toC(const Extension& value) noexcept {
             HaylenAudioDecoderExtension result{};
-            result.header.type = HAYLEN_AUDIO_DECODER_EXTENSION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.text = haylen::core::ContractValues::toC(value.text);
             return result;

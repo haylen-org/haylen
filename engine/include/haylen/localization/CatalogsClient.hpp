@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `8b8f077b7f1b1798fe9148b04389d02fe697421cefaabcf15e43a5c58c7e172c`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `c70f453d407b21fff688f8d88edc1e70c3ec677879ba0a1254e899efb827e96d`.
 #pragma once
 
 #include <array>
@@ -26,13 +26,16 @@ class CatalogsClient final {
   public:
     // The current language changed, because the app picked one, the languages of the system changed, the fallback changed or the app added a language that matches better. It arrives at the start of the frame after the change.
     struct LanguageChanged {
+        static constexpr std::uint64_t kType = HAYLEN_LOCALIZATION_CATALOGS_LANGUAGE_CHANGED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.localization.Catalogs.LanguageChanged";
+
         std::string_view language{};
         std::string_view previous{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenLocalizationCatalogsLanguageChanged toC(const LanguageChanged& value) noexcept {
             HaylenLocalizationCatalogsLanguageChanged result{};
-            result.header.type = HAYLEN_LOCALIZATION_CATALOGS_LANGUAGE_CHANGED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.language = haylen::core::ContractValues::toC(value.language);
             result.previous = haylen::core::ContractValues::toC(value.previous);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `309825090b6b700462d347ed7436c851c1b9765d9822f261404a3fea78061f71`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8e350f873009c2a8224448fb6ee638531b7e2646142d16bbe6ec45cca58f215b`.
 #pragma once
 
 #include <array>
@@ -37,6 +37,9 @@ class HttpClient final {
 
     // A request to send.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_NET_HTTP_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Http.Request";
+
         std::string_view method{};
         std::string_view url{};
         haylen::core::Variant headers{};
@@ -48,7 +51,7 @@ class HttpClient final {
 
         [[nodiscard]] static HaylenNetHttpRequest toC(const Request& value) {
             HaylenNetHttpRequest result{};
-            result.header.type = HAYLEN_NET_HTTP_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.method = haylen::core::ContractValues::toC(value.method);
             result.url = haylen::core::ContractValues::toC(value.url);
@@ -75,6 +78,9 @@ class HttpClient final {
 
     // The response of a server or of an interceptor.
     struct Response {
+        static constexpr std::uint64_t kType = HAYLEN_NET_HTTP_RESPONSE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Http.Response";
+
         std::int32_t status{};
         std::string_view url{};
         haylen::core::Variant headers{};
@@ -83,7 +89,7 @@ class HttpClient final {
 
         [[nodiscard]] static HaylenNetHttpResponse toC(const Response& value) {
             HaylenNetHttpResponse result{};
-            result.header.type = HAYLEN_NET_HTTP_RESPONSE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.status = value.status;
             result.url = haylen::core::ContractValues::toC(value.url);
@@ -104,6 +110,9 @@ class HttpClient final {
 
     // How a request ended, which stays valid while the callback runs.
     struct Answer {
+        static constexpr std::uint64_t kType = HAYLEN_NET_HTTP_ANSWER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Http.Answer";
+
         HttpClient::Failure failure{};
         std::string_view message{};
         HttpClient::Response response{};
@@ -111,7 +120,7 @@ class HttpClient final {
 
         [[nodiscard]] static HaylenNetHttpAnswer toC(const Answer& value) {
             HaylenNetHttpAnswer result{};
-            result.header.type = HAYLEN_NET_HTTP_ANSWER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.failure = static_cast<std::uint32_t>(value.failure);
             result.message = haylen::core::ContractValues::toC(value.message);

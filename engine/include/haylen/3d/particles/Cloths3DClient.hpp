@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `b5a1ac810561ab1577f9eeecd0ff58e7176bb33b9d2910d2f27819f546388191`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `385660ee51830f81f65daf358468e812943f25c2a8bc80e35e9a16581c947b01`.
 #pragma once
 
 #include <cstdint>
@@ -22,6 +22,9 @@ class Cloths3DClient final {
   public:
     // How `create` makes a cloth. The numbers of a common cloth come from `getDefaults`.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES3D_CLOTHS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles3d.Cloths3D.Options";
+
         HaylenHandle mesh{};
         std::span<const uint32_t> pinned{};
         bool hasPinnedBox{};
@@ -49,7 +52,7 @@ class Cloths3DClient final {
 
         [[nodiscard]] static HaylenParticles3DCloths3DOptions toC(const Options& value) noexcept {
             HaylenParticles3DCloths3DOptions result{};
-            result.header.type = HAYLEN_PARTICLES3D_CLOTHS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mesh = value.mesh;
             result.pinned = value.pinned.data();
@@ -109,6 +112,9 @@ class Cloths3DClient final {
 
     // A ball that a cloth lies on, or a capsule, such as an arm. A plugin that covers a body of 3D physics reads its place and its speed from `haylen.physics3d.Bodies3D`.
     struct Obstacle {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES3D_CLOTHS3D_OBSTACLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles3d.Cloths3D.Obstacle";
+
         haylen::math::Vec3 position{};
         bool isCapsule{};
         haylen::math::Vec3 tip{};
@@ -118,7 +124,7 @@ class Cloths3DClient final {
 
         [[nodiscard]] static HaylenParticles3DCloths3DObstacle toC(const Obstacle& value) noexcept {
             HaylenParticles3DCloths3DObstacle result{};
-            result.header.type = HAYLEN_PARTICLES3D_CLOTHS3D_OBSTACLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.isCapsule = value.isCapsule;
@@ -141,6 +147,9 @@ class Cloths3DClient final {
 
     // What a cloth is now.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES3D_CLOTHS3D_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles3d.Cloths3D.Description";
+
         std::uint32_t vertexCount{};
         std::uint32_t pointCount{};
         haylen::math::Vec3 position{};
@@ -154,7 +163,7 @@ class Cloths3DClient final {
 
         [[nodiscard]] static HaylenParticles3DCloths3DDescription toC(const Description& value) noexcept {
             HaylenParticles3DCloths3DDescription result{};
-            result.header.type = HAYLEN_PARTICLES3D_CLOTHS3D_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vertexCount = value.vertexCount;
             result.pointCount = value.pointCount;

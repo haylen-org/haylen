@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ddae6a2d32340e69065334187b879fee50c4e0a422afe1ccfe885748bac72ebf`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e05fa36fc9f015410a94837840c57ae6565ae96fbe322fc9b1e410c49c76a010`.
 #pragma once
 
 #include <cstddef>
@@ -18,6 +18,9 @@ class NativeRepliesClient final {
   public:
     // The answer to a call or the end of a screen.
     struct Reply {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeReplies.Reply";
+
         std::uint64_t id{};
         bool ok{};
         std::string_view value{};
@@ -26,7 +29,7 @@ class NativeRepliesClient final {
 
         [[nodiscard]] static HaylenPlatformNativeRepliesReply toC(const Reply& value) noexcept {
             HaylenPlatformNativeRepliesReply result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.ok = value.ok;
@@ -48,6 +51,9 @@ class NativeRepliesClient final {
 
     // An event of a plugin for the app.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeReplies.Event";
+
         std::string_view name{};
         std::string_view payload{};
         std::span<const HaylenBytes> buffers{};
@@ -58,7 +64,7 @@ class NativeRepliesClient final {
 
         [[nodiscard]] static HaylenPlatformNativeRepliesEvent toC(const Event& value) noexcept {
             HaylenPlatformNativeRepliesEvent result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.payload = haylen::core::ContractValues::toC(value.payload);
@@ -84,6 +90,9 @@ class NativeRepliesClient final {
 
     // The end of a screen that the platform kept across the end of the process.
     struct Restored {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_REPLIES_RESTORED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeReplies.Restored";
+
         std::string_view plugin{};
         std::string_view screen{};
         std::string_view state{};
@@ -94,7 +103,7 @@ class NativeRepliesClient final {
 
         [[nodiscard]] static HaylenPlatformNativeRepliesRestored toC(const Restored& value) noexcept {
             HaylenPlatformNativeRepliesRestored result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_RESTORED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.plugin = haylen::core::ContractValues::toC(value.plugin);
             result.screen = haylen::core::ContractValues::toC(value.screen);

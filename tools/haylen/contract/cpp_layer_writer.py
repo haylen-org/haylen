@@ -298,7 +298,13 @@ class CppLayerWriter:
         name = struct["name"]
         c_name = ContractNames.c_type(context, owner, name)
         constant = ContractNames.c_constant(context, owner, name)
-        lines = [f"{indent}// {struct['documentation']}", f"{indent}struct {name} {{"]
+        lines = [
+            f"{indent}// {struct['documentation']}",
+            f"{indent}struct {name} {{",
+            f"{indent}    static constexpr std::uint64_t kType = {constant}_TYPE;",
+            f'{indent}    static constexpr std::string_view kTypeName = "{ContractNames.qualified(context, owner, name)}";',
+            "",
+        ]
         for field in struct["fields"]:
             parsed = ContractType.parse(field["type"])
             lines.append(f"{indent}    {self.cpp_type(context, owner, parsed)} {field['name']}{self.initializer(parsed)};")
@@ -307,7 +313,7 @@ class CppLayerWriter:
         lines += [
             f"{indent}    [[nodiscard]] static {c_name} toC(const {name}& value){self.noexcept_of(context, owner, struct)} {{",
             f"{indent}        {c_name} result{{}};",
-            f"{indent}        result.header.type = {constant}_TYPE;",
+            f"{indent}        result.header.type = kType;",
             f"{indent}        result.header.next = value.next;",
         ]
         for field in struct["fields"]:
@@ -956,11 +962,11 @@ class CppLayerWriter:
         return found
 
     def checked(self, context: str, owner: str, function: dict[str, Any]) -> bool:
-        """Whether the provider checks a call of the function in development: one that runs on the frame thread or that passes a struct."""
+        """Whether the provider checks a call of the function: one that runs on the frame thread or that passes a struct."""
         return self.checks(context, owner, function) is not None
 
     def checks(self, context: str, owner: str, function: dict[str, Any]) -> str | None:
-        """The arguments of the development checks of a call of the function, which name its thread, its service, its name and the structs it passes with their types, or nothing for a function of any thread that passes no struct."""
+        """The arguments of the checks of a call of the function, which name its thread, its service, its name and the structs it passes with their types, or nothing for a function of any thread that passes no struct."""
         core = ContractNames.scope(context, "core")
         passed = []
         for parameter in function["parameters"]:
@@ -999,7 +1005,7 @@ class CppLayerWriter:
         return CHeaderWriter(self.description).c_type(context, owner, parsed)
 
     def struct_uses(self, context: str, owner: str | None, struct: dict[str, Any]) -> set[str]:
-        uses = {"<cstdint>", '"haylen/contract/HaylenContract.h"', f'"{CHeaderWriter.FOLDER}/{ContractNames.c_header(context)}"'}
+        uses = {"<cstdint>", "<string_view>", '"haylen/contract/HaylenContract.h"', f'"{CHeaderWriter.FOLDER}/{ContractNames.c_header(context)}"'}
         for field in struct["fields"]:
             uses |= self.type_uses(context, owner, ContractType.parse(field["type"]))
         return uses

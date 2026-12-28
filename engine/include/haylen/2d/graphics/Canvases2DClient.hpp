@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `a5f667be90fdc2785972150a74faeb49ba353e1dc2f58a726a28ccba55e7b025`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `9bd042c0c63984fc92d4215010bac2b25bee7e18e81755c0ea2bcfb7a355b16f`.
 #pragma once
 
 #include <array>
@@ -57,6 +57,9 @@ class Canvases2DClient final {
 
     // How a canvas draws.
     struct Canvas {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_CANVASES2D_CANVAS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.Canvases2D.Canvas";
+
         std::int32_t order{};
         Canvases2DClient::Sort sort{};
         haylen::math::Color clear{0.0F, 0.0F, 0.0F, 0.0F};
@@ -66,7 +69,7 @@ class Canvases2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DCanvases2DCanvas toC(const Canvas& value) noexcept {
             HaylenGraphics2DCanvases2DCanvas result{};
-            result.header.type = HAYLEN_GRAPHICS2D_CANVASES2D_CANVAS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.order = value.order;
             result.sort = static_cast<std::uint32_t>(value.sort);
@@ -89,6 +92,9 @@ class Canvases2DClient final {
 
     // The view of a canvas of a world.
     struct Camera {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_CANVASES2D_CAMERA_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.Canvases2D.Camera";
+
         haylen::math::Vec2 position{};
         float zoom{};
         float rotation{};
@@ -96,7 +102,7 @@ class Canvases2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DCanvases2DCamera toC(const Camera& value) noexcept {
             HaylenGraphics2DCanvases2DCamera result{};
-            result.header.type = HAYLEN_GRAPHICS2D_CANVASES2D_CAMERA_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.zoom = value.zoom;
@@ -115,6 +121,9 @@ class Canvases2DClient final {
 
     // A light in the units of the canvas that draws it.
     struct Light {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_CANVASES2D_LIGHT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.Canvases2D.Light";
+
         Canvases2DClient::LightType type{};
         haylen::math::Vec2 position{};
         float radius{};
@@ -139,7 +148,7 @@ class Canvases2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DCanvases2DLight toC(const Light& value) noexcept {
             HaylenGraphics2DCanvases2DLight result{};
-            result.header.type = HAYLEN_GRAPHICS2D_CANVASES2D_LIGHT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -192,6 +201,9 @@ class Canvases2DClient final {
 
     // An outline that blocks lights with shadows, in the units of the canvas that draws it.
     struct Occluder {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.Canvases2D.Occluder";
+
         std::span<const HaylenVec2> points{};
         bool closed{};
         Canvases2DClient::OccluderCull cull{};
@@ -203,7 +215,7 @@ class Canvases2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DCanvases2DOccluder toC(const Occluder& value) noexcept {
             HaylenGraphics2DCanvases2DOccluder result{};
-            result.header.type = HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.points = value.points.data();
             result.pointsCount = value.points.size();

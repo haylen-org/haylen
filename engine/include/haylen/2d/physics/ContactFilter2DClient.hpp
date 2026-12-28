@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `48272734ccc85cade9a5ce720b2907a9885db14c54b815d4786ba72cbf82017b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `4d094c127682af5da730c907bb3b2f7b9f86e37fe060fe336a0abc9a89937391`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class ContactFilter2DClient final {
   public:
     // A point where two bodies touch.
     struct ContactPoint {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_CONTACT_FILTER2D_CONTACT_POINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.ContactFilter2D.ContactPoint";
+
         haylen::math::Vec2 point{};
         float separation{};
         float normalImpulse{};
@@ -26,7 +29,7 @@ class ContactFilter2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DContactFilter2DContactPoint toC(const ContactPoint& value) noexcept {
             HaylenPhysics2DContactFilter2DContactPoint result{};
-            result.header.type = HAYLEN_PHYSICS2D_CONTACT_FILTER2D_CONTACT_POINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.point = haylen::core::ContractValues::toC(value.point);
             result.separation = value.separation;
@@ -47,6 +50,9 @@ class ContactFilter2DClient final {
 
     // A contact of two bodies, whose handles are 0 for a part that is gone. An event of a sensor names the sensor first and the visitor second, without points, and an event of one body names it first.
     struct Contact {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_CONTACT_FILTER2D_CONTACT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.ContactFilter2D.Contact";
+
         HaylenHandle first{};
         HaylenHandle second{};
         std::int32_t firstChild{};
@@ -58,7 +64,7 @@ class ContactFilter2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DContactFilter2DContact toC(const Contact& value) noexcept {
             HaylenPhysics2DContactFilter2DContact result{};
-            result.header.type = HAYLEN_PHYSICS2D_CONTACT_FILTER2D_CONTACT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.first = value.first;
             result.second = value.second;
@@ -86,13 +92,16 @@ class ContactFilter2DClient final {
 
     // The friction and restitution of one contact, which start as the bodies combine their own.
     struct ContactMaterial {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_CONTACT_FILTER2D_CONTACT_MATERIAL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.ContactFilter2D.ContactMaterial";
+
         float friction{};
         float restitution{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DContactFilter2DContactMaterial toC(const ContactMaterial& value) noexcept {
             HaylenPhysics2DContactFilter2DContactMaterial result{};
-            result.header.type = HAYLEN_PHYSICS2D_CONTACT_FILTER2D_CONTACT_MATERIAL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.friction = value.friction;
             result.restitution = value.restitution;

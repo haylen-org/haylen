@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `cf80e0ecdaa216ef055b69e24367a52906df6dd65840e3d6b6716ec905df042e`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `cf0106e7647d1949bd0a5fdecded08241cfa19edf006310aa4fc576c00224a9a`.
 #pragma once
 
 #include <array>
@@ -31,6 +31,9 @@ class Animators3DClient final {
 
     // How an animator takes a skeleton modifier.
     struct ModifierOptions {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_ANIMATORS3D_MODIFIER_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Animators3D.ModifierOptions";
+
         float weight{};
         std::uint64_t targetNode{};
         Skeleton3DClient::Transform target{};
@@ -38,7 +41,7 @@ class Animators3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DAnimators3DModifierOptions toC(const ModifierOptions& value) noexcept {
             HaylenAnimation3DAnimators3DModifierOptions result{};
-            result.header.type = HAYLEN_ANIMATION3D_ANIMATORS3D_MODIFIER_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.weight = value.weight;
             result.targetNode = value.targetNode;
@@ -57,6 +60,9 @@ class Animators3DClient final {
 
     // How an animator crossfades into a clip.
     struct Crossfade {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_ANIMATORS3D_CROSSFADE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Animators3D.Crossfade";
+
         float seconds{};
         std::string_view curve{};
         bool sync{};
@@ -66,7 +72,7 @@ class Animators3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DAnimators3DCrossfade toC(const Crossfade& value) noexcept {
             HaylenAnimation3DAnimators3DCrossfade result{};
-            result.header.type = HAYLEN_ANIMATION3D_ANIMATORS3D_CROSSFADE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.seconds = value.seconds;
             result.curve = haylen::core::ContractValues::toC(value.curve);
@@ -89,6 +95,9 @@ class Animators3DClient final {
 
     // What of the motion of the root bone leaves the pose.
     struct RootMotion {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_ANIMATORS3D_ROOT_MOTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Animators3D.RootMotion";
+
         std::string_view bone{};
         bool vertical{};
         bool rotation{};
@@ -97,7 +106,7 @@ class Animators3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DAnimators3DRootMotion toC(const RootMotion& value) noexcept {
             HaylenAnimation3DAnimators3DRootMotion result{};
-            result.header.type = HAYLEN_ANIMATION3D_ANIMATORS3D_ROOT_MOTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bone = haylen::core::ContractValues::toC(value.bone);
             result.vertical = value.vertical;
@@ -118,6 +127,9 @@ class Animators3DClient final {
 
     // The motion of the root bone in the last update.
     struct RootDelta {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_ANIMATORS3D_ROOT_DELTA_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Animators3D.RootDelta";
+
         haylen::math::Vec3 position{};
         float turn{};
         float seconds{};
@@ -125,7 +137,7 @@ class Animators3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DAnimators3DRootDelta toC(const RootDelta& value) noexcept {
             HaylenAnimation3DAnimators3DRootDelta result{};
-            result.header.type = HAYLEN_ANIMATION3D_ANIMATORS3D_ROOT_DELTA_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.turn = value.turn;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `eef2636e01d4d85ab7e075e33fdd5655dd3807adcae23cbcb6c738f95c5b9269`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `872a7800dc076499b696f9df70fdb3ec4738dc183f54e8fe00d42ab98e7f7bcc`.
 #pragma once
 
 #include <array>
@@ -61,6 +61,9 @@ class Backend3DClient final {
 
     // A shape that the engine checked, which takes the fields that its kind names.
     struct ShapeSettings {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_BACKEND3D_SHAPE_SETTINGS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Backend3D.ShapeSettings";
+
         Backend3DClient::ShapeKind kind{};
         float density{};
         float radius{};
@@ -87,7 +90,7 @@ class Backend3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DBackend3DShapeSettings toC(const ShapeSettings& value) noexcept {
             HaylenPhysics3DBackend3DShapeSettings result{};
-            result.header.type = HAYLEN_PHYSICS3D_BACKEND3D_SHAPE_SETTINGS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.density = value.density;
@@ -150,6 +153,9 @@ class Backend3DClient final {
 
     // An edge of a template.
     struct Edge {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_BACKEND3D_EDGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Backend3D.Edge";
+
         std::uint32_t first{};
         std::uint32_t second{};
         bool bend{};
@@ -157,7 +163,7 @@ class Backend3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DBackend3DEdge toC(const Edge& value) noexcept {
             HaylenPhysics3DBackend3DEdge result{};
-            result.header.type = HAYLEN_PHYSICS3D_BACKEND3D_EDGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.first = value.first;
             result.second = value.second;
@@ -176,13 +182,16 @@ class Backend3DClient final {
 
     // The weight of a joint on a skinned vertex.
     struct SkinWeight {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_BACKEND3D_SKIN_WEIGHT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Backend3D.SkinWeight";
+
         std::uint32_t joint{};
         float weight{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DBackend3DSkinWeight toC(const SkinWeight& value) noexcept {
             HaylenPhysics3DBackend3DSkinWeight result{};
-            result.header.type = HAYLEN_PHYSICS3D_BACKEND3D_SKIN_WEIGHT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.joint = value.joint;
             result.weight = value.weight;
@@ -199,6 +208,9 @@ class Backend3DClient final {
 
     // A vertex that the joints of a skeleton hold near their pose.
     struct SkinnedVertex {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_BACKEND3D_SKINNED_VERTEX_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Backend3D.SkinnedVertex";
+
         std::uint32_t vertex{};
         std::span<const HaylenPhysics3DBackend3DSkinWeight> weights{};
         float maxDistance{};
@@ -209,7 +221,7 @@ class Backend3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DBackend3DSkinnedVertex toC(const SkinnedVertex& value) noexcept {
             HaylenPhysics3DBackend3DSkinnedVertex result{};
-            result.header.type = HAYLEN_PHYSICS3D_BACKEND3D_SKINNED_VERTEX_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vertex = value.vertex;
             result.weights = value.weights.data();
@@ -235,6 +247,9 @@ class Backend3DClient final {
 
     // A template of soft bodies that the engine checked.
     struct SoftBodyShapeSettings {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_BACKEND3D_SOFT_BODY_SHAPE_SETTINGS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Backend3D.SoftBodyShapeSettings";
+
         std::span<const HaylenVec3> vertices{};
         std::span<const uint32_t> faces{};
         std::span<const HaylenPhysics3DBackend3DEdge> edges{};
@@ -254,7 +269,7 @@ class Backend3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DBackend3DSoftBodyShapeSettings toC(const SoftBodyShapeSettings& value) noexcept {
             HaylenPhysics3DBackend3DSoftBodyShapeSettings result{};
-            result.header.type = HAYLEN_PHYSICS3D_BACKEND3D_SOFT_BODY_SHAPE_SETTINGS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vertices = value.vertices.data();
             result.verticesCount = value.vertices.size();

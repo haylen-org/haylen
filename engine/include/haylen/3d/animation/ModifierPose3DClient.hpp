@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `dfe12cb1045d534e30541a8c0f6eabb2c8010a530bbdebb08898c1a8eae5f7b3`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `ab6a3327755640d6b17ca488b34855441dd3712eb8ffaced36af6370c0ac842a`.
 #pragma once
 
 #include <cstdint>
@@ -22,6 +22,9 @@ class ModifierPose3DClient final {
   public:
     // A ray in the world.
     struct Ray {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_MODIFIER_POSE3D_RAY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.ModifierPose3D.Ray";
+
         haylen::math::Vec3 origin{};
         haylen::math::Vec3 direction{};
         float length{};
@@ -29,7 +32,7 @@ class ModifierPose3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DModifierPose3DRay toC(const Ray& value) noexcept {
             HaylenAnimation3DModifierPose3DRay result{};
-            result.header.type = HAYLEN_ANIMATION3D_MODIFIER_POSE3D_RAY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.origin = haylen::core::ContractValues::toC(value.origin);
             result.direction = haylen::core::ContractValues::toC(value.direction);
@@ -48,6 +51,9 @@ class ModifierPose3DClient final {
 
     // Where a ray meets the ground.
     struct GroundHit {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_MODIFIER_POSE3D_GROUND_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.ModifierPose3D.GroundHit";
+
         bool found{};
         haylen::math::Vec3 point{};
         haylen::math::Vec3 normal{};
@@ -55,7 +61,7 @@ class ModifierPose3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DModifierPose3DGroundHit toC(const GroundHit& value) noexcept {
             HaylenAnimation3DModifierPose3DGroundHit result{};
-            result.header.type = HAYLEN_ANIMATION3D_MODIFIER_POSE3D_GROUND_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.point = haylen::core::ContractValues::toC(value.point);
@@ -74,13 +80,16 @@ class ModifierPose3DClient final {
 
     // A face that a session of XR tracks.
     struct TrackedFace {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_MODIFIER_POSE3D_TRACKED_FACE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.ModifierPose3D.TrackedFace";
+
         haylen::xr::TrackingClient::Face face{};
         std::span<const float> weights{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation3DModifierPose3DTrackedFace toC(const TrackedFace& value) noexcept {
             HaylenAnimation3DModifierPose3DTrackedFace result{};
-            result.header.type = HAYLEN_ANIMATION3D_MODIFIER_POSE3D_TRACKED_FACE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.face = haylen::xr::TrackingClient::Face::toC(value.face);
             result.weights = value.weights.data();

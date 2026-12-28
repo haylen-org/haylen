@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ba6fdd27c0bc58c2608ded4f5974f4d3ec3250d0f4c0fcdfc11045bee4da3523`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fc00ed4dce655e7ce3193e913eeb085c088d9861b7e9f6d2610fdd0e242e8127`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/input/ActionEvent.hpp"
@@ -462,19 +463,19 @@ class ActionMapsClientBinding final {
     }
 
     static void pushCInputActionMapsContext(lua_State* L, const void* value) {
-        pushInputActionMapsContext(L, haylen::input::ActionMapsClient::Context::fromC(*static_cast<const HaylenInputActionMapsContext*>(value)));
+        pushInputActionMapsContext(L, haylen::core::ContractStruct::read<haylen::input::ActionMapsClient::Context>(value));
     }
 
     static void pushCInputActionMapsEdge(lua_State* L, const void* value) {
-        pushInputActionMapsEdge(L, haylen::input::ActionMapsClient::Edge::fromC(*static_cast<const HaylenInputActionMapsEdge*>(value)));
+        pushInputActionMapsEdge(L, haylen::core::ContractStruct::read<haylen::input::ActionMapsClient::Edge>(value));
     }
 
     static void pushCInputActionMapsName(lua_State* L, const void* value) {
-        pushInputActionMapsName(L, haylen::input::ActionMapsClient::Name::fromC(*static_cast<const HaylenInputActionMapsName*>(value)));
+        pushInputActionMapsName(L, haylen::core::ContractStruct::read<haylen::input::ActionMapsClient::Name>(value));
     }
 
     static void pushCInputActionMapsState(lua_State* L, const void* value) {
-        pushInputActionMapsState(L, haylen::input::ActionMapsClient::State::fromC(*static_cast<const HaylenInputActionMapsState*>(value)));
+        pushInputActionMapsState(L, haylen::core::ContractStruct::read<haylen::input::ActionMapsClient::State>(value));
     }
 
     static void pushInputActionMapsContext(lua_State* L, const haylen::input::ActionMapsClient::Context& value) {

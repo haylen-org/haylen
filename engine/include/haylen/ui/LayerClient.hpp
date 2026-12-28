@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d4533a712e9ff4efebbd2f936d0573d49bdc7bc903099d274faff974df251e76`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `52d58c9ea448be930384bb760e7e88f28950fdde1c2f734d7153eb048d4c9a57`.
 #pragma once
 
 #include <array>
@@ -62,6 +62,9 @@ class LayerClient final {
 
     // An event of a pointer over the UI.
     struct Pointer {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LAYER_POINTER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Layer.Pointer";
+
         LayerClient::PointerPhase phase{};
         std::uint64_t id{};
         LayerClient::PointerDevice device{};
@@ -71,7 +74,7 @@ class LayerClient final {
 
         [[nodiscard]] static HaylenUiLayerPointer toC(const Pointer& value) noexcept {
             HaylenUiLayerPointer result{};
-            result.header.type = HAYLEN_UI_LAYER_POINTER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.phase = static_cast<std::uint32_t>(value.phase);
             result.id = value.id;
@@ -94,6 +97,9 @@ class LayerClient final {
 
     // A key that went down, repeated or came up.
     struct Key {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LAYER_KEY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Layer.Key";
+
         std::string_view key{};
         bool down{};
         bool repeat{};
@@ -103,7 +109,7 @@ class LayerClient final {
 
         [[nodiscard]] static HaylenUiLayerKey toC(const Key& value) noexcept {
             HaylenUiLayerKey result{};
-            result.header.type = HAYLEN_UI_LAYER_KEY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.key = haylen::core::ContractValues::toC(value.key);
             result.down = value.down;
@@ -126,6 +132,9 @@ class LayerClient final {
 
     // An action of the navigation of the UI that a key, a gamepad or a remote pressed or released.
     struct Action {
+        static constexpr std::uint64_t kType = HAYLEN_UI_LAYER_ACTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Layer.Action";
+
         LayerClient::NavigationAction action{};
         bool down{};
         bool cancelled{};
@@ -133,7 +142,7 @@ class LayerClient final {
 
         [[nodiscard]] static HaylenUiLayerAction toC(const Action& value) noexcept {
             HaylenUiLayerAction result{};
-            result.header.type = HAYLEN_UI_LAYER_ACTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.action = static_cast<std::uint32_t>(value.action);
             result.down = value.down;

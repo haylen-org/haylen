@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `da88a6a788779ece823854bdf9151e65bfb9c14fd43ad259eb4ee2c519d37354`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `32c4240d6917e88ee3250952dc434cc0b9978c34100502baf07f38f2a5488a5b`.
 #pragma once
 
 #include <array>
@@ -41,6 +41,9 @@ class TransportClient final {
 
     // What one download asks for.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_CONTENT_TRANSPORT_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.content.Transport.Request";
+
         std::string_view url{};
         std::uint64_t offset{};
         std::uint64_t size{};
@@ -53,7 +56,7 @@ class TransportClient final {
 
         [[nodiscard]] static HaylenContentTransportRequest toC(const Request& value) noexcept {
             HaylenContentTransportRequest result{};
-            result.header.type = HAYLEN_CONTENT_TRANSPORT_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.url = haylen::core::ContractValues::toC(value.url);
             result.offset = value.offset;
@@ -82,6 +85,9 @@ class TransportClient final {
 
     // What happened to a download, with what it carries.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_CONTENT_TRANSPORT_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.content.Transport.Event";
+
         TransportClient::EventKind kind{};
         bool resumed{};
         bool whole{};
@@ -95,7 +101,7 @@ class TransportClient final {
 
         [[nodiscard]] static HaylenContentTransportEvent toC(const Event& value) noexcept {
             HaylenContentTransportEvent result{};
-            result.header.type = HAYLEN_CONTENT_TRANSPORT_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.resumed = value.resumed;

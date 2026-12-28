@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `6af1da9e716d2eaa06c94ec6a88d27a6838cdae2ab82260ef6e18fb7678a2823`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `18bfe7cebfb24981b52c757664dd2b1416d69f88fae40ff1a8feeffa8c3c2b80`.
 #pragma once
 
 #include <cstdint>
@@ -14,6 +14,9 @@ namespace haylen::navigation2d {
 
 // A link between two points of a mesh that an agent crosses by its kind, such as a jump over a river.
 struct Link2D {
+    static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_LINK2D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.navigation2d.Link2D";
+
     haylen::math::Vec2 start{};
     haylen::math::Vec2 end{};
     float radius{};
@@ -24,7 +27,7 @@ struct Link2D {
 
     [[nodiscard]] static HaylenNavigation2DLink2D toC(const Link2D& value) noexcept {
         HaylenNavigation2DLink2D result{};
-        result.header.type = HAYLEN_NAVIGATION2D_LINK2D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.start = haylen::core::ContractValues::toC(value.start);
         result.end = haylen::core::ContractValues::toC(value.end);

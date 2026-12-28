@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `8820772d12e1bcc63a9f74aca8bfb085890ecd48d64988d5f1ccfd9296ea1418`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `2a4b401fad7fae8c665a95b6ad560cd91c21a40fca464ddd81108998db2397c6`.
 #pragma once
 
 #include <array>
@@ -26,6 +26,9 @@ class StateGraphPlayersClient final {
 
     // Where a player stands.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.StateGraphPlayers.State";
+
         std::string_view state{};
         double stateTime{};
         std::string_view clip{};
@@ -34,7 +37,7 @@ class StateGraphPlayersClient final {
 
         [[nodiscard]] static HaylenAnimationStateGraphPlayersState toC(const State& value) noexcept {
             HaylenAnimationStateGraphPlayersState result{};
-            result.header.type = HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = haylen::core::ContractValues::toC(value.state);
             result.stateTime = value.stateTime;
@@ -55,6 +58,9 @@ class StateGraphPlayersClient final {
 
     // What a listener of a player hears.
     struct Moment {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_MOMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.StateGraphPlayers.Moment";
+
         StateGraphPlayersClient::Event event{};
         std::string_view from{};
         std::string_view to{};
@@ -63,7 +69,7 @@ class StateGraphPlayersClient final {
 
         [[nodiscard]] static HaylenAnimationStateGraphPlayersMoment toC(const Moment& value) noexcept {
             HaylenAnimationStateGraphPlayersMoment result{};
-            result.header.type = HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_MOMENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.event = static_cast<std::uint32_t>(value.event);
             result.from = haylen::core::ContractValues::toC(value.from);

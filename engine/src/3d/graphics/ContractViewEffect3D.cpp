@@ -5,6 +5,7 @@
 
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
@@ -158,7 +159,7 @@ std::vector<std::string> ContractViewEffect3D::getTileChanges(int reach) const {
 void ContractViewEffect3D::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const ViewEffect3DClient::TileChange change = ViewEffect3DClient::TileChange::fromC(*static_cast<const HaylenGraphics3DViewEffect3DTileChange*>(item));
+        const ViewEffect3DClient::TileChange change = core::ContractStruct::read<ViewEffect3DClient::TileChange>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(change.sentence);
     });
     // clang-format on

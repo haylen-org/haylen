@@ -40,6 +40,7 @@
 #include "haylen/3d/physics/WorldSettings3D.hpp"
 #include "haylen/3d/physics/WorldStats3D.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
@@ -194,10 +195,9 @@ class ContractTypes3D final {
 
   private:
     template <typename Item, typename Value> static void append(void* user, const void* item) noexcept {
-        using CForm = decltype(Item::toC(std::declval<const Item&>()));
         // clang-format off
         platform::BoundaryGuard::run(__func__, [user, item] {
-            const Item value = Item::fromC(*static_cast<const CForm*>(item));
+            const Item value = core::ContractStruct::read<Item>(item);
             static_cast<std::vector<Value>*>(user)->push_back(ContractTypes3D::fromContract(value));
         });
         // clang-format on

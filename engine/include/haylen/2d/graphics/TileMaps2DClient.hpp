@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `396439003bc340d55cd333dab1169f1b5d20f5fdd0602a01eabbf2a496b67d72`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `f40c800581766329e475ed3697ff6fdbbe60928f0201be6660c4cf4fe8ff2ce0`.
 #pragma once
 
 #include <cstdint>
@@ -17,12 +17,15 @@ class TileMaps2DClient final {
   public:
     // What a drawing shows.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_TILE_MAPS2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.TileMaps2D.Options";
+
         HaylenHandle map{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DTileMaps2DOptions toC(const Options& value) noexcept {
             HaylenGraphics2DTileMaps2DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS2D_TILE_MAPS2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.map = value.map;
             return result;
@@ -37,6 +40,9 @@ class TileMaps2DClient final {
 
     // What of the map draws and where.
     struct Draw {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_TILE_MAPS2D_DRAW_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.TileMaps2D.Draw";
+
         std::string_view mapLayer{};
         haylen::math::Vec2 position{};
         std::int32_t layer{};
@@ -46,7 +52,7 @@ class TileMaps2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DTileMaps2DDraw toC(const Draw& value) noexcept {
             HaylenGraphics2DTileMaps2DDraw result{};
-            result.header.type = HAYLEN_GRAPHICS2D_TILE_MAPS2D_DRAW_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mapLayer = haylen::core::ContractValues::toC(value.mapLayer);
             result.position = haylen::core::ContractValues::toC(value.position);

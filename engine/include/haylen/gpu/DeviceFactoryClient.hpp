@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3ac37de72cb6b68e36211c56ed2d440a7affe15d947c92cd0fe8e313f65c35e6`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `b70a86e1aef23337549bb9a8155da66bc32e58deaa66d72208d13b6e026b5e2b`.
 #pragma once
 
 #include <cstdint>
@@ -20,13 +20,16 @@ class DeviceFactoryClient final {
   public:
     // Something that an owner asks of the device before it exists.
     struct NamedRequester {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_DEVICE_FACTORY_NAMED_REQUESTER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.DeviceFactory.NamedRequester";
+
         std::string_view owner{};
         DeviceRequesterClient requester{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuDeviceFactoryNamedRequester toC(const NamedRequester& value) noexcept {
             HaylenGpuDeviceFactoryNamedRequester result{};
-            result.header.type = HAYLEN_GPU_DEVICE_FACTORY_NAMED_REQUESTER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = haylen::core::ContractValues::toC(value.owner);
             result.requester = value.requester.getObject();
@@ -43,6 +46,9 @@ class DeviceFactoryClient final {
 
     // How a device starts.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_DEVICE_FACTORY_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.DeviceFactory.Options";
+
         bool offscreen{};
         bool validation{};
         Adapter adapter{};
@@ -56,7 +62,7 @@ class DeviceFactoryClient final {
 
         [[nodiscard]] static HaylenGpuDeviceFactoryOptions toC(const Options& value) noexcept {
             HaylenGpuDeviceFactoryOptions result{};
-            result.header.type = HAYLEN_GPU_DEVICE_FACTORY_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.offscreen = value.offscreen;
             result.validation = value.validation;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `7a9b89a12d50d25b5305765648c0b9b4194178aaa5f24167887720b7718cf191`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `34b8003257f4f085211da62b7c0535b88ba466b87827986c4e8eb20eb241d79c`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class OutputTapClient final {
   public:
     // The image of an output that the frame drew.
     struct Image {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_OUTPUT_TAP_IMAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.OutputTap.Image";
+
         std::int32_t surface{};
         std::uint64_t image{};
         haylen::math::Vec2 size{};
@@ -24,7 +27,7 @@ class OutputTapClient final {
 
         [[nodiscard]] static HaylenGraphicsOutputTapImage toC(const Image& value) noexcept {
             HaylenGraphicsOutputTapImage result{};
-            result.header.type = HAYLEN_GRAPHICS_OUTPUT_TAP_IMAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.surface = value.surface;
             result.image = value.image;

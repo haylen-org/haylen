@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `12d6565f2f2488cb0e6dd27f55ea1ac679099919f863e5e576d75ff7f4d589d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `15ab8e3b177fec3cfa3937c9aa38882b2877ce3cea56f3d7298f37f48e2652f9`.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +20,9 @@ class ComponentKindsClient final {
   public:
     // What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.ComponentKinds.Description";
+
         std::uint32_t type{};
         std::uint32_t childLimit{};
         std::span<const HaylenString> parts{};
@@ -32,7 +35,7 @@ class ComponentKindsClient final {
 
         [[nodiscard]] static HaylenUiComponentKindsDescription toC(const Description& value) {
             HaylenUiComponentKindsDescription result{};
-            result.header.type = HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = value.type;
             result.childLimit = value.childLimit;

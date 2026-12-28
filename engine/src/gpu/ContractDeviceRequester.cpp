@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu {
@@ -71,7 +72,7 @@ DeviceRequest::Vulkan& ContractDeviceRequester::getVulkan(DeviceRequest& request
 void ContractDeviceRequester::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const DeviceRequesterClient::Item written = DeviceRequesterClient::Item::fromC(*static_cast<const HaylenGpuDeviceRequesterItem*>(item));
+        const DeviceRequesterClient::Item written = core::ContractStruct::read<DeviceRequesterClient::Item>(item);
         DeviceRequest& request = *static_cast<DeviceRequest*>(user);
         const std::string name(written.name);
         switch (written.kind) {

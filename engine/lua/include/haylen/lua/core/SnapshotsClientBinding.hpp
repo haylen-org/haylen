@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2f6f9894bfbb5e3218715873ca81b6dae8e229bf331b477346d8df7c55a43ef2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b5a8035831c53b72e5dab5178e5f1c0f23c9b77b39a09c4161c96c84a344b1a5`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/SnapshotsClient.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -172,7 +173,7 @@ class SnapshotsClientBinding final {
     }
 
     static void pushCCoreSnapshotsPartHash(lua_State* L, const void* value) {
-        pushCoreSnapshotsPartHash(L, haylen::core::SnapshotsClient::PartHash::fromC(*static_cast<const HaylenCoreSnapshotsPartHash*>(value)));
+        pushCoreSnapshotsPartHash(L, haylen::core::ContractStruct::read<haylen::core::SnapshotsClient::PartHash>(value));
     }
 
     static void pushCoreSnapshotsPartHash(lua_State* L, const haylen::core::SnapshotsClient::PartHash& value) {

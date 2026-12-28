@@ -805,9 +805,10 @@ A tool that shows a timeline reads it back, also one that a file made. The funct
 
 ```cpp
 #include "haylen/3d/animation/Timelines3DClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 
 void StudioPlugin::hearCut(void* user, const void* item) {
-    const auto cut = haylen::animation3d::Timelines3DClient::Camera::fromC(*static_cast<const HaylenAnimation3DTimelines3DCamera*>(item));
+    const auto cut = haylen::core::ContractStruct::read<haylen::animation3d::Timelines3DClient::Camera>(item);
     static_cast<StudioPlugin*>(user)->drawCut(cut.time, cut.node);
 }
 

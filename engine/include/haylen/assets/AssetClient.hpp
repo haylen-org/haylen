@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `49326867eaa6bc93524a6bd5e7be2cefd40d966cf96f5b0d77b8633cbf7a9f91`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `dba64e42ebfeba2d93bb0b6ada87047994931eb4a8b90f60e75f42d7ba34f755`.
 #pragma once
 
 #include <cstdint>
@@ -20,13 +20,16 @@ class AssetClient final {
   public:
     // An asset that the asset needs before it is finalized, such as an image that its file names.
     struct Dependency {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_ASSET_DEPENDENCY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Asset.Dependency";
+
         std::string_view type{};
         std::string_view path{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAssetsAssetDependency toC(const Dependency& value) noexcept {
             HaylenAssetsAssetDependency result{};
-            result.header.type = HAYLEN_ASSETS_ASSET_DEPENDENCY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = haylen::core::ContractValues::toC(value.type);
             result.path = haylen::core::ContractValues::toC(value.path);
@@ -43,13 +46,16 @@ class AssetClient final {
 
     // What one load of an asset asks for.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_ASSET_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Asset.Request";
+
         std::string_view path{};
         haylen::core::Variant options{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAssetsAssetRequest toC(const Request& value) {
             HaylenAssetsAssetRequest result{};
-            result.header.type = HAYLEN_ASSETS_ASSET_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.path = haylen::core::ContractValues::toC(value.path);
             result.options = haylen::core::ContractValues::toC(value.options);

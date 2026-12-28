@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e9628daa797a29cac0ba787386319875d72aa6f85c553356e093a8dbefd94503`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `292247c077e0a11b7bbaecbb2052815b0ebf4460b2cbbf7e104ae0dda305d384`.
 #pragma once
 
 #include <cstdint>
@@ -17,13 +17,16 @@ class WindowRequestsClient final {
   public:
     // A request of fullscreen on or off, at the mode that the desktop runs in.
     struct FullscreenRequest {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_REQUESTS_FULLSCREEN_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WindowRequests.FullscreenRequest";
+
         HaylenOwner owner{};
         bool fullscreen{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWindowRequestsFullscreenRequest toC(const FullscreenRequest& value) noexcept {
             HaylenPlatformWindowRequestsFullscreenRequest result{};
-            result.header.type = HAYLEN_PLATFORM_WINDOW_REQUESTS_FULLSCREEN_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             result.fullscreen = value.fullscreen;
@@ -40,6 +43,9 @@ class WindowRequestsClient final {
 
     // A request of a mode of the mouse.
     struct MouseModeRequest {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_REQUESTS_MOUSE_MODE_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WindowRequests.MouseModeRequest";
+
         HaylenOwner owner{};
         WindowClient::MouseMode mode{};
         bool raw{};
@@ -47,7 +53,7 @@ class WindowRequestsClient final {
 
         [[nodiscard]] static HaylenPlatformWindowRequestsMouseModeRequest toC(const MouseModeRequest& value) noexcept {
             HaylenPlatformWindowRequestsMouseModeRequest result{};
-            result.header.type = HAYLEN_PLATFORM_WINDOW_REQUESTS_MOUSE_MODE_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             result.mode = static_cast<std::uint32_t>(value.mode);
@@ -66,13 +72,16 @@ class WindowRequestsClient final {
 
     // A request of the cursor over the window.
     struct CursorRequest {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_REQUESTS_CURSOR_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WindowRequests.CursorRequest";
+
         HaylenOwner owner{};
         WindowClient::Cursor cursor{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWindowRequestsCursorRequest toC(const CursorRequest& value) noexcept {
             HaylenPlatformWindowRequestsCursorRequest result{};
-            result.header.type = HAYLEN_PLATFORM_WINDOW_REQUESTS_CURSOR_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             result.cursor = static_cast<std::uint32_t>(value.cursor);
@@ -89,13 +98,16 @@ class WindowRequestsClient final {
 
     // A request of a lock of the orientation of the screen.
     struct OrientationLockRequest {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_REQUESTS_ORIENTATION_LOCK_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WindowRequests.OrientationLockRequest";
+
         HaylenOwner owner{};
         DeviceScreenClient::Orientation orientation{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWindowRequestsOrientationLockRequest toC(const OrientationLockRequest& value) noexcept {
             HaylenPlatformWindowRequestsOrientationLockRequest result{};
-            result.header.type = HAYLEN_PLATFORM_WINDOW_REQUESTS_ORIENTATION_LOCK_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             result.orientation = static_cast<std::uint32_t>(value.orientation);
@@ -112,13 +124,16 @@ class WindowRequestsClient final {
 
     // A request of how the status bar shows.
     struct StatusBarRequest {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_REQUESTS_STATUS_BAR_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WindowRequests.StatusBarRequest";
+
         HaylenOwner owner{};
         DeviceScreenClient::StatusBar statusBar{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWindowRequestsStatusBarRequest toC(const StatusBarRequest& value) noexcept {
             HaylenPlatformWindowRequestsStatusBarRequest result{};
-            result.header.type = HAYLEN_PLATFORM_WINDOW_REQUESTS_STATUS_BAR_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             result.statusBar = static_cast<std::uint32_t>(value.statusBar);
@@ -135,12 +150,15 @@ class WindowRequestsClient final {
 
     // A request that keeps the screen on and its saver away while the app shows.
     struct KeepScreenOnRequest {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_REQUESTS_KEEP_SCREEN_ON_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WindowRequests.KeepScreenOnRequest";
+
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWindowRequestsKeepScreenOnRequest toC(const KeepScreenOnRequest& value) noexcept {
             HaylenPlatformWindowRequestsKeepScreenOnRequest result{};
-            result.header.type = HAYLEN_PLATFORM_WINDOW_REQUESTS_KEEP_SCREEN_ON_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             return result;
@@ -155,13 +173,16 @@ class WindowRequestsClient final {
 
     // A request of a frame rate.
     struct FrameRateRequest {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_REQUESTS_FRAME_RATE_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WindowRequests.FrameRateRequest";
+
         HaylenOwner owner{};
         std::int32_t framesPerSecond{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWindowRequestsFrameRateRequest toC(const FrameRateRequest& value) noexcept {
             HaylenPlatformWindowRequestsFrameRateRequest result{};
-            result.header.type = HAYLEN_PLATFORM_WINDOW_REQUESTS_FRAME_RATE_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             result.framesPerSecond = value.framesPerSecond;

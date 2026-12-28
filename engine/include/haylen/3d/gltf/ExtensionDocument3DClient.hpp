@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `78fd1e222d4a945ade8d5767d6331900b8413bc8b5ec7c9835c7248b3b36f29c`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `37e443430535b2cd30ab4a8c08086f0066f1d0f9277651a5fbf7243a48cdb94a`.
 #pragma once
 
 #include <cstddef>
@@ -19,13 +19,16 @@ class ExtensionDocument3DClient final {
   public:
     // One attribute of the vertices of a primitive.
     struct Attribute {
+        static constexpr std::uint64_t kType = HAYLEN_GLTF_EXTENSION_DOCUMENT3D_ATTRIBUTE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gltf.ExtensionDocument3D.Attribute";
+
         std::string_view name{};
         std::uint64_t accessor{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGltfExtensionDocument3DAttribute toC(const Attribute& value) noexcept {
             HaylenGltfExtensionDocument3DAttribute result{};
-            result.header.type = HAYLEN_GLTF_EXTENSION_DOCUMENT3D_ATTRIBUTE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.accessor = value.accessor;
@@ -42,6 +45,9 @@ class ExtensionDocument3DClient final {
 
     // What an accessor holds, as the file declares it.
     struct Accessor {
+        static constexpr std::uint64_t kType = HAYLEN_GLTF_EXTENSION_DOCUMENT3D_ACCESSOR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gltf.ExtensionDocument3D.Accessor";
+
         std::uint32_t componentType{};
         std::string_view type{};
         std::uint32_t components{};
@@ -53,7 +59,7 @@ class ExtensionDocument3DClient final {
 
         [[nodiscard]] static HaylenGltfExtensionDocument3DAccessor toC(const Accessor& value) noexcept {
             HaylenGltfExtensionDocument3DAccessor result{};
-            result.header.type = HAYLEN_GLTF_EXTENSION_DOCUMENT3D_ACCESSOR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.componentType = value.componentType;
             result.type = haylen::core::ContractValues::toC(value.type);

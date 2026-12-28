@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f27d39095b286ebd50c5d364e7e23dc937df571c3a28214a81a632c99c47dc2c`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `a0e60bdfdd434e1d76fb5adbfe200b658f39ae5cdc8de2bfef683b65d7d65169`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class PlaybackClient final {
   public:
     // What a playback plays, which the engine converts the mix to when it differs from the request, and the periods it keeps ahead of the speakers, which give the latency that apps read.
     struct Format {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_PLAYBACK_FORMAT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Playback.Format";
+
         std::uint32_t sampleRate{};
         std::uint32_t channels{};
         std::uint32_t periodFrames{};
@@ -24,7 +27,7 @@ class PlaybackClient final {
 
         [[nodiscard]] static HaylenAudioPlaybackFormat toC(const Format& value) noexcept {
             HaylenAudioPlaybackFormat result{};
-            result.header.type = HAYLEN_AUDIO_PLAYBACK_FORMAT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;

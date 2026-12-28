@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9be8afd18f5ea40304986a143223933d6f1b9a03886a388c7f6f0059b3dd219e`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `8c769b2f8c24e2b922a89fcab4a534216f4e8d858f522a7c3eef4849564425c5`.
 #pragma once
 
 #include <array>
@@ -44,6 +44,9 @@ class Cameras3DClient final {
 
     // How a camera sees. A plugin starts from the options of `getDefaults` and changes what it needs.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_CAMERAS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Cameras3D.Options";
+
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
         Cameras3DClient::Projection projection{};
@@ -65,7 +68,7 @@ class Cameras3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DCameras3DOptions toC(const Options& value) noexcept {
             HaylenGraphics3DCameras3DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_CAMERAS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.rotation = haylen::core::ContractValues::toC(value.rotation);

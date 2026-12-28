@@ -12,6 +12,7 @@
 
 #include "core/ContractAnswer.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -424,7 +425,7 @@ std::optional<RuntimeClient::ActionBinding> Xr::readActionBinding(const input::A
 void Xr::collectFeature(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const ExtensionClient::Feature feature = ExtensionClient::Feature::fromC(*static_cast<const HaylenXrExtensionFeature*>(item));
+        const ExtensionClient::Feature feature = core::ContractStruct::read<ExtensionClient::Feature>(item);
         static_cast<std::vector<Feature>*>(user)->push_back({.name = std::string(feature.name), .required = feature.required});
     });
     // clang-format on

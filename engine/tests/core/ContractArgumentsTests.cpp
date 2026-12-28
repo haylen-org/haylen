@@ -57,18 +57,17 @@ class ContractArgumentsTest : public ::testing::Test {
         HaylenResult result;
     };
 
-    // The development checks run for the test whatever the build.
+    // The check of the thread runs for the test whatever the build.
     void SetUp() override {
-        enabled = ContractChecks::isEnabled();
-        ContractChecks::enable(nullptr);
+        reporter = ContractChecks::setReporter(nullptr);
+        checkedThread = ContractChecks::setThreadCheck(true);
         FrameThread::set(std::this_thread::get_id());
     }
 
     void TearDown() override {
         FrameThread::set(std::thread::id());
-        if (!enabled) {
-            ContractChecks::disable();
-        }
+        ContractChecks::setThreadCheck(checkedThread);
+        ContractChecks::setReporter(reporter);
     }
 
     [[nodiscard]] static HaylenCallback countReleases(int& count) noexcept {
@@ -83,7 +82,8 @@ class ContractArgumentsTest : public ::testing::Test {
         ++*static_cast<int*>(user);
     }
 
-    bool enabled = false;
+    ContractChecks::Reporter reporter = nullptr;
+    bool checkedThread = false;
 };
 
 TEST_F(ContractArgumentsTest, ARefusedCallReleasesWhatItHandsOverOnce) {

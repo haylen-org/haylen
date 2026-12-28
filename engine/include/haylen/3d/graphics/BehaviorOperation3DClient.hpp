@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `90db710ff678d6edc0b1ec1d495db1e8e3b3f0e225943a4fcbd08123cfb81f22`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9d2d6a616ea2b7b9b90bb5c8b2e36b85477e8a2051939485502bac0992154d32`.
 #pragma once
 
 #include <array>
@@ -36,6 +36,9 @@ class BehaviorOperation3DClient final {
 
     // A socket of a node.
     struct Socket {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_SOCKET_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.BehaviorOperation3D.Socket";
+
         BehaviorOperation3DClient::SocketKind kind{};
         std::string_view id{};
         BehaviorCall3DClient::ValueType type{};
@@ -43,7 +46,7 @@ class BehaviorOperation3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DBehaviorOperation3DSocket toC(const Socket& value) noexcept {
             HaylenGraphics3DBehaviorOperation3DSocket result{};
-            result.header.type = HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_SOCKET_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.id = haylen::core::ContractValues::toC(value.id);
@@ -62,13 +65,16 @@ class BehaviorOperation3DClient final {
 
     // A node of a graph that names the operation.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.BehaviorOperation3D.Options";
+
         std::string_view configuration{};
         std::span<const HaylenGraphics3DBehaviorOperation3DSocket> inputs{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DBehaviorOperation3DOptions toC(const Options& value) noexcept {
             HaylenGraphics3DBehaviorOperation3DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.configuration = haylen::core::ContractValues::toC(value.configuration);
             result.inputs = value.inputs.data();
@@ -86,6 +92,9 @@ class BehaviorOperation3DClient final {
 
     // What the operation keeps for a node.
     struct Node {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_NODE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.BehaviorOperation3D.Node";
+
         std::uint64_t id{};
         BehaviorOperation3DClient::Trigger trigger{};
         std::uint32_t stateCount{};
@@ -93,7 +102,7 @@ class BehaviorOperation3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DBehaviorOperation3DNode toC(const Node& value) noexcept {
             HaylenGraphics3DBehaviorOperation3DNode result{};
-            result.header.type = HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_NODE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.trigger = static_cast<std::uint32_t>(value.trigger);
@@ -112,13 +121,16 @@ class BehaviorOperation3DClient final {
 
     // Why a node runs.
     struct Activation {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_ACTIVATION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.BehaviorOperation3D.Activation";
+
         std::uint32_t entry{};
         std::uint32_t step{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DBehaviorOperation3DActivation toC(const Activation& value) noexcept {
             HaylenGraphics3DBehaviorOperation3DActivation result{};
-            result.header.type = HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_ACTIVATION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.entry = value.entry;
             result.step = value.step;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `7d4423d7dded4b52aa456a6837f65d0a2e91574252de9ce01e6b71910022649f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `18b86bdd4c688877c48078f56807b731fdfb89b7f49ddedd6711818983b128c2`.
 #pragma once
 
 #include <cstdint>
@@ -18,12 +18,15 @@ class VideoDecoderClient final {
   public:
     // One extension of the files of the format.
     struct Extension {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_VIDEO_DECODER_EXTENSION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.VideoDecoder.Extension";
+
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsVideoDecoderExtension toC(const Extension& value) noexcept {
             HaylenGraphicsVideoDecoderExtension result{};
-            result.header.type = HAYLEN_GRAPHICS_VIDEO_DECODER_EXTENSION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.text = haylen::core::ContractValues::toC(value.text);
             return result;

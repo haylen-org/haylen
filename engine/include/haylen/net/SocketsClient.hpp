@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `c1bb120f1293a35d7cdbf1655c3d5fe3a4fed7d9f764cee7e3767e70bee3c584`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `ff1159298e34850acf54ddcb8e2982a4f8d029596f836a313604f528854c5023`.
 #pragma once
 
 #include <array>
@@ -28,6 +28,9 @@ class SocketsClient final {
   public:
     // Whether and how a WebSocket connects again after its connection dropped or an attempt failed, until the plugin closes it.
     struct Reconnect {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SOCKETS_RECONNECT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sockets.Reconnect";
+
         bool enabled{};
         float initialDelay{};
         float maxDelay{};
@@ -38,7 +41,7 @@ class SocketsClient final {
 
         [[nodiscard]] static HaylenNetSocketsReconnect toC(const Reconnect& value) noexcept {
             HaylenNetSocketsReconnect result{};
-            result.header.type = HAYLEN_NET_SOCKETS_RECONNECT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.enabled = value.enabled;
             result.initialDelay = value.initialDelay;
@@ -63,6 +66,9 @@ class SocketsClient final {
 
     // How a WebSocket connects.
     struct WebSocketOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SOCKETS_WEB_SOCKET_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sockets.WebSocketOptions";
+
         std::span<const HaylenString> protocols{};
         std::uint64_t maxMessageSize{};
         float connectTimeout{};
@@ -71,7 +77,7 @@ class SocketsClient final {
 
         [[nodiscard]] static HaylenNetSocketsWebSocketOptions toC(const WebSocketOptions& value) noexcept {
             HaylenNetSocketsWebSocketOptions result{};
-            result.header.type = HAYLEN_NET_SOCKETS_WEB_SOCKET_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.protocols = value.protocols.data();
             result.protocolsCount = value.protocols.size();
@@ -93,6 +99,9 @@ class SocketsClient final {
 
     // How a TCP connection opens.
     struct SocketOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SOCKETS_SOCKET_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sockets.SocketOptions";
+
         SocketClient::Security security{};
         float connectTimeout{};
         bool noDelay{};
@@ -100,7 +109,7 @@ class SocketsClient final {
 
         [[nodiscard]] static HaylenNetSocketsSocketOptions toC(const SocketOptions& value) noexcept {
             HaylenNetSocketsSocketOptions result{};
-            result.header.type = HAYLEN_NET_SOCKETS_SOCKET_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.security = static_cast<std::uint32_t>(value.security);
             result.connectTimeout = value.connectTimeout;
@@ -119,6 +128,9 @@ class SocketsClient final {
 
     // Where a UDP socket receives.
     struct UdpSocketOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SOCKETS_UDP_SOCKET_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sockets.UdpSocketOptions";
+
         std::string_view host{};
         std::uint32_t port{};
         bool broadcast{};
@@ -126,7 +138,7 @@ class SocketsClient final {
 
         [[nodiscard]] static HaylenNetSocketsUdpSocketOptions toC(const UdpSocketOptions& value) noexcept {
             HaylenNetSocketsUdpSocketOptions result{};
-            result.header.type = HAYLEN_NET_SOCKETS_UDP_SOCKET_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.host = haylen::core::ContractValues::toC(value.host);
             result.port = value.port;
@@ -145,13 +157,16 @@ class SocketsClient final {
 
     // A WebSocket connected, at its first connection or after it reconnected.
     struct WebSocketConnected {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SOCKETS_WEB_SOCKET_CONNECTED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sockets.WebSocketConnected";
+
         std::string_view url{};
         std::string_view protocol{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetSocketsWebSocketConnected toC(const WebSocketConnected& value) noexcept {
             HaylenNetSocketsWebSocketConnected result{};
-            result.header.type = HAYLEN_NET_SOCKETS_WEB_SOCKET_CONNECTED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.url = haylen::core::ContractValues::toC(value.url);
             result.protocol = haylen::core::ContractValues::toC(value.protocol);
@@ -218,6 +233,9 @@ class SocketsClient final {
 
     // A WebSocket lost its connection, because either side closed it or the network failed.
     struct WebSocketDisconnected {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SOCKETS_WEB_SOCKET_DISCONNECTED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sockets.WebSocketDisconnected";
+
         std::string_view url{};
         std::int32_t code{};
         std::string_view reason{};
@@ -225,7 +243,7 @@ class SocketsClient final {
 
         [[nodiscard]] static HaylenNetSocketsWebSocketDisconnected toC(const WebSocketDisconnected& value) noexcept {
             HaylenNetSocketsWebSocketDisconnected result{};
-            result.header.type = HAYLEN_NET_SOCKETS_WEB_SOCKET_DISCONNECTED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.url = haylen::core::ContractValues::toC(value.url);
             result.code = value.code;
@@ -298,6 +316,9 @@ class SocketsClient final {
 
     // A WebSocket that reconnects waits before its next attempt.
     struct WebSocketReconnecting {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SOCKETS_WEB_SOCKET_RECONNECTING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sockets.WebSocketReconnecting";
+
         std::string_view url{};
         std::int32_t attempt{};
         float delay{};
@@ -305,7 +326,7 @@ class SocketsClient final {
 
         [[nodiscard]] static HaylenNetSocketsWebSocketReconnecting toC(const WebSocketReconnecting& value) noexcept {
             HaylenNetSocketsWebSocketReconnecting result{};
-            result.header.type = HAYLEN_NET_SOCKETS_WEB_SOCKET_RECONNECTING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.url = haylen::core::ContractValues::toC(value.url);
             result.attempt = value.attempt;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `9443746895017e5ff4e83e1493ddc2b4b005e3300185c48a459d8cef79ce1985`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `ed5af9ba4a38e2b6c0f238549b594d5c0524f64157755acba12cb0aad7c44fc6`.
 #pragma once
 
 #include <array>
@@ -27,6 +27,9 @@ class TimelinePlayers3DClient final {
 
     // What a player plays and where it starts. It plays once at the speed 1 until `setLoop` and `setSpeed` say otherwise.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.TimelinePlayers3D.Options";
+
         HaylenHandle timeline{};
         std::uint64_t tree{};
         std::uint64_t root{};
@@ -36,7 +39,7 @@ class TimelinePlayers3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DTimelinePlayers3DOptions toC(const Options& value) noexcept {
             HaylenAnimation3DTimelinePlayers3DOptions result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.timeline = value.timeline;
             result.tree = value.tree;
@@ -59,6 +62,9 @@ class TimelinePlayers3DClient final {
 
     // Where a player stands.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.TimelinePlayers3D.State";
+
         std::string_view name{};
         float duration{};
         float time{};
@@ -71,7 +77,7 @@ class TimelinePlayers3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DTimelinePlayers3DState toC(const State& value) noexcept {
             HaylenAnimation3DTimelinePlayers3DState result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.duration = value.duration;
@@ -100,6 +106,9 @@ class TimelinePlayers3DClient final {
 
     // What a listener of a player hears.
     struct Moment {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_MOMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.TimelinePlayers3D.Moment";
+
         TimelinePlayers3DClient::Event event{};
         std::string_view name{};
         float time{};
@@ -109,7 +118,7 @@ class TimelinePlayers3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DTimelinePlayers3DMoment toC(const Moment& value) {
             HaylenAnimation3DTimelinePlayers3DMoment result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_MOMENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.event = static_cast<std::uint32_t>(value.event);
             result.name = haylen::core::ContractValues::toC(value.name);

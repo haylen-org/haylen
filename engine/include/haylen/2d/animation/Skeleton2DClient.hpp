@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `e8ed6fe0844fddd487c9f7378ef66403fe0b0ac24bcf7782f511412ef08095a2`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `3160f2647d43c481bf8250aa9b91424d6a182271a4ec88ddb27877beddc7c204`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class Skeleton2DClient final {
   public:
     // A place, a turn and a scale, such as those of a bone in the space of its parent, where y grows downward.
     struct Transform {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SKELETON2D_TRANSFORM_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.Skeleton2D.Transform";
+
         haylen::math::Vec2 position{};
         float rotation{};
         haylen::math::Vec2 scale{};
@@ -24,7 +27,7 @@ class Skeleton2DClient final {
 
         [[nodiscard]] static HaylenAnimation2DSkeleton2DTransform toC(const Transform& value) noexcept {
             HaylenAnimation2DSkeleton2DTransform result{};
-            result.header.type = HAYLEN_ANIMATION2D_SKELETON2D_TRANSFORM_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.rotation = value.rotation;
@@ -43,6 +46,9 @@ class Skeleton2DClient final {
 
     // A bone of a skeleton.
     struct Bone {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SKELETON2D_BONE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.Skeleton2D.Bone";
+
         std::string_view name{};
         std::int64_t parent{};
         Skeleton2DClient::Transform rest{};
@@ -51,7 +57,7 @@ class Skeleton2DClient final {
 
         [[nodiscard]] static HaylenAnimation2DSkeleton2DBone toC(const Bone& value) noexcept {
             HaylenAnimation2DSkeleton2DBone result{};
-            result.header.type = HAYLEN_ANIMATION2D_SKELETON2D_BONE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.parent = value.parent;

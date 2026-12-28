@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `375c6712f57ed330978c2f08cc7f2e0f0789219926ba261c02822e28212d387e`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `4c2c48caa589be5bb83d66d26f06707d6ba958b25dd9ab9bb4520d6ae0ce92ff`.
 #pragma once
 
 #include <cstdint>
@@ -17,12 +17,15 @@ class Timelines3DClient final {
   public:
     // What a timeline is made of.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINES3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Timelines3D.Options";
+
         std::string_view document{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation3DTimelines3DOptions toC(const Options& value) noexcept {
             HaylenAnimation3DTimelines3DOptions result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINES3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.document = haylen::core::ContractValues::toC(value.document);
             return result;
@@ -37,13 +40,16 @@ class Timelines3DClient final {
 
     // What a timeline is.
     struct Info {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINES3D_INFO_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Timelines3D.Info";
+
         std::string_view name{};
         float duration{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation3DTimelines3DInfo toC(const Info& value) noexcept {
             HaylenAnimation3DTimelines3DInfo result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINES3D_INFO_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.duration = value.duration;
@@ -60,6 +66,9 @@ class Timelines3DClient final {
 
     // A stretch of a timeline in which the animator of a node shows a clip.
     struct Clip {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINES3D_CLIP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Timelines3D.Clip";
+
         std::string_view node{};
         float start{};
         float duration{};
@@ -71,7 +80,7 @@ class Timelines3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DTimelines3DClip toC(const Clip& value) noexcept {
             HaylenAnimation3DTimelines3DClip result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINES3D_CLIP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.node = haylen::core::ContractValues::toC(value.node);
             result.start = value.start;
@@ -98,13 +107,16 @@ class Timelines3DClient final {
 
     // A cut of a timeline to a camera, which it shows until the next cut.
     struct Camera {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINES3D_CAMERA_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Timelines3D.Camera";
+
         float time{};
         std::string_view node{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation3DTimelines3DCamera toC(const Camera& value) noexcept {
             HaylenAnimation3DTimelines3DCamera result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINES3D_CAMERA_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.time = value.time;
             result.node = haylen::core::ContractValues::toC(value.node);
@@ -121,6 +133,9 @@ class Timelines3DClient final {
 
     // A stretch of a timeline in which the sound of a node plays.
     struct Sound {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINES3D_SOUND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Timelines3D.Sound";
+
         std::string_view node{};
         float start{};
         float duration{};
@@ -130,7 +145,7 @@ class Timelines3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DTimelines3DSound toC(const Sound& value) noexcept {
             HaylenAnimation3DTimelines3DSound result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINES3D_SOUND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.node = haylen::core::ContractValues::toC(value.node);
             result.start = value.start;
@@ -153,6 +168,9 @@ class Timelines3DClient final {
 
     // A moment that a timeline reports as it passes it.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINES3D_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Timelines3D.Event";
+
         float time{};
         std::string_view name{};
         std::string_view data{};
@@ -160,7 +178,7 @@ class Timelines3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DTimelines3DEvent toC(const Event& value) noexcept {
             HaylenAnimation3DTimelines3DEvent result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINES3D_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.time = value.time;
             result.name = haylen::core::ContractValues::toC(value.name);
@@ -179,6 +197,9 @@ class Timelines3DClient final {
 
     // A value of a node that a timeline moves.
     struct Property {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINES3D_PROPERTY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Timelines3D.Property";
+
         std::string_view node{};
         std::string_view component{};
         std::string_view property{};
@@ -186,7 +207,7 @@ class Timelines3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DTimelines3DProperty toC(const Property& value) noexcept {
             HaylenAnimation3DTimelines3DProperty result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINES3D_PROPERTY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.node = haylen::core::ContractValues::toC(value.node);
             result.component = haylen::core::ContractValues::toC(value.component);
@@ -205,6 +226,9 @@ class Timelines3DClient final {
 
     // A value of a property at a time.
     struct Key {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_TIMELINES3D_KEY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Timelines3D.Key";
+
         float time{};
         std::string_view value{};
         haylen::animation::Interpolation interpolation{};
@@ -213,7 +237,7 @@ class Timelines3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DTimelines3DKey toC(const Key& value) noexcept {
             HaylenAnimation3DTimelines3DKey result{};
-            result.header.type = HAYLEN_ANIMATION3D_TIMELINES3D_KEY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.time = value.time;
             result.value = haylen::core::ContractValues::toC(value.value);

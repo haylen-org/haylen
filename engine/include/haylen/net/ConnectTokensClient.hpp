@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `eeeaca513cfb1ec0d2d7749f36a7edef2f252ed0f9b1272dfdfe4b03742aa7b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `47f5949a6f78f782868a0db7bd4f87391a09766eccd7458422865613d3a6098d`.
 #pragma once
 
 #include <cstddef>
@@ -19,6 +19,9 @@ class ConnectTokensClient final {
   public:
     // What a token says.
     struct TokenOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_CONNECT_TOKENS_TOKEN_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.ConnectTokens.TokenOptions";
+
         std::string_view server{};
         double expiresIn{};
         std::span<const std::byte> data{};
@@ -26,7 +29,7 @@ class ConnectTokensClient final {
 
         [[nodiscard]] static HaylenNetConnectTokensTokenOptions toC(const TokenOptions& value) noexcept {
             HaylenNetConnectTokensTokenOptions result{};
-            result.header.type = HAYLEN_NET_CONNECT_TOKENS_TOKEN_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.server = haylen::core::ContractValues::toC(value.server);
             result.expiresIn = value.expiresIn;
@@ -45,6 +48,9 @@ class ConnectTokensClient final {
 
     // What a token says once its signature is checked.
     struct Claims {
+        static constexpr std::uint64_t kType = HAYLEN_NET_CONNECT_TOKENS_CLAIMS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.ConnectTokens.Claims";
+
         std::string_view server{};
         std::int64_t expiresAt{};
         std::span<const std::byte> data{};
@@ -52,7 +58,7 @@ class ConnectTokensClient final {
 
         [[nodiscard]] static HaylenNetConnectTokensClaims toC(const Claims& value) noexcept {
             HaylenNetConnectTokensClaims result{};
-            result.header.type = HAYLEN_NET_CONNECT_TOKENS_CLAIMS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.server = haylen::core::ContractValues::toC(value.server);
             result.expiresAt = value.expiresAt;

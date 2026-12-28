@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `fadbd399964c3e30b68fa55bd4b60812b62c7b63d6a681209b362874bdae5232`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `3ceea16f124aff0561b126b97c4317a6f766869f6089f25a6501e54809053d32`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class Agents2DClient final {
   public:
     // What an agent does.
     struct Facts {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_AGENTS2D_FACTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.Agents2D.Facts";
+
         Crowd2DClient::AgentState state{};
         bool hasTarget{};
         haylen::math::Vec2 target{};
@@ -30,7 +33,7 @@ class Agents2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DAgents2DFacts toC(const Facts& value) noexcept {
             HaylenNavigation2DAgents2DFacts result{};
-            result.header.type = HAYLEN_NAVIGATION2D_AGENTS2D_FACTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.hasTarget = value.hasTarget;

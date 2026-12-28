@@ -6,6 +6,7 @@
 
 #include "haylen/content/Error.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -88,7 +89,7 @@ template <typename Call> auto ContractStoreFiles::guard(std::string_view name, C
 void ContractStoreFiles::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const StoreFilesClient::Name listed = StoreFilesClient::Name::fromC(*static_cast<const HaylenContentStoreFilesName*>(item));
+        const StoreFilesClient::Name listed = core::ContractStruct::read<StoreFilesClient::Name>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(listed.name);
     });
     // clang-format on

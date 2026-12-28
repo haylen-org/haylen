@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `7883d37005af68df118c92935d14b39fc1ce0be6d772a14d59e97c9372b9c2a4`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `44f35adfb3b68dadb18f1d921b23c2b29527d124df85c0e0069f2bae6272a794`.
 #pragma once
 
 #include <cstddef>
@@ -18,6 +18,9 @@ class FilesClient final {
   public:
     // The answer of a read.
     struct Content {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_FILES_CONTENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.Files.Content";
+
         bool found{};
         std::span<const std::byte> bytes{};
         std::string_view code{};
@@ -26,7 +29,7 @@ class FilesClient final {
 
         [[nodiscard]] static HaylenStorageFilesContent toC(const Content& value) noexcept {
             HaylenStorageFilesContent result{};
-            result.header.type = HAYLEN_STORAGE_FILES_CONTENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.bytes = haylen::core::ContractValues::toC(value.bytes);
@@ -47,13 +50,16 @@ class FilesClient final {
 
     // The answer of a write.
     struct Written {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_FILES_WRITTEN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.Files.Written";
+
         std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenStorageFilesWritten toC(const Written& value) noexcept {
             HaylenStorageFilesWritten result{};
-            result.header.type = HAYLEN_STORAGE_FILES_WRITTEN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
@@ -70,6 +76,9 @@ class FilesClient final {
 
     // The answer of a removal.
     struct Removed {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_FILES_REMOVED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.Files.Removed";
+
         bool removed{};
         std::string_view code{};
         std::string_view message{};
@@ -77,7 +86,7 @@ class FilesClient final {
 
         [[nodiscard]] static HaylenStorageFilesRemoved toC(const Removed& value) noexcept {
             HaylenStorageFilesRemoved result{};
-            result.header.type = HAYLEN_STORAGE_FILES_REMOVED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.removed = value.removed;
             result.code = haylen::core::ContractValues::toC(value.code);
@@ -96,6 +105,9 @@ class FilesClient final {
 
     // The answer of a listing.
     struct Listing {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_FILES_LISTING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.Files.Listing";
+
         std::span<const HaylenString> paths{};
         std::string_view code{};
         std::string_view message{};
@@ -103,7 +115,7 @@ class FilesClient final {
 
         [[nodiscard]] static HaylenStorageFilesListing toC(const Listing& value) noexcept {
             HaylenStorageFilesListing result{};
-            result.header.type = HAYLEN_STORAGE_FILES_LISTING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.paths = value.paths.data();
             result.pathsCount = value.paths.size();
@@ -123,13 +135,16 @@ class FilesClient final {
 
     // How a file is written.
     struct WriteOptions {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_FILES_WRITE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.Files.WriteOptions";
+
         bool durable{};
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenStorageFilesWriteOptions toC(const WriteOptions& value) noexcept {
             HaylenStorageFilesWriteOptions result{};
-            result.header.type = HAYLEN_STORAGE_FILES_WRITE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.durable = value.durable;
             result.owner = value.owner;

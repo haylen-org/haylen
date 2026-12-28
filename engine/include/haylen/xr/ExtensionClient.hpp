@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `79fe6b5e5e8f514997a01e5625c15c7d068b1bae0dee16d788b2f16bbc3e11d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `f8ef424cb76c8235a9a78832142fedc511fcb49c6ea120b91978e9789fd1de40`.
 #pragma once
 
 #include <cstdint>
@@ -19,13 +19,16 @@ class ExtensionClient final {
   public:
     // A feature of a runtime that an extension needs.
     struct Feature {
+        static constexpr std::uint64_t kType = HAYLEN_XR_EXTENSION_FEATURE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Extension.Feature";
+
         std::string_view name{};
         bool required{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrExtensionFeature toC(const Feature& value) noexcept {
             HaylenXrExtensionFeature result{};
-            result.header.type = HAYLEN_XR_EXTENSION_FEATURE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.required = value.required;

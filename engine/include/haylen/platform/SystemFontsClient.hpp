@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ae0b9dcf5f31cba9b169b409e97cf31141512dcff7a2a6481e31fe731f5e153e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `063ba2b74eab8849c9637a025a14c7bfbd6f1159fcb87391c96f08a34e3288ba`.
 #pragma once
 
 #include <cstddef>
@@ -20,6 +20,9 @@ class SystemFontsClient final {
   public:
     // A face of a font of the system.
     struct Face {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SYSTEM_FONTS_FACE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.SystemFonts.Face";
+
         std::string_view name{};
         std::string_view file{};
         std::uint32_t index{};
@@ -27,7 +30,7 @@ class SystemFontsClient final {
 
         [[nodiscard]] static HaylenPlatformSystemFontsFace toC(const Face& value) noexcept {
             HaylenPlatformSystemFontsFace result{};
-            result.header.type = HAYLEN_PLATFORM_SYSTEM_FONTS_FACE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.file = haylen::core::ContractValues::toC(value.file);

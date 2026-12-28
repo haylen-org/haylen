@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4d493e26110b452c71bb8cae37b6b6b6ceaed7dce8f2d7b3612ce29fbacd6512`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `776193d0c8d37671c7af1ae22692f847a5a6ed6366d87926dec17c40481821e4`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/gpu/ColorMatrix.hpp"
 #include "haylen/gpu/ColorRange.hpp"
@@ -276,7 +277,7 @@ class TrackingClientBinding final {
     }
 
     static void pushCXrTrackingCameraReleased(lua_State* L, const void* value) {
-        pushXrTrackingCameraReleased(L, haylen::xr::TrackingClient::CameraReleased::fromC(*static_cast<const HaylenXrTrackingCameraReleased*>(value)));
+        pushXrTrackingCameraReleased(L, haylen::core::ContractStruct::read<haylen::xr::TrackingClient::CameraReleased>(value));
     }
 
     static void pushXrTrackingCameraReleased(lua_State* L, const haylen::xr::TrackingClient::CameraReleased& value) {

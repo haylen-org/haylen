@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `62d81256608ba30f6d7d21d5b719dd5c59f0045ed9d206fd4c9c6718590a8c85`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `ce0de13e2700f50790cf928a9da8cedef39481d35ca1ffa3ef9afbf2451e8743`.
 #pragma once
 
 #include <cstdint>
@@ -14,6 +14,9 @@ namespace haylen::navigation2d {
 
 // The geometry that a mesh bakes from, which the engine checked: polygons with the area that each paints, in the order they paint, and the links.
 struct NavGeometry2D {
+    static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_GEOMETRY2D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.navigation2d.NavGeometry2D";
+
     std::span<const HaylenString> areas{};
     std::span<const float> points{};
     std::span<const uint32_t> polygons{};
@@ -23,7 +26,7 @@ struct NavGeometry2D {
 
     [[nodiscard]] static HaylenNavigation2DNavGeometry2D toC(const NavGeometry2D& value) noexcept {
         HaylenNavigation2DNavGeometry2D result{};
-        result.header.type = HAYLEN_NAVIGATION2D_NAV_GEOMETRY2D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.areas = value.areas.data();
         result.areasCount = value.areas.size();

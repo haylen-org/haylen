@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `dbee86b08564d1bfa4c341de3ed43396e4098c03cc77f565a58668ee70bb7c56`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3852c2bee29178064da097a5b2974d6925911b188f2e28d63e0bc5bc22832496`.
 #pragma once
 
 #include <cstddef>
@@ -18,6 +18,9 @@ class RecordingsClient final {
   public:
     // What a new recording keeps.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_RECORDINGS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Recordings.Options";
+
         std::span<const HaylenString> buttons{};
         std::uint32_t players{};
         std::string_view data{};
@@ -25,7 +28,7 @@ class RecordingsClient final {
 
         [[nodiscard]] static HaylenInputRecordingsOptions toC(const Options& value) noexcept {
             HaylenInputRecordingsOptions result{};
-            result.header.type = HAYLEN_INPUT_RECORDINGS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.buttons = value.buttons.data();
             result.buttonsCount = value.buttons.size();
@@ -45,13 +48,16 @@ class RecordingsClient final {
 
     // What closes a step.
     struct Step {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_RECORDINGS_STEP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Recordings.Step";
+
         bool hashed{};
         std::uint32_t hash{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputRecordingsStep toC(const Step& value) noexcept {
             HaylenInputRecordingsStep result{};
-            result.header.type = HAYLEN_INPUT_RECORDINGS_STEP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.hashed = value.hashed;
             result.hash = value.hash;
@@ -68,6 +74,9 @@ class RecordingsClient final {
 
     // What a recording holds.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_RECORDINGS_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Recordings.Description";
+
         std::uint32_t players{};
         std::uint32_t buttons{};
         std::uint32_t steps{};
@@ -76,7 +85,7 @@ class RecordingsClient final {
 
         [[nodiscard]] static HaylenInputRecordingsDescription toC(const Description& value) noexcept {
             HaylenInputRecordingsDescription result{};
-            result.header.type = HAYLEN_INPUT_RECORDINGS_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.players = value.players;
             result.buttons = value.buttons;
@@ -97,12 +106,15 @@ class RecordingsClient final {
 
     // One button of a recording.
     struct Button {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_RECORDINGS_BUTTON_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Recordings.Button";
+
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputRecordingsButton toC(const Button& value) noexcept {
             HaylenInputRecordingsButton result{};
-            result.header.type = HAYLEN_INPUT_RECORDINGS_BUTTON_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             return result;

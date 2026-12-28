@@ -6,11 +6,12 @@
 #include <utility>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::core {
 
-// Collects the items that a call of the contract writes into a sink, each handed to a function as a struct of the C++ layer, such as `FileCodecClient::Chunk`. No failure of the function crosses the contract: the collector keeps the first one, takes no item after it and throws it from `check` once the call returned, so a caller never goes on with a part of the items.
+// Collects the items that a call of the contract writes into a sink, each handed to a function as a struct of the C++ layer, such as `FileCodecClient::Chunk`. No failure of the function crosses the contract: the collector keeps the first one, or the refusal of an item of another type, takes no item after it and throws it from `check` once the call returned, so a caller never goes on with a part of the items.
 template <typename Item> class SinkCollector final {
   public:
     explicit SinkCollector(std::function<void(const Item&)> function) : take(std::move(function)) {}
@@ -31,23 +32,21 @@ template <typename Item> class SinkCollector final {
     }
 
   private:
-    using CForm = decltype(Item::toC(std::declval<const Item&>()));
-
     static void write(void* user, const void* item) {
         // clang-format off
         platform::BoundaryGuard::run(__func__, [user, item] {
-            static_cast<SinkCollector*>(user)->collect(Item::fromC(*static_cast<const CForm*>(item)));
+            static_cast<SinkCollector*>(user)->collect(item);
         });
         // clang-format on
     }
 
-    void collect(const Item& item) noexcept {
+    void collect(const void* item) noexcept {
         if (failure) {
             return;
         }
 
         try {
-            take(item);
+            take(ContractStruct::read<Item>(item));
         } catch (...) {
             failure = std::current_exception();
         }

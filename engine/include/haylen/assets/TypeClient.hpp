@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `7a1a7d45a99f92448f797cf02ef812db570b8ef2ef3524ce5781f05200ec81b0`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `ef830a352dc8758770a73265e9e44c686568d0dc1ced08a27243c34ebbcb18cd`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class TypeClient final {
   public:
     // What the type is.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_TYPE_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Type.Description";
+
         std::string_view name{};
         bool reloads{};
         std::string_view value{};
@@ -26,7 +29,7 @@ class TypeClient final {
 
         [[nodiscard]] static HaylenAssetsTypeDescription toC(const Description& value) noexcept {
             HaylenAssetsTypeDescription result{};
-            result.header.type = HAYLEN_ASSETS_TYPE_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.reloads = value.reloads;
@@ -45,12 +48,15 @@ class TypeClient final {
 
     // One extension of the files that load as the type when a load names no type.
     struct Extension {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_TYPE_EXTENSION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Type.Extension";
+
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAssetsTypeExtension toC(const Extension& value) noexcept {
             HaylenAssetsTypeExtension result{};
-            result.header.type = HAYLEN_ASSETS_TYPE_EXTENSION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.text = haylen::core::ContractValues::toC(value.text);
             return result;
@@ -65,12 +71,15 @@ class TypeClient final {
 
     // One option that the loads of the type take.
     struct Option {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_TYPE_OPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Type.Option";
+
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAssetsTypeOption toC(const Option& value) noexcept {
             HaylenAssetsTypeOption result{};
-            result.header.type = HAYLEN_ASSETS_TYPE_OPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             return result;

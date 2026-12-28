@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `8b2027979d56574576d4a68a9ca0fc944a4f4631d6dc93ba3afdaccfb6b8f08a`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `ea1ebd9241a144033f1cc5a4b8d148a87603160356edba1480f16c734e953d7d`.
 #pragma once
 
 #include <cstddef>
@@ -18,13 +18,16 @@ class GraphicsReadbackClient final {
   public:
     // What the copy holds.
     struct Copy {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_READBACK_COPY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsReadback.Copy";
+
         bool finished{};
         std::span<const std::byte> bytes{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsReadbackCopy toC(const Copy& value) noexcept {
             HaylenGpuGraphicsReadbackCopy result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_READBACK_COPY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.finished = value.finished;
             result.bytes = haylen::core::ContractValues::toC(value.bytes);

@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f0df3ccd5e079638602b17767236a83d8cf21fb16d907f8c680b972624d0c0cc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a2cdcb31b3ae1e6ebae544ab3719ed02f7d2b48ab66389d8d2f1e0143609e1fc`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -113,7 +114,7 @@ class HttpClientBinding final {
     }
 
     static void pushCNetHttpAnswer(lua_State* L, const void* value) {
-        pushNetHttpAnswer(L, haylen::net::HttpClient::Answer::fromC(*static_cast<const HaylenNetHttpAnswer*>(value)));
+        pushNetHttpAnswer(L, haylen::core::ContractStruct::read<haylen::net::HttpClient::Answer>(value));
     }
 
     static void pushNetHttpAnswer(lua_State* L, const haylen::net::HttpClient::Answer& value) {

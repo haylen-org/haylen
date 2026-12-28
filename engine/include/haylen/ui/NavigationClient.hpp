@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5bfd11c0a02060f1b9c156df04a2ad4f8b4977e584f4a07f51b888627029682b`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `60b06c618925f83c10755c540253698cc4a3a94be30c9746861d5ce839c88d2a`.
 #pragma once
 
 #include <array>
@@ -69,13 +69,16 @@ class NavigationClient final {
 
     // How the screens of a change move.
     struct Transition {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_TRANSITION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.Transition";
+
         std::string_view effect{};
         float duration{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiNavigationTransition toC(const Transition& value) noexcept {
             HaylenUiNavigationTransition result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_TRANSITION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.effect = haylen::core::ContractValues::toC(value.effect);
             result.duration = value.duration;
@@ -92,6 +95,9 @@ class NavigationClient final {
 
     // How a stack shows its screens.
     struct Stack {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_STACK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.Stack";
+
         HaylenHandle gui{};
         std::string_view node{};
         ScreenClient root{};
@@ -100,7 +106,7 @@ class NavigationClient final {
 
         [[nodiscard]] static HaylenUiNavigationStack toC(const Stack& value) noexcept {
             HaylenUiNavigationStack result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_STACK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.gui = value.gui;
             result.node = haylen::core::ContractValues::toC(value.node);
@@ -121,13 +127,16 @@ class NavigationClient final {
 
     // A tab and the root screen of its stack.
     struct Tab {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_TAB_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.Tab";
+
         std::string_view id{};
         ScreenClient root{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiNavigationTab toC(const Tab& value) noexcept {
             HaylenUiNavigationTab result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_TAB_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = haylen::core::ContractValues::toC(value.id);
             result.root = value.root.getObject();
@@ -144,6 +153,9 @@ class NavigationClient final {
 
     // How tabs show their stacks.
     struct Tabs {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_TABS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.Tabs";
+
         HaylenHandle gui{};
         std::string_view node{};
         std::span<const HaylenUiNavigationTab> tabs{};
@@ -153,7 +165,7 @@ class NavigationClient final {
 
         [[nodiscard]] static HaylenUiNavigationTabs toC(const Tabs& value) noexcept {
             HaylenUiNavigationTabs result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_TABS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.gui = value.gui;
             result.node = haylen::core::ContractValues::toC(value.node);
@@ -177,6 +189,9 @@ class NavigationClient final {
 
     // How a split shows a list and its detail.
     struct Split {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_SPLIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.Split";
+
         HaylenHandle primaryGui{};
         std::string_view primaryNode{};
         HaylenHandle detailGui{};
@@ -189,7 +204,7 @@ class NavigationClient final {
 
         [[nodiscard]] static HaylenUiNavigationSplit toC(const Split& value) noexcept {
             HaylenUiNavigationSplit result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_SPLIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.primaryGui = value.primaryGui;
             result.primaryNode = haylen::core::ContractValues::toC(value.primaryNode);
@@ -218,13 +233,16 @@ class NavigationClient final {
 
     // A height a sheet rests at.
     struct Detent {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_DETENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.Detent";
+
         NavigationClient::DetentKind kind{};
         float height{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiNavigationDetent toC(const Detent& value) noexcept {
             HaylenUiNavigationDetent result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_DETENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.height = value.height;
@@ -241,6 +259,9 @@ class NavigationClient final {
 
     // How a presentation shows its screen.
     struct PresentationOptions {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_PRESENTATION_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.PresentationOptions";
+
         std::string_view style{};
         NavigationClient::Transition transition{};
         bool dismissible{};
@@ -261,7 +282,7 @@ class NavigationClient final {
 
         [[nodiscard]] static HaylenUiNavigationPresentationOptions toC(const PresentationOptions& value) noexcept {
             HaylenUiNavigationPresentationOptions result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_PRESENTATION_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.style = haylen::core::ContractValues::toC(value.style);
             result.transition = NavigationClient::Transition::toC(value.transition);
@@ -307,6 +328,9 @@ class NavigationClient final {
 
     // A screen to present over every GUI.
     struct Presentation {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_PRESENTATION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.Presentation";
+
         ScreenClient screen{};
         NavigationClient::PresentationOptions options{};
         HaylenOwner owner{};
@@ -314,7 +338,7 @@ class NavigationClient final {
 
         [[nodiscard]] static HaylenUiNavigationPresentation toC(const Presentation& value) noexcept {
             HaylenUiNavigationPresentation result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_PRESENTATION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.screen = value.screen.getObject();
             result.options = NavigationClient::PresentationOptions::toC(value.options);
@@ -333,6 +357,9 @@ class NavigationClient final {
 
     // What happened to a message.
     struct MessageReport {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_MESSAGE_REPORT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.MessageReport";
+
         HaylenHandle message{};
         NavigationClient::MessageEvent event{};
         NavigationClient::MessageReason reason{};
@@ -340,7 +367,7 @@ class NavigationClient final {
 
         [[nodiscard]] static HaylenUiNavigationMessageReport toC(const MessageReport& value) noexcept {
             HaylenUiNavigationMessageReport result{};
-            result.header.type = HAYLEN_UI_NAVIGATION_MESSAGE_REPORT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.message = value.message;
             result.event = static_cast<std::uint32_t>(value.event);

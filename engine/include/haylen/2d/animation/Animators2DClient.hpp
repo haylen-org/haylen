@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `bfaa06fa6a48e0edbb5e0e2e85e9eeac7c9e8fa4de4b81707e0482d537dc0e01`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `99e348b7aa082eec9450be86cbcbf81f30c676e5cfa3e8934912055c35cf46bd`.
 #pragma once
 
 #include <array>
@@ -30,6 +30,9 @@ class Animators2DClient final {
 
     // How an animator takes a skeleton modifier.
     struct ModifierOptions {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_ANIMATORS2D_MODIFIER_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.Animators2D.ModifierOptions";
+
         float weight{};
         std::uint64_t targetNode{};
         Skeleton2DClient::Transform target{};
@@ -37,7 +40,7 @@ class Animators2DClient final {
 
         [[nodiscard]] static HaylenAnimation2DAnimators2DModifierOptions toC(const ModifierOptions& value) noexcept {
             HaylenAnimation2DAnimators2DModifierOptions result{};
-            result.header.type = HAYLEN_ANIMATION2D_ANIMATORS2D_MODIFIER_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.weight = value.weight;
             result.targetNode = value.targetNode;

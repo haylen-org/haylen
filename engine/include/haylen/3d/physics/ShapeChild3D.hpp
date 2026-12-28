@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `3ba24810b4cb4a69fb38aae652f065d08d55d790c8416a3047da8e9875d479b2`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `1aafa04fb390a7a0cf6d1c9676ce86986500cf2e0174f8a754d80fd18567a08a`.
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "haylen/3d/physics/Shape3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -14,6 +15,9 @@ namespace haylen::physics3d {
 
 // A child of a compound where it stands in the compound.
 struct ShapeChild3D {
+    static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SHAPE_CHILD3D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.physics3d.ShapeChild3D";
+
     Shape3DClient shape{};
     haylen::math::Vec3 position{};
     haylen::math::Quat rotation{};
@@ -21,7 +25,7 @@ struct ShapeChild3D {
 
     [[nodiscard]] static HaylenPhysics3DShapeChild3D toC(const ShapeChild3D& value) noexcept {
         HaylenPhysics3DShapeChild3D result{};
-        result.header.type = HAYLEN_PHYSICS3D_SHAPE_CHILD3D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.shape = value.shape.getObject();
         result.position = haylen::core::ContractValues::toC(value.position);

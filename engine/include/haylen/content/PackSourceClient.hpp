@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `7e27bee3a6a11a9037a3cb71fb861a5025740288bdd39a007183a700b9751653`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `3631953896d38008428fbffa041046771c48f038653cd06faf90cb31b78f9ec2`.
 #pragma once
 
 #include <array>
@@ -26,6 +26,9 @@ class PackSourceClient final {
 
     // What a source reports about the pack it delivers.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_CONTENT_PACK_SOURCE_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.content.PackSource.Event";
+
         PackSourceClient::EventKind kind{};
         std::uint64_t receivedBytes{};
         std::uint64_t totalBytes{};
@@ -35,7 +38,7 @@ class PackSourceClient final {
 
         [[nodiscard]] static HaylenContentPackSourceEvent toC(const Event& value) noexcept {
             HaylenContentPackSourceEvent result{};
-            result.header.type = HAYLEN_CONTENT_PACK_SOURCE_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.receivedBytes = value.receivedBytes;

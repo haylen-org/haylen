@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7ffd21f08f367d248b2671b4e842ff43c676f0decbd436df633be3b4acb9cfc6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `35116cc9afa3cee5dfd4516fc88b74f5586ee387f4bad72b6f5c3ad3b77ca749`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -124,27 +125,27 @@ class SaveSlotsClientBinding final {
     }
 
     static void pushCStorageSaveSlotsExported(lua_State* L, const void* value) {
-        pushStorageSaveSlotsExported(L, haylen::storage::SaveSlotsClient::Exported::fromC(*static_cast<const HaylenStorageSaveSlotsExported*>(value)));
+        pushStorageSaveSlotsExported(L, haylen::core::ContractStruct::read<haylen::storage::SaveSlotsClient::Exported>(value));
     }
 
     static void pushCStorageSaveSlotsImported(lua_State* L, const void* value) {
-        pushStorageSaveSlotsImported(L, haylen::storage::SaveSlotsClient::Imported::fromC(*static_cast<const HaylenStorageSaveSlotsImported*>(value)));
+        pushStorageSaveSlotsImported(L, haylen::core::ContractStruct::read<haylen::storage::SaveSlotsClient::Imported>(value));
     }
 
     static void pushCStorageSaveSlotsListing(lua_State* L, const void* value) {
-        pushStorageSaveSlotsListing(L, haylen::storage::SaveSlotsClient::Listing::fromC(*static_cast<const HaylenStorageSaveSlotsListing*>(value)));
+        pushStorageSaveSlotsListing(L, haylen::core::ContractStruct::read<haylen::storage::SaveSlotsClient::Listing>(value));
     }
 
     static void pushCStorageSaveSlotsLoaded(lua_State* L, const void* value) {
-        pushStorageSaveSlotsLoaded(L, haylen::storage::SaveSlotsClient::Loaded::fromC(*static_cast<const HaylenStorageSaveSlotsLoaded*>(value)));
+        pushStorageSaveSlotsLoaded(L, haylen::core::ContractStruct::read<haylen::storage::SaveSlotsClient::Loaded>(value));
     }
 
     static void pushCStorageSaveSlotsRemoved(lua_State* L, const void* value) {
-        pushStorageSaveSlotsRemoved(L, haylen::storage::SaveSlotsClient::Removed::fromC(*static_cast<const HaylenStorageSaveSlotsRemoved*>(value)));
+        pushStorageSaveSlotsRemoved(L, haylen::core::ContractStruct::read<haylen::storage::SaveSlotsClient::Removed>(value));
     }
 
     static void pushCStorageSaveSlotsWritten(lua_State* L, const void* value) {
-        pushStorageSaveSlotsWritten(L, haylen::storage::SaveSlotsClient::Written::fromC(*static_cast<const HaylenStorageSaveSlotsWritten*>(value)));
+        pushStorageSaveSlotsWritten(L, haylen::core::ContractStruct::read<haylen::storage::SaveSlotsClient::Written>(value));
     }
 
     static void pushStorageSaveSlotsExported(lua_State* L, const haylen::storage::SaveSlotsClient::Exported& value) {

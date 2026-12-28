@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `b32842aeaf69448507158c9029698bcb5ae44c798409593c9d8b40a30558042a`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `6d6703fe9c0367b8cb9250af500a2b2dadf6a8dbcf8cc9848571130d31324a6d`.
 #pragma once
 
 #include <array>
@@ -48,13 +48,16 @@ class AnimatedBatches2DClient final {
 
     // What a batch starts with, which is an atlas or a texture.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.AnimatedBatches2D.Options";
+
         HaylenHandle atlas{};
         HaylenHandle texture{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DAnimatedBatches2DOptions toC(const Options& value) noexcept {
             HaylenGraphics2DAnimatedBatches2DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.atlas = value.atlas;
             result.texture = value.texture;
@@ -71,12 +74,15 @@ class AnimatedBatches2DClient final {
 
     // An animation of a batch.
     struct Animation {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_ANIMATION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.AnimatedBatches2D.Animation";
+
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DAnimatedBatches2DAnimation toC(const Animation& value) noexcept {
             HaylenGraphics2DAnimatedBatches2DAnimation result{};
-            result.header.type = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_ANIMATION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             return result;
@@ -91,6 +97,9 @@ class AnimatedBatches2DClient final {
 
     // How a sprite of a batch plays and draws. A plugin starts from the sprite of `getDefaults` and changes what it needs.
     struct Sprite {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_SPRITE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.AnimatedBatches2D.Sprite";
+
         std::string_view animation{};
         float speed{};
         haylen::math::Vec2 scale{};
@@ -106,7 +115,7 @@ class AnimatedBatches2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DAnimatedBatches2DSprite toC(const Sprite& value) noexcept {
             HaylenGraphics2DAnimatedBatches2DSprite result{};
-            result.header.type = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_SPRITE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.animation = haylen::core::ContractValues::toC(value.animation);
             result.speed = value.speed;
@@ -141,6 +150,9 @@ class AnimatedBatches2DClient final {
 
     // What a sprite of a batch shows.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.AnimatedBatches2D.State";
+
         std::string_view animation{};
         std::uint32_t frame{};
         double time{};
@@ -151,7 +163,7 @@ class AnimatedBatches2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DAnimatedBatches2DState toC(const State& value) noexcept {
             HaylenGraphics2DAnimatedBatches2DState result{};
-            result.header.type = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.animation = haylen::core::ContractValues::toC(value.animation);
             result.frame = value.frame;
@@ -176,6 +188,9 @@ class AnimatedBatches2DClient final {
 
     // The colors that the parts of a sprite take in a draw with a part mask, where white keeps a part as it is.
     struct PartColors {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_PART_COLORS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.AnimatedBatches2D.PartColors";
+
         haylen::math::Color red{0.0F, 0.0F, 0.0F, 0.0F};
         haylen::math::Color green{0.0F, 0.0F, 0.0F, 0.0F};
         haylen::math::Color blue{0.0F, 0.0F, 0.0F, 0.0F};
@@ -184,7 +199,7 @@ class AnimatedBatches2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DAnimatedBatches2DPartColors toC(const PartColors& value) noexcept {
             HaylenGraphics2DAnimatedBatches2DPartColors result{};
-            result.header.type = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_PART_COLORS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.red = haylen::core::ContractValues::toC(value.red);
             result.green = haylen::core::ContractValues::toC(value.green);
@@ -205,6 +220,9 @@ class AnimatedBatches2DClient final {
 
     // How a batch draws in a canvas. A plugin starts from the values of `getDefaultDraw` and changes what it needs.
     struct Draw {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_DRAW_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.AnimatedBatches2D.Draw";
+
         std::int32_t layer{};
         float depth{};
         float sortOffset{};
@@ -224,7 +242,7 @@ class AnimatedBatches2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DAnimatedBatches2DDraw toC(const Draw& value) noexcept {
             HaylenGraphics2DAnimatedBatches2DDraw result{};
-            result.header.type = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_DRAW_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.layer = value.layer;
             result.depth = value.depth;
@@ -267,12 +285,15 @@ class AnimatedBatches2DClient final {
 
     // The sprites whose animation ended.
     struct Completed {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_COMPLETED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.AnimatedBatches2D.Completed";
+
         std::span<const uint32_t> sprites{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DAnimatedBatches2DCompleted toC(const Completed& value) noexcept {
             HaylenGraphics2DAnimatedBatches2DCompleted result{};
-            result.header.type = HAYLEN_GRAPHICS2D_ANIMATED_BATCHES2D_COMPLETED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sprites = value.sprites.data();
             result.spritesCount = value.sprites.size();

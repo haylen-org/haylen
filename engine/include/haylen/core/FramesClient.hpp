@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e2120ba6fd814cdb08fa75eb443e40fdfe08661f474431be4290123ab2e6de6b`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6c38510b685e5a809b36604fc8bd3f7b063e45db2f72cf8a69a98ba710a6ace5`.
 #pragma once
 
 #include <cstdint>
@@ -15,6 +15,9 @@ class FramesClient final {
   public:
     // Where the engine is in its frames.
     struct Marker {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_FRAMES_MARKER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Frames.Marker";
+
         std::uint64_t frame{};
         HaylenName stage{};
         std::uint64_t drawn{};
@@ -22,7 +25,7 @@ class FramesClient final {
 
         [[nodiscard]] static HaylenCoreFramesMarker toC(const Marker& value) noexcept {
             HaylenCoreFramesMarker result{};
-            result.header.type = HAYLEN_CORE_FRAMES_MARKER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.frame = value.frame;
             result.stage = value.stage;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `29d23336946fdb5fc1eba8b6a90a2d89b4c911287f473201bd57093f57719ef5`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `6607d6b45ce298dab8ede341e08159808dede84a16814344e1017a16de76a099`.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +20,9 @@ class StateGraphTargetClient final {
   public:
     // Where the clip that plays stands.
     struct Playback {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_STATE_GRAPH_TARGET_PLAYBACK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.StateGraphTarget.Playback";
+
         double time{};
         double elapsed{};
         float cycleDuration{};
@@ -27,7 +30,7 @@ class StateGraphTargetClient final {
 
         [[nodiscard]] static HaylenAnimationStateGraphTargetPlayback toC(const Playback& value) noexcept {
             HaylenAnimationStateGraphTargetPlayback result{};
-            result.header.type = HAYLEN_ANIMATION_STATE_GRAPH_TARGET_PLAYBACK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.time = value.time;
             result.elapsed = value.elapsed;
@@ -46,6 +49,9 @@ class StateGraphTargetClient final {
 
     // The clip that a state plays, with the fade of the transition that led to it.
     struct Play {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_STATE_GRAPH_TARGET_PLAY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.StateGraphTarget.Play";
+
         std::string_view clip{};
         double share{};
         float fadeSeconds{};
@@ -55,7 +61,7 @@ class StateGraphTargetClient final {
 
         [[nodiscard]] static HaylenAnimationStateGraphTargetPlay toC(const Play& value) noexcept {
             HaylenAnimationStateGraphTargetPlay result{};
-            result.header.type = HAYLEN_ANIMATION_STATE_GRAPH_TARGET_PLAY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.clip = haylen::core::ContractValues::toC(value.clip);
             result.share = value.share;
@@ -78,6 +84,9 @@ class StateGraphTargetClient final {
 
     // A clip of the blend trees that play, in one update.
     struct Leaf {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_STATE_GRAPH_TARGET_LEAF_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.StateGraphTarget.Leaf";
+
         std::uint64_t key{};
         std::string_view clip{};
         float weight{};
@@ -93,7 +102,7 @@ class StateGraphTargetClient final {
 
         [[nodiscard]] static HaylenAnimationStateGraphTargetLeaf toC(const Leaf& value) noexcept {
             HaylenAnimationStateGraphTargetLeaf result{};
-            result.header.type = HAYLEN_ANIMATION_STATE_GRAPH_TARGET_LEAF_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.key = value.key;
             result.clip = haylen::core::ContractValues::toC(value.clip);
@@ -129,13 +138,16 @@ class StateGraphTargetClient final {
 
     // The clips of the blend trees that play, in one update, which stay valid for the call alone.
     struct Blend {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_STATE_GRAPH_TARGET_BLEND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.StateGraphTarget.Blend";
+
         std::span<const HaylenAnimationStateGraphTargetLeaf> leaves{};
         float weight{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimationStateGraphTargetBlend toC(const Blend& value) noexcept {
             HaylenAnimationStateGraphTargetBlend result{};
-            result.header.type = HAYLEN_ANIMATION_STATE_GRAPH_TARGET_BLEND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.leaves = value.leaves.data();
             result.leavesCount = value.leaves.size();

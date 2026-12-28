@@ -207,7 +207,8 @@ class LuaValues:
         if sink and f"write{name}" not in self.helpers:
             self.helpers[f"write{name}"] = self.writer(name, cpp, c_name, "write", "const HaylenSink& sink", "sink.write(sink.user, &converted);", kept)
         if from_c and f"pushC{name}" not in self.helpers:
-            self.helpers[f"pushC{name}"] = [f"static void pushC{name}(lua_State* L, const void* value) {{", f"    push{name}(L, {cpp}::fromC(*static_cast<const {c_name}*>(value)));", "}"]
+            self.uses.add('"haylen/core/ContractStruct.hpp"')
+            self.helpers[f"pushC{name}"] = [f"static void pushC{name}(lua_State* L, const void* value) {{", f"    push{name}(L, haylen::core::ContractStruct::read<{cpp}>(value));", "}"]
         return name
 
     def struct_push(self, entry: ContractEntry, name: str, cpp: str) -> list[str]:

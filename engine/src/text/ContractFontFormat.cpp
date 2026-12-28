@@ -3,6 +3,7 @@
 #include <memory>
 #include <utility>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "text/ContractFontFace.hpp"
 
@@ -37,7 +38,7 @@ FontFormat::Decoded ContractFontFormat::decode(std::vector<std::uint8_t> file, u
 void ContractFontFormat::collectExtension(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const FontFormatClient::Extension extension = FontFormatClient::Extension::fromC(*static_cast<const HaylenTextFontFormatExtension*>(item));
+        const FontFormatClient::Extension extension = core::ContractStruct::read<FontFormatClient::Extension>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(extension.text);
     });
     // clang-format on
@@ -46,7 +47,7 @@ void ContractFontFormat::collectExtension(void* user, const void* item) {
 void ContractFontFormat::appendChunk(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const FontFormatClient::Chunk chunk = FontFormatClient::Chunk::fromC(*static_cast<const HaylenTextFontFormatChunk*>(item));
+        const FontFormatClient::Chunk chunk = core::ContractStruct::read<FontFormatClient::Chunk>(item);
         const auto* first = reinterpret_cast<const std::uint8_t*>(chunk.data.data());
         auto& bytes = *static_cast<std::vector<std::uint8_t>*>(user);
         bytes.insert(bytes.end(), first, first + chunk.data.size());

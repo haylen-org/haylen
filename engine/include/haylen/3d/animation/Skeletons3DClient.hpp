@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `534b423dad3435ebdcf77d423f3312773e4963a4992e89d1bd9c7cc9fd42b359`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `0a935c91007f6ca3f0dfd050e853b85ea3320e0365c9015739ce6142df3bbb78`.
 #pragma once
 
 #include <cstdint>
@@ -17,12 +17,15 @@ class Skeletons3DClient final {
   public:
     // What a skeleton is made of.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_SKELETONS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Skeletons3D.Options";
+
         std::span<const HaylenAnimation3DSkeleton3DBone> bones{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation3DSkeletons3DOptions toC(const Options& value) noexcept {
             HaylenAnimation3DSkeletons3DOptions result{};
-            result.header.type = HAYLEN_ANIMATION3D_SKELETONS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bones = value.bones.data();
             result.bonesCount = value.bones.size();

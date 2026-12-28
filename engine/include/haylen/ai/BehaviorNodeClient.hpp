@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `27f29e56a2d6e212af602a4ddc538116e5d35089b20d460355430a2e2360695a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `d1f8ea4559c3b4814cca6f20a3fb2cf28f8817e260861c8d999b01d076e342a6`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class BehaviorNodeClient final {
   public:
     // One tick of one node of the kind, which stays valid for the call alone.
     struct Step {
+        static constexpr std::uint64_t kType = HAYLEN_AI_BEHAVIOR_NODE_STEP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.BehaviorNode.Step";
+
         std::uint64_t node{};
         haylen::core::Variant options{};
         varn_dataview* memory = nullptr;
@@ -27,7 +30,7 @@ class BehaviorNodeClient final {
 
         [[nodiscard]] static HaylenAiBehaviorNodeStep toC(const Step& value) {
             HaylenAiBehaviorNodeStep result{};
-            result.header.type = HAYLEN_AI_BEHAVIOR_NODE_STEP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.node = value.node;
             result.options = haylen::core::ContractValues::toC(value.options);

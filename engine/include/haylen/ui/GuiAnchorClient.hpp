@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `0951455db2c8c954dc162e77ee36f87d5b9d35d6b298188d3da297de758a10a1`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `4f86bbe62669f48cb6669ff99b482bca13403ca42007ca1ed98dbca1535e7c77`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class GuiAnchorClient final {
   public:
     // What the UI knows of the frame.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_UI_GUI_ANCHOR_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.GuiAnchor.Frame";
+
         haylen::math::Rect2D display{};
         haylen::math::Rect2D safe{};
         std::uint64_t number{};
@@ -27,7 +30,7 @@ class GuiAnchorClient final {
 
         [[nodiscard]] static HaylenUiGuiAnchorFrame toC(const Frame& value) noexcept {
             HaylenUiGuiAnchorFrame result{};
-            result.header.type = HAYLEN_UI_GUI_ANCHOR_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.display = haylen::core::ContractValues::toC(value.display);
             result.safe = haylen::core::ContractValues::toC(value.safe);
@@ -48,6 +51,9 @@ class GuiAnchorClient final {
 
     // A line with a dot at its end from the pivot of the GUI to a point, such as the part that a label above it names, which the UI draws under the GUI while the GUI shows by its point.
     struct Leader {
+        static constexpr std::uint64_t kType = HAYLEN_UI_GUI_ANCHOR_LEADER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.GuiAnchor.Leader";
+
         haylen::math::Vec2 point{};
         haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         float width{};
@@ -55,7 +61,7 @@ class GuiAnchorClient final {
 
         [[nodiscard]] static HaylenUiGuiAnchorLeader toC(const Leader& value) noexcept {
             HaylenUiGuiAnchorLeader result{};
-            result.header.type = HAYLEN_UI_GUI_ANCHOR_LEADER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.point = haylen::core::ContractValues::toC(value.point);
             result.color = haylen::core::ContractValues::toC(value.color);
@@ -74,6 +80,9 @@ class GuiAnchorClient final {
 
     // Where the GUI goes in the frame. Every field counts, so a GUI at its own size has a scale and an opacity of 1.
     struct Spot {
+        static constexpr std::uint64_t kType = HAYLEN_UI_GUI_ANCHOR_SPOT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.GuiAnchor.Spot";
+
         bool visible{};
         haylen::math::Vec2 point{};
         haylen::math::Vec2 pivot{};
@@ -89,7 +98,7 @@ class GuiAnchorClient final {
 
         [[nodiscard]] static HaylenUiGuiAnchorSpot toC(const Spot& value) noexcept {
             HaylenUiGuiAnchorSpot result{};
-            result.header.type = HAYLEN_UI_GUI_ANCHOR_SPOT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.visible = value.visible;
             result.point = haylen::core::ContractValues::toC(value.point);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c70b56e07c555c7001ee6534a28426f6ce1af2a4a61946dd256440e136f0dd7a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `03950ff62752073b6ac481c86d0ba02c19ce89a99da832bcb176e415ce111574`.
 #pragma once
 
 #include <array>
@@ -26,13 +26,16 @@ class LogClient final {
 
     // One record of the log.
     struct Record {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_LOG_RECORD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Log.Record";
+
         LogClient::Level level{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreLogRecord toC(const Record& value) noexcept {
             HaylenCoreLogRecord result{};
-            result.header.type = HAYLEN_CORE_LOG_RECORD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.level = static_cast<std::uint32_t>(value.level);
             result.message = core::ContractValues::toC(value.message);
@@ -49,12 +52,15 @@ class LogClient final {
 
     // Chains to a record the plugin that writes it, whose id the log puts in brackets in front of the message.
     struct Context {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_LOG_CONTEXT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Log.Context";
+
         std::string_view plugin{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreLogContext toC(const Context& value) noexcept {
             HaylenCoreLogContext result{};
-            result.header.type = HAYLEN_CORE_LOG_CONTEXT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.plugin = core::ContractValues::toC(value.plugin);
             return result;
@@ -69,12 +75,15 @@ class LogClient final {
 
     // How a sink receives the records.
     struct SinkOptions {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_LOG_SINK_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Log.SinkOptions";
+
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreLogSinkOptions toC(const SinkOptions& value) noexcept {
             HaylenCoreLogSinkOptions result{};
-            result.header.type = HAYLEN_CORE_LOG_SINK_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             return result;

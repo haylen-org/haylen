@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "audio/ContractSoundStream.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "io/LentPackageReader.hpp"
 #include "varn/dataview/DataView.h"
@@ -44,7 +45,7 @@ std::unique_ptr<Decoder::Stream> ContractDecoder::open(std::shared_ptr<io::Packa
 void ContractDecoder::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const DecoderClient::Extension extension = DecoderClient::Extension::fromC(*static_cast<const HaylenAudioDecoderExtension*>(item));
+        const DecoderClient::Extension extension = core::ContractStruct::read<DecoderClient::Extension>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(extension.text);
     });
     // clang-format on

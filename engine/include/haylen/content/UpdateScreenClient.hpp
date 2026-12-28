@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `d36c30a2e4af794ce69e06ab34c4bded587756df7b29936ce10ac9908bfb8807`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `045364c7d588955ce6efa57957d7db707e42e7ad41d394c1e6e32df932b8533f`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class UpdateScreenClient final {
   public:
     // Where the content that the start waits for stands.
     struct Progress {
+        static constexpr std::uint64_t kType = HAYLEN_CONTENT_UPDATE_SCREEN_PROGRESS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.content.UpdateScreen.Progress";
+
         std::uint64_t receivedBytes{};
         std::uint64_t totalBytes{};
         bool failed{};
@@ -25,7 +28,7 @@ class UpdateScreenClient final {
 
         [[nodiscard]] static HaylenContentUpdateScreenProgress toC(const Progress& value) noexcept {
             HaylenContentUpdateScreenProgress result{};
-            result.header.type = HAYLEN_CONTENT_UPDATE_SCREEN_PROGRESS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.receivedBytes = value.receivedBytes;
             result.totalBytes = value.totalBytes;

@@ -7,6 +7,7 @@
 #include "assets/ContractRequest.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::assets {
@@ -50,7 +51,7 @@ ContractType::Description ContractType::describe() const {
 void ContractType::collectExtension(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const TypeClient::Extension extension = TypeClient::Extension::fromC(*static_cast<const HaylenAssetsTypeExtension*>(item));
+        const TypeClient::Extension extension = core::ContractStruct::read<TypeClient::Extension>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(extension.text);
     });
     // clang-format on
@@ -59,7 +60,7 @@ void ContractType::collectExtension(void* user, const void* item) {
 void ContractType::collectOption(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const TypeClient::Option option = TypeClient::Option::fromC(*static_cast<const HaylenAssetsTypeOption*>(item));
+        const TypeClient::Option option = core::ContractStruct::read<TypeClient::Option>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(option.name);
     });
     // clang-format on
@@ -68,7 +69,7 @@ void ContractType::collectOption(void* user, const void* item) {
 void ContractType::collectDependency(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const AssetClient::Dependency dependency = AssetClient::Dependency::fromC(*static_cast<const HaylenAssetsAssetDependency*>(item));
+        const AssetClient::Dependency dependency = core::ContractStruct::read<AssetClient::Dependency>(item);
         static_cast<std::vector<Manager::Dependency>*>(user)->push_back({.type = std::string(dependency.type), .path = std::string(dependency.path), .options = core::Json::object()});
     });
     // clang-format on

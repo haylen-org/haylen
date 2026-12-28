@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `5d8b2fc0785d8a29391692694d534ea81cb0638f70867e30347c286ca7f81203`.
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `85f88157ceed9c87e9e1c0951a343d4af2fecdd834f8ac7d18145f2605fa7448`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class ViewportClient final {
   public:
     // How the design space maps onto the framebuffer now.
     struct Mapping {
+        static constexpr std::uint64_t kType = HAYLEN_VIEWPORT_VIEWPORT_MAPPING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.viewport.Viewport.Mapping";
+
         haylen::math::Vec2 framebufferSize{};
         haylen::math::Vec2 designSize{};
         ScalingPolicy scaling{};
@@ -29,7 +32,7 @@ class ViewportClient final {
 
         [[nodiscard]] static HaylenViewportViewportMapping toC(const Mapping& value) noexcept {
             HaylenViewportViewportMapping result{};
-            result.header.type = HAYLEN_VIEWPORT_VIEWPORT_MAPPING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.framebufferSize = haylen::core::ContractValues::toC(value.framebufferSize);
             result.designSize = haylen::core::ContractValues::toC(value.designSize);

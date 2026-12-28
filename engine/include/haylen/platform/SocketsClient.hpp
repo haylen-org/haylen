@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9f7948d584b239052ee9c3f4aee7cf2fbc4aac79facb3add95138d4f1939bdeb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e6a5cfdc6431148f7a71f59f2b251bc8d4ddb4d2120939ecf22724324315e68d`.
 #pragma once
 
 #include <array>
@@ -40,6 +40,9 @@ class SocketsClient final {
 
     // How a connection opens.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SOCKETS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Sockets.Options";
+
         SocketsClient::Security security{};
         float connectTimeout{};
         bool noDelay{};
@@ -47,7 +50,7 @@ class SocketsClient final {
 
         [[nodiscard]] static HaylenPlatformSocketsOptions toC(const Options& value) noexcept {
             HaylenPlatformSocketsOptions result{};
-            result.header.type = HAYLEN_PLATFORM_SOCKETS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.security = static_cast<std::uint32_t>(value.security);
             result.connectTimeout = value.connectTimeout;
@@ -66,6 +69,9 @@ class SocketsClient final {
 
     // What happened to a connection, with what it carries.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SOCKETS_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Sockets.Event";
+
         SocketsClient::EventKind kind{};
         std::span<const std::byte> data{};
         std::string_view text{};
@@ -73,7 +79,7 @@ class SocketsClient final {
 
         [[nodiscard]] static HaylenPlatformSocketsEvent toC(const Event& value) noexcept {
             HaylenPlatformSocketsEvent result{};
-            result.header.type = HAYLEN_PLATFORM_SOCKETS_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.data = haylen::core::ContractValues::toC(value.data);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `7588374153d5f2da4e07b3406a1a459ddd68cec8eac797ec867a25054c4f5cd9`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `303ecf5afbe6f8ef8c67e2ebb85e7e6c3f0cb974cc67329ca1d7f337bf8f7af7`.
 #pragma once
 
 #include <array>
@@ -31,6 +31,9 @@ class PolygonShapes2DClient final {
 
     // A corner of a custom polygon.
     struct Vertex {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_VERTEX_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.PolygonShapes2D.Vertex";
+
         haylen::math::Vec2 position{};
         float rounding{};
         float smoothing{};
@@ -38,7 +41,7 @@ class PolygonShapes2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DPolygonShapes2DVertex toC(const Vertex& value) noexcept {
             HaylenGraphics2DPolygonShapes2DVertex result{};
-            result.header.type = HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_VERTEX_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.rounding = value.rounding;
@@ -57,6 +60,9 @@ class PolygonShapes2DClient final {
 
     // A polygon whose corners round into arcs, without a size of its own.
     struct Polygon {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_POLYGON_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.PolygonShapes2D.Polygon";
+
         PolygonShapes2DClient::Kind kind{};
         std::uint32_t points{};
         float innerRadius{};
@@ -69,7 +75,7 @@ class PolygonShapes2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DPolygonShapes2DPolygon toC(const Polygon& value) noexcept {
             HaylenGraphics2DPolygonShapes2DPolygon result{};
-            result.header.type = HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_POLYGON_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.points = value.points;
@@ -99,12 +105,15 @@ class PolygonShapes2DClient final {
 
     // How a morph is made.
     struct Morph {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_MORPH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.PolygonShapes2D.Morph";
+
         float progress{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DPolygonShapes2DMorph toC(const Morph& value) noexcept {
             HaylenGraphics2DPolygonShapes2DMorph result{};
-            result.header.type = HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_MORPH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.progress = value.progress;
             return result;

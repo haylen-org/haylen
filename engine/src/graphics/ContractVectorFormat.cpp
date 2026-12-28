@@ -6,6 +6,7 @@
 #include "graphics/ContractVectorPicture.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
@@ -38,7 +39,7 @@ std::unique_ptr<const VectorPicture> ContractVectorFormat::open(std::span<const 
 void ContractVectorFormat::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const VectorFormatClient::Extension extension = VectorFormatClient::Extension::fromC(*static_cast<const HaylenGraphicsVectorFormatExtension*>(item));
+        const VectorFormatClient::Extension extension = core::ContractStruct::read<VectorFormatClient::Extension>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(extension.text);
     });
     // clang-format on

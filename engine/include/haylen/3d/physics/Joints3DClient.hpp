@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `69d18d5441b8109564711363dd221129b3d1d19f39f0797ea8da5fc455475e52`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `1439538920c0868e6849c70d3c5a1992d57d530da6889c52102622dd034008b4`.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +20,9 @@ class Joints3DClient final {
   public:
     // A new joint, whose type reads the fields that it has, while the others may stay zero. The points and the axes are in world space as the bodies stand when the joint is made, and its angles and positions count from there.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_JOINTS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Joints3D.Options";
+
         Simulation3DClient::JointType type{};
         HaylenHandle first{};
         HaylenHandle second{};
@@ -61,7 +64,7 @@ class Joints3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DJoints3DOptions toC(const Options& value) noexcept {
             HaylenPhysics3DJoints3DOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_JOINTS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.first = value.first;
@@ -149,13 +152,16 @@ class Joints3DClient final {
 
     // What breaks a joint.
     struct BreakLimits {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_JOINTS3D_BREAK_LIMITS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Joints3D.BreakLimits";
+
         float force{};
         float torque{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DJoints3DBreakLimits toC(const BreakLimits& value) noexcept {
             HaylenPhysics3DJoints3DBreakLimits result{};
-            result.header.type = HAYLEN_PHYSICS3D_JOINTS3D_BREAK_LIMITS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.force = value.force;
             result.torque = value.torque;
@@ -172,13 +178,16 @@ class Joints3DClient final {
 
     // A joint with its world.
     struct JointOfWorld {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_JOINTS3D_JOINT_OF_WORLD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Joints3D.JointOfWorld";
+
         HaylenHandle world{};
         HaylenHandle joint{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DJoints3DJointOfWorld toC(const JointOfWorld& value) noexcept {
             HaylenPhysics3DJoints3DJointOfWorld result{};
-            result.header.type = HAYLEN_PHYSICS3D_JOINTS3D_JOINT_OF_WORLD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.world = value.world;
             result.joint = value.joint;

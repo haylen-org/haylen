@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `0158ed880f07d5305501cbf2c105e3310ec575b476bfba6823ecac76ef4fff0b`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `4a7f582a92148f24243a07ad31314f83d555f2b252b6358428ed1419fe537e69`.
 #pragma once
 
 #include <cstdint>
@@ -20,13 +20,16 @@ class PerceptionsClient final {
   public:
     // How a perception remembers.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_AI_PERCEPTIONS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.Perceptions.Options";
+
         float forgetAfter{};
         std::uint32_t maxRecords{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAiPerceptionsOptions toC(const Options& value) noexcept {
             HaylenAiPerceptionsOptions result{};
-            result.header.type = HAYLEN_AI_PERCEPTIONS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.forgetAfter = value.forgetAfter;
             result.maxRecords = value.maxRecords;
@@ -43,6 +46,9 @@ class PerceptionsClient final {
 
     // What a sense found.
     struct Stimulus {
+        static constexpr std::uint64_t kType = HAYLEN_AI_PERCEPTIONS_STIMULUS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.Perceptions.Stimulus";
+
         std::uint64_t target{};
         Sense sense{};
         std::uint64_t team{};
@@ -52,7 +58,7 @@ class PerceptionsClient final {
 
         [[nodiscard]] static HaylenAiPerceptionsStimulus toC(const Stimulus& value) noexcept {
             HaylenAiPerceptionsStimulus result{};
-            result.header.type = HAYLEN_AI_PERCEPTIONS_STIMULUS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.target = value.target;
             result.sense = static_cast<std::uint32_t>(value.sense);
@@ -75,6 +81,9 @@ class PerceptionsClient final {
 
     // What a perception knows of a target.
     struct Record {
+        static constexpr std::uint64_t kType = HAYLEN_AI_PERCEPTIONS_RECORD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.Perceptions.Record";
+
         std::uint64_t target{};
         Sense sense{};
         std::uint64_t team{};
@@ -86,7 +95,7 @@ class PerceptionsClient final {
 
         [[nodiscard]] static HaylenAiPerceptionsRecord toC(const Record& value) noexcept {
             HaylenAiPerceptionsRecord result{};
-            result.header.type = HAYLEN_AI_PERCEPTIONS_RECORD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.target = value.target;
             result.sense = static_cast<std::uint32_t>(value.sense);
@@ -113,13 +122,16 @@ class PerceptionsClient final {
 
     // A change of a target in the last update, with its record as it was.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_AI_PERCEPTIONS_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.Perceptions.Event";
+
         PerceptionChange change{};
         PerceptionsClient::Record record{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAiPerceptionsEvent toC(const Event& value) noexcept {
             HaylenAiPerceptionsEvent result{};
-            result.header.type = HAYLEN_AI_PERCEPTIONS_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.change = static_cast<std::uint32_t>(value.change);
             result.record = PerceptionsClient::Record::toC(value.record);

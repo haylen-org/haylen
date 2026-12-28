@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d02ae214be196aa56df5c89e97bb47cb1030c9285b14a170195ced0598b9ad8a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `a10eeed5ee817e3d1cb4bacf60f4e3907cc58f394a4812d3869987b5ca123ef9`.
 #pragma once
 
 #include <cstdint>
@@ -21,6 +21,9 @@ class TrackedVehicleMotion3DClient final {
   public:
     // What the driver of a tracked vehicle does.
     struct Input {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_TRACKED_VEHICLE_MOTION3D_INPUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.TrackedVehicleMotion3D.Input";
+
         float forward{};
         float leftRatio{};
         float rightRatio{};
@@ -29,7 +32,7 @@ class TrackedVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DTrackedVehicleMotion3DInput toC(const Input& value) noexcept {
             HaylenPhysics3DTrackedVehicleMotion3DInput result{};
-            result.header.type = HAYLEN_PHYSICS3D_TRACKED_VEHICLE_MOTION3D_INPUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.forward = value.forward;
             result.leftRatio = value.leftRatio;
@@ -50,6 +53,9 @@ class TrackedVehicleMotion3DClient final {
 
     // A wheel of a tracked vehicle.
     struct Wheel {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_TRACKED_VEHICLE_MOTION3D_WHEEL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.TrackedVehicleMotion3D.Wheel";
+
         haylen::math::Vec3 position{};
         haylen::math::Vec3 suspensionDirection{};
         haylen::math::Vec3 up{};
@@ -66,7 +72,7 @@ class TrackedVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DTrackedVehicleMotion3DWheel toC(const Wheel& value) noexcept {
             HaylenPhysics3DTrackedVehicleMotion3DWheel result{};
-            result.header.type = HAYLEN_PHYSICS3D_TRACKED_VEHICLE_MOTION3D_WHEEL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.suspensionDirection = haylen::core::ContractValues::toC(value.suspensionDirection);
@@ -103,6 +109,9 @@ class TrackedVehicleMotion3DClient final {
 
     // A track of a tracked vehicle.
     struct Track {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_TRACKED_VEHICLE_MOTION3D_TRACK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.TrackedVehicleMotion3D.Track";
+
         std::span<const uint32_t> wheels{};
         std::uint32_t drivenWheel{};
         float inertia{};
@@ -113,7 +122,7 @@ class TrackedVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DTrackedVehicleMotion3DTrack toC(const Track& value) noexcept {
             HaylenPhysics3DTrackedVehicleMotion3DTrack result{};
-            result.header.type = HAYLEN_PHYSICS3D_TRACKED_VEHICLE_MOTION3D_TRACK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.wheels = value.wheels.data();
             result.wheelsCount = value.wheels.size();
@@ -139,6 +148,9 @@ class TrackedVehicleMotion3DClient final {
 
     // A new tracked vehicle on its chassis.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_TRACKED_VEHICLE_MOTION3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.TrackedVehicleMotion3D.Options";
+
         Shape3DClient shape{};
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
@@ -159,7 +171,7 @@ class TrackedVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DTrackedVehicleMotion3DOptions toC(const Options& value) noexcept {
             HaylenPhysics3DTrackedVehicleMotion3DOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_TRACKED_VEHICLE_MOTION3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape.getObject();
             result.position = haylen::core::ContractValues::toC(value.position);

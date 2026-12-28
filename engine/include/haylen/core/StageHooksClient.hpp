@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `20c328a84dd712390a2811fad1d5cf56daed77b6cfb8c61551cdb2bf7c8d299a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1e9ed4ff08926d1521a04d044e68f5051c7f6364b1006ada8e5e83f1f2498379`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class StageHooksClient final {
   public:
     // Where a hook runs among the other hooks of its stage.
     struct Placement {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_STAGE_HOOKS_PLACEMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.StageHooks.Placement";
+
         std::string_view plugin{};
         std::span<const HaylenString> before{};
         std::span<const HaylenString> after{};
@@ -25,7 +28,7 @@ class StageHooksClient final {
 
         [[nodiscard]] static HaylenCoreStageHooksPlacement toC(const Placement& value) noexcept {
             HaylenCoreStageHooksPlacement result{};
-            result.header.type = HAYLEN_CORE_STAGE_HOOKS_PLACEMENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.plugin = core::ContractValues::toC(value.plugin);
             result.before = value.before.data();

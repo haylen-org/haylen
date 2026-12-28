@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `326f41e5189445684eff22411539b2c79fdcc997093e8510229c47e345fd9914`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `39f420aa51cf7dfcd38b64be4a53b2488134054b6ae68091cd427f8c28823037`.
 #pragma once
 
 #include <cstddef>
@@ -21,12 +21,15 @@ class ConverterClient final {
   public:
     // The next bytes of a converted file.
     struct Chunk {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_CONVERTER_CHUNK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Converter.Chunk";
+
         std::span<const std::byte> data{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAssetsConverterChunk toC(const Chunk& value) noexcept {
             HaylenAssetsConverterChunk result{};
-            result.header.type = HAYLEN_ASSETS_CONVERTER_CHUNK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.data = haylen::core::ContractValues::toC(value.data);
             return result;

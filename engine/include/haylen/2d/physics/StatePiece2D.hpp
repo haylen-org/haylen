@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c0f26b1dccd44e4e45e7b5ede8aeed3d12786d97d47559a81e64dfc4e85bf582`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `015797d0ef94d551a6814d7eb4dbadbaed7b73de1bda5fa5b2540b1645402e41`.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPhysics2D.h"
@@ -13,12 +14,15 @@ namespace haylen::physics2d {
 
 // A piece of a saved state.
 struct StatePiece2D {
+    static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_STATE_PIECE2D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.physics2d.StatePiece2D";
+
     std::span<const std::byte> data{};
     const HaylenStruct* next = nullptr;
 
     [[nodiscard]] static HaylenPhysics2DStatePiece2D toC(const StatePiece2D& value) noexcept {
         HaylenPhysics2DStatePiece2D result{};
-        result.header.type = HAYLEN_PHYSICS2D_STATE_PIECE2D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.data = haylen::core::ContractValues::toC(value.data);
         return result;

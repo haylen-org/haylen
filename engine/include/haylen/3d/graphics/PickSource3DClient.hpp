@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `a0c1be6e53bdd51a0a70a651c38ec1cc4c785195b21d5c4369f023a2dc49b207`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `a1b05a8146b3363d10a226c136aa99a16fd5269402945b109423401e534a5f4b`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class PickSource3DClient final {
   public:
     // Where an instance stands.
     struct Placement {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_PICK_SOURCE3D_PLACEMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.PickSource3D.Placement";
+
         bool placed{};
         bool movable{};
         haylen::math::Mat4 transform{};
@@ -25,7 +28,7 @@ class PickSource3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DPickSource3DPlacement toC(const Placement& value) noexcept {
             HaylenGraphics3DPickSource3DPlacement result{};
-            result.header.type = HAYLEN_GRAPHICS3D_PICK_SOURCE3D_PLACEMENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.placed = value.placed;
             result.movable = value.movable;

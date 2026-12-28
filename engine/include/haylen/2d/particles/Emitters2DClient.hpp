@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `f2987181e5f00ddd5d4fdb66c27e5bcd8fb2f19389f4ca0a7af1d3960687fbe4`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `bb507272ecfc1c53776fd403bbe94f60b499267120efa0474303fdb90f80d9ea`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class Emitters2DClient final {
   public:
     // What the emitters of a component do.
     struct Facts {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES2D_EMITTERS2D_FACTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles2d.Emitters2D.Facts";
+
         std::uint32_t emitters{};
         std::uint32_t count{};
         bool emitting{};
@@ -24,7 +27,7 @@ class Emitters2DClient final {
 
         [[nodiscard]] static HaylenParticles2DEmitters2DFacts toC(const Facts& value) noexcept {
             HaylenParticles2DEmitters2DFacts result{};
-            result.header.type = HAYLEN_PARTICLES2D_EMITTERS2D_FACTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.emitters = value.emitters;
             result.count = value.count;

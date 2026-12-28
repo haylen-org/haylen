@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `0aad86db21a2d981bdd8c1aa109a9b384d818227ee3878a6565623204adaa667`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `ffbaba44976770b0c2690abddef4d0565e31f3752190a8b7999f8ffafdab4486`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class PrefabsClient final {
   public:
     // A node that an instance changes and its prefab does not hold, such as one that an update of the app took away after a player saved the instance.
     struct Missing {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_PREFABS_MISSING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Prefabs.Missing";
+
         std::string_view prefab{};
         std::string_view instance{};
         std::string_view path{};
@@ -27,7 +30,7 @@ class PrefabsClient final {
 
         [[nodiscard]] static HaylenNodesPrefabsMissing toC(const Missing& value) {
             HaylenNodesPrefabsMissing result{};
-            result.header.type = HAYLEN_NODES_PREFABS_MISSING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.prefab = haylen::core::ContractValues::toC(value.prefab);
             result.instance = haylen::core::ContractValues::toC(value.instance);
@@ -48,6 +51,9 @@ class PrefabsClient final {
 
     // What to build and where.
     struct Instance {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_PREFABS_INSTANCE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Prefabs.Instance";
+
         std::string_view path{};
         std::uint64_t parent{};
         haylen::core::Variant overrides{};
@@ -56,7 +62,7 @@ class PrefabsClient final {
 
         [[nodiscard]] static HaylenNodesPrefabsInstance toC(const Instance& value) {
             HaylenNodesPrefabsInstance result{};
-            result.header.type = HAYLEN_NODES_PREFABS_INSTANCE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.path = haylen::core::ContractValues::toC(value.path);
             result.parent = value.parent;
@@ -77,6 +83,9 @@ class PrefabsClient final {
 
     // How a build over frames ended.
     struct Built {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_PREFABS_BUILT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Prefabs.Built";
+
         HaylenHandle build{};
         BuildOutcome outcome{};
         std::uint64_t root{};
@@ -85,7 +94,7 @@ class PrefabsClient final {
 
         [[nodiscard]] static HaylenNodesPrefabsBuilt toC(const Built& value) noexcept {
             HaylenNodesPrefabsBuilt result{};
-            result.header.type = HAYLEN_NODES_PREFABS_BUILT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.build = value.build;
             result.outcome = static_cast<std::uint32_t>(value.outcome);

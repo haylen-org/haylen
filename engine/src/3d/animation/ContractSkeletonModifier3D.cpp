@@ -5,6 +5,7 @@
 #include "3d/animation/ContractModifierPose3D.hpp"
 #include "3d/animation/ContractSkeleton3D.hpp"
 #include "core/VariantJson.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::animation3d {
@@ -64,7 +65,7 @@ void ContractSkeletonModifier3D::shiftOrigin(const math::DVec3& offset) {
 void ContractSkeletonModifier3D::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const auto run = SkeletonModifier3DClient::Values::fromC(*static_cast<const HaylenAnimation3DSkeletonModifier3DValues*>(item));
+        const auto run = core::ContractStruct::read<SkeletonModifier3DClient::Values>(item);
         auto& values = *static_cast<std::vector<float>*>(user);
         values.insert(values.end(), run.values.begin(), run.values.end());
     });

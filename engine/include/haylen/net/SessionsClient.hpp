@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8529442e58e58e2d9d078900b1fa71a8bca12359031277a3b763ceca601fe438`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7e665d6966d971425128fc5a98190a197827df3d75e36726409c97b7f6426bbe`.
 #pragma once
 
 #include <cstddef>
@@ -21,6 +21,9 @@ class SessionsClient final {
   public:
     // A session over UDP of native apps and dedicated servers.
     struct UdpOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SESSIONS_UDP_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sessions.UdpOptions";
+
         PeerClient::Role role{};
         std::string_view host{};
         std::uint32_t port{};
@@ -40,7 +43,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenNetSessionsUdpOptions toC(const UdpOptions& value) noexcept {
             HaylenNetSessionsUdpOptions result{};
-            result.header.type = HAYLEN_NET_SESSIONS_UDP_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.role = static_cast<std::uint32_t>(value.role);
             result.host = haylen::core::ContractValues::toC(value.host);
@@ -83,6 +86,9 @@ class SessionsClient final {
 
     // A session over WebSockets, whose clients run on every platform.
     struct WebSocketOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SESSIONS_WEB_SOCKET_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sessions.WebSocketOptions";
+
         PeerClient::Role role{};
         std::string_view url{};
         float connectTimeout{};
@@ -97,7 +103,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenNetSessionsWebSocketOptions toC(const WebSocketOptions& value) noexcept {
             HaylenNetSessionsWebSocketOptions result{};
-            result.header.type = HAYLEN_NET_SESSIONS_WEB_SOCKET_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.role = static_cast<std::uint32_t>(value.role);
             result.url = haylen::core::ContractValues::toC(value.url);
@@ -130,6 +136,9 @@ class SessionsClient final {
 
     // A STUN or TURN server, which finds the way between the networks of two players or carries their bytes where no direct way exists.
     struct IceServer {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SESSIONS_ICE_SERVER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sessions.IceServer";
+
         std::span<const HaylenString> urls{};
         std::string_view username{};
         std::string_view credential{};
@@ -137,7 +146,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenNetSessionsIceServer toC(const IceServer& value) noexcept {
             HaylenNetSessionsIceServer result{};
-            result.header.type = HAYLEN_NET_SESSIONS_ICE_SERVER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.urls = value.urls.data();
             result.urlsCount = value.urls.size();
@@ -157,6 +166,9 @@ class SessionsClient final {
 
     // A session over the data channels of WebRTC, whose players reach each other directly, on a page of a browser too, once the caller carries their signals.
     struct WebRtcOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SESSIONS_WEB_RTC_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sessions.WebRtcOptions";
+
         PeerClient::Role role{};
         std::uint32_t player{};
         std::span<const HaylenNetSessionsIceServer> iceServers{};
@@ -166,7 +178,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenNetSessionsWebRtcOptions toC(const WebRtcOptions& value) noexcept {
             HaylenNetSessionsWebRtcOptions result{};
-            result.header.type = HAYLEN_NET_SESSIONS_WEB_RTC_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.role = static_cast<std::uint32_t>(value.role);
             result.player = value.player;
@@ -190,6 +202,9 @@ class SessionsClient final {
 
     // A session over UDP whose players reach each other directly once the caller carries their signals, on every platform but a page of a browser.
     struct DirectOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SESSIONS_DIRECT_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sessions.DirectOptions";
+
         PeerClient::Role role{};
         std::uint32_t player{};
         std::span<const HaylenString> stunServers{};
@@ -202,7 +217,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenNetSessionsDirectOptions toC(const DirectOptions& value) noexcept {
             HaylenNetSessionsDirectOptions result{};
-            result.header.type = HAYLEN_NET_SESSIONS_DIRECT_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.role = static_cast<std::uint32_t>(value.role);
             result.player = value.player;
@@ -232,6 +247,9 @@ class SessionsClient final {
 
     // A session over WebTransport, whose clients also run on a page of a browser with messages that may be lost.
     struct WebTransportOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SESSIONS_WEB_TRANSPORT_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Sessions.WebTransportOptions";
+
         PeerClient::Role role{};
         std::string_view url{};
         std::uint32_t player{};
@@ -250,7 +268,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenNetSessionsWebTransportOptions toC(const WebTransportOptions& value) noexcept {
             HaylenNetSessionsWebTransportOptions result{};
-            result.header.type = HAYLEN_NET_SESSIONS_WEB_TRANSPORT_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.role = static_cast<std::uint32_t>(value.role);
             result.url = haylen::core::ContractValues::toC(value.url);

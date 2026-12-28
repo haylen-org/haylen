@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d011a3f330795cd7288b32da6268074fe903e2ca4211efc50a61ba75cd9dcfbb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `052d62f49220803fc495f3f45adb860e7cc85b3dfcc344bb99c32b6864c8bde9`.
 #pragma once
 
 #include <cstddef>
@@ -18,6 +18,9 @@ class BridgeClient final {
   public:
     // A call to a method of a plugin.
     struct Call {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_BRIDGE_CALL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Bridge.Call";
+
         std::string_view method{};
         std::string_view params{};
         std::span<const HaylenBytes> buffers{};
@@ -27,7 +30,7 @@ class BridgeClient final {
 
         [[nodiscard]] static HaylenPlatformBridgeCall toC(const Call& value) noexcept {
             HaylenPlatformBridgeCall result{};
-            result.header.type = HAYLEN_PLATFORM_BRIDGE_CALL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.method = haylen::core::ContractValues::toC(value.method);
             result.params = haylen::core::ContractValues::toC(value.params);
@@ -51,6 +54,9 @@ class BridgeClient final {
 
     // A screen of a plugin that shows over the app until it ends with one result, such as a paywall or a sign-in flow.
     struct Screen {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_BRIDGE_SCREEN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Bridge.Screen";
+
         std::string_view plugin{};
         std::string_view screen{};
         std::string_view params{};
@@ -63,7 +69,7 @@ class BridgeClient final {
 
         [[nodiscard]] static HaylenPlatformBridgeScreen toC(const Screen& value) noexcept {
             HaylenPlatformBridgeScreen result{};
-            result.header.type = HAYLEN_PLATFORM_BRIDGE_SCREEN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.plugin = haylen::core::ContractValues::toC(value.plugin);
             result.screen = haylen::core::ContractValues::toC(value.screen);
@@ -93,6 +99,9 @@ class BridgeClient final {
 
     // How a call or a screen ended, valid while the callback runs.
     struct Answer {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_BRIDGE_ANSWER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Bridge.Answer";
+
         bool ok{};
         std::string_view value{};
         std::span<const HaylenBytes> buffers{};
@@ -101,7 +110,7 @@ class BridgeClient final {
 
         [[nodiscard]] static HaylenPlatformBridgeAnswer toC(const Answer& value) noexcept {
             HaylenPlatformBridgeAnswer result{};
-            result.header.type = HAYLEN_PLATFORM_BRIDGE_ANSWER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.ok = value.ok;
             result.value = haylen::core::ContractValues::toC(value.value);
@@ -124,6 +133,9 @@ class BridgeClient final {
 
     // An event of a plugin, valid while the listener runs.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_BRIDGE_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Bridge.Event";
+
         std::string_view payload{};
         std::span<const HaylenBytes> buffers{};
         std::span<varn_dataview* const> views{};
@@ -131,7 +143,7 @@ class BridgeClient final {
 
         [[nodiscard]] static HaylenPlatformBridgeEvent toC(const Event& value) noexcept {
             HaylenPlatformBridgeEvent result{};
-            result.header.type = HAYLEN_PLATFORM_BRIDGE_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.payload = haylen::core::ContractValues::toC(value.payload);
             result.buffers = value.buffers.data();

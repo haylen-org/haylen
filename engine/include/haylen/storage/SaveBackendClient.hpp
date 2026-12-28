@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `7dc7e7e9ae6f4638cfbab4eb264eee543a7a47b34ae1ebec8a334261fdbe208d`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `d0899dc5c4015599c94105778c26181945ffd670052ee52ee7becf9788ff42b2`.
 #pragma once
 
 #include <cstddef>
@@ -19,13 +19,16 @@ class SaveBackendClient final {
   public:
     // The answer of a call that returns nothing.
     struct Done {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_BACKEND_DONE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveBackend.Done";
+
         std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenStorageSaveBackendDone toC(const Done& value) noexcept {
             HaylenStorageSaveBackendDone result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_BACKEND_DONE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
@@ -42,6 +45,9 @@ class SaveBackendClient final {
 
     // The answer of a download.
     struct Downloaded {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_BACKEND_DOWNLOADED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveBackend.Downloaded";
+
         bool found{};
         std::span<const std::byte> bytes{};
         std::string_view version{};
@@ -51,7 +57,7 @@ class SaveBackendClient final {
 
         [[nodiscard]] static HaylenStorageSaveBackendDownloaded toC(const Downloaded& value) noexcept {
             HaylenStorageSaveBackendDownloaded result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_BACKEND_DOWNLOADED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.bytes = haylen::core::ContractValues::toC(value.bytes);
@@ -74,6 +80,9 @@ class SaveBackendClient final {
 
     // The answer of a listing.
     struct Listed {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_SAVE_BACKEND_LISTED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.SaveBackend.Listed";
+
         haylen::core::Variant slots{};
         std::string_view code{};
         std::string_view message{};
@@ -81,7 +90,7 @@ class SaveBackendClient final {
 
         [[nodiscard]] static HaylenStorageSaveBackendListed toC(const Listed& value) {
             HaylenStorageSaveBackendListed result{};
-            result.header.type = HAYLEN_STORAGE_SAVE_BACKEND_LISTED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slots = haylen::core::ContractValues::toC(value.slots);
             result.code = haylen::core::ContractValues::toC(value.code);

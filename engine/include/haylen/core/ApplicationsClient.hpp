@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `f3aaab5a44ef91fd8f3d194841d6c0fef738c3f35f942ec4cfe51b6db0efc8a6`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `cff14f5a791538f80572e14a73e652e3d409e9f7f108d4586062f224fde612b9`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class ApplicationsClient final {
   public:
     // What a kind of apps is.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_APPLICATIONS_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Applications.Description";
+
         std::string_view kind{};
         std::string_view entry{};
         std::string_view code{};
@@ -24,7 +27,7 @@ class ApplicationsClient final {
 
         [[nodiscard]] static HaylenCoreApplicationsDescription toC(const Description& value) noexcept {
             HaylenCoreApplicationsDescription result{};
-            result.header.type = HAYLEN_CORE_APPLICATIONS_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = core::ContractValues::toC(value.kind);
             result.entry = core::ContractValues::toC(value.entry);

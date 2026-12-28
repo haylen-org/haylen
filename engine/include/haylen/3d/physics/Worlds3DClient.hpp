@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `512f7e523c3815fdf4760e5d7f39c9f181bc7ef4b3d1a92422ce2428b7303e56`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `1ebcd35557a271587b4a3b312e33a0bd946fb2f842852c872b967fbe56ee2cce`.
 #pragma once
 
 #include <array>
@@ -45,13 +45,16 @@ class Worlds3DClient final {
 
     // A world that lives.
     struct World {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WORLDS3D_WORLD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Worlds3D.World";
+
         HaylenHandle world{};
         std::string_view backend{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DWorlds3DWorld toC(const World& value) noexcept {
             HaylenPhysics3DWorlds3DWorld result{};
-            result.header.type = HAYLEN_PHYSICS3D_WORLDS3D_WORLD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.world = value.world;
             result.backend = haylen::core::ContractValues::toC(value.backend);
@@ -68,6 +71,9 @@ class Worlds3DClient final {
 
     // Where a ray or a moving shape met the surface of a body.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WORLDS3D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Worlds3D.Hit";
+
         bool found{};
         HaylenHandle body{};
         std::int32_t shape{};
@@ -79,7 +85,7 @@ class Worlds3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWorlds3DHit toC(const Hit& value) noexcept {
             HaylenPhysics3DWorlds3DHit result{};
-            result.header.type = HAYLEN_PHYSICS3D_WORLDS3D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.body = value.body;
@@ -106,6 +112,9 @@ class Worlds3DClient final {
 
     // Where a shape that stands still overlaps a body.
     struct ShapeHit {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WORLDS3D_SHAPE_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Worlds3D.ShapeHit";
+
         HaylenHandle body{};
         std::int32_t shape{};
         haylen::math::Vec3 point{};
@@ -115,7 +124,7 @@ class Worlds3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWorlds3DShapeHit toC(const ShapeHit& value) noexcept {
             HaylenPhysics3DWorlds3DShapeHit result{};
-            result.header.type = HAYLEN_PHYSICS3D_WORLDS3D_SHAPE_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.body = value.body;
             result.shape = value.shape;
@@ -138,6 +147,9 @@ class Worlds3DClient final {
 
     // What two bodies, one body or a joint did in a step.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WORLDS3D_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Worlds3D.Event";
+
         Worlds3DClient::EventKind kind{};
         HaylenHandle first{};
         HaylenHandle second{};
@@ -151,7 +163,7 @@ class Worlds3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWorlds3DEvent toC(const Event& value) noexcept {
             HaylenPhysics3DWorlds3DEvent result{};
-            result.header.type = HAYLEN_PHYSICS3D_WORLDS3D_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.first = value.first;
@@ -183,13 +195,16 @@ class Worlds3DClient final {
 
     // The events of one step of a world.
     struct StepEvents {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WORLDS3D_STEP_EVENTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Worlds3D.StepEvents";
+
         HaylenHandle world{};
         std::span<const HaylenPhysics3DWorlds3DEvent> events{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DWorlds3DStepEvents toC(const StepEvents& value) noexcept {
             HaylenPhysics3DWorlds3DStepEvents result{};
-            result.header.type = HAYLEN_PHYSICS3D_WORLDS3D_STEP_EVENTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.world = value.world;
             result.events = value.events.data();

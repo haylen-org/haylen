@@ -11,6 +11,7 @@
 #include "3d/graphics/CornerKey3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
@@ -228,7 +229,7 @@ std::uint32_t MeshBooleans3D::placeVertex(MeshData3D& mesh, const std::array<std
 void MeshBooleans3D::appendPoint(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        static_cast<Result*>(user)->points.push_back(Boolean3DClient::Point::fromC(*static_cast<const HaylenProcedural3DBoolean3DPoint*>(item)).position);
+        static_cast<Result*>(user)->points.push_back(core::ContractStruct::read<Boolean3DClient::Point>(item).position);
     });
     // clang-format on
 }
@@ -236,7 +237,7 @@ void MeshBooleans3D::appendPoint(void* user, const void* item) noexcept {
 void MeshBooleans3D::appendFace(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        static_cast<Result*>(user)->faces.push_back(Boolean3DClient::Face::fromC(*static_cast<const HaylenProcedural3DBoolean3DFace*>(item)));
+        static_cast<Result*>(user)->faces.push_back(core::ContractStruct::read<Boolean3DClient::Face>(item));
     });
     // clang-format on
 }

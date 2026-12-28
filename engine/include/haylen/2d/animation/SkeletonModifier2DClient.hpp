@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `1c196bd79ede7a93d47f12ee984dea29d27cfe786511c9c4669e05c814adc3d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `66782a12436fc3961944f62212c382ee6c8d87c52b47b0da33db6c0ff32b683f`.
 #pragma once
 
 #include <cstdint>
@@ -20,12 +20,15 @@ class SkeletonModifier2DClient final {
   public:
     // What an app asks of a new modifier.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SKELETON_MODIFIER2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SkeletonModifier2D.Options";
+
         haylen::core::Variant description{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation2DSkeletonModifier2DOptions toC(const Options& value) {
             HaylenAnimation2DSkeletonModifier2DOptions result{};
-            result.header.type = HAYLEN_ANIMATION2D_SKELETON_MODIFIER2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.description = haylen::core::ContractValues::toC(value.description);
             return result;
@@ -40,12 +43,15 @@ class SkeletonModifier2DClient final {
 
     // A run of the values that a modifier keeps between updates.
     struct Values {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SKELETON_MODIFIER2D_VALUES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SkeletonModifier2D.Values";
+
         std::span<const float> values{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation2DSkeletonModifier2DValues toC(const Values& value) noexcept {
             HaylenAnimation2DSkeletonModifier2DValues result{};
-            result.header.type = HAYLEN_ANIMATION2D_SKELETON_MODIFIER2D_VALUES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.values = value.values.data();
             result.valuesCount = value.values.size();

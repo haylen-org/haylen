@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `7c343b3fd1101b7b4324822ddeb520fffb7072680e30b4917171581f1fe1413c`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `eb8ee31fef8befe15d7e751d9f4f67a2b606b2d412af0e2fe7af97aefcde0bed`.
 #pragma once
 
 #include <array>
@@ -27,13 +27,16 @@ class Boolean3DClient final {
 
     // A closed mesh that the engine checked: every edge joins as many triangles in one direction as in the other, no triangle names a point twice, no two points share a position and the triangles face out of a space with a volume.
     struct Solid {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_BOOLEAN3D_SOLID_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Boolean3D.Solid";
+
         std::span<const HaylenVec3> points{};
         std::span<const uint32_t> corners{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenProcedural3DBoolean3DSolid toC(const Solid& value) noexcept {
             HaylenProcedural3DBoolean3DSolid result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_BOOLEAN3D_SOLID_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.points = value.points.data();
             result.pointsCount = value.points.size();
@@ -52,12 +55,15 @@ class Boolean3DClient final {
 
     // A point of the result.
     struct Point {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_BOOLEAN3D_POINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Boolean3D.Point";
+
         haylen::math::Vec3 position{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenProcedural3DBoolean3DPoint toC(const Point& value) noexcept {
             HaylenProcedural3DBoolean3DPoint result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_BOOLEAN3D_POINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             return result;
@@ -72,6 +78,9 @@ class Boolean3DClient final {
 
     // A triangle of the result, whose corners run counter-clockwise seen from outside.
     struct Face {
+        static constexpr std::uint64_t kType = HAYLEN_PROCEDURAL3D_BOOLEAN3D_FACE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.procedural3d.Boolean3D.Face";
+
         std::uint32_t a{};
         std::uint32_t b{};
         std::uint32_t c{};
@@ -80,7 +89,7 @@ class Boolean3DClient final {
 
         [[nodiscard]] static HaylenProcedural3DBoolean3DFace toC(const Face& value) noexcept {
             HaylenProcedural3DBoolean3DFace result{};
-            result.header.type = HAYLEN_PROCEDURAL3D_BOOLEAN3D_FACE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.a = value.a;
             result.b = value.b;

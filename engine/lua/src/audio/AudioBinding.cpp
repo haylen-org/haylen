@@ -35,6 +35,7 @@
 #include "haylen/audio/Spatializer.hpp"
 #include "haylen/audio/Waveform.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -284,7 +285,7 @@ haylen::audio::Emitter::Space AudioBinding::readSpace(lua_State* L, int index) {
 void AudioBinding::collectEffect(void* user, const void* item) noexcept {
     auto& list = *static_cast<EffectList*>(user);
     try {
-        const haylen::audio::MixerClient::EffectEntry entry = haylen::audio::MixerClient::EffectEntry::fromC(*static_cast<const HaylenAudioMixerEffectEntry*>(item));
+        const haylen::audio::MixerClient::EffectEntry entry = haylen::core::ContractStruct::read<haylen::audio::MixerClient::EffectEntry>(item);
         std::shared_ptr<haylen::audio::Effect> effect = haylen::audio::EffectObject::find(entry.effect);
         if (effect == nullptr) {
             list.foreign = true;
@@ -753,7 +754,7 @@ int AudioBinding::busStats(lua_State* L) {
 void AudioBinding::collectBus(void* user, const void* item) noexcept {
     auto& list = *static_cast<BusList*>(user);
     try {
-        const haylen::audio::MixerClient::BusStats stats = haylen::audio::MixerClient::BusStats::fromC(*static_cast<const HaylenAudioMixerBusStats*>(item));
+        const haylen::audio::MixerClient::BusStats stats = haylen::core::ContractStruct::read<haylen::audio::MixerClient::BusStats>(item);
         list.buses.push_back({.name = std::string(stats.name), .voices = stats.voices, .playing = stats.playing, .paused = stats.paused, .processing = stats.processing});
     } catch (...) {
         list.failure = std::current_exception();
@@ -781,7 +782,7 @@ int AudioBinding::emitters(lua_State* L) {
 void AudioBinding::collectEmitter(void* user, const void* item) noexcept {
     auto& list = *static_cast<EmitterList*>(user);
     try {
-        const haylen::audio::SpatializerClient::Emitter emitter = haylen::audio::SpatializerClient::Emitter::fromC(*static_cast<const HaylenAudioSpatializerEmitter*>(item));
+        const haylen::audio::SpatializerClient::Emitter emitter = haylen::core::ContractStruct::read<haylen::audio::SpatializerClient::Emitter>(item);
         list.emitters.push_back(haylen::audio::MixerValues::toEmitter(emitter));
     } catch (...) {
         list.failure = std::current_exception();

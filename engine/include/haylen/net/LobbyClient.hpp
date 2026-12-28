@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `fbe76caa71ebc23ecc720ef9c099243896790e5144edfa98366ae99f9988a745`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `465ae3f92dbc38df59aa6eca9165df45bb811cb5f3caf1b674f00118a8f1d878`.
 #pragma once
 
 #include <array>
@@ -30,6 +30,9 @@ class LobbyClient final {
 
     // What happened to the lobby, with what it carries, which stays valid while the callback runs.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_NET_LOBBY_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Lobby.Event";
+
         LobbyClient::EventKind kind{};
         std::string_view lobby{};
         std::string_view code{};
@@ -42,7 +45,7 @@ class LobbyClient final {
 
         [[nodiscard]] static HaylenNetLobbyEvent toC(const Event& value) {
             HaylenNetLobbyEvent result{};
-            result.header.type = HAYLEN_NET_LOBBY_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.lobby = haylen::core::ContractValues::toC(value.lobby);

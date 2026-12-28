@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `08970348c6ec15e905e8ec9a37827c3a45b53bba872814ee78a7c979d6348d07`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3a826392d38b8d3f94ec2174a8ffc1e9c3c28d34043582a95fe690cf2d32fcf6`.
 #pragma once
 
 #include <array>
@@ -38,6 +38,9 @@ class WebTransportsClient final {
 
     // What happened to a connection, with what it carries.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WebTransports.Event";
+
         WebTransportsClient::EventKind kind{};
         std::int64_t stream{};
         bool bidirectional{};
@@ -50,7 +53,7 @@ class WebTransportsClient final {
 
         [[nodiscard]] static HaylenPlatformWebTransportsEvent toC(const Event& value) noexcept {
             HaylenPlatformWebTransportsEvent result{};
-            result.header.type = HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.stream = value.stream;
@@ -79,13 +82,16 @@ class WebTransportsClient final {
 
     // A header that the request of a session carries, such as an authorization.
     struct Header {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WEB_TRANSPORTS_HEADER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WebTransports.Header";
+
         std::string_view name{};
         std::string_view value{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWebTransportsHeader toC(const Header& value) noexcept {
             HaylenPlatformWebTransportsHeader result{};
-            result.header.type = HAYLEN_PLATFORM_WEB_TRANSPORTS_HEADER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.value = haylen::core::ContractValues::toC(value.value);
@@ -102,6 +108,9 @@ class WebTransportsClient final {
 
     // The session to open.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WEB_TRANSPORTS_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WebTransports.Request";
+
         std::string_view url{};
         std::span<const HaylenPlatformWebTransportsHeader> headers{};
         std::span<const HaylenString> serverCertificateHashes{};
@@ -110,7 +119,7 @@ class WebTransportsClient final {
 
         [[nodiscard]] static HaylenPlatformWebTransportsRequest toC(const Request& value) noexcept {
             HaylenPlatformWebTransportsRequest result{};
-            result.header.type = HAYLEN_PLATFORM_WEB_TRANSPORTS_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.url = haylen::core::ContractValues::toC(value.url);
             result.headers = value.headers.data();

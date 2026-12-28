@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `99b8b663fbfbd664a65bf856f452bfef071eae70a75f8523372500e8ecde7e44`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `bdd4ad531378bfe7217cf0555e052e3b143ea44831356e89f7bfe7243da535c7`.
 #pragma once
 
 #include <cstdint>
@@ -18,12 +18,15 @@ class DevicesClient final {
   public:
     // A graphics API that has a device.
     struct ApiEntry {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_DEVICES_API_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.Devices.ApiEntry";
+
         Api api{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuDevicesApiEntry toC(const ApiEntry& value) noexcept {
             HaylenGpuDevicesApiEntry result{};
-            result.header.type = HAYLEN_GPU_DEVICES_API_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.api = static_cast<std::uint32_t>(value.api);
             return result;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `076c57941da085503b02a78387f376d9a29cd5d6723963bdef3e47d98e85e213`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `b6d25369010db7043e3969b4ce332e43d82130252e58333b2c0246ff654c5e9d`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class StartHoldsClient final {
   public:
     // How a hold keeps the start of the app.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_START_HOLDS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.StartHolds.Options";
+
         HaylenOwner owner{};
         double seconds{};
         std::string_view reason{};
@@ -23,7 +26,7 @@ class StartHoldsClient final {
 
         [[nodiscard]] static HaylenCoreStartHoldsOptions toC(const Options& value) noexcept {
             HaylenCoreStartHoldsOptions result{};
-            result.header.type = HAYLEN_CORE_START_HOLDS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             result.seconds = value.seconds;

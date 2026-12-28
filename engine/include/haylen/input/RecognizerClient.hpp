@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2c8052e62a93f4829f7865c7dea141cb6d3d94b89c702183f031ea9eec4605f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `00722f93186be9574e7139d434b14eaf5fe61dbd80e2dc23552bef64f5efa2fc`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class RecognizerClient final {
   public:
     // A finger on the screen.
     struct Finger {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_RECOGNIZER_FINGER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Recognizer.Finger";
+
         std::uint64_t id{};
         haylen::math::Vec2 position{};
         haylen::math::Vec2 start{};
@@ -28,7 +31,7 @@ class RecognizerClient final {
 
         [[nodiscard]] static HaylenInputRecognizerFinger toC(const Finger& value) noexcept {
             HaylenInputRecognizerFinger result{};
-            result.header.type = HAYLEN_INPUT_RECOGNIZER_FINGER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -51,6 +54,9 @@ class RecognizerClient final {
 
     // The input of a frame that a recognizer reads.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_RECOGNIZER_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Recognizer.Frame";
+
         float seconds{};
         std::span<const HaylenInputRecognizerFinger> fingers{};
         bool mouseDown{};
@@ -59,7 +65,7 @@ class RecognizerClient final {
 
         [[nodiscard]] static HaylenInputRecognizerFrame toC(const Frame& value) noexcept {
             HaylenInputRecognizerFrame result{};
-            result.header.type = HAYLEN_INPUT_RECOGNIZER_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.seconds = value.seconds;
             result.fingers = value.fingers.data();

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b521130aa19bdbaf4ec5ff1971443c2d95577e616b1d14ba61a844e61ca9e007`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `53b670238a9710dcdd2a25749166f09f5d9bdbb536ad9ffac160e8ad0c05664a`.
 #pragma once
 
 #include <cstdint>
@@ -15,13 +15,16 @@ class FrameDriverClient final {
   public:
     // Whether a frame starts at the offer, and the seconds it advances the app.
     struct Start {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_FRAME_DRIVER_START_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.FrameDriver.Start";
+
         bool plays{};
         double seconds{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformFrameDriverStart toC(const Start& value) noexcept {
             HaylenPlatformFrameDriverStart result{};
-            result.header.type = HAYLEN_PLATFORM_FRAME_DRIVER_START_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.plays = value.plays;
             result.seconds = value.seconds;

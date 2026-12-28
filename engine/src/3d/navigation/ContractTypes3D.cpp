@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "haylen/3d/navigation/AreaVolume3D.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 
 namespace haylen::navigation3d {
@@ -31,7 +32,7 @@ HaylenSink ContractTypes3D::appendTrianglesTo(NavMesh3D::Triangles& triangles) n
 void ContractTypes3D::appendBytes(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const NavMesh3DClient::Piece piece = NavMesh3DClient::Piece::fromC(*static_cast<const HaylenNavigation3DNavMesh3DPiece*>(item));
+        const NavMesh3DClient::Piece piece = core::ContractStruct::read<NavMesh3DClient::Piece>(item);
         auto& bytes = *static_cast<std::vector<std::uint8_t>*>(user);
         for (const std::byte value : piece.data) {
             bytes.push_back(static_cast<std::uint8_t>(value));
@@ -43,7 +44,7 @@ void ContractTypes3D::appendBytes(void* user, const void* item) noexcept {
 void ContractTypes3D::appendArea(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const NavMesh3DClient::Area area = NavMesh3DClient::Area::fromC(*static_cast<const HaylenNavigation3DNavMesh3DArea*>(item));
+        const NavMesh3DClient::Area area = core::ContractStruct::read<NavMesh3DClient::Area>(item);
         static_cast<std::vector<std::string>*>(user)->emplace_back(area.name);
     });
     // clang-format on
@@ -52,7 +53,7 @@ void ContractTypes3D::appendArea(void* user, const void* item) noexcept {
 void ContractTypes3D::appendPoint(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const NavMesh3DClient::PathPoint point = NavMesh3DClient::PathPoint::fromC(*static_cast<const HaylenNavigation3DNavMesh3DPathPoint*>(item));
+        const NavMesh3DClient::PathPoint point = core::ContractStruct::read<NavMesh3DClient::PathPoint>(item);
         auto& path = *static_cast<NavMesh3D::Path*>(user);
         path.points.push_back(point.position);
         path.links.push_back(point.link);
@@ -63,7 +64,7 @@ void ContractTypes3D::appendPoint(void* user, const void* item) noexcept {
 void ContractTypes3D::appendTriangle(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const NavMesh3DClient::Triangle triangle = NavMesh3DClient::Triangle::fromC(*static_cast<const HaylenNavigation3DNavMesh3DTriangle*>(item));
+        const NavMesh3DClient::Triangle triangle = core::ContractStruct::read<NavMesh3DClient::Triangle>(item);
         auto& triangles = *static_cast<NavMesh3D::Triangles*>(user);
         triangles.corners.push_back(triangle.a);
         triangles.corners.push_back(triangle.b);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ce44f491e346b770d2cd9b9c830bdb9ad804799f6af6c746f06c947fa7c52e14`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6b9078504baf0db2f72e1651fe18a17555dd5c7ad559628507a59a255483fc35`.
 #pragma once
 
 #include <array>
@@ -83,6 +83,9 @@ class AccessibilityClient final {
 
     // An element of the interface as a screen reader sees it, which an update hands over whole.
     struct Element {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_ACCESSIBILITY_ELEMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Accessibility.Element";
+
         std::uint64_t id{};
         std::uint64_t parent{};
         std::uint32_t order{};
@@ -106,7 +109,7 @@ class AccessibilityClient final {
 
         [[nodiscard]] static HaylenPlatformAccessibilityElement toC(const Element& value) noexcept {
             HaylenPlatformAccessibilityElement result{};
-            result.header.type = HAYLEN_PLATFORM_ACCESSIBILITY_ELEMENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.parent = value.parent;
@@ -160,6 +163,9 @@ class AccessibilityClient final {
 
     // The elements of the tree of the window of the app or of an output that changed since the last update of that tree.
     struct Update {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_ACCESSIBILITY_UPDATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Accessibility.Update";
+
         std::uint32_t output{};
         std::span<const HaylenPlatformAccessibilityElement> elements{};
         std::span<const uint64_t> removed{};
@@ -169,7 +175,7 @@ class AccessibilityClient final {
 
         [[nodiscard]] static HaylenPlatformAccessibilityUpdate toC(const Update& value) noexcept {
             HaylenPlatformAccessibilityUpdate result{};
-            result.header.type = HAYLEN_PLATFORM_ACCESSIBILITY_UPDATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.output = value.output;
             result.elements = value.elements.data();
@@ -194,13 +200,16 @@ class AccessibilityClient final {
 
     // The mirror of the elements of the outputs in the window of the app.
     struct OutputMirror {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_ACCESSIBILITY_OUTPUT_MIRROR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Accessibility.OutputMirror";
+
         bool enabled{};
         std::string_view label{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformAccessibilityOutputMirror toC(const OutputMirror& value) noexcept {
             HaylenPlatformAccessibilityOutputMirror result{};
-            result.header.type = HAYLEN_PLATFORM_ACCESSIBILITY_OUTPUT_MIRROR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.enabled = value.enabled;
             result.label = haylen::core::ContractValues::toC(value.label);

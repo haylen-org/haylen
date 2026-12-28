@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `5c62c91a1753c9add642c25238e14fec6fd2ccf7b11a923bc840d04a07853082`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `302f2eded98eac066c551ed97ee489f14da95b93e8f1ec05302d47e1d7d2593d`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class InfluenceMapsClient final {
   public:
     // The grid of a map, of at most 16777216 cells.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_AI_INFLUENCE_MAPS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.InfluenceMaps.Options";
+
         std::int32_t columns{};
         std::int32_t rows{};
         float cellSize{};
@@ -26,7 +29,7 @@ class InfluenceMapsClient final {
 
         [[nodiscard]] static HaylenAiInfluenceMapsOptions toC(const Options& value) noexcept {
             HaylenAiInfluenceMapsOptions result{};
-            result.header.type = HAYLEN_AI_INFLUENCE_MAPS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.columns = value.columns;
             result.rows = value.rows;
@@ -47,6 +50,9 @@ class InfluenceMapsClient final {
 
     // The value of a cell at its center.
     struct Spot {
+        static constexpr std::uint64_t kType = HAYLEN_AI_INFLUENCE_MAPS_SPOT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.InfluenceMaps.Spot";
+
         bool found{};
         haylen::math::Vec2 position{};
         float value{};
@@ -54,7 +60,7 @@ class InfluenceMapsClient final {
 
         [[nodiscard]] static HaylenAiInfluenceMapsSpot toC(const Spot& value) noexcept {
             HaylenAiInfluenceMapsSpot result{};
-            result.header.type = HAYLEN_AI_INFLUENCE_MAPS_SPOT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.position = haylen::core::ContractValues::toC(value.position);

@@ -1,5 +1,6 @@
 #include "text/ContractFontFace.hpp"
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -35,7 +36,7 @@ void ContractFontFace::paint(std::uint32_t glyph, int width, int height, std::sp
 void ContractFontFace::drawSegment(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const FontFaceClient::Segment segment = FontFaceClient::Segment::fromC(*static_cast<const HaylenTextFontFaceSegment*>(item));
+        const FontFaceClient::Segment segment = core::ContractStruct::read<FontFaceClient::Segment>(item);
         auto& pen = *static_cast<Pen*>(user);
         switch (segment.curve) {
             case FontFaceClient::Curve::Move:

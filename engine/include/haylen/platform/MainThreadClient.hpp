@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `de29c113135f6e38c3ae1c5842d15f73c0222969b43b41c4a7cb0eef6a1a9041`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a7a23ccfe2246ba06a6aa1531c8ca5ee7343928f672597daad12fb74e5af0e8e`.
 #pragma once
 
 #include <cstdint>
@@ -18,12 +18,15 @@ class MainThreadClient final {
   public:
     // What the work receives on the main thread.
     struct Run {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_MAIN_THREAD_RUN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.MainThread.Run";
+
         bool frameThread{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformMainThreadRun toC(const Run& value) noexcept {
             HaylenPlatformMainThreadRun result{};
-            result.header.type = HAYLEN_PLATFORM_MAIN_THREAD_RUN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.frameThread = value.frameThread;
             return result;
@@ -38,12 +41,15 @@ class MainThreadClient final {
 
     // How the work runs.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_MAIN_THREAD_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.MainThread.Options";
+
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformMainThreadOptions toC(const Options& value) noexcept {
             HaylenPlatformMainThreadOptions result{};
-            result.header.type = HAYLEN_PLATFORM_MAIN_THREAD_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             return result;

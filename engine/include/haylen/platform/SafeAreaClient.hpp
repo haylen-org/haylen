@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d4de99f23f65dc87da1261860f02fb129cb82c0d658517f97602530e7047facb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e87b11f164cb798b9e2dbccd2f0f2adf37679449bc318866a92b7d1ba0bbf2c3`.
 #pragma once
 
 #include <array>
@@ -24,6 +24,9 @@ class SafeAreaClient final {
   public:
     // The insets of the safe area changed, such as when the device turned, the simulation of the safe area changed, the window attached or a native view reserved an edge.
     struct SafeAreaChanged {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SAFE_AREA_SAFE_AREA_CHANGED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.SafeArea.SafeAreaChanged";
+
         float left{};
         float top{};
         float right{};
@@ -32,7 +35,7 @@ class SafeAreaClient final {
 
         [[nodiscard]] static HaylenPlatformSafeAreaSafeAreaChanged toC(const SafeAreaChanged& value) noexcept {
             HaylenPlatformSafeAreaSafeAreaChanged result{};
-            result.header.type = HAYLEN_PLATFORM_SAFE_AREA_SAFE_AREA_CHANGED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.left = value.left;
             result.top = value.top;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `1a2ed04dcf206ca0f3c0a21d1e7f67fa88a471f1fbbf39418a058591d543fdd6`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c536fa17163b39da3cb4b1f31e20fec14ed1a930a797ea2ee60dda79b6eda564`.
 #pragma once
 
 #include <array>
@@ -45,13 +45,16 @@ class Worlds2DClient final {
 
     // A world that lives.
     struct World {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_WORLDS2D_WORLD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Worlds2D.World";
+
         HaylenHandle world{};
         std::string_view backend{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DWorlds2DWorld toC(const World& value) noexcept {
             HaylenPhysics2DWorlds2DWorld result{};
-            result.header.type = HAYLEN_PHYSICS2D_WORLDS2D_WORLD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.world = value.world;
             result.backend = haylen::core::ContractValues::toC(value.backend);
@@ -68,6 +71,9 @@ class Worlds2DClient final {
 
     // Where a ray or a moving shape met the surface of a body.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_WORLDS2D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Worlds2D.Hit";
+
         bool found{};
         HaylenHandle body{};
         std::int32_t shape{};
@@ -79,7 +85,7 @@ class Worlds2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DWorlds2DHit toC(const Hit& value) noexcept {
             HaylenPhysics2DWorlds2DHit result{};
-            result.header.type = HAYLEN_PHYSICS2D_WORLDS2D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.body = value.body;
@@ -106,6 +112,9 @@ class Worlds2DClient final {
 
     // What two bodies, or a joint, did in a step.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_WORLDS2D_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Worlds2D.Event";
+
         Worlds2DClient::EventKind kind{};
         HaylenHandle first{};
         HaylenHandle second{};
@@ -120,7 +129,7 @@ class Worlds2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DWorlds2DEvent toC(const Event& value) noexcept {
             HaylenPhysics2DWorlds2DEvent result{};
-            result.header.type = HAYLEN_PHYSICS2D_WORLDS2D_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.first = value.first;
@@ -154,13 +163,16 @@ class Worlds2DClient final {
 
     // The events of one step of a world.
     struct StepEvents {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_WORLDS2D_STEP_EVENTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Worlds2D.StepEvents";
+
         HaylenHandle world{};
         std::span<const HaylenPhysics2DWorlds2DEvent> events{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DWorlds2DStepEvents toC(const StepEvents& value) noexcept {
             HaylenPhysics2DWorlds2DStepEvents result{};
-            result.header.type = HAYLEN_PHYSICS2D_WORLDS2D_STEP_EVENTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.world = value.world;
             result.events = value.events.data();

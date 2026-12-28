@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9975dc4ffb9180645913ad67faa948b5fa137eec5210bd93bec3a64a0108575c`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4cf1583fab44fe345803c27ca49d9df93b55a88110e096ec672f0a185b19369e`.
 #pragma once
 
 #include <array>
@@ -30,6 +30,9 @@ class SessionClient final {
 
     // What happened to the session, which stays valid while the sink runs.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SESSION_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Session.Event";
+
         SessionClient::EventKind kind{};
         std::uint32_t player{};
         FailureCode code{};
@@ -38,7 +41,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenNetSessionEvent toC(const Event& value) noexcept {
             HaylenNetSessionEvent result{};
-            result.header.type = HAYLEN_NET_SESSION_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.player = value.player;

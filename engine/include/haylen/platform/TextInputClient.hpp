@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e06efda0192290a05e42e822aea1937b320b1351a664f648c8d8b1997554ed51`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cf3170a98965e08d67129dd9e180c0cf48e3897c1657b86c832fbbf79ed56326`.
 #pragma once
 
 #include <array>
@@ -83,6 +83,9 @@ class TextInputClient final {
 
     // A text field as the UI shows it. The revision grows whenever the UI itself changes the text or the selection, and the text input replaces its text only when the revision changes.
     struct Field {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_TEXT_INPUT_FIELD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.TextInput.Field";
+
         std::uint64_t id{};
         std::uint64_t revision{};
         std::string_view text{};
@@ -107,7 +110,7 @@ class TextInputClient final {
 
         [[nodiscard]] static HaylenPlatformTextInputField toC(const Field& value) noexcept {
             HaylenPlatformTextInputField result{};
-            result.header.type = HAYLEN_PLATFORM_TEXT_INPUT_FIELD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.revision = value.revision;

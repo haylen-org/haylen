@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fe4fb309a7e0fb2d8642065c73d04ff06dc11c95d0cd7b453066054cdafaf08e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `776d3d1da8decb47fc0399ac62ddc70f8f5bdb33e0f57934b03a64cb11dd9af3`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ProfilerClient.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -65,7 +66,7 @@ class ProfilerClientBinding final {
     }
 
     static void pushCCoreProfilerZone(lua_State* L, const void* value) {
-        pushCoreProfilerZone(L, haylen::core::ProfilerClient::Zone::fromC(*static_cast<const HaylenCoreProfilerZone*>(value)));
+        pushCoreProfilerZone(L, haylen::core::ContractStruct::read<haylen::core::ProfilerClient::Zone>(value));
     }
 
     static void pushCoreProfilerZone(lua_State* L, const haylen::core::ProfilerClient::Zone& value) {

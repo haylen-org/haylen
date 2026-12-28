@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6851e45394672aec3f031ebcc6132d712d3e8868491603a5babdff58f3b6fb6a`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `84bd7cc504ab2830ebe417826f53dd540e132f7c7b49fd1e15875db44d8daac8`.
 #pragma once
 
 #include <array>
@@ -43,6 +43,9 @@ class SocketClient final {
 
     // What happened to the connection, with what it carries, which stays valid while the callback runs.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_NET_SOCKET_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Socket.Event";
+
         SocketClient::EventKind kind{};
         std::span<const std::byte> data{};
         std::string_view text{};
@@ -50,7 +53,7 @@ class SocketClient final {
 
         [[nodiscard]] static HaylenNetSocketEvent toC(const Event& value) noexcept {
             HaylenNetSocketEvent result{};
-            result.header.type = HAYLEN_NET_SOCKET_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.data = haylen::core::ContractValues::toC(value.data);

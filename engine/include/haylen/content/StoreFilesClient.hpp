@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `7ae37a17b47c694ffe8529db429fd7781fba5a7070d629868bab3084a2715e0e`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `513025be6f6934e2e142dd686843beec5555506341d442c7a9234adf40975879`.
 #pragma once
 
 #include <cstddef>
@@ -18,12 +18,15 @@ class StoreFilesClient final {
   public:
     // The name of a file that a listing writes.
     struct Name {
+        static constexpr std::uint64_t kType = HAYLEN_CONTENT_STORE_FILES_NAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.content.StoreFiles.Name";
+
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenContentStoreFilesName toC(const Name& value) noexcept {
             HaylenContentStoreFilesName result{};
-            result.header.type = HAYLEN_CONTENT_STORE_FILES_NAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             return result;

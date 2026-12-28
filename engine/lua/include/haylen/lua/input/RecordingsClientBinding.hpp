@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `45a316cf338a84e94419dc564e49658149309d4f5a9f8b6e10c264b420141a79`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3f3c5e075f9f8c143efc6fc119e95b42e80c5c5225ea4cca98f2b73f932a085f`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/input/RecordingsClient.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -138,7 +139,7 @@ class RecordingsClientBinding final {
     }
 
     static void pushCInputRecordingsButton(lua_State* L, const void* value) {
-        pushInputRecordingsButton(L, haylen::input::RecordingsClient::Button::fromC(*static_cast<const HaylenInputRecordingsButton*>(value)));
+        pushInputRecordingsButton(L, haylen::core::ContractStruct::read<haylen::input::RecordingsClient::Button>(value));
     }
 
     static void pushInputRecordingsButton(lua_State* L, const haylen::input::RecordingsClient::Button& value) {

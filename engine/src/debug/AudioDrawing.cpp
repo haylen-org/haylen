@@ -5,6 +5,7 @@
 #include <cstddef>
 
 #include "haylen/audio/MixerClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/debug/DrawingDestination.hpp"
@@ -37,7 +38,7 @@ void AudioDrawing::draw(const core::Engine& engine, const DebugDrawClient& targe
 void AudioDrawing::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        static_cast<std::vector<audio::SpatializerClient::Emitter>*>(user)->push_back(audio::SpatializerClient::Emitter::fromC(*static_cast<const HaylenAudioSpatializerEmitter*>(item)));
+        static_cast<std::vector<audio::SpatializerClient::Emitter>*>(user)->push_back(core::ContractStruct::read<audio::SpatializerClient::Emitter>(item));
     });
     // clang-format on
 }

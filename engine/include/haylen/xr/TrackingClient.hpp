@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `12d38f2732a9ee4900ca02bce8f840ea4f4f4dac66e3df50396c410d2b774af0`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `cfb7ac55659cc4052007eff11cb7bcbaffe66bb5f631bb47f5aa9a5dddb820fb`.
 #pragma once
 
 #include <array>
@@ -38,6 +38,9 @@ class TrackingClient final {
 
     // A place where the ray of a hit test meets the world.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.Hit";
+
         SessionClient::Pose pose{};
         float distance{};
         SessionClient::HitKind kind{};
@@ -46,7 +49,7 @@ class TrackingClient final {
 
         [[nodiscard]] static HaylenXrTrackingHit toC(const Hit& value) noexcept {
             HaylenXrTrackingHit result{};
-            result.header.type = HAYLEN_XR_TRACKING_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.pose = SessionClient::Pose::toC(value.pose);
             result.distance = value.distance;
@@ -67,6 +70,9 @@ class TrackingClient final {
 
     // Where the image of a camera lies in a view of a session, which a runtime of augmented reality on a phone publishes for every frame of its camera, and which the engine shows behind what the app draws in that view. A point of the viewport of the view, from 0 at its top left to 1 at its bottom right, reads the image at the texture coordinates `u.x * x + u.y * y + u.z` and `v.x * x + v.y * y + v.z`, from 0 at the top left of the image to 1 at its bottom right, which turns and crops the image of the sensor to the screen.
     struct CameraImage {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_CAMERA_IMAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.CameraImage";
+
         std::uint32_t view{};
         haylen::math::Vec3 u{};
         haylen::math::Vec3 v{};
@@ -74,7 +80,7 @@ class TrackingClient final {
 
         [[nodiscard]] static HaylenXrTrackingCameraImage toC(const CameraImage& value) noexcept {
             HaylenXrTrackingCameraImage result{};
-            result.header.type = HAYLEN_XR_TRACKING_CAMERA_IMAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.view = value.view;
             result.u = haylen::core::ContractValues::toC(value.u);
@@ -93,6 +99,9 @@ class TrackingClient final {
 
     // An image of a camera in RGBA pixels of sRGB colors, which the engine copies, for a runtime whose camera hands its images to the CPU.
     struct CameraPixels {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_CAMERA_PIXELS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.CameraPixels";
+
         std::span<const std::byte> pixels{};
         std::uint32_t width{};
         std::uint32_t height{};
@@ -102,7 +111,7 @@ class TrackingClient final {
 
         [[nodiscard]] static HaylenXrTrackingCameraPixels toC(const CameraPixels& value) noexcept {
             HaylenXrTrackingCameraPixels result{};
-            result.header.type = HAYLEN_XR_TRACKING_CAMERA_PIXELS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.pixels = haylen::core::ContractValues::toC(value.pixels);
             result.width = value.width;
@@ -125,13 +134,16 @@ class TrackingClient final {
 
     // An image of a camera in a buffer of the platform that the engine let go of.
     struct CameraReleased {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_CAMERA_RELEASED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.CameraReleased";
+
         std::uint32_t view{};
         double timestamp{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrTrackingCameraReleased toC(const CameraReleased& value) noexcept {
             HaylenXrTrackingCameraReleased result{};
-            result.header.type = HAYLEN_XR_TRACKING_CAMERA_RELEASED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.view = value.view;
             result.timestamp = value.timestamp;
@@ -148,6 +160,9 @@ class TrackingClient final {
 
     // The light around the person that a runtime of augmented reality estimates from the images of its camera, which the engine lights the world of the session with, in the units of the lights of 3D.
     struct Light {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_LIGHT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.Light";
+
         float ambientIntensity{};
         haylen::math::Color ambientColor{0.0F, 0.0F, 0.0F, 0.0F};
         float mainIntensity{};
@@ -157,7 +172,7 @@ class TrackingClient final {
 
         [[nodiscard]] static HaylenXrTrackingLight toC(const Light& value) noexcept {
             HaylenXrTrackingLight result{};
-            result.header.type = HAYLEN_XR_TRACKING_LIGHT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.ambientIntensity = value.ambientIntensity;
             result.ambientColor = haylen::core::ContractValues::toC(value.ambientColor);
@@ -180,6 +195,9 @@ class TrackingClient final {
 
     // The distance from the camera of a view to the world in every pixel of an image of the depth of the room, which the engine hides what the app draws behind the world with. A point of the viewport of the view, from 0 at its top left to 1 at its bottom right, reads the image at the texture coordinates `u.x * x + u.y * y + u.z` and `v.x * x + v.y * y + v.z`, as the image of the camera does.
     struct Depth {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_DEPTH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.Depth";
+
         std::uint32_t view{};
         std::span<const std::byte> pixels{};
         std::uint32_t width{};
@@ -192,7 +210,7 @@ class TrackingClient final {
 
         [[nodiscard]] static HaylenXrTrackingDepth toC(const Depth& value) noexcept {
             HaylenXrTrackingDepth result{};
-            result.header.type = HAYLEN_XR_TRACKING_DEPTH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.view = value.view;
             result.pixels = haylen::core::ContractValues::toC(value.pixels);
@@ -221,13 +239,16 @@ class TrackingClient final {
 
     // A joint of a hand.
     struct Joint {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_JOINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.Joint";
+
         SessionClient::Location location{};
         float radius{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrTrackingJoint toC(const Joint& value) noexcept {
             HaylenXrTrackingJoint result{};
-            result.header.type = HAYLEN_XR_TRACKING_JOINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.location = SessionClient::Location::toC(value.location);
             result.radius = value.radius;
@@ -244,6 +265,9 @@ class TrackingClient final {
 
     // A hand of the person that the runtime tracks.
     struct Hand {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_HAND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.Hand";
+
         SessionClient::Handedness handedness{};
         float pinch{};
         SessionClient::Location aim{};
@@ -251,7 +275,7 @@ class TrackingClient final {
 
         [[nodiscard]] static HaylenXrTrackingHand toC(const Hand& value) noexcept {
             HaylenXrTrackingHand result{};
-            result.header.type = HAYLEN_XR_TRACKING_HAND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.handedness = static_cast<std::uint32_t>(value.handedness);
             result.pinch = value.pinch;
@@ -270,13 +294,16 @@ class TrackingClient final {
 
     // A joint of a body.
     struct BodyJoint {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_BODY_JOINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.BodyJoint";
+
         SessionClient::Location location{};
         float confidence{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrTrackingBodyJoint toC(const BodyJoint& value) noexcept {
             HaylenXrTrackingBodyJoint result{};
-            result.header.type = HAYLEN_XR_TRACKING_BODY_JOINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.location = SessionClient::Location::toC(value.location);
             result.confidence = value.confidence;
@@ -293,6 +320,9 @@ class TrackingClient final {
 
     // A face that the runtime tracks.
     struct Face {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_FACE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.Face";
+
         SessionClient::Location location{};
         float upperConfidence{};
         float lowerConfidence{};
@@ -300,7 +330,7 @@ class TrackingClient final {
 
         [[nodiscard]] static HaylenXrTrackingFace toC(const Face& value) noexcept {
             HaylenXrTrackingFace result{};
-            result.header.type = HAYLEN_XR_TRACKING_FACE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.location = SessionClient::Location::toC(value.location);
             result.upperConfidence = value.upperConfidence;
@@ -319,6 +349,9 @@ class TrackingClient final {
 
     // A flat surface of the world around the person.
     struct Plane {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_PLANE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.Plane";
+
         std::uint64_t id{};
         SessionClient::Pose pose{};
         TrackingClient::PlaneAlignment alignment{};
@@ -327,7 +360,7 @@ class TrackingClient final {
 
         [[nodiscard]] static HaylenXrTrackingPlane toC(const Plane& value) noexcept {
             HaylenXrTrackingPlane result{};
-            result.header.type = HAYLEN_XR_TRACKING_PLANE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.pose = SessionClient::Pose::toC(value.pose);
@@ -348,6 +381,9 @@ class TrackingClient final {
 
     // A mesh of the surfaces of the world around the person.
     struct SceneMesh {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_SCENE_MESH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.SceneMesh";
+
         std::uint64_t id{};
         SessionClient::Pose pose{};
         std::string_view label{};
@@ -355,7 +391,7 @@ class TrackingClient final {
 
         [[nodiscard]] static HaylenXrTrackingSceneMesh toC(const SceneMesh& value) noexcept {
             HaylenXrTrackingSceneMesh result{};
-            result.header.type = HAYLEN_XR_TRACKING_SCENE_MESH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.pose = SessionClient::Pose::toC(value.pose);
@@ -374,6 +410,9 @@ class TrackingClient final {
 
     // A place fixed to the world, which the runtime follows as it learns more of the world.
     struct Anchor {
+        static constexpr std::uint64_t kType = HAYLEN_XR_TRACKING_ANCHOR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Tracking.Anchor";
+
         std::uint64_t id{};
         SessionClient::Location location{};
         std::string_view persistentId{};
@@ -382,7 +421,7 @@ class TrackingClient final {
 
         [[nodiscard]] static HaylenXrTrackingAnchor toC(const Anchor& value) noexcept {
             HaylenXrTrackingAnchor result{};
-            result.header.type = HAYLEN_XR_TRACKING_ANCHOR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.location = SessionClient::Location::toC(value.location);

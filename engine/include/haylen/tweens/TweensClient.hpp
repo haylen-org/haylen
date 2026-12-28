@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `f81e4f73f15caa82ffa920ddf1e4a9763b049f94c318443a41382ffd708895a6`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `1239501bcbbdefca6cf2eb2eed43988fe5da00c78b81fc71be814c63ed016013`.
 #pragma once
 
 #include <cstdint>
@@ -23,12 +23,15 @@ class TweensClient final {
   public:
     // How tweens move to their end at once.
     struct Completion {
+        static constexpr std::uint64_t kType = HAYLEN_TWEENS_TWEENS_COMPLETION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.tweens.Tweens.Completion";
+
         bool withCallbacks{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTweensTweensCompletion toC(const Completion& value) noexcept {
             HaylenTweensTweensCompletion result{};
-            result.header.type = HAYLEN_TWEENS_TWEENS_COMPLETION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.withCallbacks = value.withCallbacks;
             return result;
@@ -43,13 +46,16 @@ class TweensClient final {
 
     // What the callback of a tween receives once the tween ends.
     struct Finished {
+        static constexpr std::uint64_t kType = HAYLEN_TWEENS_TWEENS_FINISHED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.tweens.Tweens.Finished";
+
         HaylenHandle tween{};
         bool completed{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTweensTweensFinished toC(const Finished& value) noexcept {
             HaylenTweensTweensFinished result{};
-            result.header.type = HAYLEN_TWEENS_TWEENS_FINISHED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tween = value.tween;
             result.completed = value.completed;
@@ -66,6 +72,9 @@ class TweensClient final {
 
     // Where a tween is and how it plays.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_TWEENS_TWEENS_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.tweens.Tweens.State";
+
         double time{};
         float progress{};
         float duration{};
@@ -76,7 +85,7 @@ class TweensClient final {
 
         [[nodiscard]] static HaylenTweensTweensState toC(const State& value) noexcept {
             HaylenTweensTweensState result{};
-            result.header.type = HAYLEN_TWEENS_TWEENS_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.time = value.time;
             result.progress = value.progress;
@@ -101,6 +110,9 @@ class TweensClient final {
 
     // How a tween plays.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_TWEENS_TWEENS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.tweens.Tweens.Options";
+
         haylen::core::Variant from{};
         haylen::core::Variant to{};
         float duration{};
@@ -122,7 +134,7 @@ class TweensClient final {
 
         [[nodiscard]] static HaylenTweensTweensOptions toC(const Options& value) {
             HaylenTweensTweensOptions result{};
-            result.header.type = HAYLEN_TWEENS_TWEENS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.from = haylen::core::ContractValues::toC(value.from);
             result.to = haylen::core::ContractValues::toC(value.to);

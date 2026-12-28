@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `57ce84cb049963ed4c9091fff7fa44eaf1375223fa65d368c9564f2c8d87e3f2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6795856dfc817128ccf0ce7bbc18dfe0400c4cdb3a5e636157826f736f5f8b34`.
 #pragma once
 
 #include <cstddef>
@@ -20,12 +20,15 @@ class NativeCallsClient final {
   public:
     // The plugins whose native part the platform loaded.
     struct Plugins {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_CALLS_PLUGINS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeCalls.Plugins";
+
         std::span<const HaylenString> ids{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformNativeCallsPlugins toC(const Plugins& value) noexcept {
             HaylenPlatformNativeCallsPlugins result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_CALLS_PLUGINS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.ids = value.ids.data();
             result.idsCount = value.ids.size();
@@ -41,6 +44,9 @@ class NativeCallsClient final {
 
     // A call of an app to the native part of a plugin.
     struct Call {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_CALLS_CALL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeCalls.Call";
+
         std::uint64_t id{};
         std::string_view method{};
         std::string_view params{};
@@ -50,7 +56,7 @@ class NativeCallsClient final {
 
         [[nodiscard]] static HaylenPlatformNativeCallsCall toC(const Call& value) noexcept {
             HaylenPlatformNativeCallsCall result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_CALLS_CALL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.method = haylen::core::ContractValues::toC(value.method);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `a5bbe7fc030365ec69e667a598e3ce6fb1b3d04c9858f9187297766a27444155`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `5e88b63c3b78cf19433ea63b3778f46d889af04f943bca7316ec3f97e91dc77a`.
 #pragma once
 
 #include <cstdint>
@@ -16,13 +16,16 @@ class LoadingViewClient final {
   public:
     // How far the load of the next scene is.
     struct Progress {
+        static constexpr std::uint64_t kType = HAYLEN_SCENES_LOADING_VIEW_PROGRESS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.scenes.LoadingView.Progress";
+
         float value{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenScenesLoadingViewProgress toC(const Progress& value) noexcept {
             HaylenScenesLoadingViewProgress result{};
-            result.header.type = HAYLEN_SCENES_LOADING_VIEW_PROGRESS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.value = value.value;
             result.message = haylen::core::ContractValues::toC(value.message);

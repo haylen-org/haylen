@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0dd3f341dce5d2b738aff0a3b3200d78380cde931ca2515391be29b6465a57af`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `53f639a93cae0b64e7b381a61ae13dfb04b52717cf29a6467cee4df97d15cb46`.
 #pragma once
 
 #include <cstddef>
@@ -18,6 +18,9 @@ class EffectClient final {
   public:
     // The format of the frames that an effect processes.
     struct Format {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_EFFECT_FORMAT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Effect.Format";
+
         std::uint32_t sampleRate{};
         std::uint32_t channels{};
         std::uint32_t maxFrames{};
@@ -25,7 +28,7 @@ class EffectClient final {
 
         [[nodiscard]] static HaylenAudioEffectFormat toC(const Format& value) noexcept {
             HaylenAudioEffectFormat result{};
-            result.header.type = HAYLEN_AUDIO_EFFECT_FORMAT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;

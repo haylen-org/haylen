@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `de82a51d40915acc29a0ef0b11de2f225b5d05b72055f6258a4bb4fb5a2211aa`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `e8f5be20dc7ca6a50ba47faeb0fc52c92f3a1ea2493b3149eebfa3f818fb5d55`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class Skeleton3DClient final {
   public:
     // A place, a turn and a scale, such as those of a bone in the space of its parent.
     struct Transform {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_SKELETON3D_TRANSFORM_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Skeleton3D.Transform";
+
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
         haylen::math::Vec3 scale{};
@@ -25,7 +28,7 @@ class Skeleton3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DSkeleton3DTransform toC(const Transform& value) noexcept {
             HaylenAnimation3DSkeleton3DTransform result{};
-            result.header.type = HAYLEN_ANIMATION3D_SKELETON3D_TRANSFORM_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.rotation = haylen::core::ContractValues::toC(value.rotation);
@@ -44,6 +47,9 @@ class Skeleton3DClient final {
 
     // A bone of a skeleton.
     struct Bone {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_SKELETON3D_BONE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Skeleton3D.Bone";
+
         std::string_view name{};
         std::int64_t parent{};
         Skeleton3DClient::Transform rest{};
@@ -51,7 +57,7 @@ class Skeleton3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DSkeleton3DBone toC(const Bone& value) noexcept {
             HaylenAnimation3DSkeleton3DBone result{};
-            result.header.type = HAYLEN_ANIMATION3D_SKELETON3D_BONE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.parent = value.parent;

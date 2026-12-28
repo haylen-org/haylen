@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `56cbc642ad31cecac914b0ed11b6e8c9adfb214c06a04763494d889d8f922f46`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7028e7553dba4f24a5d78dab2218b9723bba6b679dd2e3f4572c0ee4538819ae`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/ProcessModeSourceClient.hpp"
 #include "haylen/core/Variant.hpp"
@@ -303,7 +304,7 @@ class TweensClientBinding final {
     }
 
     static void pushCTweensTweensFinished(lua_State* L, const void* value) {
-        pushTweensTweensFinished(L, haylen::tweens::TweensClient::Finished::fromC(*static_cast<const HaylenTweensTweensFinished*>(value)));
+        pushTweensTweensFinished(L, haylen::core::ContractStruct::read<haylen::tweens::TweensClient::Finished>(value));
     }
 
     static void pushTweensTweensFinished(lua_State* L, const haylen::tweens::TweensClient::Finished& value) {

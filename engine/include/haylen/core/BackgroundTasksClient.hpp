@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `65a27ce0dfa259053e0149cafb325082a70263957f8766ff7b00fd2c50f3cc21`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c7dc32d1558a854773bf1a4d8cdd1d52a5dfffaba850cd81ef2cadd36e6d9f46`.
 #pragma once
 
 #include <cstdint>
@@ -17,13 +17,16 @@ class BackgroundTasksClient final {
   public:
     // What a background task is.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_BACKGROUND_TASKS_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.BackgroundTasks.Description";
+
         std::string_view name{};
         float seconds{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreBackgroundTasksDescription toC(const Description& value) noexcept {
             HaylenCoreBackgroundTasksDescription result{};
-            result.header.type = HAYLEN_CORE_BACKGROUND_TASKS_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = core::ContractValues::toC(value.name);
             result.seconds = value.seconds;

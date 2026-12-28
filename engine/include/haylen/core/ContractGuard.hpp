@@ -128,7 +128,7 @@ class ContractGuard final {
         }
     }
 
-    // Runs the body of a function with errors once its call passed the development checks, whose failure becomes the result of the call.
+    // Runs the body of a function with errors once its call passed the checks of the contract, whose failure becomes the result of the call.
     template <std::invocable Body> static HaylenResult run(HaylenError* error, const ContractChecks::Call& checked, Body&& body) noexcept {
         if (const HaylenResult refused = ContractChecks::refuse(error, checked); refused != HAYLEN_RESULT_OK) {
             return refused;
@@ -143,7 +143,7 @@ class ContractGuard final {
         return run(error, [&] { body(handed); });
     }
 
-    // Runs the body of such a function once its call passed the development checks, and releases what a call that failed them hands over.
+    // Runs the body of such a function once its call passed the checks of the contract, and releases what a call that failed them hands over.
     template <std::invocable Release, std::invocable<ContractArguments::Handover<Release>&> Body> static HaylenResult run(HaylenError* error, const ContractChecks::Call& checked, Release release, Body&& body) noexcept {
         ContractArguments::Handover<Release> handed(std::move(release));
         return run(error, checked, [&] { body(handed); });
@@ -155,7 +155,7 @@ class ContractGuard final {
         return body();
     }
 
-    // Runs the body of a function without errors once its call passed the development checks, and answers the empty value of its result for a call that failed them.
+    // Runs the body of a function without errors once its call passed the checks of the contract, and answers the empty value of its result for a call that failed them.
     template <std::invocable Body> static std::invoke_result_t<Body> call(const ContractChecks::Call& checked, Body&& body) noexcept {
         if (!ContractChecks::admit(checked)) {
             return std::invoke_result_t<Body>();
@@ -171,7 +171,7 @@ class ContractGuard final {
         return body(handed);
     }
 
-    // Runs the body of such a function once its call passed the development checks, and releases what a call that failed them hands over.
+    // Runs the body of such a function once its call passed the checks of the contract, and releases what a call that failed them hands over.
     template <std::invocable Release, std::invocable<ContractArguments::Handover<Release>&> Body> static std::invoke_result_t<Body, ContractArguments::Handover<Release>&> call(const ContractChecks::Call& checked, Release release, Body&& body) noexcept {
         static_assert(std::is_nothrow_invocable_v<Body, ContractArguments::Handover<Release>&>, "A function without errors calls only what cannot throw.");
         ContractArguments::Handover<Release> handed(std::move(release));

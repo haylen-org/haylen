@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `c62d3af3489bde0b7b4e069905ae6569d6f5d70f40758e4670851f63d2461976`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `92b2446e5a6921de0ef981abe34eb2b24ffdc1f1b4def97c0b5bace5c6df4a25`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ namespace haylen::animation {
 
 // A layer over the clip of an animator, in 2D and in 3D alike.
 struct AnimatorLayer {
+    static constexpr std::uint64_t kType = HAYLEN_ANIMATION_ANIMATOR_LAYER_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.animation.AnimatorLayer";
+
     std::string_view clip{};
     LayerMode mode{};
     float weight{};
@@ -28,7 +31,7 @@ struct AnimatorLayer {
 
     [[nodiscard]] static HaylenAnimationAnimatorLayer toC(const AnimatorLayer& value) noexcept {
         HaylenAnimationAnimatorLayer result{};
-        result.header.type = HAYLEN_ANIMATION_ANIMATOR_LAYER_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.clip = haylen::core::ContractValues::toC(value.clip);
         result.mode = static_cast<std::uint32_t>(value.mode);

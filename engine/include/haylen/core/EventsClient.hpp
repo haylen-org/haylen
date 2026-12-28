@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `0a6786cc9a5219b80ab164296a1e3f6fdea7d069abc1c913d59479b39b745d93`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e403cc8420fa44a212035a0bdd60e669a62b22ec0de82c0ca5314c933497db0e`.
 #pragma once
 
 #include <cstdint>
@@ -16,13 +16,16 @@ class EventsClient final {
   public:
     // An event that reaches a listener, valid while the listener runs.
     struct Delivery {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_EVENTS_DELIVERY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Events.Delivery";
+
         HaylenInstance event{};
         std::string_view channel{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreEventsDelivery toC(const Delivery& value) noexcept {
             HaylenCoreEventsDelivery result{};
-            result.header.type = HAYLEN_CORE_EVENTS_DELIVERY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.event = value.event;
             result.channel = core::ContractValues::toC(value.channel);
@@ -39,6 +42,9 @@ class EventsClient final {
 
     // How a listener hears an event.
     struct ListenOptions {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_EVENTS_LISTEN_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Events.ListenOptions";
+
         HaylenOwner owner{};
         std::int32_t priority{};
         std::string_view channel{};
@@ -46,7 +52,7 @@ class EventsClient final {
 
         [[nodiscard]] static HaylenCoreEventsListenOptions toC(const ListenOptions& value) noexcept {
             HaylenCoreEventsListenOptions result{};
-            result.header.type = HAYLEN_CORE_EVENTS_LISTEN_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             result.priority = value.priority;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lighting2d.json`, and the digest of the rest of the file is `cbfd6dcdd54566270b92b3f5b3cce80a0cbeaa7ebc55e13ebf58fbffb98a09e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/lighting2d.json`, and the digest of the rest of the file is `81f7b0a91f8666a07c85c11e79b748e10090b784f71c9590f74549e79a4c0655`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class Lighting2DClient final {
   public:
     // What asks for the light at a point.
     struct Query {
+        static constexpr std::uint64_t kType = HAYLEN_LIGHTING2D_LIGHTING2D_QUERY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.lighting2d.Lighting2D.Query";
+
         haylen::math::Color ambient{0.0F, 0.0F, 0.0F, 0.0F};
         std::uint32_t lightMask{};
         std::int32_t layer{};
@@ -26,7 +29,7 @@ class Lighting2DClient final {
 
         [[nodiscard]] static HaylenLighting2DLighting2DQuery toC(const Query& value) noexcept {
             HaylenLighting2DLighting2DQuery result{};
-            result.header.type = HAYLEN_LIGHTING2D_LIGHTING2D_QUERY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.ambient = haylen::core::ContractValues::toC(value.ambient);
             result.lightMask = value.lightMask;

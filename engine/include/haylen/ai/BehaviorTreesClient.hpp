@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `be9b8139e8a6c6400d8d8331955d03e56aeadc566d30632b914d1cea74442133`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `4d245cf79a0006f86cf6e3ea5e15eb4ed59c80f648b6a7658f3161344d0bf374`.
 #pragma once
 
 #include <cstdint>
@@ -18,13 +18,16 @@ class BehaviorTreesClient final {
   public:
     // The description of a tree and the values that its blackboard starts with.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_AI_BEHAVIOR_TREES_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.BehaviorTrees.Options";
+
         haylen::core::Variant description{};
         haylen::core::Variant blackboard{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAiBehaviorTreesOptions toC(const Options& value) {
             HaylenAiBehaviorTreesOptions result{};
-            result.header.type = HAYLEN_AI_BEHAVIOR_TREES_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.description = haylen::core::ContractValues::toC(value.description);
             result.blackboard = haylen::core::ContractValues::toC(value.blackboard);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `857a0e8bf58b0b8ca8e4b77d36e8e06b232f3f72850cbbcd9176b11cf8416a57`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `41748ecd1861a864166fb239a5bf15366a3518ed913d454fbe270877741e2185`.
 #pragma once
 
 #include <array>
@@ -34,6 +34,9 @@ class Clips3DClient final {
 
     // The keys of one property of one target.
     struct Track {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_CLIPS3D_TRACK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Clips3D.Track";
+
         std::string_view target{};
         std::string_view property{};
         Clips3DClient::KeyType type{};
@@ -49,7 +52,7 @@ class Clips3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DClips3DTrack toC(const Track& value) noexcept {
             HaylenAnimation3DClips3DTrack result{};
-            result.header.type = HAYLEN_ANIMATION3D_CLIPS3D_TRACK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.target = haylen::core::ContractValues::toC(value.target);
             result.property = haylen::core::ContractValues::toC(value.property);
@@ -88,6 +91,9 @@ class Clips3DClient final {
 
     // A named moment of a clip, such as a footstep, which the event `event` of the component `animator3d` tells.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_CLIPS3D_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Clips3D.Event";
+
         float time{};
         std::string_view name{};
         haylen::core::Variant data{};
@@ -95,7 +101,7 @@ class Clips3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DClips3DEvent toC(const Event& value) {
             HaylenAnimation3DClips3DEvent result{};
-            result.header.type = HAYLEN_ANIMATION3D_CLIPS3D_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.time = value.time;
             result.name = haylen::core::ContractValues::toC(value.name);
@@ -114,6 +120,9 @@ class Clips3DClient final {
 
     // What a clip is made of.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION3D_CLIPS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation3d.Clips3D.Options";
+
         std::string_view name{};
         std::span<const HaylenAnimation3DClips3DTrack> tracks{};
         std::span<const HaylenAnimation3DClips3DEvent> events{};
@@ -122,7 +131,7 @@ class Clips3DClient final {
 
         [[nodiscard]] static HaylenAnimation3DClips3DOptions toC(const Options& value) noexcept {
             HaylenAnimation3DClips3DOptions result{};
-            result.header.type = HAYLEN_ANIMATION3D_CLIPS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.tracks = value.tracks.data();

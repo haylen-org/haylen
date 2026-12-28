@@ -21,6 +21,7 @@
 #include "haylen/2d/navigation/NavQueryFilter2D.hpp"
 #include "haylen/2d/navigation/SourceGeometry2D.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::navigation2d {
@@ -103,10 +104,9 @@ class ContractTypes2D final {
     static const NavQueryFilter2D kDefaultFilter;
 
     template <typename Item> static void keep(void* user, const void* item) noexcept {
-        using CForm = decltype(Item::toC(std::declval<const Item&>()));
         // clang-format off
         platform::BoundaryGuard::run(__func__, [user, item] {
-            static_cast<std::vector<Item>*>(user)->push_back(Item::fromC(*static_cast<const CForm*>(item)));
+            static_cast<std::vector<Item>*>(user)->push_back(core::ContractStruct::read<Item>(item));
         });
         // clang-format on
     }

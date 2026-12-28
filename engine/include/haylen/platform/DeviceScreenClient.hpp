@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `646051831d5b4f413e080ef390dcff60fc3f7c696dc59d802aea36f49bed1e25`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `be1176d7e4e0762b2e54c8762f1cf040069079283af9f24584499b61ff790ebb`.
 #pragma once
 
 #include <array>
@@ -58,6 +58,9 @@ class DeviceScreenClient final {
 
     // The fold of a foldable device, or the hinge between the two screens of a dual-screen device, across the window.
     struct Fold {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_DEVICE_SCREEN_FOLD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.DeviceScreen.Fold";
+
         bool present{};
         haylen::math::Rect2D bounds{};
         DeviceScreenClient::FoldAxis axis{};
@@ -68,7 +71,7 @@ class DeviceScreenClient final {
 
         [[nodiscard]] static HaylenPlatformDeviceScreenFold toC(const Fold& value) noexcept {
             HaylenPlatformDeviceScreenFold result{};
-            result.header.type = HAYLEN_PLATFORM_DEVICE_SCREEN_FOLD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.present = value.present;
             result.bounds = haylen::core::ContractValues::toC(value.bounds);
@@ -93,12 +96,15 @@ class DeviceScreenClient final {
 
     // The parts of the screen over the window that show no content, such as a notch or the hole of a camera.
     struct Cutouts {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_DEVICE_SCREEN_CUTOUTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.DeviceScreen.Cutouts";
+
         std::span<const HaylenRect> areas{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformDeviceScreenCutouts toC(const Cutouts& value) noexcept {
             HaylenPlatformDeviceScreenCutouts result{};
-            result.header.type = HAYLEN_PLATFORM_DEVICE_SCREEN_CUTOUTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.areas = value.areas.data();
             result.areasCount = value.areas.size();
@@ -114,6 +120,9 @@ class DeviceScreenClient final {
 
     // The ambient mode of the screen of a watch, which keeps the app on the screen dimmed and still while the person does not look at it.
     struct Ambient {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_DEVICE_SCREEN_AMBIENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.DeviceScreen.Ambient";
+
         bool active{};
         bool lowBit{};
         bool burnInProtection{};
@@ -121,7 +130,7 @@ class DeviceScreenClient final {
 
         [[nodiscard]] static HaylenPlatformDeviceScreenAmbient toC(const Ambient& value) noexcept {
             HaylenPlatformDeviceScreenAmbient result{};
-            result.header.type = HAYLEN_PLATFORM_DEVICE_SCREEN_AMBIENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.active = value.active;
             result.lowBit = value.lowBit;

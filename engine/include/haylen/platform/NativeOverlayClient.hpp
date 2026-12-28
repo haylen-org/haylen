@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1586c0b873b9d8c19cf3f38f487feade5bbee2d2bd7bcdb0b1ef4fe78ad0115b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `38a0b202919fb7c6e422f2a7fe1c3ecc90283c93e80a355a6121810423a88245`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class NativeOverlayClient final {
   public:
     // Where an overlay lies in one frame.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_OVERLAY_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeOverlay.Frame";
+
         haylen::math::Rect2D rect{};
         std::uint32_t layer{};
         bool visible{};
@@ -25,7 +28,7 @@ class NativeOverlayClient final {
 
         [[nodiscard]] static HaylenPlatformNativeOverlayFrame toC(const Frame& value) noexcept {
             HaylenPlatformNativeOverlayFrame result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_OVERLAY_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.rect = haylen::core::ContractValues::toC(value.rect);
             result.layer = value.layer;

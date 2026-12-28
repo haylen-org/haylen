@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `1e840b7f4cbfeb37d7a4637e1d31f76aaedb2810e717f849bf4ef2ed90842f09`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `8aebc0610fb54d8437703968bdf113e009100778cc11ae57a5f5c7b14460b3bf`.
 #pragma once
 
 #include <array>
@@ -28,13 +28,16 @@ class PaintersClient final {
   public:
     // The most strokes that a painter painted.
     struct Record {
+        static constexpr std::uint64_t kType = HAYLEN_TEST_PAINTERS_RECORD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.test.Painters.Record";
+
         PainterClient painter{};
         std::uint32_t strokes{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTestPaintersRecord toC(const Record& value) noexcept {
             HaylenTestPaintersRecord result{};
-            result.header.type = HAYLEN_TEST_PAINTERS_RECORD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.painter = value.painter.getObject();
             result.strokes = value.strokes;
@@ -51,6 +54,9 @@ class PaintersClient final {
 
     // The painters painted, which every listener of the type hears.
     struct Painted {
+        static constexpr std::uint64_t kType = HAYLEN_TEST_PAINTERS_PAINTED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.test.Painters.Painted";
+
         std::int64_t strokes{};
         std::uint32_t painters{};
         std::string_view label{};
@@ -62,7 +68,7 @@ class PaintersClient final {
 
         [[nodiscard]] static HaylenTestPaintersPainted toC(const Painted& value) noexcept {
             HaylenTestPaintersPainted result{};
-            result.header.type = HAYLEN_TEST_PAINTERS_PAINTED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.strokes = value.strokes;
             result.painters = value.painters;

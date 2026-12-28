@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `a472154db1309ceaa8c254bb9efa58387523689d8cd219ef76ec63a69c8534d4`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `9a35241acf7ae2d6ab83019ac70e9371c6d84fc28bba8a20315d23407b6184f2`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class FontFamiliesClient final {
   public:
     // The fonts of a family, each the path of a font asset, such as `@brand-kit/fonts/text.ttf`, or an empty text for a face that the family lacks, which the engine draws from a face it has.
     struct Family {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_FONT_FAMILIES_FAMILY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.FontFamilies.Family";
+
         std::string_view regular{};
         std::string_view bold{};
         std::string_view italic{};
@@ -28,7 +31,7 @@ class FontFamiliesClient final {
 
         [[nodiscard]] static HaylenTextFontFamiliesFamily toC(const Family& value) noexcept {
             HaylenTextFontFamiliesFamily result{};
-            result.header.type = HAYLEN_TEXT_FONT_FAMILIES_FAMILY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.regular = haylen::core::ContractValues::toC(value.regular);
             result.bold = haylen::core::ContractValues::toC(value.bold);

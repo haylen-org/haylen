@@ -11,6 +11,7 @@
 
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "varn/dataview/DataView.h"
@@ -57,7 +58,7 @@ void ContractKeyProvider::requestKey(const KeyId& id, std::function<void(bool)> 
 void ContractKeyProvider::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const KeyProviderClient::KeyId listed = KeyProviderClient::KeyId::fromC(*static_cast<const HaylenContentKeyProviderKeyId*>(item));
+        const KeyProviderClient::KeyId listed = core::ContractStruct::read<KeyProviderClient::KeyId>(item);
         KeyId id{};
         if (listed.id.size() != id.size()) {
             throw std::invalid_argument(std::format("A provider of content keys of a plugin listed a key ID of {} bytes, and a key ID holds {}.", listed.id.size(), id.size()));

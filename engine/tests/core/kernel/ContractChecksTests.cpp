@@ -29,25 +29,18 @@
 
 namespace haylen::core {
 
-// The checks of a development build refuse a call into a provider of the kernel that breaks the contract, with a sentence that names the service and the function, before the provider runs.
+// The checks refuse a call into a provider of the kernel that breaks the contract, with a sentence that names the service and the function, before the provider runs.
 class ContractChecksTest : public ::testing::Test {
   protected:
-    // The checks run for the test whatever the build, and a failed check of a function without errors reaches the log, as the kernel of a development build makes it.
+    // The check of the thread runs for the test whatever the build.
     void SetUp() override {
-        enabled = ContractChecks::isEnabled();
-        ContractChecks::enable(&ContractChecksTest::report);
+        checkedThread = ContractChecks::setThreadCheck(true);
         FrameThread::set(std::this_thread::get_id());
     }
 
     void TearDown() override {
         FrameThread::set(std::thread::id());
-        if (!enabled) {
-            ContractChecks::disable();
-        }
-    }
-
-    static void report(std::string_view message) {
-        Log::error("{}", message);
+        ContractChecks::setThreadCheck(checkedThread);
     }
 
     [[nodiscard]] HaylenObject findService(std::string_view service) {
@@ -103,8 +96,8 @@ class ContractChecksTest : public ::testing::Test {
 
     static constexpr std::string_view kMessage = "A plugin of C wrote this record.";
 
-    bool enabled = false;
     Kernel kernel;
+    bool checkedThread = false;
 };
 
 TEST_F(ContractChecksTest, RefusesAFunctionOfTheFrameThreadOnAnotherThread) {
@@ -149,7 +142,8 @@ TEST_F(ContractChecksTest, RefusesAFunctionOfTheFrameThreadOnAnotherThread) {
     EXPECT_EQ(plugins.getCount(), 1U);
 }
 
-TEST_F(ContractChecksTest, RefusesAStructOfAnotherType) {
+TEST_F(ContractChecksTest, RefusesAStructOfAnotherTypeInEveryBuild) {
+    ContractChecks::setThreadCheck(false);
     HaylenCoreLogRecord record = makeRecord(kMessage);
     record.header.type = HAYLEN_CORE_PLUGINS_INFO_TYPE;
 

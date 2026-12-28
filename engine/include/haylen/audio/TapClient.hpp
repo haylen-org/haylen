@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1cbdf8267e702854eadb943a9e9ef93c5dbeeb81bd40e27dd40008f9214b1384`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `06d0061f0fa7f1639d45b55b4602f2c7bbbf98f5563ee47866e2238b30988b31`.
 #pragma once
 
 #include <cstdint>
@@ -15,13 +15,16 @@ class TapClient final {
   public:
     // The format of the frames of a tap.
     struct Format {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_TAP_FORMAT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Tap.Format";
+
         std::uint32_t sampleRate{};
         std::uint32_t channels{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAudioTapFormat toC(const Format& value) noexcept {
             HaylenAudioTapFormat result{};
-            result.header.type = HAYLEN_AUDIO_TAP_FORMAT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;

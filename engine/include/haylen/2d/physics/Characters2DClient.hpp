@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `16eafff23027b1c033339c60b286a38b5295eccf4b05ae80cfda1c8554b30a1b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `fa1b80cd2c19af4a4edee35a1cddd0eb9b18c25cee7706483afbe73066d7a830`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class Characters2DClient final {
   public:
     // A new rigid character, whose every option counts as it is.
     struct RigidOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_CHARACTERS2D_RIGID_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Characters2D.RigidOptions";
+
         HaylenHandle shape{};
         haylen::math::Vec2 position{};
         float maxSlopeAngle{};
@@ -30,7 +33,7 @@ class Characters2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DCharacters2DRigidOptions toC(const RigidOptions& value) noexcept {
             HaylenPhysics2DCharacters2DRigidOptions result{};
-            result.header.type = HAYLEN_PHYSICS2D_CHARACTERS2D_RIGID_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -57,12 +60,15 @@ class Characters2DClient final {
 
     // The settings of a rigid character that change while it lives, while the others are those of its body.
     struct RigidSettings {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_CHARACTERS2D_RIGID_SETTINGS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Characters2D.RigidSettings";
+
         float maxSlopeAngle{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DCharacters2DRigidSettings toC(const RigidSettings& value) noexcept {
             HaylenPhysics2DCharacters2DRigidSettings result{};
-            result.header.type = HAYLEN_PHYSICS2D_CHARACTERS2D_RIGID_SETTINGS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.maxSlopeAngle = value.maxSlopeAngle;
             return result;
@@ -77,12 +83,15 @@ class Characters2DClient final {
 
     // A character of a world.
     struct CharacterEntry {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_CHARACTERS2D_CHARACTER_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Characters2D.CharacterEntry";
+
         HaylenHandle character{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DCharacters2DCharacterEntry toC(const CharacterEntry& value) noexcept {
             HaylenPhysics2DCharacters2DCharacterEntry result{};
-            result.header.type = HAYLEN_PHYSICS2D_CHARACTERS2D_CHARACTER_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.character = value.character;
             return result;

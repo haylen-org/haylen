@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6bd24c1bcc5f6f7952b96d34e9f91c623cfc0f84366965aa341557a0f4eea7cb`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `25dbd7d5784679bf2d83d9bfa0069b4a8091ad865e7a52eb713f1c1a0ea5d9cb`.
 #pragma once
 
 #include <array>
@@ -29,6 +29,9 @@ class AuthenticatorClient final {
 
     // How a sign-in ended, with the account, which stays valid while the callback runs.
     struct SignIn {
+        static constexpr std::uint64_t kType = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Authenticator.SignIn";
+
         AuthenticatorClient::Outcome outcome{};
         std::string_view account{};
         std::string_view name{};
@@ -38,7 +41,7 @@ class AuthenticatorClient final {
 
         [[nodiscard]] static HaylenNetAuthenticatorSignIn toC(const SignIn& value) noexcept {
             HaylenNetAuthenticatorSignIn result{};
-            result.header.type = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.account = haylen::core::ContractValues::toC(value.account);

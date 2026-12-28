@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d5d0706f4553b542e401cecc018e6250888cfd46310180781002a01e52d7e378`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `bbb32a7aa034dac18f50cded0c713a60b0057670076886358fc63b7af9f63e32`.
 #pragma once
 
 #include <array>
@@ -24,6 +24,9 @@ class PluginsClient final {
 
     // What the plugin set knows of a plugin, whose texts stay valid while its engine lives, or while the process lives for a plugin of the process.
     struct Info {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_PLUGINS_INFO_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Plugins.Info";
+
         std::string_view id{};
         std::string_view name{};
         std::string_view version{};
@@ -33,7 +36,7 @@ class PluginsClient final {
 
         [[nodiscard]] static HaylenCorePluginsInfo toC(const Info& value) noexcept {
             HaylenCorePluginsInfo result{};
-            result.header.type = HAYLEN_CORE_PLUGINS_INFO_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = core::ContractValues::toC(value.id);
             result.name = core::ContractValues::toC(value.name);

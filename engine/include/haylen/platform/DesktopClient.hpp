@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fa6c55e27eee332384764c3afbc691f6e40cd115368e5f77bdd6081258757d6d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `735a21919a92d3beef67dce574b3112e78842a0ab11dc7bf2032f0ce66eb049b`.
 #pragma once
 
 #include <array>
@@ -31,6 +31,9 @@ class DesktopClient final {
 
     // The options of the window that the platform turns into its decorations, window levels and hints at once, because they depend on each other there.
     struct Style {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_DESKTOP_STYLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Desktop.Style";
+
         bool transparent{};
         bool resizable{};
         bool decorated{};
@@ -40,7 +43,7 @@ class DesktopClient final {
 
         [[nodiscard]] static HaylenPlatformDesktopStyle toC(const Style& value) noexcept {
             HaylenPlatformDesktopStyle result{};
-            result.header.type = HAYLEN_PLATFORM_DESKTOP_STYLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.transparent = value.transparent;
             result.resizable = value.resizable;
@@ -63,12 +66,15 @@ class DesktopClient final {
 
     // A polygon of the window where the app keeps the mouse.
     struct Region {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_DESKTOP_REGION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Desktop.Region";
+
         std::span<const HaylenVec2> points{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformDesktopRegion toC(const Region& value) noexcept {
             HaylenPlatformDesktopRegion result{};
-            result.header.type = HAYLEN_PLATFORM_DESKTOP_REGION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.points = value.points.data();
             result.pointsCount = value.points.size();
@@ -84,6 +90,9 @@ class DesktopClient final {
 
     // What the window system of the session keeps to itself, so the window of the app takes only the rest of its options.
     struct Limits {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_DESKTOP_LIMITS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Desktop.Limits";
+
         bool placesWindows{};
         bool choosesLevels{};
         bool listsEveryWindow{};
@@ -91,7 +100,7 @@ class DesktopClient final {
 
         [[nodiscard]] static HaylenPlatformDesktopLimits toC(const Limits& value) noexcept {
             HaylenPlatformDesktopLimits result{};
-            result.header.type = HAYLEN_PLATFORM_DESKTOP_LIMITS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.placesWindows = value.placesWindows;
             result.choosesLevels = value.choosesLevels;

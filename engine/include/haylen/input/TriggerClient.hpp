@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d2a5f2ac159ccb44f01c727a1be5c061f256382ccb8d5452b7c5f6a4e8060fc9`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3ab6fca138010750bdb75c09c327911edd28c5c1aa89f709ec7f6af21d1bd5de`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class TriggerClient final {
   public:
     // What the bindings of an action did in one update.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_TRIGGER_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Trigger.Frame";
+
         std::string_view action{};
         bool bound{};
         float boundSeconds{};
@@ -26,7 +29,7 @@ class TriggerClient final {
 
         [[nodiscard]] static HaylenInputTriggerFrame toC(const Frame& value) noexcept {
             HaylenInputTriggerFrame result{};
-            result.header.type = HAYLEN_INPUT_TRIGGER_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.action = haylen::core::ContractValues::toC(value.action);
             result.bound = value.bound;
@@ -51,13 +54,16 @@ class TriggerClient final {
 
     // What the trigger decided.
     struct Press {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_TRIGGER_PRESS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Trigger.Press";
+
         bool down{};
         double memory{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputTriggerPress toC(const Press& value) noexcept {
             HaylenInputTriggerPress result{};
-            result.header.type = HAYLEN_INPUT_TRIGGER_PRESS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.down = value.down;
             result.memory = value.memory;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `dcc4a6a424a3f2bbdc97bb479c6990e14004e66e0e3a56ad282cd96b4f6f5ee0`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `20a81ce9cc26373303392317398d513052f58c594a2a317aab22d5eefdb02665`.
 #pragma once
 
 #include <cstdint>
@@ -16,13 +16,16 @@ class FilePreviewsClient final {
   public:
     // The node that shows a file.
     struct View {
+        static constexpr std::uint64_t kType = HAYLEN_UI_FILE_PREVIEWS_VIEW_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.FilePreviews.View";
+
         std::string_view kind{};
         std::string_view property{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiFilePreviewsView toC(const View& value) noexcept {
             HaylenUiFilePreviewsView result{};
-            result.header.type = HAYLEN_UI_FILE_PREVIEWS_VIEW_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = haylen::core::ContractValues::toC(value.kind);
             result.property = haylen::core::ContractValues::toC(value.property);

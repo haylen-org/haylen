@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `536b58a3f02b3ce80eaa73be0e8dda9eab957f36cd0c5947b114fcd008267e35`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1c0a94175ab38a68ce3a4bc79858f6c4aefba8c49115eb498fa3f58490c927fb`.
 #pragma once
 
 #include <array>
@@ -26,6 +26,9 @@ class AudioSessionClient final {
 
     // The session that the requests of the app combine into.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_AUDIO_SESSION_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.AudioSession.State";
+
         bool active{};
         AudioSessionClient::Category category{};
         bool record{};
@@ -35,7 +38,7 @@ class AudioSessionClient final {
 
         [[nodiscard]] static HaylenPlatformAudioSessionState toC(const State& value) noexcept {
             HaylenPlatformAudioSessionState result{};
-            result.header.type = HAYLEN_PLATFORM_AUDIO_SESSION_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.active = value.active;
             result.category = static_cast<std::uint32_t>(value.category);

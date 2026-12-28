@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `09d7de91b029316a4901ed45eff4c84310ea083836cbdbde8976a2d78970dced`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1e0816d91b861e1631ff3fe1c385a2564b4206d9410a7cd1d6f9dc2e4801e0f5`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/EventsClient.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -68,7 +69,7 @@ class EventsClientBinding final {
     }
 
     static void pushCCoreEventsDelivery(lua_State* L, const void* value) {
-        pushCoreEventsDelivery(L, haylen::core::EventsClient::Delivery::fromC(*static_cast<const HaylenCoreEventsDelivery*>(value)));
+        pushCoreEventsDelivery(L, haylen::core::ContractStruct::read<haylen::core::EventsClient::Delivery>(value));
     }
 
     static void pushCoreEventsDelivery(lua_State* L, const haylen::core::EventsClient::Delivery& value) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e76192b13f2fcdeaa5070bcad57573cf643eec78afa57451805df6c7746a76d8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fa71ede2324123843640e5fffd5b183e0a426256b534a9e1e077f63f0c53b391`.
 #pragma once
 
 #include <array>
@@ -32,6 +32,9 @@ class StreamsClient final {
 
     // The video stream to open.
     struct VideoOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_STREAMS_VIDEO_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Streams.VideoOptions";
+
         std::string_view plugin{};
         std::string_view name{};
         StreamsClient::PixelFormat format{};
@@ -41,7 +44,7 @@ class StreamsClient final {
 
         [[nodiscard]] static HaylenPlatformStreamsVideoOptions toC(const VideoOptions& value) noexcept {
             HaylenPlatformStreamsVideoOptions result{};
-            result.header.type = HAYLEN_PLATFORM_STREAMS_VIDEO_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.plugin = haylen::core::ContractValues::toC(value.plugin);
             result.name = haylen::core::ContractValues::toC(value.name);
@@ -64,6 +67,9 @@ class StreamsClient final {
 
     // The audio stream to open.
     struct AudioOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_STREAMS_AUDIO_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Streams.AudioOptions";
+
         std::string_view plugin{};
         std::string_view name{};
         std::uint32_t sampleRate{};
@@ -74,7 +80,7 @@ class StreamsClient final {
 
         [[nodiscard]] static HaylenPlatformStreamsAudioOptions toC(const AudioOptions& value) noexcept {
             HaylenPlatformStreamsAudioOptions result{};
-            result.header.type = HAYLEN_PLATFORM_STREAMS_AUDIO_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.plugin = haylen::core::ContractValues::toC(value.plugin);
             result.name = haylen::core::ContractValues::toC(value.name);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `ada346030b9dec3a46813efe9c9c58b95d1e11cd47ddc583bd10da0e85ac7460`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `838439836a99f6130226c948077f0ddac051d9f7916ebbffcfd586a5f8521f21`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class SettingsClient final {
   public:
     // The settings of the gestures of the engine, each beside whether it is set.
     struct Gestures {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_SETTINGS_GESTURES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Settings.Gestures";
+
         bool hasTapMaxDuration{};
         float tapMaxDuration{};
         bool hasTapMaxMovement{};
@@ -40,7 +43,7 @@ class SettingsClient final {
 
         [[nodiscard]] static HaylenInputSettingsGestures toC(const Gestures& value) noexcept {
             HaylenInputSettingsGestures result{};
-            result.header.type = HAYLEN_INPUT_SETTINGS_GESTURES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.hasTapMaxDuration = value.hasTapMaxDuration;
             result.tapMaxDuration = value.tapMaxDuration;
@@ -93,6 +96,9 @@ class SettingsClient final {
 
     // Settings of the input, each beside whether it is set.
     struct Values {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_SETTINGS_VALUES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Settings.Values";
+
         bool hasGamepadDeadzone{};
         float gamepadDeadzone{};
         bool hasScrollSpeed{};
@@ -106,7 +112,7 @@ class SettingsClient final {
 
         [[nodiscard]] static HaylenInputSettingsValues toC(const Values& value) noexcept {
             HaylenInputSettingsValues result{};
-            result.header.type = HAYLEN_INPUT_SETTINGS_VALUES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.hasGamepadDeadzone = value.hasGamepadDeadzone;
             result.gamepadDeadzone = value.gamepadDeadzone;

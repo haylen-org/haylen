@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `111a628c20e792238a70fbf1b23fd769fd8f75decec9a4aca0e8ef2be7774bbe`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `3b316f9e894d518435a98b43966936511b45e1e30cb58632b153d34f414186f1`.
 #pragma once
 
 #include <array>
@@ -27,6 +27,9 @@ class InputClient final {
 
     // The recording that the app asks for.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_INPUT_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Input.Request";
+
         std::uint32_t sampleRate{};
         std::uint32_t channels{};
         InputClient::Processing processing{};
@@ -34,7 +37,7 @@ class InputClient final {
 
         [[nodiscard]] static HaylenAudioInputRequest toC(const Request& value) noexcept {
             HaylenAudioInputRequest result{};
-            result.header.type = HAYLEN_AUDIO_INPUT_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;

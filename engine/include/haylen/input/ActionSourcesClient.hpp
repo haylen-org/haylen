@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `ab7d9b2d3e92ce97724e4ecb31ac8d231e98dece6d2707824fc337950a162a5f`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `434b5167cfca4a010c600506328269279d040cc3eab21e4a78fcd7a399460bd8`.
 #pragma once
 
 #include <cstdint>
@@ -18,13 +18,16 @@ class ActionSourcesClient final {
   public:
     // What a source stands in for.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_ACTION_SOURCES_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.ActionSources.Description";
+
         std::string_view action{};
         std::span<const HaylenString> layouts{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputActionSourcesDescription toC(const Description& value) noexcept {
             HaylenInputActionSourcesDescription result{};
-            result.header.type = HAYLEN_INPUT_ACTION_SOURCES_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.action = haylen::core::ContractValues::toC(value.action);
             result.layouts = value.layouts.data();

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `e126f8d6d9e457b20fddbf7237858127ee8973d87a93ebd4eff14854e823f090`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `c0ba62fe9aa3745b87eb3d0dfb70b85647fa87530b0b3666d727ca9403864791`.
 #pragma once
 
 #include <array>
@@ -68,6 +68,9 @@ class GraphicsDeviceClient final {
 
     // What the device does with one pixel format.
     struct FormatSupport {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_FORMAT_SUPPORT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.FormatSupport";
+
         bool sample{};
         bool filter{};
         bool render{};
@@ -82,7 +85,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceFormatSupport toC(const FormatSupport& value) noexcept {
             HaylenGpuGraphicsDeviceFormatSupport result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_FORMAT_SUPPORT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sample = value.sample;
             result.filter = value.filter;
@@ -115,6 +118,9 @@ class GraphicsDeviceClient final {
 
     // The size of a surface in pixels.
     struct Size {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_SIZE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.Size";
+
         std::int32_t width{};
         std::int32_t height{};
         std::int32_t windowWidth{};
@@ -123,7 +129,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceSize toC(const Size& value) noexcept {
             HaylenGpuGraphicsDeviceSize result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_SIZE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -144,6 +150,9 @@ class GraphicsDeviceClient final {
 
     // A window that a device draws into, as the platform hands it over.
     struct Surface {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_SURFACE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.Surface";
+
         SurfaceKind kind{};
         std::uint64_t layer{};
         std::uint64_t window{};
@@ -159,7 +168,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceSurface toC(const Surface& value) noexcept {
             HaylenGpuGraphicsDeviceSurface result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_SURFACE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.layer = value.layer;
@@ -194,6 +203,9 @@ class GraphicsDeviceClient final {
 
     // What a buffer serves as. A uniform buffer is nothing else besides the source and the destination of copies, and an index buffer is no vertex buffer.
     struct BufferUsage {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_BUFFER_USAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.BufferUsage";
+
         bool vertex{};
         bool index{};
         bool uniform{};
@@ -205,7 +217,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceBufferUsage toC(const BufferUsage& value) noexcept {
             HaylenGpuGraphicsDeviceBufferUsage result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_BUFFER_USAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vertex = value.vertex;
             result.index = value.index;
@@ -232,6 +244,9 @@ class GraphicsDeviceClient final {
 
     // A buffer to make.
     struct BufferOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_BUFFER_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.BufferOptions";
+
         std::uint64_t size{};
         std::span<const std::byte> data{};
         GraphicsDeviceClient::BufferUsage usage{};
@@ -242,7 +257,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceBufferOptions toC(const BufferOptions& value) noexcept {
             HaylenGpuGraphicsDeviceBufferOptions result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_BUFFER_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.size = value.size;
             result.data = haylen::core::ContractValues::toC(value.data);
@@ -267,6 +282,9 @@ class GraphicsDeviceClient final {
 
     // An image to make.
     struct ImageOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_IMAGE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.ImageOptions";
+
         TextureType type{};
         std::int32_t width{};
         std::int32_t height{};
@@ -283,7 +301,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceImageOptions toC(const ImageOptions& value) noexcept {
             HaylenGpuGraphicsDeviceImageOptions result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_IMAGE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.width = value.width;
@@ -321,6 +339,9 @@ class GraphicsDeviceClient final {
 
     // A view of a range of the mip levels and layers of an image, which bindings take in the place of an image.
     struct ViewOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_VIEW_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.ViewOptions";
+
         HaylenHandle image{};
         TextureType type{};
         std::int32_t baseMipLevel{};
@@ -333,7 +354,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceViewOptions toC(const ViewOptions& value) noexcept {
             HaylenGpuGraphicsDeviceViewOptions result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_VIEW_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.image = value.image;
             result.type = static_cast<std::uint32_t>(value.type);
@@ -362,6 +383,9 @@ class GraphicsDeviceClient final {
 
     // A sampler to make.
     struct SamplerOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_SAMPLER_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.SamplerOptions";
+
         Filter minification{};
         Filter magnification{};
         Filter mipmap{};
@@ -381,7 +405,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceSamplerOptions toC(const SamplerOptions& value) noexcept {
             HaylenGpuGraphicsDeviceSamplerOptions result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_SAMPLER_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.minification = static_cast<std::uint32_t>(value.minification);
             result.magnification = static_cast<std::uint32_t>(value.magnification);
@@ -424,6 +448,9 @@ class GraphicsDeviceClient final {
 
     // An image of the graphics API that something outside the device owns, such as the image of an eye that an XR runtime gives a frame.
     struct ExternalImage {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_EXTERNAL_IMAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.ExternalImage";
+
         ExternalImageKind kind{};
         std::uint64_t handle{};
         std::int32_t width{};
@@ -438,7 +465,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceExternalImage toC(const ExternalImage& value) noexcept {
             HaylenGpuGraphicsDeviceExternalImage result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_EXTERNAL_IMAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.handle = value.handle;
@@ -471,12 +498,15 @@ class GraphicsDeviceClient final {
 
     // Tells the producer of a frame of the platform that the GPU no longer reads its buffer.
     struct FrameRelease {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_FRAME_RELEASE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.FrameRelease";
+
         std::uint64_t handle{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceFrameRelease toC(const FrameRelease& value) noexcept {
             HaylenGpuGraphicsDeviceFrameRelease result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_FRAME_RELEASE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.handle = value.handle;
             return result;
@@ -491,6 +521,9 @@ class GraphicsDeviceClient final {
 
     // A frame of a buffer of the platform that programs sample without a copy.
     struct ExternalFrame {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_EXTERNAL_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.ExternalFrame";
+
         PlatformFrame frame{};
         HaylenCallback released{};
         std::string_view label{};
@@ -499,7 +532,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceExternalFrame toC(const ExternalFrame& value) noexcept {
             HaylenGpuGraphicsDeviceExternalFrame result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_EXTERNAL_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.frame = PlatformFrame::toC(value.frame);
             result.released = value.released;
@@ -520,6 +553,9 @@ class GraphicsDeviceClient final {
 
     // One stage of a program in the language of the device.
     struct StageCode {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_STAGE_CODE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.StageCode";
+
         std::string_view source{};
         std::span<const std::byte> bytecode{};
         std::string_view entry{};
@@ -528,7 +564,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceStageCode toC(const StageCode& value) noexcept {
             HaylenGpuGraphicsDeviceStageCode result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_STAGE_CODE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.source = haylen::core::ContractValues::toC(value.source);
             result.bytecode = haylen::core::ContractValues::toC(value.bytecode);
@@ -549,13 +585,16 @@ class GraphicsDeviceClient final {
 
     // A vertex input of a program.
     struct Attribute {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_ATTRIBUTE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.Attribute";
+
         std::int32_t location{};
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceAttribute toC(const Attribute& value) noexcept {
             HaylenGpuGraphicsDeviceAttribute result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_ATTRIBUTE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.location = value.location;
             result.name = haylen::core::ContractValues::toC(value.name);
@@ -572,6 +611,9 @@ class GraphicsDeviceClient final {
 
     // A uniform block of a program.
     struct BlockBinding {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_BLOCK_BINDING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.BlockBinding";
+
         std::int32_t slot{};
         bool vertex{};
         bool fragment{};
@@ -584,7 +626,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceBlockBinding toC(const BlockBinding& value) noexcept {
             HaylenGpuGraphicsDeviceBlockBinding result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_BLOCK_BINDING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slot = value.slot;
             result.vertex = value.vertex;
@@ -613,6 +655,9 @@ class GraphicsDeviceClient final {
 
     // A storage buffer of a program.
     struct StorageBinding {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_STORAGE_BINDING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.StorageBinding";
+
         std::int32_t slot{};
         Stage stage{};
         std::uint32_t size{};
@@ -624,7 +669,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceStorageBinding toC(const StorageBinding& value) noexcept {
             HaylenGpuGraphicsDeviceStorageBinding result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_STORAGE_BINDING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slot = value.slot;
             result.stage = static_cast<std::uint32_t>(value.stage);
@@ -651,6 +696,9 @@ class GraphicsDeviceClient final {
 
     // A storage image of a compute program.
     struct StorageImageBinding {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_STORAGE_IMAGE_BINDING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.StorageImageBinding";
+
         std::int32_t slot{};
         TextureType type{};
         PixelFormat format{};
@@ -661,7 +709,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceStorageImageBinding toC(const StorageImageBinding& value) noexcept {
             HaylenGpuGraphicsDeviceStorageImageBinding result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_STORAGE_IMAGE_BINDING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slot = value.slot;
             result.type = static_cast<std::uint32_t>(value.type);
@@ -686,6 +734,9 @@ class GraphicsDeviceClient final {
 
     // A texture slot of a program.
     struct TextureBinding {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_TEXTURE_BINDING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.TextureBinding";
+
         std::int32_t slot{};
         Stage stage{};
         TextureType type{};
@@ -697,7 +748,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceTextureBinding toC(const TextureBinding& value) noexcept {
             HaylenGpuGraphicsDeviceTextureBinding result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_TEXTURE_BINDING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slot = value.slot;
             result.stage = static_cast<std::uint32_t>(value.stage);
@@ -724,6 +775,9 @@ class GraphicsDeviceClient final {
 
     // A sampler slot of a program.
     struct SamplerBinding {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_SAMPLER_BINDING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.SamplerBinding";
+
         std::int32_t slot{};
         Stage stage{};
         SamplerType type{};
@@ -733,7 +787,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceSamplerBinding toC(const SamplerBinding& value) noexcept {
             HaylenGpuGraphicsDeviceSamplerBinding result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_SAMPLER_BINDING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slot = value.slot;
             result.stage = static_cast<std::uint32_t>(value.stage);
@@ -756,6 +810,9 @@ class GraphicsDeviceClient final {
 
     // A texture and a sampler that the OpenGL languages combine into one sampler object.
     struct TexturePair {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_TEXTURE_PAIR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.TexturePair";
+
         Stage stage{};
         std::int32_t texture{};
         std::int32_t sampler{};
@@ -764,7 +821,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceTexturePair toC(const TexturePair& value) noexcept {
             HaylenGpuGraphicsDeviceTexturePair result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_TEXTURE_PAIR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.stage = static_cast<std::uint32_t>(value.stage);
             result.texture = value.texture;
@@ -785,6 +842,9 @@ class GraphicsDeviceClient final {
 
     // A stream frame of a program, which samples an image that `importFrame` made, or another flat image of floats.
     struct FrameBinding {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_FRAME_BINDING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.FrameBinding";
+
         Stage stage{};
         std::int32_t texture{};
         bool planes{};
@@ -794,7 +854,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceFrameBinding toC(const FrameBinding& value) noexcept {
             HaylenGpuGraphicsDeviceFrameBinding result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_FRAME_BINDING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.stage = static_cast<std::uint32_t>(value.stage);
             result.texture = value.texture;
@@ -817,6 +877,9 @@ class GraphicsDeviceClient final {
 
     // A program to make. A render program has a vertex and a fragment stage, and a compute program a compute stage alone.
     struct ProgramOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_PROGRAM_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.ProgramOptions";
+
         GraphicsDeviceClient::StageCode vertex{};
         GraphicsDeviceClient::StageCode fragment{};
         GraphicsDeviceClient::StageCode compute{};
@@ -839,7 +902,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceProgramOptions toC(const ProgramOptions& value) noexcept {
             HaylenGpuGraphicsDeviceProgramOptions result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_PROGRAM_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vertex = GraphicsDeviceClient::StageCode::toC(value.vertex);
             result.fragment = GraphicsDeviceClient::StageCode::toC(value.fragment);
@@ -896,13 +959,16 @@ class GraphicsDeviceClient final {
 
     // How a pipeline steps through a vertex buffer.
     struct VertexBufferLayout {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_VERTEX_BUFFER_LAYOUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.VertexBufferLayout";
+
         std::int32_t stride{};
         bool perInstance{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceVertexBufferLayout toC(const VertexBufferLayout& value) noexcept {
             HaylenGpuGraphicsDeviceVertexBufferLayout result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_VERTEX_BUFFER_LAYOUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.stride = value.stride;
             result.perInstance = value.perInstance;
@@ -919,6 +985,9 @@ class GraphicsDeviceClient final {
 
     // Where an attribute lies in each element of its buffer.
     struct VertexAttribute {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_VERTEX_ATTRIBUTE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.VertexAttribute";
+
         std::int32_t location{};
         std::int32_t buffer{};
         std::int32_t offset{};
@@ -927,7 +996,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceVertexAttribute toC(const VertexAttribute& value) noexcept {
             HaylenGpuGraphicsDeviceVertexAttribute result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_VERTEX_ATTRIBUTE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.location = value.location;
             result.buffer = value.buffer;
@@ -948,6 +1017,9 @@ class GraphicsDeviceClient final {
 
     // How the colors of draws join those under them.
     struct Blend {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_BLEND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.Blend";
+
         bool enabled{};
         BlendFactor sourceColor{};
         BlendFactor destinationColor{};
@@ -959,7 +1031,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceBlend toC(const Blend& value) noexcept {
             HaylenGpuGraphicsDeviceBlend result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_BLEND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.enabled = value.enabled;
             result.sourceColor = static_cast<std::uint32_t>(value.sourceColor);
@@ -986,6 +1058,9 @@ class GraphicsDeviceClient final {
 
     // A color target of a pipeline.
     struct ColorTarget {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_COLOR_TARGET_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.ColorTarget";
+
         PixelFormat format{};
         std::uint32_t writeMask{};
         GraphicsDeviceClient::Blend blend{};
@@ -993,7 +1068,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceColorTarget toC(const ColorTarget& value) noexcept {
             HaylenGpuGraphicsDeviceColorTarget result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_COLOR_TARGET_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.format = static_cast<std::uint32_t>(value.format);
             result.writeMask = value.writeMask;
@@ -1012,6 +1087,9 @@ class GraphicsDeviceClient final {
 
     // The stencil test of the front or the back faces.
     struct StencilFace {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_STENCIL_FACE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.StencilFace";
+
         CompareFunction compare{};
         StencilOperation fail{};
         StencilOperation depthFail{};
@@ -1020,7 +1098,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceStencilFace toC(const StencilFace& value) noexcept {
             HaylenGpuGraphicsDeviceStencilFace result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_STENCIL_FACE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.compare = static_cast<std::uint32_t>(value.compare);
             result.fail = static_cast<std::uint32_t>(value.fail);
@@ -1041,6 +1119,9 @@ class GraphicsDeviceClient final {
 
     // The depth and stencil tests of a pipeline.
     struct DepthStencil {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_DEPTH_STENCIL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.DepthStencil";
+
         bool attached{};
         PixelFormat format{};
         CompareFunction depthCompare{};
@@ -1056,7 +1137,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceDepthStencil toC(const DepthStencil& value) noexcept {
             HaylenGpuGraphicsDeviceDepthStencil result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_DEPTH_STENCIL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.attached = value.attached;
             result.format = static_cast<std::uint32_t>(value.format);
@@ -1091,6 +1172,9 @@ class GraphicsDeviceClient final {
 
     // A pipeline of draws to make.
     struct PipelineOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_PIPELINE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.PipelineOptions";
+
         HaylenHandle program{};
         std::span<const HaylenGpuGraphicsDeviceVertexBufferLayout> buffers{};
         std::span<const HaylenGpuGraphicsDeviceVertexAttribute> attributes{};
@@ -1111,7 +1195,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDevicePipelineOptions toC(const PipelineOptions& value) noexcept {
             HaylenGpuGraphicsDevicePipelineOptions result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_PIPELINE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.program = value.program;
             result.buffers = value.buffers.data();
@@ -1159,6 +1243,9 @@ class GraphicsDeviceClient final {
 
     // A pipeline of dispatches to make.
     struct ComputePipelineOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_COMPUTE_PIPELINE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.ComputePipelineOptions";
+
         HaylenHandle program{};
         GraphicsQueueClient queue{};
         std::string_view label{};
@@ -1167,7 +1254,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceComputePipelineOptions toC(const ComputePipelineOptions& value) noexcept {
             HaylenGpuGraphicsDeviceComputePipelineOptions result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_COMPUTE_PIPELINE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.program = value.program;
             result.queue = value.queue.getObject();
@@ -1188,6 +1275,9 @@ class GraphicsDeviceClient final {
 
     // A color attachment of an offscreen pass.
     struct ColorAttachment {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_COLOR_ATTACHMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.ColorAttachment";
+
         HaylenHandle image{};
         std::int32_t mipLevel{};
         std::int32_t layer{};
@@ -1201,7 +1291,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceColorAttachment toC(const ColorAttachment& value) noexcept {
             HaylenGpuGraphicsDeviceColorAttachment result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_COLOR_ATTACHMENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.image = value.image;
             result.mipLevel = value.mipLevel;
@@ -1232,6 +1322,9 @@ class GraphicsDeviceClient final {
 
     // The depth and stencil attachment of an offscreen pass.
     struct DepthStencilAttachment {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_DEPTH_STENCIL_ATTACHMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.DepthStencilAttachment";
+
         HaylenHandle image{};
         std::int32_t mipLevel{};
         std::int32_t layer{};
@@ -1249,7 +1342,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceDepthStencilAttachment toC(const DepthStencilAttachment& value) noexcept {
             HaylenGpuGraphicsDeviceDepthStencilAttachment result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_DEPTH_STENCIL_ATTACHMENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.image = value.image;
             result.mipLevel = value.mipLevel;
@@ -1288,6 +1381,9 @@ class GraphicsDeviceClient final {
 
     // A pass of draws. A pass without attachments draws into the swapchain of its surface, whose load, clear color, clear depth and clear stencil are those of the pass.
     struct PassOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_PASS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.PassOptions";
+
         std::span<const HaylenGpuGraphicsDeviceColorAttachment> colors{};
         GraphicsDeviceClient::DepthStencilAttachment depthStencil{};
         Load load{};
@@ -1303,7 +1399,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDevicePassOptions toC(const PassOptions& value) noexcept {
             HaylenGpuGraphicsDevicePassOptions result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_PASS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.colors = value.colors.data();
             result.colorsCount = value.colors.size();
@@ -1339,6 +1435,9 @@ class GraphicsDeviceClient final {
 
     // What the draws and the dispatches after them read, each list by the bind slots of the program, with 0 for a slot that it leaves empty.
     struct Bindings {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_BINDINGS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.Bindings";
+
         std::span<const HaylenHandle> vertexBuffers{};
         std::span<const int32_t> vertexOffsets{};
         HaylenHandle indexBuffer{};
@@ -1354,7 +1453,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceBindings toC(const Bindings& value) noexcept {
             HaylenGpuGraphicsDeviceBindings result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_BINDINGS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vertexBuffers = value.vertexBuffers.data();
             result.vertexBuffersCount = value.vertexBuffers.size();
@@ -1398,6 +1497,9 @@ class GraphicsDeviceClient final {
 
     // The draws that one call reads from a buffer of indirect arguments, `count` records of four words without indices, the vertices, the instances, the first vertex and the first instance, or of five with them, the indices, the instances, the first index, the base added to each index and the first instance.
     struct IndirectDraws {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_INDIRECT_DRAWS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.IndirectDraws";
+
         HaylenHandle arguments{};
         std::uint64_t offset{};
         std::int32_t count{};
@@ -1408,7 +1510,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceIndirectDraws toC(const IndirectDraws& value) noexcept {
             HaylenGpuGraphicsDeviceIndirectDraws result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_INDIRECT_DRAWS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.arguments = value.arguments;
             result.offset = value.offset;
@@ -1433,6 +1535,9 @@ class GraphicsDeviceClient final {
 
     // The attachments of the passes that a bundle runs in.
     struct BundleOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_BUNDLE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.BundleOptions";
+
         std::span<const uint32_t> colors{};
         bool hasDepthStencil{};
         PixelFormat depthStencil{};
@@ -1444,7 +1549,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceBundleOptions toC(const BundleOptions& value) noexcept {
             HaylenGpuGraphicsDeviceBundleOptions result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_BUNDLE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.colors = value.colors.data();
             result.colorsCount = value.colors.size();
@@ -1472,6 +1577,9 @@ class GraphicsDeviceClient final {
 
     // A set of occlusion queries to make.
     struct QuerySetOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_QUERY_SET_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.QuerySetOptions";
+
         std::int32_t count{};
         std::string_view label{};
         HaylenHandle kept{};
@@ -1479,7 +1587,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceQuerySetOptions toC(const QuerySetOptions& value) noexcept {
             HaylenGpuGraphicsDeviceQuerySetOptions result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_QUERY_SET_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.count = value.count;
             result.label = haylen::core::ContractValues::toC(value.label);
@@ -1498,6 +1606,9 @@ class GraphicsDeviceClient final {
 
     // New pixels for a region of a dynamic image.
     struct ImageWrite {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_IMAGE_WRITE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.ImageWrite";
+
         HaylenHandle image{};
         std::int32_t mipLevel{};
         std::int32_t layer{};
@@ -1510,7 +1621,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceImageWrite toC(const ImageWrite& value) noexcept {
             HaylenGpuGraphicsDeviceImageWrite result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_IMAGE_WRITE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.image = value.image;
             result.mipLevel = value.mipLevel;
@@ -1539,6 +1650,9 @@ class GraphicsDeviceClient final {
 
     // The time that the GPU took for a pass of a frame.
     struct PassTime {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_PASS_TIME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.PassTime";
+
         std::string_view label{};
         bool compute{};
         double seconds{};
@@ -1547,7 +1661,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDevicePassTime toC(const PassTime& value) noexcept {
             HaylenGpuGraphicsDevicePassTime result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_PASS_TIME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.label = haylen::core::ContractValues::toC(value.label);
             result.compute = value.compute;
@@ -1568,6 +1682,9 @@ class GraphicsDeviceClient final {
 
     // The time that the GPU took for a frame.
     struct FrameTime {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_FRAME_TIME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.FrameTime";
+
         bool measured{};
         double seconds{};
         std::uint64_t frame{};
@@ -1575,7 +1692,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceFrameTime toC(const FrameTime& value) noexcept {
             HaylenGpuGraphicsDeviceFrameTime result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_FRAME_TIME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.measured = value.measured;
             result.seconds = value.seconds;
@@ -1594,6 +1711,9 @@ class GraphicsDeviceClient final {
 
     // How many objects of one kind exist.
     struct Pool {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_POOL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.Pool";
+
         std::string_view name{};
         std::int32_t used{};
         std::int32_t size{};
@@ -1601,7 +1721,7 @@ class GraphicsDeviceClient final {
 
         [[nodiscard]] static HaylenGpuGraphicsDevicePool toC(const Pool& value) noexcept {
             HaylenGpuGraphicsDevicePool result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_POOL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.used = value.used;
@@ -1620,13 +1740,16 @@ class GraphicsDeviceClient final {
 
     // How many pipelines a device made since it started.
     struct PipelineCounts {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_PIPELINE_COUNTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.PipelineCounts";
+
         std::uint64_t compiled{};
         std::uint64_t restored{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDevicePipelineCounts toC(const PipelineCounts& value) noexcept {
             HaylenGpuGraphicsDevicePipelineCounts result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_PIPELINE_COUNTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.compiled = value.compiled;
             result.restored = value.restored;
@@ -1643,13 +1766,16 @@ class GraphicsDeviceClient final {
 
     // The tool that captures the frames of the device.
     struct CaptureSupport {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_CAPTURE_SUPPORT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.CaptureSupport";
+
         CaptureTool tool{};
         std::string_view missing{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceCaptureSupport toC(const CaptureSupport& value) noexcept {
             HaylenGpuGraphicsDeviceCaptureSupport result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_CAPTURE_SUPPORT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tool = static_cast<std::uint32_t>(value.tool);
             result.missing = haylen::core::ContractValues::toC(value.missing);
@@ -1666,13 +1792,16 @@ class GraphicsDeviceClient final {
 
     // The range of the swapchains of the device.
     struct DynamicRange {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_DYNAMIC_RANGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.DynamicRange";
+
         bool extended{};
         std::string_view missing{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceDynamicRange toC(const DynamicRange& value) noexcept {
             HaylenGpuGraphicsDeviceDynamicRange result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_DYNAMIC_RANGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.extended = value.extended;
             result.missing = haylen::core::ContractValues::toC(value.missing);
@@ -1689,13 +1818,16 @@ class GraphicsDeviceClient final {
 
     // The colors of the swapchains of the device.
     struct Gamut {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_DEVICE_GAMUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsDevice.Gamut";
+
         bool displayP3{};
         std::string_view missing{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceGamut toC(const Gamut& value) noexcept {
             HaylenGpuGraphicsDeviceGamut result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_DEVICE_GAMUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.displayP3 = value.displayP3;
             result.missing = haylen::core::ContractValues::toC(value.missing);

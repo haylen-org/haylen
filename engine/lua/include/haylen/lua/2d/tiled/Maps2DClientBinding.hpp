@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5f5e6c5b73a94801e6547351642c933ccaa30b440eac5d143157332d1262f8cb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1717147d390c84591ac8c40caf1de848edfc54ee39a99253dd318233a0ac95ca`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
 #include "haylen/2d/tiled/Maps2DClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -175,7 +176,7 @@ class Maps2DClientBinding final {
     }
 
     static void pushCTiledMaps2DObject(lua_State* L, const void* value) {
-        pushTiledMaps2DObject(L, haylen::tiled::Maps2DClient::Object::fromC(*static_cast<const HaylenTiledMaps2DObject*>(value)));
+        pushTiledMaps2DObject(L, haylen::core::ContractStruct::read<haylen::tiled::Maps2DClient::Object>(value));
     }
 
     static void pushTiledMaps2DCell(lua_State* L, const haylen::tiled::Maps2DClient::Cell& value) {

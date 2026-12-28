@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `327bff1496dd9294c8eca32ebf6b43d8f471365c2d559a14a31a94b6a499b813`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `eb9d4b1edb496d734ea263bc20580b12b82aee288bf5e48f5587f45e5d64d2d4`.
 #pragma once
 
 #include <array>
@@ -33,6 +33,9 @@ class Terrains3DClient final {
 
     // How `create` makes a terrain. A struct of zeros is the terrain of `terrain3d.newTerrain` without options.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TERRAINS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.Terrains3D.Options";
+
         std::uint32_t resolution{};
         float size{};
         float height{};
@@ -44,7 +47,7 @@ class Terrains3DClient final {
 
         [[nodiscard]] static HaylenTerrain3DTerrains3DOptions toC(const Options& value) noexcept {
             HaylenTerrain3DTerrains3DOptions result{};
-            result.header.type = HAYLEN_TERRAIN3D_TERRAINS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.resolution = value.resolution;
             result.size = value.size;
@@ -71,6 +74,9 @@ class Terrains3DClient final {
 
     // What a terrain is now.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TERRAINS3D_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.Terrains3D.Description";
+
         Terrains3DClient::Options options{};
         float spacing{};
         haylen::math::Box3D bounds{};
@@ -81,7 +87,7 @@ class Terrains3DClient final {
 
         [[nodiscard]] static HaylenTerrain3DTerrains3DDescription toC(const Description& value) noexcept {
             HaylenTerrain3DTerrains3DDescription result{};
-            result.header.type = HAYLEN_TERRAIN3D_TERRAINS3D_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.options = Terrains3DClient::Options::toC(value.options);
             result.spacing = value.spacing;
@@ -106,6 +112,9 @@ class Terrains3DClient final {
 
     // A block of samples.
     struct Region {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TERRAINS3D_REGION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.Terrains3D.Region";
+
         std::uint32_t column{};
         std::uint32_t row{};
         std::uint32_t columns{};
@@ -114,7 +123,7 @@ class Terrains3DClient final {
 
         [[nodiscard]] static HaylenTerrain3DTerrains3DRegion toC(const Region& value) noexcept {
             HaylenTerrain3DTerrains3DRegion result{};
-            result.header.type = HAYLEN_TERRAIN3D_TERRAINS3D_REGION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.column = value.column;
             result.row = value.row;
@@ -135,6 +144,9 @@ class Terrains3DClient final {
 
     // The samples of a region, row by row from the smallest z, each kind in a view of its own, or null to leave that kind out.
     struct Samples {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TERRAINS3D_SAMPLES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.Terrains3D.Samples";
+
         varn_dataview* heights = nullptr;
         varn_dataview* holes = nullptr;
         varn_dataview* weights = nullptr;
@@ -143,7 +155,7 @@ class Terrains3DClient final {
 
         [[nodiscard]] static HaylenTerrain3DTerrains3DSamples toC(const Samples& value) noexcept {
             HaylenTerrain3DTerrains3DSamples result{};
-            result.header.type = HAYLEN_TERRAIN3D_TERRAINS3D_SAMPLES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.heights = value.heights;
             result.holes = value.holes;
@@ -164,6 +176,9 @@ class Terrains3DClient final {
 
     // A brush over a circle.
     struct Brush {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.Terrains3D.Brush";
+
         Terrains3DClient::BrushKind kind{};
         haylen::math::Vec2 center{};
         float radius{};
@@ -175,7 +190,7 @@ class Terrains3DClient final {
 
         [[nodiscard]] static HaylenTerrain3DTerrains3DBrush toC(const Brush& value) noexcept {
             HaylenTerrain3DTerrains3DBrush result{};
-            result.header.type = HAYLEN_TERRAIN3D_TERRAINS3D_BRUSH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.center = haylen::core::ContractValues::toC(value.center);
@@ -202,6 +217,9 @@ class Terrains3DClient final {
 
     // Where a ray meets a terrain.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_TERRAIN3D_TERRAINS3D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.terrain3d.Terrains3D.Hit";
+
         bool hit{};
         haylen::math::Vec3 point{};
         haylen::math::Vec3 normal{};
@@ -210,7 +228,7 @@ class Terrains3DClient final {
 
         [[nodiscard]] static HaylenTerrain3DTerrains3DHit toC(const Hit& value) noexcept {
             HaylenTerrain3DTerrains3DHit result{};
-            result.header.type = HAYLEN_TERRAIN3D_TERRAINS3D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.hit = value.hit;
             result.point = haylen::core::ContractValues::toC(value.point);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8fe99c75dcf6141e38f6a1be3e3a4e626df8b426c5f5711ea168c84b121a5f44`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `613f3a2c41f71233dff238513f90bdc499126e9e7d01cc31f744f575cf28dc95`.
 #pragma once
 
 #include <cstdint>
@@ -15,6 +15,9 @@ namespace haylen::platform {
 
 // The answer of a call that the system may refuse, which the engine hands the app as a state of one vocabulary on every platform.
 struct Answer {
+    static constexpr std::uint64_t kType = HAYLEN_PLATFORM_ANSWER_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.platform.Answer";
+
     AnswerState state{};
     std::span<const HaylenPlatformAnswerRequirement> missing{};
     std::string_view message{};
@@ -22,7 +25,7 @@ struct Answer {
 
     [[nodiscard]] static HaylenPlatformAnswer toC(const Answer& value) noexcept {
         HaylenPlatformAnswer result{};
-        result.header.type = HAYLEN_PLATFORM_ANSWER_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.state = static_cast<std::uint32_t>(value.state);
         result.missing = value.missing.data();

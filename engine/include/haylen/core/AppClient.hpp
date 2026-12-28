@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `b22609cba59e7a7b2f3b2c2780c75bc40b54c66399f076a5be0e56489425b7da`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `22af2e14532e4785506e3c4fa0c60bc2b300055b4ed3df5e3c3e97dca08fbcb6`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class AppClient final {
   public:
     // The colors of the panel that shows while the person holds the gesture that leaves a launched app.
     struct ReturnOverlay {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_APP_RETURN_OVERLAY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.App.ReturnOverlay";
+
         bool restyled{};
         math::Color panel{0.0F, 0.0F, 0.0F, 0.0F};
         math::Color border{0.0F, 0.0F, 0.0F, 0.0F};
@@ -27,7 +30,7 @@ class AppClient final {
 
         [[nodiscard]] static HaylenCoreAppReturnOverlay toC(const ReturnOverlay& value) noexcept {
             HaylenCoreAppReturnOverlay result{};
-            result.header.type = HAYLEN_CORE_APP_RETURN_OVERLAY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.restyled = value.restyled;
             result.panel = core::ContractValues::toC(value.panel);
@@ -52,6 +55,9 @@ class AppClient final {
 
     // The gestures whose hold leaves a launched app, which that app turns on or off in `input.returnHold` of its `haylen.json`.
     struct ReturnHold {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_APP_RETURN_HOLD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.App.ReturnHold";
+
         bool chosen{};
         bool escape{};
         bool playPause{};
@@ -62,7 +68,7 @@ class AppClient final {
 
         [[nodiscard]] static HaylenCoreAppReturnHold toC(const ReturnHold& value) noexcept {
             HaylenCoreAppReturnHold result{};
-            result.header.type = HAYLEN_CORE_APP_RETURN_HOLD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.chosen = value.chosen;
             result.escape = value.escape;
@@ -87,6 +93,9 @@ class AppClient final {
 
     // An app that runs in place of this one.
     struct Launch {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_APP_LAUNCH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.App.Launch";
+
         std::string_view path{};
         std::string_view address{};
         std::string_view developmentServer{};
@@ -97,7 +106,7 @@ class AppClient final {
 
         [[nodiscard]] static HaylenCoreAppLaunch toC(const Launch& value) noexcept {
             HaylenCoreAppLaunch result{};
-            result.header.type = HAYLEN_CORE_APP_LAUNCH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.path = core::ContractValues::toC(value.path);
             result.address = core::ContractValues::toC(value.address);
@@ -122,12 +131,15 @@ class AppClient final {
 
     // An argument that the launch of the process gave the app.
     struct Argument {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_APP_ARGUMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.App.Argument";
+
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreAppArgument toC(const Argument& value) noexcept {
             HaylenCoreAppArgument result{};
-            result.header.type = HAYLEN_CORE_APP_ARGUMENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.text = core::ContractValues::toC(value.text);
             return result;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `eb13c422089a227b1a5174f71d5c7f13b91ef7b3a1f1e07a805918e6b079562b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d6750f75137e4195ab4707ee17ec452909ae05f62f7a77efb63782fc3172fc41`.
 #pragma once
 
 #include <array>
@@ -32,6 +32,9 @@ class ContactFilter3DClient final {
 
     // A point where two bodies touch.
     struct ContactPoint {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_CONTACT_FILTER3D_CONTACT_POINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.ContactFilter3D.ContactPoint";
+
         haylen::math::Vec3 point{};
         float separation{};
         float normalImpulse{};
@@ -39,7 +42,7 @@ class ContactFilter3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DContactFilter3DContactPoint toC(const ContactPoint& value) noexcept {
             HaylenPhysics3DContactFilter3DContactPoint result{};
-            result.header.type = HAYLEN_PHYSICS3D_CONTACT_FILTER3D_CONTACT_POINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.point = haylen::core::ContractValues::toC(value.point);
             result.separation = value.separation;
@@ -58,6 +61,9 @@ class ContactFilter3DClient final {
 
     // A contact of two bodies, or an event of one body that names it first.
     struct Contact {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_CONTACT_FILTER3D_CONTACT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.ContactFilter3D.Contact";
+
         ContactFilter3DClient::ContactKind kind{};
         HaylenHandle first{};
         HaylenHandle second{};
@@ -69,7 +75,7 @@ class ContactFilter3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DContactFilter3DContact toC(const Contact& value) noexcept {
             HaylenPhysics3DContactFilter3DContact result{};
-            result.header.type = HAYLEN_PHYSICS3D_CONTACT_FILTER3D_CONTACT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.first = value.first;
@@ -97,13 +103,16 @@ class ContactFilter3DClient final {
 
     // The friction and restitution of one contact.
     struct ContactMaterial {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_CONTACT_FILTER3D_CONTACT_MATERIAL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.ContactFilter3D.ContactMaterial";
+
         float friction{};
         float restitution{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DContactFilter3DContactMaterial toC(const ContactMaterial& value) noexcept {
             HaylenPhysics3DContactFilter3DContactMaterial result{};
-            result.header.type = HAYLEN_PHYSICS3D_CONTACT_FILTER3D_CONTACT_MATERIAL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.friction = value.friction;
             result.restitution = value.restitution;

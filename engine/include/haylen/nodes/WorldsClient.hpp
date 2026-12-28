@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `bfe52258fe604b5549f099de7c49def54d722d030c347665a784ec6769c3bfa1`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `abb18027045939710b6ee9727a4def6d2f622665edce2f983fdaff6bc375690a`.
 #pragma once
 
 #include <cstdint>
@@ -15,12 +15,15 @@ class WorldsClient final {
   public:
     // How a world starts.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_WORLDS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Worlds.Options";
+
         bool paused{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNodesWorldsOptions toC(const Options& value) noexcept {
             HaylenNodesWorldsOptions result{};
-            result.header.type = HAYLEN_NODES_WORLDS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.paused = value.paused;
             return result;

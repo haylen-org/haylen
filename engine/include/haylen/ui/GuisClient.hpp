@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a77b25f40abe73416355fcdf752a6bda500b08165374cfa5a74022032b045538`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `9dafa539659dab19a742279716a8057bb94ea1d5783c93568a5d6292efe1ecfb`.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +20,9 @@ class GuisClient final {
   public:
     // How a GUI mounts.
     struct Mount {
+        static constexpr std::uint64_t kType = HAYLEN_UI_GUIS_MOUNT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Guis.Mount";
+
         Placement placement{};
         std::int32_t layer{};
         HaylenHandle surface{};
@@ -28,7 +31,7 @@ class GuisClient final {
 
         [[nodiscard]] static HaylenUiGuisMount toC(const Mount& value) noexcept {
             HaylenUiGuisMount result{};
-            result.header.type = HAYLEN_UI_GUIS_MOUNT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.placement = static_cast<std::uint32_t>(value.placement);
             result.layer = value.layer;
@@ -49,6 +52,9 @@ class GuisClient final {
 
     // An event that a node of a GUI reported, valid while the listener runs.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_UI_GUIS_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Guis.Event";
+
         HaylenHandle gui{};
         std::string_view node{};
         std::string_view name{};
@@ -61,7 +67,7 @@ class GuisClient final {
 
         [[nodiscard]] static HaylenUiGuisEvent toC(const Event& value) {
             HaylenUiGuisEvent result{};
-            result.header.type = HAYLEN_UI_GUIS_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.gui = value.gui;
             result.node = haylen::core::ContractValues::toC(value.node);

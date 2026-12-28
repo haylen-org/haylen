@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `29b2e75d444e67b52ca0b520339e59d47e2e71d615966907d8ff79885a74485c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `462ad7cae1e43cafeac87e1013b0e9d413d9e7c4276eb5d3e1b8724ad966afd7`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class PropertyEditorClient final {
   public:
     // The property whose value the editor edits.
     struct Field {
+        static constexpr std::uint64_t kType = HAYLEN_UI_PROPERTY_EDITOR_FIELD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.PropertyEditor.Field";
+
         std::string_view name{};
         std::string_view type{};
         bool readOnly{};
@@ -30,7 +33,7 @@ class PropertyEditorClient final {
 
         [[nodiscard]] static HaylenUiPropertyEditorField toC(const Field& value) noexcept {
             HaylenUiPropertyEditorField result{};
-            result.header.type = HAYLEN_UI_PROPERTY_EDITOR_FIELD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.type = haylen::core::ContractValues::toC(value.type);

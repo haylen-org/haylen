@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `56b4ae3bff01811c930a857210759dafb565399a3c83a29889ae2864b304808b`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `2c503f4e829cc5b008e362442674ef04973a29b706c7be619291944c6c1bc456`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class Emitters3DClient final {
   public:
     // What the emitters of a component do.
     struct Facts {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES3D_EMITTERS3D_FACTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles3d.Emitters3D.Facts";
+
         std::uint32_t emitters{};
         std::uint32_t count{};
         bool emitting{};
@@ -24,7 +27,7 @@ class Emitters3DClient final {
 
         [[nodiscard]] static HaylenParticles3DEmitters3DFacts toC(const Facts& value) noexcept {
             HaylenParticles3DEmitters3DFacts result{};
-            result.header.type = HAYLEN_PARTICLES3D_EMITTERS3D_FACTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.emitters = value.emitters;
             result.count = value.count;

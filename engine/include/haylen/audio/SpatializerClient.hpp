@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e1b7af06bd8270b66f743e64934e743f8d3002c294f3a9d1cbb31ec7ecf601c6`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f3f34c54b48a3c756613783422f5ad651e825b6f4258e92794174ce634da6b2b`.
 #pragma once
 
 #include <array>
@@ -32,6 +32,9 @@ class SpatializerClient final {
 
     // The cone of a source that sounds louder in front of it, with its angles in radians from one side of the cone to the other.
     struct Cone {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_SPATIALIZER_CONE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Spatializer.Cone";
+
         float innerAngle{};
         float outerAngle{};
         float outerGain{};
@@ -40,7 +43,7 @@ class SpatializerClient final {
 
         [[nodiscard]] static HaylenAudioSpatializerCone toC(const Cone& value) noexcept {
             HaylenAudioSpatializerCone result{};
-            result.header.type = HAYLEN_AUDIO_SPATIALIZER_CONE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.innerAngle = value.innerAngle;
             result.outerAngle = value.outerAngle;
@@ -61,6 +64,9 @@ class SpatializerClient final {
 
     // How one voice fades with its distance from the listener in place of the settings of its space.
     struct Falloff {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_SPATIALIZER_FALLOFF_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Spatializer.Falloff";
+
         SpatializerClient::DistanceModel model{};
         float minDistance{};
         float maxDistance{};
@@ -69,7 +75,7 @@ class SpatializerClient final {
 
         [[nodiscard]] static HaylenAudioSpatializerFalloff toC(const Falloff& value) noexcept {
             HaylenAudioSpatializerFalloff result{};
-            result.header.type = HAYLEN_AUDIO_SPATIALIZER_FALLOFF_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.model = static_cast<std::uint32_t>(value.model);
             result.minDistance = value.minDistance;
@@ -90,6 +96,9 @@ class SpatializerClient final {
 
     // The place that a positional voice sounds from.
     struct Emitter {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_SPATIALIZER_EMITTER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Spatializer.Emitter";
+
         SpatializerClient::Space space{};
         haylen::math::Vec3 position{};
         bool measuresVelocity{};
@@ -102,7 +111,7 @@ class SpatializerClient final {
 
         [[nodiscard]] static HaylenAudioSpatializerEmitter toC(const Emitter& value) noexcept {
             HaylenAudioSpatializerEmitter result{};
-            result.header.type = HAYLEN_AUDIO_SPATIALIZER_EMITTER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.space = static_cast<std::uint32_t>(value.space);
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -131,6 +140,9 @@ class SpatializerClient final {
 
     // The point of the world that hears positional voices, in the units of the world.
     struct Listener {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_SPATIALIZER_LISTENER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Spatializer.Listener";
+
         haylen::math::Vec3 position{};
         haylen::math::Vec3 forward{};
         haylen::math::Vec3 up{};
@@ -139,7 +151,7 @@ class SpatializerClient final {
 
         [[nodiscard]] static HaylenAudioSpatializerListener toC(const Listener& value) noexcept {
             HaylenAudioSpatializerListener result{};
-            result.header.type = HAYLEN_AUDIO_SPATIALIZER_LISTENER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.forward = haylen::core::ContractValues::toC(value.forward);
@@ -160,6 +172,9 @@ class SpatializerClient final {
 
     // How the positional voices of one space fade, pan and shift in pitch with their place relative to the listener, in the units of that space.
     struct Spatialization {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_SPATIALIZER_SPATIALIZATION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Spatializer.Spatialization";
+
         SpatializerClient::DistanceModel model{};
         float minDistance{};
         float maxDistance{};
@@ -172,7 +187,7 @@ class SpatializerClient final {
 
         [[nodiscard]] static HaylenAudioSpatializerSpatialization toC(const Spatialization& value) noexcept {
             HaylenAudioSpatializerSpatialization result{};
-            result.header.type = HAYLEN_AUDIO_SPATIALIZER_SPATIALIZATION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.model = static_cast<std::uint32_t>(value.model);
             result.minDistance = value.minDistance;
@@ -201,6 +216,9 @@ class SpatializerClient final {
 
     // What the mix applies to a positional voice on top of its own volume, pan and pitch.
     struct SpatialMix {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_SPATIALIZER_SPATIAL_MIX_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Spatializer.SpatialMix";
+
         float gain{};
         float pan{};
         float pitch{};
@@ -213,7 +231,7 @@ class SpatializerClient final {
 
         [[nodiscard]] static HaylenAudioSpatializerSpatialMix toC(const SpatialMix& value) noexcept {
             HaylenAudioSpatializerSpatialMix result{};
-            result.header.type = HAYLEN_AUDIO_SPATIALIZER_SPATIAL_MIX_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.gain = value.gain;
             result.pan = value.pan;

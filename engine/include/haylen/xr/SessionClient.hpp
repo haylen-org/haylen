@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c05a4938e7d931377320dd7512e56644757961ca14ea6572fade49b083e6962a`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `96cd311ad0d4e1ccc0034e8092d1d80d3996f539a3059ac4132d3a8fc2b20308`.
 #pragma once
 
 #include <array>
@@ -127,6 +127,9 @@ class SessionClient final {
 
     // What happened to the session, which stays valid while the callback runs.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.Event";
+
         SessionClient::EventKind kind{};
         SessionClient::State state{};
         std::string_view message{};
@@ -134,7 +137,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenXrSessionEvent toC(const Event& value) noexcept {
             HaylenXrSessionEvent result{};
-            result.header.type = HAYLEN_XR_SESSION_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.state = static_cast<std::uint32_t>(value.state);
@@ -153,13 +156,16 @@ class SessionClient final {
 
     // A place and a turn in meters.
     struct Pose {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_POSE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.Pose";
+
         haylen::math::Vec3 position{};
         haylen::math::Quat orientation{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionPose toC(const Pose& value) noexcept {
             HaylenXrSessionPose result{};
-            result.header.type = HAYLEN_XR_SESSION_POSE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.orientation = haylen::core::ContractValues::toC(value.orientation);
@@ -176,6 +182,9 @@ class SessionClient final {
 
     // A ray that the runtime casts into the world around the person in every frame from the moment that `addHitTest` took it, such as the middle of the screen of a phone where the app shows where a model lands.
     struct HitTest {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_HIT_TEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.HitTest";
+
         SessionClient::Space space{};
         haylen::math::Vec3 origin{};
         haylen::math::Vec3 direction{};
@@ -184,7 +193,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenXrSessionHitTest toC(const HitTest& value) noexcept {
             HaylenXrSessionHitTest result{};
-            result.header.type = HAYLEN_XR_SESSION_HIT_TEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.space = static_cast<std::uint32_t>(value.space);
             result.origin = haylen::core::ContractValues::toC(value.origin);
@@ -205,6 +214,9 @@ class SessionClient final {
 
     // The frame of the runtime that the frame of the engine draws.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.Frame";
+
         double displayTime{};
         bool shouldRender{};
         std::uint32_t viewCount{};
@@ -212,7 +224,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenXrSessionFrame toC(const Frame& value) noexcept {
             HaylenXrSessionFrame result{};
-            result.header.type = HAYLEN_XR_SESSION_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.displayTime = value.displayTime;
             result.shouldRender = value.shouldRender;
@@ -231,6 +243,9 @@ class SessionClient final {
 
     // One view of a frame, such as an eye of a headset. The views of two or more eyes alternate from the left eye, so each view at an even index belongs to the left eye and each view at an odd index to the right eye.
     struct View {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_VIEW_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.View";
+
         SessionClient::Pose pose{};
         haylen::math::Vec4 fov{};
         std::uint32_t width{};
@@ -240,7 +255,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenXrSessionView toC(const View& value) noexcept {
             HaylenXrSessionView result{};
-            result.header.type = HAYLEN_XR_SESSION_VIEW_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.pose = SessionClient::Pose::toC(value.pose);
             result.fov = haylen::core::ContractValues::toC(value.fov);
@@ -263,6 +278,9 @@ class SessionClient final {
 
     // The image that the engine draws a view of a frame into, which the runtime owns, shows and reprojects, and which stays valid until `endFrame`. Several views may share one image, each in its own viewport, such as the two eyes of the WebGL layer of a session of WebXR.
     struct Target {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_TARGET_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.Target";
+
         SessionClient::TargetKind kind{};
         haylen::gpu::Api api{};
         std::uint64_t color{};
@@ -279,7 +297,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenXrSessionTarget toC(const Target& value) noexcept {
             HaylenXrSessionTarget result{};
-            result.header.type = HAYLEN_XR_SESSION_TARGET_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.api = static_cast<std::uint32_t>(value.api);
@@ -316,6 +334,9 @@ class SessionClient final {
 
     // The shape and the image of a composition layer, whose fields of other kinds stay unread. A layer of a session lies in a space that the session asked for, such as the space of the session for a panel that stays in the room or `viewer` for one that follows the head.
     struct LayerShape {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_LAYER_SHAPE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.LayerShape";
+
         SessionClient::LayerKind kind{};
         SessionClient::LayerLayout layout{};
         SessionClient::Space space{};
@@ -334,7 +355,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenXrSessionLayerShape toC(const LayerShape& value) noexcept {
             HaylenXrSessionLayerShape result{};
-            result.header.type = HAYLEN_XR_SESSION_LAYER_SHAPE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.layout = static_cast<std::uint32_t>(value.layout);
@@ -375,13 +396,16 @@ class SessionClient final {
 
     // Where a space is in another one.
     struct Location {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_LOCATION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.Location";
+
         bool tracked{};
         SessionClient::Pose pose{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionLocation toC(const Location& value) noexcept {
             HaylenXrSessionLocation result{};
-            result.header.type = HAYLEN_XR_SESSION_LOCATION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tracked = value.tracked;
             result.pose = SessionClient::Pose::toC(value.pose);
@@ -398,6 +422,9 @@ class SessionClient final {
 
     // A model of a controller that the runtime draws for a source of input, in a file of glTF that `getModelData` reads, whose nodes that move, such as the trigger or a button, `getModelNode` places in the frame that `beginFrame` read.
     struct Model {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_MODEL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.Model";
+
         std::uint64_t id{};
         SessionClient::Handedness handedness{};
         SessionClient::Location location{};
@@ -406,7 +433,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenXrSessionModel toC(const Model& value) noexcept {
             HaylenXrSessionModel result{};
-            result.header.type = HAYLEN_XR_SESSION_MODEL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.handedness = static_cast<std::uint32_t>(value.handedness);
@@ -427,13 +454,16 @@ class SessionClient final {
 
     // The state of a node of a model that moves.
     struct ModelNode {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_MODEL_NODE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.ModelNode";
+
         bool visible{};
         SessionClient::Pose pose{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionModelNode toC(const ModelNode& value) noexcept {
             HaylenXrSessionModelNode result{};
-            result.header.type = HAYLEN_XR_SESSION_MODEL_NODE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.visible = value.visible;
             result.pose = SessionClient::Pose::toC(value.pose);
@@ -450,13 +480,16 @@ class SessionClient final {
 
     // The state of an action of the app that the runtime reads itself.
     struct ActionState {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_ACTION_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.ActionState";
+
         float value{};
         haylen::math::Vec2 vector{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionActionState toC(const ActionState& value) noexcept {
             HaylenXrSessionActionState result{};
-            result.header.type = HAYLEN_XR_SESSION_ACTION_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.value = value.value;
             result.vector = haylen::core::ContractValues::toC(value.vector);
@@ -473,6 +506,9 @@ class SessionClient final {
 
     // The state of a source of input, such as a controller, a hand, the gaze or a finger on a screen, at the moment that the frame of `beginFrame` shows, whose buttons follow the standard mapping of XR controllers: the trigger, the squeeze, the touchpad, the thumbstick, the primary and the secondary buttons of the face and the menu button.
     struct InputSource {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSION_INPUT_SOURCE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Session.InputSource";
+
         std::uint64_t id{};
         SessionClient::Handedness handedness{};
         SessionClient::TargetRayMode targetRayMode{};
@@ -490,7 +526,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenXrSessionInputSource toC(const InputSource& value) noexcept {
             HaylenXrSessionInputSource result{};
-            result.header.type = HAYLEN_XR_SESSION_INPUT_SOURCE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.handedness = static_cast<std::uint32_t>(value.handedness);

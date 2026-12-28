@@ -1,5 +1,6 @@
 #include "text/ContractShaper.hpp"
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::text {
@@ -26,7 +27,7 @@ void ContractShaper::releaseFont(std::uint64_t font) noexcept {
 void ContractShaper::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const ShaperClient::Glyph glyph = ShaperClient::Glyph::fromC(*static_cast<const HaylenTextShaperGlyph*>(item));
+        const ShaperClient::Glyph glyph = core::ContractStruct::read<ShaperClient::Glyph>(item);
         static_cast<std::vector<Glyph>*>(user)->push_back({.index = glyph.glyph, .cluster = glyph.cluster, .advance = glyph.advance, .offset = glyph.offset});
     });
     // clang-format on

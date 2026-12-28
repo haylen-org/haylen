@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `9cb686733e14f4312bd9fa3357942aa73ba78abfe7fbc26e94150bec67909312`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `ae68b0c8f7965accc12156430500055b2ca650b81b01e6928195d2b7059d6fe4`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class TransitionClient final {
   public:
     // What a transition needs from the change that plays it.
     struct Needs {
+        static constexpr std::uint64_t kType = HAYLEN_SCENES_TRANSITION_NEEDS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.scenes.Transition.Needs";
+
         float switchProgress{};
         float exitProgress{};
         bool depth{};
@@ -24,7 +27,7 @@ class TransitionClient final {
 
         [[nodiscard]] static HaylenScenesTransitionNeeds toC(const Needs& value) noexcept {
             HaylenScenesTransitionNeeds result{};
-            result.header.type = HAYLEN_SCENES_TRANSITION_NEEDS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.switchProgress = value.switchProgress;
             result.exitProgress = value.exitProgress;
@@ -45,6 +48,9 @@ class TransitionClient final {
 
     // What a transition draws in one frame. The handles belong to the engine, stay the same while the images do and go stale once the transition is released.
     struct Frames {
+        static constexpr std::uint64_t kType = HAYLEN_SCENES_TRANSITION_FRAMES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.scenes.Transition.Frames";
+
         HaylenHandle outgoing{};
         HaylenHandle incoming{};
         float progress{};
@@ -52,7 +58,7 @@ class TransitionClient final {
 
         [[nodiscard]] static HaylenScenesTransitionFrames toC(const Frames& value) noexcept {
             HaylenScenesTransitionFrames result{};
-            result.header.type = HAYLEN_SCENES_TRANSITION_FRAMES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outgoing = value.outgoing;
             result.incoming = value.incoming;

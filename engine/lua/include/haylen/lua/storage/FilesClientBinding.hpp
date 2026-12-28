@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3da8979ee06a67fedd280c286cf347605eb6413a1aab449f9f7d5759291e4010`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b127a02e95129257e6c93c592b0f2d05aa893073293f820a16a4af3c873b87a5`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -94,19 +95,19 @@ class FilesClientBinding final {
     }
 
     static void pushCStorageFilesContent(lua_State* L, const void* value) {
-        pushStorageFilesContent(L, haylen::storage::FilesClient::Content::fromC(*static_cast<const HaylenStorageFilesContent*>(value)));
+        pushStorageFilesContent(L, haylen::core::ContractStruct::read<haylen::storage::FilesClient::Content>(value));
     }
 
     static void pushCStorageFilesListing(lua_State* L, const void* value) {
-        pushStorageFilesListing(L, haylen::storage::FilesClient::Listing::fromC(*static_cast<const HaylenStorageFilesListing*>(value)));
+        pushStorageFilesListing(L, haylen::core::ContractStruct::read<haylen::storage::FilesClient::Listing>(value));
     }
 
     static void pushCStorageFilesRemoved(lua_State* L, const void* value) {
-        pushStorageFilesRemoved(L, haylen::storage::FilesClient::Removed::fromC(*static_cast<const HaylenStorageFilesRemoved*>(value)));
+        pushStorageFilesRemoved(L, haylen::core::ContractStruct::read<haylen::storage::FilesClient::Removed>(value));
     }
 
     static void pushCStorageFilesWritten(lua_State* L, const void* value) {
-        pushStorageFilesWritten(L, haylen::storage::FilesClient::Written::fromC(*static_cast<const HaylenStorageFilesWritten*>(value)));
+        pushStorageFilesWritten(L, haylen::core::ContractStruct::read<haylen::storage::FilesClient::Written>(value));
     }
 
     static void pushStorageFilesContent(lua_State* L, const haylen::storage::FilesClient::Content& value) {

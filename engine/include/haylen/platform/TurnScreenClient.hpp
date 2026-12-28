@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4d7e0bb3c15a8af153b95245c30bfc417183b6e112e01ac0a51e88c2b65ebd59`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8ae854ffc1492333669fb501fe45c58d034a8c1c8d7a5af2758a05728fa971f0`.
 #pragma once
 
 #include <array>
@@ -27,6 +27,9 @@ class TurnScreenClient final {
 
     // What the screen shows.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_TURN_SCREEN_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.TurnScreen.Request";
+
         TurnScreenClient::Orientation orientation{};
         haylen::math::Color background{0.0F, 0.0F, 0.0F, 0.0F};
         haylen::math::Color darkBackground{0.0F, 0.0F, 0.0F, 0.0F};
@@ -34,7 +37,7 @@ class TurnScreenClient final {
 
         [[nodiscard]] static HaylenPlatformTurnScreenRequest toC(const Request& value) noexcept {
             HaylenPlatformTurnScreenRequest result{};
-            result.header.type = HAYLEN_PLATFORM_TURN_SCREEN_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.orientation = static_cast<std::uint32_t>(value.orientation);
             result.background = haylen::core::ContractValues::toC(value.background);

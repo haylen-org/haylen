@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/spatial2d.json`, and the digest of the rest of the file is `66d8bf7daf620e4798f8f808ba8594bebec05410dd651aeb7d88fb8c2329ca6b`.
+// The command "haylen engine contract" generates this file from `engine/contract/spatial2d.json`, and the digest of the rest of the file is `06720c73662be675f3df9ccc25d7ce5241d0aeb9af7a1bdb4b2ef6ac16a86606`.
 #pragma once
 
 #include <array>
@@ -29,6 +29,9 @@ class Indexes2DClient final {
 
     // How an index is made.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_SPATIAL2D_INDEXES2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.spatial2d.Indexes2D.Options";
+
         Indexes2DClient::Structure structure{};
         float margin{};
         float cellSize{};
@@ -39,7 +42,7 @@ class Indexes2DClient final {
 
         [[nodiscard]] static HaylenSpatial2DIndexes2DOptions toC(const Options& value) noexcept {
             HaylenSpatial2DIndexes2DOptions result{};
-            result.header.type = HAYLEN_SPATIAL2D_INDEXES2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.structure = static_cast<std::uint32_t>(value.structure);
             result.margin = value.margin;
@@ -64,12 +67,15 @@ class Indexes2DClient final {
 
     // An entry that a query found.
     struct Entry {
+        static constexpr std::uint64_t kType = HAYLEN_SPATIAL2D_INDEXES2D_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.spatial2d.Indexes2D.Entry";
+
         std::uint64_t id{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenSpatial2DIndexes2DEntry toC(const Entry& value) noexcept {
             HaylenSpatial2DIndexes2DEntry result{};
-            result.header.type = HAYLEN_SPATIAL2D_INDEXES2D_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             return result;
@@ -84,6 +90,9 @@ class Indexes2DClient final {
 
     // Where a ray meets the bounds of an entry. Bounds are solid, so a ray that starts inside them hits at distance zero with a zero normal.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_SPATIAL2D_INDEXES2D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.spatial2d.Indexes2D.Hit";
+
         std::uint64_t id{};
         haylen::math::Vec2 point{};
         haylen::math::Vec2 normal{};
@@ -92,7 +101,7 @@ class Indexes2DClient final {
 
         [[nodiscard]] static HaylenSpatial2DIndexes2DHit toC(const Hit& value) noexcept {
             HaylenSpatial2DIndexes2DHit result{};
-            result.header.type = HAYLEN_SPATIAL2D_INDEXES2D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.point = haylen::core::ContractValues::toC(value.point);
@@ -113,13 +122,16 @@ class Indexes2DClient final {
 
     // An entry near a point.
     struct Neighbor {
+        static constexpr std::uint64_t kType = HAYLEN_SPATIAL2D_INDEXES2D_NEIGHBOR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.spatial2d.Indexes2D.Neighbor";
+
         std::uint64_t id{};
         float distance{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenSpatial2DIndexes2DNeighbor toC(const Neighbor& value) noexcept {
             HaylenSpatial2DIndexes2DNeighbor result{};
-            result.header.type = HAYLEN_SPATIAL2D_INDEXES2D_NEIGHBOR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.distance = value.distance;

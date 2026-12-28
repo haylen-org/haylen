@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `f097e2dc47267687edfb405f7a7c54b31b6c94f24b6cad4636d65b4b5093bc6b`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `f47d9f952302ba532cfeb7b5fbce37de116d3bb025b5ee1504ae43cc468a8e31`.
 #pragma once
 
 #include <array>
@@ -25,6 +25,9 @@ class Origins3DClient final {
   public:
     // The origin of a tree of 3D nodes moved. The nodes, the physics world, the render world, the sounds of the nodes and the listener stand at their new positions already, so a listener moves the positions that it keeps itself, such as the camera of a view, an emitter or a target, by taking the offset away from them.
     struct OriginShifted {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_ORIGINS3D_ORIGIN_SHIFTED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Origins3D.OriginShifted";
+
         std::uint64_t tree{};
         std::uint32_t world{};
         haylen::math::DVec3 origin{};
@@ -34,7 +37,7 @@ class Origins3DClient final {
 
         [[nodiscard]] static HaylenNodesOrigins3DOriginShifted toC(const OriginShifted& value) noexcept {
             HaylenNodesOrigins3DOriginShifted result{};
-            result.header.type = HAYLEN_NODES_ORIGINS3D_ORIGIN_SHIFTED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tree = value.tree;
             result.world = value.world;

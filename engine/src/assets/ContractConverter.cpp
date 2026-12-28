@@ -7,6 +7,7 @@
 #include "assets/ContractRequest.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
@@ -33,7 +34,7 @@ std::vector<std::uint8_t> ContractConverter::convert(Manager::Request& request) 
 void ContractConverter::appendChunk(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const ConverterClient::Chunk chunk = ConverterClient::Chunk::fromC(*static_cast<const HaylenAssetsConverterChunk*>(item));
+        const ConverterClient::Chunk chunk = core::ContractStruct::read<ConverterClient::Chunk>(item);
         auto& written = *static_cast<Written*>(user);
         if (written.tooLarge || chunk.data.size() > io::Package::kMaxReadSize - written.bytes.size()) {
             written.tooLarge = true;

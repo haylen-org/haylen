@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `d4fb8a88a9aee4d5a2e839d9da4a0108fe9d6ed13a199e87c791e80e0bfc2eed`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `5b38158e437d6f8267d446bfab89ff62fc761302f0e0c65adaf359ac1eb65db5`.
 #pragma once
 
 #include <cstdint>
@@ -17,12 +17,15 @@ class PackageClient final {
   public:
     // A file of a package that a listing writes.
     struct File {
+        static constexpr std::uint64_t kType = HAYLEN_IO_PACKAGE_FILE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.io.Package.File";
+
         std::string_view path{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenIoPackageFile toC(const File& value) noexcept {
             HaylenIoPackageFile result{};
-            result.header.type = HAYLEN_IO_PACKAGE_FILE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.path = haylen::core::ContractValues::toC(value.path);
             return result;

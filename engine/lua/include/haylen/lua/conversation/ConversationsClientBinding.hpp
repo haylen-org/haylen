@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ab98b2a7c8be374dba5a34b97fa94864e0ec7a35ac21fc8ce398e8f84ef24f18`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3252a9ab815c0b181fb855ace9d953950861cd32b8da2b66886b0b6753ffba4c`.
 #pragma once
 
 #include <array>
@@ -7,6 +7,7 @@
 #include <span>
 
 #include "haylen/conversation/ConversationsClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -239,11 +240,11 @@ class ConversationsClientBinding final {
     }
 
     static void pushCConversationConversationsChoice(lua_State* L, const void* value) {
-        pushConversationConversationsChoice(L, haylen::conversation::ConversationsClient::Choice::fromC(*static_cast<const HaylenConversationConversationsChoice*>(value)));
+        pushConversationConversationsChoice(L, haylen::core::ContractStruct::read<haylen::conversation::ConversationsClient::Choice>(value));
     }
 
     static void pushCConversationConversationsCommand(lua_State* L, const void* value) {
-        pushConversationConversationsCommand(L, haylen::conversation::ConversationsClient::Command::fromC(*static_cast<const HaylenConversationConversationsCommand*>(value)));
+        pushConversationConversationsCommand(L, haylen::core::ContractStruct::read<haylen::conversation::ConversationsClient::Command>(value));
     }
 
     static void pushConversationConversationsChoice(lua_State* L, const haylen::conversation::ConversationsClient::Choice& value) {

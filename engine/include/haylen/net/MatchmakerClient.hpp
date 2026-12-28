@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9a865519baf494612da1a14aa031f77cd003f74da50f40cbddfb7d5effe545a9`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `f19da0f2caee5f49c4252b421dabf7111c40ad20aae4ece08931be0835a43745`.
 #pragma once
 
 #include <array>
@@ -29,6 +29,9 @@ class MatchmakerClient final {
 
     // The lobby that a player hosts.
     struct LobbyOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_MATCHMAKER_LOBBY_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Matchmaker.LobbyOptions";
+
         std::uint32_t maxMembers{};
         MatchmakerClient::Visibility visibility{};
         haylen::core::Variant data{};
@@ -36,7 +39,7 @@ class MatchmakerClient final {
 
         [[nodiscard]] static HaylenNetMatchmakerLobbyOptions toC(const LobbyOptions& value) {
             HaylenNetMatchmakerLobbyOptions result{};
-            result.header.type = HAYLEN_NET_MATCHMAKER_LOBBY_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.maxMembers = value.maxMembers;
             result.visibility = static_cast<std::uint32_t>(value.visibility);
@@ -55,6 +58,9 @@ class MatchmakerClient final {
 
     // A lobby that a search found.
     struct LobbyInfo {
+        static constexpr std::uint64_t kType = HAYLEN_NET_MATCHMAKER_LOBBY_INFO_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Matchmaker.LobbyInfo";
+
         std::string_view lobby{};
         std::uint32_t members{};
         std::uint32_t maxMembers{};
@@ -63,7 +69,7 @@ class MatchmakerClient final {
 
         [[nodiscard]] static HaylenNetMatchmakerLobbyInfo toC(const LobbyInfo& value) {
             HaylenNetMatchmakerLobbyInfo result{};
-            result.header.type = HAYLEN_NET_MATCHMAKER_LOBBY_INFO_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.lobby = haylen::core::ContractValues::toC(value.lobby);
             result.members = value.members;
@@ -84,6 +90,9 @@ class MatchmakerClient final {
 
     // The answer of a search for lobbies, which stays valid while the callback runs.
     struct Found {
+        static constexpr std::uint64_t kType = HAYLEN_NET_MATCHMAKER_FOUND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Matchmaker.Found";
+
         std::span<const HaylenNetMatchmakerLobbyInfo> lobbies{};
         std::string_view code{};
         std::string_view message{};
@@ -91,7 +100,7 @@ class MatchmakerClient final {
 
         [[nodiscard]] static HaylenNetMatchmakerFound toC(const Found& value) noexcept {
             HaylenNetMatchmakerFound result{};
-            result.header.type = HAYLEN_NET_MATCHMAKER_FOUND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.lobbies = value.lobbies.data();
             result.lobbiesCount = value.lobbies.size();

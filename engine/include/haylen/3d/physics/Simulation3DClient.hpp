@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `dda9fbcb3766a0248d2cf440b432899550fb6662626296756026e582d0c314c9`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `52a2cb7a031d860db95ac1a359c0801fae939db9a35d2cf12f9afbaeb7054eb8`.
 #pragma once
 
 #include <array>
@@ -231,6 +231,9 @@ class Simulation3DClient final {
 
     // The settings of a world, in meters and seconds.
     struct Settings {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_SETTINGS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Settings";
+
         haylen::math::Vec3 gravity{};
         std::int32_t collisionSteps{};
         std::int32_t velocitySteps{};
@@ -252,7 +255,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DSettings toC(const Settings& value) noexcept {
             HaylenPhysics3DSimulation3DSettings result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_SETTINGS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.gravity = haylen::core::ContractValues::toC(value.gravity);
             result.collisionSteps = value.collisionSteps;
@@ -299,6 +302,9 @@ class Simulation3DClient final {
 
     // What a world holds and what its last step cost.
     struct Stats {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_STATS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Stats";
+
         std::int32_t bodies{};
         std::int32_t softBodies{};
         std::int32_t activeBodies{};
@@ -310,7 +316,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DStats toC(const Stats& value) noexcept {
             HaylenPhysics3DSimulation3DStats result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_STATS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bodies = value.bodies;
             result.softBodies = value.softBodies;
@@ -337,13 +343,16 @@ class Simulation3DClient final {
 
     // The limits that a step ran into, whose contacts it left out.
     struct StepReport {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_STEP_REPORT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.StepReport";
+
         bool bodyPairsFull{};
         bool contactConstraintsFull{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DStepReport toC(const StepReport& value) noexcept {
             HaylenPhysics3DSimulation3DStepReport result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_STEP_REPORT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bodyPairsFull = value.bodyPairsFull;
             result.contactConstraintsFull = value.contactConstraintsFull;
@@ -360,6 +369,9 @@ class Simulation3DClient final {
 
     // The axes that a body cannot move or turn along.
     struct MotionLocks {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_MOTION_LOCKS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.MotionLocks";
+
         bool x{};
         bool y{};
         bool z{};
@@ -370,7 +382,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DMotionLocks toC(const MotionLocks& value) noexcept {
             HaylenPhysics3DSimulation3DMotionLocks result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_MOTION_LOCKS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.x = value.x;
             result.y = value.y;
@@ -395,6 +407,9 @@ class Simulation3DClient final {
 
     // The events that a body reports.
     struct Events {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_EVENTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Events";
+
         bool contact{};
         bool persist{};
         bool hit{};
@@ -404,7 +419,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DEvents toC(const Events& value) noexcept {
             HaylenPhysics3DSimulation3DEvents result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_EVENTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.contact = value.contact;
             result.persist = value.persist;
@@ -427,6 +442,9 @@ class Simulation3DClient final {
 
     // Which bodies collide.
     struct Filter {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_FILTER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Filter";
+
         std::uint32_t category{};
         std::uint32_t mask{};
         std::int32_t group{};
@@ -434,7 +452,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DFilter toC(const Filter& value) noexcept {
             HaylenPhysics3DSimulation3DFilter result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_FILTER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.category = value.category;
             result.mask = value.mask;
@@ -453,6 +471,9 @@ class Simulation3DClient final {
 
     // A new body, whose chain carries the structs that a backend of a plugin reads while it makes the body, such as the material of a solver of its own, which a backend that does not know a struct marked as required refuses with `unsupported`.
     struct BodyOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_BODY_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.BodyOptions";
+
         Simulation3DClient::BodyType type{};
         Shape3DClient shape{};
         haylen::math::Vec3 position{};
@@ -487,7 +508,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DBodyOptions toC(const BodyOptions& value) noexcept {
             HaylenPhysics3DSimulation3DBodyOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_BODY_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.shape = value.shape.getObject();
@@ -560,6 +581,9 @@ class Simulation3DClient final {
 
     // A surface of water that floats a body for the next step.
     struct Water {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_WATER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Water";
+
         haylen::math::Vec3 surface{};
         haylen::math::Vec3 normal{};
         float buoyancy{};
@@ -573,7 +597,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DWater toC(const Water& value) noexcept {
             HaylenPhysics3DSimulation3DWater result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_WATER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.surface = haylen::core::ContractValues::toC(value.surface);
             result.normal = haylen::core::ContractValues::toC(value.normal);
@@ -604,6 +628,9 @@ class Simulation3DClient final {
 
     // A push of a body.
     struct Push {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_PUSH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Push";
+
         Simulation3DClient::PushKind kind{};
         haylen::math::Vec3 value{};
         bool hasPoint{};
@@ -613,7 +640,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DPush toC(const Push& value) noexcept {
             HaylenPhysics3DSimulation3DPush result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_PUSH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.value = haylen::core::ContractValues::toC(value.value);
@@ -636,13 +663,16 @@ class Simulation3DClient final {
 
     // The part of the shape of a body that a new shape changes.
     struct ShapeChange {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_SHAPE_CHANGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.ShapeChange";
+
         bool hasBox{};
         haylen::math::Box3D box{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DShapeChange toC(const ShapeChange& value) noexcept {
             HaylenPhysics3DSimulation3DShapeChange result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_SHAPE_CHANGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.hasBox = value.hasBox;
             result.box = haylen::core::ContractValues::toC(value.box);
@@ -659,13 +689,16 @@ class Simulation3DClient final {
 
     // A force and a torque about the center of mass of a body.
     struct Forces {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_FORCES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Forces";
+
         haylen::math::Vec3 force{};
         haylen::math::Vec3 torque{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DForces toC(const Forces& value) noexcept {
             HaylenPhysics3DSimulation3DForces result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_FORCES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.force = haylen::core::ContractValues::toC(value.force);
             result.torque = haylen::core::ContractValues::toC(value.torque);
@@ -682,6 +715,9 @@ class Simulation3DClient final {
 
     // A spring.
     struct Spring {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_SPRING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Spring";
+
         Simulation3DClient::SpringMode mode{};
         float frequency{};
         float stiffness{};
@@ -690,7 +726,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DSpring toC(const Spring& value) noexcept {
             HaylenPhysics3DSimulation3DSpring result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_SPRING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mode = static_cast<std::uint32_t>(value.mode);
             result.frequency = value.frequency;
@@ -711,6 +747,9 @@ class Simulation3DClient final {
 
     // A motor of a joint.
     struct Motor {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_MOTOR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Motor";
+
         Simulation3DClient::MotorState state{};
         float targetVelocity{};
         float targetPosition{};
@@ -721,7 +760,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DMotor toC(const Motor& value) noexcept {
             HaylenPhysics3DSimulation3DMotor result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_MOTOR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.targetVelocity = value.targetVelocity;
@@ -746,6 +785,9 @@ class Simulation3DClient final {
 
     // How a six degrees joint holds an axis.
     struct AxisSettings {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_AXIS_SETTINGS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.AxisSettings";
+
         Simulation3DClient::AxisMode mode{};
         float lower{};
         float upper{};
@@ -756,7 +798,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DAxisSettings toC(const AxisSettings& value) noexcept {
             HaylenPhysics3DSimulation3DAxisSettings result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_AXIS_SETTINGS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mode = static_cast<std::uint32_t>(value.mode);
             result.lower = value.lower;
@@ -781,13 +823,16 @@ class Simulation3DClient final {
 
     // The load that held a joint in the last step.
     struct Load {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_LOAD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Load";
+
         float force{};
         float torque{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DLoad toC(const Load& value) noexcept {
             HaylenPhysics3DSimulation3DLoad result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_LOAD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.force = value.force;
             result.torque = value.torque;
@@ -804,6 +849,9 @@ class Simulation3DClient final {
 
     // The curve of a path.
     struct Spline {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_SPLINE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Spline";
+
         Simulation3DClient::SplineKind kind{};
         std::span<const HaylenVec3> points{};
         bool closed{};
@@ -816,7 +864,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DSpline toC(const Spline& value) noexcept {
             HaylenPhysics3DSimulation3DSpline result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_SPLINE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.points = value.points.data();
@@ -848,6 +896,9 @@ class Simulation3DClient final {
 
     // A new joint, between the first body and the second one or the world.
     struct JointOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_JOINT_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.JointOptions";
+
         Simulation3DClient::JointType type{};
         HaylenHandle first{};
         HaylenHandle second{};
@@ -892,7 +943,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DJointOptions toC(const JointOptions& value) noexcept {
             HaylenPhysics3DSimulation3DJointOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_JOINT_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.first = value.first;
@@ -986,6 +1037,9 @@ class Simulation3DClient final {
 
     // A degree that a joint holds a body at, in the world, for the solve of an articulation that the body carries.
     struct JointRow {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_JOINT_ROW_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.JointRow";
+
         HaylenHandle joint{};
         HaylenHandle other{};
         bool turn{};
@@ -1004,7 +1058,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DJointRow toC(const JointRow& value) noexcept {
             HaylenPhysics3DSimulation3DJointRow result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_JOINT_ROW_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.joint = value.joint;
             result.other = value.other;
@@ -1045,13 +1099,16 @@ class Simulation3DClient final {
 
     // The bodies of a joint.
     struct JointBodies {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_JOINT_BODIES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.JointBodies";
+
         HaylenHandle first{};
         HaylenHandle second{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DJointBodies toC(const JointBodies& value) noexcept {
             HaylenPhysics3DSimulation3DJointBodies result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_JOINT_BODIES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.first = value.first;
             result.second = value.second;
@@ -1068,12 +1125,15 @@ class Simulation3DClient final {
 
     // A body.
     struct BodyEntry {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_BODY_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.BodyEntry";
+
         HaylenHandle body{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DBodyEntry toC(const BodyEntry& value) noexcept {
             HaylenPhysics3DSimulation3DBodyEntry result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_BODY_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.body = value.body;
             return result;
@@ -1088,12 +1148,15 @@ class Simulation3DClient final {
 
     // A joint.
     struct JointEntry {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_JOINT_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.JointEntry";
+
         HaylenHandle joint{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DJointEntry toC(const JointEntry& value) noexcept {
             HaylenPhysics3DSimulation3DJointEntry result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_JOINT_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.joint = value.joint;
             return result;
@@ -1108,12 +1171,15 @@ class Simulation3DClient final {
 
     // A soft body.
     struct SoftBodyEntry {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_SOFT_BODY_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.SoftBodyEntry";
+
         HaylenHandle softBody{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DSoftBodyEntry toC(const SoftBodyEntry& value) noexcept {
             HaylenPhysics3DSimulation3DSoftBodyEntry result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_SOFT_BODY_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.softBody = value.softBody;
             return result;
@@ -1128,6 +1194,9 @@ class Simulation3DClient final {
 
     // A ray of a finite length.
     struct Ray {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_RAY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Ray";
+
         haylen::math::Vec3 origin{};
         haylen::math::Vec3 direction{};
         float length{};
@@ -1135,7 +1204,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DRay toC(const Ray& value) noexcept {
             HaylenPhysics3DSimulation3DRay result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_RAY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.origin = haylen::core::ContractValues::toC(value.origin);
             result.direction = haylen::core::ContractValues::toC(value.direction);
@@ -1154,13 +1223,16 @@ class Simulation3DClient final {
 
     // A sphere.
     struct Sphere {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_SPHERE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Sphere";
+
         haylen::math::Vec3 center{};
         float radius{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DSphere toC(const Sphere& value) noexcept {
             HaylenPhysics3DSimulation3DSphere result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_SPHERE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.center = haylen::core::ContractValues::toC(value.center);
             result.radius = value.radius;
@@ -1177,6 +1249,9 @@ class Simulation3DClient final {
 
     // The filter of a query.
     struct QueryFilter {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.QueryFilter";
+
         std::uint32_t mask{};
         bool sensors{};
         std::span<const HaylenHandle> ignored{};
@@ -1184,7 +1259,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DQueryFilter toC(const QueryFilter& value) noexcept {
             HaylenPhysics3DSimulation3DQueryFilter result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_QUERY_FILTER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mask = value.mask;
             result.sensors = value.sensors;
@@ -1204,6 +1279,9 @@ class Simulation3DClient final {
 
     // A hit of a query, where a cast fills the fraction along its length and an overlap fills the depth.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Hit";
+
         bool found{};
         HaylenHandle body{};
         haylen::math::Vec3 point{};
@@ -1215,7 +1293,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DHit toC(const Hit& value) noexcept {
             HaylenPhysics3DSimulation3DHit result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.body = value.body;
@@ -1242,6 +1320,9 @@ class Simulation3DClient final {
 
     // A shape that moves through the world.
     struct ShapeCast {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_SHAPE_CAST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.ShapeCast";
+
         Shape3DClient shape{};
         BodyTransform3D start{};
         haylen::math::Vec3 motion{};
@@ -1249,7 +1330,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DShapeCast toC(const ShapeCast& value) noexcept {
             HaylenPhysics3DSimulation3DShapeCast result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_SHAPE_CAST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape.getObject();
             result.start = BodyTransform3D::toC(value.start);
@@ -1268,13 +1349,16 @@ class Simulation3DClient final {
 
     // A shape where it stands.
     struct PlacedShape {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_PLACED_SHAPE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.PlacedShape";
+
         Shape3DClient shape{};
         BodyTransform3D transform{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DPlacedShape toC(const PlacedShape& value) noexcept {
             HaylenPhysics3DSimulation3DPlacedShape result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_PLACED_SHAPE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape.getObject();
             result.transform = BodyTransform3D::toC(value.transform);
@@ -1291,6 +1375,9 @@ class Simulation3DClient final {
 
     // The air that drags the faces of a soft body for the next step.
     struct Air {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_AIR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Air";
+
         haylen::math::Vec3 velocity{};
         float drag{};
         bool acceleration{};
@@ -1299,7 +1386,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DAir toC(const Air& value) noexcept {
             HaylenPhysics3DSimulation3DAir result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_AIR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.velocity = haylen::core::ContractValues::toC(value.velocity);
             result.drag = value.drag;
@@ -1320,13 +1407,16 @@ class Simulation3DClient final {
 
     // The joints that skin a soft body.
     struct Skin {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_SKIN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.Skin";
+
         std::span<const HaylenMat4> matrices{};
         bool hard{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DSkin toC(const Skin& value) noexcept {
             HaylenPhysics3DSimulation3DSkin result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_SKIN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.matrices = value.matrices.data();
             result.matricesCount = value.matrices.size();
@@ -1344,6 +1434,9 @@ class Simulation3DClient final {
 
     // A new soft body.
     struct SoftBodyOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SIMULATION3D_SOFT_BODY_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Simulation3D.SoftBodyOptions";
+
         SoftBodyShape3DClient shape{};
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
@@ -1362,7 +1455,7 @@ class Simulation3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DSoftBodyOptions toC(const SoftBodyOptions& value) noexcept {
             HaylenPhysics3DSimulation3DSoftBodyOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_SIMULATION3D_SOFT_BODY_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape.getObject();
             result.position = haylen::core::ContractValues::toC(value.position);

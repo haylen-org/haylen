@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a234de7357f01d005d9054ebe9f78e076873fa91a3f0b3cc459f7f204ce0738c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `53d24b20ee46386bbecf0830c39ab118cafd13d86531f726420514bfef53a27f`.
 #pragma once
 
 #include <cstddef>
@@ -20,6 +20,9 @@ class ScreensClient final {
   public:
     // The screen of a plugin that the app asks the platform to open. The platform keeps the id, the plugin, the screen and the state where they survive the end of the process, so a result that arrives after the app started again still reaches it with the state.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SCREENS_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Screens.Request";
+
         std::uint64_t id{};
         std::string_view plugin{};
         std::string_view screen{};
@@ -32,7 +35,7 @@ class ScreensClient final {
 
         [[nodiscard]] static HaylenPlatformScreensRequest toC(const Request& value) noexcept {
             HaylenPlatformScreensRequest result{};
-            result.header.type = HAYLEN_PLATFORM_SCREENS_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.plugin = haylen::core::ContractValues::toC(value.plugin);

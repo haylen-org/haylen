@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `d5712fb7d430f9387e17a50eeab1e5dd4c8e8fd0b113f028101ce242680cf5c3`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `13c8ec21fff77d6200f565e1822f5040118508e262ecc3a5ef78ce7b93513cdf`.
 #pragma once
 
 #include <array>
@@ -80,6 +80,9 @@ class TexturesClient final {
 
     // How a texture samples and what the engine keeps of it. A struct of zeros is the default of the engine: hard pixels, clamped at the edges.
     struct Settings {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_TEXTURES_SETTINGS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Textures.Settings";
+
         TexturesClient::Filter filter{};
         TexturesClient::Filter minFilter{};
         TexturesClient::Filter mipFilter{};
@@ -99,7 +102,7 @@ class TexturesClient final {
 
         [[nodiscard]] static HaylenGraphicsTexturesSettings toC(const Settings& value) noexcept {
             HaylenGraphicsTexturesSettings result{};
-            result.header.type = HAYLEN_GRAPHICS_TEXTURES_SETTINGS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.filter = static_cast<std::uint32_t>(value.filter);
             result.minFilter = static_cast<std::uint32_t>(value.minFilter);
@@ -142,6 +145,9 @@ class TexturesClient final {
 
     // What a texture is made of. Levels fill it with pixels, and without levels every pixel takes the color `fill`.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_TEXTURES_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Textures.Options";
+
         haylen::gpu::TextureType type{};
         std::uint32_t width{};
         std::uint32_t height{};
@@ -157,7 +163,7 @@ class TexturesClient final {
 
         [[nodiscard]] static HaylenGraphicsTexturesOptions toC(const Options& value) noexcept {
             HaylenGraphicsTexturesOptions result{};
-            result.header.type = HAYLEN_GRAPHICS_TEXTURES_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.width = value.width;
@@ -193,6 +199,9 @@ class TexturesClient final {
 
     // How `decode` makes a texture of an image file.
     struct DecodeOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_TEXTURES_DECODE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Textures.DecodeOptions";
+
         TexturesClient::Settings settings{};
         TexturesClient::ImageSampling sampling{};
         TexturesClient::Usage usage{};
@@ -202,7 +211,7 @@ class TexturesClient final {
 
         [[nodiscard]] static HaylenGraphicsTexturesDecodeOptions toC(const DecodeOptions& value) noexcept {
             HaylenGraphicsTexturesDecodeOptions result{};
-            result.header.type = HAYLEN_GRAPHICS_TEXTURES_DECODE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.settings = TexturesClient::Settings::toC(value.settings);
             result.sampling = static_cast<std::uint32_t>(value.sampling);
@@ -225,6 +234,9 @@ class TexturesClient final {
 
     // How a decode ended.
     struct Decoded {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_TEXTURES_DECODED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Textures.Decoded";
+
         TexturesClient::Outcome outcome{};
         HaylenHandle texture{};
         std::string_view message{};
@@ -232,7 +244,7 @@ class TexturesClient final {
 
         [[nodiscard]] static HaylenGraphicsTexturesDecoded toC(const Decoded& value) noexcept {
             HaylenGraphicsTexturesDecoded result{};
-            result.header.type = HAYLEN_GRAPHICS_TEXTURES_DECODED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.texture = value.texture;
@@ -251,6 +263,9 @@ class TexturesClient final {
 
     // The range of a texture that a view shows.
     struct ViewOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_TEXTURES_VIEW_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Textures.ViewOptions";
+
         haylen::gpu::TextureType type{};
         std::uint32_t mipLevel{};
         std::uint32_t mipLevels{};
@@ -260,7 +275,7 @@ class TexturesClient final {
 
         [[nodiscard]] static HaylenGraphicsTexturesViewOptions toC(const ViewOptions& value) noexcept {
             HaylenGraphicsTexturesViewOptions result{};
-            result.header.type = HAYLEN_GRAPHICS_TEXTURES_VIEW_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.mipLevel = value.mipLevel;
@@ -283,6 +298,9 @@ class TexturesClient final {
 
     // New pixels for a region of one layer of a dynamic texture.
     struct Update {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_TEXTURES_UPDATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Textures.Update";
+
         std::uint32_t layer{};
         std::uint32_t x{};
         std::uint32_t y{};
@@ -294,7 +312,7 @@ class TexturesClient final {
 
         [[nodiscard]] static HaylenGraphicsTexturesUpdate toC(const Update& value) noexcept {
             HaylenGraphicsTexturesUpdate result{};
-            result.header.type = HAYLEN_GRAPHICS_TEXTURES_UPDATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.layer = value.layer;
             result.x = value.x;
@@ -321,6 +339,9 @@ class TexturesClient final {
 
     // An image of pixels in `rgba8`.
     struct Image {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_TEXTURES_IMAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Textures.Image";
+
         std::uint32_t width{};
         std::uint32_t height{};
         std::span<const std::byte> pixels{};
@@ -328,7 +349,7 @@ class TexturesClient final {
 
         [[nodiscard]] static HaylenGraphicsTexturesImage toC(const Image& value) noexcept {
             HaylenGraphicsTexturesImage result{};
-            result.header.type = HAYLEN_GRAPHICS_TEXTURES_IMAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -347,12 +368,15 @@ class TexturesClient final {
 
     // The buffer of a frame that the engine let go of, which `importImage` reports.
     struct Released {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_TEXTURES_RELEASED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Textures.Released";
+
         std::uint64_t handle{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsTexturesReleased toC(const Released& value) noexcept {
             HaylenGraphicsTexturesReleased result{};
-            result.header.type = HAYLEN_GRAPHICS_TEXTURES_RELEASED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.handle = value.handle;
             return result;
@@ -367,6 +391,9 @@ class TexturesClient final {
 
     // What a texture is now.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_TEXTURES_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Textures.Description";
+
         haylen::gpu::TextureType type{};
         std::uint32_t width{};
         std::uint32_t height{};
@@ -384,7 +411,7 @@ class TexturesClient final {
 
         [[nodiscard]] static HaylenGraphicsTexturesDescription toC(const Description& value) noexcept {
             HaylenGraphicsTexturesDescription result{};
-            result.header.type = HAYLEN_GRAPHICS_TEXTURES_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.width = value.width;

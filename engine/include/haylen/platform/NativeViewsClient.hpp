@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cf85feacf290c73e3fdb1aac602139d7930102271b2dff63bb80d331e3171471`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3e3a230a77a1848e81d90f334a1dc67f423248aa100ff2c49c2fef23dbe43185`.
 #pragma once
 
 #include <array>
@@ -57,6 +57,9 @@ class NativeViewsClient final {
 
     // What a node asks the platform to show.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_VIEWS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeViews.Options";
+
         std::uint64_t id{};
         std::string_view plugin{};
         std::string_view view{};
@@ -69,7 +72,7 @@ class NativeViewsClient final {
 
         [[nodiscard]] static HaylenPlatformNativeViewsOptions toC(const Options& value) noexcept {
             HaylenPlatformNativeViewsOptions result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEWS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.plugin = haylen::core::ContractValues::toC(value.plugin);
@@ -98,6 +101,9 @@ class NativeViewsClient final {
 
     // What a view tells the engine, with what it carries.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeViews.Event";
+
         NativeViewsClient::EventKind kind{};
         haylen::math::Vec2 size{};
         std::string_view name{};
@@ -107,7 +113,7 @@ class NativeViewsClient final {
 
         [[nodiscard]] static HaylenPlatformNativeViewsEvent toC(const Event& value) noexcept {
             HaylenPlatformNativeViewsEvent result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.size = haylen::core::ContractValues::toC(value.size);

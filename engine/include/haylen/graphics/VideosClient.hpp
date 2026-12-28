@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `bd6abe1f376bbf3303cc8157f21c10442befae1ef29e9d56cb1434a52092f488`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b6d4d2ea1c1a2d15a51ab886291c87d186c88304ded83c485c271a4274152e71`.
 #pragma once
 
 #include <array>
@@ -33,6 +33,9 @@ class VideosClient final {
 
     // How a video plays, which may change while it does. Every field counts as it is, so a caller that wants the video as its file has it fills `volume` and `rate` with 1.
     struct Playback {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_VIDEOS_PLAYBACK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Videos.Playback";
+
         float volume{};
         float rate{};
         bool muted{};
@@ -41,7 +44,7 @@ class VideosClient final {
 
         [[nodiscard]] static HaylenGraphicsVideosPlayback toC(const Playback& value) noexcept {
             HaylenGraphicsVideosPlayback result{};
-            result.header.type = HAYLEN_GRAPHICS_VIDEOS_PLAYBACK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.volume = value.volume;
             result.rate = value.rate;
@@ -62,6 +65,9 @@ class VideosClient final {
 
     // How a video opens.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_VIDEOS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Videos.Options";
+
         std::string_view bus{};
         VideosClient::Playback playback{};
         bool autoplay{};
@@ -71,7 +77,7 @@ class VideosClient final {
 
         [[nodiscard]] static HaylenGraphicsVideosOptions toC(const Options& value) noexcept {
             HaylenGraphicsVideosOptions result{};
-            result.header.type = HAYLEN_GRAPHICS_VIDEOS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bus = haylen::core::ContractValues::toC(value.bus);
             result.playback = VideosClient::Playback::toC(value.playback);
@@ -94,6 +100,9 @@ class VideosClient final {
 
     // What a video tells, valid while the listener runs.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_VIDEOS_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Videos.Event";
+
         VideosClient::EventKind kind{};
         std::string_view code{};
         std::string_view message{};
@@ -101,7 +110,7 @@ class VideosClient final {
 
         [[nodiscard]] static HaylenGraphicsVideosEvent toC(const Event& value) noexcept {
             HaylenGraphicsVideosEvent result{};
-            result.header.type = HAYLEN_GRAPHICS_VIDEOS_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.code = haylen::core::ContractValues::toC(value.code);
@@ -120,6 +129,9 @@ class VideosClient final {
 
     // What a video is now. Its text is valid until the next call.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_VIDEOS_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Videos.State";
+
         VideosClient::Status status{};
         bool playing{};
         bool ended{};
@@ -135,7 +147,7 @@ class VideosClient final {
 
         [[nodiscard]] static HaylenGraphicsVideosState toC(const State& value) noexcept {
             HaylenGraphicsVideosState result{};
-            result.header.type = HAYLEN_GRAPHICS_VIDEOS_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.status = static_cast<std::uint32_t>(value.status);
             result.playing = value.playing;

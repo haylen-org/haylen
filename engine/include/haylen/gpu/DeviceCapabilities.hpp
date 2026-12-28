@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `01ea998df639a2bc80aea4cc472cb11142e8dfed409bf0b7296e79374a0d35be`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `c770104186fb0bbe0bce8ecbd59ac1e1ffad39467225d1292ef4545e5e5ae307`.
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenGpu.h"
@@ -10,6 +11,9 @@ namespace haylen::gpu {
 
 // What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
 struct DeviceCapabilities {
+    static constexpr std::uint64_t kType = HAYLEN_GPU_DEVICE_CAPABILITIES_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.gpu.DeviceCapabilities";
+
     std::int32_t maxImageSize{};
     std::int32_t maxArrayLayers{};
     std::int32_t maxVolumeSize{};
@@ -62,7 +66,7 @@ struct DeviceCapabilities {
 
     [[nodiscard]] static HaylenGpuDeviceCapabilities toC(const DeviceCapabilities& value) noexcept {
         HaylenGpuDeviceCapabilities result{};
-        result.header.type = HAYLEN_GPU_DEVICE_CAPABILITIES_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.maxImageSize = value.maxImageSize;
         result.maxArrayLayers = value.maxArrayLayers;

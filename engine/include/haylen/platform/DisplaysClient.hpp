@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `31d32c628c907ba1f7558b93ca8fed7bbf5ea4803899d7bb60173c2535634414`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `999d767e5cc974589fed38357481838aa92d075f3a454869b55fe458dc4b1f9f`.
 #pragma once
 
 #include <array>
@@ -55,6 +55,9 @@ class DisplaysClient final {
 
     // What a display tells, with the surface that the engine draws its output into.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_DISPLAYS_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Displays.Description";
+
         std::string_view id{};
         std::string_view plugin{};
         std::string_view name{};
@@ -70,7 +73,7 @@ class DisplaysClient final {
 
         [[nodiscard]] static HaylenPlatformDisplaysDescription toC(const Description& value) noexcept {
             HaylenPlatformDisplaysDescription result{};
-            result.header.type = HAYLEN_PLATFORM_DISPLAYS_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = haylen::core::ContractValues::toC(value.id);
             result.plugin = haylen::core::ContractValues::toC(value.plugin);
@@ -105,6 +108,9 @@ class DisplaysClient final {
 
     // An input that a display received, which reaches the input of the engine with the id of the display.
     struct Input {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_DISPLAYS_INPUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Displays.Input";
+
         DisplaysClient::InputKind kind{};
         haylen::math::Vec2 position{};
         haylen::math::Vec2 scroll{};
@@ -115,7 +121,7 @@ class DisplaysClient final {
 
         [[nodiscard]] static HaylenPlatformDisplaysInput toC(const Input& value) noexcept {
             HaylenPlatformDisplaysInput result{};
-            result.header.type = HAYLEN_PLATFORM_DISPLAYS_INPUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.position = haylen::core::ContractValues::toC(value.position);

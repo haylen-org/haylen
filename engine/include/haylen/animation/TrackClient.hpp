@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `2ffa9fd0ace6ce07790159066cad767e7db6955d98ec6432d9419533aedc7226`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `455c66f4ab64d29218d751da3f780e4c90fe2b89c15527c4b64735a84405e8d6`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class TrackClient final {
   public:
     // The value of one target of the track that an animator reached in an update, which stays valid for the call alone.
     struct Sample {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_TRACK_SAMPLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.Track.Sample";
+
         std::uint64_t tree{};
         std::uint64_t node{};
         std::string_view target{};
@@ -25,7 +28,7 @@ class TrackClient final {
 
         [[nodiscard]] static HaylenAnimationTrackSample toC(const Sample& value) noexcept {
             HaylenAnimationTrackSample result{};
-            result.header.type = HAYLEN_ANIMATION_TRACK_SAMPLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tree = value.tree;
             result.node = value.node;

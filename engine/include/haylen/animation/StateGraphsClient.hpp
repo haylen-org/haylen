@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `40075f489d90f0127b917d3aced0b632b173aa6b72529cb226cfaed74a59f29b`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `20c612caf143dcd6e767f362bec19fafa129c123f041b81b18f2dd6b148d1e58`.
 #pragma once
 
 #include <array>
@@ -26,12 +26,15 @@ class StateGraphsClient final {
 
     // What a graph is made of.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_STATE_GRAPHS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.StateGraphs.Options";
+
         std::string_view document{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimationStateGraphsOptions toC(const Options& value) noexcept {
             HaylenAnimationStateGraphsOptions result{};
-            result.header.type = HAYLEN_ANIMATION_STATE_GRAPHS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.document = haylen::core::ContractValues::toC(value.document);
             return result;
@@ -46,12 +49,15 @@ class StateGraphsClient final {
 
     // A state of a graph.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_STATE_GRAPHS_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.StateGraphs.State";
+
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimationStateGraphsState toC(const State& value) noexcept {
             HaylenAnimationStateGraphsState result{};
-            result.header.type = HAYLEN_ANIMATION_STATE_GRAPHS_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             return result;
@@ -66,13 +72,16 @@ class StateGraphsClient final {
 
     // A parameter of a graph.
     struct Parameter {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_STATE_GRAPHS_PARAMETER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.StateGraphs.Parameter";
+
         std::string_view name{};
         StateGraphsClient::Kind kind{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimationStateGraphsParameter toC(const Parameter& value) noexcept {
             HaylenAnimationStateGraphsParameter result{};
-            result.header.type = HAYLEN_ANIMATION_STATE_GRAPHS_PARAMETER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.kind = static_cast<std::uint32_t>(value.kind);

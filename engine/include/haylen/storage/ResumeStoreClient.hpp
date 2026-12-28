@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `15e3bf1b42b038fcded3e427fd78db9eeaa45e856f32d8a9e2b8827e9071dd6c`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `b4814a0b2905cb2cc2d0d4f41c5230448c97e6ce32bd24b90d0e428a09a4d541`.
 #pragma once
 
 #include <cstdint>
@@ -16,13 +16,16 @@ class ResumeStoreClient final {
   public:
     // What the launch found of a section from the run before.
     struct Restored {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_RESUME_STORE_RESTORED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.ResumeStore.Restored";
+
         std::string_view value{};
         double age{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenStorageResumeStoreRestored toC(const Restored& value) noexcept {
             HaylenStorageResumeStoreRestored result{};
-            result.header.type = HAYLEN_STORAGE_RESUME_STORE_RESTORED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.value = haylen::core::ContractValues::toC(value.value);
             result.age = value.age;

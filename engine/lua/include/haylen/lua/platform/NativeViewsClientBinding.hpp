@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `106c6964e43de344e88afb3769e82a51ba768e5e9415192a30aa8296ce14d76f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e42483a40e128f6b84dde26b9f9cc63095c95b0b1b7bb411f3130c59dc0aece7`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -68,7 +69,7 @@ class NativeViewsClientBinding final {
     }
 
     static void pushCPlatformNativeViewsEvent(lua_State* L, const void* value) {
-        pushPlatformNativeViewsEvent(L, haylen::platform::NativeViewsClient::Event::fromC(*static_cast<const HaylenPlatformNativeViewsEvent*>(value)));
+        pushPlatformNativeViewsEvent(L, haylen::core::ContractStruct::read<haylen::platform::NativeViewsClient::Event>(value));
     }
 
     static void pushPlatformNativeViewsEvent(lua_State* L, const haylen::platform::NativeViewsClient::Event& value) {

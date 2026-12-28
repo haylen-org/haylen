@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6bd2ee7b624f0b692bf3593d9516367af32224a46ce33255169066d69bd161df`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fcb3be48917e02f68d0c9bb04a0d29aa2eef228b7e338d2e97c82081af048322`.
 #pragma once
 
 #include <array>
@@ -25,13 +25,16 @@ class ReloadHandlerClient final {
 
     // What the reload of a file did and why.
     struct Result {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_RELOAD_HANDLER_RESULT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.ReloadHandler.Result";
+
         ReloadHandlerClient::Change change{};
         std::string_view reason{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformReloadHandlerResult toC(const Result& value) noexcept {
             HaylenPlatformReloadHandlerResult result{};
-            result.header.type = HAYLEN_PLATFORM_RELOAD_HANDLER_RESULT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.change = static_cast<std::uint32_t>(value.change);
             result.reason = haylen::core::ContractValues::toC(value.reason);

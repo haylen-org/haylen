@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f7e2d617f2af4a2c3a9afed5d470215b6c2e4957ab50325793e65369bff7725c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `51d37100078ae7b04c5afdb3531aaaadc07a1f3f0da68983a3de7fae5dec607e`.
 #pragma once
 
 #include <cstdint>
@@ -21,6 +21,9 @@ class SurfacesClient final {
   public:
     // The room that stays free along the edges of a surface, in units of the UI.
     struct Insets {
+        static constexpr std::uint64_t kType = HAYLEN_UI_SURFACES_INSETS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Surfaces.Insets";
+
         float left{};
         float top{};
         float right{};
@@ -29,7 +32,7 @@ class SurfacesClient final {
 
         [[nodiscard]] static HaylenUiSurfacesInsets toC(const Insets& value) noexcept {
             HaylenUiSurfacesInsets result{};
-            result.header.type = HAYLEN_UI_SURFACES_INSETS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.left = value.left;
             result.top = value.top;
@@ -50,6 +53,9 @@ class SurfacesClient final {
 
     // How a surface looks.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_UI_SURFACES_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Surfaces.Options";
+
         std::uint32_t width{};
         std::uint32_t height{};
         float scale{};
@@ -62,7 +68,7 @@ class SurfacesClient final {
 
         [[nodiscard]] static HaylenUiSurfacesOptions toC(const Options& value) noexcept {
             HaylenUiSurfacesOptions result{};
-            result.header.type = HAYLEN_UI_SURFACES_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -91,13 +97,16 @@ class SurfacesClient final {
 
     // How the development tools and screen readers take the surface of an output, whose size, scale, safe area and clear color come from the output.
     struct OutputOptions {
+        static constexpr std::uint64_t kType = HAYLEN_UI_SURFACES_OUTPUT_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Surfaces.OutputOptions";
+
         std::string_view name{};
         bool decorative{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiSurfacesOutputOptions toC(const OutputOptions& value) noexcept {
             HaylenUiSurfacesOutputOptions result{};
-            result.header.type = HAYLEN_UI_SURFACES_OUTPUT_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.decorative = value.decorative;
@@ -114,6 +123,9 @@ class SurfacesClient final {
 
     // What a surface is now.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_UI_SURFACES_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Surfaces.Description";
+
         haylen::math::Vec2 size{};
         float scale{};
         haylen::math::Rect2D safeArea{};
@@ -123,7 +135,7 @@ class SurfacesClient final {
 
         [[nodiscard]] static HaylenUiSurfacesDescription toC(const Description& value) noexcept {
             HaylenUiSurfacesDescription result{};
-            result.header.type = HAYLEN_UI_SURFACES_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.size = haylen::core::ContractValues::toC(value.size);
             result.scale = value.scale;

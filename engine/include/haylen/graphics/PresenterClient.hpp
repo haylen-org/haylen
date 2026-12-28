@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `25c174ff66831a6a8c64692bfa94f35a4da5ab1e3d35893f63d7367be4d9021a`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `41b25efde1ab415a10bc256709e551279bcd78feacb78f9f3c37cbaf35df6831`.
 #pragma once
 
 #include <array>
@@ -31,13 +31,16 @@ class PresenterClient final {
 
     // What the presenter needs of the frames that the composer composes.
     struct Needs {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_PRESENTER_NEEDS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Presenter.Needs";
+
         bool screenImage{};
         std::uint32_t spareImages{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsPresenterNeeds toC(const Needs& value) noexcept {
             HaylenGraphicsPresenterNeeds result{};
-            result.header.type = HAYLEN_GRAPHICS_PRESENTER_NEEDS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.screenImage = value.screenImage;
             result.spareImages = value.spareImages;
@@ -54,6 +57,9 @@ class PresenterClient final {
 
     // The frame that the composer presents.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_PRESENTER_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Presenter.Frame";
+
         std::uint64_t number{};
         std::uint64_t screen{};
         std::span<const uint64_t> spares{};
@@ -63,7 +69,7 @@ class PresenterClient final {
 
         [[nodiscard]] static HaylenGraphicsPresenterFrame toC(const Frame& value) noexcept {
             HaylenGraphicsPresenterFrame result{};
-            result.header.type = HAYLEN_GRAPHICS_PRESENTER_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.number = value.number;
             result.screen = value.screen;

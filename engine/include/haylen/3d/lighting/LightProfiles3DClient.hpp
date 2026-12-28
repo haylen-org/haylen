@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lighting3d.json`, and the digest of the rest of the file is `bac4c180049465cb0648a71ae714b4ccb24333ba2b91e52ba856f0d6745a0303`.
+// The command "haylen engine contract" generates this file from `engine/contract/lighting3d.json`, and the digest of the rest of the file is `10564ef36f12f6fbdb5bf1fc72152ac97f6e36fd6a38e34a90e9d0549b0094e7`.
 #pragma once
 
 #include <cstdint>
@@ -16,13 +16,16 @@ class LightProfiles3DClient final {
   public:
     // The profile that `create` makes.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_LIGHTING3D_LIGHT_PROFILES3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.lighting3d.LightProfiles3D.Options";
+
         float peakIntensity{};
         varn_dataview* samples = nullptr;
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenLighting3DLightProfiles3DOptions toC(const Options& value) noexcept {
             HaylenLighting3DLightProfiles3DOptions result{};
-            result.header.type = HAYLEN_LIGHTING3D_LIGHT_PROFILES3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.peakIntensity = value.peakIntensity;
             result.samples = value.samples;

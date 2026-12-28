@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `49940a2ae56f203d3a2ea7aa47efd6344f3c38cbe0e6a45cde98b1bb14d8e89a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e2a91a3f9465a5ce0962c069611e3fab5e68ea8f43a33cddac04f61180688b94`.
 #pragma once
 
 #include <array>
@@ -10,6 +10,7 @@
 
 #include "haylen/3d/graphics/BehaviorCall3DClient.hpp"
 #include "haylen/3d/graphics/BehaviorOperation3DClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/3d/graphics/ScriptedBehaviorCall3DProvider.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -89,7 +90,7 @@ class BehaviorOperation3DClientBinding final {
     }
 
     static void pushCGraphics3dBehaviorOperation3DSocket(lua_State* L, const void* value) {
-        pushGraphics3dBehaviorOperation3DSocket(L, haylen::graphics3d::BehaviorOperation3DClient::Socket::fromC(*static_cast<const HaylenGraphics3DBehaviorOperation3DSocket*>(value)));
+        pushGraphics3dBehaviorOperation3DSocket(L, haylen::core::ContractStruct::read<haylen::graphics3d::BehaviorOperation3DClient::Socket>(value));
     }
 
     static void pushGraphics3dBehaviorOperation3DNode(lua_State* L, const haylen::graphics3d::BehaviorOperation3DClient::Node& value) {

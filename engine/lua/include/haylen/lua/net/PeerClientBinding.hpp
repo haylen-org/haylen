@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `82d61aedde1230bf6406ee9461fcc84d1603e4a54d3b9362cee526b8c0dd005d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `620caccf113f61d2d80a2cab8dc14b0130bcc1e7ef6c3e1d4590a89794ae6044`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -128,7 +129,7 @@ class PeerClientBinding final {
     }
 
     static void pushCNetPeerEvent(lua_State* L, const void* value) {
-        pushNetPeerEvent(L, haylen::net::PeerClient::Event::fromC(*static_cast<const HaylenNetPeerEvent*>(value)));
+        pushNetPeerEvent(L, haylen::core::ContractStruct::read<haylen::net::PeerClient::Event>(value));
     }
 
     static void pushNetPeerEvent(lua_State* L, const haylen::net::PeerClient::Event& value) {

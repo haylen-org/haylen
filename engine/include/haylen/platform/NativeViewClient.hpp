@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `14b6720476b4d08b6fb23b42e0d22c21e90a443bca7d8e224602ba61a0727812`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9f53abe6de5df059d7dda1c45675a0d226f41fb7aaac76d1b021b4f5fafe1209`.
 #pragma once
 
 #include <array>
@@ -54,6 +54,9 @@ class NativeViewClient final {
 
     // The modifier keys held down.
     struct Modifiers {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_VIEW_MODIFIERS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeView.Modifiers";
+
         bool shift{};
         bool control{};
         bool alt{};
@@ -62,7 +65,7 @@ class NativeViewClient final {
 
         [[nodiscard]] static HaylenPlatformNativeViewModifiers toC(const Modifiers& value) noexcept {
             HaylenPlatformNativeViewModifiers result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEW_MODIFIERS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shift = value.shift;
             result.control = value.control;
@@ -83,6 +86,9 @@ class NativeViewClient final {
 
     // A pointer over the node of a view, in framebuffer pixels from the top left of the view before the transform of its node.
     struct Pointer {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeView.Pointer";
+
         NativeViewClient::PointerKind kind{};
         NativeViewClient::PointerDevice device{};
         std::uint64_t id{};
@@ -95,7 +101,7 @@ class NativeViewClient final {
 
         [[nodiscard]] static HaylenPlatformNativeViewPointer toC(const Pointer& value) noexcept {
             HaylenPlatformNativeViewPointer result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.device = static_cast<std::uint32_t>(value.device);
@@ -124,6 +130,9 @@ class NativeViewClient final {
 
     // A key that went down, repeated or went up while the node of a view held the focus.
     struct Key {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_VIEW_KEY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeView.Key";
+
         std::string_view key{};
         bool down{};
         bool repeat{};
@@ -132,7 +141,7 @@ class NativeViewClient final {
 
         [[nodiscard]] static HaylenPlatformNativeViewKey toC(const Key& value) noexcept {
             HaylenPlatformNativeViewKey result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEW_KEY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.key = haylen::core::ContractValues::toC(value.key);
             result.down = value.down;
@@ -153,6 +162,9 @@ class NativeViewClient final {
 
     // Where a view lies in one frame, in framebuffer pixels of the window that shows it.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_VIEW_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeView.Frame";
+
         haylen::math::Rect2D rect{};
         haylen::math::Vec4 linear{};
         haylen::math::Vec2 translation{};
@@ -168,7 +180,7 @@ class NativeViewClient final {
 
         [[nodiscard]] static HaylenPlatformNativeViewFrame toC(const Frame& value) noexcept {
             HaylenPlatformNativeViewFrame result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEW_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.rect = haylen::core::ContractValues::toC(value.rect);
             result.linear = haylen::core::ContractValues::toC(value.linear);

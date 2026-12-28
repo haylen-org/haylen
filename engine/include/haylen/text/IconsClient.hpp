@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `2109f19c4ffa088239bced63a1fb362aae8cf55c9416140bd5bf448c4dfe54e4`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `ef40c0c37a722595b903da6c957ca0b4f56c346e41cc22efb37f6b0dd08366b1`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class IconsClient final {
   public:
     // The picture of an icon.
     struct Icon {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_ICONS_ICON_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.Icons.Icon";
+
         std::string_view path{};
         haylen::math::Rect2D source{};
         haylen::math::Vec2 size{};
@@ -26,7 +29,7 @@ class IconsClient final {
 
         [[nodiscard]] static HaylenTextIconsIcon toC(const Icon& value) noexcept {
             HaylenTextIconsIcon result{};
-            result.header.type = HAYLEN_TEXT_ICONS_ICON_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.path = haylen::core::ContractValues::toC(value.path);
             result.source = haylen::core::ContractValues::toC(value.source);

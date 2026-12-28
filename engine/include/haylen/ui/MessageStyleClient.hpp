@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e93679db61fca3dd99f1d0769327a1e0e669af12842512d6f8fd2e67428ed9f3`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `afe6de546d20c44ee488931f2171a265472c9f2985c1e4337d974ea382d9ace5`.
 #pragma once
 
 #include <array>
@@ -40,6 +40,9 @@ class MessageStyleClient final {
 
     // How the messages of the style behave.
     struct Traits {
+        static constexpr std::uint64_t kType = HAYLEN_UI_MESSAGE_STYLE_TRAITS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.MessageStyle.Traits";
+
         MessageStyleClient::Position position{};
         float duration{};
         float actionDuration{};
@@ -52,7 +55,7 @@ class MessageStyleClient final {
 
         [[nodiscard]] static HaylenUiMessageStyleTraits toC(const Traits& value) noexcept {
             HaylenUiMessageStyleTraits result{};
-            result.header.type = HAYLEN_UI_MESSAGE_STYLE_TRAITS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = static_cast<std::uint32_t>(value.position);
             result.duration = value.duration;

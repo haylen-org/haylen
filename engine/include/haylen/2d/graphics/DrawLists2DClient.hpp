@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `e9fa4c87be5b56981d163ce8528f4e14cdef7da553bf403a0ab936e572e60974`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `a22b111f1e6898f0f5d1e2c43cff036e37fd20e1e4c866d5d0422bdc9081053b`.
 #pragma once
 
 #include <array>
@@ -120,12 +120,15 @@ class DrawLists2DClient final {
 
     // How a list is made.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Options";
+
         std::uint32_t capacity{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DOptions toC(const Options& value) noexcept {
             HaylenGraphics2DDrawLists2DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.capacity = value.capacity;
             return result;
@@ -140,6 +143,9 @@ class DrawLists2DClient final {
 
     // A rectangle with rounded corners or an ellipse, turned around its center, whose edge fades over one pixel of the screen at any size, zoom and rotation, such as a circle, a capsule, a ring or an arc, or a rounded polygon.
     struct Shape {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Shape";
+
         DrawLists2DClient::ShapeKind kind{};
         haylen::math::Rect2D bounds{};
         haylen::math::Vec4 radii{};
@@ -157,7 +163,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DShape toC(const Shape& value) noexcept {
             HaylenGraphics2DDrawLists2DShape result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.bounds = haylen::core::ContractValues::toC(value.bounds);
@@ -196,13 +202,16 @@ class DrawLists2DClient final {
 
     // The radius of a progressive blur at a position.
     struct BlurStop {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_STOP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.BlurStop";
+
         float offset{};
         float radius{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DBlurStop toC(const BlurStop& value) noexcept {
             HaylenGraphics2DDrawLists2DBlurStop result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_STOP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.offset = value.offset;
             result.radius = value.radius;
@@ -219,6 +228,9 @@ class DrawLists2DClient final {
 
     // How the radius of a blur changes over a shape. Its points are shares of the bounds of the shape, from (0, 0) at the top left to (1, 1) at the bottom right.
     struct BlurMap {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_MAP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.BlurMap";
+
         DrawLists2DClient::BlurKind kind{};
         DrawLists2DClient::BlurEdge edge{};
         haylen::math::Vec2 from{};
@@ -232,7 +244,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DBlurMap toC(const BlurMap& value) noexcept {
             HaylenGraphics2DDrawLists2DBlurMap result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_MAP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.edge = static_cast<std::uint32_t>(value.edge);
@@ -264,6 +276,9 @@ class DrawLists2DClient final {
 
     // How a glass shape shows what its canvas and the canvases before it drew behind it in this frame.
     struct Glass {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_GLASS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Glass";
+
         float blur{};
         float saturation{};
         float brightness{};
@@ -277,7 +292,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DGlass toC(const Glass& value) noexcept {
             HaylenGraphics2DDrawLists2DGlass result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_GLASS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.blur = value.blur;
             result.saturation = value.saturation;
@@ -309,6 +324,9 @@ class DrawLists2DClient final {
 
     // A shadow of a box, blurred by a Gaussian whose deviation is half the blur.
     struct Shadow {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHADOW_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Shadow";
+
         haylen::math::Vec2 offset{};
         float blur{};
         float spread{};
@@ -318,7 +336,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DShadow toC(const Shadow& value) noexcept {
             HaylenGraphics2DDrawLists2DShadow result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHADOW_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.offset = haylen::core::ContractValues::toC(value.offset);
             result.blur = value.blur;
@@ -341,6 +359,9 @@ class DrawLists2DClient final {
 
     // The look of a box of an interface, such as a card, a button or a panel, whose edges fade over one pixel at any size and zoom.
     struct Box {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BOX_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Box";
+
         haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         haylen::math::Vec4 radii{};
         DrawLists2DClient::CornerShape corner{};
@@ -360,7 +381,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DBox toC(const Box& value) noexcept {
             HaylenGraphics2DDrawLists2DBox result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BOX_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.color = haylen::core::ContractValues::toC(value.color);
             result.radii = haylen::core::ContractValues::toC(value.radii);
@@ -404,6 +425,9 @@ class DrawLists2DClient final {
 
     // How a line through points draws, whose edges fade over one pixel.
     struct Line {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_LINE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Line";
+
         float width{};
         haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         DrawLists2DClient::Join join{};
@@ -413,7 +437,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DLine toC(const Line& value) noexcept {
             HaylenGraphics2DDrawLists2DLine result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_LINE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.color = haylen::core::ContractValues::toC(value.color);
@@ -436,6 +460,9 @@ class DrawLists2DClient final {
 
     // How the inside of a path draws, whose outlines all close.
     struct PathFill {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_PATH_FILL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.PathFill";
+
         haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         DrawLists2DClient::FillRule fillRule{};
         HaylenHandle texture{};
@@ -448,7 +475,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DPathFill toC(const PathFill& value) noexcept {
             HaylenGraphics2DDrawLists2DPathFill result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_PATH_FILL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.color = haylen::core::ContractValues::toC(value.color);
             result.fillRule = static_cast<std::uint32_t>(value.fillRule);
@@ -477,6 +504,9 @@ class DrawLists2DClient final {
 
     // How the outlines of a path draw as lines, each closed where the path closes it.
     struct PathStroke {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_PATH_STROKE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.PathStroke";
+
         float width{};
         haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         DrawLists2DClient::Join join{};
@@ -496,7 +526,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DPathStroke toC(const PathStroke& value) noexcept {
             HaylenGraphics2DDrawLists2DPathStroke result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_PATH_STROKE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.color = haylen::core::ContractValues::toC(value.color);
@@ -540,6 +570,9 @@ class DrawLists2DClient final {
 
     // How a block of text draws.
     struct Text {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Text";
+
         std::string_view family{};
         float size{};
         haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
@@ -564,7 +597,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DText toC(const Text& value) noexcept {
             HaylenGraphics2DDrawLists2DText result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.family = haylen::core::ContractValues::toC(value.family);
             result.size = value.size;
@@ -617,6 +650,9 @@ class DrawLists2DClient final {
 
     // How a texture draws, stretched over a rectangle, whose edges stay where its pixels end.
     struct Image {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_IMAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Image";
+
         haylen::math::Rect2D area{};
         haylen::math::Rect2D source{};
         haylen::math::Color tint{0.0F, 0.0F, 0.0F, 0.0F};
@@ -625,7 +661,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DImage toC(const Image& value) noexcept {
             HaylenGraphics2DDrawLists2DImage result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_IMAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.area = haylen::core::ContractValues::toC(value.area);
             result.source = haylen::core::ContractValues::toC(value.source);
@@ -646,6 +682,9 @@ class DrawLists2DClient final {
 
     // Triangles of a texture or of plain colors.
     struct Mesh {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_MESH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Mesh";
+
         std::span<const HaylenVec2> points{};
         std::span<const HaylenVec2> coordinates{};
         std::span<const HaylenColor> colors{};
@@ -658,7 +697,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DMesh toC(const Mesh& value) noexcept {
             HaylenGraphics2DDrawLists2DMesh result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_MESH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.points = value.points.data();
             result.pointsCount = value.points.size();
@@ -691,6 +730,9 @@ class DrawLists2DClient final {
 
     // How a video stream of a plugin draws, such as the frames of a camera, a player of video or a renderer of a plugin that hands its images to `haylen.platform.VideoStream`.
     struct Stream {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_STREAM_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Stream";
+
         std::string_view plugin{};
         std::string_view name{};
         haylen::math::Rect2D area{};
@@ -700,7 +742,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DStream toC(const Stream& value) noexcept {
             HaylenGraphics2DDrawLists2DStream result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_STREAM_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.plugin = haylen::core::ContractValues::toC(value.plugin);
             result.name = haylen::core::ContractValues::toC(value.name);
@@ -723,6 +765,9 @@ class DrawLists2DClient final {
 
     // How the draws fade out toward the edges of a rectangle, over a length inward from each edge, from the strength of that edge at the edge to nothing at the length.
     struct Fade {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_FADE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.DrawLists2D.Fade";
+
         haylen::math::Rect2D rect{};
         float length{};
         float left{};
@@ -733,7 +778,7 @@ class DrawLists2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DFade toC(const Fade& value) noexcept {
             HaylenGraphics2DDrawLists2DFade result{};
-            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_FADE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.rect = haylen::core::ContractValues::toC(value.rect);
             result.length = value.length;

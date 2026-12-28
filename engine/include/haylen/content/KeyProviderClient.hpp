@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `bd07510f99bbc513c99605353f76c523e586caac77a90c07518f51d797b810d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `5650d46b6a7aba55b634b871b87350a9a0806a40d2014319c78ccf1b238fd472`.
 #pragma once
 
 #include <cstddef>
@@ -18,12 +18,15 @@ class KeyProviderClient final {
   public:
     // The ID of a content key that a listing writes.
     struct KeyId {
+        static constexpr std::uint64_t kType = HAYLEN_CONTENT_KEY_PROVIDER_KEY_ID_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.content.KeyProvider.KeyId";
+
         std::span<const std::byte> id{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenContentKeyProviderKeyId toC(const KeyId& value) noexcept {
             HaylenContentKeyProviderKeyId result{};
-            result.header.type = HAYLEN_CONTENT_KEY_PROVIDER_KEY_ID_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = haylen::core::ContractValues::toC(value.id);
             return result;
@@ -38,12 +41,15 @@ class KeyProviderClient final {
 
     // The answer to a request for a key.
     struct Answer {
+        static constexpr std::uint64_t kType = HAYLEN_CONTENT_KEY_PROVIDER_ANSWER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.content.KeyProvider.Answer";
+
         bool given{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenContentKeyProviderAnswer toC(const Answer& value) noexcept {
             HaylenContentKeyProviderAnswer result{};
-            result.header.type = HAYLEN_CONTENT_KEY_PROVIDER_ANSWER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.given = value.given;
             return result;

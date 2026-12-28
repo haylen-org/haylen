@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d0b955d578dc8ee95cd3ce26d7bb9fce39fc1d82f6b252df8a12af281642910d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d983c8affba1a6fe63335e90ae2ccc9bddf377f9635d34061825727d0e947c1a`.
 #pragma once
 
 #include <array>
@@ -32,6 +32,9 @@ class WebSocketsClient final {
 
     // What happened to a connection, with what it carries.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WebSockets.Event";
+
         WebSocketsClient::EventKind kind{};
         std::span<const std::byte> data{};
         WebSocketConnectionClient::MessageKind message{};
@@ -41,7 +44,7 @@ class WebSocketsClient final {
 
         [[nodiscard]] static HaylenPlatformWebSocketsEvent toC(const Event& value) noexcept {
             HaylenPlatformWebSocketsEvent result{};
-            result.header.type = HAYLEN_PLATFORM_WEB_SOCKETS_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.data = haylen::core::ContractValues::toC(value.data);

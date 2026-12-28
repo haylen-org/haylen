@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `496b21bd50d42716c8ab2436cfba75e876edffd6f70fc6c5ce958e61aebe664b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `bfb8d0b200d0e7aae48e5f1dee94edfa91abd948767d340a6c413e67b3ca9f46`.
 #pragma once
 
 #include <array>
@@ -75,12 +75,15 @@ class RenderWorlds3DClient final {
 
     // How a world starts. A struct of zeros is a world around the origin.
     struct WorldOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_WORLD_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.RenderWorlds3D.WorldOptions";
+
         haylen::math::DVec3 origin{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DRenderWorlds3DWorldOptions toC(const WorldOptions& value) noexcept {
             HaylenGraphics3DRenderWorlds3DWorldOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_WORLD_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.origin = haylen::core::ContractValues::toC(value.origin);
             return result;
@@ -95,6 +98,9 @@ class RenderWorlds3DClient final {
 
     // A line of one width around the silhouette of an instance, such as the mark of a picked object.
     struct Outline {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_OUTLINE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.RenderWorlds3D.Outline";
+
         bool enabled{};
         haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         float width{};
@@ -107,7 +113,7 @@ class RenderWorlds3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DRenderWorlds3DOutline toC(const Outline& value) noexcept {
             HaylenGraphics3DRenderWorlds3DOutline result{};
-            result.header.type = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_OUTLINE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.enabled = value.enabled;
             result.color = haylen::core::ContractValues::toC(value.color);
@@ -136,6 +142,9 @@ class RenderWorlds3DClient final {
 
     // How an instance draws. A plugin starts from the options of `getDefaults` and changes what it needs.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.RenderWorlds3D.Options";
+
         std::span<const HaylenHandle> materials{};
         haylen::math::Color tint{0.0F, 0.0F, 0.0F, 0.0F};
         haylen::math::Vec4 customData{};
@@ -159,7 +168,7 @@ class RenderWorlds3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DRenderWorlds3DOptions toC(const Options& value) noexcept {
             HaylenGraphics3DRenderWorlds3DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.materials = value.materials.data();
             result.materialsCount = value.materials.size();
@@ -212,6 +221,9 @@ class RenderWorlds3DClient final {
 
     // What each copy of an instance has of its own beside its transform, each one a list for every copy or nothing.
     struct Copies {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_COPIES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.RenderWorlds3D.Copies";
+
         varn_dataview* tints = nullptr;
         varn_dataview* customData = nullptr;
         varn_dataview* attributes = nullptr;
@@ -221,7 +233,7 @@ class RenderWorlds3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DRenderWorlds3DCopies toC(const Copies& value) noexcept {
             HaylenGraphics3DRenderWorlds3DCopies result{};
-            result.header.type = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_COPIES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tints = value.tints;
             result.customData = value.customData;
@@ -244,6 +256,9 @@ class RenderWorlds3DClient final {
 
     // A light of a render world. A plugin starts from the light of `getDefaultLight` and changes what it needs. A light with a measured profile is the component `light3d` of a node in the tree of the world.
     struct Light {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.RenderWorlds3D.Light";
+
         RenderWorlds3DClient::LightType type{};
         haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         haylen::math::Color groundColor{0.0F, 0.0F, 0.0F, 0.0F};
@@ -292,7 +307,7 @@ class RenderWorlds3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DRenderWorlds3DLight toC(const Light& value) noexcept {
             HaylenGraphics3DRenderWorlds3DLight result{};
-            result.header.type = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.color = haylen::core::ContractValues::toC(value.color);
@@ -393,6 +408,9 @@ class RenderWorlds3DClient final {
 
     // The light that the grids of light probes give a point.
     struct LightSample {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_SAMPLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.RenderWorlds3D.LightSample";
+
         haylen::math::Vec3 illuminance{};
         float share{};
         bool complete{};
@@ -400,7 +418,7 @@ class RenderWorlds3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DRenderWorlds3DLightSample toC(const LightSample& value) noexcept {
             HaylenGraphics3DRenderWorlds3DLightSample result{};
-            result.header.type = HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_LIGHT_SAMPLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.illuminance = haylen::core::ContractValues::toC(value.illuminance);
             result.share = value.share;

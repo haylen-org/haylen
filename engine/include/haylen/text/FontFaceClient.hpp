@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `9fa494c72c57467b9bfa490609db0d07ce66f656d6d71661c67cb27b6e220613`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `ab0284a1bb591b2a96b3f1caa269a90be3bda9a363ebb2e2b4c3647ea570d6ae`.
 #pragma once
 
 #include <array>
@@ -28,6 +28,9 @@ class FontFaceClient final {
 
     // The size of the face and the heights of its lines.
     struct Metrics {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_FONT_FACE_METRICS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.FontFace.Metrics";
+
         std::int32_t unitsPerEm{};
         std::uint32_t glyphCount{};
         std::int32_t ascender{};
@@ -37,7 +40,7 @@ class FontFaceClient final {
 
         [[nodiscard]] static HaylenTextFontFaceMetrics toC(const Metrics& value) noexcept {
             HaylenTextFontFaceMetrics result{};
-            result.header.type = HAYLEN_TEXT_FONT_FACE_METRICS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.unitsPerEm = value.unitsPerEm;
             result.glyphCount = value.glyphCount;
@@ -60,6 +63,9 @@ class FontFaceClient final {
 
     // The measures of a glyph.
     struct Glyph {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_FONT_FACE_GLYPH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.FontFace.Glyph";
+
         std::int32_t advance{};
         std::int32_t left{};
         std::int32_t bottom{};
@@ -70,7 +76,7 @@ class FontFaceClient final {
 
         [[nodiscard]] static HaylenTextFontFaceGlyph toC(const Glyph& value) noexcept {
             HaylenTextFontFaceGlyph result{};
-            result.header.type = HAYLEN_TEXT_FONT_FACE_GLYPH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.advance = value.advance;
             result.left = value.left;
@@ -95,6 +101,9 @@ class FontFaceClient final {
 
     // One segment of an outline.
     struct Segment {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_FONT_FACE_SEGMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.FontFace.Segment";
+
         FontFaceClient::Curve curve{};
         haylen::math::Vec2 to{};
         haylen::math::Vec2 first{};
@@ -103,7 +112,7 @@ class FontFaceClient final {
 
         [[nodiscard]] static HaylenTextFontFaceSegment toC(const Segment& value) noexcept {
             HaylenTextFontFaceSegment result{};
-            result.header.type = HAYLEN_TEXT_FONT_FACE_SEGMENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.curve = static_cast<std::uint32_t>(value.curve);
             result.to = haylen::core::ContractValues::toC(value.to);

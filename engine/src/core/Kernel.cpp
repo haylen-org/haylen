@@ -92,10 +92,11 @@ struct Kernel::State {
     std::vector<std::function<void(EventBus&)>> published;
 };
 
-// A debug build of the engine checks every call that crosses the contract into its providers, and a failed check of a function without errors reaches the log.
+// A refused call of a function without errors reaches the log, and a debug build of the engine also checks the thread of every call that crosses the contract into its providers.
 Kernel::Kernel() : state(std::make_unique<State>(*this)) {
+    ContractChecks::setReporter(&Kernel::reportCheck);
 #if !defined(NDEBUG)
-    ContractChecks::enable(&Kernel::reportCheck);
+    ContractChecks::setThreadCheck(true);
 #endif
 
     ServiceRegistry& services = state->services;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `0a830838aac300e1c738a820ddc18ddf3a5cdde09f6d9739aaf8c034d5331c57`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `c61abd68fe8f3cc0da7e1d375db2d6e963c57740b8d99e90b81c210a3043ca10`.
 #pragma once
 
 #include <array>
@@ -28,6 +28,9 @@ class AssetsClient final {
 
     // How a load in the background ended.
     struct Loaded {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_ASSETS_LOADED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Assets.Loaded";
+
         HaylenHandle asset{};
         std::string_view code{};
         std::string_view message{};
@@ -35,7 +38,7 @@ class AssetsClient final {
 
         [[nodiscard]] static HaylenAssetsAssetsLoaded toC(const Loaded& value) noexcept {
             HaylenAssetsAssetsLoaded result{};
-            result.header.type = HAYLEN_ASSETS_ASSETS_LOADED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.asset = value.asset;
             result.code = haylen::core::ContractValues::toC(value.code);
@@ -54,6 +57,9 @@ class AssetsClient final {
 
     // What a group holds, one file or every file of a folder.
     struct GroupEntry {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_ASSETS_GROUP_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Assets.GroupEntry";
+
         std::string_view path{};
         std::string_view type{};
         haylen::core::Variant options{};
@@ -61,7 +67,7 @@ class AssetsClient final {
 
         [[nodiscard]] static HaylenAssetsAssetsGroupEntry toC(const GroupEntry& value) {
             HaylenAssetsAssetsGroupEntry result{};
-            result.header.type = HAYLEN_ASSETS_ASSETS_GROUP_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.path = haylen::core::ContractValues::toC(value.path);
             result.type = haylen::core::ContractValues::toC(value.type);
@@ -80,6 +86,9 @@ class AssetsClient final {
 
     // One event of the preload of a group, which stays valid while the callback runs.
     struct GroupEvent {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_ASSETS_GROUP_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Assets.GroupEvent";
+
         AssetsClient::GroupEventKind kind{};
         float progress{};
         std::span<const HaylenString> failures{};
@@ -87,7 +96,7 @@ class AssetsClient final {
 
         [[nodiscard]] static HaylenAssetsAssetsGroupEvent toC(const GroupEvent& value) noexcept {
             HaylenAssetsAssetsGroupEvent result{};
-            result.header.type = HAYLEN_ASSETS_ASSETS_GROUP_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.progress = value.progress;
@@ -107,6 +116,9 @@ class AssetsClient final {
 
     // A group of assets and how far it is.
     struct Group {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_ASSETS_GROUP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Assets.Group";
+
         std::string_view name{};
         bool loaded{};
         float progress{};
@@ -114,7 +126,7 @@ class AssetsClient final {
 
         [[nodiscard]] static HaylenAssetsAssetsGroup toC(const Group& value) noexcept {
             HaylenAssetsAssetsGroup result{};
-            result.header.type = HAYLEN_ASSETS_ASSETS_GROUP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.loaded = value.loaded;
@@ -133,12 +145,15 @@ class AssetsClient final {
 
     // The path of one asset of a group.
     struct GroupPath {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_ASSETS_GROUP_PATH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Assets.GroupPath";
+
         std::string_view path{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAssetsAssetsGroupPath toC(const GroupPath& value) noexcept {
             HaylenAssetsAssetsGroupPath result{};
-            result.header.type = HAYLEN_ASSETS_ASSETS_GROUP_PATH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.path = haylen::core::ContractValues::toC(value.path);
             return result;

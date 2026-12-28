@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `40282e923f5794f4907022cb34f0033d73051ae0ce27de0189bdd6670032e629`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `d0304c297939d2142e9eed09f2563bea2b4b2e998f2e4f73f5408ae684243ece`.
 #pragma once
 
 #include <cstdint>
@@ -17,13 +17,16 @@ class UtilitySelectorsClient final {
   public:
     // How a selector chooses.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_AI_UTILITY_SELECTORS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.UtilitySelectors.Options";
+
         float tolerance{};
         std::uint64_t seed{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAiUtilitySelectorsOptions toC(const Options& value) noexcept {
             HaylenAiUtilitySelectorsOptions result{};
-            result.header.type = HAYLEN_AI_UTILITY_SELECTORS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tolerance = value.tolerance;
             result.seed = value.seed;
@@ -40,6 +43,9 @@ class UtilitySelectorsClient final {
 
     // A consideration of an option, whose input runs from `minimum` to `maximum` before its curve.
     struct Consideration {
+        static constexpr std::uint64_t kType = HAYLEN_AI_UTILITY_SELECTORS_CONSIDERATION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.UtilitySelectors.Consideration";
+
         std::string_view name{};
         float minimum{};
         float maximum{};
@@ -49,7 +55,7 @@ class UtilitySelectorsClient final {
 
         [[nodiscard]] static HaylenAiUtilitySelectorsConsideration toC(const Consideration& value) noexcept {
             HaylenAiUtilitySelectorsConsideration result{};
-            result.header.type = HAYLEN_AI_UTILITY_SELECTORS_CONSIDERATION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.minimum = value.minimum;
@@ -72,6 +78,9 @@ class UtilitySelectorsClient final {
 
     // The option that a selector chose.
     struct Choice {
+        static constexpr std::uint64_t kType = HAYLEN_AI_UTILITY_SELECTORS_CHOICE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ai.UtilitySelectors.Choice";
+
         bool found{};
         std::uint32_t option{};
         float score{};
@@ -79,7 +88,7 @@ class UtilitySelectorsClient final {
 
         [[nodiscard]] static HaylenAiUtilitySelectorsChoice toC(const Choice& value) noexcept {
             HaylenAiUtilitySelectorsChoice result{};
-            result.header.type = HAYLEN_AI_UTILITY_SELECTORS_CHOICE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.option = value.option;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3152abf3ebcf43dc105310fdebcb6ccac115931980dee3ccbc067243b7358162`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7e98d6ca4fa7db27acbdfdd0fa9960321c5d84cbbc30f51d08318810b5e2da0c`.
 #pragma once
 
 #include <array>
@@ -7,6 +7,7 @@
 #include <span>
 
 #include "haylen/2d/spatial/Indexes2DClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -231,15 +232,15 @@ class Indexes2DClientBinding final {
     }
 
     static void pushCSpatial2dIndexes2DEntry(lua_State* L, const void* value) {
-        pushSpatial2dIndexes2DEntry(L, haylen::spatial2d::Indexes2DClient::Entry::fromC(*static_cast<const HaylenSpatial2DIndexes2DEntry*>(value)));
+        pushSpatial2dIndexes2DEntry(L, haylen::core::ContractStruct::read<haylen::spatial2d::Indexes2DClient::Entry>(value));
     }
 
     static void pushCSpatial2dIndexes2DHit(lua_State* L, const void* value) {
-        pushSpatial2dIndexes2DHit(L, haylen::spatial2d::Indexes2DClient::Hit::fromC(*static_cast<const HaylenSpatial2DIndexes2DHit*>(value)));
+        pushSpatial2dIndexes2DHit(L, haylen::core::ContractStruct::read<haylen::spatial2d::Indexes2DClient::Hit>(value));
     }
 
     static void pushCSpatial2dIndexes2DNeighbor(lua_State* L, const void* value) {
-        pushSpatial2dIndexes2DNeighbor(L, haylen::spatial2d::Indexes2DClient::Neighbor::fromC(*static_cast<const HaylenSpatial2DIndexes2DNeighbor*>(value)));
+        pushSpatial2dIndexes2DNeighbor(L, haylen::core::ContractStruct::read<haylen::spatial2d::Indexes2DClient::Neighbor>(value));
     }
 
     static void pushSpatial2dIndexes2DEntry(lua_State* L, const haylen::spatial2d::Indexes2DClient::Entry& value) {

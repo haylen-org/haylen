@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
@@ -164,7 +165,7 @@ std::size_t ContractLanguageSegmenter::findCodePoint(std::uint32_t offset) const
 void ContractLanguageSegmenter::collectScript(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const LanguageSegmenterClient::ScriptRun run = LanguageSegmenterClient::ScriptRun::fromC(*static_cast<const HaylenTextLanguageSegmenterScriptRun*>(item));
+        const LanguageSegmenterClient::ScriptRun run = core::ContractStruct::read<LanguageSegmenterClient::ScriptRun>(item);
         static_cast<std::vector<ScriptRun>*>(user)->push_back({.from = run.from, .to = run.to, .script = std::string(run.script)});
     });
     // clang-format on
@@ -181,7 +182,7 @@ void ContractLanguageSegmenter::collectStart(void* user, const void* item) {
 void ContractLanguageSegmenter::collectBreak(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const LanguageSegmenterClient::LineBreak place = LanguageSegmenterClient::LineBreak::fromC(*static_cast<const HaylenTextLanguageSegmenterLineBreak*>(item));
+        const LanguageSegmenterClient::LineBreak place = core::ContractStruct::read<LanguageSegmenterClient::LineBreak>(item);
         static_cast<std::vector<LineBreak>*>(user)->push_back({.offset = place.offset, .kind = place.kind});
     });
     // clang-format on

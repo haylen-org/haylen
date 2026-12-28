@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2e907b55719137bfbe6ff24d0f5694ca5408eacb31365debe6155812ecad1ddc`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7937a639d382500d601fab1d7cdd2f2bde86f86d683db744017a3b09594c9508`.
 #pragma once
 
 #include <array>
@@ -51,6 +51,9 @@ class EmbeddedAppsClient final {
 
     // The surface that an embedded app draws into and sees as its window.
     struct Surface {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_EMBEDDED_APPS_SURFACE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.EmbeddedApps.Surface";
+
         haylen::math::Vec2 size{};
         float density{};
         EdgeInsets safeArea{};
@@ -58,7 +61,7 @@ class EmbeddedAppsClient final {
 
         [[nodiscard]] static HaylenPlatformEmbeddedAppsSurface toC(const Surface& value) noexcept {
             HaylenPlatformEmbeddedAppsSurface result{};
-            result.header.type = HAYLEN_PLATFORM_EMBEDDED_APPS_SURFACE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.size = haylen::core::ContractValues::toC(value.size);
             result.density = value.density;
@@ -77,6 +80,9 @@ class EmbeddedAppsClient final {
 
     // How an embedded app runs.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_EMBEDDED_APPS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.EmbeddedApps.Options";
+
         std::string_view path{};
         haylen::io::PackageClient package{};
         std::string_view location{};
@@ -92,7 +98,7 @@ class EmbeddedAppsClient final {
 
         [[nodiscard]] static HaylenPlatformEmbeddedAppsOptions toC(const Options& value) noexcept {
             HaylenPlatformEmbeddedAppsOptions result{};
-            result.header.type = HAYLEN_PLATFORM_EMBEDDED_APPS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.path = haylen::core::ContractValues::toC(value.path);
             result.package = value.package.getObject();
@@ -128,6 +134,9 @@ class EmbeddedAppsClient final {
 
     // What an embedded app tells this app, whose fields beyond `kind` carry what the kind tells. Its texts are valid while the listener runs.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.EmbeddedApps.Event";
+
         EmbeddedAppsClient::EventKind kind{};
         std::string_view text{};
         haylen::core::LogClient::Level level{};
@@ -142,7 +151,7 @@ class EmbeddedAppsClient final {
 
         [[nodiscard]] static HaylenPlatformEmbeddedAppsEvent toC(const Event& value) noexcept {
             HaylenPlatformEmbeddedAppsEvent result{};
-            result.header.type = HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.text = haylen::core::ContractValues::toC(value.text);
@@ -175,6 +184,9 @@ class EmbeddedAppsClient final {
 
     // What an embedded app is now. Its texts are valid until the next call.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_EMBEDDED_APPS_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.EmbeddedApps.State";
+
         EmbeddedAppsClient::Status status{};
         std::uint64_t id{};
         EmbeddedAppsClient::Surface surface{};
@@ -189,7 +201,7 @@ class EmbeddedAppsClient final {
 
         [[nodiscard]] static HaylenPlatformEmbeddedAppsState toC(const State& value) noexcept {
             HaylenPlatformEmbeddedAppsState result{};
-            result.header.type = HAYLEN_PLATFORM_EMBEDDED_APPS_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.status = static_cast<std::uint32_t>(value.status);
             result.id = value.id;

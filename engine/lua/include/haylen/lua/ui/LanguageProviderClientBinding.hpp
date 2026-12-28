@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0bcbb9ca34f9b826fbf0a2d2f1c1e60df9e1c3614f79ef51fc393099aef31302`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `714dd30b749a5228a737e136f3fc7b17593c2e169cec6d3de00b46abc7a4883d`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -131,27 +132,27 @@ class LanguageProviderClientBinding final {
     }
 
     static void pushCUiLanguageProviderActionsAnswer(lua_State* L, const void* value) {
-        pushUiLanguageProviderActionsAnswer(L, haylen::ui::LanguageProviderClient::ActionsAnswer::fromC(*static_cast<const HaylenUiLanguageProviderActionsAnswer*>(value)));
+        pushUiLanguageProviderActionsAnswer(L, haylen::core::ContractStruct::read<haylen::ui::LanguageProviderClient::ActionsAnswer>(value));
     }
 
     static void pushCUiLanguageProviderDiagnosticsAnswer(lua_State* L, const void* value) {
-        pushUiLanguageProviderDiagnosticsAnswer(L, haylen::ui::LanguageProviderClient::DiagnosticsAnswer::fromC(*static_cast<const HaylenUiLanguageProviderDiagnosticsAnswer*>(value)));
+        pushUiLanguageProviderDiagnosticsAnswer(L, haylen::core::ContractStruct::read<haylen::ui::LanguageProviderClient::DiagnosticsAnswer>(value));
     }
 
     static void pushCUiLanguageProviderEditsAnswer(lua_State* L, const void* value) {
-        pushUiLanguageProviderEditsAnswer(L, haylen::ui::LanguageProviderClient::EditsAnswer::fromC(*static_cast<const HaylenUiLanguageProviderEditsAnswer*>(value)));
+        pushUiLanguageProviderEditsAnswer(L, haylen::core::ContractStruct::read<haylen::ui::LanguageProviderClient::EditsAnswer>(value));
     }
 
     static void pushCUiLanguageProviderHoverAnswer(lua_State* L, const void* value) {
-        pushUiLanguageProviderHoverAnswer(L, haylen::ui::LanguageProviderClient::HoverAnswer::fromC(*static_cast<const HaylenUiLanguageProviderHoverAnswer*>(value)));
+        pushUiLanguageProviderHoverAnswer(L, haylen::core::ContractStruct::read<haylen::ui::LanguageProviderClient::HoverAnswer>(value));
     }
 
     static void pushCUiLanguageProviderSignatureAnswer(lua_State* L, const void* value) {
-        pushUiLanguageProviderSignatureAnswer(L, haylen::ui::LanguageProviderClient::SignatureAnswer::fromC(*static_cast<const HaylenUiLanguageProviderSignatureAnswer*>(value)));
+        pushUiLanguageProviderSignatureAnswer(L, haylen::core::ContractStruct::read<haylen::ui::LanguageProviderClient::SignatureAnswer>(value));
     }
 
     static void pushCUiLanguageProviderSuggestionsAnswer(lua_State* L, const void* value) {
-        pushUiLanguageProviderSuggestionsAnswer(L, haylen::ui::LanguageProviderClient::SuggestionsAnswer::fromC(*static_cast<const HaylenUiLanguageProviderSuggestionsAnswer*>(value)));
+        pushUiLanguageProviderSuggestionsAnswer(L, haylen::core::ContractStruct::read<haylen::ui::LanguageProviderClient::SuggestionsAnswer>(value));
     }
 
     static void pushStringList(lua_State* L, std::span<const HaylenString> items) {

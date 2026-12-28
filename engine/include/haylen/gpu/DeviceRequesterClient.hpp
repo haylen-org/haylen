@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `b27c3a1b71d9af6379c9617e6ceba61ed6e85487b87aed8fdd32f296285d2f70`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `247b461ac3c16cf395c0f205bdf7cc4959740c30ab66688ef7c2b1cbb5f1fb1b`.
 #pragma once
 
 #include <array>
@@ -38,6 +38,9 @@ class DeviceRequesterClient final {
 
     // What the requester asks of the device of a graphics API.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_DEVICE_REQUESTER_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.DeviceRequester.Request";
+
         bool asks{};
         bool required{};
         std::uint32_t oldestMajor{};
@@ -48,7 +51,7 @@ class DeviceRequesterClient final {
 
         [[nodiscard]] static HaylenGpuDeviceRequesterRequest toC(const Request& value) noexcept {
             HaylenGpuDeviceRequesterRequest result{};
-            result.header.type = HAYLEN_GPU_DEVICE_REQUESTER_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.asks = value.asks;
             result.required = value.required;
@@ -73,6 +76,9 @@ class DeviceRequesterClient final {
 
     // An item of a request.
     struct Item {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_DEVICE_REQUESTER_ITEM_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.DeviceRequester.Item";
+
         DeviceRequesterClient::ItemKind kind{};
         std::string_view name{};
         std::uint32_t value{};
@@ -81,7 +87,7 @@ class DeviceRequesterClient final {
 
         [[nodiscard]] static HaylenGpuDeviceRequesterItem toC(const Item& value) noexcept {
             HaylenGpuDeviceRequesterItem result{};
-            result.header.type = HAYLEN_GPU_DEVICE_REQUESTER_ITEM_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.name = haylen::core::ContractValues::toC(value.name);
@@ -102,13 +108,16 @@ class DeviceRequesterClient final {
 
     // An object of Vulkan that the requester made.
     struct Made {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_DEVICE_REQUESTER_MADE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.DeviceRequester.Made";
+
         std::int32_t vkResult{};
         std::uint64_t handle{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuDeviceRequesterMade toC(const Made& value) noexcept {
             HaylenGpuDeviceRequesterMade result{};
-            result.header.type = HAYLEN_GPU_DEVICE_REQUESTER_MADE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vkResult = value.vkResult;
             result.handle = value.handle;
@@ -125,13 +134,16 @@ class DeviceRequesterClient final {
 
     // What the requester makes the Vulkan instance with.
     struct VulkanInstanceOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_DEVICE_REQUESTER_VULKAN_INSTANCE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.DeviceRequester.VulkanInstanceOptions";
+
         std::uint64_t info{};
         std::uint64_t getInstanceProcAddress{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuDeviceRequesterVulkanInstanceOptions toC(const VulkanInstanceOptions& value) noexcept {
             HaylenGpuDeviceRequesterVulkanInstanceOptions result{};
-            result.header.type = HAYLEN_GPU_DEVICE_REQUESTER_VULKAN_INSTANCE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.info = value.info;
             result.getInstanceProcAddress = value.getInstanceProcAddress;
@@ -148,6 +160,9 @@ class DeviceRequesterClient final {
 
     // What the requester makes the Vulkan device with.
     struct VulkanDeviceOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_DEVICE_REQUESTER_VULKAN_DEVICE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.DeviceRequester.VulkanDeviceOptions";
+
         std::uint64_t physicalDevice{};
         std::uint64_t info{};
         std::uint64_t getInstanceProcAddress{};
@@ -155,7 +170,7 @@ class DeviceRequesterClient final {
 
         [[nodiscard]] static HaylenGpuDeviceRequesterVulkanDeviceOptions toC(const VulkanDeviceOptions& value) noexcept {
             HaylenGpuDeviceRequesterVulkanDeviceOptions result{};
-            result.header.type = HAYLEN_GPU_DEVICE_REQUESTER_VULKAN_DEVICE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.physicalDevice = value.physicalDevice;
             result.info = value.info;

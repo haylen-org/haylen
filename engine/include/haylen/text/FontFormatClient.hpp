@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `397a1e45d2488ff5da17c53de090608422d2366a02eea7c7b1931c113076777d`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `19ba44cfeb4c76354b70c63ac744c211ca2fd20863afb491abfbffe496526f62`.
 #pragma once
 
 #include <array>
@@ -28,12 +28,15 @@ class FontFormatClient final {
 
     // One extension of the files of the format.
     struct Extension {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_FONT_FORMAT_EXTENSION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.FontFormat.Extension";
+
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTextFontFormatExtension toC(const Extension& value) noexcept {
             HaylenTextFontFormatExtension result{};
-            result.header.type = HAYLEN_TEXT_FONT_FORMAT_EXTENSION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.text = haylen::core::ContractValues::toC(value.text);
             return result;
@@ -48,12 +51,15 @@ class FontFormatClient final {
 
     // The next bytes of an unpacked font.
     struct Chunk {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_FONT_FORMAT_CHUNK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.FontFormat.Chunk";
+
         std::span<const std::byte> data{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTextFontFormatChunk toC(const Chunk& value) noexcept {
             HaylenTextFontFormatChunk result{};
-            result.header.type = HAYLEN_TEXT_FONT_FORMAT_CHUNK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.data = haylen::core::ContractValues::toC(value.data);
             return result;

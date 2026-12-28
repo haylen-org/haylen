@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3a648aeaac73e37ae0c46718e75a042d48e72e2880ef58cd26b3eb1e45dbc5a8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9e5e62971879c5e60807714dcc8829792ec03c25f9ca4999fb5a0843b070e0ae`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -54,7 +55,7 @@ class AuthenticatorClientBinding final {
     }
 
     static void pushCNetAuthenticatorSignIn(lua_State* L, const void* value) {
-        pushNetAuthenticatorSignIn(L, haylen::net::AuthenticatorClient::SignIn::fromC(*static_cast<const HaylenNetAuthenticatorSignIn*>(value)));
+        pushNetAuthenticatorSignIn(L, haylen::core::ContractStruct::read<haylen::net::AuthenticatorClient::SignIn>(value));
     }
 
     static void pushNetAuthenticatorSignIn(lua_State* L, const haylen::net::AuthenticatorClient::SignIn& value) {

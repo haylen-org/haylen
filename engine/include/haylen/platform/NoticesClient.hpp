@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `49ecbf3910a6c3fd1e114d3b6a305061b8d64281eb02dd0c57214139e11f6d80`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `015cb0f990698193d9fa07a012932accbb698e4cd3fd5b9dc5045b52c1492436`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class NoticesClient final {
   public:
     // What a read of a file of the notices found.
     struct Contents {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NOTICES_CONTENTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Notices.Contents";
+
         std::string_view text{};
         std::string_view code{};
         std::string_view message{};
@@ -26,7 +29,7 @@ class NoticesClient final {
 
         [[nodiscard]] static HaylenPlatformNoticesContents toC(const Contents& value) noexcept {
             HaylenPlatformNoticesContents result{};
-            result.header.type = HAYLEN_PLATFORM_NOTICES_CONTENTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.text = haylen::core::ContractValues::toC(value.text);
             result.code = haylen::core::ContractValues::toC(value.code);

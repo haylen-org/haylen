@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `beb54c121e0618cb912a4d7bd710b9773d96341c34bc8a5ac2d90d41a16b302e`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `39440addbacf6e1efeddf14d4f68c69c4b21f260430488bdde97c0a14d271725`.
 #pragma once
 
 #include <cstdint>
@@ -15,12 +15,15 @@ class GraphicsQueueClient final {
   public:
     // What a work of the queue receives on the thread of its worker.
     struct Run {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_GRAPHICS_QUEUE_RUN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.GraphicsQueue.Run";
+
         std::uint64_t order{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsQueueRun toC(const Run& value) noexcept {
             HaylenGpuGraphicsQueueRun result{};
-            result.header.type = HAYLEN_GPU_GRAPHICS_QUEUE_RUN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.order = value.order;
             return result;

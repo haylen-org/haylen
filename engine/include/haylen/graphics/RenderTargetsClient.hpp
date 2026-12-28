@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `de39ac6dc235c93059b407d0da69baaab15dd46ffad14cb48d061ef4eb993db9`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `78d7273f3abb6057499fd62d9a882f404086874ca2f1682f418640ec2d534593`.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +20,9 @@ class RenderTargetsClient final {
   public:
     // The images of a render target.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_RENDER_TARGETS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.RenderTargets.Options";
+
         std::uint32_t width{};
         std::uint32_t height{};
         std::span<const uint32_t> colors{};
@@ -35,7 +38,7 @@ class RenderTargetsClient final {
 
         [[nodiscard]] static HaylenGraphicsRenderTargetsOptions toC(const Options& value) noexcept {
             HaylenGraphicsRenderTargetsOptions result{};
-            result.header.type = HAYLEN_GRAPHICS_RENDER_TARGETS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -71,6 +74,9 @@ class RenderTargetsClient final {
 
     // An image of the graphics API that something outside the engine owns.
     struct ExternalImage {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_RENDER_TARGETS_EXTERNAL_IMAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.RenderTargets.ExternalImage";
+
         haylen::gpu::ExternalImageKind kind{};
         std::uint64_t handle{};
         std::uint32_t width{};
@@ -83,7 +89,7 @@ class RenderTargetsClient final {
 
         [[nodiscard]] static HaylenGraphicsRenderTargetsExternalImage toC(const ExternalImage& value) noexcept {
             HaylenGraphicsRenderTargetsExternalImage result{};
-            result.header.type = HAYLEN_GRAPHICS_RENDER_TARGETS_EXTERNAL_IMAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.handle = value.handle;
@@ -112,13 +118,16 @@ class RenderTargetsClient final {
 
     // The images of an owner outside the engine that a target draws into.
     struct External {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_RENDER_TARGETS_EXTERNAL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.RenderTargets.External";
+
         RenderTargetsClient::ExternalImage color{};
         RenderTargetsClient::ExternalImage depth{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsRenderTargetsExternal toC(const External& value) noexcept {
             HaylenGraphicsRenderTargetsExternal result{};
-            result.header.type = HAYLEN_GRAPHICS_RENDER_TARGETS_EXTERNAL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.color = RenderTargetsClient::ExternalImage::toC(value.color);
             result.depth = RenderTargetsClient::ExternalImage::toC(value.depth);
@@ -135,6 +144,9 @@ class RenderTargetsClient final {
 
     // What a render target is now.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_RENDER_TARGETS_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.RenderTargets.Description";
+
         std::uint32_t width{};
         std::uint32_t height{};
         std::uint32_t colors{};
@@ -146,7 +158,7 @@ class RenderTargetsClient final {
 
         [[nodiscard]] static HaylenGraphicsRenderTargetsDescription toC(const Description& value) noexcept {
             HaylenGraphicsRenderTargetsDescription result{};
-            result.header.type = HAYLEN_GRAPHICS_RENDER_TARGETS_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;

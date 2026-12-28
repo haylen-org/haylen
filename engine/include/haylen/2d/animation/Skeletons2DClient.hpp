@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `1a152d4afb8885de08d8c0da05b5829a9d736d024216ff63aa0e56f9a3951da0`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `dd4a297118a6aa8cfc4f5ae15677b9f347b72942b5402035a705e68bc4223c9b`.
 #pragma once
 
 #include <cstdint>
@@ -16,13 +16,16 @@ class Skeletons2DClient final {
   public:
     // What a skeleton is made of.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SKELETONS2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.Skeletons2D.Options";
+
         std::string_view document{};
         HaylenHandle atlas{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation2DSkeletons2DOptions toC(const Options& value) noexcept {
             HaylenAnimation2DSkeletons2DOptions result{};
-            result.header.type = HAYLEN_ANIMATION2D_SKELETONS2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.document = haylen::core::ContractValues::toC(value.document);
             result.atlas = value.atlas;

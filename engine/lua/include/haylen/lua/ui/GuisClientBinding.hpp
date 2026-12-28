@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `66d1f17018e293a1749f14abf06322ee107278b338f1a13677e3b6c5f4a42760`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `19e01305430e8c498dc3d0b02101cb209345e0d881cc19b15f4e84d599cd3aff`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -245,7 +246,7 @@ class GuisClientBinding final {
     }
 
     static void pushCUiGuisEvent(lua_State* L, const void* value) {
-        pushUiGuisEvent(L, haylen::ui::GuisClient::Event::fromC(*static_cast<const HaylenUiGuisEvent*>(value)));
+        pushUiGuisEvent(L, haylen::core::ContractStruct::read<haylen::ui::GuisClient::Event>(value));
     }
 
     static void pushUiGuisEvent(lua_State* L, const haylen::ui::GuisClient::Event& value) {

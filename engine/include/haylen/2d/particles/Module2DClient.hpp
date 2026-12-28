@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `a694662103eea95d137783f8029bdc0a6c5e65191591c86707c00d63619f2b99`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `f8e7bdbce6927178bae0483edfaf4155b73b6d346ef10346f1c283712fe79135`.
 #pragma once
 
 #include <cstddef>
@@ -20,6 +20,9 @@ class Module2DClient final {
   public:
     // The particles of one emitter in one update, as views of the arrays of the emitter, which hold the live particles from the first item on, in the order they were born, and which stay valid for the call alone. Positions are in the units of the world, or relative to the emitter for an emitter in local space.
     struct Step {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES2D_MODULE2D_STEP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles2d.Module2D.Step";
+
         float deltaSeconds{};
         std::uint32_t count{};
         haylen::math::Vec2 center{};
@@ -31,7 +34,7 @@ class Module2DClient final {
 
         [[nodiscard]] static HaylenParticles2DModule2DStep toC(const Step& value) noexcept {
             HaylenParticles2DModule2DStep result{};
-            result.header.type = HAYLEN_PARTICLES2D_MODULE2D_STEP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.deltaSeconds = value.deltaSeconds;
             result.count = value.count;

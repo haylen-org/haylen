@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `b00f20622dd6893a7980bd573a8af784aa383b4d0ab336120efc4f99b6864617`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `61b403fae418770c24d159ecde3747a1af249a537aa114f95494357e4f434ba1`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class GlyphSetClient final {
   public:
     // The control whose glyph a prompt shows.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_GLYPH_SET_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.GlyphSet.Request";
+
         std::string_view binding{};
         std::uint32_t gamepad{};
         GamepadLabels labels{};
@@ -25,7 +28,7 @@ class GlyphSetClient final {
 
         [[nodiscard]] static HaylenInputGlyphSetRequest toC(const Request& value) noexcept {
             HaylenInputGlyphSetRequest result{};
-            result.header.type = HAYLEN_INPUT_GLYPH_SET_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.binding = haylen::core::ContractValues::toC(value.binding);
             result.gamepad = value.gamepad;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `7ad867d745c7ec76ffef3ea520b5d06da420fb5dcd5ef2e7f91786d537bf381f`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `0c6f1a955ea107b726d0c564991af27dfea822e656a980e0c4fd88bbaef3d155`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class GamepadMappingsClient final {
   public:
     // How the gamepads of a maker, or of one product of it, label their face buttons.
     struct Mapping {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_GAMEPAD_MAPPINGS_MAPPING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.GamepadMappings.Mapping";
+
         std::uint32_t vendor{};
         std::uint32_t product{};
         haylen::platform::GamepadsClient::Labels labels{};
@@ -23,7 +26,7 @@ class GamepadMappingsClient final {
 
         [[nodiscard]] static HaylenInputGamepadMappingsMapping toC(const Mapping& value) noexcept {
             HaylenInputGamepadMappingsMapping result{};
-            result.header.type = HAYLEN_INPUT_GAMEPAD_MAPPINGS_MAPPING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vendor = value.vendor;
             result.product = value.product;

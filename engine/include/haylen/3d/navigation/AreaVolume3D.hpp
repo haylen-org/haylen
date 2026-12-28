@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `6c7c54c7fa572771305de1217db4253dbe47c5c67fc4a2f1645b49ac292fcf4e`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `840757b1825247e9d872e5b97968ecb245969a21a71e6c179c9ffc84a4d9c55e`.
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNavigation3D.h"
@@ -11,6 +12,9 @@ namespace haylen::navigation3d {
 
 // A volume of the geometry of a bake that marks the walkable cells inside it with an area.
 struct AreaVolume3D {
+    static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_AREA_VOLUME3D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.navigation3d.AreaVolume3D";
+
     std::span<const float> outline{};
     float bottom{};
     float top{};
@@ -19,7 +23,7 @@ struct AreaVolume3D {
 
     [[nodiscard]] static HaylenNavigation3DAreaVolume3D toC(const AreaVolume3D& value) noexcept {
         HaylenNavigation3DAreaVolume3D result{};
-        result.header.type = HAYLEN_NAVIGATION3D_AREA_VOLUME3D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.outline = value.outline.data();
         result.outlineCount = value.outline.size();

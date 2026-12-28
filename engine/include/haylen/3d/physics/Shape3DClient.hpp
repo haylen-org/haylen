@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `b17f9d2113b8218ddfac5fbbe1bfd933fa77d7750587f2aa8679e573b9118024`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5e58188d5de8369f6cfd1c6aff27b27e3d9d1708d94372a07d284c49431f8547`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class Shape3DClient final {
   public:
     // What a shape weighs and where it lies, at the density it was made with.
     struct Facts {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SHAPE3D_FACTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Shape3D.Facts";
+
         haylen::math::Box3D bounds{};
         haylen::math::Vec3 centerOfMass{};
         float volume{};
@@ -27,7 +30,7 @@ class Shape3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DShape3DFacts toC(const Facts& value) noexcept {
             HaylenPhysics3DShape3DFacts result{};
-            result.header.type = HAYLEN_PHYSICS3D_SHAPE3D_FACTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bounds = haylen::core::ContractValues::toC(value.bounds);
             result.centerOfMass = haylen::core::ContractValues::toC(value.centerOfMass);
@@ -50,12 +53,15 @@ class Shape3DClient final {
 
     // A corner of a triangle.
     struct Corner {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_SHAPE3D_CORNER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.Shape3D.Corner";
+
         haylen::math::Vec3 point{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DShape3DCorner toC(const Corner& value) noexcept {
             HaylenPhysics3DShape3DCorner result{};
-            result.header.type = HAYLEN_PHYSICS3D_SHAPE3D_CORNER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.point = haylen::core::ContractValues::toC(value.point);
             return result;

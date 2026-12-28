@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `63bed9395a0e7e9694c42206d8ba196e58c272de26b0b692b1b4defcdfd97792`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c0dcb2f0b58d1790745423d5fa0c8cc9c73d8c346b4a2924a741929d6c4c06b4`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -71,11 +72,11 @@ class ClipboardClientBinding final {
     }
 
     static void pushCPlatformAnswer(lua_State* L, const void* value) {
-        pushPlatformAnswer(L, haylen::platform::Answer::fromC(*static_cast<const HaylenPlatformAnswer*>(value)));
+        pushPlatformAnswer(L, haylen::core::ContractStruct::read<haylen::platform::Answer>(value));
     }
 
     static void pushCPlatformClipboardContents(lua_State* L, const void* value) {
-        pushPlatformClipboardContents(L, haylen::platform::ClipboardClient::Contents::fromC(*static_cast<const HaylenPlatformClipboardContents*>(value)));
+        pushPlatformClipboardContents(L, haylen::core::ContractStruct::read<haylen::platform::ClipboardClient::Contents>(value));
     }
 
     static void pushPlatformAnswer(lua_State* L, const haylen::platform::Answer& value) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5e80672d10651c2bb02c7fbf9e0afe141bfc23f1165d02bcdd14a108012c662f`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `b52a71e8afaa3ba2c1f4b930c6324b58189ba11684098afa78f03b5f6ddb0379`.
 #pragma once
 
 #include <cstdint>
@@ -19,12 +19,15 @@ class ExecutorClient final {
   public:
     // What a turn of a pool receives on the thread of the executor that runs it.
     struct Turn {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_EXECUTOR_TURN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Executor.Turn";
+
         JobsClient::Pool pool{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreExecutorTurn toC(const Turn& value) noexcept {
             HaylenCoreExecutorTurn result{};
-            result.header.type = HAYLEN_CORE_EXECUTOR_TURN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.pool = static_cast<std::uint32_t>(value.pool);
             return result;

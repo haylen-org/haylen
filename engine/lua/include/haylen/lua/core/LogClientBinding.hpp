@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f28fa1410c9bb9085121c16ee158c03a016db088bad5139e7e763a111fc06b65`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2b51066e9e9aea953b3313c013f6c8868405635a2326961bda2be33905482f63`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/LogClient.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -54,7 +55,7 @@ class LogClientBinding final {
     }
 
     static void pushCCoreLogRecord(lua_State* L, const void* value) {
-        pushCoreLogRecord(L, haylen::core::LogClient::Record::fromC(*static_cast<const HaylenCoreLogRecord*>(value)));
+        pushCoreLogRecord(L, haylen::core::ContractStruct::read<haylen::core::LogClient::Record>(value));
     }
 
     static void pushCoreLogRecord(lua_State* L, const haylen::core::LogClient::Record& value) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `355e88f1fa6183a5f9cc885824409f809585bf30fc2759932f3987d42556ffee`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `6f440c889793d27e5fc469f50d99e3f913f0a6ea5f3f942bbaadc8a16a517dd6`.
 #pragma once
 
 #include <array>
@@ -34,6 +34,9 @@ class SessionClient final {
 
     // What an owner needs of the audio session while its request lasts.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_SESSION_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Session.Request";
+
         haylen::platform::AudioSessionClient::Category category{};
         bool mixWithOthers{};
         bool record{};
@@ -43,7 +46,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenAudioSessionRequest toC(const Request& value) noexcept {
             HaylenAudioSessionRequest result{};
-            result.header.type = HAYLEN_AUDIO_SESSION_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.category = static_cast<std::uint32_t>(value.category);
             result.mixWithOthers = value.mixWithOthers;
@@ -66,6 +69,9 @@ class SessionClient final {
 
     // The session that the requests combine into changed, in the frame that it changed, after the session of the system took it.
     struct AudioSessionChanged {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_SESSION_AUDIO_SESSION_CHANGED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Session.AudioSessionChanged";
+
         bool active{};
         std::string_view category{};
         bool record{};
@@ -76,7 +82,7 @@ class SessionClient final {
 
         [[nodiscard]] static HaylenAudioSessionAudioSessionChanged toC(const AudioSessionChanged& value) noexcept {
             HaylenAudioSessionAudioSessionChanged result{};
-            result.header.type = HAYLEN_AUDIO_SESSION_AUDIO_SESSION_CHANGED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.active = value.active;
             result.category = haylen::core::ContractValues::toC(value.category);

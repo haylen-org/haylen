@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `446d9f9d9b044b99181d2896871a6d2882251fa146170b868af08e228cf86665`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `36623703ed62a1a466d9d6c869afae503521a7b8e94a153eb5aaabe0b55d909a`.
 #pragma once
 
 #include <cstdint>
@@ -20,12 +20,15 @@ class BackgroundHoldsClient final {
   public:
     // What the expiry of a hold receives when the system ends the time in the background before the hold ends.
     struct Expired {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_BACKGROUND_HOLDS_EXPIRED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.BackgroundHolds.Expired";
+
         std::string_view reason{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformBackgroundHoldsExpired toC(const Expired& value) noexcept {
             HaylenPlatformBackgroundHoldsExpired result{};
-            result.header.type = HAYLEN_PLATFORM_BACKGROUND_HOLDS_EXPIRED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.reason = haylen::core::ContractValues::toC(value.reason);
             return result;
@@ -40,13 +43,16 @@ class BackgroundHoldsClient final {
 
     // How a hold keeps the process running.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_BACKGROUND_HOLDS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.BackgroundHolds.Options";
+
         HaylenOwner owner{};
         std::string_view reason{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformBackgroundHoldsOptions toC(const Options& value) noexcept {
             HaylenPlatformBackgroundHoldsOptions result{};
-            result.header.type = HAYLEN_PLATFORM_BACKGROUND_HOLDS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             result.reason = haylen::core::ContractValues::toC(value.reason);

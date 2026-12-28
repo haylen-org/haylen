@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0ffe76eb0b2c396f8d5711928f891b49f41e15165202321f15f6e8addfb41c96`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ba5463ef71aa6f477d5a904ecba2743a773c6cc0861d15df132ead08f80fee3c`.
 #pragma once
 
 #include <array>
@@ -34,6 +34,9 @@ class PeerConnectionsClient final {
 
     // What happened to a connection, with what it carries.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_PEER_CONNECTIONS_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.PeerConnections.Event";
+
         PeerConnectionsClient::EventKind kind{};
         PeerConnectionClient::Channel channel{};
         std::span<const std::byte> data{};
@@ -43,7 +46,7 @@ class PeerConnectionsClient final {
 
         [[nodiscard]] static HaylenPlatformPeerConnectionsEvent toC(const Event& value) noexcept {
             HaylenPlatformPeerConnectionsEvent result{};
-            result.header.type = HAYLEN_PLATFORM_PEER_CONNECTIONS_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.channel = static_cast<std::uint32_t>(value.channel);

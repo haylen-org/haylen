@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5aa8e8bc3eb3725336cfaa00f11a619258b0b1d66bb60c8e29f45fc176910e0f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c004e3dcc70dabbaa0ac8809800bc86e7f5af5b18e2b927b9bc7c4565736e881`.
 #pragma once
 
 #include <array>
@@ -31,6 +31,9 @@ class OutputsClient final {
 
     // How an output opens.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_OUTPUTS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Outputs.Options";
+
         bool fullscreen{};
         haylen::math::Vec2 size{};
         std::string_view title{};
@@ -39,7 +42,7 @@ class OutputsClient final {
 
         [[nodiscard]] static HaylenPlatformOutputsOptions toC(const Options& value) noexcept {
             HaylenPlatformOutputsOptions result{};
-            result.header.type = HAYLEN_PLATFORM_OUTPUTS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.fullscreen = value.fullscreen;
             result.size = haylen::core::ContractValues::toC(value.size);
@@ -60,6 +63,9 @@ class OutputsClient final {
 
     // What the platform reports of an output, which stays valid until the next call.
     struct Report {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_OUTPUTS_REPORT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Outputs.Report";
+
         bool ended{};
         OutputsClient::Ending ending{};
         std::string_view reason{};
@@ -71,7 +77,7 @@ class OutputsClient final {
 
         [[nodiscard]] static HaylenPlatformOutputsReport toC(const Report& value) noexcept {
             HaylenPlatformOutputsReport result{};
-            result.header.type = HAYLEN_PLATFORM_OUTPUTS_REPORT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.ended = value.ended;
             result.ending = static_cast<std::uint32_t>(value.ending);

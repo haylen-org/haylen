@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `e0e9b0ae48d4da50758516dbe87c49e20c7d7bd4f635505ca7929c676a150bfb`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `b14f6032fc167339908550f0b43e4372dfa734e947e2516065bb8f640c33b42f`.
 #pragma once
 
 #include <array>
@@ -34,6 +34,9 @@ class BehaviorCall3DClient final {
 
     // A value of a behavior graph.
     struct Value {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.BehaviorCall3D.Value";
+
         BehaviorCall3DClient::ValueType type{};
         std::span<const double> numbers{};
         std::string_view reference{};
@@ -41,7 +44,7 @@ class BehaviorCall3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DBehaviorCall3DValue toC(const Value& value) noexcept {
             HaylenGraphics3DBehaviorCall3DValue result{};
-            result.header.type = HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.numbers = value.numbers.data();

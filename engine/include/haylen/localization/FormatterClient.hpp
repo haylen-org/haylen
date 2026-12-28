@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `b7b442aad00b14f1d3f517488d39f2a04f7c1d550f69fd61da9db291fe8a1d64`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `264966b00e34dea114cbbb006fa7f351f2bfa7bb421f8e29ad23af7740d2a9dc`.
 #pragma once
 
 #include <array>
@@ -85,6 +85,9 @@ class FormatterClient final {
 
     // How `formatNumber` writes a number.
     struct NumberOptions {
+        static constexpr std::uint64_t kType = HAYLEN_LOCALIZATION_FORMATTER_NUMBER_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.localization.Formatter.NumberOptions";
+
         FormatterClient::NumberStyle style{};
         std::int32_t minimumFractionDigits{};
         std::int32_t maximumFractionDigits{};
@@ -94,7 +97,7 @@ class FormatterClient final {
 
         [[nodiscard]] static HaylenLocalizationFormatterNumberOptions toC(const NumberOptions& value) noexcept {
             HaylenLocalizationFormatterNumberOptions result{};
-            result.header.type = HAYLEN_LOCALIZATION_FORMATTER_NUMBER_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.style = static_cast<std::uint32_t>(value.style);
             result.minimumFractionDigits = value.minimumFractionDigits;
@@ -117,6 +120,9 @@ class FormatterClient final {
 
     // How `formatDate` writes a moment.
     struct DateOptions {
+        static constexpr std::uint64_t kType = HAYLEN_LOCALIZATION_FORMATTER_DATE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.localization.Formatter.DateOptions";
+
         FormatterClient::DateParts parts{};
         FormatterClient::DateStyle date{};
         FormatterClient::TimeZone timeZone{};
@@ -125,7 +131,7 @@ class FormatterClient final {
 
         [[nodiscard]] static HaylenLocalizationFormatterDateOptions toC(const DateOptions& value) noexcept {
             HaylenLocalizationFormatterDateOptions result{};
-            result.header.type = HAYLEN_LOCALIZATION_FORMATTER_DATE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.parts = static_cast<std::uint32_t>(value.parts);
             result.date = static_cast<std::uint32_t>(value.date);
@@ -146,13 +152,16 @@ class FormatterClient final {
 
     // The facts of the Gregorian calendar of a language.
     struct Calendar {
+        static constexpr std::uint64_t kType = HAYLEN_LOCALIZATION_FORMATTER_CALENDAR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.localization.Formatter.Calendar";
+
         FormatterClient::Weekday firstDay{};
         FormatterClient::HourCycle hourCycle{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenLocalizationFormatterCalendar toC(const Calendar& value) noexcept {
             HaylenLocalizationFormatterCalendar result{};
-            result.header.type = HAYLEN_LOCALIZATION_FORMATTER_CALENDAR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.firstDay = static_cast<std::uint32_t>(value.firstDay);
             result.hourCycle = static_cast<std::uint32_t>(value.hourCycle);

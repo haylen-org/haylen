@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `876f027b8daddde4242e932735f9bfb2a644777a0fdcdccb4071c4e3709b40f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a8f14f8c1be85154452def46654c471a3dad155166515b258617f149b628bef4`.
 #pragma once
 
 #include <array>
@@ -32,6 +32,9 @@ class ReadbacksClient final {
 
     // The part of a texture that a read copies.
     struct Layer {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_READBACKS_LAYER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Readbacks.Layer";
+
         std::uint32_t mipLevel{};
         std::uint32_t layer{};
         ReadbacksClient::Values values{};
@@ -39,7 +42,7 @@ class ReadbacksClient final {
 
         [[nodiscard]] static HaylenGraphicsReadbacksLayer toC(const Layer& value) noexcept {
             HaylenGraphicsReadbacksLayer result{};
-            result.header.type = HAYLEN_GRAPHICS_READBACKS_LAYER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mipLevel = value.mipLevel;
             result.layer = value.layer;
@@ -58,6 +61,9 @@ class ReadbacksClient final {
 
     // How a read ended, with the pixels that it brought.
     struct Pixels {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_READBACKS_PIXELS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.Readbacks.Pixels";
+
         ReadbacksClient::Outcome outcome{};
         std::uint32_t width{};
         std::uint32_t height{};
@@ -68,7 +74,7 @@ class ReadbacksClient final {
 
         [[nodiscard]] static HaylenGraphicsReadbacksPixels toC(const Pixels& value) noexcept {
             HaylenGraphicsReadbacksPixels result{};
-            result.header.type = HAYLEN_GRAPHICS_READBACKS_PIXELS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.width = value.width;

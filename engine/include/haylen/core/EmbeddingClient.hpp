@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d740ea7506e862c860695807453e4566d09d33a4c4a70db6007f2b86579b2c66`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `948bc96f86597b2976896e13537cc641f5b5187be0ae0085855eaa877270fe0c`.
 #pragma once
 
 #include <array>
@@ -35,6 +35,9 @@ class EmbeddingClient final {
 
     // How the player of the process starts, and what the runtime that drives it allows.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_EMBEDDING_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Embedding.Options";
+
         std::span<const HaylenString> arguments{};
         bool audioDevice{};
         bool keepsWindowAfterFailure{};
@@ -44,7 +47,7 @@ class EmbeddingClient final {
 
         [[nodiscard]] static HaylenCoreEmbeddingOptions toC(const Options& value) noexcept {
             HaylenCoreEmbeddingOptions result{};
-            result.header.type = HAYLEN_CORE_EMBEDDING_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.arguments = value.arguments.data();
             result.argumentsCount = value.arguments.size();
@@ -68,13 +71,16 @@ class EmbeddingClient final {
 
     // What the player tells the embedder about the app that plays. The empty screen of a player that the embedder stopped reports no start and no stop, while every frame reports its end.
     struct Report {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_EMBEDDING_REPORT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Embedding.Report";
+
         EmbeddingClient::ReportKind kind{};
         std::string_view failure{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreEmbeddingReport toC(const Report& value) noexcept {
             HaylenCoreEmbeddingReport result{};
-            result.header.type = HAYLEN_CORE_EMBEDDING_REPORT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.failure = core::ContractValues::toC(value.failure);
@@ -91,12 +97,15 @@ class EmbeddingClient final {
 
     // How a listener hears the reports.
     struct ListenOptions {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_EMBEDDING_LISTEN_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Embedding.ListenOptions";
+
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreEmbeddingListenOptions toC(const ListenOptions& value) noexcept {
             HaylenCoreEmbeddingListenOptions result{};
-            result.header.type = HAYLEN_CORE_EMBEDDING_LISTEN_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             return result;

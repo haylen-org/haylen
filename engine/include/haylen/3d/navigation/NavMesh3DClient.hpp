@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `5dca5248d39a793e722481ad4d007450f92645d6228b1611366edec79589c867`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `c5443ee6cb913ec36e36cb8fcb47065feee7a0f4f08d427e00ecaf5335f03398`.
 #pragma once
 
 #include <array>
@@ -46,6 +46,9 @@ class NavMesh3DClient final {
 
     // How a query searches the mesh, which the engine checked.
     struct Query {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_QUERY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.Query";
+
         AreaCosts3D filter{};
         haylen::math::Vec3 searchExtents{};
         std::uint32_t maxNodes{};
@@ -55,7 +58,7 @@ class NavMesh3DClient final {
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DQuery toC(const Query& value) noexcept {
             HaylenNavigation3DNavMesh3DQuery result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_QUERY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.filter = AreaCosts3D::toC(value.filter);
             result.searchExtents = haylen::core::ContractValues::toC(value.searchExtents);
@@ -78,6 +81,9 @@ class NavMesh3DClient final {
 
     // A point on the mesh, or no point.
     struct Location {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_LOCATION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.Location";
+
         bool found{};
         haylen::math::Vec3 position{};
         std::uint64_t polygon{};
@@ -86,7 +92,7 @@ class NavMesh3DClient final {
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DLocation toC(const Location& value) noexcept {
             HaylenNavigation3DNavMesh3DLocation result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_LOCATION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -107,13 +113,16 @@ class NavMesh3DClient final {
 
     // A point of a path.
     struct PathPoint {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_PATH_POINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.PathPoint";
+
         haylen::math::Vec3 position{};
         std::uint32_t link{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DPathPoint toC(const PathPoint& value) noexcept {
             HaylenNavigation3DNavMesh3DPathPoint result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_PATH_POINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.link = value.link;
@@ -130,13 +139,16 @@ class NavMesh3DClient final {
 
     // How a path reaches its goal.
     struct PathFacts {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_PATH_FACTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.PathFacts";
+
         NavMesh3DClient::PathStatus status{};
         float length{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DPathFacts toC(const PathFacts& value) noexcept {
             HaylenNavigation3DNavMesh3DPathFacts result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_PATH_FACTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.status = static_cast<std::uint32_t>(value.status);
             result.length = value.length;
@@ -153,6 +165,9 @@ class NavMesh3DClient final {
 
     // Where a ray along the surface stopped, or no hit when it reached its end.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.Hit";
+
         bool hit{};
         haylen::math::Vec3 point{};
         haylen::math::Vec3 normal{};
@@ -163,7 +178,7 @@ class NavMesh3DClient final {
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DHit toC(const Hit& value) noexcept {
             HaylenNavigation3DNavMesh3DHit result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.hit = value.hit;
             result.point = haylen::core::ContractValues::toC(value.point);
@@ -188,6 +203,9 @@ class NavMesh3DClient final {
 
     // The closest wall within a radius of a point, or no wall.
     struct WallHit {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_WALL_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.WallHit";
+
         bool found{};
         float distance{};
         haylen::math::Vec3 position{};
@@ -196,7 +214,7 @@ class NavMesh3DClient final {
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DWallHit toC(const WallHit& value) noexcept {
             HaylenNavigation3DNavMesh3DWallHit result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_WALL_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.distance = value.distance;
@@ -217,6 +235,9 @@ class NavMesh3DClient final {
 
     // An obstacle that carves the mesh, which the engine checked, in meters and radians.
     struct Obstacle {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_OBSTACLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.Obstacle";
+
         NavMesh3DClient::ObstacleShape shape{};
         haylen::math::Vec3 position{};
         float radius{};
@@ -227,7 +248,7 @@ class NavMesh3DClient final {
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DObstacle toC(const Obstacle& value) noexcept {
             HaylenNavigation3DNavMesh3DObstacle result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_OBSTACLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = static_cast<std::uint32_t>(value.shape);
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -252,13 +273,16 @@ class NavMesh3DClient final {
 
     // An obstacle, or no obstacle.
     struct FoundObstacle {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_FOUND_OBSTACLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.FoundObstacle";
+
         bool found{};
         NavMesh3DClient::Obstacle obstacle{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DFoundObstacle toC(const FoundObstacle& value) noexcept {
             HaylenNavigation3DNavMesh3DFoundObstacle result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_FOUND_OBSTACLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.obstacle = NavMesh3DClient::Obstacle::toC(value.obstacle);
@@ -275,13 +299,16 @@ class NavMesh3DClient final {
 
     // A link, or no link.
     struct FoundLink {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_FOUND_LINK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.FoundLink";
+
         bool found{};
         Link3D link{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DFoundLink toC(const FoundLink& value) noexcept {
             HaylenNavigation3DNavMesh3DFoundLink result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_FOUND_LINK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.link = Link3D::toC(value.link);
@@ -298,6 +325,9 @@ class NavMesh3DClient final {
 
     // How much the mesh holds now.
     struct Counts {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_COUNTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.Counts";
+
         std::uint32_t polygons{};
         std::uint32_t obstacles{};
         std::uint32_t links{};
@@ -307,7 +337,7 @@ class NavMesh3DClient final {
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DCounts toC(const Counts& value) noexcept {
             HaylenNavigation3DNavMesh3DCounts result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_COUNTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.polygons = value.polygons;
             result.obstacles = value.obstacles;
@@ -330,6 +360,9 @@ class NavMesh3DClient final {
 
     // What a mesh keeps from its bake on.
     struct Facts {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_FACTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.Facts";
+
         BakeSettings3D settings{};
         haylen::math::Box3D bounds{};
         std::uint32_t tiles{};
@@ -337,7 +370,7 @@ class NavMesh3DClient final {
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DFacts toC(const Facts& value) noexcept {
             HaylenNavigation3DNavMesh3DFacts result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_FACTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.settings = BakeSettings3D::toC(value.settings);
             result.bounds = haylen::core::ContractValues::toC(value.bounds);
@@ -356,12 +389,15 @@ class NavMesh3DClient final {
 
     // The name of an area.
     struct Area {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_AREA_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.Area";
+
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DArea toC(const Area& value) noexcept {
             HaylenNavigation3DNavMesh3DArea result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_AREA_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             return result;
@@ -376,12 +412,15 @@ class NavMesh3DClient final {
 
     // A piece of the bytes of a file.
     struct Piece {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_PIECE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.Piece";
+
         std::span<const std::byte> data{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DPiece toC(const Piece& value) noexcept {
             HaylenNavigation3DNavMesh3DPiece result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_PIECE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.data = haylen::core::ContractValues::toC(value.data);
             return result;
@@ -396,6 +435,9 @@ class NavMesh3DClient final {
 
     // A triangle of the surface of a mesh.
     struct Triangle {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_TRIANGLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.Triangle";
+
         haylen::math::Vec3 a{};
         haylen::math::Vec3 b{};
         haylen::math::Vec3 c{};
@@ -404,7 +446,7 @@ class NavMesh3DClient final {
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DTriangle toC(const Triangle& value) noexcept {
             HaylenNavigation3DNavMesh3DTriangle result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_TRIANGLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.a = haylen::core::ContractValues::toC(value.a);
             result.b = haylen::core::ContractValues::toC(value.b);
@@ -425,13 +467,16 @@ class NavMesh3DClient final {
 
     // How the rebuilds of a mesh ended.
     struct Settled {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_NAV_MESH3D_SETTLED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation3d.NavMesh3D.Settled";
+
         std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation3DNavMesh3DSettled toC(const Settled& value) noexcept {
             HaylenNavigation3DNavMesh3DSettled result{};
-            result.header.type = HAYLEN_NAVIGATION3D_NAV_MESH3D_SETTLED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);

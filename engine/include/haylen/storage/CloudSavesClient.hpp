@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `31ffd5a788098cf3cef235dfb109dd379c43bd70813bfbad6f4a244a06fdb346`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `254cc038f546029aa5a74eaef15b0152a1114aef2baca4837d3fbbdc235e64b1`.
 #pragma once
 
 #include <array>
@@ -27,6 +27,9 @@ class CloudSavesClient final {
 
     // The answer of a push, a pull or a resolution.
     struct Synced {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_CLOUD_SAVES_SYNCED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.CloudSaves.Synced";
+
         SaveSlotsClient::SyncState state{};
         SaveSlotsClient::Info device{};
         SaveSlotsClient::Info cloud{};
@@ -36,7 +39,7 @@ class CloudSavesClient final {
 
         [[nodiscard]] static HaylenStorageCloudSavesSynced toC(const Synced& value) noexcept {
             HaylenStorageCloudSavesSynced result{};
-            result.header.type = HAYLEN_STORAGE_CLOUD_SAVES_SYNCED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.device = SaveSlotsClient::Info::toC(value.device);
@@ -59,6 +62,9 @@ class CloudSavesClient final {
 
     // The choice of a player between the two copies of a conflict.
     struct Resolution {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_CLOUD_SAVES_RESOLUTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.CloudSaves.Resolution";
+
         std::string_view slot{};
         std::string_view device{};
         std::string_view cloud{};
@@ -70,7 +76,7 @@ class CloudSavesClient final {
 
         [[nodiscard]] static HaylenStorageCloudSavesResolution toC(const Resolution& value) noexcept {
             HaylenStorageCloudSavesResolution result{};
-            result.header.type = HAYLEN_STORAGE_CLOUD_SAVES_RESOLUTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slot = haylen::core::ContractValues::toC(value.slot);
             result.device = haylen::core::ContractValues::toC(value.device);
@@ -97,6 +103,9 @@ class CloudSavesClient final {
 
     // The answer of a listing.
     struct Listing {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_CLOUD_SAVES_LISTING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.CloudSaves.Listing";
+
         std::span<const HaylenString> slots{};
         std::string_view code{};
         std::string_view message{};
@@ -104,7 +113,7 @@ class CloudSavesClient final {
 
         [[nodiscard]] static HaylenStorageCloudSavesListing toC(const Listing& value) noexcept {
             HaylenStorageCloudSavesListing result{};
-            result.header.type = HAYLEN_STORAGE_CLOUD_SAVES_LISTING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.slots = value.slots.data();
             result.slotsCount = value.slots.size();

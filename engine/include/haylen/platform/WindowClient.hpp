@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ea9de397fb36cc309f2aca5865d3505f9de8311e2c83442e7aaf3f80ff59e48a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e9b987ba15903a8f3754614349a1e133ca14893a3f7b4a8c0b839f1da6016540`.
 #pragma once
 
 #include <array>
@@ -48,6 +48,9 @@ class WindowClient final {
 
     // The display that a fullscreen covers and the exact mode that it runs it in, which the engine found among the displays of `haylen.platform.SystemDisplays`.
     struct FullscreenTarget {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Window.FullscreenTarget";
+
         std::string_view display{};
         bool exclusive{};
         std::int32_t width{};
@@ -58,7 +61,7 @@ class WindowClient final {
 
         [[nodiscard]] static HaylenPlatformWindowFullscreenTarget toC(const FullscreenTarget& value) noexcept {
             HaylenPlatformWindowFullscreenTarget result{};
-            result.header.type = HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.display = haylen::core::ContractValues::toC(value.display);
             result.exclusive = value.exclusive;
@@ -83,12 +86,15 @@ class WindowClient final {
 
     // What a request of `setMouseMode` asks for besides the mode.
     struct MouseModeOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Window.MouseModeOptions";
+
         bool raw{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWindowMouseModeOptions toC(const MouseModeOptions& value) noexcept {
             HaylenPlatformWindowMouseModeOptions result{};
-            result.header.type = HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.raw = value.raw;
             return result;

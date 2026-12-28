@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `7674a043df246427c65c9a261120bb299eb1eb573423854d0275802d2337fd34`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `242521a4080035f64603bbadcb3fc01c049a87db7fc1b1cb9ae04710f04cc03d`.
 #pragma once
 
 #include <cstdint>
@@ -14,6 +14,9 @@ namespace haylen::navigation3d {
 
 // A link between two points of a mesh that an agent crosses by its kind, such as a jump over a gap.
 struct Link3D {
+    static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_LINK3D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.navigation3d.Link3D";
+
     haylen::math::Vec3 start{};
     haylen::math::Vec3 end{};
     float radius{};
@@ -24,7 +27,7 @@ struct Link3D {
 
     [[nodiscard]] static HaylenNavigation3DLink3D toC(const Link3D& value) noexcept {
         HaylenNavigation3DLink3D result{};
-        result.header.type = HAYLEN_NAVIGATION3D_LINK3D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.start = haylen::core::ContractValues::toC(value.start);
         result.end = haylen::core::ContractValues::toC(value.end);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `79ad7eb8b270e4e666fe60f105f5e70e6140ccc71ab905aee00adc7a4638877b`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `b97816fd0ac86945c13160e0629bd0f790fb2179cbcfa9e8c0ad832c8237a73d`.
 #pragma once
 
 #include <cstdint>
@@ -18,13 +18,16 @@ class EffectsClient final {
   public:
     // The effect to make.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_EFFECTS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Effects.Options";
+
         std::string_view kind{};
         haylen::core::Variant values{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAudioEffectsOptions toC(const Options& value) {
             HaylenAudioEffectsOptions result{};
-            result.header.type = HAYLEN_AUDIO_EFFECTS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = haylen::core::ContractValues::toC(value.kind);
             result.values = haylen::core::ContractValues::toC(value.values);

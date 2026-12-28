@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `067d5f4e97e5d791dee3477aad57e7d461d5318cd9e95b1163da92ad52a48b38`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `f1c19f1cf827a980703f54a146a1bcc07b69668d2d4aefed8bc09dcb5625190d`.
 #pragma once
 
 #include <cstddef>
@@ -20,12 +20,15 @@ class FileCodecClient final {
   public:
     // A part of the bytes that a codec answers.
     struct Chunk {
+        static constexpr std::uint64_t kType = HAYLEN_STORAGE_FILE_CODEC_CHUNK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.storage.FileCodec.Chunk";
+
         std::span<const std::byte> bytes{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenStorageFileCodecChunk toC(const Chunk& value) noexcept {
             HaylenStorageFileCodecChunk result{};
-            result.header.type = HAYLEN_STORAGE_FILE_CODEC_CHUNK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bytes = haylen::core::ContractValues::toC(value.bytes);
             return result;

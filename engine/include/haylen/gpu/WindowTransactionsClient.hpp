@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `d6c79fc7d1ae484e56f1d5120d74d72f939e15f0d9ef0ad422fd439e2746df42`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `caa876c7674951c459130546862efc0c9c7f077f3051d1e1f69392b5428b3eeb`.
 #pragma once
 
 #include <array>
@@ -25,6 +25,9 @@ class WindowTransactionsClient final {
 
     // A frame that a buffer holds.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_GPU_WINDOW_TRANSACTIONS_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.gpu.WindowTransactions.Frame";
+
         std::uint32_t id{};
         std::uint64_t buffer{};
         std::int32_t fence{};
@@ -37,7 +40,7 @@ class WindowTransactionsClient final {
 
         [[nodiscard]] static HaylenGpuWindowTransactionsFrame toC(const Frame& value) noexcept {
             HaylenGpuWindowTransactionsFrame result{};
-            result.header.type = HAYLEN_GPU_WINDOW_TRANSACTIONS_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.buffer = value.buffer;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `36dbf72f6d3cc809314323b7c1512589653c873159f6e4eacfce78fa32324507`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3297f4fd4ba41599e5b94684491b86c8c0bd9ed2b1a526b47b7639345709f1cb`.
 #pragma once
 
 #include <array>
@@ -9,6 +9,7 @@
 #include "haylen/2d/procedural/DungeonMethod2D.hpp"
 #include "haylen/2d/procedural/Generators2DClient.hpp"
 #include "haylen/2d/procedural/MazeAlgorithm2D.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -114,7 +115,7 @@ class Generators2DClientBinding final {
     }
 
     static void pushCProcedural2dGenerators2DRoom(lua_State* L, const void* value) {
-        pushProcedural2dGenerators2DRoom(L, haylen::procedural2d::Generators2DClient::Room::fromC(*static_cast<const HaylenProcedural2DGenerators2DRoom*>(value)));
+        pushProcedural2dGenerators2DRoom(L, haylen::core::ContractStruct::read<haylen::procedural2d::Generators2DClient::Room>(value));
     }
 
     static void pushI32List(lua_State* L, std::span<const int32_t> items) {

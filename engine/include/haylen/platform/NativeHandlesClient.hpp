@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b120bf2c5e17208b908b8e59009150e69b4f8b1c4e148728bd9785d15c37783d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fb1123669aa17a9c34d80b86f556852d6681fe991fbef6bd7c9331f694b9bc6a`.
 #pragma once
 
 #include <array>
@@ -32,6 +32,9 @@ class NativeHandlesClient final {
 
     // The handles of the window of the app. A field that the window system does not have is 0 or empty.
     struct Handles {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.NativeHandles.Handles";
+
         NativeHandlesClient::System system{};
         std::uint64_t window{};
         std::uint64_t view{};
@@ -46,7 +49,7 @@ class NativeHandlesClient final {
 
         [[nodiscard]] static HaylenPlatformNativeHandlesHandles toC(const Handles& value) noexcept {
             HaylenPlatformNativeHandlesHandles result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.system = static_cast<std::uint32_t>(value.system);
             result.window = value.window;

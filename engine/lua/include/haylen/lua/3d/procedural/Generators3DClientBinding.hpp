@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `74857fbad6b83172356bebabe6b6c00b2893afb5926a4bb005a923f791fee5fe`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `25b06699a15753c42f1aec51721a8ecc38f362bd3f2750952aee40aab30e3402`.
 #pragma once
 
 #include <array>
@@ -7,6 +7,7 @@
 #include <span>
 
 #include "haylen/3d/procedural/Generators3DClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -213,31 +214,31 @@ class Generators3DClientBinding final {
     }
 
     static void pushCProcedural3dGenerators3DBuilt(lua_State* L, const void* value) {
-        pushProcedural3dGenerators3DBuilt(L, haylen::procedural3d::Generators3DClient::Built::fromC(*static_cast<const HaylenProcedural3DGenerators3DBuilt*>(value)));
+        pushProcedural3dGenerators3DBuilt(L, haylen::core::ContractStruct::read<haylen::procedural3d::Generators3DClient::Built>(value));
     }
 
     static void pushCProcedural3dGenerators3DCollapsed(lua_State* L, const void* value) {
-        pushProcedural3dGenerators3DCollapsed(L, haylen::procedural3d::Generators3DClient::Collapsed::fromC(*static_cast<const HaylenProcedural3DGenerators3DCollapsed*>(value)));
+        pushProcedural3dGenerators3DCollapsed(L, haylen::core::ContractStruct::read<haylen::procedural3d::Generators3DClient::Collapsed>(value));
     }
 
     static void pushCProcedural3dGenerators3DEdited(lua_State* L, const void* value) {
-        pushProcedural3dGenerators3DEdited(L, haylen::procedural3d::Generators3DClient::Edited::fromC(*static_cast<const HaylenProcedural3DGenerators3DEdited*>(value)));
+        pushProcedural3dGenerators3DEdited(L, haylen::core::ContractStruct::read<haylen::procedural3d::Generators3DClient::Edited>(value));
     }
 
     static void pushCProcedural3dGenerators3DEroded(lua_State* L, const void* value) {
-        pushProcedural3dGenerators3DEroded(L, haylen::procedural3d::Generators3DClient::Eroded::fromC(*static_cast<const HaylenProcedural3DGenerators3DEroded*>(value)));
+        pushProcedural3dGenerators3DEroded(L, haylen::core::ContractStruct::read<haylen::procedural3d::Generators3DClient::Eroded>(value));
     }
 
     static void pushCProcedural3dGenerators3DFilled(lua_State* L, const void* value) {
-        pushProcedural3dGenerators3DFilled(L, haylen::procedural3d::Generators3DClient::Filled::fromC(*static_cast<const HaylenProcedural3DGenerators3DFilled*>(value)));
+        pushProcedural3dGenerators3DFilled(L, haylen::core::ContractStruct::read<haylen::procedural3d::Generators3DClient::Filled>(value));
     }
 
     static void pushCProcedural3dGenerators3DGrown(lua_State* L, const void* value) {
-        pushProcedural3dGenerators3DGrown(L, haylen::procedural3d::Generators3DClient::Grown::fromC(*static_cast<const HaylenProcedural3DGenerators3DGrown*>(value)));
+        pushProcedural3dGenerators3DGrown(L, haylen::core::ContractStruct::read<haylen::procedural3d::Generators3DClient::Grown>(value));
     }
 
     static void pushCProcedural3dGenerators3DPlanned(lua_State* L, const void* value) {
-        pushProcedural3dGenerators3DPlanned(L, haylen::procedural3d::Generators3DClient::Planned::fromC(*static_cast<const HaylenProcedural3DGenerators3DPlanned*>(value)));
+        pushProcedural3dGenerators3DPlanned(L, haylen::core::ContractStruct::read<haylen::procedural3d::Generators3DClient::Planned>(value));
     }
 
     static void pushColorList(lua_State* L, std::span<const HaylenColor> items) {

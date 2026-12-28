@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `627104650649c71a6bece3d34586d365687af7dc5536cc6dd933b3280696e77a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `67a4bf4696b19d6b07fb83bc86bb0b2f3d0516f5da4937dfd90832717249c7aa`.
 #pragma once
 
 #include <cstdint>
@@ -17,13 +17,16 @@ class SnapshotsClient final {
   public:
     // The hash of one part in a step.
     struct PartHash {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_SNAPSHOTS_PART_HASH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Snapshots.PartHash";
+
         std::string_view name{};
         std::uint64_t hash{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreSnapshotsPartHash toC(const PartHash& value) noexcept {
             HaylenCoreSnapshotsPartHash result{};
-            result.header.type = HAYLEN_CORE_SNAPSHOTS_PART_HASH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = core::ContractValues::toC(value.name);
             result.hash = value.hash;

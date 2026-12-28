@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8ac226134c62157ec829c175c9d1a5cd39ee6106b0be32247338701639a7c2dc`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `ba07edc4173890ca6701c8a107b21028ca6b9b965f7bf7a4683d6cd5536b6e5f`.
 #pragma once
 
 #include <array>
@@ -58,6 +58,9 @@ class TypesClient final {
 
     // The values that a number property takes, which an editor offers as a slider. A range whose ends are both 0 is no range, and a step of 0 takes any value between the ends.
     struct Range {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_TYPES_RANGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Types.Range";
+
         double minimum{};
         double maximum{};
         double step{};
@@ -65,7 +68,7 @@ class TypesClient final {
 
         [[nodiscard]] static HaylenCoreTypesRange toC(const Range& value) noexcept {
             HaylenCoreTypesRange result{};
-            result.header.type = HAYLEN_CORE_TYPES_RANGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.minimum = value.minimum;
             result.maximum = value.maximum;
@@ -84,6 +87,9 @@ class TypesClient final {
 
     // A property of a type.
     struct Property {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_TYPES_PROPERTY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Types.Property";
+
         std::string_view name{};
         TypesClient::Kind kind{};
         TypesClient::Access access{};
@@ -97,7 +103,7 @@ class TypesClient final {
 
         [[nodiscard]] static HaylenCoreTypesProperty toC(const Property& value) {
             HaylenCoreTypesProperty result{};
-            result.header.type = HAYLEN_CORE_TYPES_PROPERTY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = core::ContractValues::toC(value.name);
             result.kind = static_cast<std::uint32_t>(value.kind);
@@ -129,13 +135,16 @@ class TypesClient final {
 
     // A method of a type that the console calls.
     struct Method {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_TYPES_METHOD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Types.Method";
+
         std::string_view name{};
         std::uint32_t arity{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreTypesMethod toC(const Method& value) noexcept {
             HaylenCoreTypesMethod result{};
-            result.header.type = HAYLEN_CORE_TYPES_METHOD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = core::ContractValues::toC(value.name);
             result.arity = value.arity;
@@ -152,6 +161,9 @@ class TypesClient final {
 
     // Everything that a type declares when it registers.
     struct Definition {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_TYPES_DEFINITION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Types.Definition";
+
         std::string_view name{};
         TypesClient::Category category{};
         std::span<const HaylenCoreTypesProperty> properties{};
@@ -160,7 +172,7 @@ class TypesClient final {
 
         [[nodiscard]] static HaylenCoreTypesDefinition toC(const Definition& value) noexcept {
             HaylenCoreTypesDefinition result{};
-            result.header.type = HAYLEN_CORE_TYPES_DEFINITION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = core::ContractValues::toC(value.name);
             result.category = static_cast<std::uint32_t>(value.category);
@@ -183,13 +195,16 @@ class TypesClient final {
 
     // A value of an enum that a property holds.
     struct EnumValue {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_TYPES_ENUM_VALUE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Types.EnumValue";
+
         std::string_view name{};
         std::int64_t value{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreTypesEnumValue toC(const EnumValue& value) noexcept {
             HaylenCoreTypesEnumValue result{};
-            result.header.type = HAYLEN_CORE_TYPES_ENUM_VALUE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = core::ContractValues::toC(value.name);
             result.value = value.value;
@@ -206,6 +221,9 @@ class TypesClient final {
 
     // A property of a registered type with what a tool or a binding needs to show and convert its values.
     struct PropertyDescription {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_TYPES_PROPERTY_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Types.PropertyDescription";
+
         TypesClient::Property property{};
         bool nullable{};
         bool hasItemKind{};
@@ -217,7 +235,7 @@ class TypesClient final {
 
         [[nodiscard]] static HaylenCoreTypesPropertyDescription toC(const PropertyDescription& value) {
             HaylenCoreTypesPropertyDescription result{};
-            result.header.type = HAYLEN_CORE_TYPES_PROPERTY_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.property = TypesClient::Property::toC(value.property);
             result.nullable = value.nullable;
@@ -246,6 +264,9 @@ class TypesClient final {
 
     // What a registered type declares, with its own properties and methods and the name of the base type whose members it takes too.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_TYPES_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Types.Description";
+
         std::string_view name{};
         TypesClient::Category category{};
         std::string_view base{};
@@ -256,7 +277,7 @@ class TypesClient final {
 
         [[nodiscard]] static HaylenCoreTypesDescription toC(const Description& value) noexcept {
             HaylenCoreTypesDescription result{};
-            result.header.type = HAYLEN_CORE_TYPES_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = core::ContractValues::toC(value.name);
             result.category = static_cast<std::uint32_t>(value.category);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `ee60470656bd9283198988a8a3be874efd28f4d79a5d0b99037b4325741c66b2`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `130f0aa3bd5921d11eb3fbebbe74bff74e97a4a82c2334bcf622a78ff2004fbc`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class FilterClient final {
   public:
     // One input of the player, with the positions in the units of the design of the app, or in the points of a display that a plugin provides.
     struct Input {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_FILTER_INPUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Filter.Input";
+
         EventType type{};
         std::string_view key{};
         bool repeat{};
@@ -38,7 +41,7 @@ class FilterClient final {
 
         [[nodiscard]] static HaylenInputFilterInput toC(const Input& value) noexcept {
             HaylenInputFilterInput result{};
-            result.header.type = HAYLEN_INPUT_FILTER_INPUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.key = haylen::core::ContractValues::toC(value.key);

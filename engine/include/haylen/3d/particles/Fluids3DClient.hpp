@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `687e55dcced89a543af6e200c5a733b894be4b1c367d277edbe62b52e77579c8`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `b86f1b4e0077ba432b599e09fcad4d8546e7f5557647846504d05615736d5a89`.
 #pragma once
 
 #include <array>
@@ -29,6 +29,9 @@ class Fluids3DClient final {
 
     // How `create` makes a liquid. The numbers of water come from `getDefaults`.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES3D_FLUIDS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles3d.Fluids3D.Options";
+
         haylen::math::Box3D box{};
         float radius{};
         Fluids3DClient::Method method{};
@@ -45,7 +48,7 @@ class Fluids3DClient final {
 
         [[nodiscard]] static HaylenParticles3DFluids3DOptions toC(const Options& value) noexcept {
             HaylenParticles3DFluids3DOptions result{};
-            result.header.type = HAYLEN_PARTICLES3D_FLUIDS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.box = haylen::core::ContractValues::toC(value.box);
             result.radius = value.radius;
@@ -82,6 +85,9 @@ class Fluids3DClient final {
 
     // A ball that a liquid flows around. A plugin that puts a body of 3D physics in the liquid reads its place and its speed from `haylen.physics3d.Bodies3D`.
     struct Obstacle {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES3D_FLUIDS3D_OBSTACLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles3d.Fluids3D.Obstacle";
+
         haylen::math::Vec3 position{};
         float radius{};
         haylen::math::Vec3 velocity{};
@@ -89,7 +95,7 @@ class Fluids3DClient final {
 
         [[nodiscard]] static HaylenParticles3DFluids3DObstacle toC(const Obstacle& value) noexcept {
             HaylenParticles3DFluids3DObstacle result{};
-            result.header.type = HAYLEN_PARTICLES3D_FLUIDS3D_OBSTACLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.radius = value.radius;
@@ -108,6 +114,9 @@ class Fluids3DClient final {
 
     // What a liquid is now.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES3D_FLUIDS3D_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles3d.Fluids3D.Description";
+
         std::uint32_t count{};
         std::uint32_t maxParticles{};
         float radius{};
@@ -119,7 +128,7 @@ class Fluids3DClient final {
 
         [[nodiscard]] static HaylenParticles3DFluids3DDescription toC(const Description& value) noexcept {
             HaylenParticles3DFluids3DDescription result{};
-            result.header.type = HAYLEN_PARTICLES3D_FLUIDS3D_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.count = value.count;
             result.maxParticles = value.maxParticles;

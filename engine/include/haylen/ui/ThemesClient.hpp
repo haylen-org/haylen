@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5e4715f2ed68eceb071ef3647c5b8e7b094eb4fd7b20552c8aa63c3891e4bb8a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7f17676240395d7fbd980ef94267e0ca99f3fad318f8b2fe1f7844a83598fd8c`.
 #pragma once
 
 #include <cstdint>
@@ -16,12 +16,15 @@ class ThemesClient final {
   public:
     // How a change of theme reaches the screen.
     struct Change {
+        static constexpr std::uint64_t kType = HAYLEN_UI_THEMES_CHANGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Themes.Change";
+
         float seconds{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiThemesChange toC(const Change& value) noexcept {
             HaylenUiThemesChange result{};
-            result.header.type = HAYLEN_UI_THEMES_CHANGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.seconds = value.seconds;
             return result;

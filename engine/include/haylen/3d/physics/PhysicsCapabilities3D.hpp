@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `76ebe9026deda42e278af6068a6f68d412c8b21577bca5818b3d642ed52ac5d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `dc09561923af859121029a93bbefb7197faa3c54d35ff53fb0cd36b42c746140`.
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPhysics3D.h"
@@ -10,6 +11,9 @@ namespace haylen::physics3d {
 
 // What a backend of 3D physics offers besides the bodies, their steps and their events, which every backend simulates. An app that asks for a capability that its backend does not name gets the error `unsupported`.
 struct PhysicsCapabilities3D {
+    static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_PHYSICS_CAPABILITIES3D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.physics3d.PhysicsCapabilities3D";
+
     bool joints{};
     bool jointDrives{};
     bool articulations{};
@@ -34,7 +38,7 @@ struct PhysicsCapabilities3D {
 
     [[nodiscard]] static HaylenPhysics3DPhysicsCapabilities3D toC(const PhysicsCapabilities3D& value) noexcept {
         HaylenPhysics3DPhysicsCapabilities3D result{};
-        result.header.type = HAYLEN_PHYSICS3D_PHYSICS_CAPABILITIES3D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.joints = value.joints;
         result.jointDrives = value.jointDrives;

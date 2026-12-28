@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a10b069b1e8256bb7be4ab99600c48e62ff0dcef66578bb84a6b797478535b13`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2118de0219fb964f471d41a68ce062e1e90a21e54a151f9bfb68374b6822dce8`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class SystemDisplaysClient final {
   public:
     // A mode that a display can run in for exclusive fullscreen, in pixels.
     struct Mode {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SYSTEM_DISPLAYS_MODE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.SystemDisplays.Mode";
+
         std::uint32_t width{};
         std::uint32_t height{};
         float refreshRate{};
@@ -26,7 +29,7 @@ class SystemDisplaysClient final {
 
         [[nodiscard]] static HaylenPlatformSystemDisplaysMode toC(const Mode& value) noexcept {
             HaylenPlatformSystemDisplaysMode result{};
-            result.header.type = HAYLEN_PLATFORM_SYSTEM_DISPLAYS_MODE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
@@ -47,6 +50,9 @@ class SystemDisplaysClient final {
 
     // A display of the device.
     struct Display {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SYSTEM_DISPLAYS_DISPLAY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.SystemDisplays.Display";
+
         std::string_view id{};
         std::string_view name{};
         haylen::math::Rect2D bounds{};
@@ -60,7 +66,7 @@ class SystemDisplaysClient final {
 
         [[nodiscard]] static HaylenPlatformSystemDisplaysDisplay toC(const Display& value) noexcept {
             HaylenPlatformSystemDisplaysDisplay result{};
-            result.header.type = HAYLEN_PLATFORM_SYSTEM_DISPLAYS_DISPLAY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = haylen::core::ContractValues::toC(value.id);
             result.name = haylen::core::ContractValues::toC(value.name);
@@ -92,12 +98,15 @@ class SystemDisplaysClient final {
 
     // The displays of the device.
     struct List {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SYSTEM_DISPLAYS_LIST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.SystemDisplays.List";
+
         std::span<const HaylenPlatformSystemDisplaysDisplay> displays{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformSystemDisplaysList toC(const List& value) noexcept {
             HaylenPlatformSystemDisplaysList result{};
-            result.header.type = HAYLEN_PLATFORM_SYSTEM_DISPLAYS_LIST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.displays = value.displays.data();
             result.displaysCount = value.displays.size();

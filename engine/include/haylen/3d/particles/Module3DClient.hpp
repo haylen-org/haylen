@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `df64b4f8ae8f7d3662c28ec7b57c09a0601ef1377e522482144a8d3ca7f780f0`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `8e0e8177dc98445e96997c92d1d81d6c9eb832f562e30f2f1f1b3413037b638f`.
 #pragma once
 
 #include <cstddef>
@@ -20,6 +20,9 @@ class Module3DClient final {
   public:
     // The particles of one emitter in one update, as views of the arrays of the emitter, which hold the live particles from the first item on, in the order they were born, and which stay valid for the call alone. Positions are in meters in the world, or relative to the emitter for an emitter in local space.
     struct Step {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES3D_MODULE3D_STEP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles3d.Module3D.Step";
+
         float deltaSeconds{};
         std::uint32_t count{};
         haylen::math::Vec3 center{};
@@ -31,7 +34,7 @@ class Module3DClient final {
 
         [[nodiscard]] static HaylenParticles3DModule3DStep toC(const Step& value) noexcept {
             HaylenParticles3DModule3DStep result{};
-            result.header.type = HAYLEN_PARTICLES3D_MODULE3D_STEP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.deltaSeconds = value.deltaSeconds;
             result.count = value.count;

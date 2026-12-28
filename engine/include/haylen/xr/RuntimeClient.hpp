@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `052e0c6f0831c1aac563ae73cb4902daa35ed31aa1560743d19f5648d18a1745`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `878672f150b66a91dc0e284f443ef91085209ca15e02b0aa4f68b07452f792dc`.
 #pragma once
 
 #include <array>
@@ -43,13 +43,16 @@ class RuntimeClient final {
 
     // Whether the runtime runs a mode, which stays valid while the callback runs.
     struct Support {
+        static constexpr std::uint64_t kType = HAYLEN_XR_RUNTIME_SUPPORT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Runtime.Support";
+
         RuntimeClient::SupportState state{};
         std::string_view reason{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrRuntimeSupport toC(const Support& value) noexcept {
             HaylenXrRuntimeSupport result{};
-            result.header.type = HAYLEN_XR_RUNTIME_SUPPORT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.reason = haylen::core::ContractValues::toC(value.reason);
@@ -66,6 +69,9 @@ class RuntimeClient final {
 
     // A binding of an action of the action map of the app to a control of the controller of a hand.
     struct ActionBinding {
+        static constexpr std::uint64_t kType = HAYLEN_XR_RUNTIME_ACTION_BINDING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Runtime.ActionBinding";
+
         std::string_view action{};
         RuntimeClient::ActionType type{};
         SessionClient::Handedness handedness{};
@@ -74,7 +80,7 @@ class RuntimeClient final {
 
         [[nodiscard]] static HaylenXrRuntimeActionBinding toC(const ActionBinding& value) noexcept {
             HaylenXrRuntimeActionBinding result{};
-            result.header.type = HAYLEN_XR_RUNTIME_ACTION_BINDING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.action = haylen::core::ContractValues::toC(value.action);
             result.type = static_cast<std::uint32_t>(value.type);
@@ -95,6 +101,9 @@ class RuntimeClient final {
 
     // The session that an app asks for.
     struct Request {
+        static constexpr std::uint64_t kType = HAYLEN_XR_RUNTIME_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Runtime.Request";
+
         RuntimeClient::Mode mode{};
         SessionClient::Space space{};
         std::span<const HaylenString> required{};
@@ -104,7 +113,7 @@ class RuntimeClient final {
 
         [[nodiscard]] static HaylenXrRuntimeRequest toC(const Request& value) noexcept {
             HaylenXrRuntimeRequest result{};
-            result.header.type = HAYLEN_XR_RUNTIME_REQUEST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mode = static_cast<std::uint32_t>(value.mode);
             result.space = static_cast<std::uint32_t>(value.space);

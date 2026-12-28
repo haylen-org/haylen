@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `afd2a12cc06e132be4036e2ccbb4ccd0910ee9e1d2437bd9230d815d7cdf4c17`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `787b0a1d41a90e97686be759e478e610ed9a752161fc845078156ac33c5ad46e`.
 #pragma once
 
 #include <array>
@@ -143,6 +143,9 @@ class Simulation2DClient final {
 
     // The settings of a world, in world units, where a negative speed keeps the speed that the backend chooses.
     struct Settings {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_SETTINGS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Settings";
+
         haylen::math::Vec2 gravity{};
         float pixelsPerMeter{};
         std::int32_t subSteps{};
@@ -160,7 +163,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DSettings toC(const Settings& value) noexcept {
             HaylenPhysics2DSimulation2DSettings result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_SETTINGS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.gravity = haylen::core::ContractValues::toC(value.gravity);
             result.pixelsPerMeter = value.pixelsPerMeter;
@@ -199,6 +202,9 @@ class Simulation2DClient final {
 
     // What a world holds and how long its last step took.
     struct Stats {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_STATS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Stats";
+
         std::int32_t bodies{};
         std::int32_t activeBodies{};
         std::int32_t shapes{};
@@ -215,7 +221,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DStats toC(const Stats& value) noexcept {
             HaylenPhysics2DSimulation2DStats result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_STATS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bodies = value.bodies;
             result.activeBodies = value.activeBodies;
@@ -252,13 +258,16 @@ class Simulation2DClient final {
 
     // Where a body stands.
     struct BodyTransform {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.BodyTransform";
+
         haylen::math::Vec2 position{};
         float rotation{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DBodyTransform toC(const BodyTransform& value) noexcept {
             HaylenPhysics2DSimulation2DBodyTransform result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_BODY_TRANSFORM_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.rotation = value.rotation;
@@ -275,6 +284,9 @@ class Simulation2DClient final {
 
     // The events that a body reports after each step.
     struct Events {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_EVENTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Events";
+
         bool contact{};
         bool persist{};
         bool hit{};
@@ -284,7 +296,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DEvents toC(const Events& value) noexcept {
             HaylenPhysics2DSimulation2DEvents result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_EVENTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.contact = value.contact;
             result.persist = value.persist;
@@ -307,6 +319,9 @@ class Simulation2DClient final {
 
     // The motions that a body never makes.
     struct MotionLocks {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_MOTION_LOCKS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.MotionLocks";
+
         bool x{};
         bool y{};
         bool rotation{};
@@ -314,7 +329,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DMotionLocks toC(const MotionLocks& value) noexcept {
             HaylenPhysics2DSimulation2DMotionLocks result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_MOTION_LOCKS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.x = value.x;
             result.y = value.y;
@@ -333,6 +348,9 @@ class Simulation2DClient final {
 
     // The mass of a body.
     struct MassData {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_MASS_DATA_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.MassData";
+
         float mass{};
         haylen::math::Vec2 centerOfMass{};
         float inertia{};
@@ -340,7 +358,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DMassData toC(const MassData& value) noexcept {
             HaylenPhysics2DSimulation2DMassData result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_MASS_DATA_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mass = value.mass;
             result.centerOfMass = haylen::core::ContractValues::toC(value.centerOfMass);
@@ -359,6 +377,9 @@ class Simulation2DClient final {
 
     // The material of the parts of a body.
     struct Material {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_MATERIAL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Material";
+
         float density{};
         float friction{};
         float restitution{};
@@ -369,7 +390,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DMaterial toC(const Material& value) noexcept {
             HaylenPhysics2DSimulation2DMaterial result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_MATERIAL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.density = value.density;
             result.friction = value.friction;
@@ -394,6 +415,9 @@ class Simulation2DClient final {
 
     // Which parts touch each other.
     struct Filter {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_FILTER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Filter";
+
         std::uint32_t category{};
         std::uint32_t mask{};
         std::int32_t group{};
@@ -401,7 +425,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DFilter toC(const Filter& value) noexcept {
             HaylenPhysics2DSimulation2DFilter result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_FILTER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.category = value.category;
             result.mask = value.mask;
@@ -420,6 +444,9 @@ class Simulation2DClient final {
 
     // A new body, whose chain carries the structs that a backend of a plugin reads while it makes the body, such as the material of a solver of its own, which a backend that does not know a struct marked as required refuses with `unsupported`.
     struct BodyOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_BODY_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.BodyOptions";
+
         Simulation2DClient::BodyType type{};
         HaylenHandle shape{};
         Simulation2DClient::Material material{};
@@ -443,7 +470,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DBodyOptions toC(const BodyOptions& value) noexcept {
             HaylenPhysics2DSimulation2DBodyOptions result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_BODY_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.shape = value.shape;
@@ -494,6 +521,9 @@ class Simulation2DClient final {
 
     // The shape of a body with the material, filter, sensor flag and events that every part shares unless a child of a compound gives its own.
     struct BodyShape {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_BODY_SHAPE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.BodyShape";
+
         HaylenHandle shape{};
         Simulation2DClient::Material material{};
         Simulation2DClient::Filter filter{};
@@ -503,7 +533,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DBodyShape toC(const BodyShape& value) noexcept {
             HaylenPhysics2DSimulation2DBodyShape result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_BODY_SHAPE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape;
             result.material = Simulation2DClient::Material::toC(value.material);
@@ -526,6 +556,9 @@ class Simulation2DClient final {
 
     // A force or an impulse on a body.
     struct Push {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_PUSH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Push";
+
         Simulation2DClient::PushKind kind{};
         haylen::math::Vec2 value{};
         haylen::math::Vec2 point{};
@@ -535,7 +568,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DPush toC(const Push& value) noexcept {
             HaylenPhysics2DSimulation2DPush result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_PUSH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.value = haylen::core::ContractValues::toC(value.value);
@@ -558,6 +591,9 @@ class Simulation2DClient final {
 
     // A torque or an angular impulse on a body.
     struct Turn {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_TURN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Turn";
+
         Simulation2DClient::PushKind kind{};
         float value{};
         bool wake{};
@@ -565,7 +601,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DTurn toC(const Turn& value) noexcept {
             HaylenPhysics2DSimulation2DTurn result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_TURN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.value = value.value;
@@ -584,6 +620,9 @@ class Simulation2DClient final {
 
     // The air that passes a part.
     struct Wind {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_WIND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Wind";
+
         haylen::math::Vec2 wind{};
         float drag{};
         float lift{};
@@ -592,7 +631,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DWind toC(const Wind& value) noexcept {
             HaylenPhysics2DSimulation2DWind result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_WIND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.wind = haylen::core::ContractValues::toC(value.wind);
             result.drag = value.drag;
@@ -613,13 +652,16 @@ class Simulation2DClient final {
 
     // The load that a joint holds.
     struct Load {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_LOAD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Load";
+
         float force{};
         float torque{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DLoad toC(const Load& value) noexcept {
             HaylenPhysics2DSimulation2DLoad result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_LOAD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.force = value.force;
             result.torque = value.torque;
@@ -636,6 +678,9 @@ class Simulation2DClient final {
 
     // A joint that the last step destroyed because its load passed its break limits.
     struct Break {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_BREAK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Break";
+
         HaylenHandle joint{};
         HaylenHandle first{};
         HaylenHandle second{};
@@ -644,7 +689,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DBreak toC(const Break& value) noexcept {
             HaylenPhysics2DSimulation2DBreak result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_BREAK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.joint = value.joint;
             result.first = value.first;
@@ -665,13 +710,16 @@ class Simulation2DClient final {
 
     // A body that the last step moved.
     struct Move {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_MOVE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Move";
+
         HaylenHandle body{};
         Simulation2DClient::BodyTransform transform{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DMove toC(const Move& value) noexcept {
             HaylenPhysics2DSimulation2DMove result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_MOVE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.body = value.body;
             result.transform = Simulation2DClient::BodyTransform::toC(value.transform);
@@ -688,12 +736,15 @@ class Simulation2DClient final {
 
     // One body of a list.
     struct BodyEntry {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_BODY_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.BodyEntry";
+
         HaylenHandle body{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DBodyEntry toC(const BodyEntry& value) noexcept {
             HaylenPhysics2DSimulation2DBodyEntry result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_BODY_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.body = value.body;
             return result;
@@ -708,12 +759,15 @@ class Simulation2DClient final {
 
     // One joint of a list.
     struct JointEntry {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.JointEntry";
+
         HaylenHandle joint{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DJointEntry toC(const JointEntry& value) noexcept {
             HaylenPhysics2DSimulation2DJointEntry result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.joint = value.joint;
             return result;
@@ -728,13 +782,16 @@ class Simulation2DClient final {
 
     // The bodies of a joint.
     struct JointBodies {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_BODIES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.JointBodies";
+
         HaylenHandle first{};
         HaylenHandle second{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DJointBodies toC(const JointBodies& value) noexcept {
             HaylenPhysics2DSimulation2DJointBodies result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_BODIES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.first = value.first;
             result.second = value.second;
@@ -751,13 +808,16 @@ class Simulation2DClient final {
 
     // One outline of the parts of a body, in the world.
     struct Outline {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_OUTLINE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Outline";
+
         std::span<const HaylenVec2> points{};
         bool closed{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DOutline toC(const Outline& value) noexcept {
             HaylenPhysics2DSimulation2DOutline result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_OUTLINE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.points = value.points.data();
             result.pointsCount = value.points.size();
@@ -775,6 +835,9 @@ class Simulation2DClient final {
 
     // A part of a body: the center of a circle, the two centers of a capsule, the ends of a segment or of a segment of a chain, or the corners of a convex polygon with the normals of its sides, and its radius, which rounds the corners of a polygon too. The bounds are always in the world.
     struct Part {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_PART_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Part";
+
         HaylenHandle id{};
         HaylenHandle body{};
         Simulation2DClient::PartKind kind{};
@@ -789,7 +852,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DPart toC(const Part& value) noexcept {
             HaylenPhysics2DSimulation2DPart result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_PART_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.body = value.body;
@@ -824,13 +887,16 @@ class Simulation2DClient final {
 
     // The point of the solid parts of a body closest to a point.
     struct ClosestPoint {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_CLOSEST_POINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.ClosestPoint";
+
         bool found{};
         haylen::math::Vec2 point{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DClosestPoint toC(const ClosestPoint& value) noexcept {
             HaylenPhysics2DSimulation2DClosestPoint result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_CLOSEST_POINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.point = haylen::core::ContractValues::toC(value.point);
@@ -847,13 +913,16 @@ class Simulation2DClient final {
 
     // A soft spring.
     struct Spring {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_SPRING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Spring";
+
         float frequency{};
         float damping{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DSpring toC(const Spring& value) noexcept {
             HaylenPhysics2DSimulation2DSpring result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_SPRING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.frequency = value.frequency;
             result.damping = value.damping;
@@ -870,6 +939,9 @@ class Simulation2DClient final {
 
     // The motor of a joint.
     struct Motor {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_MOTOR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Motor";
+
         Simulation2DClient::MotorState state{};
         float targetVelocity{};
         float targetPosition{};
@@ -880,7 +952,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DMotor toC(const Motor& value) noexcept {
             HaylenPhysics2DSimulation2DMotor result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_MOTOR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.targetVelocity = value.targetVelocity;
@@ -905,6 +977,9 @@ class Simulation2DClient final {
 
     // A new joint between two bodies, or between a body and the world, whose chain carries the structs that a backend of a plugin reads while it makes the joint.
     struct JointOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.JointOptions";
+
         Simulation2DClient::JointType type{};
         HaylenHandle first{};
         HaylenHandle second{};
@@ -925,7 +1000,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DJointOptions toC(const JointOptions& value) noexcept {
             HaylenPhysics2DSimulation2DJointOptions result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_JOINT_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = static_cast<std::uint32_t>(value.type);
             result.first = value.first;
@@ -970,6 +1045,9 @@ class Simulation2DClient final {
 
     // A new character around its kinematic body, which the character checked.
     struct CharacterOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_CHARACTER_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.CharacterOptions";
+
         HaylenHandle shape{};
         haylen::math::Vec2 position{};
         float maxSlopeAngle{};
@@ -981,7 +1059,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DCharacterOptions toC(const CharacterOptions& value) noexcept {
             HaylenPhysics2DSimulation2DCharacterOptions result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_CHARACTER_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -1008,6 +1086,9 @@ class Simulation2DClient final {
 
     // A ray of a cast.
     struct Ray {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_RAY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Ray";
+
         haylen::math::Vec2 origin{};
         haylen::math::Vec2 direction{};
         float length{};
@@ -1015,7 +1096,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DRay toC(const Ray& value) noexcept {
             HaylenPhysics2DSimulation2DRay result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_RAY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.origin = haylen::core::ContractValues::toC(value.origin);
             result.direction = haylen::core::ContractValues::toC(value.direction);
@@ -1034,6 +1115,9 @@ class Simulation2DClient final {
 
     // The filter of a query.
     struct QueryFilter {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_QUERY_FILTER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.QueryFilter";
+
         std::uint32_t mask{};
         bool sensors{};
         std::span<const HaylenHandle> ignored{};
@@ -1041,7 +1125,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DQueryFilter toC(const QueryFilter& value) noexcept {
             HaylenPhysics2DSimulation2DQueryFilter result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_QUERY_FILTER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mask = value.mask;
             result.sensors = value.sensors;
@@ -1061,6 +1145,9 @@ class Simulation2DClient final {
 
     // A hit of a cast and how far along the cast it lies.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Hit";
+
         bool found{};
         HaylenHandle body{};
         std::int32_t child{};
@@ -1071,7 +1158,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DHit toC(const Hit& value) noexcept {
             HaylenPhysics2DSimulation2DHit result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.body = value.body;
@@ -1096,6 +1183,9 @@ class Simulation2DClient final {
 
     // A shape that moves from where it starts.
     struct ShapeCast {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_SHAPE_CAST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.ShapeCast";
+
         HaylenHandle shape{};
         Simulation2DClient::BodyTransform start{};
         haylen::math::Vec2 motion{};
@@ -1103,7 +1193,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DShapeCast toC(const ShapeCast& value) noexcept {
             HaylenPhysics2DSimulation2DShapeCast result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_SHAPE_CAST_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape;
             result.start = Simulation2DClient::BodyTransform::toC(value.start);
@@ -1122,13 +1212,16 @@ class Simulation2DClient final {
 
     // A circle of a query.
     struct Circle {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_CIRCLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Circle";
+
         haylen::math::Vec2 center{};
         float radius{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DCircle toC(const Circle& value) noexcept {
             HaylenPhysics2DSimulation2DCircle result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_CIRCLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.center = haylen::core::ContractValues::toC(value.center);
             result.radius = value.radius;
@@ -1145,6 +1238,9 @@ class Simulation2DClient final {
 
     // A search for the bodies near a point, as the senses look.
     struct Search {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_SEARCH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Search";
+
         haylen::math::Vec2 center{};
         float reach{};
         std::uint32_t mask{};
@@ -1153,7 +1249,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DSearch toC(const Search& value) noexcept {
             HaylenPhysics2DSimulation2DSearch result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_SEARCH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.center = haylen::core::ContractValues::toC(value.center);
             result.reach = value.reach;
@@ -1174,6 +1270,9 @@ class Simulation2DClient final {
 
     // A body near a point that a search found.
     struct Nearby {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_NEARBY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Nearby";
+
         HaylenHandle body{};
         haylen::math::Vec2 point{};
         std::uint32_t category{};
@@ -1181,7 +1280,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DNearby toC(const Nearby& value) noexcept {
             HaylenPhysics2DSimulation2DNearby result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_NEARBY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.body = value.body;
             result.point = haylen::core::ContractValues::toC(value.point);
@@ -1200,6 +1299,9 @@ class Simulation2DClient final {
 
     // A line of sight between two points.
     struct Line {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_LINE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Line";
+
         haylen::math::Vec2 from{};
         haylen::math::Vec2 to{};
         std::uint32_t mask{};
@@ -1209,7 +1311,7 @@ class Simulation2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DLine toC(const Line& value) noexcept {
             HaylenPhysics2DSimulation2DLine result{};
-            result.header.type = HAYLEN_PHYSICS2D_SIMULATION2D_LINE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.from = haylen::core::ContractValues::toC(value.from);
             result.to = haylen::core::ContractValues::toC(value.to);

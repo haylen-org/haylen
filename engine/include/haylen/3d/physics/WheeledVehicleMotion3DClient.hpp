@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `bd7a015f238a27500e4fbc0137e6762ded5581587c2e598ad489017f6268dd93`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `0db3ae3528d24f2421757884c5bebdea913e12d892b0d718a46e452de0e87760`.
 #pragma once
 
 #include <array>
@@ -30,6 +30,9 @@ class WheeledVehicleMotion3DClient final {
 
     // What the driver of a wheeled vehicle does.
     struct Input {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_INPUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.WheeledVehicleMotion3D.Input";
+
         float forward{};
         float right{};
         float brake{};
@@ -38,7 +41,7 @@ class WheeledVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWheeledVehicleMotion3DInput toC(const Input& value) noexcept {
             HaylenPhysics3DWheeledVehicleMotion3DInput result{};
-            result.header.type = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_INPUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.forward = value.forward;
             result.right = value.right;
@@ -59,6 +62,9 @@ class WheeledVehicleMotion3DClient final {
 
     // Where a wheel of a vehicle stands and what it touches.
     struct WheelState {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_WHEEL_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.WheeledVehicleMotion3D.WheelState";
+
         BodyTransform3D transform{};
         bool contact{};
         HaylenHandle ground{};
@@ -73,7 +79,7 @@ class WheeledVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWheeledVehicleMotion3DWheelState toC(const WheelState& value) noexcept {
             HaylenPhysics3DWheeledVehicleMotion3DWheelState result{};
-            result.header.type = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_WHEEL_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.transform = BodyTransform3D::toC(value.transform);
             result.contact = value.contact;
@@ -106,6 +112,9 @@ class WheeledVehicleMotion3DClient final {
 
     // The engine of a vehicle.
     struct VehicleEngine {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_VEHICLE_ENGINE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.WheeledVehicleMotion3D.VehicleEngine";
+
         float maxTorque{};
         float minRPM{};
         float maxRPM{};
@@ -115,7 +124,7 @@ class WheeledVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWheeledVehicleMotion3DVehicleEngine toC(const VehicleEngine& value) noexcept {
             HaylenPhysics3DWheeledVehicleMotion3DVehicleEngine result{};
-            result.header.type = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_VEHICLE_ENGINE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.maxTorque = value.maxTorque;
             result.minRPM = value.minRPM;
@@ -138,6 +147,9 @@ class WheeledVehicleMotion3DClient final {
 
     // The gearbox of a vehicle.
     struct Gearbox {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_GEARBOX_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.WheeledVehicleMotion3D.Gearbox";
+
         WheeledVehicleMotion3DClient::GearboxMode mode{};
         std::span<const float> gearRatios{};
         std::span<const float> reverseGearRatios{};
@@ -151,7 +163,7 @@ class WheeledVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWheeledVehicleMotion3DGearbox toC(const Gearbox& value) noexcept {
             HaylenPhysics3DWheeledVehicleMotion3DGearbox result{};
-            result.header.type = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_GEARBOX_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mode = static_cast<std::uint32_t>(value.mode);
             result.gearRatios = value.gearRatios.data();
@@ -184,6 +196,9 @@ class WheeledVehicleMotion3DClient final {
 
     // A wheel of a wheeled vehicle.
     struct Wheel {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_WHEEL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.WheeledVehicleMotion3D.Wheel";
+
         haylen::math::Vec3 position{};
         haylen::math::Vec3 suspensionDirection{};
         haylen::math::Vec3 steeringAxis{};
@@ -204,7 +219,7 @@ class WheeledVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWheeledVehicleMotion3DWheel toC(const Wheel& value) noexcept {
             HaylenPhysics3DWheeledVehicleMotion3DWheel result{};
-            result.header.type = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_WHEEL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.suspensionDirection = haylen::core::ContractValues::toC(value.suspensionDirection);
@@ -251,6 +266,9 @@ class WheeledVehicleMotion3DClient final {
 
     // A differential of a wheeled vehicle.
     struct Differential {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_DIFFERENTIAL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.WheeledVehicleMotion3D.Differential";
+
         std::int32_t leftWheel{};
         std::int32_t rightWheel{};
         float ratio{};
@@ -261,7 +279,7 @@ class WheeledVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWheeledVehicleMotion3DDifferential toC(const Differential& value) noexcept {
             HaylenPhysics3DWheeledVehicleMotion3DDifferential result{};
-            result.header.type = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_DIFFERENTIAL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.leftWheel = value.leftWheel;
             result.rightWheel = value.rightWheel;
@@ -286,6 +304,9 @@ class WheeledVehicleMotion3DClient final {
 
     // A bar that keeps a wheeled vehicle from rolling.
     struct AntiRollBar {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_ANTI_ROLL_BAR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.WheeledVehicleMotion3D.AntiRollBar";
+
         std::uint32_t leftWheel{};
         std::uint32_t rightWheel{};
         float stiffness{};
@@ -293,7 +314,7 @@ class WheeledVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWheeledVehicleMotion3DAntiRollBar toC(const AntiRollBar& value) noexcept {
             HaylenPhysics3DWheeledVehicleMotion3DAntiRollBar result{};
-            result.header.type = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_ANTI_ROLL_BAR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.leftWheel = value.leftWheel;
             result.rightWheel = value.rightWheel;
@@ -312,6 +333,9 @@ class WheeledVehicleMotion3DClient final {
 
     // How a vehicle of two wheels leans.
     struct Lean {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_LEAN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.WheeledVehicleMotion3D.Lean";
+
         float maxAngle{};
         float springConstant{};
         float springDamping{};
@@ -319,7 +343,7 @@ class WheeledVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWheeledVehicleMotion3DLean toC(const Lean& value) noexcept {
             HaylenPhysics3DWheeledVehicleMotion3DLean result{};
-            result.header.type = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_LEAN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.maxAngle = value.maxAngle;
             result.springConstant = value.springConstant;
@@ -338,6 +362,9 @@ class WheeledVehicleMotion3DClient final {
 
     // A new wheeled vehicle on its chassis.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics3d.WheeledVehicleMotion3D.Options";
+
         Shape3DClient shape{};
         haylen::math::Vec3 position{};
         haylen::math::Quat rotation{};
@@ -364,7 +391,7 @@ class WheeledVehicleMotion3DClient final {
 
         [[nodiscard]] static HaylenPhysics3DWheeledVehicleMotion3DOptions toC(const Options& value) noexcept {
             HaylenPhysics3DWheeledVehicleMotion3DOptions result{};
-            result.header.type = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = value.shape.getObject();
             result.position = haylen::core::ContractValues::toC(value.position);

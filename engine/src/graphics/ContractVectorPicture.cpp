@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "varn/dataview/DataView.h"
@@ -43,7 +44,7 @@ std::vector<VectorImage::Area> ContractVectorPicture::getAreas(float tolerance) 
 void ContractVectorPicture::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const VectorPictureClient::Outline outline = VectorPictureClient::Outline::fromC(*static_cast<const HaylenGraphicsVectorPictureOutline*>(item));
+        const VectorPictureClient::Outline outline = core::ContractStruct::read<VectorPictureClient::Outline>(item);
         if (outline.points.size() < 3 || !std::ranges::all_of(outline.points, [](const HaylenVec2& point) { return std::isfinite(point.x) && std::isfinite(point.y); })) {
             throw std::invalid_argument("An outline of a vector image of a plugin needs three finite points or more.");
         }

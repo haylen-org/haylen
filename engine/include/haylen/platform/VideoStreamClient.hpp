@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ffbe67014c914a175ea0149391cb3156b08a01d049119c5b65fbb767b856460e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `44f45b4529e8dbe81b5df335b5ea721b3f5862b2d26f84f4e088ae790f25c3da`.
 #pragma once
 
 #include <cstddef>
@@ -21,12 +21,15 @@ class VideoStreamClient final {
   public:
     // A frame of a buffer that the engine let go of, which `pushGpuFrame` reports.
     struct Released {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_VIDEO_STREAM_RELEASED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.VideoStream.Released";
+
         double timestamp{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformVideoStreamReleased toC(const Released& value) noexcept {
             HaylenPlatformVideoStreamReleased result{};
-            result.header.type = HAYLEN_PLATFORM_VIDEO_STREAM_RELEASED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.timestamp = value.timestamp;
             return result;
@@ -41,6 +44,9 @@ class VideoStreamClient final {
 
     // A frame of the stream in the pixel format of the stream.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_VIDEO_STREAM_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.VideoStream.Frame";
+
         std::span<const std::byte> pixels{};
         std::uint32_t width{};
         std::uint32_t height{};
@@ -50,7 +56,7 @@ class VideoStreamClient final {
 
         [[nodiscard]] static HaylenPlatformVideoStreamFrame toC(const Frame& value) noexcept {
             HaylenPlatformVideoStreamFrame result{};
-            result.header.type = HAYLEN_PLATFORM_VIDEO_STREAM_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.pixels = haylen::core::ContractValues::toC(value.pixels);
             result.width = value.width;

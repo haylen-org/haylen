@@ -5,6 +5,7 @@
 #include "2d/animation/ContractModifierPose2D.hpp"
 #include "2d/animation/ContractSkeleton2D.hpp"
 #include "core/VariantJson.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::animation2d {
@@ -57,7 +58,7 @@ void ContractSkeletonModifier2D::restore(std::span<const float> values) {
 void ContractSkeletonModifier2D::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const auto run = SkeletonModifier2DClient::Values::fromC(*static_cast<const HaylenAnimation2DSkeletonModifier2DValues*>(item));
+        const auto run = core::ContractStruct::read<SkeletonModifier2DClient::Values>(item);
         auto& values = *static_cast<std::vector<float>*>(user);
         values.insert(values.end(), run.values.begin(), run.values.end());
     });

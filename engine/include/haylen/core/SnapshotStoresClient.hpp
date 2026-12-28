@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `dde92324b902f9e781a43d1495b770856a0d668a19731442a91a530384032cd9`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1bed36ccde5a45d2b1ab60885fcf7565899e9802bdb937900b5ef479802f4c77`.
 #pragma once
 
 #include <cstdint>
@@ -17,12 +17,15 @@ class SnapshotStoresClient final {
   public:
     // How a store is made.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_SNAPSHOT_STORES_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.SnapshotStores.Options";
+
         std::uint32_t capacity{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreSnapshotStoresOptions toC(const Options& value) noexcept {
             HaylenCoreSnapshotStoresOptions result{};
-            result.header.type = HAYLEN_CORE_SNAPSHOT_STORES_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.capacity = value.capacity;
             return result;

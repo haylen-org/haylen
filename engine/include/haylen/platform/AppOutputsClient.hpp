@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8c9f8c3341dd7b9b66ec96bdd34959733b4671a3401fefd52177832210f87cf4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c3df180682d46888bc5275868d588265c33df14a99ed5e7489faf1dbfab46430`.
 #pragma once
 
 #include <array>
@@ -28,6 +28,9 @@ class AppOutputsClient final {
 
     // What an output is now.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_APP_OUTPUTS_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.AppOutputs.Description";
+
         std::uint32_t output{};
         AppOutputsClient::State state{};
         std::string_view display{};
@@ -38,7 +41,7 @@ class AppOutputsClient final {
 
         [[nodiscard]] static HaylenPlatformAppOutputsDescription toC(const Description& value) noexcept {
             HaylenPlatformAppOutputsDescription result{};
-            result.header.type = HAYLEN_PLATFORM_APP_OUTPUTS_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.output = value.output;
             result.state = static_cast<std::uint32_t>(value.state);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `8b83e52314902975130b267f1554e7e51ff4c9618a4015ea474dbaa22523c273`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `98a90eae5ddea4975ecc781ce1d6d814ffa1dea4ea67577aaa90e7bfb8a2de64`.
 #pragma once
 
 #include <cstdint>
@@ -18,13 +18,16 @@ class GuiPanels3DClient final {
   public:
     // Where a ray meets a panel.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_GUI_PANELS3D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.GuiPanels3D.Hit";
+
         bool hit{};
         haylen::math::Vec2 point{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DGuiPanels3DHit toC(const Hit& value) noexcept {
             HaylenGraphics3DGuiPanels3DHit result{};
-            result.header.type = HAYLEN_GRAPHICS3D_GUI_PANELS3D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.hit = value.hit;
             result.point = haylen::core::ContractValues::toC(value.point);

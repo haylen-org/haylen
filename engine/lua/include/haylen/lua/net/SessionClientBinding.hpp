@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2384f4810e6108f805d782ad7818e009947e95b90ec66b795365bcbe442381d6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `849ee1519c0184cf20795605d591e260e7815947cae88ebd0757614e6ddc4e0f`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -126,7 +127,7 @@ class SessionClientBinding final {
     }
 
     static void pushCNetSessionEvent(lua_State* L, const void* value) {
-        pushNetSessionEvent(L, haylen::net::SessionClient::Event::fromC(*static_cast<const HaylenNetSessionEvent*>(value)));
+        pushNetSessionEvent(L, haylen::core::ContractStruct::read<haylen::net::SessionClient::Event>(value));
     }
 
     static void pushNetSessionEvent(lua_State* L, const haylen::net::SessionClient::Event& value) {

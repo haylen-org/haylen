@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `d16562c973d9a065a99d175ef146f69facaea8666634ef63ced6fede9789167c`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8b7e2e5845e972b08470beb85bec57184999b6e4ca7f07aa199f28fee0c3511a`.
 #pragma once
 
 #include <array>
@@ -27,6 +27,9 @@ class FrameSourceClient final {
 
     // The frame that begins.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_FRAME_SOURCE_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.FrameSource.Frame";
+
         haylen::math::Vec2 framebuffer{};
         haylen::math::Rect2D area{};
         haylen::math::Color clearColor{0.0F, 0.0F, 0.0F, 0.0F};
@@ -34,7 +37,7 @@ class FrameSourceClient final {
 
         [[nodiscard]] static HaylenGraphicsFrameSourceFrame toC(const Frame& value) noexcept {
             HaylenGraphicsFrameSourceFrame result{};
-            result.header.type = HAYLEN_GRAPHICS_FRAME_SOURCE_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.framebuffer = haylen::core::ContractValues::toC(value.framebuffer);
             result.area = haylen::core::ContractValues::toC(value.area);
@@ -53,6 +56,9 @@ class FrameSourceClient final {
 
     // The pass that the composer opened on a destination of the frame, which an entry draws into.
     struct Pass {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_FRAME_SOURCE_PASS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.FrameSource.Pass";
+
         FrameSourceClient::PassKind kind{};
         std::uint64_t destination{};
         bool transparent{};
@@ -62,7 +68,7 @@ class FrameSourceClient final {
 
         [[nodiscard]] static HaylenGraphicsFrameSourcePass toC(const Pass& value) noexcept {
             HaylenGraphicsFrameSourcePass result{};
-            result.header.type = HAYLEN_GRAPHICS_FRAME_SOURCE_PASS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.destination = value.destination;
@@ -85,13 +91,16 @@ class FrameSourceClient final {
 
     // What a source did on the GPU device in the last frame, which the statistics of the app add to the counters of the composer and of the other sources.
     struct Stats {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_FRAME_SOURCE_STATS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.FrameSource.Stats";
+
         std::uint64_t passes{};
         std::uint64_t drawCalls{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsFrameSourceStats toC(const Stats& value) noexcept {
             HaylenGraphicsFrameSourceStats result{};
-            result.header.type = HAYLEN_GRAPHICS_FRAME_SOURCE_STATS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.passes = value.passes;
             result.drawCalls = value.drawCalls;

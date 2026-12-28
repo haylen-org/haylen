@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d591317445a2daad9c918264f7c2d2dad54fb9c51db4194f5f8b8c3bf94baff0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bcb90325d5ed9c1c4551e6d43f7a018dc32bd32079e2641f8909eee7f28ac891`.
 #pragma once
 
 #include <array>
@@ -7,6 +7,7 @@
 #include <span>
 
 #include "haylen/content/DownloadsClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -137,11 +138,11 @@ class DownloadsClientBinding final {
     }
 
     static void pushCContentDownloadsChecked(lua_State* L, const void* value) {
-        pushContentDownloadsChecked(L, haylen::content::DownloadsClient::Checked::fromC(*static_cast<const HaylenContentDownloadsChecked*>(value)));
+        pushContentDownloadsChecked(L, haylen::core::ContractStruct::read<haylen::content::DownloadsClient::Checked>(value));
     }
 
     static void pushCContentDownloadsFinished(lua_State* L, const void* value) {
-        pushContentDownloadsFinished(L, haylen::content::DownloadsClient::Finished::fromC(*static_cast<const HaylenContentDownloadsFinished*>(value)));
+        pushContentDownloadsFinished(L, haylen::core::ContractStruct::read<haylen::content::DownloadsClient::Finished>(value));
     }
 
     static void pushContentDownloadsChecked(lua_State* L, const haylen::content::DownloadsClient::Checked& value) {

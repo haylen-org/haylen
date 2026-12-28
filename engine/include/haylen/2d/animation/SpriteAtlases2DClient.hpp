@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `20fc13f9f11929340554c904b9b263f9f95769e4e582ad6f5759bc08ada0d46d`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `093be2b17b5be861b88faf2fe2dbdd18c0ae6d700e1fc411bd44985fc6de873d`.
 #pragma once
 
 #include <cstdint>
@@ -20,13 +20,16 @@ class SpriteAtlases2DClient final {
   public:
     // A named area of a frame, such as a hitbox.
     struct Box {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_BOX_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAtlases2D.Box";
+
         std::string_view name{};
         haylen::math::Rect2D area{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation2DSpriteAtlases2DBox toC(const Box& value) noexcept {
             HaylenAnimation2DSpriteAtlases2DBox result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_BOX_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.area = haylen::core::ContractValues::toC(value.area);
@@ -43,13 +46,16 @@ class SpriteAtlases2DClient final {
 
     // A named place in a frame, such as a hand or a muzzle.
     struct Point {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_POINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAtlases2D.Point";
+
         std::string_view name{};
         haylen::math::Vec2 position{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation2DSpriteAtlases2DPoint toC(const Point& value) noexcept {
             HaylenAnimation2DSpriteAtlases2DPoint result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_POINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -66,6 +72,9 @@ class SpriteAtlases2DClient final {
 
     // One picture of the texture.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAtlases2D.Frame";
+
         std::string_view name{};
         haylen::math::Rect2D source{};
         haylen::math::Vec2 offset{};
@@ -81,7 +90,7 @@ class SpriteAtlases2DClient final {
 
         [[nodiscard]] static HaylenAnimation2DSpriteAtlases2DFrame toC(const Frame& value) noexcept {
             HaylenAnimation2DSpriteAtlases2DFrame result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.source = haylen::core::ContractValues::toC(value.source);
@@ -119,6 +128,9 @@ class SpriteAtlases2DClient final {
 
     // An animation over frames of the atlas.
     struct Animation {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_ANIMATION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAtlases2D.Animation";
+
         std::string_view name{};
         std::span<const HaylenString> frames{};
         float framesPerSecond{};
@@ -127,7 +139,7 @@ class SpriteAtlases2DClient final {
 
         [[nodiscard]] static HaylenAnimation2DSpriteAtlases2DAnimation toC(const Animation& value) noexcept {
             HaylenAnimation2DSpriteAtlases2DAnimation result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_ANIMATION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.frames = value.frames.data();
@@ -149,6 +161,9 @@ class SpriteAtlases2DClient final {
 
     // What an atlas is made of.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAtlases2D.Options";
+
         HaylenHandle texture{};
         std::span<const HaylenAnimation2DSpriteAtlases2DFrame> frames{};
         std::span<const HaylenAnimation2DSpriteAtlases2DAnimation> animations{};
@@ -156,7 +171,7 @@ class SpriteAtlases2DClient final {
 
         [[nodiscard]] static HaylenAnimation2DSpriteAtlases2DOptions toC(const Options& value) noexcept {
             HaylenAnimation2DSpriteAtlases2DOptions result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.texture = value.texture;
             result.frames = value.frames.data();

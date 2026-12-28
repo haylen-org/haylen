@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `04bd56767511fd0b0992a1fd4f47e1e3d8be922e2eee91fa066fc7effacd9482`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `26577315e3cbc97eb7245efdf187a5b84df02e1f168a10b420c6bb3ce3a12969`.
 #pragma once
 
 #include <cstdint>
@@ -21,12 +21,15 @@ class TreesClient final {
   public:
     // One node of a list.
     struct Entry {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_TREES_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Trees.Entry";
+
         std::uint64_t node{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNodesTreesEntry toC(const Entry& value) noexcept {
             HaylenNodesTreesEntry result{};
-            result.header.type = HAYLEN_NODES_TREES_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.node = value.node;
             return result;
@@ -41,12 +44,15 @@ class TreesClient final {
 
     // One tag of a node.
     struct Tag {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_TREES_TAG_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Trees.Tag";
+
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNodesTreesTag toC(const Tag& value) noexcept {
             HaylenNodesTreesTag result{};
-            result.header.type = HAYLEN_NODES_TREES_TAG_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             return result;
@@ -61,12 +67,15 @@ class TreesClient final {
 
     // One component of a node.
     struct Component {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_TREES_COMPONENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Trees.Component";
+
         std::string_view type{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNodesTreesComponent toC(const Component& value) noexcept {
             HaylenNodesTreesComponent result{};
-            result.header.type = HAYLEN_NODES_TREES_COMPONENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = haylen::core::ContractValues::toC(value.type);
             return result;
@@ -81,13 +90,16 @@ class TreesClient final {
 
     // Where a node goes.
     struct ParentOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_TREES_PARENT_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Trees.ParentOptions";
+
         std::uint64_t parent{};
         bool keepWorld{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNodesTreesParentOptions toC(const ParentOptions& value) noexcept {
             HaylenNodesTreesParentOptions result{};
-            result.header.type = HAYLEN_NODES_TREES_PARENT_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.parent = value.parent;
             result.keepWorld = value.keepWorld;
@@ -104,6 +116,9 @@ class TreesClient final {
 
     // What a listener of a node hears.
     struct Heard {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_TREES_HEARD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Trees.Heard";
+
         std::uint64_t tree{};
         std::uint64_t node{};
         NodeEvent event{};
@@ -112,7 +127,7 @@ class TreesClient final {
 
         [[nodiscard]] static HaylenNodesTreesHeard toC(const Heard& value) noexcept {
             HaylenNodesTreesHeard result{};
-            result.header.type = HAYLEN_NODES_TREES_HEARD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tree = value.tree;
             result.node = value.node;
@@ -133,6 +148,9 @@ class TreesClient final {
 
     // What a listener of a component hears.
     struct Told {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_TREES_TOLD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.Trees.Told";
+
         std::uint64_t tree{};
         std::uint64_t node{};
         std::string_view type{};
@@ -142,7 +160,7 @@ class TreesClient final {
 
         [[nodiscard]] static HaylenNodesTreesTold toC(const Told& value) {
             HaylenNodesTreesTold result{};
-            result.header.type = HAYLEN_NODES_TREES_TOLD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tree = value.tree;
             result.node = value.node;

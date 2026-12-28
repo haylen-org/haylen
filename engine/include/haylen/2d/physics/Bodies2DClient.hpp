@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `b7c643d414df68309f50f15ad6e06e73ba5e49cdf0e13bcbbac62a193dfc7bdb`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `bc62497385c2d84015493a734374e4780ba1940e00e15f16f998a7950471b04e`.
 #pragma once
 
 #include <cstdint>
@@ -18,13 +18,16 @@ class Bodies2DClient final {
   public:
     // The body that the component of a node built.
     struct BodyOfNode {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_BODIES2D_BODY_OF_NODE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Bodies2D.BodyOfNode";
+
         HaylenHandle world{};
         HaylenHandle body{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DBodies2DBodyOfNode toC(const BodyOfNode& value) noexcept {
             HaylenPhysics2DBodies2DBodyOfNode result{};
-            result.header.type = HAYLEN_PHYSICS2D_BODIES2D_BODY_OF_NODE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.world = value.world;
             result.body = value.body;
@@ -41,13 +44,16 @@ class Bodies2DClient final {
 
     // The node whose component built a body.
     struct NodeOfBody {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_BODIES2D_NODE_OF_BODY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Bodies2D.NodeOfBody";
+
         std::uint64_t tree{};
         std::uint64_t node{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DBodies2DNodeOfBody toC(const NodeOfBody& value) noexcept {
             HaylenPhysics2DBodies2DNodeOfBody result{};
-            result.header.type = HAYLEN_PHYSICS2D_BODIES2D_NODE_OF_BODY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tree = value.tree;
             result.node = value.node;
@@ -64,6 +70,9 @@ class Bodies2DClient final {
 
     // The mass of a body.
     struct Mass {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_BODIES2D_MASS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Bodies2D.Mass";
+
         float mass{};
         haylen::math::Vec2 center{};
         float inertia{};
@@ -71,7 +80,7 @@ class Bodies2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DBodies2DMass toC(const Mass& value) noexcept {
             HaylenPhysics2DBodies2DMass result{};
-            result.header.type = HAYLEN_PHYSICS2D_BODIES2D_MASS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mass = value.mass;
             result.center = haylen::core::ContractValues::toC(value.center);
@@ -90,6 +99,9 @@ class Bodies2DClient final {
 
     // How a force or an impulse acts, whose zero value pushes the center of mass and wakes the body.
     struct PushOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_BODIES2D_PUSH_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Bodies2D.PushOptions";
+
         bool hasPoint{};
         haylen::math::Vec2 point{};
         bool keepsAsleep{};
@@ -97,7 +109,7 @@ class Bodies2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DBodies2DPushOptions toC(const PushOptions& value) noexcept {
             HaylenPhysics2DBodies2DPushOptions result{};
-            result.header.type = HAYLEN_PHYSICS2D_BODIES2D_PUSH_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.hasPoint = value.hasPoint;
             result.point = haylen::core::ContractValues::toC(value.point);

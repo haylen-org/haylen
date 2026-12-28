@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fe53ce51dca80aa61c18117a3802d8eda101589ea621129e6e835688f0e7fc54`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d2248e11726a492e9298b0f2161cb2400ad65efb852d0e1bf274af7b218d18f4`.
 #pragma once
 
 #include <array>
@@ -71,6 +71,9 @@ class SystemStateClient final {
 
     // The battery of the device.
     struct Battery {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SYSTEM_STATE_BATTERY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.SystemState.Battery";
+
         SystemStateClient::BatteryState state{};
         bool charging{};
         bool hasLevel{};
@@ -79,7 +82,7 @@ class SystemStateClient final {
 
         [[nodiscard]] static HaylenPlatformSystemStateBattery toC(const Battery& value) noexcept {
             HaylenPlatformSystemStateBattery result{};
-            result.header.type = HAYLEN_PLATFORM_SYSTEM_STATE_BATTERY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.state = static_cast<std::uint32_t>(value.state);
             result.charging = value.charging;
@@ -100,12 +103,15 @@ class SystemStateClient final {
 
     // The languages the person prefers.
     struct Languages {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SYSTEM_STATE_LANGUAGES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.SystemState.Languages";
+
         std::span<const HaylenString> tags{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformSystemStateLanguages toC(const Languages& value) noexcept {
             HaylenPlatformSystemStateLanguages result{};
-            result.header.type = HAYLEN_PLATFORM_SYSTEM_STATE_LANGUAGES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tags = value.tags.data();
             result.tagsCount = value.tags.size();
@@ -121,13 +127,16 @@ class SystemStateClient final {
 
     // The files that the person dragged over the window of the app and dropped together.
     struct FileDrop {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SYSTEM_STATE_FILE_DROP_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.SystemState.FileDrop";
+
         std::span<const HaylenString> paths{};
         haylen::math::Vec2 position{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformSystemStateFileDrop toC(const FileDrop& value) noexcept {
             HaylenPlatformSystemStateFileDrop result{};
-            result.header.type = HAYLEN_PLATFORM_SYSTEM_STATE_FILE_DROP_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.paths = value.paths.data();
             result.pathsCount = value.paths.size();
@@ -145,6 +154,9 @@ class SystemStateClient final {
 
     // The accessibility settings of the system, where a platform that has no such setting reports its default.
     struct AccessibilitySettings {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SYSTEM_STATE_ACCESSIBILITY_SETTINGS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.SystemState.AccessibilitySettings";
+
         float textScale{};
         std::span<const float> textSizes{};
         bool reducedMotion{};
@@ -157,7 +169,7 @@ class SystemStateClient final {
 
         [[nodiscard]] static HaylenPlatformSystemStateAccessibilitySettings toC(const AccessibilitySettings& value) noexcept {
             HaylenPlatformSystemStateAccessibilitySettings result{};
-            result.header.type = HAYLEN_PLATFORM_SYSTEM_STATE_ACCESSIBILITY_SETTINGS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.textScale = value.textScale;
             result.textSizes = value.textSizes.data();
@@ -188,6 +200,9 @@ class SystemStateClient final {
 
     // An action of the screen reader on an element of the tree that the service `Accessibility` took.
     struct AccessibilityAction {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SYSTEM_STATE_ACCESSIBILITY_ACTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.SystemState.AccessibilityAction";
+
         std::uint64_t element{};
         AccessibilityClient::Action action{};
         std::uint32_t selectionStart{};
@@ -197,7 +212,7 @@ class SystemStateClient final {
 
         [[nodiscard]] static HaylenPlatformSystemStateAccessibilityAction toC(const AccessibilityAction& value) noexcept {
             HaylenPlatformSystemStateAccessibilityAction result{};
-            result.header.type = HAYLEN_PLATFORM_SYSTEM_STATE_ACCESSIBILITY_ACTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.element = value.element;
             result.action = static_cast<std::uint32_t>(value.action);

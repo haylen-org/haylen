@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `26ed5220b5e5fc96664fefb2d56b8a339d9ef7f73fef9e159cc94e8bb8f75da0`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `5a55342427fff742cef127b5d05ea3e6ce41b5915186ed1d3c66e9a50a1a015e`.
 #pragma once
 
 #include <cstdint>
@@ -20,12 +20,15 @@ class CommissionsClient final {
   public:
     // What the callbacks of a commission receive.
     struct Finished {
+        static constexpr std::uint64_t kType = HAYLEN_TEST_COMMISSIONS_FINISHED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.test.Commissions.Finished";
+
         std::uint32_t strokes{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTestCommissionsFinished toC(const Finished& value) noexcept {
             HaylenTestCommissionsFinished result{};
-            result.header.type = HAYLEN_TEST_COMMISSIONS_FINISHED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.strokes = value.strokes;
             return result;
@@ -40,13 +43,16 @@ class CommissionsClient final {
 
     // What to paint.
     struct Order {
+        static constexpr std::uint64_t kType = HAYLEN_TEST_COMMISSIONS_ORDER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.test.Commissions.Order";
+
         std::uint32_t strokes{};
         HaylenCallback progressed{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTestCommissionsOrder toC(const Order& value) noexcept {
             HaylenTestCommissionsOrder result{};
-            result.header.type = HAYLEN_TEST_COMMISSIONS_ORDER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.strokes = value.strokes;
             result.progressed = value.progressed;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4981ba7dc0fad1d32dab73bad78c0f97d248b2c37a8606ba841625f1d6da78e8`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `61079a26b915544a94e82731342ecc58476b79b0d3ccdbe955918dc6a404ce9c`.
 #pragma once
 
 #include <array>
@@ -29,6 +29,9 @@ class ActionMapsClient final {
 
     // The devices whose bindings a map reads.
     struct Devices {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_ACTION_MAPS_DEVICES_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.ActionMaps.Devices";
+
         bool keyboard{};
         bool mouse{};
         ActionMapsClient::Gamepads gamepads{};
@@ -39,7 +42,7 @@ class ActionMapsClient final {
 
         [[nodiscard]] static HaylenInputActionMapsDevices toC(const Devices& value) noexcept {
             HaylenInputActionMapsDevices result{};
-            result.header.type = HAYLEN_INPUT_ACTION_MAPS_DEVICES_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.keyboard = value.keyboard;
             result.mouse = value.mouse;
@@ -64,6 +67,9 @@ class ActionMapsClient final {
 
     // A group of actions that turns on and off together.
     struct Context {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_ACTION_MAPS_CONTEXT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.ActionMaps.Context";
+
         std::string_view name{};
         std::int32_t priority{};
         bool enabled{};
@@ -71,7 +77,7 @@ class ActionMapsClient final {
 
         [[nodiscard]] static HaylenInputActionMapsContext toC(const Context& value) noexcept {
             HaylenInputActionMapsContext result{};
-            result.header.type = HAYLEN_INPUT_ACTION_MAPS_CONTEXT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.priority = value.priority;
@@ -90,13 +96,16 @@ class ActionMapsClient final {
 
     // The back and the forward actions of a character that faces right, which the sequences read the other way round while it faces left.
     struct Directions {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_ACTION_MAPS_DIRECTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.ActionMaps.Directions";
+
         std::string_view back{};
         std::string_view forward{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputActionMapsDirections toC(const Directions& value) noexcept {
             HaylenInputActionMapsDirections result{};
-            result.header.type = HAYLEN_INPUT_ACTION_MAPS_DIRECTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.back = haylen::core::ContractValues::toC(value.back);
             result.forward = haylen::core::ContractValues::toC(value.forward);
@@ -113,12 +122,15 @@ class ActionMapsClient final {
 
     // One action of a list.
     struct Name {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_ACTION_MAPS_NAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.ActionMaps.Name";
+
         std::string_view action{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputActionMapsName toC(const Name& value) noexcept {
             HaylenInputActionMapsName result{};
-            result.header.type = HAYLEN_INPUT_ACTION_MAPS_NAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.action = haylen::core::ContractValues::toC(value.action);
             return result;
@@ -133,6 +145,9 @@ class ActionMapsClient final {
 
     // What an action reads now, in the frame and in the fixed step.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_ACTION_MAPS_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.ActionMaps.State";
+
         std::string_view action{};
         bool down{};
         bool pressed{};
@@ -146,7 +161,7 @@ class ActionMapsClient final {
 
         [[nodiscard]] static HaylenInputActionMapsState toC(const State& value) noexcept {
             HaylenInputActionMapsState result{};
-            result.header.type = HAYLEN_INPUT_ACTION_MAPS_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.action = haylen::core::ContractValues::toC(value.action);
             result.down = value.down;
@@ -177,6 +192,9 @@ class ActionMapsClient final {
 
     // What a listener of a map hears.
     struct Edge {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_ACTION_MAPS_EDGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.ActionMaps.Edge";
+
         HaylenHandle map{};
         ActionEvent event{};
         std::string_view action{};
@@ -186,7 +204,7 @@ class ActionMapsClient final {
 
         [[nodiscard]] static HaylenInputActionMapsEdge toC(const Edge& value) noexcept {
             HaylenInputActionMapsEdge result{};
-            result.header.type = HAYLEN_INPUT_ACTION_MAPS_EDGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.map = value.map;
             result.event = static_cast<std::uint32_t>(value.event);

@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
 namespace haylen::net {
@@ -66,7 +67,7 @@ void Peer::read(void* visitor, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [visitor, item] {
         const auto& visit = *static_cast<const core::FunctionRef<void(const Event&)>*>(visitor);
-        visit(PeerClient::Event::fromC(*static_cast<const HaylenNetPeerEvent*>(item)));
+        visit(core::ContractStruct::read<PeerClient::Event>(item));
     });
     // clang-format on
 }

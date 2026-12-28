@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `e67b1e6a2a7ac25078020180eede9f89c4c3a1a55f963a16567a9af0fba82f78`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `cb97fb1ff8d899a46c1237a2cba4337ac86df4e9eb7e0d6f9a138f1fe0593c51`.
 #pragma once
 
 #include <cstdint>
@@ -26,13 +26,16 @@ class ScenesClient final {
   public:
     // How a change of the stack ended.
     struct Ended {
+        static constexpr std::uint64_t kType = HAYLEN_SCENES_SCENES_ENDED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.scenes.Scenes.Ended";
+
         Outcome outcome{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenScenesScenesEnded toC(const Ended& value) noexcept {
             HaylenScenesScenesEnded result{};
-            result.header.type = HAYLEN_SCENES_SCENES_ENDED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.message = haylen::core::ContractValues::toC(value.message);
@@ -49,6 +52,9 @@ class ScenesClient final {
 
     // How a change of the stack plays.
     struct Change {
+        static constexpr std::uint64_t kType = HAYLEN_SCENES_SCENES_CHANGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.scenes.Scenes.Change";
+
         haylen::core::Variant parameters{};
         std::string_view transition{};
         float seconds{};
@@ -62,7 +68,7 @@ class ScenesClient final {
 
         [[nodiscard]] static HaylenScenesScenesChange toC(const Change& value) {
             HaylenScenesScenesChange result{};
-            result.header.type = HAYLEN_SCENES_SCENES_CHANGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.parameters = haylen::core::ContractValues::toC(value.parameters);
             result.transition = haylen::core::ContractValues::toC(value.transition);
@@ -93,6 +99,9 @@ class ScenesClient final {
 
     // How the next scene of a push or a replace loads, which a caller chains to its change. A change without it loads without a view, unloads a replaced scene before the load and fades no view.
     struct Loading {
+        static constexpr std::uint64_t kType = HAYLEN_SCENES_SCENES_LOADING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.scenes.Scenes.Loading";
+
         LoadingViewClient view{};
         float delay{};
         float minimumTime{};
@@ -102,7 +111,7 @@ class ScenesClient final {
 
         [[nodiscard]] static HaylenScenesScenesLoading toC(const Loading& value) noexcept {
             HaylenScenesScenesLoading result{};
-            result.header.type = HAYLEN_SCENES_SCENES_LOADING_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.view = value.view.getObject();
             result.delay = value.delay;
@@ -125,13 +134,16 @@ class ScenesClient final {
 
     // How an effect of a transition draws.
     struct EffectOptions {
+        static constexpr std::uint64_t kType = HAYLEN_SCENES_SCENES_EFFECT_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.scenes.Scenes.EffectOptions";
+
         Direction direction{};
         haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenScenesScenesEffectOptions toC(const EffectOptions& value) noexcept {
             HaylenScenesScenesEffectOptions result{};
-            result.header.type = HAYLEN_SCENES_SCENES_EFFECT_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.direction = static_cast<std::uint32_t>(value.direction);
             result.color = haylen::core::ContractValues::toC(value.color);
@@ -148,6 +160,9 @@ class ScenesClient final {
 
     // What a scene is and how far its load is.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_SCENES_SCENES_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.scenes.Scenes.Description";
+
         HaylenHandle scene{};
         std::string_view name{};
         State state{};
@@ -158,7 +173,7 @@ class ScenesClient final {
 
         [[nodiscard]] static HaylenScenesScenesDescription toC(const Description& value) noexcept {
             HaylenScenesScenesDescription result{};
-            result.header.type = HAYLEN_SCENES_SCENES_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.scene = value.scene;
             result.name = haylen::core::ContractValues::toC(value.name);

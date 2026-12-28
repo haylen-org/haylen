@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e3f4efe2233cb57b765933090132b81aacf936d965a9e9a987f04ff1235ec885`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5f16935a07b6049a4bc4f3e724fb237275985a85c4f20645d6d3b1b08363e89b`.
 #pragma once
 
 #include <cstdint>
@@ -15,6 +15,9 @@ class StageHookClient final {
   public:
     // What a run of a hook receives.
     struct Context {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_STAGE_HOOK_CONTEXT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.StageHook.Context";
+
         HaylenName stage{};
         std::uint64_t frame{};
         double delta{};
@@ -23,7 +26,7 @@ class StageHookClient final {
 
         [[nodiscard]] static HaylenCoreStageHookContext toC(const Context& value) noexcept {
             HaylenCoreStageHookContext result{};
-            result.header.type = HAYLEN_CORE_STAGE_HOOK_CONTEXT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.stage = value.stage;
             result.frame = value.frame;

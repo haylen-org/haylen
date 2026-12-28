@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `67b6c0442692efc1d59ff7b2a1bf8bdada6260aa6ce4fcce9b48c412e645ec65`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `aa4cfd9aece06e156b590e409b2c51ea0c445933172cf4b73068b54b3527d6d3`.
 #pragma once
 
 #include <array>
@@ -11,6 +11,7 @@
 #include "haylen/audio/SoundClient.hpp"
 #include "haylen/audio/SoundStreamClient.hpp"
 #include "haylen/audio/SpatializerClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -1265,15 +1266,15 @@ class MixerClientBinding final {
     }
 
     static void pushCAudioMixerBusStats(lua_State* L, const void* value) {
-        pushAudioMixerBusStats(L, haylen::audio::MixerClient::BusStats::fromC(*static_cast<const HaylenAudioMixerBusStats*>(value)));
+        pushAudioMixerBusStats(L, haylen::core::ContractStruct::read<haylen::audio::MixerClient::BusStats>(value));
     }
 
     static void pushCAudioMixerEffectEntry(lua_State* L, const void* value) {
-        pushAudioMixerEffectEntry(L, haylen::audio::MixerClient::EffectEntry::fromC(*static_cast<const HaylenAudioMixerEffectEntry*>(value)));
+        pushAudioMixerEffectEntry(L, haylen::core::ContractStruct::read<haylen::audio::MixerClient::EffectEntry>(value));
     }
 
     static void pushCAudioSpatializerEmitter(lua_State* L, const void* value) {
-        pushAudioSpatializerEmitter(L, haylen::audio::SpatializerClient::Emitter::fromC(*static_cast<const HaylenAudioSpatializerEmitter*>(value)));
+        pushAudioSpatializerEmitter(L, haylen::core::ContractStruct::read<haylen::audio::SpatializerClient::Emitter>(value));
     }
 
     [[nodiscard]] static std::span<const HaylenObject> readAudioEffectList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

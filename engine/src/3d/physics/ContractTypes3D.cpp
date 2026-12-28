@@ -8,6 +8,7 @@
 #include "3d/physics/ContractSoftBodyShape3D.hpp"
 #include "3d/physics/LentShape3D.hpp"
 #include "3d/physics/LentSoftBodyShape3D.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Spline3D.hpp"
 
@@ -24,7 +25,7 @@ void ContractTypes3D::writeBytes(HaylenSink sink, std::span<const std::byte> byt
 void ContractTypes3D::appendBytes(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const std::span<const std::byte> piece = StatePiece3D::fromC(*static_cast<const HaylenPhysics3DStatePiece3D*>(item)).data;
+        const std::span<const std::byte> piece = core::ContractStruct::read<StatePiece3D>(item).data;
         auto& bytes = *static_cast<std::vector<std::byte>*>(user);
         bytes.insert(bytes.end(), piece.begin(), piece.end());
     });

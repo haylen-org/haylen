@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `fc56561e35de7da0b0368255662ba617890939f1e48702ebcff108b0e0988dfa`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `996d3f802fb890a0892122f97a07cfa8d8a50505caf766ef0dc22eafd981ee1d`.
 #pragma once
 
 #include <array>
@@ -27,12 +27,15 @@ class SpriteAnimators2DClient final {
 
     // What an animator starts with.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAnimators2D.Options";
+
         HaylenHandle atlas{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation2DSpriteAnimators2DOptions toC(const Options& value) noexcept {
             HaylenAnimation2DSpriteAnimators2DOptions result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.atlas = value.atlas;
             return result;
@@ -47,6 +50,9 @@ class SpriteAnimators2DClient final {
 
     // What an animator plays.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAnimators2D.State";
+
         std::string_view current{};
         std::uint32_t frame{};
         double time{};
@@ -58,7 +64,7 @@ class SpriteAnimators2DClient final {
 
         [[nodiscard]] static HaylenAnimation2DSpriteAnimators2DState toC(const State& value) noexcept {
             HaylenAnimation2DSpriteAnimators2DState result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.current = haylen::core::ContractValues::toC(value.current);
             result.frame = value.frame;
@@ -85,13 +91,16 @@ class SpriteAnimators2DClient final {
 
     // The frame that an animator shows.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAnimators2D.Frame";
+
         haylen::math::Rect2D source{};
         haylen::math::Vec2 pivot{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation2DSpriteAnimators2DFrame toC(const Frame& value) noexcept {
             HaylenAnimation2DSpriteAnimators2DFrame result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.source = haylen::core::ContractValues::toC(value.source);
             result.pivot = haylen::core::ContractValues::toC(value.pivot);
@@ -108,13 +117,16 @@ class SpriteAnimators2DClient final {
 
     // A named area of the frame that shows, such as a hitbox.
     struct Box {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_BOX_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAnimators2D.Box";
+
         std::string_view name{};
         haylen::math::Rect2D area{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation2DSpriteAnimators2DBox toC(const Box& value) noexcept {
             HaylenAnimation2DSpriteAnimators2DBox result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_BOX_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.area = haylen::core::ContractValues::toC(value.area);
@@ -131,13 +143,16 @@ class SpriteAnimators2DClient final {
 
     // A named place in the frame that shows, such as a hand or a muzzle.
     struct Point {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_POINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAnimators2D.Point";
+
         std::string_view name{};
         haylen::math::Vec2 position{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAnimation2DSpriteAnimators2DPoint toC(const Point& value) noexcept {
             HaylenAnimation2DSpriteAnimators2DPoint result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_POINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -154,6 +169,9 @@ class SpriteAnimators2DClient final {
 
     // What a listener of an animator hears.
     struct Moment {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_MOMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation2d.SpriteAnimators2D.Moment";
+
         SpriteAnimators2DClient::Event event{};
         std::string_view name{};
         double time{};
@@ -162,7 +180,7 @@ class SpriteAnimators2DClient final {
 
         [[nodiscard]] static HaylenAnimation2DSpriteAnimators2DMoment toC(const Moment& value) noexcept {
             HaylenAnimation2DSpriteAnimators2DMoment result{};
-            result.header.type = HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_MOMENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.event = static_cast<std::uint32_t>(value.event);
             result.name = haylen::core::ContractValues::toC(value.name);

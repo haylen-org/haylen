@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `ff374c6effbdad87645d2296d05cc30b8189fa4cad449b2956225523d0dab9ca`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `16c16fd6f93d227a702dc345c6dcfc795859efa179e9106ed2eeaefd717210f9`.
 #pragma once
 
 #include <array>
@@ -31,6 +31,9 @@ class Paths2DClient final {
 
     // A part of the circle around a center.
     struct Arc {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_PATHS2D_ARC_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.Paths2D.Arc";
+
         haylen::math::Vec2 center{};
         float radius{};
         float startAngle{};
@@ -39,7 +42,7 @@ class Paths2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DPaths2DArc toC(const Arc& value) noexcept {
             HaylenGraphics2DPaths2DArc result{};
-            result.header.type = HAYLEN_GRAPHICS2D_PATHS2D_ARC_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.center = haylen::core::ContractValues::toC(value.center);
             result.radius = value.radius;
@@ -60,6 +63,9 @@ class Paths2DClient final {
 
     // The outlines of a path.
     struct Commands {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_PATHS2D_COMMANDS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.Paths2D.Commands";
+
         std::span<const uint32_t> verbs{};
         std::span<const HaylenVec2> points{};
         std::span<const HaylenGraphics2DPaths2DArc> arcs{};
@@ -67,7 +73,7 @@ class Paths2DClient final {
 
         [[nodiscard]] static HaylenGraphics2DPaths2DCommands toC(const Commands& value) noexcept {
             HaylenGraphics2DPaths2DCommands result{};
-            result.header.type = HAYLEN_GRAPHICS2D_PATHS2D_COMMANDS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.verbs = value.verbs.data();
             result.verbsCount = value.verbs.size();
@@ -89,13 +95,16 @@ class Paths2DClient final {
 
     // An outline of a path as lines.
     struct Outline {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_PATHS2D_OUTLINE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.Paths2D.Outline";
+
         std::span<const HaylenVec2> points{};
         bool closed{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DPaths2DOutline toC(const Outline& value) noexcept {
             HaylenGraphics2DPaths2DOutline result{};
-            result.header.type = HAYLEN_GRAPHICS2D_PATHS2D_OUTLINE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.points = value.points.data();
             result.pointsCount = value.points.size();

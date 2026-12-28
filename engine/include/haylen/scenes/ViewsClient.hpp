@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `755225ec058ce11733cf6facedee706d31cab372aae61290bb7d2f7e7cb69baf`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `089668b39293d41ba147f3aa699120ab53f8aa7252f934b84694bdd4dbaea3e9`.
 #pragma once
 
 #include <cstdint>
@@ -15,6 +15,9 @@ class ViewsClient final {
   public:
     // One view of the frame.
     struct View {
+        static constexpr std::uint64_t kType = HAYLEN_SCENES_VIEWS_VIEW_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.scenes.Views.View";
+
         std::uint32_t index{};
         bool current{};
         bool effect{};
@@ -22,7 +25,7 @@ class ViewsClient final {
 
         [[nodiscard]] static HaylenScenesViewsView toC(const View& value) noexcept {
             HaylenScenesViewsView result{};
-            result.header.type = HAYLEN_SCENES_VIEWS_VIEW_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.index = value.index;
             result.current = value.current;

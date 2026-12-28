@@ -1008,6 +1008,6 @@ The plugin `haylen.net.webrtc` ends the threads of its connections there. It wai
 
 While the process launches, before its first engine, a plugin of the process may end the process with `haylen.core.Process.exit(status, reason)`, or `Kernel::exit` in C++, such as a store client that restarts the game through itself. The kernel logs the reason, the launch hooks after it do not run, and the platform ends the process with the status before any engine starts. Once the process launched, the call answers `invalid`. Where the system forbids an app to end itself, on iOS, iPadOS, tvOS, visionOS and the web, the call answers `unsupported` with that sentence.
 
-## Development checks
+## Checks of the calls
 
-A debug build of the engine checks every call that crosses the contract into a provider of the engine: that a function of the frame thread runs on the frame thread and that every struct it passes has the type of its description. A failed check fails the call with its sentence, and a function that answers no errors does nothing and writes the sentence to the log instead.
+Every build checks that each struct that a call passes into a provider of the engine has the type of its description. A debug build of the engine also checks that a function of the frame thread runs on the frame thread. A failed check fails the call with its sentence, and a function that answers no errors does nothing and writes the sentence to the log instead.

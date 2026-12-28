@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `18f1743034d9b853be61034a7ce2859ed87e2a943b254d89dbe2829515f45aa8`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c5514e933fc6d7c4f7bd2940aeb52fee793bf0ac4b81bf80dbb7eb915939538b`.
 #pragma once
 
 #include <array>
@@ -33,6 +33,9 @@ class SessionsClient final {
 
     // The session to open.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Options";
+
         RuntimeClient::Mode mode{};
         bool hasSpace{};
         SessionClient::Space space{};
@@ -42,7 +45,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenXrSessionsOptions toC(const Options& value) noexcept {
             HaylenXrSessionsOptions result{};
-            result.header.type = HAYLEN_XR_SESSIONS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mode = static_cast<std::uint32_t>(value.mode);
             result.hasSpace = value.hasSpace;
@@ -67,6 +70,9 @@ class SessionsClient final {
 
     // The answer of a request for a session, which stays valid while the callback runs.
     struct Opened {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_OPENED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Opened";
+
         SessionsClient::Outcome outcome{};
         HaylenHandle session{};
         std::string_view message{};
@@ -74,7 +80,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenXrSessionsOpened toC(const Opened& value) noexcept {
             HaylenXrSessionsOpened result{};
-            result.header.type = HAYLEN_XR_SESSIONS_OPENED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.session = value.session;
@@ -93,6 +99,9 @@ class SessionsClient final {
 
     // A session that the app or a plugin opened, whose text stays valid until the next call.
     struct Info {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_INFO_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Info";
+
         HaylenHandle session{};
         RuntimeClient::Mode mode{};
         SessionClient::Space space{};
@@ -102,7 +111,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenXrSessionsInfo toC(const Info& value) noexcept {
             HaylenXrSessionsInfo result{};
-            result.header.type = HAYLEN_XR_SESSIONS_INFO_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.session = value.session;
             result.mode = static_cast<std::uint32_t>(value.mode);
@@ -125,6 +134,9 @@ class SessionsClient final {
 
     // A hand of the person in the frame that the app updates.
     struct Hand {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_HAND_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Hand";
+
         SessionClient::Handedness handedness{};
         bool tracked{};
         float pinch{};
@@ -133,7 +145,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenXrSessionsHand toC(const Hand& value) noexcept {
             HaylenXrSessionsHand result{};
-            result.header.type = HAYLEN_XR_SESSIONS_HAND_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.handedness = static_cast<std::uint32_t>(value.handedness);
             result.tracked = value.tracked;
@@ -154,13 +166,16 @@ class SessionsClient final {
 
     // Both hands of the person.
     struct Hands {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_HANDS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Hands";
+
         SessionsClient::Hand left{};
         SessionsClient::Hand right{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionsHands toC(const Hands& value) noexcept {
             HaylenXrSessionsHands result{};
-            result.header.type = HAYLEN_XR_SESSIONS_HANDS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.left = SessionsClient::Hand::toC(value.left);
             result.right = SessionsClient::Hand::toC(value.right);
@@ -177,12 +192,15 @@ class SessionsClient final {
 
     // The body of the person in the frame that the app updates.
     struct Body {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_BODY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Body";
+
         bool tracked{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionsBody toC(const Body& value) noexcept {
             HaylenXrSessionsBody result{};
-            result.header.type = HAYLEN_XR_SESSIONS_BODY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tracked = value.tracked;
             return result;
@@ -197,13 +215,16 @@ class SessionsClient final {
 
     // The face of the person in the frame that the app updates.
     struct Face {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_FACE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Face";
+
         bool tracked{};
         TrackingClient::Face face{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionsFace toC(const Face& value) noexcept {
             HaylenXrSessionsFace result{};
-            result.header.type = HAYLEN_XR_SESSIONS_FACE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tracked = value.tracked;
             result.face = TrackingClient::Face::toC(value.face);
@@ -220,13 +241,16 @@ class SessionsClient final {
 
     // A flat surface of the world, such as the floor, a wall or a table, whose text and outline stay valid while the sink receives it.
     struct Plane {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_PLANE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Plane";
+
         TrackingClient::Plane plane{};
         std::span<const HaylenVec2> polygon{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionsPlane toC(const Plane& value) noexcept {
             HaylenXrSessionsPlane result{};
-            result.header.type = HAYLEN_XR_SESSIONS_PLANE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.plane = TrackingClient::Plane::toC(value.plane);
             result.polygon = value.polygon.data();
@@ -244,6 +268,9 @@ class SessionsClient final {
 
     // A mesh of the surfaces of the world, such as a room with its furniture, whose text stays valid while the sink receives it.
     struct SceneMesh {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_SCENE_MESH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.SceneMesh";
+
         TrackingClient::SceneMesh mesh{};
         std::uint64_t revision{};
         std::uint32_t vertexCount{};
@@ -252,7 +279,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenXrSessionsSceneMesh toC(const SceneMesh& value) noexcept {
             HaylenXrSessionsSceneMesh result{};
-            result.header.type = HAYLEN_XR_SESSIONS_SCENE_MESH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mesh = TrackingClient::SceneMesh::toC(value.mesh);
             result.revision = value.revision;
@@ -273,13 +300,16 @@ class SessionsClient final {
 
     // A place that stays fixed to the world, whose texts stay valid while the sink receives it.
     struct Anchor {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_ANCHOR_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Anchor";
+
         TrackingClient::Anchor anchor{};
         bool addedByApp{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionsAnchor toC(const Anchor& value) noexcept {
             HaylenXrSessionsAnchor result{};
-            result.header.type = HAYLEN_XR_SESSIONS_ANCHOR_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.anchor = TrackingClient::Anchor::toC(value.anchor);
             result.addedByApp = value.addedByApp;
@@ -296,6 +326,9 @@ class SessionsClient final {
 
     // A source of input, such as a controller, a hand, the gaze or a finger on a screen, whose text stays valid while the sink receives it.
     struct Input {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_INPUT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Input";
+
         SessionClient::InputSource source{};
         std::string_view profile{};
         std::uint64_t device{};
@@ -303,7 +336,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenXrSessionsInput toC(const Input& value) noexcept {
             HaylenXrSessionsInput result{};
-            result.header.type = HAYLEN_XR_SESSIONS_INPUT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.source = SessionClient::InputSource::toC(value.source);
             result.profile = haylen::core::ContractValues::toC(value.profile);
@@ -322,6 +355,9 @@ class SessionsClient final {
 
     // The camera of a view, such as the one of a phone, whose image the engine shows behind the world.
     struct Camera {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_CAMERA_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Camera";
+
         TrackingClient::CameraImage image{};
         std::uint32_t width{};
         std::uint32_t height{};
@@ -329,7 +365,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenXrSessionsCamera toC(const Camera& value) noexcept {
             HaylenXrSessionsCamera result{};
-            result.header.type = HAYLEN_XR_SESSIONS_CAMERA_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.image = TrackingClient::CameraImage::toC(value.image);
             result.width = value.width;
@@ -348,6 +384,9 @@ class SessionsClient final {
 
     // The light around the person that the runtime estimates, whose harmonics stay valid until the next call.
     struct Light {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_LIGHT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Light";
+
         bool estimated{};
         TrackingClient::Light light{};
         std::span<const HaylenVec3> harmonics{};
@@ -355,7 +394,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenXrSessionsLight toC(const Light& value) noexcept {
             HaylenXrSessionsLight result{};
-            result.header.type = HAYLEN_XR_SESSIONS_LIGHT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.estimated = value.estimated;
             result.light = TrackingClient::Light::toC(value.light);
@@ -375,6 +414,9 @@ class SessionsClient final {
 
     // The distances from the camera of a view to the room, which `readDepth` reads.
     struct Depth {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_DEPTH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.Depth";
+
         std::uint32_t view{};
         std::uint32_t width{};
         std::uint32_t height{};
@@ -385,7 +427,7 @@ class SessionsClient final {
 
         [[nodiscard]] static HaylenXrSessionsDepth toC(const Depth& value) noexcept {
             HaylenXrSessionsDepth result{};
-            result.header.type = HAYLEN_XR_SESSIONS_DEPTH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.view = value.view;
             result.width = value.width;
@@ -410,13 +452,16 @@ class SessionsClient final {
 
     // A node of a model of a controller that moves, whose text stays valid while the sink receives it.
     struct ModelNode {
+        static constexpr std::uint64_t kType = HAYLEN_XR_SESSIONS_MODEL_NODE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.xr.Sessions.ModelNode";
+
         std::string_view name{};
         SessionClient::ModelNode node{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenXrSessionsModelNode toC(const ModelNode& value) noexcept {
             HaylenXrSessionsModelNode result{};
-            result.header.type = HAYLEN_XR_SESSIONS_MODEL_NODE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.node = SessionClient::ModelNode::toC(value.node);

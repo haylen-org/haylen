@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `65ca988b7596f3db49403e2c8e260196b465432de69f048bc356c9b9a3c5d88e`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `b3b538e5f5ce060469362414e104291d373747f2848c653a60e1c0a20ab603c4`.
 #pragma once
 
 #include <array>
@@ -58,6 +58,9 @@ class Meshes3DClient final {
 
     // The values of one kind for every vertex.
     struct Attribute {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MESHES3D_ATTRIBUTE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Meshes3D.Attribute";
+
         Meshes3DClient::Semantic semantic{};
         Meshes3DClient::Format format{};
         std::span<const std::byte> values{};
@@ -67,7 +70,7 @@ class Meshes3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMeshes3DAttribute toC(const Attribute& value) noexcept {
             HaylenGraphics3DMeshes3DAttribute result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_ATTRIBUTE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.semantic = static_cast<std::uint32_t>(value.semantic);
             result.format = static_cast<std::uint32_t>(value.format);
@@ -90,6 +93,9 @@ class Meshes3DClient final {
 
     // A range of triangles that draws with one material.
     struct Submesh {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MESHES3D_SUBMESH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Meshes3D.Submesh";
+
         std::uint32_t level{};
         std::uint32_t firstIndex{};
         std::uint32_t indexCount{};
@@ -98,7 +104,7 @@ class Meshes3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMeshes3DSubmesh toC(const Submesh& value) noexcept {
             HaylenGraphics3DMeshes3DSubmesh result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_SUBMESH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.level = value.level;
             result.firstIndex = value.firstIndex;
@@ -119,6 +125,9 @@ class Meshes3DClient final {
 
     // A shape that the mesh blends toward by a weight, as offsets of its vertices, three numbers for each vertex.
     struct MorphTarget {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MESHES3D_MORPH_TARGET_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Meshes3D.MorphTarget";
+
         std::string_view name{};
         std::span<const float> positions{};
         std::span<const float> normals{};
@@ -127,7 +136,7 @@ class Meshes3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMeshes3DMorphTarget toC(const MorphTarget& value) noexcept {
             HaylenGraphics3DMeshes3DMorphTarget result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_MORPH_TARGET_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.positions = value.positions.data();
@@ -151,6 +160,9 @@ class Meshes3DClient final {
 
     // What a mesh is made of and how it changes. A struct with vertices alone makes a mesh of triangles with one material that stays as it is.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MESHES3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Meshes3D.Options";
+
         std::uint32_t vertexCount{};
         std::span<const HaylenGraphics3DMeshes3DAttribute> attributes{};
         haylen::gpu::IndexType indexType{};
@@ -175,7 +187,7 @@ class Meshes3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMeshes3DOptions toC(const Options& value) noexcept {
             HaylenGraphics3DMeshes3DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vertexCount = value.vertexCount;
             result.attributes = value.attributes.data();
@@ -232,6 +244,9 @@ class Meshes3DClient final {
 
     // What a mesh is now.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MESHES3D_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Meshes3D.Description";
+
         std::uint32_t vertexCount{};
         std::uint32_t indexCount{};
         std::uint32_t submeshes{};
@@ -244,7 +259,7 @@ class Meshes3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMeshes3DDescription toC(const Description& value) noexcept {
             HaylenGraphics3DMeshes3DDescription result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.vertexCount = value.vertexCount;
             result.indexCount = value.indexCount;
@@ -273,6 +288,9 @@ class Meshes3DClient final {
 
     // A mesh that a merge places. Several parts may name one mesh, such as the blocks of a wall.
     struct MergePart {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MESHES3D_MERGE_PART_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Meshes3D.MergePart";
+
         HaylenHandle mesh{};
         haylen::math::Mat4 transform{};
         std::span<const uint32_t> slots{};
@@ -280,7 +298,7 @@ class Meshes3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMeshes3DMergePart toC(const MergePart& value) noexcept {
             HaylenGraphics3DMeshes3DMergePart result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_MERGE_PART_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.mesh = value.mesh;
             result.transform = haylen::core::ContractValues::toC(value.transform);
@@ -300,6 +318,9 @@ class Meshes3DClient final {
 
     // What a merge does with the triangles of its parts and how it makes the mesh. A struct of zeros joins the parts and changes nothing else. The steps run in the order of the fields: the weld, the simplification and the levels of detail.
     struct MergeOptions {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MESHES3D_MERGE_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Meshes3D.MergeOptions";
+
         bool weld{};
         float weldTolerance{};
         float attributeTolerance{};
@@ -321,7 +342,7 @@ class Meshes3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMeshes3DMergeOptions toC(const MergeOptions& value) noexcept {
             HaylenGraphics3DMeshes3DMergeOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_MERGE_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.weld = value.weld;
             result.weldTolerance = value.weldTolerance;
@@ -368,6 +389,9 @@ class Meshes3DClient final {
 
     // How a merge ended.
     struct Merged {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MESHES3D_MERGED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Meshes3D.Merged";
+
         Meshes3DClient::Outcome outcome{};
         HaylenHandle mesh{};
         float reachedError{};
@@ -376,7 +400,7 @@ class Meshes3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMeshes3DMerged toC(const Merged& value) noexcept {
             HaylenGraphics3DMeshes3DMerged result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MESHES3D_MERGED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.mesh = value.mesh;

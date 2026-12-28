@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `83cb1491159be11ac570e40148c2a37b5cd06dde392662d316c8ad0ebc8a14cd`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `e216c7849ab098057c11602cb1f49bf5d52cfae81f14dd58f6188480f970d06b`.
 #pragma once
 
 #include <array>
@@ -28,6 +28,9 @@ class DownloadsClient final {
 
     // What the content manager does now.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_CONTENT_DOWNLOADS_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.content.Downloads.State";
+
         DownloadsClient::Status status{};
         std::uint64_t generation{};
         std::uint64_t receivedBytes{};
@@ -38,7 +41,7 @@ class DownloadsClient final {
 
         [[nodiscard]] static HaylenContentDownloadsState toC(const State& value) noexcept {
             HaylenContentDownloadsState result{};
-            result.header.type = HAYLEN_CONTENT_DOWNLOADS_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.status = static_cast<std::uint32_t>(value.status);
             result.generation = value.generation;
@@ -63,13 +66,16 @@ class DownloadsClient final {
 
     // The end of a download.
     struct Finished {
+        static constexpr std::uint64_t kType = HAYLEN_CONTENT_DOWNLOADS_FINISHED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.content.Downloads.Finished";
+
         std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenContentDownloadsFinished toC(const Finished& value) noexcept {
             HaylenContentDownloadsFinished result{};
-            result.header.type = HAYLEN_CONTENT_DOWNLOADS_FINISHED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
@@ -86,6 +92,9 @@ class DownloadsClient final {
 
     // The answer of a check of the channel.
     struct Checked {
+        static constexpr std::uint64_t kType = HAYLEN_CONTENT_DOWNLOADS_CHECKED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.content.Downloads.Checked";
+
         bool available{};
         std::uint64_t generation{};
         std::uint64_t downloadBytes{};
@@ -95,7 +104,7 @@ class DownloadsClient final {
 
         [[nodiscard]] static HaylenContentDownloadsChecked toC(const Checked& value) noexcept {
             HaylenContentDownloadsChecked result{};
-            result.header.type = HAYLEN_CONTENT_DOWNLOADS_CHECKED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.available = value.available;
             result.generation = value.generation;

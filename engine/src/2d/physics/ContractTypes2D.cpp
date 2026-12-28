@@ -5,6 +5,7 @@
 #include <limits>
 #include <stdexcept>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 
 namespace haylen::physics2d {
@@ -514,7 +515,7 @@ Body2D::Outline ContractTypes2D::fromContract(const Simulation2DClient::Outline&
 void ContractTypes2D::appendBytes(void* user, const void* item) noexcept {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        const StatePiece2D piece = StatePiece2D::fromC(*static_cast<const HaylenPhysics2DStatePiece2D*>(item));
+        const StatePiece2D piece = core::ContractStruct::read<StatePiece2D>(item);
         auto& bytes = *static_cast<std::vector<std::byte>*>(user);
         bytes.insert(bytes.end(), piece.data.begin(), piece.data.end());
     });

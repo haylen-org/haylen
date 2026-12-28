@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `4a1004eeed2ad9ddce6eb30a3319460fedb5fd6bcd437454624121b096df8147`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `4b54f1454a1e6f0123ee942a81fc1da02257102781ee66b89dc3a80511bdc5f4`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class Antialiasing3DClient final {
   public:
     // What the method reads of a view beyond its light.
     struct Needs {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_ANTIALIASING3D_NEEDS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Antialiasing3D.Needs";
+
         bool motion{};
         bool jitter{};
         bool reactive{};
@@ -27,7 +30,7 @@ class Antialiasing3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DAntialiasing3DNeeds toC(const Needs& value) noexcept {
             HaylenGraphics3DAntialiasing3DNeeds result{};
-            result.header.type = HAYLEN_GRAPHICS3D_ANTIALIASING3D_NEEDS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.motion = value.motion;
             result.jitter = value.jitter;
@@ -50,6 +53,9 @@ class Antialiasing3DClient final {
 
     // The view that the method smooths. Images are the ids of `haylen.gpu.NativeInterop`, 0 where the view has none, and an image of a view of two eyes is an array of two layers, one for each eye.
     struct Frame {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_ANTIALIASING3D_FRAME_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Antialiasing3D.Frame";
+
         std::uint64_t view{};
         std::uint64_t frame{};
         std::uint32_t views{};
@@ -77,7 +83,7 @@ class Antialiasing3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DAntialiasing3DFrame toC(const Frame& value) noexcept {
             HaylenGraphics3DAntialiasing3DFrame result{};
-            result.header.type = HAYLEN_GRAPHICS3D_ANTIALIASING3D_FRAME_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.view = value.view;
             result.frame = value.frame;
@@ -136,6 +142,9 @@ class Antialiasing3DClient final {
 
     // What the method made of the frame.
     struct Result {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_ANTIALIASING3D_RESULT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Antialiasing3D.Result";
+
         std::uint64_t light{};
         std::uint64_t additive{};
         bool settling{};
@@ -143,7 +152,7 @@ class Antialiasing3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DAntialiasing3DResult toC(const Result& value) noexcept {
             HaylenGraphics3DAntialiasing3DResult result{};
-            result.header.type = HAYLEN_GRAPHICS3D_ANTIALIASING3D_RESULT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.light = value.light;
             result.additive = value.additive;

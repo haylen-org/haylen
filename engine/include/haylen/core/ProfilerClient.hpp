@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `eb9b7f703e782179fc16a6facae40f87ad092cb6d783c0a9a91be949efbc0529`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `86ee167713ebe8f7bac45b5654dea96f5fb47769d3fa53c46eaf3a2c7343e709`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class ProfilerClient final {
   public:
     // A zone that closed.
     struct Zone {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_PROFILER_ZONE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Profiler.Zone";
+
         std::string_view name{};
         std::uint32_t depth{};
         double start{};
@@ -24,7 +27,7 @@ class ProfilerClient final {
 
         [[nodiscard]] static HaylenCoreProfilerZone toC(const Zone& value) noexcept {
             HaylenCoreProfilerZone result{};
-            result.header.type = HAYLEN_CORE_PROFILER_ZONE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = core::ContractValues::toC(value.name);
             result.depth = value.depth;
@@ -45,12 +48,15 @@ class ProfilerClient final {
 
     // How a sink receives the zones.
     struct SinkOptions {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_PROFILER_SINK_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Profiler.SinkOptions";
+
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreProfilerSinkOptions toC(const SinkOptions& value) noexcept {
             HaylenCoreProfilerSinkOptions result{};
-            result.header.type = HAYLEN_CORE_PROFILER_SINK_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.owner = value.owner;
             return result;

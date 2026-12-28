@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `acd81c0f7f0cb34f1981a3b730f46ddfb9d4388cdf07a0c401c74ea41e5412fe`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `7a2c6cac8f1c83803ae7e1826fc04f2d810a6468ec2e676c1381673de30232b3`.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +20,9 @@ class ComponentTypesClient final {
   public:
     // What a component type holds and when it runs.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_COMPONENT_TYPES_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.ComponentTypes.Description";
+
         std::uint32_t type{};
         std::span<const uint32_t> dimensions{};
         std::span<const uint32_t> phases{};
@@ -29,7 +32,7 @@ class ComponentTypesClient final {
 
         [[nodiscard]] static HaylenNodesComponentTypesDescription toC(const Description& value) noexcept {
             HaylenNodesComponentTypesDescription result{};
-            result.header.type = HAYLEN_NODES_COMPONENT_TYPES_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = value.type;
             result.dimensions = value.dimensions.data();
@@ -55,12 +58,15 @@ class ComponentTypesClient final {
 
     // An event that the components of a type tell.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_COMPONENT_TYPES_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.ComponentTypes.Event";
+
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNodesComponentTypesEvent toC(const Event& value) noexcept {
             HaylenNodesComponentTypesEvent result{};
-            result.header.type = HAYLEN_NODES_COMPONENT_TYPES_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             return result;

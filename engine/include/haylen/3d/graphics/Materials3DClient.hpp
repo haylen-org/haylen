@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fb6ada8deab0feae2f6c2bdc02eba5fb998d328ccf81fcd36e3221bca4c13a73`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `c6037ecf586869f07bf4cf4d8454579b5d8e813a85aa45a82903d577f9025784`.
 #pragma once
 
 #include <array>
@@ -77,6 +77,9 @@ class Materials3DClient final {
 
     // The factors and operations that a material of the blend `custom` blends by, on the light of the surface multiplied by its alpha. A material holds no blend color, so it refuses the two factors of the blend color.
     struct BlendEquation {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_EQUATION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Materials3D.BlendEquation";
+
         haylen::gpu::BlendOperation colorOperation{};
         haylen::gpu::BlendFactor sourceColor{};
         haylen::gpu::BlendFactor destinationColor{};
@@ -87,7 +90,7 @@ class Materials3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DBlendEquation toC(const BlendEquation& value) noexcept {
             HaylenGraphics3DMaterials3DBlendEquation result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_BLEND_EQUATION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.colorOperation = static_cast<std::uint32_t>(value.colorOperation);
             result.sourceColor = static_cast<std::uint32_t>(value.sourceColor);
@@ -112,6 +115,9 @@ class Materials3DClient final {
 
     // The channels of the image of a view that a surface writes.
     struct ColorWrite {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MATERIALS3D_COLOR_WRITE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Materials3D.ColorWrite";
+
         bool red{};
         bool green{};
         bool blue{};
@@ -120,7 +126,7 @@ class Materials3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DColorWrite toC(const ColorWrite& value) noexcept {
             HaylenGraphics3DMaterials3DColorWrite result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_COLOR_WRITE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.red = value.red;
             result.green = value.green;
@@ -141,6 +147,9 @@ class Materials3DClient final {
 
     // The stencil test of the faces of one side of a surface, which compares the reference of the surface with the stencil of the pixel, and what it does to the stencil.
     struct StencilFace {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_FACE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Materials3D.StencilFace";
+
         haylen::gpu::CompareFunction compare{};
         haylen::gpu::StencilOperation fail{};
         haylen::gpu::StencilOperation depthFail{};
@@ -149,7 +158,7 @@ class Materials3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DStencilFace toC(const StencilFace& value) noexcept {
             HaylenGraphics3DMaterials3DStencilFace result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_FACE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.compare = static_cast<std::uint32_t>(value.compare);
             result.fail = static_cast<std::uint32_t>(value.fail);
@@ -170,6 +179,9 @@ class Materials3DClient final {
 
     // The stencil that a surface tests and writes in its views, a number from 0 to 255 beside the depth of each pixel, which is 0 as a view begins.
     struct Stencil {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Materials3D.Stencil";
+
         bool enabled{};
         Materials3DClient::StencilFace front{};
         Materials3DClient::StencilFace back{};
@@ -181,7 +193,7 @@ class Materials3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DStencil toC(const Stencil& value) noexcept {
             HaylenGraphics3DMaterials3DStencil result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_STENCIL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.enabled = value.enabled;
             result.front = Materials3DClient::StencilFace::toC(value.front);
@@ -208,6 +220,9 @@ class Materials3DClient final {
 
     // A texture of the standard surface and how it reads the texture coordinates of the mesh. A struct of zeros is no texture.
     struct TextureSlot {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MATERIALS3D_TEXTURE_SLOT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Materials3D.TextureSlot";
+
         HaylenHandle texture{};
         std::uint32_t texCoord{};
         haylen::math::Vec2 offset{};
@@ -217,7 +232,7 @@ class Materials3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DTextureSlot toC(const TextureSlot& value) noexcept {
             HaylenGraphics3DMaterials3DTextureSlot result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_TEXTURE_SLOT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.texture = value.texture;
             result.texCoord = value.texCoord;
@@ -240,6 +255,9 @@ class Materials3DClient final {
 
     // How a material draws. A struct of zeros is a black material that writes no color, so a plugin starts from the options of `getDefaults` and changes what it needs.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_MATERIALS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Materials3D.Options";
+
         std::span<const std::byte> shader{};
         Materials3DClient::Model model{};
         haylen::math::Color baseColor{0.0F, 0.0F, 0.0F, 0.0F};
@@ -282,7 +300,7 @@ class Materials3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DOptions toC(const Options& value) noexcept {
             HaylenGraphics3DMaterials3DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_MATERIALS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shader = haylen::core::ContractValues::toC(value.shader);
             result.model = static_cast<std::uint32_t>(value.model);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `89052ab1c9c013f34022fa11a4a54b6c4118011322af6115ddde13f9cc3ece05`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e30f6f95a821a4308dc55690f836829a7143dbb94e25f254b6948fdada3274cb`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -79,11 +80,11 @@ class RuntimeClientBinding final {
     }
 
     static void pushCXrRuntimeSupport(lua_State* L, const void* value) {
-        pushXrRuntimeSupport(L, haylen::xr::RuntimeClient::Support::fromC(*static_cast<const HaylenXrRuntimeSupport*>(value)));
+        pushXrRuntimeSupport(L, haylen::core::ContractStruct::read<haylen::xr::RuntimeClient::Support>(value));
     }
 
     static void pushCXrSessionEvent(lua_State* L, const void* value) {
-        pushXrSessionEvent(L, haylen::xr::SessionClient::Event::fromC(*static_cast<const HaylenXrSessionEvent*>(value)));
+        pushXrSessionEvent(L, haylen::core::ContractStruct::read<haylen::xr::SessionClient::Event>(value));
     }
 
     static void pushXrRuntimeSupport(lua_State* L, const haylen::xr::RuntimeClient::Support& value) {

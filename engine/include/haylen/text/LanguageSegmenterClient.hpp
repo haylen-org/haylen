@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `86ea236d406af579cc4a6f3d3f96e0ffda2b5ac20cfb214268226a7a05c24e9d`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `643f4356750f6b80360a32ddefa5f36395f031855f243a1083558e8662f92e98`.
 #pragma once
 
 #include <array>
@@ -26,6 +26,9 @@ class LanguageSegmenterClient final {
 
     // A part of the text in one script.
     struct ScriptRun {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_LANGUAGE_SEGMENTER_SCRIPT_RUN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.LanguageSegmenter.ScriptRun";
+
         std::uint32_t from{};
         std::uint32_t to{};
         std::string_view script{};
@@ -33,7 +36,7 @@ class LanguageSegmenterClient final {
 
         [[nodiscard]] static HaylenTextLanguageSegmenterScriptRun toC(const ScriptRun& value) noexcept {
             HaylenTextLanguageSegmenterScriptRun result{};
-            result.header.type = HAYLEN_TEXT_LANGUAGE_SEGMENTER_SCRIPT_RUN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.from = value.from;
             result.to = value.to;
@@ -52,12 +55,15 @@ class LanguageSegmenterClient final {
 
     // Where a character that a person sees starts, a letter with its marks or a whole emoji sequence, which a caret and a cut never split.
     struct CharacterStart {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_LANGUAGE_SEGMENTER_CHARACTER_START_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.LanguageSegmenter.CharacterStart";
+
         std::uint32_t offset{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTextLanguageSegmenterCharacterStart toC(const CharacterStart& value) noexcept {
             HaylenTextLanguageSegmenterCharacterStart result{};
-            result.header.type = HAYLEN_TEXT_LANGUAGE_SEGMENTER_CHARACTER_START_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.offset = value.offset;
             return result;
@@ -72,13 +78,16 @@ class LanguageSegmenterClient final {
 
     // A place where a line may end and the next one start.
     struct LineBreak {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_LANGUAGE_SEGMENTER_LINE_BREAK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.LanguageSegmenter.LineBreak";
+
         std::uint32_t offset{};
         LanguageSegmenterClient::BreakKind kind{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTextLanguageSegmenterLineBreak toC(const LineBreak& value) noexcept {
             HaylenTextLanguageSegmenterLineBreak result{};
-            result.header.type = HAYLEN_TEXT_LANGUAGE_SEGMENTER_LINE_BREAK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.offset = value.offset;
             result.kind = static_cast<std::uint32_t>(value.kind);

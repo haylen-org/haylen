@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `258ebc413d8fb9a7dc52d9f856cdeb7ebb1f5b75a7f8e24b70484a5b7db92944`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `7c095e8a6e7e0f44c04938bbfc93d0cfceebc6ba26090dbb36f23089f4822bb1`.
 #pragma once
 
 #include <cstddef>
@@ -19,6 +19,9 @@ class ShaperClient final {
   public:
     // The font that draws a run.
     struct Font {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_SHAPER_FONT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.Shaper.Font";
+
         std::uint64_t id{};
         std::span<const std::byte> file{};
         std::uint32_t face{};
@@ -28,7 +31,7 @@ class ShaperClient final {
 
         [[nodiscard]] static HaylenTextShaperFont toC(const Font& value) noexcept {
             HaylenTextShaperFont result{};
-            result.header.type = HAYLEN_TEXT_SHAPER_FONT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.file = haylen::core::ContractValues::toC(value.file);
@@ -51,6 +54,9 @@ class ShaperClient final {
 
     // A run of text in one script, language and direction, inside its paragraph.
     struct Run {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_SHAPER_RUN_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.Shaper.Run";
+
         std::span<const uint32_t> text{};
         std::uint32_t begin{};
         std::uint32_t end{};
@@ -62,7 +68,7 @@ class ShaperClient final {
 
         [[nodiscard]] static HaylenTextShaperRun toC(const Run& value) noexcept {
             HaylenTextShaperRun result{};
-            result.header.type = HAYLEN_TEXT_SHAPER_RUN_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.text = value.text.data();
             result.textCount = value.text.size();
@@ -90,6 +96,9 @@ class ShaperClient final {
 
     // A glyph of a shaped run, with its lengths in font units and y pointing up.
     struct Glyph {
+        static constexpr std::uint64_t kType = HAYLEN_TEXT_SHAPER_GLYPH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.text.Shaper.Glyph";
+
         std::uint32_t glyph{};
         std::uint32_t cluster{};
         float advance{};
@@ -98,7 +107,7 @@ class ShaperClient final {
 
         [[nodiscard]] static HaylenTextShaperGlyph toC(const Glyph& value) noexcept {
             HaylenTextShaperGlyph result{};
-            result.header.type = HAYLEN_TEXT_SHAPER_GLYPH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.glyph = value.glyph;
             result.cluster = value.cluster;

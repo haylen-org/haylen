@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7bfc36893b9e0910acd0e3f182a3e9c3a5790f5966bf257fcf1d07692dd576e7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fd8faaf82c530601f2ac26d3a0e25a8d722eba0dc3fb1290d01487421cbb6786`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/gpu/ColorMatrix.hpp"
 #include "haylen/gpu/ColorRange.hpp"
 #include "haylen/gpu/FrameFormat.hpp"
@@ -74,7 +75,7 @@ class VideoStreamClientBinding final {
     }
 
     static void pushCPlatformVideoStreamReleased(lua_State* L, const void* value) {
-        pushPlatformVideoStreamReleased(L, haylen::platform::VideoStreamClient::Released::fromC(*static_cast<const HaylenPlatformVideoStreamReleased*>(value)));
+        pushPlatformVideoStreamReleased(L, haylen::core::ContractStruct::read<haylen::platform::VideoStreamClient::Released>(value));
     }
 
     static void pushPlatformVideoStreamReleased(lua_State* L, const haylen::platform::VideoStreamClient::Released& value) {

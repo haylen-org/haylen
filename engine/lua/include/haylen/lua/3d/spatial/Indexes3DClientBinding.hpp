@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `47aaa1c985540ed3ff2c844d92bb16e67ed6cf0c4a7385cb0c0338237d0c1e88`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3ad70016a485db43ef54260e25ff874a7647fa892c68258d82295a99397b7b64`.
 #pragma once
 
 #include <array>
@@ -7,6 +7,7 @@
 #include <span>
 
 #include "haylen/3d/spatial/Indexes3DClient.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -247,15 +248,15 @@ class Indexes3DClientBinding final {
     }
 
     static void pushCSpatial3dIndexes3DEntry(lua_State* L, const void* value) {
-        pushSpatial3dIndexes3DEntry(L, haylen::spatial3d::Indexes3DClient::Entry::fromC(*static_cast<const HaylenSpatial3DIndexes3DEntry*>(value)));
+        pushSpatial3dIndexes3DEntry(L, haylen::core::ContractStruct::read<haylen::spatial3d::Indexes3DClient::Entry>(value));
     }
 
     static void pushCSpatial3dIndexes3DHit(lua_State* L, const void* value) {
-        pushSpatial3dIndexes3DHit(L, haylen::spatial3d::Indexes3DClient::Hit::fromC(*static_cast<const HaylenSpatial3DIndexes3DHit*>(value)));
+        pushSpatial3dIndexes3DHit(L, haylen::core::ContractStruct::read<haylen::spatial3d::Indexes3DClient::Hit>(value));
     }
 
     static void pushCSpatial3dIndexes3DNeighbor(lua_State* L, const void* value) {
-        pushSpatial3dIndexes3DNeighbor(L, haylen::spatial3d::Indexes3DClient::Neighbor::fromC(*static_cast<const HaylenSpatial3DIndexes3DNeighbor*>(value)));
+        pushSpatial3dIndexes3DNeighbor(L, haylen::core::ContractStruct::read<haylen::spatial3d::Indexes3DClient::Neighbor>(value));
     }
 
     static void pushSpatial3dIndexes3DEntry(lua_State* L, const haylen::spatial3d::Indexes3DClient::Entry& value) {

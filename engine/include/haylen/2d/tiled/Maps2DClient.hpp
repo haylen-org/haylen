@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `35ff5ddfce5c3756e08926daf8a1fd1c321cff48b4dc5fd38efb82de9e18fc95`.
+// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `ad306f761027329ad9b92252af5c79cb414d2c5f977c4228859149273434aeec`.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +18,9 @@ class Maps2DClient final {
   public:
     // The size of a map.
     struct Info {
+        static constexpr std::uint64_t kType = HAYLEN_TILED_MAPS2D_INFO_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.tiled.Maps2D.Info";
+
         std::int32_t columns{};
         std::int32_t rows{};
         haylen::math::Vec2 tileSize{};
@@ -27,7 +30,7 @@ class Maps2DClient final {
 
         [[nodiscard]] static HaylenTiledMaps2DInfo toC(const Info& value) noexcept {
             HaylenTiledMaps2DInfo result{};
-            result.header.type = HAYLEN_TILED_MAPS2D_INFO_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.columns = value.columns;
             result.rows = value.rows;
@@ -50,13 +53,16 @@ class Maps2DClient final {
 
     // A cell of the grid of a map.
     struct Cell {
+        static constexpr std::uint64_t kType = HAYLEN_TILED_MAPS2D_CELL_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.tiled.Maps2D.Cell";
+
         std::int32_t column{};
         std::int32_t row{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTiledMaps2DCell toC(const Cell& value) noexcept {
             HaylenTiledMaps2DCell result{};
-            result.header.type = HAYLEN_TILED_MAPS2D_CELL_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.column = value.column;
             result.row = value.row;
@@ -73,6 +79,9 @@ class Maps2DClient final {
 
     // An object of an object layer, with its template merged in.
     struct Object {
+        static constexpr std::uint64_t kType = HAYLEN_TILED_MAPS2D_OBJECT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.tiled.Maps2D.Object";
+
         std::uint32_t id{};
         std::string_view name{};
         std::string_view type{};
@@ -86,7 +95,7 @@ class Maps2DClient final {
 
         [[nodiscard]] static HaylenTiledMaps2DObject toC(const Object& value) {
             HaylenTiledMaps2DObject result{};
-            result.header.type = HAYLEN_TILED_MAPS2D_OBJECT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.id = value.id;
             result.name = haylen::core::ContractValues::toC(value.name);

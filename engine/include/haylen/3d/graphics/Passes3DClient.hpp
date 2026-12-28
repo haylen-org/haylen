@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `875246d030f306eb726253b7c4f32817afaeb23406b78f01a6007305553223c0`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `956cf899e57a4edc8a02de8750c2868ce40cd19e763a36542244d5d95955e18b`.
 #pragma once
 
 #include <array>
@@ -25,6 +25,9 @@ class Passes3DClient final {
 
     // How a pass draws.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_PASSES3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Passes3D.Options";
+
         HaylenHandle material{};
         Passes3DClient::Point point{};
         std::uint32_t layers{};
@@ -33,7 +36,7 @@ class Passes3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DPasses3DOptions toC(const Options& value) noexcept {
             HaylenGraphics3DPasses3DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_PASSES3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.material = value.material;
             result.point = static_cast<std::uint32_t>(value.point);

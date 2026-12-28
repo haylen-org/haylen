@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6f873b80314cd69e534fc6751849170b6b6b22fe961f8c59b3b8bf2e572781aa`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `44234a2598a15b30fc6ae966a07c3fe8ff274b8262593c18228a0e6c226cd8df`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -96,7 +97,7 @@ class AppOutputsClientBinding final {
     }
 
     static void pushCPlatformAppOutputsDescription(lua_State* L, const void* value) {
-        pushPlatformAppOutputsDescription(L, haylen::platform::AppOutputsClient::Description::fromC(*static_cast<const HaylenPlatformAppOutputsDescription*>(value)));
+        pushPlatformAppOutputsDescription(L, haylen::core::ContractStruct::read<haylen::platform::AppOutputsClient::Description>(value));
     }
 
     static void pushPlatformAppOutputsDescription(lua_State* L, const haylen::platform::AppOutputsClient::Description& value) {

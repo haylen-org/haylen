@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `61daa7205cc0a141690edb4fceac3a7f42a81e71f1f8d35e40956f0530462b51`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b08c38ff454da55ccb82497f65aad4a410cad99a678fd050da876799a1f68d51`.
 #pragma once
 
 #include <array>
@@ -26,12 +26,15 @@ class ImageDecoderClient final {
 
     // One extension of the files of the format.
     struct Extension {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_IMAGE_DECODER_EXTENSION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.ImageDecoder.Extension";
+
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsImageDecoderExtension toC(const Extension& value) noexcept {
             HaylenGraphicsImageDecoderExtension result{};
-            result.header.type = HAYLEN_GRAPHICS_IMAGE_DECODER_EXTENSION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.text = haylen::core::ContractValues::toC(value.text);
             return result;
@@ -46,6 +49,9 @@ class ImageDecoderClient final {
 
     // The size of the image that the header of a file declares.
     struct Size {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_IMAGE_DECODER_SIZE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics.ImageDecoder.Size";
+
         std::int32_t width{};
         std::int32_t height{};
         ImageDecoderClient::Pixels pixels{};
@@ -53,7 +59,7 @@ class ImageDecoderClient final {
 
         [[nodiscard]] static HaylenGraphicsImageDecoderSize toC(const Size& value) noexcept {
             HaylenGraphicsImageDecoderSize result{};
-            result.header.type = HAYLEN_GRAPHICS_IMAGE_DECODER_SIZE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;

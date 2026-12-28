@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `430c1cc5954b0ccfc2a22a5c12e11d8c04ca07de65d8cce8a9241772a89b7beb`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `18408a6f3c183d2e884778a918aa2af7c9b5586e6ec98bc1d04932962b858a22`.
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenGpu.h"
@@ -14,6 +15,9 @@ namespace haylen::gpu {
 
 // A frame in a buffer of the platform on the GPU, which the device samples without a copy of its pixels. The producer keeps the buffer as it is, and its fence open, until the engine tells that it let go of the frame.
 struct PlatformFrame {
+    static constexpr std::uint64_t kType = HAYLEN_GPU_PLATFORM_FRAME_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.gpu.PlatformFrame";
+
     FrameKind kind{};
     std::uint64_t handle{};
     std::uint32_t width{};
@@ -33,7 +37,7 @@ struct PlatformFrame {
 
     [[nodiscard]] static HaylenGpuPlatformFrame toC(const PlatformFrame& value) noexcept {
         HaylenGpuPlatformFrame result{};
-        result.header.type = HAYLEN_GPU_PLATFORM_FRAME_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.kind = static_cast<std::uint32_t>(value.kind);
         result.handle = value.handle;

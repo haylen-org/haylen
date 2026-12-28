@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1b14e6f7435291d207fffb3f35a1e316281c3ebd5ee37e2975d45e7795c99bdf`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d263cd65c697c92e10d232a34919ffece935a4301ce9fabd4a2c77ad6bf6c830`.
 #pragma once
 
 #include <array>
@@ -31,13 +31,16 @@ class RoutersClient final {
 
     // A parameter of the query of a link, which a link may leave out.
     struct Parameter {
+        static constexpr std::uint64_t kType = HAYLEN_UI_ROUTERS_PARAMETER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Routers.Parameter";
+
         std::string_view name{};
         RoutersClient::ParameterType type{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiRoutersParameter toC(const Parameter& value) noexcept {
             HaylenUiRoutersParameter result{};
-            result.header.type = HAYLEN_UI_ROUTERS_PARAMETER_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.type = static_cast<std::uint32_t>(value.type);
@@ -54,6 +57,9 @@ class RoutersClient final {
 
     // A route.
     struct Route {
+        static constexpr std::uint64_t kType = HAYLEN_UI_ROUTERS_ROUTE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Routers.Route";
+
         std::string_view name{};
         std::string_view path{};
         std::span<const HaylenUiRoutersParameter> query{};
@@ -67,7 +73,7 @@ class RoutersClient final {
 
         [[nodiscard]] static HaylenUiRoutersRoute toC(const Route& value) noexcept {
             HaylenUiRoutersRoute result{};
-            result.header.type = HAYLEN_UI_ROUTERS_ROUTE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.path = haylen::core::ContractValues::toC(value.path);
@@ -99,6 +105,9 @@ class RoutersClient final {
 
     // What a router is made of.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_UI_ROUTERS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Routers.Options";
+
         HaylenHandle tabs{};
         HaylenHandle stack{};
         std::span<const HaylenUiRoutersRoute> routes{};
@@ -110,7 +119,7 @@ class RoutersClient final {
 
         [[nodiscard]] static HaylenUiRoutersOptions toC(const Options& value) noexcept {
             HaylenUiRoutersOptions result{};
-            result.header.type = HAYLEN_UI_ROUTERS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.tabs = value.tabs;
             result.stack = value.stack;
@@ -140,6 +149,9 @@ class RoutersClient final {
 
     // What a link matches, which stays valid until the next call.
     struct Match {
+        static constexpr std::uint64_t kType = HAYLEN_UI_ROUTERS_MATCH_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Routers.Match";
+
         bool matched{};
         std::string_view route{};
         haylen::core::Variant parameters{};
@@ -147,7 +159,7 @@ class RoutersClient final {
 
         [[nodiscard]] static HaylenUiRoutersMatch toC(const Match& value) {
             HaylenUiRoutersMatch result{};
-            result.header.type = HAYLEN_UI_ROUTERS_MATCH_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.matched = value.matched;
             result.route = haylen::core::ContractValues::toC(value.route);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `88a6612f9fff8ff8ebce44841c75a6f59f80f65eccf030a5b1055aab77467f6d`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d32efe903ec15b1410ebc29b2b399315b14779f0ef603e1ee55bdcdd5711f14d`.
 #pragma once
 
 #include <cstdint>
@@ -19,6 +19,9 @@ class RecognizersClient final {
   public:
     // A recognized gesture.
     struct Gesture {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_RECOGNIZERS_GESTURE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.Recognizers.Gesture";
+
         std::string_view type{};
         haylen::math::Vec2 position{};
         haylen::math::Vec2 delta{};
@@ -28,7 +31,7 @@ class RecognizersClient final {
 
         [[nodiscard]] static HaylenInputRecognizersGesture toC(const Gesture& value) noexcept {
             HaylenInputRecognizersGesture result{};
-            result.header.type = HAYLEN_INPUT_RECOGNIZERS_GESTURE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.type = haylen::core::ContractValues::toC(value.type);
             result.position = haylen::core::ContractValues::toC(value.position);

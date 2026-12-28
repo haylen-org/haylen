@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `39cbe22c05e8ec27897273b67219c895c63bfc116eec6d82910026a7bf87d61d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a2adbf46ad9d475d397103c695e50727e9c466bb6c12d8365836641e70ee2e9f`.
 #pragma once
 
 #include <array>
@@ -44,6 +44,9 @@ class SystemClient final {
 
     // What the device and its operating system are. A text that the platform does not know stays empty and a number stays 0, so nothing is guessed.
     struct Info {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_SYSTEM_INFO_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.System.Info";
+
         SystemClient::Os os{};
         std::string_view osVersion{};
         std::string_view deviceModel{};
@@ -56,7 +59,7 @@ class SystemClient final {
 
         [[nodiscard]] static HaylenPlatformSystemInfo toC(const Info& value) noexcept {
             HaylenPlatformSystemInfo result{};
-            result.header.type = HAYLEN_PLATFORM_SYSTEM_INFO_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.os = static_cast<std::uint32_t>(value.os);
             result.osVersion = haylen::core::ContractValues::toC(value.osVersion);

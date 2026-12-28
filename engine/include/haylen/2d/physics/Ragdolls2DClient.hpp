@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `6fb67434b919fffc2746de13340be120fdda1af1cd4dc1b628b39f8c908452ea`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `d151fdba82142d9a9926d8a47db38c7480b476c592c3d97993bc6e5ace034248`.
 #pragma once
 
 #include <array>
@@ -35,6 +35,9 @@ class Ragdolls2DClient final {
 
     // A new ragdoll, whose every option counts as it is.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_RAGDOLLS2D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Ragdolls2D.Options";
+
         haylen::math::Vec2 position{};
         float height{};
         float density{};
@@ -46,7 +49,7 @@ class Ragdolls2DClient final {
 
         [[nodiscard]] static HaylenPhysics2DRagdolls2DOptions toC(const Options& value) noexcept {
             HaylenPhysics2DRagdolls2DOptions result{};
-            result.header.type = HAYLEN_PHYSICS2D_RAGDOLLS2D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.height = value.height;
@@ -73,13 +76,16 @@ class Ragdolls2DClient final {
 
     // A part of a ragdoll.
     struct PartState {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Ragdolls2D.PartState";
+
         HaylenHandle body{};
         HaylenHandle joint{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DRagdolls2DPartState toC(const PartState& value) noexcept {
             HaylenPhysics2DRagdolls2DPartState result{};
-            result.header.type = HAYLEN_PHYSICS2D_RAGDOLLS2D_PART_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.body = value.body;
             result.joint = value.joint;
@@ -96,12 +102,15 @@ class Ragdolls2DClient final {
 
     // A ragdoll of a world.
     struct RagdollEntry {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_RAGDOLLS2D_RAGDOLL_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Ragdolls2D.RagdollEntry";
+
         HaylenHandle ragdoll{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DRagdolls2DRagdollEntry toC(const RagdollEntry& value) noexcept {
             HaylenPhysics2DRagdolls2DRagdollEntry result{};
-            result.header.type = HAYLEN_PHYSICS2D_RAGDOLLS2D_RAGDOLL_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.ragdoll = value.ragdoll;
             return result;
@@ -116,13 +125,16 @@ class Ragdolls2DClient final {
 
     // A ragdoll with its world.
     struct RagdollOfWorld {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_RAGDOLLS2D_RAGDOLL_OF_WORLD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Ragdolls2D.RagdollOfWorld";
+
         HaylenHandle world{};
         HaylenHandle ragdoll{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DRagdolls2DRagdollOfWorld toC(const RagdollOfWorld& value) noexcept {
             HaylenPhysics2DRagdolls2DRagdollOfWorld result{};
-            result.header.type = HAYLEN_PHYSICS2D_RAGDOLLS2D_RAGDOLL_OF_WORLD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.world = value.world;
             result.ragdoll = value.ragdoll;

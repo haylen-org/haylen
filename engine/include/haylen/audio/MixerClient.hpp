@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `bb4c7cbc43f537ab3848e133b4bd5ec12ef6281f3e442df470d2a320edf2d042`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `14083d1cf660c8043690fe1469440f84e9077d69f36712f233751e9d1017256b`.
 #pragma once
 
 #include <array>
@@ -80,6 +80,9 @@ class MixerClient final {
 
     // How a voice plays.
     struct PlayOptions {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_MIXER_PLAY_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Mixer.PlayOptions";
+
         HaylenHandle bus{};
         float volume{};
         float pitch{};
@@ -101,7 +104,7 @@ class MixerClient final {
 
         [[nodiscard]] static HaylenAudioMixerPlayOptions toC(const PlayOptions& value) noexcept {
             HaylenAudioMixerPlayOptions result{};
-            result.header.type = HAYLEN_AUDIO_MIXER_PLAY_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bus = value.bus;
             result.volume = value.volume;
@@ -149,6 +152,9 @@ class MixerClient final {
 
     // How a music track plays.
     struct MusicOptions {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_MIXER_MUSIC_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Mixer.MusicOptions";
+
         HaylenHandle bus{};
         float volume{};
         float fade{};
@@ -160,7 +166,7 @@ class MixerClient final {
 
         [[nodiscard]] static HaylenAudioMixerMusicOptions toC(const MusicOptions& value) noexcept {
             HaylenAudioMixerMusicOptions result{};
-            result.header.type = HAYLEN_AUDIO_MIXER_MUSIC_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bus = value.bus;
             result.volume = value.volume;
@@ -187,6 +193,9 @@ class MixerClient final {
 
     // The voices that one sound plays at once and the seconds of app time between two of its plays, which a limit of no voices and no cooldown removes.
     struct Limit {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_MIXER_LIMIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Mixer.Limit";
+
         std::uint32_t voices{};
         float cooldown{};
         MixerClient::Steal steal{};
@@ -194,7 +203,7 @@ class MixerClient final {
 
         [[nodiscard]] static HaylenAudioMixerLimit toC(const Limit& value) noexcept {
             HaylenAudioMixerLimit result{};
-            result.header.type = HAYLEN_AUDIO_MIXER_LIMIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.voices = value.voices;
             result.cooldown = value.cooldown;
@@ -213,13 +222,16 @@ class MixerClient final {
 
     // What lies between a positional voice and the listener, such as a wall or a door, each share from 0 to 1. The direct share lowers the voice and muffles its highs more, so 1 silences what the listener hears straight from it, and the reverb share lowers its sends to the buses of rooms.
     struct Occlusion {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_MIXER_OCCLUSION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Mixer.Occlusion";
+
         float direct{};
         float reverb{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAudioMixerOcclusion toC(const Occlusion& value) noexcept {
             HaylenAudioMixerOcclusion result{};
-            result.header.type = HAYLEN_AUDIO_MIXER_OCCLUSION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.direct = value.direct;
             result.reverb = value.reverb;
@@ -236,6 +248,9 @@ class MixerClient final {
 
     // An area of one space that changes the positional voices inside it, such as a cave or a hall, by routing them to its bus, sending them to its reverb bus, or both.
     struct Zone {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_MIXER_ZONE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Mixer.Zone";
+
         SpatializerClient::Space space{};
         MixerClient::ZoneShape shape{};
         haylen::math::Vec3 center{};
@@ -251,7 +266,7 @@ class MixerClient final {
 
         [[nodiscard]] static HaylenAudioMixerZone toC(const Zone& value) noexcept {
             HaylenAudioMixerZone result{};
-            result.header.type = HAYLEN_AUDIO_MIXER_ZONE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.space = static_cast<std::uint32_t>(value.space);
             result.shape = static_cast<std::uint32_t>(value.shape);
@@ -286,13 +301,16 @@ class MixerClient final {
 
     // How a bus is made.
     struct BusOptions {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_MIXER_BUS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Mixer.BusOptions";
+
         std::string_view name{};
         HaylenHandle parent{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAudioMixerBusOptions toC(const BusOptions& value) noexcept {
             HaylenAudioMixerBusOptions result{};
-            result.header.type = HAYLEN_AUDIO_MIXER_BUS_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.parent = value.parent;
@@ -309,12 +327,15 @@ class MixerClient final {
 
     // One effect of a chain of effects.
     struct EffectEntry {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_MIXER_EFFECT_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Mixer.EffectEntry";
+
         EffectClient effect{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAudioMixerEffectEntry toC(const EffectEntry& value) noexcept {
             HaylenAudioMixerEffectEntry result{};
-            result.header.type = HAYLEN_AUDIO_MIXER_EFFECT_ENTRY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.effect = value.effect.getObject();
             return result;
@@ -329,6 +350,9 @@ class MixerClient final {
 
     // What a bus plays now.
     struct BusStats {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_MIXER_BUS_STATS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Mixer.BusStats";
+
         HaylenHandle bus{};
         std::string_view name{};
         std::uint32_t voices{};
@@ -339,7 +363,7 @@ class MixerClient final {
 
         [[nodiscard]] static HaylenAudioMixerBusStats toC(const BusStats& value) noexcept {
             HaylenAudioMixerBusStats result{};
-            result.header.type = HAYLEN_AUDIO_MIXER_BUS_STATS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bus = value.bus;
             result.name = haylen::core::ContractValues::toC(value.name);
@@ -364,13 +388,16 @@ class MixerClient final {
 
     // The format of the mix.
     struct Format {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_MIXER_FORMAT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Mixer.Format";
+
         std::uint32_t sampleRate{};
         std::uint32_t channels{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAudioMixerFormat toC(const Format& value) noexcept {
             HaylenAudioMixerFormat result{};
-            result.header.type = HAYLEN_AUDIO_MIXER_FORMAT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;

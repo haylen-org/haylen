@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `61e1e203854e89799ab1d120b23d049a528bef54bc598d3f48f2027f26c569fb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7cc988b910febe5711f5c8f411361961b3ae57ad025e51a0634618b2d98dd1f6`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/input/RecognizerClient.hpp"
 #include "haylen/input/RecognizersClient.hpp"
@@ -93,7 +94,7 @@ class RecognizersClientBinding final {
     }
 
     static void pushCInputRecognizersGesture(lua_State* L, const void* value) {
-        pushInputRecognizersGesture(L, haylen::input::RecognizersClient::Gesture::fromC(*static_cast<const HaylenInputRecognizersGesture*>(value)));
+        pushInputRecognizersGesture(L, haylen::core::ContractStruct::read<haylen::input::RecognizersClient::Gesture>(value));
     }
 
     static void pushInputRecognizersGesture(lua_State* L, const haylen::input::RecognizersClient::Gesture& value) {

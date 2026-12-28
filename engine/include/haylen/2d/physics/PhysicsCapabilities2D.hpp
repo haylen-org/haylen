@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `21bb737614001673cfc07d653db1c6b407dfd758c238ce79dc603aec277d17fe`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `9bb0bf42eedc270f53865973cefa20febb19808f8738e02f23bc50c1ff80ff96`.
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPhysics2D.h"
@@ -10,6 +11,9 @@ namespace haylen::physics2d {
 
 // What a backend of 2D physics offers besides the bodies, their steps and their events, which every backend simulates. An app that asks for a capability that its backend does not name gets the error `unsupported`.
 struct PhysicsCapabilities2D {
+    static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_PHYSICS_CAPABILITIES2D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.physics2d.PhysicsCapabilities2D";
+
     bool joints{};
     bool rayQueries{};
     bool shapeQueries{};
@@ -27,7 +31,7 @@ struct PhysicsCapabilities2D {
 
     [[nodiscard]] static HaylenPhysics2DPhysicsCapabilities2D toC(const PhysicsCapabilities2D& value) noexcept {
         HaylenPhysics2DPhysicsCapabilities2D result{};
-        result.header.type = HAYLEN_PHYSICS2D_PHYSICS_CAPABILITIES2D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.joints = value.joints;
         result.rayQueries = value.rayQueries;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `235c29662c516e88e6ddd2fb3f39018af80eee7370e56d8931f1d6ea9136eb37`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `ef909018caaf9cf46f6e2091bd20b51a9542de867ddfc2146ac40a9918561404`.
 #pragma once
 
 #include <cstdint>
@@ -15,13 +15,16 @@ class MemoryClient final {
   public:
     // The memory of one category.
     struct Usage {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_MEMORY_USAGE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Memory.Usage";
+
         std::int64_t bytes{};
         std::int64_t peak{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreMemoryUsage toC(const Usage& value) noexcept {
             HaylenCoreMemoryUsage result{};
-            result.header.type = HAYLEN_CORE_MEMORY_USAGE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.bytes = value.bytes;
             result.peak = value.peak;
@@ -38,6 +41,9 @@ class MemoryClient final {
 
     // The memory of one category, with its name.
     struct Category {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_MEMORY_CATEGORY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Memory.Category";
+
         HaylenName name{};
         std::int64_t bytes{};
         std::int64_t peak{};
@@ -45,7 +51,7 @@ class MemoryClient final {
 
         [[nodiscard]] static HaylenCoreMemoryCategory toC(const Category& value) noexcept {
             HaylenCoreMemoryCategory result{};
-            result.header.type = HAYLEN_CORE_MEMORY_CATEGORY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = value.name;
             result.bytes = value.bytes;

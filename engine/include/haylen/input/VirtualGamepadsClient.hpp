@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `9a51c0d5c9b06e8a9a0ad36fc6908f7e45c35cd2fa098aa2e30b48cf74db3f99`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4c1d73a84ecaebc652292452549391fbe0a7bbb60150048b0fd6702e1fb269db`.
 #pragma once
 
 #include <cstdint>
@@ -19,13 +19,16 @@ class VirtualGamepadsClient final {
   public:
     // What a virtual gamepad is.
     struct Description {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_VIRTUAL_GAMEPADS_DESCRIPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.VirtualGamepads.Description";
+
         std::string_view name{};
         GamepadLabels labels{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputVirtualGamepadsDescription toC(const Description& value) noexcept {
             HaylenInputVirtualGamepadsDescription result{};
-            result.header.type = HAYLEN_INPUT_VIRTUAL_GAMEPADS_DESCRIPTION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.labels = static_cast<std::uint32_t>(value.labels);
@@ -42,13 +45,16 @@ class VirtualGamepadsClient final {
 
     // The buttons and axes of a virtual gamepad.
     struct State {
+        static constexpr std::uint64_t kType = HAYLEN_INPUT_VIRTUAL_GAMEPADS_STATE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.input.VirtualGamepads.State";
+
         std::span<const bool> buttons{};
         std::span<const float> axes{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputVirtualGamepadsState toC(const State& value) noexcept {
             HaylenInputVirtualGamepadsState result{};
-            result.header.type = HAYLEN_INPUT_VIRTUAL_GAMEPADS_STATE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.buttons = value.buttons.data();
             result.buttonsCount = value.buttons.size();

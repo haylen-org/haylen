@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `aa470ab27bb675cef3abb2383ed63c3a163e55e5dc65a355d8b7f5f16a43a000`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `685cb41b818974657a9e5e62ebdd86b6a4aedc21c5bf0a0b88fd30b13b5482ac`.
 #pragma once
 
 #include <cstdint>
@@ -15,12 +15,15 @@ class LifetimesClient final {
   public:
     // How an owner is made.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Lifetimes.Options";
+
         HaylenOwner parent{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreLifetimesOptions toC(const Options& value) noexcept {
             HaylenCoreLifetimesOptions result{};
-            result.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.parent = value.parent;
             return result;
@@ -35,12 +38,15 @@ class LifetimesClient final {
 
     // An owner that ended, which a callback of `addEndAction` receives.
     struct Ended {
+        static constexpr std::uint64_t kType = HAYLEN_CORE_LIFETIMES_ENDED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.core.Lifetimes.Ended";
+
         HaylenOwner target{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreLifetimesEnded toC(const Ended& value) noexcept {
             HaylenCoreLifetimesEnded result{};
-            result.header.type = HAYLEN_CORE_LIFETIMES_ENDED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.target = value.target;
             return result;

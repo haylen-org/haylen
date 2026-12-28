@@ -9,6 +9,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ByteReader.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/net/Failure.hpp"
@@ -88,7 +89,7 @@ void LobbyPeer::forward(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
         const Reading& reading = *static_cast<const Reading*>(user);
-        reading.peer->followRead(PeerClient::Event::fromC(*static_cast<const HaylenNetPeerEvent*>(item)));
+        reading.peer->followRead(core::ContractStruct::read<PeerClient::Event>(item));
         reading.sink.write(reading.sink.user, item);
     });
     // clang-format on

@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `33c1b050bab76ac1e8fe8692dd90d5f2ff63b1cf42a66c0c5334bdd85a731c3a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `a5b429c07a0afc8492b9bebea6007732ad5a97493fd0cc4af075de089359ba33`.
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPhysics3D.h"
@@ -13,13 +14,16 @@ namespace haylen::physics3d {
 
 // The position and the rotation of a body, a character, a wheel or a shape that a query places.
 struct BodyTransform3D {
+    static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_BODY_TRANSFORM3D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.physics3d.BodyTransform3D";
+
     haylen::math::Vec3 position{};
     haylen::math::Quat rotation{};
     const HaylenStruct* next = nullptr;
 
     [[nodiscard]] static HaylenPhysics3DBodyTransform3D toC(const BodyTransform3D& value) noexcept {
         HaylenPhysics3DBodyTransform3D result{};
-        result.header.type = HAYLEN_PHYSICS3D_BODY_TRANSFORM3D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.position = haylen::core::ContractValues::toC(value.position);
         result.rotation = haylen::core::ContractValues::toC(value.rotation);

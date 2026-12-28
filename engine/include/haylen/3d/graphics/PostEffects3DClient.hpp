@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `3b6a98f94193ba798d90ab87f069282cda7ee05496523874bd1e726b383fe031`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `b13a3e9157acf0772ab4177f58d2ac64b5242da6c656b18de5274b5e49d6632d`.
 #pragma once
 
 #include <array>
@@ -28,13 +28,16 @@ class PostEffects3DClient final {
 
     // A pass of an effect, which reads the image of the pass before it, the first one the image of the view, while the last one draws the result at the size of the view.
     struct Pass {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_POST_EFFECTS3D_PASS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.PostEffects3D.Pass";
+
         std::span<const HaylenString> features{};
         std::uint32_t scale{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DPostEffects3DPass toC(const Pass& value) noexcept {
             HaylenGraphics3DPostEffects3DPass result{};
-            result.header.type = HAYLEN_GRAPHICS3D_POST_EFFECTS3D_PASS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.features = value.features.data();
             result.featuresCount = value.features.size();
@@ -52,6 +55,9 @@ class PostEffects3DClient final {
 
     // How an effect runs.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_POST_EFFECTS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.PostEffects3D.Options";
+
         std::span<const std::byte> shader{};
         PostEffects3DClient::Stage stage{};
         std::span<const HaylenGraphics3DPostEffects3DPass> passes{};
@@ -59,7 +65,7 @@ class PostEffects3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DPostEffects3DOptions toC(const Options& value) noexcept {
             HaylenGraphics3DPostEffects3DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_POST_EFFECTS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shader = haylen::core::ContractValues::toC(value.shader);
             result.stage = static_cast<std::uint32_t>(value.stage);

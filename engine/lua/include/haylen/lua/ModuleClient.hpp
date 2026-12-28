@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `a3b8eb9599ff2fd7e06fa33af4f6a9ae5d259e81ff67bda811a7002a9750ffb1`.
+// The command "haylen engine contract" generates this file from `engine/contract/lua.json`, and the digest of the rest of the file is `3c35d4cbf21ccd9311c37968fd75e84b71a06f3804a78c3efb156186b12e93a4`.
 #pragma once
 
 #include <cstdint>
@@ -16,13 +16,16 @@ class ModuleClient final {
   public:
     // A named object of a module of objects.
     struct Field {
+        static constexpr std::uint64_t kType = HAYLEN_LUA_MODULE_FIELD_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.lua.Module.Field";
+
         std::string_view name{};
         HaylenInstance object{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenLuaModuleField toC(const Field& value) noexcept {
             HaylenLuaModuleField result{};
-            result.header.type = HAYLEN_LUA_MODULE_FIELD_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             result.object = value.object;

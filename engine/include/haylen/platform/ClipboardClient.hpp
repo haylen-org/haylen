@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cceb2911f5d5a053ecbcd43babc119848bedcee39c1309f5bbe5a1ae892642e5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `94b1c7ec70203bca4057f5d68371f7d163cf88558783b073dbe7c491b4360f54`.
 #pragma once
 
 #include <cstdint>
@@ -20,13 +20,16 @@ class ClipboardClient final {
   public:
     // What a read of the clipboard found.
     struct Contents {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_CLIPBOARD_CONTENTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.Clipboard.Contents";
+
         Answer answer{};
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformClipboardContents toC(const Contents& value) noexcept {
             HaylenPlatformClipboardContents result{};
-            result.header.type = HAYLEN_PLATFORM_CLIPBOARD_CONTENTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.answer = Answer::toC(value.answer);
             result.text = haylen::core::ContractValues::toC(value.text);

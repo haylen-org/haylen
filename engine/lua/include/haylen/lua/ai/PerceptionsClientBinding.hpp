@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `98419035dfbd7034af0a3837a5aeed5e0c9742e5c67981e7cbf83a779db5f83c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c96632111227ef0f382c3fadc3515963da0d570af6533e7c210b11e74f6bcd05`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 
 #include "haylen/ai/PerceptionsClient.hpp"
 #include "haylen/ai/Sense.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -149,11 +150,11 @@ class PerceptionsClientBinding final {
     }
 
     static void pushCAiPerceptionsEvent(lua_State* L, const void* value) {
-        pushAiPerceptionsEvent(L, haylen::ai::PerceptionsClient::Event::fromC(*static_cast<const HaylenAiPerceptionsEvent*>(value)));
+        pushAiPerceptionsEvent(L, haylen::core::ContractStruct::read<haylen::ai::PerceptionsClient::Event>(value));
     }
 
     static void pushCAiPerceptionsRecord(lua_State* L, const void* value) {
-        pushAiPerceptionsRecord(L, haylen::ai::PerceptionsClient::Record::fromC(*static_cast<const HaylenAiPerceptionsRecord*>(value)));
+        pushAiPerceptionsRecord(L, haylen::core::ContractStruct::read<haylen::ai::PerceptionsClient::Record>(value));
     }
 
     [[nodiscard]] static haylen::ai::PerceptionsClient::Options readAiPerceptionsOptions(lua_State* L, int index) {

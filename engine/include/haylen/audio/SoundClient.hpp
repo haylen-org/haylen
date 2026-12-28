@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0abf803844904c20cde59c64a9d2270a9d43410b0ef6a5c6dcd07153d98d0d46`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `26b16faf7210b0efeb90ab02b7d995bc9feca6fe1d4d6c7d439e267a19e461fe`.
 #pragma once
 
 #include <cstdint>
@@ -16,6 +16,9 @@ class SoundClient final {
   public:
     // What a sound holds.
     struct Info {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_SOUND_INFO_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Sound.Info";
+
         std::uint32_t sampleRate{};
         std::uint32_t channels{};
         std::uint64_t frames{};
@@ -24,7 +27,7 @@ class SoundClient final {
 
         [[nodiscard]] static HaylenAudioSoundInfo toC(const Info& value) noexcept {
             HaylenAudioSoundInfo result{};
-            result.header.type = HAYLEN_AUDIO_SOUND_INFO_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.sampleRate = value.sampleRate;
             result.channels = value.channels;

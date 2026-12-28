@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `a531ff64a798a796ae5b1434216492858dd637723f139b13856a8b440892ac1c`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `cfe401705d810d4f4c8d8f6a93eb95a8d4aeb1e3e0ff26eb4d4fcef0ffa61ffc`.
 #pragma once
 
 #include <array>
@@ -47,6 +47,9 @@ class NavMesh2DClient final {
 
     // How a query searches the mesh, which the engine checked.
     struct Query {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_QUERY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.Query";
+
         AreaCosts2D filter{};
         haylen::math::Vec2 searchExtents{};
         std::uint32_t maxNodes{};
@@ -57,7 +60,7 @@ class NavMesh2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DQuery toC(const Query& value) noexcept {
             HaylenNavigation2DNavMesh2DQuery result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_QUERY_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.filter = AreaCosts2D::toC(value.filter);
             result.searchExtents = haylen::core::ContractValues::toC(value.searchExtents);
@@ -82,6 +85,9 @@ class NavMesh2DClient final {
 
     // A point on the mesh, or no point.
     struct Location {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_LOCATION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.Location";
+
         bool found{};
         haylen::math::Vec2 position{};
         std::uint64_t polygon{};
@@ -90,7 +96,7 @@ class NavMesh2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DLocation toC(const Location& value) noexcept {
             HaylenNavigation2DNavMesh2DLocation result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_LOCATION_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -111,13 +117,16 @@ class NavMesh2DClient final {
 
     // A point of a path.
     struct PathPoint {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_PATH_POINT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.PathPoint";
+
         haylen::math::Vec2 position{};
         std::uint32_t link{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DPathPoint toC(const PathPoint& value) noexcept {
             HaylenNavigation2DNavMesh2DPathPoint result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_PATH_POINT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
             result.link = value.link;
@@ -134,13 +143,16 @@ class NavMesh2DClient final {
 
     // How a path reaches its goal.
     struct PathFacts {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_PATH_FACTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.PathFacts";
+
         NavMesh2DClient::PathStatus status{};
         float length{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DPathFacts toC(const PathFacts& value) noexcept {
             HaylenNavigation2DNavMesh2DPathFacts result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_PATH_FACTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.status = static_cast<std::uint32_t>(value.status);
             result.length = value.length;
@@ -157,6 +169,9 @@ class NavMesh2DClient final {
 
     // Where a ray along the mesh stopped, or no hit when it reached its end.
     struct Hit {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.Hit";
+
         bool hit{};
         haylen::math::Vec2 point{};
         haylen::math::Vec2 normal{};
@@ -167,7 +182,7 @@ class NavMesh2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DHit toC(const Hit& value) noexcept {
             HaylenNavigation2DNavMesh2DHit result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.hit = value.hit;
             result.point = haylen::core::ContractValues::toC(value.point);
@@ -192,6 +207,9 @@ class NavMesh2DClient final {
 
     // The closest wall within a radius of a point, or no wall.
     struct WallHit {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_WALL_HIT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.WallHit";
+
         bool found{};
         float distance{};
         haylen::math::Vec2 position{};
@@ -200,7 +218,7 @@ class NavMesh2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DWallHit toC(const WallHit& value) noexcept {
             HaylenNavigation2DNavMesh2DWallHit result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_WALL_HIT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.distance = value.distance;
@@ -221,6 +239,9 @@ class NavMesh2DClient final {
 
     // An obstacle that carves the mesh, which the engine checked, in the units of the world and radians.
     struct Obstacle {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_OBSTACLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.Obstacle";
+
         NavMesh2DClient::ObstacleShape shape{};
         haylen::math::Vec2 position{};
         float radius{};
@@ -231,7 +252,7 @@ class NavMesh2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DObstacle toC(const Obstacle& value) noexcept {
             HaylenNavigation2DNavMesh2DObstacle result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_OBSTACLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.shape = static_cast<std::uint32_t>(value.shape);
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -257,13 +278,16 @@ class NavMesh2DClient final {
 
     // An obstacle, or no obstacle.
     struct FoundObstacle {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_FOUND_OBSTACLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.FoundObstacle";
+
         bool found{};
         NavMesh2DClient::Obstacle obstacle{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DFoundObstacle toC(const FoundObstacle& value) noexcept {
             HaylenNavigation2DNavMesh2DFoundObstacle result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_FOUND_OBSTACLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.obstacle = NavMesh2DClient::Obstacle::toC(value.obstacle);
@@ -280,13 +304,16 @@ class NavMesh2DClient final {
 
     // A link, or no link.
     struct FoundLink {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_FOUND_LINK_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.FoundLink";
+
         bool found{};
         Link2D link{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DFoundLink toC(const FoundLink& value) noexcept {
             HaylenNavigation2DNavMesh2DFoundLink result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_FOUND_LINK_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.found = value.found;
             result.link = Link2D::toC(value.link);
@@ -303,6 +330,9 @@ class NavMesh2DClient final {
 
     // How much the mesh holds now.
     struct Counts {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_COUNTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.Counts";
+
         std::uint32_t polygons{};
         std::uint32_t obstacles{};
         std::uint32_t links{};
@@ -312,7 +342,7 @@ class NavMesh2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DCounts toC(const Counts& value) noexcept {
             HaylenNavigation2DNavMesh2DCounts result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_COUNTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.polygons = value.polygons;
             result.obstacles = value.obstacles;
@@ -335,6 +365,9 @@ class NavMesh2DClient final {
 
     // What a mesh keeps from its bake on.
     struct Facts {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_FACTS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.Facts";
+
         BakeSettings2D settings{};
         haylen::math::Rect2D bounds{};
         std::uint32_t tiles{};
@@ -342,7 +375,7 @@ class NavMesh2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DFacts toC(const Facts& value) noexcept {
             HaylenNavigation2DNavMesh2DFacts result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_FACTS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.settings = BakeSettings2D::toC(value.settings);
             result.bounds = haylen::core::ContractValues::toC(value.bounds);
@@ -361,12 +394,15 @@ class NavMesh2DClient final {
 
     // The name of an area.
     struct Area {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_AREA_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.Area";
+
         std::string_view name{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DArea toC(const Area& value) noexcept {
             HaylenNavigation2DNavMesh2DArea result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_AREA_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
             return result;
@@ -381,12 +417,15 @@ class NavMesh2DClient final {
 
     // A piece of the bytes of a file.
     struct Piece {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_PIECE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.Piece";
+
         std::span<const std::byte> data{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DPiece toC(const Piece& value) noexcept {
             HaylenNavigation2DNavMesh2DPiece result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_PIECE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.data = haylen::core::ContractValues::toC(value.data);
             return result;
@@ -401,6 +440,9 @@ class NavMesh2DClient final {
 
     // A triangle of a mesh.
     struct Triangle {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_TRIANGLE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.Triangle";
+
         haylen::math::Vec2 a{};
         haylen::math::Vec2 b{};
         haylen::math::Vec2 c{};
@@ -409,7 +451,7 @@ class NavMesh2DClient final {
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DTriangle toC(const Triangle& value) noexcept {
             HaylenNavigation2DNavMesh2DTriangle result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_TRIANGLE_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.a = haylen::core::ContractValues::toC(value.a);
             result.b = haylen::core::ContractValues::toC(value.b);
@@ -430,13 +472,16 @@ class NavMesh2DClient final {
 
     // How the rebuilds of a mesh ended.
     struct Settled {
+        static constexpr std::uint64_t kType = HAYLEN_NAVIGATION2D_NAV_MESH2D_SETTLED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.navigation2d.NavMesh2D.Settled";
+
         std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation2DNavMesh2DSettled toC(const Settled& value) noexcept {
             HaylenNavigation2DNavMesh2DSettled result{};
-            result.header.type = HAYLEN_NAVIGATION2D_NAV_MESH2D_SETTLED_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);

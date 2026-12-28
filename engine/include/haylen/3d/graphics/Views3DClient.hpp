@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `169e77438b8e94068bef435c96afe44435a7328651b31b4a5f83fb8eecec2a68`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `d9e49f2a1534803ae67d9d2271cb22c2dd32b0dbea124e2046d007fbb3edbfe8`.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +17,9 @@ class Views3DClient final {
   public:
     // Where a view draws. A struct of zeros draws into the screen, or into the capture that is open.
     struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS3D_VIEWS3D_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics3d.Views3D.Options";
+
         HaylenHandle target{};
         haylen::math::Color clear{0.0F, 0.0F, 0.0F, 0.0F};
         std::int32_t order{};
@@ -26,7 +29,7 @@ class Views3DClient final {
 
         [[nodiscard]] static HaylenGraphics3DViews3DOptions toC(const Options& value) noexcept {
             HaylenGraphics3DViews3DOptions result{};
-            result.header.type = HAYLEN_GRAPHICS3D_VIEWS3D_OPTIONS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.target = value.target;
             result.clear = haylen::core::ContractValues::toC(value.clear);

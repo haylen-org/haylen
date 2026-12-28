@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7f43a1f9eab0484fa82ef340a771ce7d31f3af5b33744be24c516814411a9d37`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `32518390d62590f72c6a0d1389b49f63637321600978796b58c9fe947503cda4`.
 #pragma once
 
 #include <array>
@@ -41,6 +41,9 @@ class PeerClient final {
 
     // What happened in the session, with what it carries.
     struct Event {
+        static constexpr std::uint64_t kType = HAYLEN_NET_PEER_EVENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Peer.Event";
+
         PeerClient::EventKind kind{};
         std::uint32_t player{};
         PeerClient::Channel channel{};
@@ -50,7 +53,7 @@ class PeerClient final {
 
         [[nodiscard]] static HaylenNetPeerEvent toC(const Event& value) noexcept {
             HaylenNetPeerEvent result{};
-            result.header.type = HAYLEN_NET_PEER_EVENT_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.player = value.player;
@@ -73,6 +76,9 @@ class PeerClient final {
 
     // How the connection to a player performs.
     struct Stats {
+        static constexpr std::uint64_t kType = HAYLEN_NET_PEER_STATS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Peer.Stats";
+
         double roundTrip{};
         float loss{};
         std::uint64_t sentBytes{};
@@ -82,7 +88,7 @@ class PeerClient final {
 
         [[nodiscard]] static HaylenNetPeerStats toC(const Stats& value) noexcept {
             HaylenNetPeerStats result{};
-            result.header.type = HAYLEN_NET_PEER_STATS_TYPE;
+            result.header.type = kType;
             result.header.next = value.next;
             result.roundTrip = value.roundTrip;
             result.loss = value.loss;

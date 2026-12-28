@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cd8e1cabc696a0cdee68185756aaf7e1d5323e67d5b79a6edf2d621d8233ee46`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `85709ef2ddaf2a5789e957e2fb7397b19243fa6771a129784e2ad00e357018f2`.
 #pragma once
 
 #include <array>
@@ -6,6 +6,7 @@
 #include <lua.hpp>
 #include <span>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -77,15 +78,15 @@ class LanguageSegmenterClientBinding final {
     }
 
     static void pushCTextLanguageSegmenterCharacterStart(lua_State* L, const void* value) {
-        pushTextLanguageSegmenterCharacterStart(L, haylen::text::LanguageSegmenterClient::CharacterStart::fromC(*static_cast<const HaylenTextLanguageSegmenterCharacterStart*>(value)));
+        pushTextLanguageSegmenterCharacterStart(L, haylen::core::ContractStruct::read<haylen::text::LanguageSegmenterClient::CharacterStart>(value));
     }
 
     static void pushCTextLanguageSegmenterLineBreak(lua_State* L, const void* value) {
-        pushTextLanguageSegmenterLineBreak(L, haylen::text::LanguageSegmenterClient::LineBreak::fromC(*static_cast<const HaylenTextLanguageSegmenterLineBreak*>(value)));
+        pushTextLanguageSegmenterLineBreak(L, haylen::core::ContractStruct::read<haylen::text::LanguageSegmenterClient::LineBreak>(value));
     }
 
     static void pushCTextLanguageSegmenterScriptRun(lua_State* L, const void* value) {
-        pushTextLanguageSegmenterScriptRun(L, haylen::text::LanguageSegmenterClient::ScriptRun::fromC(*static_cast<const HaylenTextLanguageSegmenterScriptRun*>(value)));
+        pushTextLanguageSegmenterScriptRun(L, haylen::core::ContractStruct::read<haylen::text::LanguageSegmenterClient::ScriptRun>(value));
     }
 
     static void pushTextLanguageSegmenterCharacterStart(lua_State* L, const haylen::text::LanguageSegmenterClient::CharacterStart& value) {

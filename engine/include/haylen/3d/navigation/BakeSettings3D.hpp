@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `47eacd4161ccdbbf1532ecbd9df9edca24275790623f82a6a8df87e720a30b6a`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `b602cd5f95fe4c0a01b5a6143294d6dbdbdc5444b340c6737a689a11bbc9e4e9`.
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "haylen/3d/navigation/Partition3D.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -13,6 +14,9 @@ namespace haylen::navigation3d {
 
 // How a mesh bakes, which the engine checked, in meters and radians.
 struct BakeSettings3D {
+    static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_BAKE_SETTINGS3D_TYPE;
+    static constexpr std::string_view kTypeName = "haylen.navigation3d.BakeSettings3D";
+
     float cellSize{};
     float cellHeight{};
     float agentHeight{};
@@ -39,7 +43,7 @@ struct BakeSettings3D {
 
     [[nodiscard]] static HaylenNavigation3DBakeSettings3D toC(const BakeSettings3D& value) noexcept {
         HaylenNavigation3DBakeSettings3D result{};
-        result.header.type = HAYLEN_NAVIGATION3D_BAKE_SETTINGS3D_TYPE;
+        result.header.type = kType;
         result.header.next = value.next;
         result.cellSize = value.cellSize;
         result.cellHeight = value.cellHeight;
