@@ -16,7 +16,7 @@ class LandTests: HaylenUiTestCase {
 
     func testTheRainToolTakesTheCloudToTheFinger() throws {
         tap("Rain")
-        waitFor(element("Hold the cloud over dry land and let it rain"))
+        waitFor(element("Hold the cloud over dry land"))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5)).press(forDuration: 3)
         waitFor(element("Now pick Raise"))
         try saveScreenshot("rained")

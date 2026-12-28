@@ -2,7 +2,7 @@
 local config = {}
 
 -- The block of land and sea: its radius, the cells of its grid along each side, the lowest bed, the highest peak and how fast the ground may climb from a cell to the next before it slides.
-config.land = {radius = 0.4, cells = 64, bed = -0.045, peak = 0.15, steepest = 0.0115}
+config.land = {radius = 0.4, cells = 64, bed = -0.045, peak = 0.15, steepest = 0.0084}
 
 -- Where the block stands: the bottom of its cut, the top of the table and the floor of the terrace.
 config.stand = {cut = -0.108, table = -0.138, floor = -0.89}

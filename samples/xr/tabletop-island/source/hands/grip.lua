@@ -99,12 +99,10 @@ function Grip:release()
     self.over = nil
 end
 
+-- Lets a seed fall on a point, where it grows or, without room or on bare snow, turns to dust.
 function Grip:sow(x, z)
     local plant = self.island.plants:sow(x, z)
-    if plant then
-        self.on('sow', m.vec3(x, math.max(0, self.island.land:heightAt(x, z)), z), plant)
-    end
-    return plant
+    self.on(plant and 'sow' or 'refuse', m.vec3(x, math.max(0, self.island.land:heightAt(x, z)), z), plant)
 end
 
 -- What each kind of hold does in a frame.

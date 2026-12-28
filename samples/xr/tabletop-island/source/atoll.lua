@@ -110,6 +110,7 @@ Atoll.answers = {
     grab = {sound = 'grab'},
     seed = {sound = 'seed'},
     sow = {sound = 'sow', particles = 'puff', count = 5, tried = 'plant'},
+    refuse = {particles = 'earth', count = 6},
     lift = {sound = 'lift', voice = true},
     drop = {sound = 'drop', particles = 'puff', count = 4},
     time = {tried = 'time'},

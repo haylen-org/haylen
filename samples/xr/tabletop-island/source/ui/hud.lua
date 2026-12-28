@@ -13,8 +13,8 @@ local Hud = haylen.class('Hud')
 
 Hud.tools = {
     {id = 'raise', text = 'Raise', hint = 'Press the land and hold to raise it'},
-    {id = 'rain', text = 'Rain', hint = 'Hold the cloud over dry land and let it rain'},
-    {id = 'plant', text = 'Plant', hint = 'Drop seeds and see what each place makes of them'},
+    {id = 'rain', text = 'Rain', hint = 'Hold the cloud over dry land'},
+    {id = 'plant', text = 'Plant', hint = 'Drop seeds on the land or in the water'},
     {id = 'lower', text = 'Lower', hint = 'Dig a bay and let the sea in'},
     {id = 'time', text = 'Time', hint = 'Drag the sun along its arch'},
 }

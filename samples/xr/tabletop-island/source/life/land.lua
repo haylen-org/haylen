@@ -7,9 +7,9 @@ local config = require('config')
 
 local Land = haylen.class('Land')
 
--- How often a change lets the steep ground around it slide, and the share of the excess that slides each time.
+-- How often a change lets the steep ground around it slide, and the share of the excess that slides each time. Ground also slides across the corners of the cells, by the farther way between their middles, so a hill stays round.
 Land.slides = 3
-Land.slideShare = 0.24
+Land.slideShare = 0.13
 
 function Land:init()
     self.heights = Grid.field(config.land.bed)
@@ -48,28 +48,35 @@ end
 
 -- Lets the ground of a block of cells slide toward its lower neighbors wherever it climbs faster than earth holds.
 function Land:slide(left, right, back, front)
-    local heights, side = self.heights, Grid.side
-    local steepest, share = config.land.steepest, Land.slideShare
-    left, back = math.max(left - 1, 0), math.max(back - 1, 0)
+    local side, steepest = Grid.side, config.land.steepest
+    left, back = math.max(left - 1, 1), math.max(back - 1, 0)
     right, front = math.min(right + 1, side - 2), math.min(front + 1, side - 2)
+    local across = steepest * math.sqrt(2)
     for row = back, front do
         for column = left, right do
             local cell = row * side + column + 1
-            for beside = cell + 1, cell + side, side - 1 do
-                local excess = heights[cell] - heights[beside]
-                local slid = 0
-                if excess > steepest then
-                    slid = (excess - steepest) * share
-                elseif excess < -steepest then
-                    slid = (excess + steepest) * share
-                end
-                if slid ~= 0 then
-                    heights[cell] = heights[cell] - slid
-                    heights[beside] = heights[beside] + slid
-                end
-            end
+            self:slideBetween(cell, cell + 1, steepest)
+            self:slideBetween(cell, cell + side, steepest)
+            self:slideBetween(cell, cell + side + 1, across)
+            self:slideBetween(cell, cell + side - 1, across)
         end
     end
+end
+
+-- Moves a share of what two cells differ by more than the ground holds from the higher one to the lower one.
+function Land:slideBetween(first, second, most)
+    local heights = self.heights
+    local excess = heights[first] - heights[second]
+    local slid = 0
+    if excess > most then
+        slid = (excess - most) * Land.slideShare
+    elseif excess < -most then
+        slid = (excess + most) * Land.slideShare
+    else
+        return
+    end
+    heights[first] = heights[first] - slid
+    heights[second] = heights[second] + slid
 end
 
 function Land:heightAt(x, z)

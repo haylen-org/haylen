@@ -1,4 +1,4 @@
--- The land as the rays of the controllers feel it: a coarse sheet over the ground that no camera shows, so a beam ends where it meets the island. It follows the land while a session runs.
+-- What the rays of the controllers feel and no camera shows: a coarse sheet over the land, which follows it while a session runs, and flat rounds on the table and on the floor. So a beam ends where it meets the island, and the arc of a step on the floor.
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -34,7 +34,17 @@ function TouchSheet:init(world, land)
     self:measure()
     local box = m.box3d({-config.land.radius, -0.01, -config.land.radius}, {config.land.radius, config.land.peak + 0.01, config.land.radius})
     self.mesh = graphics3d.newMesh({positions = self.positions, indices = indices, dynamic = true, pickable = true, bounds = box})
-    self.instance = world:add({mesh = self.mesh, materials = {graphics3d.newMaterial({model = 'unlit'})}, layers = TouchSheet.layer, castsShadows = false})
+    self.material = graphics3d.newMaterial({model = 'unlit'})
+    world:add({mesh = self.mesh, materials = {self.material}, layers = TouchSheet.layer, castsShadows = false})
+    self:addRound(world, 0.65, config.stand.table)
+    self:addRound(world, 2.75, config.stand.floor)
+end
+
+-- A flat round at a height, as thin as a sheet of paper.
+function TouchSheet:addRound(world, radius, height)
+    local thin = 0.001
+    local mesh = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = radius, bottomRadius = radius, height = thin, radialSegments = 48}), {pickable = true})
+    world:add({mesh = mesh, materials = {self.material}, transform = m.compose({0, height - thin / 2, 0}), layers = TouchSheet.layer, castsShadows = false})
 end
 
 function TouchSheet:measure()

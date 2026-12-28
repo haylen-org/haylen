@@ -9,8 +9,8 @@ local config = require('config')
 
 local Teleport = haylen.class('Teleport')
 
--- The throw of a hand, and the speed that carries a straight aim across the terrace within the time of its flight.
-Teleport.speed = 5
+-- The throw of a hand, short enough for the terrace, and the speed that carries a straight aim across the terrace within the time of its flight.
+Teleport.speed = 3.1
 Teleport.gravity = 9.81
 Teleport.straightSpeed = 9
 Teleport.segments = 28
