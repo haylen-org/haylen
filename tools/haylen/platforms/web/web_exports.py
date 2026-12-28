@@ -10,6 +10,8 @@ class WebExports:
     """The list of the symbols that the dynamic runtime of the web SDK exports to the side modules of the engine parts of plugins: every symbol that a static library of its tree needs and that no library of the tree defines, which is what the engine and its dependencies take from the C and C++ libraries of Emscripten. A prebuilt engine part reaches the engine through the tables of the plugin contract alone, so the C and C++ libraries are all that a side module imports from the runtime, and the link of the runtime exports each listed symbol that it defines. The list sits in the slice of the dynamic runtime of the web SDK, where `haylen plugin package` checks the imports of every side module against it."""
 
     FILE = "haylen-dynamic-exports.txt"
+    # The option that makes the linker export a symbol only when the runtime defines it.
+    OPTION = "-Wl,--export-if-defined="
     # The imports of a side module that the dynamic linker of Emscripten gives every module itself: its memory, its table, the bases of its data and functions, the stack pointer and the tags of C++ exceptions and of `longjmp`.
     LINKER = frozenset({"memory", "__indirect_function_table", "__memory_base", "__table_base", "__stack_pointer", "__cpp_exception", "__c_longjmp"})
 
@@ -27,14 +29,14 @@ class WebExports:
 
     @staticmethod
     def write(path: Path, names: Iterable[str]) -> None:
-        """Writes one name in each line, the form of the response files of the settings of Emscripten."""
-        path.write_text("".join(f"{name}\n" for name in names), encoding="utf-8")
+        """Writes the option that exports each name in a line of its own, the form of the response files of Emscripten, whose link of the runtime takes the whole list from the file."""
+        path.write_text("".join(f"{WebExports.OPTION}{name}\n" for name in names), encoding="utf-8")
 
     @staticmethod
     def read(path: Path) -> frozenset[str]:
         if not path.is_file():
             raise BuildError(f'The web SDK lacks the list of the exports of its dynamic runtime, `{Repository.shown(path)}`. Build it again with "haylen sdk build --target web --dynamic-runtime".')
-        return frozenset(line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+        return frozenset(line.removeprefix(WebExports.OPTION) for line in path.read_text(encoding="utf-8").splitlines())
 
     @staticmethod
     def check(title: str, file: Path, imports: Iterable[str], exports: frozenset[str]) -> None:

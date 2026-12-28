@@ -44,7 +44,7 @@ function(haylen_link_runtime_platform target scope)
     # The runtime exports the functions that its scripts call, which `platform/web/haylen-exports.txt` lists. The dynamic runtime of the web SDK is the main module of the side modules of plugins, which reach the engine through the tables of the plugin contract alone, so it also exports the functions of the C and C++ libraries that the engine links, which the list that the engine port writes into its tree names, as `docs/tools/build.md` describes.
     set(exports "${HAYLEN_ENGINE_DIR}/platform/web/haylen-exports.txt")
     if(HAYLEN_WEB_DYNAMIC_RUNTIME)
-      target_link_options(${target} INTERFACE -sMAIN_MODULE=2 "-sEXPORT_IF_DEFINED=@${HAYLEN_WEB_DYNAMIC_EXPORTS}")
+      target_link_options(${target} INTERFACE -sMAIN_MODULE=2 "@${HAYLEN_WEB_DYNAMIC_EXPORTS}")
       set_property(TARGET ${target} APPEND PROPERTY INTERFACE_LINK_DEPENDS "${HAYLEN_WEB_DYNAMIC_EXPORTS}")
     endif()
 

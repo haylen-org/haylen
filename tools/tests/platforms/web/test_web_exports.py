@@ -17,12 +17,12 @@ class WebExportsTest:
 
         assert names == ("malloc", "memcpy")
 
-    def test_writes_one_name_in_each_line_and_reads_them_back(self, tmp_path: Path):
+    def test_writes_an_option_of_the_linker_for_each_name_and_reads_the_names_back(self, tmp_path: Path):
         path = tmp_path / WebExports.FILE
 
         WebExports.write(path, ("malloc", "memcpy"))
 
-        assert path.read_text(encoding="utf-8") == "malloc\nmemcpy\n"
+        assert path.read_text(encoding="utf-8") == "-Wl,--export-if-defined=malloc\n-Wl,--export-if-defined=memcpy\n"
         assert WebExports.read(path) == frozenset({"malloc", "memcpy"})
 
     def test_asks_to_build_the_sdk_again_without_the_list(self, tmp_path: Path):
