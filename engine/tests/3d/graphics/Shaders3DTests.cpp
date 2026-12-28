@@ -468,6 +468,8 @@ TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     const std::vector<std::string_view> softened{"lit", "shadows", "pcss"};
     const Features3D shadows = Features3D::readSection(core::Json::parse(R"({"features": ["shadows"]})"));
     EXPECT_EQ(shadows.findMissing(softened), "softShadows");
+    const std::vector<std::string_view> lamped{"lit", "shadows", "lampshadows"};
+    EXPECT_EQ(shadows.findMissing(lamped), "lampShadows");
     EXPECT_EQ(declared.findMissingPackage("occlusion3d"), "screenEffects");
     EXPECT_EQ(declared.findMissingPackage("mesh3d"), std::nullopt);
     EXPECT_EQ(declared.findMissingPackage("trail3d"), "vertexColors");
@@ -489,7 +491,7 @@ TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     };
     // clang-format on
     EXPECT_EQ(error(R"({"features": "shadows"})"), "The value of \"graphics3d.features\" in \"haylen.json\" must be a list of the features of 3D the app draws with, such as [\"shadows\", \"materialTextures\"], or [] for an app without 3D.");
-    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"contours\", \"displayModels\", \"logarithmicDepth\", \"materialDisplacement\", \"materialExtensions\", \"materialTextures\", \"morphTargets\", \"outlines\", \"pathTracing\", \"readyMaterials\", \"screenEffects\", \"shadows\", \"simpleModels\", \"skinning\", \"softShadows\", \"stereoViews\", \"transmission\", \"transparentViews\", \"vertexColors\", \"weightedTransparency\", \"wireframes\" and \"worldEffects\".");
+    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"contours\", \"displayModels\", \"lampShadows\", \"logarithmicDepth\", \"materialDisplacement\", \"materialExtensions\", \"materialTextures\", \"morphTargets\", \"outlines\", \"pathTracing\", \"readyMaterials\", \"screenEffects\", \"shadows\", \"simpleModels\", \"skinning\", \"softShadows\", \"stereoViews\", \"transmission\", \"transparentViews\", \"vertexColors\", \"weightedTransparency\", \"wireframes\" and \"worldEffects\".");
     EXPECT_EQ(error(R"({"features": ["shadows", "shadows"]})"), "The feature \"shadows\" appears twice in \"graphics3d.features\" in \"haylen.json\".");
 }
 

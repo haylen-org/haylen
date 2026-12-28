@@ -13,6 +13,7 @@
 @constant pcss HAYLEN_PCSS
 @constant moments HAYLEN_MOMENTS
 @constant worldeffects HAYLEN_WORLD_EFFECTS
+@constant lampshadows HAYLEN_LAMP_SHADOWS
 @feature depthmoments HAYLEN_DEPTH_MOMENTS
 @feature occlusion HAYLEN_OCCLUSION
 @feature transmission HAYLEN_TRANSMISSION
@@ -1020,6 +1021,7 @@ void main() {
 // The variants of a surface shader that declares none of its own. Unlit surfaces take texture coordinates, vertex colors and a mask, lit ones also normals with or without tangents, shadows and the light of the screen, transmissive ones read the shadows and the light of the screen always, the G-buffer takes what the hook reads with the motion, the revealage of weighted transparency what its alpha reads, and the shadow maps what the alpha of a mask reads with the moments of the variance filters, or what the color and alpha of a transparent surface read for the transmittance map, with the normals for its caustics, soft surfaces, which blend, take no mask, the blended surfaces of a view whose camera clears only its depth take what the other view variants take but a mask, with `additive`, and the mask of outlines takes what the G-buffer takes but the motion. Lit surfaces that read shadows take the soft filters of their lights, and every variant compiles with and without a skin and morph targets, which the shadow maps of depth also take as positions that a compute program bent, with `preskinned`. The views of two eyes that a pass of two views draws at once take every variant of the views, soft, transmissive and `additive` ones among them, the G-buffer of their depth prepass, the revealage and the mask of their outlines again with `stereo`, and the casters of their planar shadows without the moments and the transmittance.
 @variants * [uv] [color] [mask] [logdepth] [skin] [morph] [worldeffects]
 @variants * (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants * (lit) [normal|normal tangent] [uv] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] [morph] (lampshadows)
 @variants * (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants * (gbuffer) [normal|normal tangent] [uv] [color] [mask] [motion] [logdepth] [skin] [morph]
 @variants * (reveal) [normal|normal tangent] [uv] [color] [logdepth] [skin] [morph]
@@ -1027,6 +1029,7 @@ void main() {
 @variants * (caster) (transmittance) [uv] [color] [skin] [morph]
 @variants * (caster) (transmittance) (caustics) [normal|normal tangent] [uv] [color] [skin] [morph]
 @variants * (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph] [worldeffects]
+@variants * (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] [occlusion] (soft) [logdepth] [skin] [morph] (lampshadows)
 @variants * [uv] [color] (soft) [logdepth] [skin] [morph] [worldeffects]
 @variants * (outline) [normal|normal tangent] [uv] [color] [mask] [logdepth] [skin] [morph]
 @variants * (additive) [uv] [color] [logdepth] [skin] [morph]
@@ -1036,9 +1039,11 @@ void main() {
 @variants * (additive) [uv] [color] (soft) [logdepth] [skin] [morph]
 @variants * (stereo) [uv] [color] [mask] [logdepth] [skin] [morph] [worldeffects]
 @variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] [morph] (lampshadows)
 @variants * (stereo) (gbuffer) [normal|normal tangent] [uv] [color] [mask] [motion] [logdepth] [skin] [morph]
 @variants * (stereo) (caster) [uv] [color] [mask] [skin] [morph]
 @variants * (stereo) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph] [worldeffects]
+@variants * (stereo) (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] [occlusion] (soft) [logdepth] [skin] [morph] (lampshadows)
 @variants * (stereo) [uv] [color] (soft) [logdepth] [skin] [morph] [worldeffects]
 @variants * (stereo) (outline) [normal|normal tangent] [uv] [color] [mask] [logdepth] [skin] [morph]
 @variants * (stereo) (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]

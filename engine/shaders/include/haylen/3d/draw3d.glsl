@@ -355,8 +355,11 @@ float haylen_caustics_focus(vec3 world_position, vec3 normal, float ior) {
 @block haylen_world_effects3d
 #if defined(HAYLEN_ADDITIVE) || defined(HAYLEN_TRANSMISSION)
 const bool kHaylenWorldEffects = true;
+const bool kHaylenLampShadows = true;
 #else
 const bool kHaylenWorldEffects = HAYLEN_WORLD_EFFECTS;
+// The programs with the effects of the world read the shadows of the point and spot lights too, and the others only in a view where one of those lights casts a shadow.
+const bool kHaylenLampShadows = HAYLEN_WORLD_EFFECTS || HAYLEN_LAMP_SHADOWS;
 #endif
 @end
 

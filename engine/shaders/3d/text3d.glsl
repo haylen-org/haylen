@@ -82,6 +82,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 
 // A text blends its edges, so it draws with the variants of `additive` in a view whose camera clears only its depth.
 @variants surface3d (lit) (normal) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [mask] [logdepth] [worldeffects]
+@variants surface3d (lit) (normal) (uv) (color) (shadows) [pcss] [moments] [occlusion] [mask] [logdepth] (lampshadows)
 @variants surface3d (uv) (color) [mask] [logdepth] [worldeffects]
 @variants surface3d (additive) (lit) (normal) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (additive) (uv) (color) [logdepth]
@@ -91,6 +92,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (caster) (transmittance) (uv) (color)
 @variants surface3d (outline) (normal) (uv) (color) [mask] [logdepth]
 @variants surface3d (stereo) (lit) (normal) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [mask] [logdepth] [worldeffects]
+@variants surface3d (stereo) (lit) (normal) (uv) (color) (shadows) [pcss] [moments] [occlusion] [mask] [logdepth] (lampshadows)
 @variants surface3d (stereo) (uv) (color) [mask] [logdepth] [worldeffects]
 @variants surface3d (stereo) (additive) (lit) (normal) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (stereo) (additive) (uv) (color) [logdepth]

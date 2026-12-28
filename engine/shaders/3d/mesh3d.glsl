@@ -837,8 +837,10 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d [uv] [color] [mask] [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (extensions) [uv|projected] [color] [mask] [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] [morph] (lampshadows)
 @variants surface3d (lit) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants surface3d (lit) (extensions) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps|projected|normal projected] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (lit) (extensions) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps|projected|normal projected] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] [morph] (lampshadows)
 @variants surface3d (lit) (extensions) [maps|normal|normal maps|normal tangent maps|projected|normal projected] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants surface3d (additive) [uv] [color] [logdepth] [skin] [morph]
 @variants surface3d (additive) (extensions) [uv|projected] [color] [logdepth] [skin] [morph]
@@ -861,7 +863,9 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (stereo) [uv] [color] [mask] [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (stereo) (extensions) [uv|projected] [color] [mask] [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (stereo) (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (stereo) (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] [morph] (lampshadows)
 @variants surface3d (stereo) (lit) (extensions) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps|projected|normal projected] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (stereo) (lit) (extensions) [uv|maps|normal|normal uv|normal tangent uv|normal maps|normal tangent maps|projected|normal projected] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] [morph] (lampshadows)
 @variants surface3d (stereo) (gbuffer) [normal] [mask|uv mask|color mask|uv color mask] [motion] [logdepth] [skin] [morph]
 @variants surface3d (stereo) (gbuffer) (extensions) [normal] [mask|uv mask|color mask|uv color mask|projected mask|projected color mask] [motion] [logdepth] [skin] [morph]
 @variants surface3d (stereo) (caster) [mask|uv mask|color mask|uv color mask] [skin] [morph]
@@ -880,6 +884,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (stereo) (reveal) (extensions) [uv|projected] [color] [logdepth] [skin] [morph]
 @variants surface3d (extensions) (displaced) (normal) (uv) [color] [mask] [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] [morph] (lampshadows)
 @variants surface3d (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants surface3d (additive) (extensions) (displaced) (normal) (uv) [color] [logdepth] [skin] [morph]
 @variants surface3d (additive) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
@@ -891,6 +896,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (outline) (extensions) (displaced) (normal) (uv) [mask|color mask] [logdepth] [skin] [morph]
 @variants surface3d (stereo) (extensions) (displaced) (normal) (uv) [color] [mask] [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (stereo) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (stereo) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] [morph] (lampshadows)
 @variants surface3d (stereo) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants surface3d (stereo) (additive) (extensions) (displaced) (normal) (uv) [color] [logdepth] [skin] [morph]
 @variants surface3d (stereo) (additive) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
@@ -900,10 +906,12 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (stereo) (caster) (extensions) (displaced) (normal) (uv) [mask|color mask] [skin] [morph]
 @variants surface3d (stereo) (outline) (extensions) (displaced) (normal) (uv) [mask|color mask] [logdepth] [skin] [morph]
 @variants surface3d (lit) (simple) [maps|normal|normal uv|normal maps|extensions normal maps|extensions displaced normal maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (lit) (simple) [maps|normal|normal uv|normal maps|extensions normal maps|extensions displaced normal maps] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] [morph] (lampshadows)
 @variants surface3d (additive) (lit) (simple) [maps|normal|normal uv|normal maps|extensions normal maps|extensions displaced normal maps] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants surface3d (display) [maps|normal|normal uv|normal maps|extensions normal maps|extensions displaced normal maps] [color] [mask] [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (additive) (display) [maps|normal|normal uv|normal maps|extensions normal maps|extensions displaced normal maps] [color] [logdepth] [skin] [morph]
 @variants surface3d (stereo) (lit) (simple) [maps|normal|normal uv|normal maps|extensions normal maps|extensions displaced normal maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph] [worldeffects]
+@variants surface3d (stereo) (lit) (simple) [maps|normal|normal uv|normal maps|extensions normal maps|extensions displaced normal maps] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] [morph] (lampshadows)
 @variants surface3d (stereo) (additive) (lit) (simple) [maps|normal|normal uv|normal maps|extensions normal maps|extensions displaced normal maps] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants surface3d (stereo) (display) [maps|normal|normal uv|normal maps|extensions normal maps|extensions displaced normal maps] [color] [mask] [logdepth] [skin] [morph] [worldeffects]
 @variants surface3d (stereo) (additive) (display) [maps|normal|normal uv|normal maps|extensions normal maps|extensions displaced normal maps] [color] [logdepth] [skin] [morph]

@@ -372,6 +372,11 @@ std::optional<std::string> SurfaceVariants3D::findVariant(const graphics::Shader
         }
     } else if ((bits & SurfaceBits3D::kWorldEffectsBit) != 0) {
         asked.push_back(kWorldEffectsFeature);
+    } else if ((bits & SurfaceBits3D::kLampShadowsBit) != 0) {
+        // A source whose variants take the effects of the world and no lamp shadows draws those shadows through the effects.
+        const std::vector<std::string_view> taken = shader.getTakenFeatures();
+        const bool reads = std::ranges::find(taken, kLampShadowsFeature) != taken.end() || std::ranges::find(taken, kWorldEffectsFeature) == taken.end();
+        asked.push_back(reads ? kLampShadowsFeature : kWorldEffectsFeature);
     }
 
     for (const auto& [bit, feature] : kFeatureBits) {
@@ -588,9 +593,26 @@ std::uint64_t SurfaceVariants3D::getColorBits(const ViewState3D& view, const Dra
 
     if ((bits & SurfaceBits3D::kShadowBit) != 0) {
         bits |= (leader.shadows.pcss ? SurfaceBits3D::kPcssBit : 0U) | (leader.shadows.moments ? SurfaceBits3D::kMomentsBit : 0U);
+        if (!holdsEffects && (bits & SurfaceBits3D::kWorldEffectsBit) == 0 && readsLampShadows(leader)) {
+            bits |= SurfaceBits3D::kLampShadowsBit;
+        }
     }
 
     return bits;
+}
+
+// A view whose lamps throw their first shadow draws without it until its programs compiled, and one whose last one left keeps the programs until the others are ready.
+bool SurfaceVariants3D::readsLampShadows(const ViewState3D& leader) noexcept {
+    return leader.lightTraits.lamps || leader.keptTraits.lamps;
+}
+
+std::uint64_t SurfaceVariants3D::switchWorldEffects(const ViewState3D& leader, std::uint64_t bits) noexcept {
+    if ((bits & SurfaceBits3D::kWorldEffectsBit) == 0) {
+        return (bits & ~SurfaceBits3D::kLampShadowsBit) | SurfaceBits3D::kWorldEffectsBit;
+    }
+
+    const bool lamps = (bits & SurfaceBits3D::kShadowBit) != 0 && readsLampShadows(leader);
+    return (bits & ~SurfaceBits3D::kWorldEffectsBit) | (lamps ? SurfaceBits3D::kLampShadowsBit : 0U);
 }
 
 // The fog lies in front of every surface whose material takes it, and the other effects of the world reach the lit surfaces alone. A view that prepares draws every surface through the larger programs, and one whose effects left keeps them until the others are ready. A raw shader holds the fog in all of its programs, and the programs of the added light and of the transmissive surfaces hold every effect.

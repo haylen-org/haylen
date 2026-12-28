@@ -64,6 +64,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 
 // A mesh of the old console, skinned or not, is lit or unlit, with or without normals, texture coordinates and vertex colors, cut by its mask or drawn whole, in the passes of a bent mesh, which `bend3d.glsl` describes.
 @variants surface3d (lit) [normal] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [worldeffects]
+@variants surface3d (lit) [normal] [uv] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] (lampshadows)
 @variants surface3d [uv] [color] [mask] [logdepth] [skin] [worldeffects]
 @variants surface3d (additive) (lit) [normal] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin]
 @variants surface3d (additive) [uv] [color] [logdepth] [skin]
@@ -72,6 +73,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (caster) (transmittance) [uv] [color] [skin]
 @variants surface3d (outline) [normal] [uv] [color] [mask] [logdepth] [skin]
 @variants surface3d (stereo) (lit) [normal] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [worldeffects]
+@variants surface3d (stereo) (lit) [normal] [uv] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] [skin] (lampshadows)
 @variants surface3d (stereo) [uv] [color] [mask] [logdepth] [skin] [worldeffects]
 @variants surface3d (stereo) (gbuffer) [normal] [uv] [color] [mask] [motion] [logdepth] [skin]
 @variants surface3d (stereo) (caster) [uv] [color] [mask] [skin]

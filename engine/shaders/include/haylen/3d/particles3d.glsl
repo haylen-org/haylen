@@ -44,6 +44,7 @@ void haylen_particle_billboard(inout HaylenVertex v) {
 @end
 
 @variants surface3d (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft|mask] [logdepth] [worldeffects]
+@variants surface3d (lit) (normal) (uv) (shadows) [pcss] [moments] [occlusion] [soft|mask] [logdepth] (lampshadows)
 @variants surface3d (uv) [soft|mask] [logdepth] [worldeffects]
 @variants surface3d (additive) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
 @variants surface3d (additive) (uv) [soft] [logdepth]
@@ -52,6 +53,7 @@ void haylen_particle_billboard(inout HaylenVertex v) {
 @variants surface3d (caster) (transmittance) (uv)
 @variants surface3d (outline) (uv) [mask] [logdepth]
 @variants surface3d (stereo) (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft|mask] [logdepth] [worldeffects]
+@variants surface3d (stereo) (lit) (normal) (uv) (shadows) [pcss] [moments] [occlusion] [soft|mask] [logdepth] (lampshadows)
 @variants surface3d (stereo) (uv) [soft|mask] [logdepth] [worldeffects]
 @variants surface3d (stereo) (caster) (uv) [mask]
 @variants surface3d (stereo) (outline) (uv) [mask] [logdepth]

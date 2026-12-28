@@ -48,6 +48,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `alphaMask` | Surfaces that draw only where their alpha reaches the cutoff, hashed alpha, the cut of [clip planes](materials.md#cutting-surfaces-with-planes), and the [fade between levels of detail](performance.md#how-a-level-changes). |
 | `contours` | The [contours](materials.md#contours) of materials, with the normals that meshes and models with hard edges keep for them. |
 | `displayModels` | The [models](materials.md#models-of-a-material) `matcap`, `normal`, `depth` and `distance` and the [environment mapping](materials.md#environment-mapping) of unlit surfaces, whose normal textures and maps need `materialTextures` and `materialExtensions` too. |
+| `lampShadows` | The [shadow maps](lighting.md#how-a-view-draws-shadows) of point and spot lights, with the `shadows` feature, which alone keeps those of the directional light. |
 | `logarithmicDepth` | Cameras that spread their depth by the logarithm of the distance. |
 | `materialDisplacement` | The [displacement maps](materials.md#relief-details-and-baked-light) of materials, which move the vertices of a surface in every pass, with `materialExtensions` and, for lit materials, `materialTextures`. |
 | `materialExtensions` | The [models](materials.md#models-of-a-material) `toon`, `hair` and `shadowOnly` and the layers of lit materials, the specular layer, the clear coat, the sheen, the thin film, the anisotropy, the diffuse transmission, the scatter of the transmission and the flakes, with their map textures and the tangents and second texture coordinates of their meshes, and the projections and stochastic tiling of textures, on meshes with texture coordinates and without them. |
@@ -75,7 +76,7 @@ Unlit and lit surfaces with their base color texture and their normals belong to
 
 Most surfaces show no fog, no decal and no probe, and the code of these effects is more than half of the program of a lit surface, which a modest phone pays for in every pixel. So most surfaces have two programs, and the renderer picks one for each draw:
 
-- The smaller program draws a surface that none of the effects of `worldEffects` reaches. It reads the lights, the shadows, the sky and the light of the screen, and holds nothing of those effects.
+- The smaller program draws a surface that none of the effects of `worldEffects` reaches. It reads the lights, the shadows, the sky and the light of the screen, and holds nothing of those effects. Only a view where a point or spot light casts a shadow, whose app keeps the feature `lampShadows`, draws through one that reads the shadows of those lights too.
 - The larger program, the variant of `worldeffects`, draws a surface in a view with fog, with a volume of fog or with air, and a lit surface whose bounds a decal, a probe, a rectangle or disk light, or a light with a profile or a cookie reaches.
 
 The instances that an effect reaches draw apart from those that it does not, so a decal on one wall leaves the rest of the level on the smaller program. The effects without a place, such as the fog and the cookie of a directional light, take every surface that they color to the larger one, and so do more than 32 decals, probes and such lights in one view, since testing every instance against them would cost more than it saves. Both programs give the same image where no effect reaches a surface.
@@ -84,7 +85,7 @@ A game that runs never waits for the larger program. The first effect of a view 
 
 Two kinds of surfaces keep one program, which always holds the effects. The [transmissive surfaces](materials.md#transmission-and-refraction) pay most of their cost for the light behind them, so a smaller program would save them little, and the light that a surface [adds over 2D](#views-and-2d-canvases) draws in few views.
 
-The second program adds variants to the passes that draw color, and none to the G-buffer, the shadows, the outlines and the revealage. The shader of the standard materials holds 49092 variants with every feature, of which 17472 come with `worldEffects`, and an app that lists `shadows` and `materialTextures` carries 17 of them, or 31 with `worldEffects`. An app that shows none of these effects leaves the feature out of its list.
+The second program adds variants to the passes that draw color, and none to the G-buffer, the shadows, the outlines and the revealage. The shader of the standard materials holds 62404 variants with every feature, of which 17472 come with `worldEffects` and 13312 with `lampShadows`, and an app that lists `shadows` and `materialTextures` carries 17 of them, or 31 with `worldEffects`. An app that shows none of these effects leaves the feature out of its list.
 
 ### The shaders of an app
 

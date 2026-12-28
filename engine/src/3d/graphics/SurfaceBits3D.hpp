@@ -66,8 +66,11 @@ class SurfaceBits3D final {
     // A surface that the fog of its view, a decal, a probe, an area light, a cookie or a light profile reaches draws its color through programs that hold them, at the bit of the caustics, since no caster shows its color.
     static constexpr std::uint64_t kWorldEffectsBit = kCausticsBit;
 
+    // A surface of a view where a point or spot light casts a shadow reads the shadows of those lights through programs of its own, at the bit of the preskinned casters, unless its program holds the effects of the world, which reads them too.
+    static constexpr std::uint64_t kLampShadowsBit = kPreskinnedBit;
+
     // The bits that pick the program of the color of a surface.
-    static constexpr std::uint64_t kMeshVariantBits = kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit | kStereoBit | kDisplacedBit | kSimpleBit | kDisplayBit | kWorldEffectsBit;
+    static constexpr std::uint64_t kMeshVariantBits = kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit | kStereoBit | kDisplacedBit | kSimpleBit | kDisplayBit | kWorldEffectsBit | kLampShadowsBit;
 
     // A caster of a variance filter writes the moments of its depth through programs of their own, at the bit of the keys of the render states, which name no variant.
     static constexpr std::uint64_t kDepthMomentsBit = 1ULL << 63U;

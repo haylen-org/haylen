@@ -160,9 +160,10 @@ struct ViewState3D {
         SurfaceMask3D mask{};
     };
 
-    // What changes the programs of every surface of a view: lights with shadow maps, lights whose shadows come from the screen, and the effects of the world, its fog, its decals, its probes and the lights that need more than the plain ones.
+    // What changes the programs of every surface of a view: lights with shadow maps, point and spot lights among them, lights whose shadows come from the screen, and the effects of the world, its fog, its decals, its probes and the lights that need more than the plain ones.
     struct LightTraits {
         bool maps = false;
+        bool lamps = false;
         bool screen = false;
         bool effects = false;
 

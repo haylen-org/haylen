@@ -89,13 +89,15 @@ void ViewReadiness3D::holdLights(ViewState3D& view, std::size_t taken) const {
         }
 
         const bool maps = light.shadowMethod == lighting3d::Light3D::ShadowMethod::Map;
-        traits.maps = traits.maps || (maps && shared.deviceSupport.getShadowFormat().has_value());
+        const bool draws = maps && shared.deviceSupport.getShadowFormat().has_value();
+        traits.maps = traits.maps || draws;
+        traits.lamps = traits.lamps || (draws && light.isPositional());
         traits.screen = traits.screen || (!maps && shared.deviceSupport.getScreenStencilFormat().has_value());
     }
 
     traits.effects = WorldEffects3D::reachView(view, taken);
     std::uint64_t key = view.cameraKey;
-    for (const bool trait : {traits.maps, traits.screen, traits.effects}) {
+    for (const bool trait : {traits.maps, traits.lamps, traits.screen, traits.effects}) {
         key = ViewState3D::fold(key, trait ? 1U : 0U);
     }
 
@@ -109,7 +111,7 @@ void ViewReadiness3D::holdLights(ViewState3D& view, std::size_t taken) const {
         return;
     }
 
-    view.keptTraits = {.maps = view.lightTraits.maps && !traits.maps, .screen = view.lightTraits.screen && !traits.screen, .effects = view.lightTraits.effects && !traits.effects};
+    view.keptTraits = {.maps = view.lightTraits.maps && !traits.maps, .lamps = view.lightTraits.lamps && !traits.lamps, .screen = view.lightTraits.screen && !traits.screen, .effects = view.lightTraits.effects && !traits.effects};
     view.leavesEffectsOut = traits.effects && !view.lightTraits.effects;
     if (view.leavesEffectsOut) {
         WorldEffects3D::leaveOut(view);

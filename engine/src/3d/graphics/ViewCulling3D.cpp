@@ -592,7 +592,7 @@ std::uint64_t ViewCulling3D::foldPrograms(const ViewState3D& view) const {
 
 std::uint64_t ViewCulling3D::foldTraits(const ViewState3D& view) const {
     const bool screen = DrawItem3D::readsScreenLight(view);
-    const std::array<bool, 8> traits{view.lightTraits.effects, view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, ViewState3D::drawsGBuffer(view) && view.motion.isValid()};
+    const std::array<bool, 9> traits{view.lightTraits.effects, view.lightTraits.lamps, view.shadows.hasTiles(), view.shadows.pcss, view.shadows.moments, screen, view.prepassed, view.stencilDepth, ViewState3D::drawsGBuffer(view) && view.motion.isValid()};
     std::uint64_t digest = ViewState3D::fold(ViewState3D::fold(ViewState3D::fold(0, ViewState3D::getViewBits(view)), static_cast<std::uint64_t>(view.samples)), static_cast<std::uint64_t>(view.format));
     digest = ViewState3D::fold(digest, ViewState3D::drawsGBuffer(view) ? 1U : 0U);
     for (const bool trait : traits) {

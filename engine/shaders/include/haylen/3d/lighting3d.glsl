@@ -1381,9 +1381,12 @@ vec3 haylen_light_direct(int index, vec4 direction, HaylenLobes lobes, vec3 n, v
     if (shadow >= 0 && fade > 0.0) {
         if (sun) {
             kept = mix(vec3(masked), haylen_sun_share.rgb, haylen_sun_share.a);
-        } else {
-            shadow += type == 1 ? haylen_shadow_face(to_light) : 0;
-            kept = haylen_sample_shadow(shadow, p, surface_normal, l, distance);
+        }
+        if (kHaylenLampShadows) {
+            if (!sun) {
+                shadow += type == 1 ? haylen_shadow_face(to_light) : 0;
+                kept = haylen_sample_shadow(shadow, p, surface_normal, l, distance);
+            }
         }
     }
 #endif

@@ -40,6 +40,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 
 // A bent mesh is lit or unlit, with or without normals, texture coordinates and vertex colors, cut by its mask or drawn whole, in the same passes as foliage: the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines, the shadow maps with the moments of the variance filters, the transmittance map of the shadows when it blends, the views whose camera clears only its depth and the views of two eyes that a pass of two views draws at once.
 @variants surface3d (lit) [normal] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (lit) [normal] [uv] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] (lampshadows)
 @variants surface3d [uv] [color] [mask] [logdepth] [worldeffects]
 @variants surface3d (additive) (lit) [normal] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (additive) [uv] [color] [logdepth]
@@ -48,6 +49,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (caster) (transmittance) [uv] [color]
 @variants surface3d (outline) [normal] [uv] [color] [mask] [logdepth]
 @variants surface3d (stereo) (lit) [normal] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (stereo) (lit) [normal] [uv] [color] [mask] (shadows) [pcss] [moments] [occlusion] [logdepth] (lampshadows)
 @variants surface3d (stereo) [uv] [color] [mask] [logdepth] [worldeffects]
 @variants surface3d (stereo) (gbuffer) [normal] [uv] [color] [mask] [motion] [logdepth]
 @variants surface3d (stereo) (caster) [uv] [color] [mask]

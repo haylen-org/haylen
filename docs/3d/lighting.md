@@ -240,7 +240,7 @@ The frame thread draws the tiles that changed in one pass before the first view,
 
 ### Shadow filters
 
-Each light picks the filter of its shadows in `shadowFilter`, or leaves it to the [quality](rendering.md#quality), and each filter is a variant of the programs of the views, so a view pays only for the filters of the lights it takes. The soft filters need the `softShadows` feature of `graphics3d.features`.
+Each light picks the filter of its shadows in `shadowFilter`, or leaves it to the [quality](rendering.md#quality), and each filter is a variant of the programs of the views, so a view pays only for the filters of the lights it takes. The shadow maps of point and spot lights are one too, which an app that lists its features keeps with `lampShadows`. The soft filters need the `softShadows` feature of `graphics3d.features`.
 
 | Filter | What it draws | What it costs |
 | --- | --- | --- |

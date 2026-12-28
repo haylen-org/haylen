@@ -5,6 +5,7 @@
 @constant pcss HAYLEN_PCSS
 @constant moments HAYLEN_MOMENTS
 @constant worldeffects HAYLEN_WORLD_EFFECTS
+@constant lampshadows HAYLEN_LAMP_SHADOWS
 @feature occlusion HAYLEN_OCCLUSION
 @feature logdepth HAYLEN_LOG_DEPTH
 @feature soft HAYLEN_SOFT
@@ -577,6 +578,7 @@ void main() {
 
 // A volume blends over what lies behind it and reads the depth of the opaque surfaces, so it draws lit or unlit in the views, in those whose camera clears only its depth with `additive`, and in the mask of outlines, which a pick draws too.
 @variants surface3d (coverage) (fragdepth) (soft) (lit) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [worldeffects]
+@variants surface3d (coverage) (fragdepth) (soft) (lit) (shadows) [pcss] [moments] [occlusion] [logdepth] (lampshadows)
 @variants surface3d (coverage) (fragdepth) (soft) [logdepth] [worldeffects]
 @variants surface3d (additive) (coverage) (fragdepth) (soft) (lit) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (additive) (coverage) (fragdepth) (soft) [logdepth]

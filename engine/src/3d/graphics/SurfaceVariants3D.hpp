@@ -61,6 +61,9 @@ class SurfaceVariants3D final {
     void prepareLines(const ViewState3D& view) const;
     [[nodiscard]] std::uint64_t getColorBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, bool adds = false) const;
     [[nodiscard]] const Material3D* findSubstitute(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material);
+
+    // The bits of the program that draws the same surface with the effects of the world where the bits hold none, and without them where they do.
+    [[nodiscard]] static std::uint64_t switchWorldEffects(const ViewState3D& leader, std::uint64_t bits) noexcept;
     [[nodiscard]] bool hasVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass);
     void noteDebugShader(const ViewState3D& view, const graphics::Shader& shader, std::string_view feature);
     [[nodiscard]] static std::uint64_t getMaskBits(const ViewState3D& view, const DrawItem3D& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk3D& ink) noexcept;
@@ -90,11 +93,15 @@ class SurfaceVariants3D final {
     // The feature of the programs that hold the fog, the decals, the probes and the lights that need more than the plain ones, which the passes that show the color of a surface ask for.
     static constexpr std::string_view kWorldEffectsFeature = "worldeffects";
 
+    // The feature of the programs without the effects of the world that read the shadows of the point and spot lights, which a surface shader without it leaves to its programs with those effects.
+    static constexpr std::string_view kLampShadowsFeature = "lampshadows";
+
     // The feature of a source whose coverage hook cuts its points, which every draw asks for, of a mask, and of a source whose light hook reflects each light, which its lit draws ask for.
     static constexpr std::string_view kCoverageFeature = "coverage";
     static constexpr std::string_view kMaskFeature = "mask";
     static constexpr std::string_view kLightingFeature = "lighting";
 
+    [[nodiscard]] static bool readsLampShadows(const ViewState3D& leader) noexcept;
     [[nodiscard]] bool readsWorldEffects(const ViewState3D& view, const DrawItem3D& draw, const Material3D& material, std::uint64_t bits) const;
     [[nodiscard]] static std::uint64_t getPlainBits(const Mesh3D& mesh, const Material3D& material, bool shadowed) noexcept;
     [[nodiscard]] static std::uint64_t getMeshBits(const Mesh3D& mesh, const Material3D::Options& options) noexcept;
