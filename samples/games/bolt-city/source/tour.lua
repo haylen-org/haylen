@@ -6,6 +6,7 @@ local m = require('haylen.math')
 local timer = require('haylen.timer')
 
 local Saves = require('systems.saves')
+local View = require('systems.view')
 local config = require('config')
 
 local Tour = {}
@@ -14,36 +15,36 @@ local Tour = {}
 Tour.beat = 0.05
 
 -- The way of the van in the right lanes of the streets, whose corners lie between the four doors of the delivery.
-Tour.route = {{-158, -143}, {-158, -159}, {-147, -158}, {-83, -158}, {-82, -147}, {-82, -83}, {-93, -82}, {-156, -82}, {-158, -93}, {-158, -150}}
+Tour.route = {{-158, -143}, {-158, -159}, {-147, -158}, {-83, -158}, {-82, -147}, {-82, -83}, {-93, -82}, {-158, -80}, {-158, -93}, {-158, -150}}
 
 -- The speed of the van in meters per second on a straight street and before a corner.
 Tour.speeds = {straight = 11, corner = 3.6}
 
--- The seconds after which a car that does not move is held by something, the longer ones for a car that waits behind another one, such as at a red light, and for how long it then backs away.
+-- The seconds after which a car that does not move is held by something, the longer ones for a car that waits behind another one, such as at a red light, and for how long it then backs away, longer each time that it is held again on its way to the same point.
 Tour.patience = {held = 1.5, waiting = 15}
 Tour.backing = 1.8
 
-function Tour.fail(what)
+function Tour.fail(what, state)
     local place = Tour.city().player.position
-    error(string.format('The tour could not %s. The player stands at %.1f, %.1f, %.1f.', what, place.x, place.y, place.z), 0)
+    error(string.format('The tour could not %s. The player stands at %.1f, %.1f, %.1f. %s', what, place.x, place.y, place.z, state or ''), 0)
 end
 
 function Tour.city()
     return Tour.streets.city
 end
 
--- Waits until the check answers true, and calls `act` with the seconds that went by before every look.
-function Tour.waitFor(what, seconds, check, act)
-    local passed = 0
+-- Waits until the check answers true, and calls `act` with the seconds that went by before every look. The seconds are those of the game, which goes on while `act` waits and slows down with a slow machine. A wait that takes longer fails the run, with what `tell` says about the state of the game.
+function Tour.waitFor(what, seconds, check, act, tell)
+    local began = haylen.elapsed()
     while not check() do
+        local passed = haylen.elapsed() - began
         if passed > seconds then
-            Tour.fail(what)
+            Tour.fail(what, tell and tell())
         end
         if act then
             act(passed)
         end
         timer.waitAsync(Tour.beat, {owner = Tour}):await()
-        passed = passed + Tour.beat
     end
 end
 
@@ -98,7 +99,7 @@ end
 -- Drives the car over its bow to a point, slower the more it has to turn and the nearer another car stands before it. A car that something holds backs away from it, with the wheel turned the other way.
 function Tour.drive(x, z)
     local city = Tour.city()
-    local moved, backing = 0, 0
+    local moved, backing, held = 0, 0, 0
     Tour.waitFor(string.format('drive to %.1f, %.1f', x, z), 60, function() return Tour.distance(x, z) < 4.5 end, function(passed)
         local car = city.player.car
         local bow = car:forward()
@@ -114,7 +115,8 @@ function Tour.drive(x, z)
         if math.abs(car.ahead) > 0.4 then
             moved = passed
         elseif passed - moved > (wanted < 1 and Tour.patience.waiting or Tour.patience.held) then
-            backing = passed + Tour.backing
+            held = held + 1
+            backing = passed + Tour.backing * held
             moved = backing
         end
     end)
@@ -158,47 +160,71 @@ function Tour.repair()
     log.info('The tour repaired the relay and the game saved it.')
 end
 
--- What the tour does with each weapon: how near a robot it uses it, for how long it holds the trigger, and what has to happen to the robot.
+-- The meters within which the mechanic steps back from a robot.
+Tour.close = 3
+
+-- What the tour does with each weapon: how near a robot it uses it, for how long it holds the trigger, the share of the ammunition that it waits for first, and what has to happen to the robot.
 Tour.weapons = {
-    {name = 'bolt', reach = 25, hold = Tour.beat, works = function(robot) return not robot.alive end},
-    {name = 'bubble', reach = 14, hold = Tour.beat, works = function(robot) return robot.lift > 1 end},
-    {name = 'frost', reach = 6, hold = 1.6, works = function(robot) return robot.held and robot.held.kind == 'ice' end},
-    {name = 'rocket', reach = 25, hold = Tour.beat, works = function(robot) return not robot.alive end},
+    {name = 'bolt', reach = 25, hold = Tour.beat, share = 0, works = function(robot) return not robot.alive end},
+    {name = 'bubble', reach = 14, hold = Tour.beat, share = 0, works = function(robot) return robot.lift > 1 end},
+    {name = 'frost', reach = 6, hold = 2.4, share = 0.7, works = function(robot) return robot.held and robot.held.kind == 'ice' end},
+    {name = 'rocket', reach = 25, hold = Tour.beat, share = 0, works = function(robot) return not robot.alive end},
 }
 
-function Tour.lookAt(robot)
+-- Turns the camera around the mechanic until the crosshair lies on the robot, as a player does, and returns how far the robot stands.
+function Tour.aimAt(robot)
     local city = Tour.city()
-    local toward = robot.position - city.player.position
-    city.view:lookAlong(m.vec3(toward.x, 0, toward.z):normalized())
-    return toward:length()
+    local view, target = city.view, robot:middle()
+    local middle = view.control.target + View.pivot
+    view.camera.position = middle - (target - middle):normalized() * view.control.armLength
+    view.camera:lookAt(target)
+    view.control:attach()
+    return robot.position:distance(city.player.position)
 end
 
--- Calls a robot for each weapon, goes near it and uses the weapon until it does its work.
+-- What the tour tells about a weapon that did not do its work.
+function Tour.tellFight(robot)
+    local city = Tour.city()
+    local held = city.arsenal:current()
+    return string.format('The mechanic holds the weapon "%s" with %.1f shots and %d hearts and %s shoot. The robot is %s, %.1f m away.', held.name, held.ammo, city.player.hearts, city.player:canShoot() and 'can' or 'can not', robot.alive and robot.mood or 'gone', robot.position:distance(city.player.position))
+end
+
+-- Calls a robot for each weapon, keeps the distance of the weapon from it and uses the weapon until it does its work. The hearts of the mechanic fill up again and again, since the tour tries the weapons and not how long the mechanic stands.
 function Tour.fight()
     local city = Tour.city()
     Tour.waitFor('cheer', 5, function() return not city.cheer end)
     for index, weapon in ipairs(Tour.weapons) do
-        city.player.hearts = config.player.hearts
-        while city.arsenal.index ~= index do
-            Tour.press('nextWeapon')
-        end
         local robot = city.robots:call('sweeper', city.player.position, 'tour')
         if not robot then
             Tour.fail('call a robot')
         end
+        local tell = function() return Tour.tellFight(robot) end
+        Tour.waitFor('take the weapon "' .. weapon.name .. '"', 5, function() return city.arsenal.index == index end, function() Tour.press('nextWeapon') end, tell)
         Tour.waitFor('use the weapon "' .. weapon.name .. '"', 40, function() return weapon.works(robot) end, function()
-            local far = Tour.lookAt(robot) >= weapon.reach
-            input.setVirtualStick('move', 0, far and -1 or 0)
-            if not far then
-                input.setVirtualButton('fire', true)
-                timer.waitAsync(weapon.hold, {owner = Tour}):await()
-                input.setVirtualButton('fire', false)
+            city.player.hearts = config.player.hearts
+            local distance = Tour.aimAt(robot)
+            local muzzle = city.player:muzzleToward(city.view:aim())
+            local free = city.view:isFree(muzzle, robot:middle())
+            input.setVirtualStick('move', 0, (not free or distance >= weapon.reach) and -1 or distance < Tour.close and 1 or 0)
+            if free and distance < weapon.reach and city.arsenal:current():share() >= weapon.share then
+                Tour.fire(robot, weapon.hold)
             end
-        end)
+        end, tell)
         input.clearVirtual()
         log.info(string.format('The tour used the weapon "%s".', weapon.name))
         city.robots:dismiss('tour')
     end
+end
+
+-- Holds the trigger for some seconds of the game and follows the robot with the aim.
+function Tour.fire(robot, seconds)
+    local began = haylen.elapsed()
+    input.setVirtualButton('fire', true)
+    repeat
+        timer.waitAsync(Tour.beat, {owner = Tour}):await()
+        Tour.aimAt(robot)
+    until haylen.elapsed() - began >= seconds or robot.held
+    input.setVirtualButton('fire', false)
 end
 
 function Tour.start(streets)
