@@ -88,7 +88,7 @@ function View:setDetail(rich)
     camera.samples = not rich and 1 or nil
     camera.antialiasing = not rich and 'fxaa' or nil
     camera.effects = rich and {'ambientOcclusion'} or {}
-    camera.post = {effects = rich and {'haze', 'bloom'} or {'haze'}, bloom = rich and {intensity = 0.07, threshold = 1.2} or nil, toneMapping = 'neutral', grading = {saturation = 1.06, contrast = 1.04}}
+    camera.post = {effects = rich and {'bloom'} or {}, bloom = rich and {intensity = 0.07, threshold = 1.2} or nil, toneMapping = 'neutral', grading = {saturation = 1.06, contrast = 1.04}}
 end
 
 -- The distance at which a ray, such as the arm of the camera, meets a wall, the ground or the water within its length.

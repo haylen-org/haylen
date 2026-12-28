@@ -1,6 +1,5 @@
 -- The light over the city: the painted sky, the sun and the moon that take turns, the light that the sky gives from every side, and what a storm does to all of it.
 local assets = require('haylen.assets')
-local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local lighting3d = require('haylen.lighting3d')
 local m = require('haylen.math')
@@ -28,23 +27,19 @@ Sky.stormNight = 0.45
 
 -- The cascades of the shadows, the meters that they cover and how much longer the far ones are than the near one. In the streets the first cascade ends a few steps past the mechanic, so the shadow in the middle of the picture is the sharpest. Over the roofs, behind the title and the ending, the shadows reach the houses far away, and one cascade more keeps the first one short, so the shadow of the eaves on the tower beside the camera has a clean edge.
 Sky.shadows = {
-    streets = {rich = {cascades = 3, distance = 90, split = 0.7}, plain = {cascades = 2, distance = 34, split = 0.5}},
+    streets = {rich = {cascades = 3, distance = 60, split = 0.7}, plain = {cascades = 2, distance = 34, split = 0.5}},
     roofs = {rich = {cascades = 4, distance = 150, split = 0.7}, plain = {cascades = 3, distance = 120, split = 0.7}},
 }
 
--- The least light that the rain gives back, in linear light, which keeps it lighter than the night behind it, and the share of the light of the horizon that it adds.
-Sky.rainLight = {0.36, 0.42, 0.54}
-Sky.rainSky = 0.9
-
-function Sky:init(world, owner)
+function Sky:init(world)
     -- The hour moves the colors in every frame, so the sky of the reflections is small and cheap to bake again.
     self.environment = lighting3d.newEnvironment({sky = 'shader', shader = assets.shader('shaders/city-sky.shader'), ambient = 'hemisphere', resolution = 64})
     world.environment = self.environment
     self.light = world:addLight({type = 'directional', castsShadows = true, shadowBias = 1.2})
-    self.haze = graphics3d.newPostMaterial(assets.shader('shaders/haze.shader'), {stage = 'lens'})
-    graphics3d.addPostEffect('haze', self.haze, {owner = owner})
+    -- The sky keeps its own colors over the haze.
+    self.haze = lighting3d.newFog({backgroundOpacity = 0})
+    world.fog = self.haze
     self.place = 'roofs'
-    self.rained = 0
     self.colors = {}
     for name, look in pairs(Sky.looks) do
         self.colors[name] = Sky.linear(look)
@@ -154,20 +149,8 @@ function Sky:paint(look, toward, moon, rise, flash)
     environment:set('sky_direction', {toward.x, toward.y, toward.z, moon and 1 or 0})
     environment:set('sky_clouds', {look.clouds.r * light, look.clouds.g * light, look.clouds.b * light, look.cover})
     environment:set('sky_stars', {1.1, 1.15, 1.3, look.stars})
-    self.haze:set('color', {look.horizon.r, look.horizon.g, look.horizon.b, 1})
-    self.haze:set('density', look.haze)
-end
-
--- Lets the rain of a storm fall past the camera in sheets, which give back the light of the sky and of the lamps.
-function Sky:rain(camera, storm, flash, dt)
-    self.rained = (self.rained + dt) % 600
-    local light, sky = Sky.rainLight, self.horizon
-    local shine = 1 + flash
-    local right, up, forward = camera.right, camera.up, camera.forward
-    self.haze:set('rain_light', {(light[1] + sky.r * Sky.rainSky) * shine, (light[2] + sky.g * Sky.rainSky) * shine, (light[3] + sky.b * Sky.rainSky) * shine, storm < 0.05 and 0 or storm})
-    self.haze:set('rain_right', {right.x, right.y, right.z, camera.fieldOfView})
-    self.haze:set('rain_up', {up.x, up.y, up.z, self.rained})
-    self.haze:set('rain_back', {-forward.x, -forward.y, -forward.z, 0})
+    self.haze.color = m.fromLinear(look.horizon)
+    self.haze.density = look.haze
 end
 
 return Sky

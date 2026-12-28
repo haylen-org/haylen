@@ -31,7 +31,7 @@ Effects.kinds = {
     beacon = {glow = 3, maxParticles = 120, shape = 'ring', shapeSize = {1.5, 0, 0}, spread = 0, direction = m.vec3(0, 1, 0), lifetime = {0.8, 1.3}, speed = {0.8, 1.6}, startSize = {0.09, 0.15}, endSize = 0.03, colors = {'#FFFFD76A', '#00FFB636'}},
 }
 
--- The drops that fall around the eye in each second of a full storm, in front of the sheets of rain of the haze, and how high over it the middle of their ring lies. The ring leaves out the first meters around the eye, where a drop would cross the picture as a wide beam.
+-- The drops that fall around the eye in each second of a full storm, in front of the sheets of `world.rain`, and how high over it the middle of their ring lies. The ring leaves out the first meters around the eye, where a drop would cross the picture as a wide beam.
 Effects.rainRate = {rich = 1900, plain = 1200}
 Effects.rainHeight = 7
 
