@@ -320,7 +320,7 @@ end)
 | `outputInput` | The pointer over the window of an output pressed, released, moved or scrolled. | `{output, type, x, y}` with the fields of its type. |
 | `gamepadConnected`, `gamepadDisconnected` | A gamepad was plugged in or removed. The gamepads that are connected when the app starts are announced on its first frame. | `{gamepad, name}`, where `gamepad` counts from 1 like [`haylen.input`](input.md). |
 | `userDeviceLost`, `userDeviceRegained` | The gamepad of a [user](input.md#users) was removed, or a gamepad was plugged in again at its index. | `{user, gamepad}`, where `user` is the `id` of the user and `gamepad` counts from 1. |
-| `audioInterrupted`, `audioResumed` | The system took the audio, such as for a phone call, and every voice paused. Or the system gave the audio back while the app is active, and the voices resumed. The [audio reference](audio.md#events) explains both. | None. |
+| `audioInterrupted`, `audioResumed` | The system took the audio, such as for a phone call, and every voice paused. Or the system gave the audio back while the app is active or plays in the background, and the voices resumed. The [audio reference](audio.md#events) explains both. | None. |
 | `audioRouteChanged` | The audio output moved to another device, such as when headphones were unplugged. | None. |
 | `audioSessionChanged` | The session that the requests of the app and its plugins combine into changed, as the [audio reference](audio.md#events) describes. | `{active, category, record, voice, mixWithOthers, yield}` |
 | `audioUnlocked` | A browser let the audio play after the first interaction with the page. | None. |

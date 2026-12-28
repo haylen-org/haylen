@@ -2066,7 +2066,7 @@ The engine publishes these events on [`haylen.events`](events.md). Their listene
 | Event | When |
 | --- | --- |
 | `audioInterrupted` | The system took the audio, for a phone call, an alarm, Siri or another Android app with the audio focus. Every voice is paused, and `audio.interrupted()` returns `true`. |
-| `audioResumed` | The interruption ended while the app is active, or the app became active after it ended. The voices resume. The audio session is active again unless the system still refuses it, which `audio.outputAvailable()` tells. |
+| `audioResumed` | The interruption ended while the app is active or plays in the background, or the app became active after it ended. The voices resume. The audio session is active again unless the system still refuses it, which `audio.outputAvailable()` tells. |
 | `audioRouteChanged` | The output moved to another device, such as headphones that were unplugged. |
 | `audioUnlocked` | A browser let the output play after the first tap, click or key on the page. |
 | `audioBuffering` | A voice of a [remote sound](../audio/audio.md#remote-sounds) waits for the network with `buffering` set to `true`, or plays again with `false`. Its table holds `voice`, the `id` of the [`Voice`](#voice), and `buffering`. A voice that ends while it waits tells `false` as it ends. |

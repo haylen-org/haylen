@@ -123,7 +123,7 @@ TEST_F(AudioInterruptionTest, VoicesThatStartDuringAnInterruptionWaitForItsEnd) 
     EXPECT_FALSE(mixer.isPaused(voice));
 }
 
-TEST_F(AudioInterruptionTest, TheEngineResumesAudioOnlyWhileTheAppIsActive) {
+TEST_F(AudioInterruptionTest, AnInactiveAppTakesTheAudioBackOnceItIsActive) {
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
     Mixer& audio = engine.getService<Audio>().getMixer();
@@ -158,6 +158,26 @@ TEST_F(AudioInterruptionTest, TheEngineResumesAudioOnlyWhileTheAppIsActive) {
     engine.handleEvent({.type = platform::Event::Type::FocusGained});
     EXPECT_FALSE(audio.isInterrupted());
     EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed", "audioRouteChanged", "audioInterrupted", "audioResumed"}));
+}
+
+// The music of an app that plays in the background goes on once a phone call ends, while the person still uses another app.
+TEST_F(AudioInterruptionTest, AnAppThatPlaysInTheBackgroundTakesTheAudioBackThere) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    Mixer& audio = engine.getService<Audio>().getMixer();
+    engine.setBackgroundAudio(true);
+    listen(engine);
+    engine.handleEvent({.type = platform::Event::Type::Suspended});
+    ASSERT_EQ(engine.getAppState(), core::Engine::AppState::Background);
+
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
+    fixture.frames(1);
+    EXPECT_TRUE(audio.isInterrupted());
+
+    audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionEnded);
+    fixture.frames(1);
+    EXPECT_FALSE(audio.isInterrupted());
+    EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
 }
 
 TEST_F(AudioInterruptionTest, PlatformInterruptionsTakeTheSamePath) {

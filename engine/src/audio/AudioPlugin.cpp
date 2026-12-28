@@ -277,13 +277,14 @@ void AudioPlugin::setBackground(core::Engine& engine, bool value) {
     followBackground(engine);
 }
 
+// The system gives the sound back to an app that is active and to one in the background that plays there, such as a music player whose phone call ended while the person uses another app. Any other app takes it back once it is active.
 void AudioPlugin::handleDeviceEvent(core::Engine& engine, Mixer::DeviceEvent deviceEvent) {
     switch (deviceEvent) {
     case Mixer::DeviceEvent::InterruptionBegan:
         beginInterruption(engine);
         break;
     case Mixer::DeviceEvent::InterruptionEnded:
-        if (engine.getAppState() == core::Engine::AppState::Active) {
+        if (engine.getAppState() == core::Engine::AppState::Active || (background && engine.isBackgroundAudio())) {
             endInterruption(engine);
         }
 
