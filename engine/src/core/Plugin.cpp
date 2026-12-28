@@ -29,7 +29,7 @@ void Plugin::describe(PluginDefinition& definition) {
 }
 
 HaylenOwner Plugin::getOwner() {
-    if (startedEngine == nullptr && startedKernel == nullptr) {
+    if (stopping || (startedEngine == nullptr && startedKernel == nullptr)) {
         const std::string subject = describedId.empty() ? "A plugin that no app added yet" : std::format("The plugin \"{}\"", describedId);
         throw std::logic_error(std::format("{} has no owner now. The owner of a plugin lasts from its start until right before it stops, so call \"getOwner\" from \"start\" on and not in \"stop\".", subject));
     }
@@ -97,13 +97,16 @@ void Plugin::startEngine(Engine& engine) {
 
 // A failure of `stop` stays with the plugin, which the scope that stops it throws again once the stop returns.
 void Plugin::stopEngine() noexcept {
-    Engine& stopping = *std::exchange(startedEngine, nullptr);
+    stopping = true;
     enginePart.end();
     try {
-        stop(stopping);
+        stop(*startedEngine);
     } catch (...) {
         keptFailure = std::current_exception();
     }
+
+    startedEngine = nullptr;
+    stopping = false;
 }
 
 void Plugin::startKernel(Kernel& kernel) {
@@ -119,13 +122,16 @@ void Plugin::startKernel(Kernel& kernel) {
 }
 
 void Plugin::stopKernel() noexcept {
-    Kernel& stopping = *std::exchange(startedKernel, nullptr);
+    stopping = true;
     processPart.end();
     try {
-        stopProcess(stopping);
+        stopProcess(*startedKernel);
     } catch (...) {
         keptFailure = std::current_exception();
     }
+
+    startedKernel = nullptr;
+    stopping = false;
 }
 
 } // namespace haylen::core

@@ -5,6 +5,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -68,11 +69,19 @@ class ProcessTest : public ::testing::Test {
 
         void stop(Engine&) override {
             ++engineStops;
+            lastsInStop = !getLifetime().isEnded();
+            try {
+                static_cast<void>(getOwner());
+            } catch (const std::logic_error&) {
+                ++refusedOwners;
+            }
         }
 
         int processStarts = 0;
         int engineStarts = 0;
         int engineStops = 0;
+        int refusedOwners = 0;
+        bool lastsInStop = false;
         HaylenOwner processOwner = 0;
         HaylenOwner engineOwner = 0;
 
@@ -137,6 +146,17 @@ TEST_F(ProcessTest, EndsTheOwnerOfEachPartOfThePluginWithThatPartAlone) {
     EXPECT_FALSE(lifetimes.isEnded(process));
     EXPECT_TRUE(lifetimes.isEnded(first));
     EXPECT_FALSE(lifetimes.isEnded(clock->engineOwner));
+}
+
+// What the part of an engine registers as it stops would outlive the engine under the owner of the process.
+TEST_F(ProcessTest, HandsTheStopOfAPartNoOwnerOfTheProcess) {
+    test::EngineFixture fixture({}, nullptr, withClock());
+    ASSERT_NE(clock, nullptr);
+
+    fixture.restart();
+    EXPECT_EQ(clock->engineStops, 1);
+    EXPECT_EQ(clock->refusedOwners, 1);
+    EXPECT_FALSE(clock->lastsInStop);
 }
 
 TEST_F(ProcessTest, DeliversWhatThePluginPublishedBeforeAnyEngineToTheFirstEngine) {

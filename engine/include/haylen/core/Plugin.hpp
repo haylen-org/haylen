@@ -120,6 +120,9 @@ class Plugin {
     std::string describedId;
     Engine* startedEngine = nullptr;
     Kernel* startedKernel = nullptr;
+
+    // A part that stops keeps its place until its stop returned, so nothing that it registers meanwhile falls to the part of the process.
+    bool stopping = false;
     std::exception_ptr keptFailure;
 };
 
