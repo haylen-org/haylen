@@ -153,6 +153,20 @@ TEST_F(CommandHistoryTest, KeepsAWindowFromTheFirstStepThatAPlayerHasNotConfirme
     EXPECT_THROW(static_cast<void>(CommandHistory(CommandHistory::Options{.players = 0})), std::invalid_argument);
 }
 
+// The steps from a wrong prediction on play again, so they stay in the window even once every player confirmed them.
+TEST_F(CommandHistoryTest, KeepsTheStepOfAMismatchUntilTheModelTakesIt) {
+    CommandHistory history(CommandHistory::Options{.players = 1, .steps = 4, .commandSize = 1});
+    static_cast<void>(history.get(0, 1));
+    for (std::uint64_t step = 0; step < 5; ++step) {
+        history.add(0, step, std::array{std::byte{7}});
+    }
+
+    EXPECT_THROW(history.add(0, 5, std::array{std::byte{7}}), std::invalid_argument);
+    EXPECT_EQ(history.takeMismatch(), 1U);
+    EXPECT_TRUE(history.get(0, 1).confirmed);
+    EXPECT_NO_THROW(history.add(0, 5, std::array{std::byte{7}}));
+}
+
 // A machine that hears the second player three steps late plays the steps again from its snapshots and reaches the hash of a machine that heard every command on time.
 TEST_F(CommandHistoryTest, RollsBackToTheSameHashWithLateCommands) {
     Machine late;

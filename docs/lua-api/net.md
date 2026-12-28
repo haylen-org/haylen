@@ -1949,7 +1949,7 @@ local command, confirmed = commands:get(2, step)
 
 ### commands:takeMismatch()
 
-Returns the earliest step whose prediction a late command contradicted since the last call, or `nil`. The model restores its snapshot of that step and plays the steps from there again.
+Returns the earliest step whose prediction a late command contradicted since the last call, or `nil`. The model restores its snapshot of that step and plays the steps from there again. The history keeps that step until the call returns it, so take the mismatch in every frame, before the next step.
 
 ```lua
 local mismatch = commands:takeMismatch()
@@ -2841,6 +2841,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The command of player <player> holds <size> bytes, and the command history takes at most <size>.` | The method `commands:add` got a command longer than `commandSize`. |
 | `The player <player> sent two different commands for the step <step>.` | The method `commands:add` got a second command of a step that differs from the first. |
 | `The command history no longer keeps the step <step>, since its first step is <step>. Keep more steps.` | The methods `commands:add` or `commands:get` named a step before `firstStep`. |
+| `The command history keeps <count> steps, so it cannot reach the step <step> before the model plays the step <step> again, whose prediction was wrong. Play the mismatch again before more commands arrive, or keep more steps.` | The method `commands:add` or `commands:get` named a step so far ahead that the step that [`commands:takeMismatch`](#commandstakemismatch) returns next would leave the window. |
 | `The command history keeps <count> steps, so it cannot reach the step <step> while a player has not confirmed the step <step>. Keep more steps, or wait for the commands of the slowest player.` | The methods `commands:add` or `commands:get` named a step beyond the window. |
 | `bad argument #<n> to '<function>' (players count from 1)` | A player of `commands:add` or `commands:get` is below `1`. |
 | `A state replicator needs at least one type of object.` | The option `types` of `net.newStateReplicator` is missing or empty. |

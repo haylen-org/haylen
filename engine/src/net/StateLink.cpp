@@ -120,7 +120,7 @@ void StateLink::prepareObject(std::size_t slot) {
         retire(sending, true);
     }
 
-    if (object == nullptr || object->captured.empty()) {
+    if (object == nullptr || object->left || object->captured.empty()) {
         return;
     }
 
@@ -535,8 +535,9 @@ void StateLink::readRemoval(BitReader& reader, Entry& entry) {
     received.entries.push_back(entry);
 }
 
+// An object that left with the earlier authority stays gone, whatever its owner still sends of it.
 bool StateLink::isFromOwner(const StateObject* object) const noexcept {
-    return object != nullptr && object->owner == player;
+    return object != nullptr && !object->left && object->owner == player;
 }
 
 std::span<std::uint32_t> StateLink::addWords(Entry& entry, std::span<const std::uint32_t> baseline) {

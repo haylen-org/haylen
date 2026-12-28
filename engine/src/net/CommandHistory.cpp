@@ -60,6 +60,10 @@ void CommandHistory::reach(std::uint64_t step) {
     }
 
     const std::uint64_t start = step - settings.steps + 1;
+    if (mismatch && start > *mismatch) {
+        throw std::invalid_argument(std::format("The command history keeps {} steps, so it cannot reach the step {} before the model plays the step {} again, whose prediction was wrong. Play the mismatch again before more commands arrive, or keep more steps.", settings.steps, step, *mismatch));
+    }
+
     if (start > unconfirmed) {
         throw std::invalid_argument(std::format("The command history keeps {} steps, so it cannot reach the step {} while a player has not confirmed the step {}. Keep more steps, or wait for the commands of the slowest player.", settings.steps, step, unconfirmed));
     }

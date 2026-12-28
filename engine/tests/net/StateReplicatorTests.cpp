@@ -737,6 +737,41 @@ TEST_F(StateReplicatorTest, GoesOnWithAnotherAuthorityAfterTheFirstLeft) {
     EXPECT_NEAR(second.getValue(owned, kAim).getNumber(), 2.5, 1e-9);
 }
 
+// The owner of a removed object goes on sending it until it hears of the removal, which the next authority knew first.
+TEST_F(StateReplicatorTest, AnObjectThatLeftStaysGoneWithTheNextAuthority) {
+    StateReplicator first({.schema = makeSchema(), .authority = true, .localPlayer = 1});
+    StateReplicator second({.schema = makeSchema(), .localPlayer = 2});
+    StateReplicator third({.schema = makeSchema(), .localPlayer = 3});
+    first.addPlayer(2);
+    first.addPlayer(3);
+    second.addPlayer(1);
+    third.addPlayer(1);
+    const std::uint32_t owned = first.addObject(0, {.owner = 3});
+    first.capture(1);
+    carry(first, 1, second, 2);
+    carry(first, 1, third, 3);
+    second.update(1.0);
+    third.update(1.0);
+
+    first.removeObject(owned);
+    first.capture(2);
+    carry(first, 1, second, 2);
+    second.changeAuthority(2);
+    third.changeAuthority(2);
+    second.addPlayer(3, {.objects = third.getObjects()});
+    for (std::uint64_t step = 2; step <= 5; ++step) {
+        third.capture(step);
+        carry(third, 3, second, 2);
+        second.update(static_cast<double>(step));
+        second.capture(step);
+        carry(second, 2, third, 3);
+        third.update(static_cast<double>(step));
+    }
+
+    EXPECT_FALSE(second.hasObject(owned));
+    EXPECT_FALSE(third.hasObject(owned));
+}
+
 TEST_F(StateReplicatorTest, LooksBackAtWhatAPlayerSaw) {
     StateReplicator server({.schema = makeSchema(), .authority = true, .history = 128});
     const std::uint32_t object = server.addObject(0);
