@@ -83,7 +83,7 @@ function GroupPanoramas:enter()
         self.groupPanes[index] = OrbitView.newEye({position = middle, fieldOfView = GroupPanoramas.paneTurn})
     end
     -- The panoramas clear to the backdrop and leave out the ambient occlusion of the screen, which a capture in every direction draws for each of its tiles.
-    local backdrop = OrbitView.backdropStops[1][2]
+    local backdrop = OrbitView.backdropColor(1)
     self.center = OrbitView.newEye({position = middle, clear = 'color', clearColor = backdrop, effects = {}})
     self.eyes = OrbitView.newEye({position = middle, clear = 'color', clearColor = backdrop, effects = {}, stereo = {eyeSeparation = 0.064}})
     self:frame({

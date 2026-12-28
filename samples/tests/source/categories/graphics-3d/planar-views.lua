@@ -17,7 +17,7 @@ PlanarViews.modes = {{id = 'mirror', text = 'Mirror'}, {id = 'water', text = 'Wa
 PlanarViews.layers = {mirror = {world = 1, surface = 2}, water = {world = 4, surface = 8}, portal = {world = 16, surface = 32}}
 
 -- The color behind what each view through a surface shows: the backdrop of the stage behind the mirror and the water, and the sky over the garden behind the portal.
-PlanarViews.skies = {mirror = OrbitView.backdropStops[1][2], water = OrbitView.backdropStops[1][2], portal = '#FF9CC4EC'}
+PlanarViews.skies = {mirror = OrbitView.backdropColor(1), water = OrbitView.backdropColor(1), portal = '#FF9CC4EC'}
 
 -- The middle of each scene along `x`, and the depth and the half side of the pool, in meters.
 PlanarViews.mirrorAt = 0

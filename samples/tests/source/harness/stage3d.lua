@@ -1,4 +1,4 @@
--- The base of the tests of 3D: one shared stage where every test shows its subject the same way, a plinth with a grid under a studio backdrop, one sun that casts the shadows over a neutral sky fill, ambient occlusion where things touch, one palette of materials, labels beside what they name and a legend band, and a camera that frames the subject whole in the part of the view that the overlays leave free. A test names the box of its subject with `look`, and the stage frames it, orbits around it and frames it again with F, the right stick pressed or a double tap on empty space. Several render worlds that a test compares share the play area in panes. Every device reaches the handles, the camera and the action: the mouse and a finger select and drag the marker of a handle they press on, which shows a bright outline and the arrows and squares of the move gizmo of the engine while it is selected, drag those arrows and squares to move the handle along the axes of the world, turn the camera when they press elsewhere and act where they tap, the wheel and a pinch move the camera closer, and the arrows, WASD, the left stick, the directional pad and the swipes of a TV remote move what the stepper `Move` picks, the aim cursor, the camera or a handle, while the right stick turns the camera, Z and X and the triggers move it closer, C and the shoulder buttons pick the next handle, and Space, Enter, the south button and select act at the aim cursor. The devices live in the `StageInput` of the stage under `input`, so a test keeps `orbit`, `input` and the fields whose names start with `stage` or `subject` for the harness, overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews` among the methods of the stage besides those of scenes and of `Test`, and gives its own methods other names than the methods of `Stage3D.owned`, which the stage checks as it starts.
+-- The base of the tests of 3D: one shared stage where every test shows its subject the same way, a plinth with squares of a meter under a clear sky that darkens with the light of the scene, one sun that casts the shadows over a neutral sky fill, ambient occlusion where things touch, one palette of materials, labels beside what they name and a legend band, and a camera that frames the subject whole in the part of the view that the overlays leave free. A test names the box of its subject with `look`, and the stage frames it, orbits around it and frames it again with F, the right stick pressed or a double tap on empty space. Several render worlds that a test compares share the play area in panes. Every device reaches the handles, the camera and the action: the mouse and a finger select and drag the marker of a handle they press on, which shows a bright outline and the arrows and squares of the move gizmo of the engine while it is selected, drag those arrows and squares to move the handle along the axes of the world, turn the camera when they press elsewhere and act where they tap, the wheel and a pinch move the camera closer, and the arrows, WASD, the left stick, the directional pad and the swipes of a TV remote move what the stepper `Move` picks, the aim cursor, the camera or a handle, while the right stick turns the camera, Z and X and the triggers move it closer, C and the shoulder buttons pick the next handle, and Space, Enter, the south button and select act at the aim cursor. The devices live in the `StageInput` of the stage under `input`, so a test keeps `orbit`, `input` and the fields whose names start with `stage` or `subject` for the harness, overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews` among the methods of the stage besides those of scenes and of `Test`, and gives its own methods other names than the methods of `Stage3D.owned`, which the stage checks as it starts.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -25,7 +25,7 @@ Stage3D.pitch = math.rad(28)
 
 -- The palette of the stage in the art style of the repository: the base color of each material in sRGB, its roughness and its metalness, which the swatches of the legend take too, so a color means the same in the world and in the legend.
 Stage3D.palette = {
-    ground = {color = '#FFC9C2B6', roughness = 0.85},
+    ground = {color = '#FFF1DDB0', roughness = 0.9},
     scenery = {color = '#FF7A8296', roughness = 0.8},
     stone = {color = '#FFD9D0BF', roughness = 0.8},
     body = {color = '#FF4D8FE8', roughness = 0.55},
@@ -41,9 +41,11 @@ Stage3D.palette = {
     water = {color = '#9E3E8AD9', roughness = 0.15},
 }
 
--- The plinth under the subject: its height, the radius of its edges and the room it leaves around the footprint of the subject, in meters.
+-- The plinth under the subject: its height, the radius of its edges, how wide its frame of wood is and how far the frame lies under its top, and the room it leaves around the footprint of the subject, in meters.
 Stage3D.plinthHeight = 0.25
 Stage3D.plinthRadius = 0.06
+Stage3D.frameWidth = 0.12
+Stage3D.frameDrop = 0.05
 Stage3D.plinthRoom = 1.5
 
 -- The share of the larger side of the free part of a pane that a framed subject fills at the least and at the most.
@@ -88,7 +90,7 @@ function Stage3D:look(options)
     orbit:frame(options.bounds, options.yaw ~= nil or options.pitch ~= nil)
 end
 
--- Puts the plinth under the subject in a pane, or in every pane: a slab with rounded edges whose top lies at the ground, as large as the footprint of the subject with room around it, or as the `size` of the options, a `Vec2` of meters along `x` and `z`, around the `center` of the options. Its top shows a grid of 1 meter and 5 meters that tells scale and motion. The plinth takes the shadows of the subject and casts none, since nothing lies under it and a caster with a surface shader would draw the shadow tiles of the spot and point lights again in every frame. The `world` of the options, a render world of the test, takes the plinth instead of the panes. Returns the instance of that world or of the first pane.
+-- Puts the plinth under the subject in a pane, or in every pane: a slab with rounded edges in a frame of wood whose top lies at the ground, as large as the footprint of the subject with room around it, or as the `size` of the options, a `Vec2` of meters along `x` and `z`, around the `center` of the options. Its top shows squares of 1 meter and lines every 5 meters, which tell scale and motion. The plinth takes the shadows of the subject and casts none, since nothing lies under it and a caster with a surface shader would draw the shadow tiles of the spot and point lights again in every frame. The `world` of the options, a render world of the test, takes the plinth instead of the panes. Returns the instance of that world or of the first pane.
 function Stage3D:ground(options)
     options = options or {}
     local bounds = self.subjectBounds
@@ -105,12 +107,17 @@ function Stage3D:ground(options)
     local mesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(size.x, height, size.y), radius = Stage3D.plinthRadius, segments = 4}))
     local material = self:material('ground')
     local placed = {mesh = mesh, materials = {material}, transform = m.compose({center.x, -height / 2, center.y}), castsShadows = false}
+    local border = Stage3D.frameWidth * 2
+    local frame = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(size.x + border, height, size.y + border), radius = Stage3D.plinthRadius * 1.6, segments = 5}))
+    local framed = {mesh = frame, materials = {self:material('wood')}, transform = m.compose({center.x, -height / 2 - Stage3D.frameDrop, center.y}), castsShadows = false}
     if options.world then
+        options.world:add(framed)
         return options.world:add(placed)
     end
     local first
     for index = 1, #self.orbit.panes do
         if not options.pane or options.pane == index then
+            self:renderWorld(index):add(framed)
             local instance = self:renderWorld(index):add(placed)
             first = first or instance
         end
@@ -125,7 +132,7 @@ function Stage3D:rig(pane)
     return {sun = each.sun, sky = each.sky}
 end
 
--- The material of a name of the palette, made once for each name and options: `doubleSided`, `alphaMode`, `emissive`, the strength in candela per square meter by which the material glows in its own color, and `opacity`, the alpha of a material that shows what lies behind it. The ground takes the surface with its grid.
+-- The material of a name of the palette, made once for each name and options: `doubleSided`, `alphaMode`, `emissive`, the strength in candela per square meter by which the material glows in its own color, and `opacity`, the alpha of a material that shows what lies behind it. The ground takes the surface with its squares, which reads the color as a value of its own.
 function Stage3D:material(name, options)
     options = options or {}
     local key = string.format('%s %s %s %s %s', name, tostring(options.doubleSided or false), options.alphaMode or '', tostring(options.emissive or 0), tostring(options.opacity or 1))
@@ -151,6 +158,10 @@ function Stage3D:material(name, options)
         settings.shader = assets.shader('shaders/stage-ground.shader')
     end
     material = graphics3d.newMaterial(settings)
+    if name == 'ground' then
+        local light = base:linear()
+        material:set('ground_color', {light.r, light.g, light.b, 1})
+    end
     self.stageMaterials[key] = material
     return material
 end

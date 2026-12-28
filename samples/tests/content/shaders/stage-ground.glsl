@@ -1,4 +1,4 @@
-// The surface of the plinth of the 3D stage of the test project: the color of its material on the top with lines every meter and darker lines every 5 meters, which tell scale and motion, and a darker side, on the surface contract of the engine.
+// The surface of the plinth of the 3D stage of the test project: a checkerboard of squares of a meter in two shades of its color with darker lines every 5 meters, which tell scale and motion, and a darker side, on the surface contract of the engine.
 @include haylen/3d/surface3d.glsl
 
 @block surface_vertex
@@ -7,10 +7,14 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// How much darker the lines of 1 meter and of 5 meters are than the top, how wide they are in meters, and how much darker the sides are.
-const float ground_line = 0.08;
-const float ground_major = 0.14;
-const float ground_width = 0.02;
+layout(binding=1) uniform ground_values {
+    vec4 ground_color;
+};
+
+// How much darker every other square and the lines of 5 meters are than the color, how wide the lines are in meters, and how much darker the sides are.
+const float ground_square = 0.12;
+const float ground_line = 0.2;
+const float ground_width = 0.03;
 const float ground_side = 0.55;
 
 // The share of the lines every `spacing` meters of the world, counted from the `start` where its origin stands, that covers the point, fading over one pixel at their edges and fading out where they would come closer than a few pixels apart.
@@ -25,14 +29,21 @@ float ground_lines(vec2 point, vec2 start, float spacing) {
     return line * clamp(1.0 - crowd, 0.0, 1.0);
 }
 
+// The share of the dark squares in the pixel, from the area that they cover in it, so the board turns into its mean color far away and never shimmers.
+float ground_board(vec2 point, vec2 start) {
+    vec2 cell = point + mod(start, 2.0);
+    vec2 pixel = max(fwidth(cell), vec2(1.0e-5));
+    vec2 cover = 2.0 * (abs(fract((cell - 0.5 * pixel) * 0.5) - 0.5) - abs(fract((cell + 0.5 * pixel) * 0.5) - 0.5)) / pixel;
+    return 0.5 - 0.5 * cover.x * cover.y;
+}
+
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     float top = smoothstep(0.6, 0.9, s.normal.y);
     vec2 point = f.world_position.xz;
     vec2 start = haylen_world_start().xz;
-    float minor = ground_lines(point, start, 1.0) * ground_line;
-    float major = ground_lines(point, start, 5.0) * ground_major;
-    float shade = 1.0 - max(minor, major) * top;
-    s.base_color *= shade * mix(ground_side, 1.0, top);
+    float dark = max(ground_board(point, start) * ground_square, ground_lines(point, start, 5.0) * ground_line);
+    s.base_color = ground_color.rgb * (1.0 - dark * top) * mix(ground_side, 1.0, top);
+    s.roughness = 0.9;
 }
 @end
 

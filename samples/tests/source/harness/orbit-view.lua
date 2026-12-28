@@ -38,20 +38,22 @@ OrbitView.tapSlop = 8
 -- The room between two panes, in the units of the screen.
 OrbitView.gap = 8
 
--- The light rig of every pane: a warm sun that casts the shadows, 45 degrees to the left of the starting camera and 50 degrees above the horizon, a fill of a neutral sky over a warm bounce of the ground, and the exposure and tone mapping, which together show a floor in the sun in its base color. The fill gives the shade about two fifths of the light of a lit floor, as a studio fill does, so shadows read as shade with their colors and never sink into the toe of the tone mapping, which turns the darkest light black.
+-- The light rig of every pane: a warm sun that casts the shadows, 45 degrees to the left of the starting camera and 50 degrees above the horizon, a fill of a neutral sky over a warm bounce of the ground, and the exposure and tone mapping, which together show a floor in the sun close to its base color. The fill gives the shade about two fifths of the light of a lit floor, as a studio fill does, so shadows read as shade with their colors and never sink into the toe of the tone mapping, which turns the darkest light black.
 OrbitView.sunColor = {r = 1, g = 0.96, b = 0.9, a = 1}
-OrbitView.sunIntensity = 4.7
+OrbitView.sunIntensity = 6.6
 OrbitView.sunTurn = math.rad(45)
 OrbitView.sunHeight = math.rad(50)
 OrbitView.skyColor = {r = 0.8, g = 0.83, b = 0.88, a = 1}
 OrbitView.groundColor = {r = 0.72, g = 0.68, b = 0.62, a = 1}
-OrbitView.skyIntensity = 3.2
+OrbitView.skyIntensity = 4.5
 OrbitView.exposure = 0.35
 OrbitView.toneMapping = 'neutral'
 
--- The backdrop of the panes, a studio sweep from the top down that stays still while the camera turns, in the colors it shows. Each camera of the stage paints it as the background image of its view, so the light of glows, trails and flares adds over it as it does over the world, and the image holds the light that the exposure and the neutral curve of the stage show as these colors, whose darkest channel the toe of the curve squares.
-OrbitView.backdropStops = {{0, '#FF2A3141'}, {1, '#FF1C212C'}}
-OrbitView.backdropLight = {{0, '#FF464A55'}, {1, '#FF3B3D43'}}
+-- The backdrop of the panes, a clear sky from the top down that stays still while the camera turns. Each camera of the stage paints it as the background image of its view, so the light of glows, trails and flares adds over it as it does over the world. The colors are the light that the exposure and the neutral curve of the stage show as a deep blue that fades into a pale horizon.
+OrbitView.backdropLight = {{0, '#FF5283C6'}, {0.55, '#FF7BB7E1'}, {1, '#FFA4D3E7'}}
+
+-- The share of its light that the backdrop keeps in a scene without a sun and a sky, a dark blue night.
+OrbitView.nightShare = 0.05
 
 -- The actions that turn, pan and move the camera and frame the subject again while the play area has the focus. A test whose stick or triggers do something else leaves them out.
 function OrbitView.actions(options)
@@ -111,8 +113,7 @@ end
 
 -- A camera of the conventions of the panes: a field of view of 40 degrees, the exposure and the tone mapping of the stage, ambient occlusion and the backdrop of the stage as the background image of its view. The table `options` takes the other properties of a camera, such as `fieldOfView` or `post`. A test that shows a world through cameras of its own, such as one that follows a car, makes them with it, so every view of the stage looks alike.
 function OrbitView.newEye(options)
-    local background = {image = OrbitView.backdropTexture(), fit = 'stretch', intensity = 1 / OrbitView.exposure}
-    local settings = {clear = 'image', background = background, farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, post = {toneMapping = OrbitView.toneMapping}, effects = {'ambientOcclusion'}}
+    local settings = {clear = 'image', background = OrbitView.background(1), farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, post = {toneMapping = OrbitView.toneMapping}, effects = {'ambientOcclusion'}}
     for key, value in pairs(options or {}) do
         settings[key] = value
     end
@@ -517,6 +518,9 @@ end
 
 -- Draws the world of each pane through its camera, which paints the backdrop behind it, behind the canvases of the test, which take the stage camera of the harness on top of it.
 function OrbitView:render(stage)
+    for _, pane in ipairs(self.panes) do
+        OrbitView.followLight(pane)
+    end
     self:drawBackdrop(stage)
     if not stage then
         return
@@ -524,6 +528,33 @@ function OrbitView:render(stage)
     for _, pane in ipairs(self.panes) do
         graphics3d.render(pane.world, pane.eye)
     end
+end
+
+-- Dims the backdrop with the sun and the sky of a pane whose light the test changed, so a scene at night stands under a night sky. A camera that shows another background keeps it.
+function OrbitView.followLight(pane)
+    if not pane.ownRig or pane.eye.clear ~= 'image' then
+        return
+    end
+    local sun = pane.sun.visible and pane.sun.intensity / OrbitView.sunIntensity or 0
+    local sky = pane.sky.visible and pane.sky.intensity / OrbitView.skyIntensity or 0
+    local share = m.clamp(sun + sky * 0.3, OrbitView.nightShare, 1)
+    if share ~= pane.daylight then
+        pane.daylight = share
+        pane.eye.background = OrbitView.background(share)
+    end
+end
+
+-- The background of a camera that keeps the share of the light of the backdrop.
+function OrbitView.background(share)
+    return {image = OrbitView.backdropTexture(), fit = 'stretch', intensity = share / OrbitView.exposure}
+end
+
+-- The color of the screen that the share of the light at a stop of the backdrop shows as, the first at the top and the last at the horizon, through the neutral curve of the stage, whose toe takes a little of every channel.
+function OrbitView.backdropColor(stop, share)
+    local light = m.color(OrbitView.backdropLight[stop][2]):linear() * (share or 1)
+    local least = math.min(light.r, light.g, light.b)
+    local toe = least < 0.08 and least - 6.25 * least * least or 0.04
+    return m.colorSpace.encode(m.color(light.r - toe, light.g - toe, light.b - toe), 'srgb')
 end
 
 -- Paints the background of the screen and the caption of each pane of the play area `stage` in the top color of the backdrop, which the view under it starts with.
@@ -536,7 +567,7 @@ function OrbitView:drawBackdrop(stage)
     end
     for _, pane in ipairs(self.panes) do
         local rect = pane.rect or stage
-        graphics2d.drawRect(m.rect2d(rect.x, rect.y, rect.width, self.caption), OrbitView.backdropStops[1][2])
+        graphics2d.drawRect(m.rect2d(rect.x, rect.y, rect.width, self.caption), OrbitView.backdropColor(1, pane.daylight))
     end
 end
 
