@@ -71,7 +71,7 @@ function Attachments:enter()
     local world = self:renderWorld()
     self:ground({size = m.vec2(5.6, 5.6), center = m.vec2(0, 0)})
     self.meshes = NodeMeshes(world)
-    Puppet.dress(self.puppet, self.meshes, self.skeleton, {})
+    Puppet.dress(self.puppet, self.meshes, {})
 
     self.flag = self.puppet:add({name = 'Flag'})
     self.holder = self.flag:addComponent('boneAttachment3d', {bone = self.bone})

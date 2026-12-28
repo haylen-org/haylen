@@ -139,10 +139,10 @@ function PartsOf3D:makeWalker()
     self.animator:addScriptNode('gait', {inputs = {'rest', 'walk', 'run'}, evaluate = function() return {self:gaitWeights()} end}, {owner = self})
 
     local materials = {}
-    for _, limb in ipairs(Puppet.limbs) do
-        materials[limb.color] = materials[limb.color] or parts.material(limb.color, {tags = {'walker'}, renderOrder = 1, stencil = {pass = 'replace', reference = 1}})
+    for _, color in ipairs(Puppet.colors) do
+        materials[color] = parts.material(color, {tags = {'walker'}, renderOrder = 1, stencil = {pass = 'replace', reference = 1}})
     end
-    Puppet.dress(self.walker, self.meshes, skeleton, materials)
+    Puppet.dress(self.walker, self.meshes, materials)
 end
 
 -- The weights of the rest, the walk and the run at the pace of the walker.

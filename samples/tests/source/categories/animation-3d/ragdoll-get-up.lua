@@ -102,7 +102,7 @@ function GetUp:enter()
     local render = self:renderWorld()
     self:ground({size = m.vec2(6, 6), center = m.vec2(0, 0)})
     self.meshes = NodeMeshes(render)
-    Puppet.dress(self.puppet, self.meshes, self.skeleton, {})
+    Puppet.dress(self.puppet, self.meshes, {})
 
     self:look({yaw = GetUp.yaw, pitch = GetUp.pitch, bounds = m.box3d({-1.2, 0, -1.2}, {1.2, 1.9, 1.2})})
     self:label({text = 'Puppet', node = self.puppet, box = m.box3d({-0.3, 0, -0.3}, {0.3, 1.9, 0.3})})

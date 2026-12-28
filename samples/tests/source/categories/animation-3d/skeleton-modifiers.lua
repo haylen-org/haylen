@@ -133,7 +133,7 @@ function Modifiers:enter()
     render:add({mesh = shapes.box(1), materials = {parts.material('stone')}, transform = m.compose(Modifiers.stepCenter, nil, Modifiers.stepSize)})
     self.meshes = NodeMeshes(render)
     local materials = {}
-    Puppet.dress(self.puppet, self.meshes, self.skeleton, materials)
+    Puppet.dress(self.puppet, self.meshes, materials)
     for _, limb in ipairs(Modifiers.tailLimbs) do
         local node = self.puppet:add({name = 'Limb' .. limb.bone})
         node:addComponent('boneAttachment3d', {bone = limb.bone})

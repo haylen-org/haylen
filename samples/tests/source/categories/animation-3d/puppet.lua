@@ -1,7 +1,8 @@
--- The wooden puppet that the tests of 3D animation make in Lua: its skeleton of 16 bones, its rigid limbs, each a node that a bone attachment places at its bone, and the clips of rotation tracks on its bones that march, wave and bow, and its gaits, so every puppet of the category moves and looks the same.
+-- The wooden puppet that the tests of 3D animation make in Lua: its skeleton of 16 bones, its rigid limbs of `content/animation-3d/puppet.glb`, each a node that a bone attachment places at its bone, and the clips of rotation tracks on its bones that march, wave and bow, and its gaits, so every puppet of the category moves and looks the same.
 local animation3d = require('haylen.animation3d')
 local m = require('haylen.math')
 
+local Models = require('harness.models')
 local parts = require('categories.animation-3d.parts')
 local shapes = require('categories.graphics-3d.shapes')
 
@@ -27,25 +28,8 @@ Puppet.bones = {
     {name = 'FootR', parent = 15, position = {0, -0.4, 0}},
 }
 
--- The rigid limbs, each a node that follows one bone: a rod down to the next bone, or a ball or a block of its own.
-Puppet.limbs = {
-    {bone = 'Hips', block = {0.34, 0.16, 0.2}, color = 'coral'},
-    {bone = 'Spine', to = 'Chest', radius = 0.08, color = 'wood'},
-    {bone = 'Chest', block = {0.42, 0.3, 0.22}, center = {0, 0.1, 0}, color = 'coral'},
-    {bone = 'Head', ball = 0.16, center = {0, 0.14, 0}, color = 'cream'},
-    {bone = 'UpperArmL', to = 'ForearmL', radius = 0.05, color = 'wood'},
-    {bone = 'ForearmL', to = 'HandL', radius = 0.045, color = 'wood'},
-    {bone = 'HandL', ball = 0.06, color = 'cream'},
-    {bone = 'UpperArmR', to = 'ForearmR', radius = 0.05, color = 'wood'},
-    {bone = 'ForearmR', to = 'HandR', radius = 0.045, color = 'wood'},
-    {bone = 'HandR', ball = 0.06, color = 'cream'},
-    {bone = 'ThighL', to = 'ShinL', radius = 0.06, color = 'wood'},
-    {bone = 'ShinL', to = 'FootL', radius = 0.05, color = 'wood'},
-    {bone = 'FootL', block = {0.12, 0.08, 0.22}, center = {0, -0.03, 0.05}, color = 'ink'},
-    {bone = 'ThighR', to = 'ShinR', radius = 0.06, color = 'wood'},
-    {bone = 'ShinR', to = 'FootR', radius = 0.05, color = 'wood'},
-    {bone = 'FootR', block = {0.12, 0.08, 0.22}, center = {0, -0.03, 0.05}, color = 'ink'},
-}
+-- The colors of the palette that its limbs take.
+Puppet.colors = {'coral', 'wood', 'cream', 'ink', 'pink', 'sun'}
 
 -- The turns of the clips that every puppet plays: for each bone an axis and its angles over the clip, with the height of the hips when they bob.
 Puppet.clips = {
@@ -162,16 +146,20 @@ function Puppet.addHips(tracks, description)
     end
 end
 
--- Gives a puppet node its limbs, each a node below it that a bone attachment places at its bone, with the mesh that follows it. The table `materials` keeps the material of each color, so the puppets of a test share them.
-function Puppet.dress(root, meshes, skeleton, materials)
-    for _, limb in ipairs(Puppet.limbs) do
-        local node = root:add({name = 'Limb' .. limb.bone})
-        node:addComponent('boneAttachment3d', {bone = limb.bone})
-        materials[limb.color] = materials[limb.color] or parts.material(limb.color)
-        meshes:add(node, Puppet.limbMesh(limb), materials[limb.color], Puppet.limbPlace(limb, skeleton))
+-- Gives a puppet node its limbs, each a node below it that a bone attachment places at its bone, with the model of `puppet.glb` named after the bone, which follows it. The table `materials` keeps the material of each color, so the puppets of a test share them.
+function Puppet.dress(root, meshes, materials)
+    for _, color in ipairs(Puppet.colors) do
+        materials[color] = materials[color] or parts.material(color)
+    end
+    for _, bone in ipairs(Puppet.bones) do
+        local node = root:add({name = 'Limb' .. bone.name})
+        node:addComponent('boneAttachment3d', {bone = bone.name})
+        local model = Models.get('animation-3d/puppet', bone.name)
+        meshes:addParts(node, model.mesh, Models.materials(model, materials), m.compose(m.vec3(0, 0, 0)))
     end
 end
 
+-- The mesh of a limb that a test adds to the puppet, such as a tail: a ball, a block or a rod down to the next bone.
 function Puppet.limbMesh(limb)
     if limb.ball then
         return shapes.sphere(1)

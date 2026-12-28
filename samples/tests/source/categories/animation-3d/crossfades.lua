@@ -117,7 +117,7 @@ function Crossfades:makeWalker()
         self.durations[name] = clip.duration
     end
     self.animator.rootMotion = {bone = 'Hips'}
-    Puppet.dress(self.walker, self.meshes, self.skeleton, self.materials)
+    Puppet.dress(self.walker, self.meshes, self.materials)
     self.gait = Crossfades.graph():newPlayer(self.animator)
     self.gait:set('curve', self.curve)
 end
@@ -133,7 +133,7 @@ function Crossfades:makeBand()
         for name, description in pairs(Puppet.clips) do
             animator:addClip(Puppet.clipOf(name, description))
         end
-        Puppet.dress(node, self.meshes, self.skeleton, self.materials)
+        Puppet.dress(node, self.meshes, self.materials)
         self.group:add(animator)
         self.bandNodes[index] = node
     end

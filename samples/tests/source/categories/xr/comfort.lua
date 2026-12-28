@@ -152,7 +152,7 @@ function Comfort:makePerson(world)
     animator:addClip(Puppet.gaitClip('rest'))
     animator.clip = 'rest'
     self.meshes = NodeMeshes(world)
-    Puppet.dress(self.person, self.meshes, skeleton, {})
+    Puppet.dress(self.person, self.meshes, {})
 
     local size, line = Comfort.room, Comfort.roomLine
     local bar = graphics3d.newMesh(graphics3d.primitives.box({size = m.vec3(1, 1, 1)}))

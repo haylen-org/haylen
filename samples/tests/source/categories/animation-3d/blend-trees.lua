@@ -88,7 +88,7 @@ function BlendTrees:makeWalker()
     self.animator:addClip(Puppet.clipOf('wave', Puppet.clips.wave))
     self.animator:addClip(Puppet.clipOf('bow', Puppet.clips.bow))
     self.animator.rootMotion = {bone = 'Hips'}
-    Puppet.dress(self.walker, self.meshes, self.skeleton, self.materials)
+    Puppet.dress(self.walker, self.meshes, self.materials)
     self.player = BlendTrees.graph():newPlayer(self.animator)
 end
 
