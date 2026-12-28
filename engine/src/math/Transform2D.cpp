@@ -22,8 +22,14 @@ Transform2D Transform2D::compose(Vec2 position, float angle, Vec2 scale, Vec2 sk
 }
 
 bool Transform2D::isInvertible() const noexcept {
+    const float determinant = getDeterminant();
     const float columnLengths = Vec2{a, b}.getLength() * Vec2{c, d}.getLength();
-    return MatrixHelper::isInvertible(getDeterminant(), columnLengths);
+    if (MatrixHelper::standApart(determinant, columnLengths)) {
+        return true;
+    }
+
+    const float rowLengths = Vec2{a, c}.getLength() * Vec2{b, d}.getLength();
+    return MatrixHelper::standApart(determinant, rowLengths);
 }
 
 Transform2D Transform2D::getInverse() const {

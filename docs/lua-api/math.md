@@ -2157,7 +2157,7 @@ print(m.mat3(-1, 0, 0, 0, 1, 0, 0, 0, 1):determinant()) -- -1.0
 
 ### mat3:isInvertible()
 
-Returns `true` when the matrix has an inverse. A matrix that squashes space onto a plane or a line has none, even when rounding leaves its determinant a little above zero.
+Returns `true` when the matrix has an inverse. A matrix that squashes space onto a plane or a line has none, even when rounding leaves its determinant a little above zero. The test compares the determinant with the lengths of the columns and of the rows, so a tiny scale, or a very uneven one before or after a turn, still has an inverse.
 
 ```lua
 local m = require('haylen.math')
@@ -4695,7 +4695,7 @@ print(m.transform2d({300, 200}, m.pi / 3):translation()) -- Vec2(300.0, 200.0)
 
 ### transform:isInvertible()
 
-Returns `true` when the transform has an inverse. A transform that squashes the plane onto a line or a point, such as one with a zero scale, has none. The test compares the determinant with the lengths of the axes, so a tiny scale that keeps the shape still has an inverse.
+Returns `true` when the transform has an inverse. A transform that squashes the plane onto a line or a point, such as one with a zero scale, has none. The test compares the determinant with the lengths of the columns and of the rows, so a tiny scale, or a very uneven one before or after a turn, still has an inverse.
 
 ```lua
 local m = require('haylen.math')

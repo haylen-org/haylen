@@ -67,6 +67,19 @@ TEST_F(MatrixTest, RefusesToInvertSingularMatrices) {
     EXPECT_EQ(errorOf([&] { static_cast<void>(projective.getAffineInverse()); }), "The matrix is not affine, because its last row is not 0, 0, 0 and 1.");
 }
 
+// A turn before a very uneven scale brings the columns close and keeps the rows at right angles, as the matrix of a long thin shadow map does, and a turn after it does the opposite.
+TEST_F(MatrixTest, InvertsAnUnevenScaleOnEitherSideOfATurn) {
+    const Mat3 turn = Quat::fromAxisAngle({1.0F, 0.4F, 0.2F}, 0.9F).toMatrix();
+    const Mat3 scale = Mat3::scaling({200.0F, 0.01F, 0.002F});
+    for (const Mat3& matrix : {scale * turn, turn * scale}) {
+        ASSERT_TRUE(matrix.isInvertible());
+        const Vec3 point{3.0F, -2.0F, 5.0F};
+        EXPECT_TRUE(Vec3::approximately(matrix.getInverse() * (matrix * point), point, 1e-2F));
+    }
+
+    EXPECT_FALSE((turn * Mat3::scaling({200.0F, 0.0F, 0.002F}) * turn).isInvertible());
+}
+
 TEST_F(MatrixTest, InvertsAThousandSeededPlacements) {
     Random random(20261123);
     for (int index = 0; index < 1000; ++index) {

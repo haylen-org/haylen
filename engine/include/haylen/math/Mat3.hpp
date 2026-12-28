@@ -58,7 +58,7 @@ struct Mat3 {
         return Vec3::dot(getColumn(0), Vec3::cross(getColumn(1), getColumn(2)));
     }
 
-    // A matrix is invertible when its determinant stays clear of zero relative to the lengths of its columns, so a matrix that squashes space onto a plane or a line counts as singular even after rounding.
+    // A matrix is invertible when its determinant stays clear of zero relative to the lengths of its columns or of its rows, so a turn with an uneven scale keeps its inverse on either side of the scale, while a matrix that squashes space onto a plane or a line counts as singular even after rounding.
     [[nodiscard]] bool isInvertible() const noexcept;
 
     // Throws `std::invalid_argument` for a singular matrix, which has no inverse.

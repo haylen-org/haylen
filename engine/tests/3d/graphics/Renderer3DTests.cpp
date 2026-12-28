@@ -2601,6 +2601,16 @@ TEST_F(Renderer3DTest, WeighsTheBlendedSurfacesOfACameraInPassesOfTheirOwn) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 5);
 }
 
+// The cascades of a sun fit what the view holds, so a long thin caster alone in the view, such as a cable that hangs across the light, takes a cascade thousands of times longer than it is high, which a masked surface draws into like into any other.
+TEST_F(Renderer3DTest, DrawsAMaskedCasterAsThinAsACableIntoTheCascadesOfItsSun) {
+    static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create({.alphaMode = Material3D::AlphaMode::Mask})}, .transform = math::Mat4::compose({0.0F, 0.0F, -50.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), -0.62F), {30.0F, 0.02F, 1.0F})}));
+    static_cast<void>(world->addLight({.direction = {0.5F, -1.0F, -0.7F}, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_GE(getRenderer().getStats().shadowCasters, 1U);
+}
+
 // The casters of a spot light draw into its tile of one shadow atlas and those of a sun of four cascades into theirs, in two passes before the view, an instance that casts no shadow stays out of them, the casters that share a submesh draw in one draw, and a world whose lights cast no shadows draws no such pass. A tile clears to the farthest depth through one draw before its casters draw, since the atlas keeps the tiles of spot and point lights, which draw again only when what they show changes.
 TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     const Material3D solid = Material3D::create();

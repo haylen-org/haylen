@@ -8,8 +8,14 @@
 namespace haylen::math {
 
 bool Mat3::isInvertible() const noexcept {
+    const float determinant = getDeterminant();
     const float columnLengths = getColumn(0).getLength() * getColumn(1).getLength() * getColumn(2).getLength();
-    return MatrixHelper::isInvertible(getDeterminant(), columnLengths);
+    if (MatrixHelper::standApart(determinant, columnLengths)) {
+        return true;
+    }
+
+    const float rowLengths = getRow(0).getLength() * getRow(1).getLength() * getRow(2).getLength();
+    return MatrixHelper::standApart(determinant, rowLengths);
 }
 
 // The inverse is the transposed matrix of the cross products of the columns, divided by the determinant.

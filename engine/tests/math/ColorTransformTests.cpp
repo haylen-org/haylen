@@ -108,7 +108,7 @@ TEST(Transform2DTest, ComposesAndInverts) {
     EXPECT_EQ(Transform2D::identity().apply(Vec2(4.0F, 5.0F)), Vec2(4.0F, 5.0F));
 }
 
-// A transform that squashes the plane has no inverse, and asking for one raises an error instead of a transform of zeros, while a tiny scale that keeps the shape still inverts.
+// A transform that squashes the plane has no inverse, and asking for one raises an error instead of a transform of zeros, while a tiny scale that keeps the shape and a very uneven one on either side of a turn still invert.
 TEST(Transform2DTest, RefusesTheInverseOfASingularTransform) {
     const Transform2D singular = Transform2D::scaling(Vec2(0.0F, 1.0F));
     EXPECT_FALSE(singular.isInvertible());
@@ -118,6 +118,11 @@ TEST(Transform2DTest, RefusesTheInverseOfASingularTransform) {
     const Transform2D tiny = Transform2D::compose({5.0F, 0.0F}, 0.4F, {1e-4F, 1e-4F});
     ASSERT_TRUE(tiny.isInvertible());
     EXPECT_NEAR(tiny.getInverse().apply(tiny.apply({3.0F, 4.0F})).y, 4.0F, 1e-2F);
+
+    const Transform2D turn = Transform2D::rotation(0.4F);
+    const Transform2D uneven = Transform2D::scaling({1e4F, 1e-3F});
+    EXPECT_TRUE((turn * uneven).isInvertible());
+    EXPECT_TRUE((uneven * turn).isInvertible());
 }
 
 TEST(Transform2DTest, SkewShearsTheVerticalAxis) {
