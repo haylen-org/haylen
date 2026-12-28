@@ -750,7 +750,7 @@
             {
               "name": "inputDuringChange",
               "type": "bool",
-              "documentation": "Whether the scenes and the action map hear input while the change plays, including the load of the next scene, which a change holds back without it."
+              "documentation": "Whether the scenes and the action map hear input while the change plays, including the load of the next scene. Without it, a change holds the input back until the next scene entered and the effect begins to reveal it, or until its end for an effect that shows both scenes."
             },
             {
               "name": "motionReduction",

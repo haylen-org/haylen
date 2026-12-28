@@ -1473,7 +1473,7 @@ Digital bindings count as `0` or `1`. Analog bindings, such as triggers and stic
 - Tilt bindings read the gamepads of the map, and take the one that leans the most. They read `0` until [`input.startGamepadMotion`](#inputstartgamepadmotionoptions) runs the accelerometer.
 - Mouse bindings read as released for a press that the UI took, as [`input.pointerCaptured`](#inputpointercaptured) explains.
 - Key, gamepad button and axis bindings read as up for a press that the UI answers itself, as [`input.keyCaptured`](#inputkeycapturedkey) explains.
-- While a scene change holds input back, with the option `blockInput` of [`haylen.scene`](scene.md), every action reads as up and `0`. An action whose bindings are still held when the change ends stays up until they are released.
+- While a scene change holds input back, with the option `blockInput` of [`haylen.scene`](scene.md), every action reads as up and `0`. An action whose bindings are still held when the input comes back stays up until they are released.
 - An action name that was never defined reads as up and `0`.
 
 A binding with modifiers is a table with the binding in `binding` and these keys.

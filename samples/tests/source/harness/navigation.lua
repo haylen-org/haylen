@@ -97,16 +97,11 @@ function navigation.lastTest()
 end
 
 function navigation.openCategory(category)
-    if not scene.transitioning() then
-        scene.push(require('harness.category')(category), navigation.transition)
-    end
+    scene.push(require('harness.category')(category), navigation.transition)
 end
 
 -- Opens a test, or the page that says why it cannot run here, and remembers it for the next launch.
 function navigation.openTest(test)
-    if scene.transitioning() then
-        return
-    end
     preferences.set('tests.last', test.code)
     preferences.save()
     scene.push(navigation.testScene(test), navigation.transition)
@@ -130,9 +125,7 @@ function navigation.testScene(test)
 end
 
 function navigation.back()
-    if not scene.transitioning() then
-        scene.pop(navigation.transition)
-    end
+    scene.pop(navigation.transition)
 end
 
 -- Opens the menu with the test list of the category of `test` on top, focused on the test, the way the project comes back from the error screen.

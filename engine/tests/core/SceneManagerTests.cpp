@@ -1304,6 +1304,27 @@ TEST_F(SceneManagerTest, ProcessModesInheritDownTheStack) {
     EXPECT_EQ(log, (std::vector<std::string>{"game:unpaused", "menu:paused", "settings:paused"}));
 }
 
+// A scene that fades in is on the screen already, so a press reaches it before the effect ends.
+TEST_F(SceneManagerTest, ASceneHearsTheInputWhileACoveringEffectRevealsIt) {
+    std::vector<std::string> log;
+    test::EngineFixture fixture;
+    Engine& engine = fixture.engine();
+    engine.getService<input::ActionMaps>().getDefault()->load(Json::parse(R"({"actions": [{"name": "jump", "type": "button", "bindings": ["key:space"]}]})"));
+    SceneManager& scenes = engine.getService<SceneManager>();
+    scenes.push(std::make_shared<test::RecordingScene>("menu", log));
+    fixture.frames(1);
+
+    scenes.push(std::make_shared<test::RecordingScene>("game", log), {.transition = graphics2d::SceneTransition2D::fade(1.0F)});
+    fixture.frames(1, 0.25);
+    EXPECT_TRUE(scenes.isInputBlocked());
+    fixture.frames(2, 0.25);
+    ASSERT_TRUE(scenes.isTransitioning());
+    engine.handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Space});
+    fixture.frames(1, 0.01);
+    EXPECT_TRUE(scenes.isTransitioning());
+    EXPECT_TRUE(engine.getService<input::ActionMaps>().getDefault()->isPressed("jump"));
+}
+
 TEST_F(SceneManagerTest, ChangesHoldInputBack) {
     std::vector<std::string> log;
     test::EngineFixture fixture;

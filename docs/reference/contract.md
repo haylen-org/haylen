@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 499 of the contract.
+The engine follows version 500 of the contract.
 
 ## The context ai
 
@@ -20137,7 +20137,7 @@ How a change of the stack plays.
 | `seconds` | `f32` | How long the transition plays, on real time. |
 | `easing` | `string` | The name of the easing curve of the transition, or an empty text for a straight line or for a `custom` transition, which has its own. |
 | `custom` | `taken object<Transition> or none` | A transition that its maker built whole, of the engine, a plugin or a script, which takes the place of `transition` and `easing`, or none for a change that names its effect. |
-| `inputDuringChange` | `bool` | Whether the scenes and the action map hear input while the change plays, including the load of the next scene, which a change holds back without it. |
+| `inputDuringChange` | `bool` | Whether the scenes and the action map hear input while the change plays, including the load of the next scene. Without it, a change holds the input back until the next scene entered and the effect begins to reveal it, or until its end for an effect that shows both scenes. |
 | `motionReduction` | `enum<core.MotionReduction>` | What the transition does while the system asks for reduced motion, which the change reads when it starts. |
 | `owner` | `owner` | The owner whose end drops the callback of the change, or 0. |
 | `ended` | `callback<Ended>` | The callback that hears how the change ended, or an empty callback. |

@@ -43,7 +43,7 @@ class SceneManager final {
         // Draws the transition. A transition with a duration needs one.
         std::shared_ptr<TransitionEffect> effect{};
 
-        // Holds back input events of the scenes and the action map until the change ends, including the load of the next scene.
+        // Holds back input events of the scenes and the action map until the next scene entered and the effect begins to reveal it, including its load, or until the change ends for an effect that shows both scenes.
         bool blockInput = true;
 
         // What the transition does while the system asks for reduced motion, which the change reads when it starts.
@@ -257,8 +257,11 @@ class SceneManager final {
     [[nodiscard]] bool isTransitioning() const noexcept {
         return pending != nullptr;
     }
+
+    // Whether a change holds the input back. A scene that a covering effect reveals hears it already, so the person acts on what they see and no press gets lost.
     [[nodiscard]] bool isInputBlocked() const noexcept {
-        return pending && pending->options.transition.blockInput;
+        const bool revealing = pending && pending->covering && pending->phase == Phase::In;
+        return pending && pending->options.transition.blockInput && !revealing;
     }
 
     // Whether the scene hears the input of the player now: it is the top scene, it is not covered, its process mode runs in the current pause state, no change holds the input back and no error stopped the app.
