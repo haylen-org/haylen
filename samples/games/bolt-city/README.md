@@ -37,11 +37,12 @@ On the headless player the game plays itself. The file `source/tour.lua` drives 
 | Walk, swim or steer | WASD or arrow keys | Left stick or directional pad | Floating stick on the left | Directions |
 | Look around | The mouse | Right stick | A drag beside the controls | The view turns with the walk |
 | Sprint | Left Shift | Left stick button or left bumper | None | None |
-| Jump, or the hand brake in a car | Space | South button | Arrow button | Select, while no prompt shows |
+| Jump | Space | South button | Arrow button | Select, while no prompt shows |
 | Shoot, or hold for a charged bolt | Left click or F | Right trigger or right bumper | Bolt button | Play and pause |
 | Aim | Right click | Left trigger | The launcher aims with each shot | The launcher aims with each shot |
-| Gas and brake | W and S | Right and left trigger | Two pedals | Up and down |
-| Talk, repair, get in or get out | E or Enter | North button | Hand button | Select, while a prompt shows |
+| Gas and brake | W and S | Right trigger or south button, and left trigger | Two pedals | Select or up, and down |
+| Hand brake | Space | Right bumper | None | None |
+| Talk, repair, get in or get out | E, or Enter on foot | North button | Hand button | Select, while a prompt shows, and play and pause to get out |
 | Horn | H | Right stick button | None | None |
 | Map | M | Back | From the pause menu | From the pause menu |
 | Pause | Escape or P | Start | Pause button | Menu |

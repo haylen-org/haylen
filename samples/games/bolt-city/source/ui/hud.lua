@@ -2,6 +2,7 @@
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local system = require('haylen.system')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 
@@ -17,6 +18,9 @@ Hud.tones = {ready = 'success', repaired = 'success', won = 'success', failed = 
 
 -- The label of the top button of a gamepad, which acts, by the labels that the gamepad carries.
 Hud.gamepadKeys = {letters = 'Y', swappedLetters = 'X', shapes = '△', unknown = '▲'}
+
+-- The buttons of a remote: play gets out of a car, whose gas is the select button, which does everything else.
+Hud.remoteKeys = {leave = 'Play', upright = 'Play', other = 'OK'}
 
 -- The radius of the round map, its distance from the edges and the size of a meter on foot and in a car.
 Hud.map = {radius = 128, margin = 32, foot = 1.7, car = 0.95}
@@ -161,7 +165,17 @@ function Hud:showCar()
     self:show('touchJump', 'visible', car == nil)
 end
 
-function Hud.actKey()
+-- Whether the player holds the remote of a television, which presses keys on Android TV and is a gamepad without a maker's labels on the Apple TV.
+function Hud.hasRemote()
+    local device = input.lastDevice()
+    return system.info().deviceKind == 'tv' and (device == 'keyboardMouse' or device == 'gamepad' and input.gamepadLabels() == 'unknown')
+end
+
+-- The label of the button that does what the prompt names.
+function Hud.actKey(prompt)
+    if Hud.hasRemote() then
+        return Hud.remoteKeys[prompt] or Hud.remoteKeys.other
+    end
     local device = input.lastDevice()
     if device == 'gamepad' then
         return Hud.gamepadKeys[input.gamepadLabels()]
@@ -174,7 +188,7 @@ function Hud:showPrompt()
     self:show('prompt', 'visible', prompt ~= nil)
     self:show('touchAct', 'visible', prompt ~= nil)
     if prompt then
-        local key = Hud.actKey()
+        local key = Hud.actKey(prompt)
         self:show('promptKey', 'text', key)
         self:show('promptKey', 'visible', key ~= '')
         self:show('promptText', 'text', widgets.text('act.' .. prompt), prompt)

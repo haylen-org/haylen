@@ -122,9 +122,9 @@ function Tour.drive(x, z)
 end
 
 function Tour.brake()
-    input.setVirtualButton('jump', true)
+    input.setVirtualButton('brake', true)
     Tour.waitFor('stop the car', 8, function() return Tour.city().player.car.speed < 1 end)
-    input.setVirtualButton('jump', false)
+    input.setVirtualButton('brake', false)
 end
 
 function Tour.deliver()
@@ -138,9 +138,7 @@ function Tour.deliver()
             break
         end
     end
-    if missions.stage ~= 'repair' then
-        Tour.fail('deliver every parcel')
-    end
+    Tour.waitFor('deliver every parcel', 2, function() return missions.stage == 'repair' end)
 end
 
 -- Goes to the relay, holds the action and expects that the game was saved with one relay.

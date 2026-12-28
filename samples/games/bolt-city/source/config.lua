@@ -51,14 +51,14 @@ return {
 
     -- The cars that a person drives. The box of the chassis has its middle `lift` meters over the ground, and the seat is where the hips of the driver go.
     cars = {
-        van = {mass = 1500, torque = 520, size = {1.8, 1.45, 4}, lift = 1.3, seat = {-0.42, 0.95, -0.75}, steer = 0.56, model = 'models/cars/van.glb'},
-        compact = {mass = 1000, torque = 420, size = {1.56, 1.05, 3}, lift = 0.95, seat = {-0.34, 0.6, 0.1}, steer = 0.6, model = 'models/cars/compact.glb'},
-        truck = {mass = 2600, torque = 860, size = {2.3, 2, 6}, lift = 1.6, seat = {-0.46, 1.25, -1.6}, steer = 0.52, model = 'models/cars/truck.glb'},
+        van = {mass = 1500, torque = 400, brake = {front = 740, rear = 420}, size = {1.8, 1.45, 4}, lift = 1.3, seat = {-0.42, 0.95, -0.75}, steer = 0.56, model = 'models/cars/van.glb'},
+        compact = {mass = 1000, torque = 245, brake = {front = 390, rear = 240}, size = {1.56, 1.05, 3}, lift = 0.95, seat = {-0.34, 0.6, 0.1}, steer = 0.6, model = 'models/cars/compact.glb'},
+        truck = {mass = 2600, torque = 760, brake = {front = 1000, rear = 620}, size = {2.3, 2, 6}, lift = 1.6, seat = {-0.46, 1.25, -1.6}, steer = 0.52, model = 'models/cars/truck.glb'},
     },
 
     -- The tasks: the seconds and the stops of the delivery, the robots to beat at once and in all, the hits that stop the stolen truck and the seconds that a repair takes.
     tasks = {
-        delivery = {seconds = 110, reach = 9, stops = {{-74, -153}, {-86, -86}, {-166, -88}, {-154, -153}}},
+        delivery = {seconds = 110, reach = 11, stops = {{-74, -153}, {-86, -86}, {-166, -88}, {-154, -153}}},
         clear = {robots = {'sweeper', 'courier', 'sweeper', 'lifter', 'sweeper', 'courier'}, together = 2, pause = 2.5},
         chase = {seconds = 170, hits = 3, speed = 11, near = 17},
         storm = {robots = {'sweeper', 'courier', 'sweeper', 'lifter', 'sweeper', 'courier', 'lifter', 'sweeper'}, together = 2, pause = 1},

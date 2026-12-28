@@ -35,6 +35,7 @@ function Streets:init(launch, fresh)
     self.cover = 0
     self.across = 0
     self.selecting = false
+    self.trigger = false
 end
 
 function Streets:load(context)
@@ -186,19 +187,34 @@ function Streets:resume()
     end
 end
 
--- Reads what the player does with the hands and the feet: the way along the ground as the camera looks, and the pedals and the wheel of a car. The stick and the keys drive too, for devices without triggers. The select button of a remote, which is Enter, acts while a prompt shows and otherwise does what the jump button does.
+-- Reads what the player does with the hands and the feet: the way along the ground as the camera looks, and the pedals and the wheel of a car. The stick and the keys drive too, for devices without triggers. The select button of a remote, which is Enter, acts while a prompt shows and otherwise jumps on foot. At the wheel it is the gas, so a thumb that presses the surface of a remote steers with the same touch.
 function Streets:readIntent()
     local x, y = input.vector('move')
     local right, ahead = self.city.view:ground()
     local pedals = input.value('throttle')
     local gas, brake = math.max(0, pedals), math.max(0, -pedals)
+    local across, along = Streets.squareStick(x, y)
     if pedals == 0 then
-        gas, brake = m.saturate(-y * 1.3), m.saturate(y * 1.3)
+        gas, brake = math.max(0, -along), math.max(0, along)
     end
     self.across = x
-    local selects = input.down('select')
-    local jumps = not self.selecting and not (selects and self.city.prompt)
-    return {direction = right * x - ahead * y, sprint = input.down('sprint'), jump = jumps and (input.stepPressed('jump') or input.stepPressed('select')), gas = gas, brake = brake, steering = m.clamp(x, -1, 1), handBrake = jumps and (input.down('jump') or selects)}
+    local jumps = not self.selecting and not (input.down('select') and self.city.prompt)
+    return {direction = right * x - ahead * y, sprint = input.down('sprint'), jump = jumps and (input.stepPressed('jump') or input.stepPressed('select')), gas = gas, brake = brake, steering = Streets.easeSteering(across), handBrake = input.down('handBrake')}
+end
+
+-- Takes a stick from its circle to a square, so a push to a corner, or two keys at once, gives the whole gas with the whole turn.
+function Streets.squareStick(x, y)
+    local longest = math.max(math.abs(x), math.abs(y))
+    if longest == 0 then
+        return 0, 0
+    end
+    local reach = math.min(math.sqrt(x * x + y * y), 1) / longest
+    return x * reach, y * reach
+end
+
+-- The turn of the wheel for a push of a stick, which is fine around its middle and whole at its end, as a key always is.
+function Streets.easeSteering(push)
+    return push * m.lerp(0.35, 1, math.abs(push))
 end
 
 function Streets:fixedUpdate(step)
@@ -222,13 +238,17 @@ function Streets:update(dt)
         return
     end
 
-    local selects = self.city.prompt ~= nil and input.pressed('select')
+    local driving = self.city.player.car ~= nil
+    local selects = not driving and self.city.prompt ~= nil and input.pressed('select')
     self.selecting = selects or self.selecting and input.down('select')
+
+    -- The pedal that a gamepad holds as its driver gets out pulls no trigger.
+    self.trigger = not driving and (input.pressed('fire') or self.trigger and input.down('fire'))
     self.city:update(dt, {
-        act = input.pressed('act') or selects,
+        act = input.pressed('act') or selects or driving and input.pressed('leave'),
         acting = input.down('act') or self.selecting,
-        fire = input.pressed('fire'),
-        firing = input.down('fire'),
+        fire = not driving and input.pressed('fire'),
+        firing = self.trigger,
         aim = input.down('aim'),
         horn = input.pressed('horn'),
     })
