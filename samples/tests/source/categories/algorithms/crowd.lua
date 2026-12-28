@@ -1,4 +1,4 @@
--- An avoidance that steps hundreds of agents with ORCA without a navigation mesh, so they pass each other and the pillars without touching, plus the flocking weights of separation, alignment and cohesion.
+-- An avoidance that steps hundreds of people with ORCA without a navigation mesh, so two crowds cross a square and pass each other, its fountain and its wells without touching, plus the flocking weights of separation, alignment and cohesion.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -9,6 +9,8 @@ local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
+local Cover = require('categories.algorithms.cover')
+local Props = require('categories.algorithms.props')
 
 local Crowd = haylen.class('Crowd', AlgorithmTest)
 
@@ -21,17 +23,20 @@ avoidance:step(dt)  -- Moves every agent without overlaps.]]
 
 local kAgents = 300
 local kRadius = 12
-local kPillars = {{-250, -120}, {250, 120}, {0, 0}, {-250, 160}, {250, -160}}
-local kArena = {-770, -410, 1540, 820}
--- The walls stand a little inside the rim of the arena, so the agents that crowd against them keep clear of it.
+-- What stands on the square: its place, its name and its height, each on a block of 80 units that the people walk around.
+local kPillars = {{-250, -140, 'well', 118}, {250, 140, 'well', 118}, {0, 0, 'fountain', 142}, {-250, 170, 'flowers', 100}, {250, -170, 'flowers', 100}}
+-- The hedge around the square, whose inner edge is where the walls stand.
+local kHedge, kSquare = {-800, -446, 1600, 892}, {-746, -386, 1492, 772}
+-- The people stand this tall and hop this many times a second at full speed.
+local kHeight, kHops = 58, 11
 local kWalls = {{-820, -460, 1640, 74}, {-820, 386, 1640, 74}, {-820, -460, 74, 920}, {746, -460, 74, 920}}
 
 function Crowd:enter()
     self:frame{
-        hint = 'Pick where the agents go. With the pointer mode they flock to the pointer, and the sliders weigh the flocking forces on top of the collision avoidance. R or the X button sends them again.',
+        hint = 'Pick where the people go. Two crowds cross a square without touching each other. With the pointer mode they flock to the pointer, and the sliders weigh the flocking forces on top of the collision avoidance. R or the X button sends them again.',
         code = Crowd.code,
         controls = {
-            ui.formField{label = 'Where the agents go', ui.radioGroup{id = 'mode', items = {{id = 'swap', text = 'Swap sides'}, {id = 'circle', text = 'Cross a circle'}, {id = 'pointer', text = 'Follow the pointer'}}, selected = 'swap', onChange = function(event) self:setMode(event.value) end}},
+            ui.formField{label = 'Where the people go', ui.radioGroup{id = 'mode', items = {{id = 'swap', text = 'Swap sides'}, {id = 'circle', text = 'Cross a circle'}, {id = 'pointer', text = 'Follow the pointer'}}, selected = 'swap', onChange = function(event) self:setMode(event.value) end}},
             ui.formField{label = 'Separation', ui.slider{id = 'separation', value = 0.2, min = 0, max = 2, showValue = true, onChange = function(event) self.avoidance.separation = event.value end}},
             ui.formField{label = 'Alignment', ui.slider{id = 'alignment', value = 0, min = 0, max = 2, showValue = true, onChange = function(event) self.avoidance.alignment = event.value end}},
             ui.formField{label = 'Cohesion', ui.slider{id = 'cohesion', value = 0, min = 0, max = 2, showValue = true, onChange = function(event) self.avoidance.cohesion = event.value end}},
@@ -39,13 +44,15 @@ function Crowd:enter()
         focus = 'mode',
     }
     self.random = m.random(71)
-    self.art = Art()
+    self.art, self.props = Art(), Props()
+    self.ground, self.hedge = Cover('stone'), Cover('hedge')
+    self.hedge:addRing(kHedge, kSquare, 20)
     self.avoidance = navigation2d.newAvoidance({separation = 0.2})
     for _, pillar in ipairs(kPillars) do
         local x, y = pillar[1], pillar[2]
         self.avoidance:addObstacle({{x - 40, y - 40}, {x + 40, y - 40}, {x + 40, y + 40}, {x - 40, y + 40}})
     end
-    -- The walls of the arena keep the agents inside it.
+    -- The walls of the square keep the people inside it.
     for _, wall in ipairs(kWalls) do
         local x, y, width, height = wall[1], wall[2], wall[3], wall[4]
         self.avoidance:addObstacle({{x, y}, {x + width, y}, {x + width, y + height}, {x, y + height}})
@@ -57,8 +64,7 @@ function Crowd:enter()
         local y = self.random:range(-340, 340)
         self.agents[index] = {id = self.avoidance:addAgent({position = {x, y}, radius = kRadius, maxSpeed = self.random:range(90, 140)}), left = left, angle = index / kAgents * math.pi * 2}
     end
-    self.disc = {kind = 'ellipse', color = nil, borderWidth = 2, borderColor = '#FF15172A', layer = 1}
-    self.arrow = {{0, 0}, {0, 0}, {0, 0}}
+    self.disc = {kind = 'ellipse', color = nil, borderWidth = 2, borderColor = '#A0FFFFFF', layer = 1}
     self:setMode('swap')
 end
 
@@ -91,30 +97,32 @@ function Crowd:update(dt)
     profiler.beginScope('avoidance')
     self.avoidance:step(dt)
     profiler.endScope()
-    self:status(string.format('%d agents keep clear of each other, stepped in %s.', self.avoidance.agentCount, AlgorithmTest.milliseconds(self:timing('avoidance'))))
+    self:status(string.format('%d people keep clear of each other, stepped in %s.', self.avoidance.agentCount, AlgorithmTest.milliseconds(self:timing('avoidance'))))
 end
 
--- Each agent is a disc with a dark rim and a small arrow of its heading, in the color of the side it started on, among stone pillars on a floor with a rim.
+-- Each person stands on a disc as wide as the radius that the avoidance keeps clear, in the color of the side it started on, faces the way it walks and hops along.
 function Crowd:draw(area)
-    graphics2d.drawShape(kArena, {radius = 24, color = '#FF242C3E', borderWidth = 4, borderColor = '#FF3A4560', layer = -1})
+    self.ground:spread(-2, '#FFC9C4D6')
+    self.hedge:draw(2, {height = 10, side = '#FF2C6B33', lineWidth = 3, line = Art.outline, shadow = 8})
     for _, pillar in ipairs(kPillars) do
-        self.art:tile('stone', pillar[1] - 40, pillar[2] - 40, 80, 80, 0)
-        graphics2d.drawShape({pillar[1] - 42, pillar[2] - 42, 84, 84}, {radius = 8, color = '#00000000', borderWidth = 4, borderColor = '#FF1E1B33', layer = 0})
+        local x, y = pillar[1], pillar[2] + 38
+        Art.shadow(x, y - 4, 128, 1)
+        self.props:draw(pillar[3], x, y, pillar[4], Art.depth(y))
     end
-    local disc, arrow = self.disc, self.arrow
-    for _, agent in ipairs(self.agents) do
+
+    local disc, time = self.disc, haylen.elapsed()
+    for index, agent in ipairs(self.agents) do
         local position = self.avoidance:position(agent.id)
         local velocity = self.avoidance:velocity(agent.id)
-        disc.color = agent.left and '#FF2FB3C4' or '#FFFFA44D'
+        disc.color = agent.left and '#902F86F6' or '#90F0473E'
         graphics2d.drawShape({position.x - kRadius, position.y - kRadius, kRadius * 2, kRadius * 2}, disc)
-        local speed = math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y)
-        if speed > 5 then
-            local dx, dy = velocity.x / speed, velocity.y / speed
-            arrow[1][1], arrow[1][2] = position.x + dx * 8, position.y + dy * 8
-            arrow[2][1], arrow[2][2] = position.x - dx * 4 - dy * 5, position.y - dy * 4 + dx * 5
-            arrow[3][1], arrow[3][2] = position.x - dx * 4 + dy * 5, position.y - dy * 4 - dx * 5
-            graphics2d.drawPolygon(arrow, '#FF15172A', {layer = 2})
+
+        local walks = math.min(1, velocity:length() / 60)
+        if math.abs(velocity.x) > 8 then
+            agent.flip = velocity.x < 0
         end
+        local hop = math.abs(math.sin(time * kHops + index)) * 5 * walks
+        self.art:character(position.x, position.y + 4 - hop, kHeight, agent.left and 'blue' or 'red', Art.depth(position.y), agent.flip)
     end
 end
 
