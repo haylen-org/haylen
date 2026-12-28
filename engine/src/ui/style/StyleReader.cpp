@@ -945,7 +945,7 @@ Paint StyleReader::readPaint(const PropertyReader& reader, std::string_view key,
     return Paint(std::get<math::Color>(*color));
 }
 
-// A gradient names its kind and its stops, each a color spread evenly or a table with its `color` and the share `at` where it sits, and takes an angle in degrees, a center and a radius as shares of the box.
+// A gradient names its kind and its stops, each a color spread evenly or a table with its `color` and the share `at` where it sits, and takes an angle in radians, a center and a radius as shares of the box.
 Paint::Gradient StyleReader::readGradient(const PropertyReader& reader, std::string_view key, const core::Json& value) {
     requireKeys(reader, key, value, {"gradient", "angle", "center", "radius", "stops"});
     Paint::Gradient gradient;
@@ -959,10 +959,10 @@ Paint::Gradient StyleReader::readGradient(const PropertyReader& reader, std::str
     if (value.contains("angle")) {
         const core::Json& angle = value.at("angle");
         if (!angle.is_number() || !std::isfinite(angle.get<double>())) {
-            reader.fail(key, "must give its angle in degrees");
+            reader.fail(key, "must give its angle in radians");
         }
 
-        gradient.angle = core::JsonNumber::toFloat(angle) * std::numbers::pi_v<float> / 180.0F;
+        gradient.angle = core::JsonNumber::toFloat(angle);
     }
 
     if (value.contains("center")) {

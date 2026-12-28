@@ -13,7 +13,7 @@ Effects.code = [[
 ui.card{style = {radius = 16, clip = 'shape', filter = {{brightness = 1.1}, {saturate = 1.4},
     {sepia = 0.3}, {blur = 2}, {dropShadow = {y = 8, blur = 16}}}}, ui.image{image = 'photo.png'}}
 ui.panel{style = {backdrop = {{blur = 24}, {saturate = 1.6}}, background = '#40FFFFFF'}}
-ui.scroll{style = {mask = {gradient = 'linear', angle = 90, stops = {'#00FFFFFF',
+ui.scroll{style = {mask = {gradient = 'linear', angle = math.pi / 2, stops = {'#00FFFFFF',
     {color = '#FFFFFFFF', at = 0.2}, {color = '#FFFFFFFF', at = 0.8}, '#00FFFFFF'}}}}
 ui.panel{style = {blendMode = 'overlay'}}  ui.panel{style = {opacity = 0.5}}]]
 
@@ -35,7 +35,7 @@ Effects.photo = 'interface/images/landscape.png'
 Effects.blurredCaption = '#CCFFFFFF'
 Effects.frostedText = '#FF172033'
 Effects.frostedCaption = '#B3172033'
-Effects.mask = {gradient = 'linear', angle = 90, stops = {'#00FFFFFF', {color = '#FFFFFFFF', at = 0.2}, {color = '#FFFFFFFF', at = 0.8}, '#00FFFFFF'}}
+Effects.mask = {gradient = 'linear', angle = math.pi / 2, stops = {'#00FFFFFF', {color = '#FFFFFFFF', at = 0.2}, {color = '#FFFFFFFF', at = 0.8}, '#00FFFFFF'}}
 Effects.islands = {'Coral Bay', 'Lantern Rock', 'Gull Point', 'Mossy Cove', 'Tide Pools', 'Old Lighthouse', 'Pine Hollow', 'Sandbar', 'Driftwood Beach', 'Whale Reef', 'Copper Cliffs', 'Fern Valley'}
 
 function Effects:init(entry)

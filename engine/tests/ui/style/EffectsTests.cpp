@@ -48,7 +48,7 @@ TEST_F(EffectsTest, ResolvesTheFilterBlendModeMaskAndClipOfAStyle) {
         {"kind": "column", "id": "photo", "width": 200, "height": 120, "style": {
             "radius": 16, "clip": "shape", "blendMode": "multiply",
             "filter": [{"brightness": 1.2}, {"grayscale": 1}, {"blur": 4}, {"dropShadow": {"y": 6, "blur": 10}}],
-            "mask": {"gradient": "linear", "angle": 90, "stops": ["#FFFFFFFF", "#00FFFFFF"], "mode": "outside"}
+            "mask": {"gradient": "linear", "angle": 1.5707964, "stops": ["#FFFFFFFF", "#00FFFFFF"], "mode": "outside"}
         }}
     ]})");
     // clang-format on

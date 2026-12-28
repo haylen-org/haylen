@@ -69,20 +69,20 @@
         "button": {
             "radius": 20,
             "border": {"width": 4, "color": "borderStrong"},
-            "background": {"gradient": "linear", "angle": 90, "stops": ["#FF525A8C", "#FF3A4066"]},
+            "background": {"gradient": "linear", "angle": 1.5707964, "stops": ["#FF525A8C", "#FF3A4066"]},
             "shadows": [{"y": 6, "blur": 0, "color": "borderStrong"}],
             "transition": {"duration": "motion.short", "properties": ["transform", "background"]},
-            "hovered": {"background": {"gradient": "linear", "angle": 90, "stops": ["#FF626BA2", "#FF484F7C"]}},
+            "hovered": {"background": {"gradient": "linear", "angle": 1.5707964, "stops": ["#FF626BA2", "#FF484F7C"]}},
             "pressed": {"transform": {"translateY": 5}},
             "variants": {
                 "primary": {
-                    "background": {"gradient": "linear", "angle": 90, "stops": ["#FF3FD0C2", "#FF17A398"]},
-                    "hovered": {"background": {"gradient": "linear", "angle": 90, "stops": ["#FF63E0D3", "#FF2DC4B6"]}},
+                    "background": {"gradient": "linear", "angle": 1.5707964, "stops": ["#FF3FD0C2", "#FF17A398"]},
+                    "hovered": {"background": {"gradient": "linear", "angle": 1.5707964, "stops": ["#FF63E0D3", "#FF2DC4B6"]}},
                     "pressed": {"transform": {"translateY": 5}}
                 },
                 "destructive": {
-                    "background": {"gradient": "linear", "angle": 90, "stops": ["#FFFF7A6E", "#FFF0473E"]},
-                    "hovered": {"background": {"gradient": "linear", "angle": 90, "stops": ["#FFFF948A", "#FFFF6057"]}},
+                    "background": {"gradient": "linear", "angle": 1.5707964, "stops": ["#FFFF7A6E", "#FFF0473E"]},
+                    "hovered": {"background": {"gradient": "linear", "angle": 1.5707964, "stops": ["#FFFF948A", "#FFFF6057"]}},
                     "pressed": {"transform": {"translateY": 5}}
                 }
             }

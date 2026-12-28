@@ -96,12 +96,12 @@ TEST_F(StyleWriterTest, LeavesOutTheValuesThatABlockDoesNotSet) {
     EXPECT_EQ(written, core::Json({{"opacity", 0.5}}));
 }
 
-TEST_F(StyleWriterTest, WritesTheAngleOfAGradientInDegrees) {
-    const core::Json source = {{"background", {{"gradient", "linear"}, {"angle", 90}, {"stops", core::Json::array({"accent", "danger"})}}}};
+TEST_F(StyleWriterTest, WritesTheAngleOfAGradientInTheRadiansThatItRead) {
+    const core::Json source = {{"background", {{"gradient", "linear"}, {"angle", 1.5707964}, {"stops", core::Json::array({"accent", "danger"})}}}};
 
     const core::Json written = StyleWriter::write(read(source).getNode().getBase());
 
-    EXPECT_NEAR(written.at("background").at("angle").get<float>(), 90.0F, 0.001F);
+    EXPECT_EQ(written.at("background").at("angle").get<float>(), 1.5707964F);
 }
 
 } // namespace haylen::ui

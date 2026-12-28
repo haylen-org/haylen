@@ -12,7 +12,7 @@ StylePlayground.code = [[
 ui.button{text = 'Styled', style = {
     radius = 12, cornerShape = 'superellipse', border = {width = 2, color = 'accent'},
     shadows = {{y = 4, blur = 12, color = 'shadow'}},
-    background = {gradient = 'linear', angle = 90, stops = {'accent', 'accentStrong'}},
+    background = {gradient = 'linear', angle = math.pi / 2, stops = {'accent', 'accentStrong'}},
     hovered = {background = 'accentHover'}, focusVisible = {outline = {width = 3, offset = 2}},
     compact = {padding = 8}, dark = {color = 'onAccent'},
 }}
@@ -136,7 +136,7 @@ function StylePlayground:makeStyle()
         shadows = {{y = math.floor(values.blur / 3), blur = values.blur, color = 'shadow'}},
         elevation = values.elevation,
         outline = {width = values.outline, color = 'focus', offset = 2},
-        background = values.gradient and {gradient = 'linear', angle = 90, stops = {'accent', 'accentStrong'}} or 'raised',
+        background = values.gradient and {gradient = 'linear', angle = math.pi / 2, stops = {'accent', 'accentStrong'}} or 'raised',
         color = values.gradient and 'onAccent' or 'text',
     }
     for state, block in pairs(StylePlayground.blocks) do

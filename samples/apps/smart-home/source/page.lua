@@ -70,7 +70,7 @@ function Page:scenes()
         },
         ui.stack{grow = 1.1, minWidth = 440, minHeight = 384,
             ui.image{image = 'images/penthouse.webp', fit = 'cover', anchor = 'stretch', anchorTo = 'parent', radius = Style.radius.card, accessibilityHidden = true},
-            ui.panel{anchor = 'stretch', anchorTo = 'parent', padding = 0, accessibilityHidden = true, style = {background = {gradient = 'linear', angle = 90, stops = {{color = '#00101316', at = 0.45}, {color = '#E6101316', at = 1}}}}},
+            ui.panel{anchor = 'stretch', anchorTo = 'parent', padding = 0, accessibilityHidden = true, style = {background = {gradient = 'linear', angle = math.pi / 2, stops = {{color = '#00101316', at = 0.45}, {color = '#E6101316', at = 1}}}}},
             ui.column{anchor = 'stretchBottom', anchorTo = 'parent', margin = {0, space.xl, space.xl, space.xl}, gap = 2,
                 ui.label{id = 'current-scene', text = '', font = 'title'},
                 ui.label{id = 'scene-status', text = '', font = 'caption'},

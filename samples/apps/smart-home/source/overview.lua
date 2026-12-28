@@ -21,7 +21,7 @@ end
 function Overview:hero()
     return ui.stack{grow = 1, minHeight = 300,
         ui.image{image = 'images/penthouse.webp', fit = 'cover', anchor = 'stretch', anchorTo = 'parent', radius = Style.radius.card, accessibilityLabel = 'The living room of Atrium House at dusk'},
-        ui.panel{anchor = 'stretch', anchorTo = 'parent', padding = 0, accessibilityHidden = true, style = {background = {gradient = 'linear', angle = 90, stops = {{color = '#66101316', at = 0}, {color = '#00101316', at = 0.35}, {color = '#33101316', at = 0.55}, {color = '#E6101316', at = 1}}}}},
+        ui.panel{anchor = 'stretch', anchorTo = 'parent', padding = 0, accessibilityHidden = true, style = {background = {gradient = 'linear', angle = math.pi / 2, stops = {{color = '#66101316', at = 0}, {color = '#00101316', at = 0.35}, {color = '#33101316', at = 0.55}, {color = '#E6101316', at = 1}}}}},
         ui.row{anchor = 'stretchTop', anchorTo = 'parent', margin = {space.xl, space.xl, 0, space.xl}, gap = space.m,
             ui.label{id = 'clock', text = '', font = 'heading', wrap = false},
             ui.spacer{grow = 1},

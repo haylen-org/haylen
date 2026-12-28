@@ -586,7 +586,7 @@
             "required": ["gradient", "stops"],
             "properties": {
                 "gradient": {"enum": ["linear", "radial", "conic"], "description": "The kind of the gradient."},
-                "angle": {"type": "number", "description": "The angle of a linear or conic gradient in degrees."},
+                "angle": {"type": "number", "description": "The direction of a linear gradient and the start of a conic one, in radians clockwise from the x axis, so 1.5707964 runs from the top down."},
                 "center": {"$ref": "#/$defs/pair", "description": "The center of a radial or conic gradient as shares of the box."},
                 "radius": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"$ref": "#/$defs/pair"}], "description": "The radius of a radial gradient as a share of the box, or as shares of its width and height."},
                 "stops": {

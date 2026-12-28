@@ -90,7 +90,7 @@ function Polygons:columns()
             layout.section('A picture and a loading mark', {gap = 16, align = 'stretch',
                 ui.row{wrap = true, gap = 48, justify = 'center', alignItems = 'center',
                     ui.image{image = 'interface/images/landscape.png', width = 180, height = 180, fit = 'cover', style = {clip = 'shape', polygon = {kind = 'star', points = 7, innerRadius = 0.75, rounding = 0.5, innerRounding = 0.4}}},
-                    ui.column{id = 'mark', width = 140, height = 140, style = {background = {gradient = 'linear', angle = 90, stops = {'accent', 'success'}}, polygon = Polygons.round[1]}},
+                    ui.column{id = 'mark', width = 140, height = 140, style = {background = {gradient = 'linear', angle = math.pi / 2, stops = {'accent', 'success'}}, polygon = Polygons.round[1]}},
                 },
             }),
         },

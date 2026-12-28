@@ -4,7 +4,6 @@
 #include <array>
 #include <cstddef>
 #include <format>
-#include <numbers>
 #include <tuple>
 #include <utility>
 #include <variant>
@@ -253,7 +252,7 @@ core::Json StyleWriter::writeGradient(const Paint::Gradient& gradient) {
     core::Json out = {{"gradient", core::EnumNames<graphics::Gradient::Kind>::name(gradient.kind)}, {"stops", stops}};
     const Paint::Gradient plain;
     if (gradient.angle != plain.angle) {
-        out["angle"] = gradient.angle * 180.0F / std::numbers::pi_v<float>;
+        out["angle"] = gradient.angle;
     }
 
     if (gradient.center != plain.center) {

@@ -69,7 +69,7 @@ General:
 - `#RRGGBBAA`. A color is `'#RRGGBB'` or `'#AARRGGBB'`, with the alpha first.
 - `'content/hero.png'`. A path starts inside `content/`: `assets.texture('hero.png')` with `local assets = require('haylen.assets')`.
 - Naming a file that does not exist. Draw shapes, or make the picture or the sound in code, as the recipes do.
-- Degrees. Every angle is in radians, `math.rad(90)`, besides the gradients in the `style` of a UI node.
+- Degrees. Every angle is in radians: `math.rad(90)`.
 - Pixels of the window. Positions are design units, 1920 by 1080 by default, on every screen, and so are `input.mousePosition()` and the UI. A screen of another shape shows more than the design, so fill `viewport.visibleRect()` with the background and keep a score inside `viewport.safeRect()`, both of `haylen.viewport`.
 - A global variable for the next scene. Hand it over: `scene.replace(GameOver, {parameters = {score = 12}})` reaches `GameOver:enter(parameters)`.
 - A timer, listener or tween without an end. Pass the owner: `timer.every(1, fn, {owner = self})`, `tween.to(target, 0.3, {x = 100}, {ease = 'quadOut', owner = self})`.

@@ -158,7 +158,7 @@ So the own background of a hovered node shows over the hover of the theme, and a
         "button": {
             "radius": 999,
             "hovered": {"elevation": 1},
-            "variants": {"primary": {"background": {"gradient": "linear", "angle": 90, "stops": ["accent", "accentStrong"]}}}
+            "variants": {"primary": {"background": {"gradient": "linear", "angle": 1.5707964, "stops": ["accent", "accentStrong"]}}}
         }
     },
     "classes": {
@@ -309,7 +309,7 @@ ui.mount(ui.column{gap = 16, padding = 24,
     ui.panel{style = {backdrop = {{blur = 20}, {saturate = 1.6}}, background = '#33FFFFFF', radius = 12},
         ui.label{text = 'Frosted'},
     },
-    ui.scroll{height = 300, style = {mask = {gradient = 'linear', angle = 90, stops = {'#FFFFFFFF', {color = '#FFFFFFFF', at = 0.8}, '#00FFFFFF'}}},
+    ui.scroll{height = 300, style = {mask = {gradient = 'linear', angle = math.pi / 2, stops = {'#FFFFFFFF', {color = '#FFFFFFFF', at = 0.8}, '#00FFFFFF'}}},
         ui.column{ui.label{text = 'Row 1'}, ui.label{text = 'Row 2'}, ui.label{text = 'Row 3'}},
     },
 })
