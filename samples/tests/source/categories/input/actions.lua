@@ -51,7 +51,7 @@ function Actions:enter()
                 input.setPressThreshold(event.value)
             end}},
             ui.formField{label = 'Gamepad the bindings read', ui.segmentedControl{id = 'pad', items = kIndices, selected = 'all', onChange = function(event)
-                input.actions().devices = event.value ~= 'all' and {gamepad = tonumber(event.value)} or {}
+                self:readGamepad(tonumber(event.value))
             end}},
             ui.formField{label = 'Touch controls', ui.toggle{id = 'touchOnly', text = 'Only after a touch', checked = true, onChange = function(event)
                 for _, id in ipairs({'stick', 'jump', 'dash'}) do
@@ -67,6 +67,15 @@ function Actions:enter()
             },
         },
     })
+end
+
+-- The bindings, and the focus of the interface with them, read one gamepad from now on, or every one for `nil` and for an index without a gamepad, which would leave the person without a way back.
+function Actions:readGamepad(index)
+    local connected = index ~= nil and input.gamepadConnected(index)
+    input.actions().devices = connected and {gamepad = index} or {}
+    if index and not connected then
+        self:set('pad', {selected = 'all'})
+    end
 end
 
 function Actions:exit()

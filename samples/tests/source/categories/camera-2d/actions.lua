@@ -5,5 +5,5 @@ return {actions = {
     {name = 'zoom', type = 'axis', positive = {'key:x', 'key:equal', 'key:keypadAdd', 'button:rightShoulder', 'axis:rightTrigger+'}, negative = {'key:z', 'key:minus', 'key:keypadSubtract', 'button:leftShoulder', 'axis:leftTrigger+'}},
     {name = 'rotate', type = 'axis', positive = {'key:e', 'axis:rightX+'}, negative = {'key:q', 'axis:rightX-'}},
     {name = 'point', type = 'button', bindings = {'mouse:left'}},
-    {name = 'place', type = 'button', bindings = {'key:f', 'button:west'}},
+    {name = 'place', type = 'button', bindings = {'key:f', 'key:enter', 'key:space', 'button:south', 'button:west'}},
 }}

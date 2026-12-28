@@ -84,7 +84,7 @@ end
 function Picking:enter()
     self:loadActions(actions)
     self:frame{
-        hint = 'Point with the mouse, a finger, WASD, the arrows or the left stick, and select with a click, a tap, F or the X button. Q and E turn the view, Z and X zoom it.',
+        hint = 'Point with the mouse, a finger, WASD, the arrows or the left stick, and select with a click, a tap, Enter, F or the south button. Q and E turn the view, Z and X zoom it.',
         code = Picking.code,
         play = true,
     }

@@ -65,7 +65,7 @@ function Buses:enter()
         ui.toggle{id = 'paused', text = 'Pause the game', onChange = function(event) haylen.setPaused(event.checked) end},
         ui.label{text = 'The pause stops the buses whose mode does not run while paused. Their voices keep their place and go on when the pause ends.', color = 'textMuted', font = 'caption'},
     }
-    -- Each bus takes a group of the panel headed by its name in the size of its controls, with its parent beside it.
+    -- Each bus takes a group of the panel headed by its name in the size of its controls, with its parent beside it. The slider keeps left and right for its value, so up and down reach the box beside it.
     for _, bus in ipairs(kBuses) do
         controls[#controls + 1] = ui.column{gap = 8, margin = {12, 0, 0, 0},
             ui.row{gap = 12,
@@ -73,10 +73,10 @@ function Buses:enter()
                 ui.label{text = bus.parent and 'Under "' .. bus.parent .. '"' or 'The root of the tree', color = 'textMuted', font = 'caption'},
             },
             ui.row{gap = 12,
-                ui.slider{id = bus.name .. 'Volume', accessibilityLabel = 'Volume of the bus "' .. bus.name .. '"', grow = 1, min = 0, max = 1, step = 0.05, value = audio.busVolume(bus.name), showValue = true, onChange = function(event) audio.setBusVolume(bus.name, event.value, 0.1) end},
-                ui.checkbox{id = bus.name .. 'Muted', text = 'Mute', onChange = function(event) audio.setBusMuted(bus.name, event.checked) end},
+                ui.slider{id = bus.name .. 'Volume', focusDown = bus.name .. 'Muted', accessibilityLabel = 'Volume of the bus "' .. bus.name .. '"', grow = 1, min = 0, max = 1, step = 0.05, value = audio.busVolume(bus.name), showValue = true, onChange = function(event) audio.setBusVolume(bus.name, event.value, 0.1) end},
+                ui.checkbox{id = bus.name .. 'Muted', focusUp = bus.name .. 'Volume', focusDown = bus.name .. 'Mode', text = 'Mute', onChange = function(event) audio.setBusMuted(bus.name, event.checked) end},
             },
-            ui.combo{id = bus.name .. 'Mode', accessibilityLabel = 'Mode of the bus "' .. bus.name .. '"', items = kModes, selected = audio.busProcessMode(bus.name), onChange = function(event) audio.setBusProcessMode(bus.name, event.value) end},
+            ui.combo{id = bus.name .. 'Mode', focusUp = bus.name .. 'Muted', accessibilityLabel = 'Mode of the bus "' .. bus.name .. '"', items = kModes, selected = audio.busProcessMode(bus.name), onChange = function(event) audio.setBusProcessMode(bus.name, event.value) end},
         }
     end
     self:frame({hint = 'Pause the game, change the modes and listen to which buses stop. A green dot marks a bus that processes, and a red one a bus that the pause holds.', code = Buses.code, focus = 'paused', controls = controls, view = {1400, 860}})

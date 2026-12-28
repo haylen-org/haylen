@@ -39,7 +39,7 @@ function Shake:enter()
     local camera = self.camera
     self:loadActions(actions)
     self:frame{
-        hint = 'A click or a tap on the play area, F or the X button adds trauma too. Walk with WASD, the arrows or the left stick to feel the shake while moving.',
+        hint = 'A click or a tap on the play area, Enter, F or the south button adds trauma too. Walk with WASD, the arrows or the left stick to feel the shake while moving.',
         code = Shake.code,
         play = true,
         controls = {

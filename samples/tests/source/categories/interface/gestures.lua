@@ -18,8 +18,8 @@ for _, decision in ipairs(ui.gestureDecisions()) do
 end]]
 
 Gestures.actions = {actions = {
-    {name = 'steer', type = 'vector', bindings = {'virtualStick:steer'}},
-    {name = 'boost', type = 'button', bindings = {'virtual:boost'}},
+    {name = 'steer', type = 'vector', bindings = {'stick:right', 'virtualStick:steer'}},
+    {name = 'boost', type = 'button', bindings = {'axis:rightTrigger+', 'virtual:boost'}},
 }}
 
 -- The decisions the readout shows, the newest first.

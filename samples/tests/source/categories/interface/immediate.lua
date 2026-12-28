@@ -20,6 +20,7 @@ function Immediate:init(toStage, toScreen)
     self.toStage, self.toScreen = toStage, toScreen
     self.active, self.focus, self.order, self.focusIndex = nil, nil, {}, 1
     self.typed, self.edits = {}, nil
+    self.leanX, self.leanY, self.stickX, self.stickY = 0, 0, 0, 0
     self.slice = graphics2d.newNineSlice(assets.texture('interface/themes/fantasy/atlas.png', {filter = 'linear'}), {source = {324, 144, 360, 120}, borders = {56, 44, 56, 40}})
 end
 
@@ -42,10 +43,12 @@ function Immediate:begin()
     self.hovered = nil
     self.cursor = 'default'
 
+    self:readStick()
+
     -- The focus walks the controls in the order they drew last frame.
     local count = #self.order
     if count > 0 then
-        local step = (input.keyPressed('tab') or input.keyPressed('down') or input.gamepadPressed('dpadDown')) and 1 or (input.keyPressed('up') or input.gamepadPressed('dpadUp')) and -1 or 0
+        local step = (input.keyPressed('tab') or input.keyPressed('down') or input.gamepadPressed('dpadDown')) and 1 or (input.keyPressed('up') or input.gamepadPressed('dpadUp')) and -1 or self.stickY
         if step ~= 0 then
             self.focusIndex = (self.focusIndex - 1 + step) % count + 1
             self.focus = self.order[self.focusIndex]
@@ -53,6 +56,21 @@ function Immediate:begin()
     end
     self.accept = input.keyPressed('enter') or input.keyPressed('space') or input.gamepadPressed('south')
     self.order = {}
+end
+
+-- A lean of the left stick steps once along the axis it leans the most, and steps again only after the stick came back.
+function Immediate:readStick()
+    local x, y = input.gamepadStick('left')
+    local side = math.abs(x) > math.abs(y)
+    local leanX, leanY = Immediate.lean(side and x or 0), Immediate.lean(side and 0 or y)
+    local rested = self.leanX == 0 and self.leanY == 0
+    self.stickX, self.stickY = rested and leanX or 0, rested and leanY or 0
+    self.leanX, self.leanY = leanX, leanY
+end
+
+-- The direction of a lean past half the way of the stick, or 0.
+function Immediate.lean(value)
+    return value > 0.5 and 1 or value < -0.5 and -1 or 0
 end
 
 -- Hands the frame the text the player typed while the owner hears input: native edits of the text field, or characters and Backspace where the platform types through keys.
@@ -153,7 +171,7 @@ function Immediate:sideStep()
     if input.keyPressed('right') or input.gamepadPressed('dpadRight') then
         return 1
     end
-    return (input.keyPressed('left') or input.gamepadPressed('dpadLeft')) and -1 or 0
+    return (input.keyPressed('left') or input.gamepadPressed('dpadLeft')) and -1 or self.stickX
 end
 
 -- The slider holds the pointer while it drags, so the knob follows it outside the track until it lets go.
