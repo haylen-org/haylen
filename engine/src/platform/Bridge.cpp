@@ -342,6 +342,30 @@ bool Bridge::deliverRetained(const std::string& name, core::FailureList& failure
     return true;
 }
 
+// A list that a batch became waits as one event, so it goes on without the flag that would put it into a list again, while the events that no pump took yet keep theirs.
+std::vector<Bridge::NativeEvent> Bridge::takeUnheard() {
+    std::vector<NativeEvent> unheard;
+    for (auto& [name, payloads] : std::exchange(retained, {})) {
+        for (Payload& payload : payloads) {
+            unheard.push_back({.name = name, .payload = std::move(payload), .options = {.retain = true}});
+        }
+    }
+
+    // clang-format off
+    const std::scoped_lock lock(inbox->mutex);
+    std::erase_if(inbox->arrivals, [&unheard](Arrival& arrival) {
+        auto* event = std::get_if<NativeEvent>(&arrival);
+        const bool retains = event != nullptr && event->options.retain;
+        if (retains) {
+            unheard.push_back(std::move(*event));
+        }
+
+        return retains;
+    });
+    // clang-format on
+    return unheard;
+}
+
 std::size_t Bridge::getPendingCallCount() const {
     return pending.size() + cancelled.size();
 }

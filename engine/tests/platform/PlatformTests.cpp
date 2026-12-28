@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -18,6 +20,7 @@
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/platform/Bridge.hpp"
+#include "haylen/platform/NativeRepliesClient.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/KeptEvents.hpp"
 #include "platform/MemoryWarning.hpp"
@@ -82,11 +85,10 @@ TEST(BridgeRelayTest, ForwardsNativeRepliesToTheAttachedBridge) {
     bridge.pump();
     EXPECT_TRUE(results.empty()) << "Nothing reaches a bridge that is not attached.";
 
-    relay.attach(bridge);
+    relay.attach(bridge, BridgeRelay::App::Installed);
     relay.resolve(call, true, R"({"value": 3, "raw": {"$bytes": 0}})", {{std::byte{9}, std::byte{0}}});
     relay.emit("native.event", "4", {}, {});
     relay.emit("native.late", "6", {}, {.retain = true});
-    relay.detach(bridge);
     bridge.pump();
     ASSERT_EQ(results.size(), 1U);
     EXPECT_EQ(results.front().getValue().json.at("value"), 3);
@@ -102,6 +104,86 @@ TEST(BridgeRelayTest, ForwardsNativeRepliesToTheAttachedBridge) {
     EXPECT_EQ(events.back(), 6);
 }
 
+// The app that the process installed hears at its next start what nothing in it heard, once and in order, and an app that it launched meanwhile neither hears nor drops it.
+TEST(BridgeRelayTest, KeepsTheRetainedEventsThatTheInstalledAppNeverHeardForItsNextStart) {
+    BridgeRelay relay;
+    std::map<std::string, std::vector<core::Json>> events;
+    std::vector<std::vector<std::byte>> bytes;
+    std::vector<core::Connection> connections;
+    const auto makeBridge = [&relay] { return std::make_unique<Bridge>(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {}); };
+    // clang-format off
+    const auto listen = [&](Bridge& bridge) {
+        for (const std::string name : {"native.heard", "native.sample", "native.tapped", "native.fix"}) {
+            connections.push_back(bridge.on(name, [&events, &bytes, name](const Bridge::Payload& payload) {
+                events[name].push_back(payload.json);
+                bytes.insert(bytes.end(), payload.buffers.begin(), payload.buffers.end());
+            }));
+        }
+
+        bridge.pump();
+    };
+    // clang-format on
+
+    const std::unique_ptr<Bridge> background = makeBridge();
+    const core::Connection heard = background->on("native.heard", [](const Bridge::Payload&) {});
+    relay.attach(*background, BridgeRelay::App::Installed);
+    relay.emit("native.heard", "1", {}, {.retain = true});
+    relay.emit("native.sample", "2", {}, {});
+    relay.emit("native.tapped", R"({"raw": {"$bytes": 0}})", {{std::byte{7}}}, {.retain = true});
+    relay.emit("native.fix", "3", {}, {.retain = true, .batched = true});
+    relay.emit("native.fix", "4", {}, {.retain = true, .batched = true});
+    background->pump();
+    relay.emit("native.tapped", "5", {}, {.retain = true});
+    relay.detach(*background);
+
+    const std::unique_ptr<Bridge> launched = makeBridge();
+    relay.attach(*launched, BridgeRelay::App::Launched);
+    listen(*launched);
+    EXPECT_TRUE(events.empty()) << "A launched app heard an event of the app that launched it.";
+    relay.emit("launched.ready", "6", {}, {.retain = true});
+    relay.detach(*launched);
+
+    const std::unique_ptr<Bridge> window = makeBridge();
+    relay.attach(*window, BridgeRelay::App::Installed);
+    relay.emit("native.tapped", "7", {}, {.retain = true});
+    connections.push_back(window->on("launched.ready", [&events](const Bridge::Payload& payload) { events["launched.ready"].push_back(payload.json); }));
+    listen(*window);
+    EXPECT_EQ(events.size(), 2U) << "An event that was heard, that is not retained or that a launched app left came again.";
+    EXPECT_EQ(events["native.tapped"], (std::vector<core::Json>{core::Json::parse(R"({"raw": {"$bytes": 0}})"), core::Json(5), core::Json(7)}));
+    EXPECT_EQ(events["native.fix"], (std::vector<core::Json>{core::Json::array({3, 4})}));
+    EXPECT_EQ(bytes, (std::vector<std::vector<std::byte>>{{std::byte{7}}}));
+
+    relay.detach(*window);
+    events.clear();
+    const std::unique_ptr<Bridge> again = makeBridge();
+    relay.attach(*again, BridgeRelay::App::Installed);
+    listen(*again);
+    EXPECT_TRUE(events.empty()) << "An event reached a listener twice.";
+}
+
+// The device plays the apps of the process, so the event waits through a restart and through a launched app until the app that the process installed listens.
+TEST(BridgeRelayTest, HandsAnUnheardEventToTheAppThatRestartsOrComesBackFromALaunchedApp) {
+    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Installed", "identifier": "com.haylen.app.installed"})"}}};
+    fixture.engine().getClient<NativeRepliesClient>().emit({.name = "push.opened", .payload = "1", .retain = true});
+    fixture.frames(1);
+    fixture.restart();
+
+    std::vector<core::Json> guest;
+    fixture.launch({{"haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})"}});
+    fixture.frames(1);
+    ASSERT_TRUE(fixture.engine().isLaunched());
+    const core::Connection other = fixture.engine().getPlatform().on("push.opened", [&guest](const Bridge::Payload& payload) { guest.push_back(payload.json); });
+    fixture.frames(1);
+    EXPECT_TRUE(guest.empty());
+    fixture.engine().quit();
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().isLaunched(); }));
+
+    std::vector<core::Json> opened;
+    const core::Connection connection = fixture.engine().getPlatform().on("push.opened", [&opened](const Bridge::Payload& payload) { opened.push_back(payload.json); });
+    fixture.frames(2);
+    EXPECT_EQ(opened, std::vector<core::Json>{1});
+}
+
 TEST(BridgeRelayTest, KeepsTheNewestEventsOfNativeLibrariesForTheNextApp) {
     BridgeRelay relay;
     Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
@@ -111,7 +193,7 @@ TEST(BridgeRelayTest, KeepsTheNewestEventsOfNativeLibrariesForTheNextApp) {
         relay.emitOrKeep({.name = "native.sample", .json = std::to_string(index)});
     }
 
-    relay.attach(bridge);
+    relay.attach(bridge, BridgeRelay::App::Installed);
     relay.detach(bridge);
     bridge.pump();
     ASSERT_EQ(samples.size(), KeptEvents::kLimitPerName);

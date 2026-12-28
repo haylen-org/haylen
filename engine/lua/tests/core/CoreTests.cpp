@@ -21,6 +21,7 @@
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/NativeRepliesClient.hpp"
 #include "haylen/platform/ReturnHoldGestures.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/Player.hpp"
@@ -180,7 +181,7 @@ TEST(CoreTest, ReturnsWhichProductOfTheAppRuns) {
     EXPECT_EQ(clip.lua("return require('haylen').appVariant()"), "appClip");
 }
 
-// An engine that a background task started without a window runs `source/background.lua` without the autoloads, which hears the task and finishes it, and starts again as the app with `source/main.lua` once its window comes.
+// An engine that a background task started without a window runs `source/background.lua` without the autoloads, which hears the task and finishes it, and starts again as the app with `source/main.lua` once its window comes, which then hears the retained events that the script did not.
 TEST(CoreTest, RunsTheBackgroundScriptForATaskAndTheAppOnceTheWindowComes) {
     // clang-format off
     test::LuaFixture fixture({{"source/main.lua", "script = 'main'"}, {"source/background.lua", R"(
@@ -203,11 +204,16 @@ TEST(CoreTest, RunsTheBackgroundScriptForATaskAndTheAppOnceTheWindowComes) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return script .. ' ' .. heard .. ' ' .. tostring(finished) .. ' ' .. tostring(again)"), "background refresh 1 true false");
     EXPECT_EQ(told, false);
+    fixture.engine().getClient<haylen::platform::NativeRepliesClient>().emit({.name = "push.opened", .payload = "\"reef\"", .retain = true});
+    fixture.frames(1);
     EXPECT_NE(fixture.lua("require('haylen').finishBackgroundTask(1, {done = true})").find("Unknown option \"done\"."), std::string::npos);
 
     haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowAttached});
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().getLaunchReason() == "window"; }));
     EXPECT_EQ(fixture.lua("return script"), "main");
+    fixture.lua("require('haylen.bridge').on('push.opened', function(place) opened = (opened or '') .. place end)");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return opened"), "reef") << "The app never heard the event that came while the background script ran.";
 }
 
 // A covered app draws the one frame that stays on screen under the cover, and draws again once the cover ends.

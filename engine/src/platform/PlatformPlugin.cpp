@@ -40,7 +40,7 @@ void PlatformPlugin::define(core::PluginDefinition& definition) {
 }
 
 void PlatformPlugin::start(core::Engine& engine) {
-    bridgeRelay.attach(engine.getPlatform());
+    bridgeRelay.attach(engine.getPlatform(), BridgeRelay::getApp(engine));
     accessibilityRelay.attach(engine.getAccessibility());
     bridgeService->start(engine.getPlatform(), engine.getScreens(), core::Owners(engine.getKernel()));
     windowRequests->start(engine.getWindow(), core::Owners(engine.getKernel()));

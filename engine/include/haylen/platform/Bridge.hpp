@@ -57,6 +57,13 @@ class Bridge final {
         bool batched = false;
     };
 
+    // An event that native code sent.
+    struct NativeEvent {
+        std::string name;
+        Payload payload;
+        EmitOptions options;
+    };
+
     // Queues work for the frame thread from any thread. The work runs in `pump`, and it is dropped once the bridge is gone, so it must not own Lua values.
     class Mailbox final {
       public:
@@ -110,6 +117,9 @@ class Bridge final {
 
     // Delivers what arrived since the last pump and fails the calls whose time ran out, and returns whether it delivered or failed anything. A listener or a callback that throws keeps none of the others from hearing theirs, and the pump throws the first failure at its end.
     bool pump();
+
+    // Returns the retained events that nothing heard, those of one name in the order they came, and keeps none, so the relay hands them to the app when it starts again.
+    [[nodiscard]] std::vector<NativeEvent> takeUnheard();
     [[nodiscard]] std::size_t getPendingCallCount() const;
 
     // The timeout of a count of seconds that code of the app gives. Throws `std::invalid_argument` for a count that is not positive or passes `kMaxTimeout`, with a sentence that names the subject, such as `a bridge call`.
@@ -122,12 +132,6 @@ class Bridge final {
     struct Completion {
         std::uint64_t id = 0;
         Result result;
-    };
-
-    struct NativeEvent {
-        std::string name;
-        Payload payload;
-        EmitOptions options;
     };
 
     // A reply, a native event or posted work, which the pump hands over in the order they arrived.

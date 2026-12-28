@@ -1,26 +1,49 @@
 #include "platform/BridgeRelay.hpp"
 
+#include <algorithm>
 #include <format>
+#include <iterator>
 #include <utility>
 
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "varn/dataview/DataViewJson.h"
 
 namespace haylen::platform {
 
-void BridgeRelay::attach(Bridge& value) {
+BridgeRelay::App BridgeRelay::getApp(const core::Engine& engine) noexcept {
+    return engine.isLaunched() ? App::Launched : App::Installed;
+}
+
+void BridgeRelay::attach(Bridge& value, App app) {
     const std::scoped_lock lock(mutex);
     bridge = &value;
+    attached = app;
 
-    for (KeptEvents::Event& event : kept.take()) {
+    std::vector<KeptEvents::Event> events;
+    if (app == App::Installed) {
+        events = unheard.take();
+    }
+
+    std::ranges::move(kept.take(), std::back_inserter(events));
+    for (KeptEvents::Event& event : events) {
         bridge->emit(event.name, event.json, std::move(event.buffers), event.options);
     }
 }
 
-void BridgeRelay::detach(const Bridge& value) noexcept {
+void BridgeRelay::detach(Bridge& value) {
     const std::scoped_lock lock(mutex);
-    if (bridge == &value) {
-        bridge = nullptr;
+    if (bridge != &value) {
+        return;
+    }
+
+    bridge = nullptr;
+    if (attached == App::Launched) {
+        return;
+    }
+
+    for (Bridge::NativeEvent& event : value.takeUnheard()) {
+        unheard.keep({.name = std::move(event.name), .json = event.payload.json.dump(), .buffers = std::move(event.payload.buffers), .views = std::move(event.payload.views), .options = event.options});
     }
 }
 
