@@ -55,6 +55,7 @@
     "touch": {
         "act": "Agir",
         "brake": "Frear",
+        "handBrake": "Freio de mão",
         "gas": "Acelerar",
         "jump": "Pular",
         "fire": "Atirar"

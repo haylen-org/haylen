@@ -34,6 +34,7 @@ function Hud.touchControls()
         ui.touchStick{action = 'move', radius = 140, mode = 'floating', touchOnly = true, width = 720, height = 420},
         ui.spacer{grow = 1},
         ui.touchButton{id = 'touchAct', action = 'act', image = widgets.icon('hand'), accessibilityLabel = widgets.text('touch.act'), size = 150, touchOnly = true, visible = false},
+        ui.touchButton{id = 'touchHandBrake', action = 'handBrake', image = widgets.icon('hand-brake'), accessibilityLabel = widgets.text('touch.handBrake'), size = 110, margin = {0, 60, 230, 0}, touchOnly = true, visible = false},
         ui.touchButton{id = 'touchBrake', action = 'brake', image = widgets.icon('brake'), accessibilityLabel = widgets.text('touch.brake'), size = 170, touchOnly = true, visible = false},
         ui.touchButton{id = 'touchGas', action = 'gas', image = widgets.icon('gas'), accessibilityLabel = widgets.text('touch.gas'), size = 190, touchOnly = true, visible = false},
         ui.touchButton{id = 'touchJump', action = 'jump', image = widgets.icon('jump'), accessibilityLabel = widgets.text('touch.jump'), size = 160, touchOnly = true},
@@ -161,6 +162,7 @@ function Hud:showCar()
     end
     self:show('touchGas', 'visible', car ~= nil)
     self:show('touchBrake', 'visible', car ~= nil)
+    self:show('touchHandBrake', 'visible', car ~= nil)
     self:show('touchFire', 'visible', car == nil)
     self:show('touchJump', 'visible', car == nil)
 end

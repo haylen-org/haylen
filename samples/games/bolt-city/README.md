@@ -41,8 +41,8 @@ On the headless player the game plays itself. The file `source/tour.lua` drives 
 | Shoot, or hold for a charged bolt | Left click or F | Right trigger or right bumper | Bolt button | Play and pause |
 | Aim | Right click | Left trigger | The launcher aims with each shot | The launcher aims with each shot |
 | Gas and brake | W and S | Right trigger or south button, and left trigger | Two pedals | Select or up, and down |
-| Hand brake | Space | Right bumper | None | None |
-| Talk, repair, get in or get out | E, or Enter on foot | North button | Hand button | Select, while a prompt shows, and play and pause to get out |
+| Hand brake | Space | Right bumper | Small button above the pedals | Play and pause, while the car drives |
+| Talk, repair, get in or get out | E, or Enter on foot | North button | Hand button | Select, while a prompt shows, and play and pause to get out of a car that stands |
 | Horn | H | Right stick button | None | None |
 | Map | M | Back | From the pause menu | From the pause menu |
 | Pause | Escape or P | Start | Pause button | Menu |

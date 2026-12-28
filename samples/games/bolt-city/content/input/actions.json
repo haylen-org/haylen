@@ -13,7 +13,7 @@
         {"name": "throttle", "type": "axis", "positive": ["axis:rightTrigger+", "button:south", "key:enter", "virtual:gas"], "negative": ["axis:leftTrigger+", "virtual:brake"]},
         {"name": "sprint", "type": "button", "bindings": ["key:leftShift", "button:leftStick", "button:leftShoulder"]},
         {"name": "jump", "type": "button", "bindings": ["key:space", "button:south", "virtual:jump"]},
-        {"name": "handBrake", "type": "button", "bindings": ["key:space", "button:rightShoulder"]},
+        {"name": "handBrake", "type": "button", "bindings": ["key:space", "button:rightShoulder", "virtual:handBrake"]},
         {"name": "fire", "type": "button", "bindings": ["mouse:left", "key:f", "axis:rightTrigger+", "button:rightShoulder", "key:pause", "virtual:fire"]},
         {"name": "aim", "type": "button", "bindings": ["mouse:right", "axis:leftTrigger+"]},
         {"name": "act", "type": "button", "bindings": ["key:e", "button:north", "virtual:act"]},

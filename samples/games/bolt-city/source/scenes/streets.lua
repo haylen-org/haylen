@@ -187,7 +187,7 @@ function Streets:resume()
     end
 end
 
--- Reads what the player does with the hands and the feet: the way along the ground as the camera looks, and the pedals and the wheel of a car. The stick and the keys drive too, for devices without triggers. The select button of a remote, which is Enter, acts while a prompt shows and otherwise jumps on foot. At the wheel it is the gas, so a thumb that presses the surface of a remote steers with the same touch.
+-- Reads what the player does with the hands and the feet: the way along the ground as the camera looks, and the pedals and the wheel of a car. The stick and the keys drive too, for devices without triggers. The select button of a remote, which is Enter, acts while a prompt shows and otherwise jumps on foot. At the wheel it is the gas, so a thumb that presses the surface of a remote steers with the same touch. The play button of a remote, which gets out of a car that stands, is its hand brake on the way.
 function Streets:readIntent()
     local x, y = input.vector('move')
     local right, ahead = self.city.view:ground()
@@ -199,7 +199,7 @@ function Streets:readIntent()
     end
     self.across = x
     local jumps = not self.selecting and not (input.down('select') and self.city.prompt)
-    return {direction = right * x - ahead * y, sprint = input.down('sprint'), jump = jumps and (input.stepPressed('jump') or input.stepPressed('select')), gas = gas, brake = brake, steering = Streets.easeSteering(across), handBrake = input.down('handBrake')}
+    return {direction = right * x - ahead * y, sprint = input.down('sprint'), jump = jumps and (input.stepPressed('jump') or input.stepPressed('select')), gas = gas, brake = brake, steering = Streets.easeSteering(across), handBrake = input.down('handBrake') or input.down('leave')}
 end
 
 -- Takes a stick from its circle to a square, so a push to a corner, or two keys at once, gives the whole gas with the whole turn.

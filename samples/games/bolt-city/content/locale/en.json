@@ -55,6 +55,7 @@
     "touch": {
         "act": "Act",
         "brake": "Brake",
+        "handBrake": "Hand brake",
         "gas": "Accelerate",
         "jump": "Jump",
         "fire": "Shoot"
