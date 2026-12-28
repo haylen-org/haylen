@@ -13,7 +13,7 @@ local Planes = {
 }
 
 function Planes.newPose(plane)
-    return {time = plane.slot * 0.7, roll = 0, angle = plane.angle, hits = plane.hits, shots = plane.shots, lives = plane.lives, behind = 0, flash = 0, trail = {}, smoke = 0}
+    return {time = plane.slot * 0.7, roll = 0, angle = plane.angle, hits = plane.hits, shots = plane.shots, lives = plane.lives, behind = {}, flash = 0, trail = {}, smoke = 0}
 end
 
 -- Rolls a plane into its turn, which shows in how its angle changes, and keeps the way of its wing tips.

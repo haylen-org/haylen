@@ -3,6 +3,7 @@ local Art = require('view.art')
 local Guns = require('rules.guns')
 local Plane = require('rules.plane')
 local Ranks = require('rules.ranks')
+local World = require('rules.world')
 
 local Tracers = {layer = 6}
 Tracers.__index = Tracers
@@ -47,7 +48,7 @@ function Tracers:meet(shot, move, planes, balloons, shown, onHit)
         end
     end
     for _, balloon in pairs(balloons) do
-        if balloon.health > 0 and Guns.reaches(move, balloon.x, balloon.y, 62) then
+        if balloon.health > 0 and Guns.reaches(move, balloon.x, balloon.y, World.balloonReach) then
             onHit(shot.x, shot.y, 0, shot.by)
             return true
         end

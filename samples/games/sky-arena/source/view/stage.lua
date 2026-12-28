@@ -11,13 +11,14 @@ local Planes = require('view.planes')
 local Ranks = require('rules.ranks')
 local Sea = require('view.sea')
 local Tracers = require('view.tracers')
+local World = require('rules.world')
 local sound = require('systems.sound')
 
 -- The screen shows at most `width` by `height` units of the map, whatever its shape, so nobody sees further than the others. The names take `letters` units, and at least `points` on a small screen.
 local Stage = {width = 2250, height = 1266, letters = 25, points = 11, kinds = {'star', 'wrench', 'fan', 'rapid', 'shield'}}
 Stage.__index = Stage
 
--- With the option `quiet`, the stage plays no sound and names nobody, as behind the menu.
+-- With the option `quiet`, the stage plays no sound, as behind the menu, and `shift` moves its middle aside by a share of the screen.
 function Stage.new(match, options)
     options = options or {}
     local camera = graphics2d.newCamera()
@@ -82,6 +83,11 @@ function Stage:watch(slot, plane, pilot, dt)
     if self:grew(pose, 'shots', plane.shots, dt) and plane.fallen == 0 then
         self:fire(plane, pilot, pose)
     end
+    if self:grew(pose, 'hits', plane.hits, dt) and slot == self.match.slot then
+        pose.flash = 1
+        self.camera:addTrauma(0.18)
+        self:play('hurt', pose.shown)
+    end
     if self:grew(pose, 'falls', pilot.falls, dt) then
         self:down(plane, pose)
     end
@@ -102,13 +108,13 @@ function Stage:grew(pose, counter, value, dt)
     if ahead == 0 then
         return false
     elseif ahead < 128 then
-        pose[counter], pose.behind = value, 0
+        pose[counter], pose.behind[counter] = value, 0
         return true
     end
 
-    pose.behind = pose.behind + dt
-    if pose.behind > 0.5 then
-        pose[counter], pose.behind = value, 0
+    pose.behind[counter] = (pose.behind[counter] or 0) + dt
+    if pose.behind[counter] > 0.5 then
+        pose[counter], pose.behind[counter] = value, 0
     end
     return false
 end
@@ -129,16 +135,14 @@ function Stage:down(plane, pose)
     end
 end
 
+-- Shows where a shot met something. What it did to the own plane only the count of its hits tells, which the host decides.
 function Stage:hit(x, y, slot, by)
     self.effects:spark(x, y)
     local pose = self.poses[slot]
-    if pose then
+    if pose and slot ~= self.match.slot then
         pose.flash = 1
     end
-    if slot == self.match.slot then
-        self.camera:addTrauma(0.18)
-        self:play('hurt', {x = x, y = y})
-    elseif by == self.match.slot then
+    if by == self.match.slot then
         self:play('hit', {x = x, y = y})
     end
 end
@@ -185,8 +189,8 @@ function Stage:watchLoot(world, dt)
     self:compare(self.loot, world.loot, dt, function(piece)
         for slot, shown in pairs(self.shown) do
             if (shown.x - piece.x) ^ 2 + (shown.y - piece.y) ^ 2 < 25600 and world.planes[slot].fallen == 0 then
-                self.effects:gather(piece.x, piece.y, piece.kind == 1)
-                self:play(piece.kind == 1 and 'star' or 'power', piece, slot == self.match.slot and 1 or 0.3)
+                self.effects:gather(piece.x, piece.y, piece.kind == World.star)
+                self:play(piece.kind == World.star and 'star' or 'power', piece, slot == self.match.slot and 1 or 0.3)
                 return
             end
         end
@@ -308,9 +312,9 @@ function Stage:drawLoot(world, view)
             local x, y = piece.fromX + (piece.x - piece.fromX) * out, piece.fromY + (piece.y - piece.fromY) * out
             local bob = math.sin(self.time * 4 + piece.x) * 5
             local name = Stage.kinds[piece.kind]
-            local size = piece.kind == 1 and 0.62 or 0.62 + math.sin(self.time * 5 + piece.y) * 0.02
+            local size = piece.kind == World.star and 0.62 or 0.62 + math.sin(self.time * 5 + piece.y) * 0.02
             Art.draw(name, x + 18, y + 26, size * out * 0.9, {color = '#47001A3C', layer = 4})
-            Art.draw(name, x, y + bob, size * out, {rotation = piece.kind == 1 and math.sin(self.time * 2 + piece.x) * 0.25 or 0, layer = 5})
+            Art.draw(name, x, y + bob, size * out, {rotation = piece.kind == World.star and math.sin(self.time * 2 + piece.x) * 0.25 or 0, layer = 5})
         end
     end
 end

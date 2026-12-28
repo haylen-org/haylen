@@ -8,8 +8,8 @@ local Plane = require('rules.plane')
 local Ranks = require('rules.ranks')
 local Sky = require('rules.sky')
 
--- The kinds of what falls from planes and balloons, by their numbers.
-local World = {star = 1, wrench = 2, fan = 3, rapid = 4, shield = 5, lootReach = 86, lootLife = 1500, balloonReach = 62, balloonHealth = 30, balloonSpace = 900, powerTime = 720, shieldSize = 60, calmTime = 100}
+-- The kinds of what falls from planes and balloons, by their numbers, and the sizes and times of a match in units and steps.
+local World = {star = 1, wrench = 2, fan = 3, rapid = 4, shield = 5, lootReach = 86, lootLife = 1500, balloonReach = 62, balloonHealth = 30, balloonSpace = 900, powerTime = 720, shieldSize = 60, calmTime = 100, mostFired = 3}
 
 function World.new(mode, seed)
     local rules = Modes[mode]
@@ -90,7 +90,7 @@ end
 
 -- Tells whether a new life of a plane waits for the player who flies it, who hears of it a moment later.
 function World.isLate(plane)
-    return plane.flown == true and plane.life ~= plane.lives
+    return plane.flown and plane.life ~= plane.lives
 end
 
 -- Counts the times of a plane that its player flies and fires what the player fired since the last step.
@@ -106,9 +106,11 @@ function World.follow(state, plane, rank, playing)
     plane.fallen = plane.fallen > 0 and math.max(1, plane.fallen - 1) or 0
     local fired = (plane.shots - (plane.fired or plane.shots)) % 256
     plane.fired = plane.shots
-    if fired > 0 and fired < 4 and playing and plane.fallen == 0 then
+    if fired > 0 and fired <= World.mostFired and playing and plane.fallen == 0 then
         plane.safe = 0
-        World.shoot(state, plane, rank)
+        for _ = 1, fired do
+            World.shoot(state, plane, rank)
+        end
     end
 end
 
@@ -265,7 +267,7 @@ function World.gain(state, plane, kind)
     elseif kind == World.shield then
         plane.shield = World.shieldSize
     else
-        plane.power, plane.powerTime = kind == World.fan and 1 or 2, World.powerTime
+        plane.power, plane.powerTime = kind == World.fan and Guns.fan or Guns.rapid, World.powerTime
     end
 end
 
@@ -283,7 +285,8 @@ end
 
 function World.isAlone(state, balloon)
     for _, other in ipairs(state.balloons) do
-        if other ~= balloon and other.health > 0 and (other.x - balloon.x) ^ 2 + (other.y - balloon.y) ^ 2 < World.balloonSpace * World.balloonSpace then
+        local x, y = other.x - balloon.x, other.y - balloon.y
+        if other ~= balloon and other.health > 0 and x * x + y * y < World.balloonSpace * World.balloonSpace then
             return false
         end
     end

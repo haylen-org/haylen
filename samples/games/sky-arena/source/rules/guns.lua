@@ -1,18 +1,19 @@
 -- The shots of the planes. Which barrels fire depends on the rank and on the power that a pilot picked up, so the rules and the picture of a match read the same table.
 local m = require('haylen.math')
 
-local Guns = {speed = 21, life = 46, damage = 8, radius = 10}
+-- The powers change the guns for a while: `fan` spreads more barrels, and `rapid` fires twice as fast.
+local Guns = {speed = 21, life = 46, damage = 8, radius = 10, fan = 1, rapid = 2}
 
 -- Each barrel is a place beside the nose and the angle that its shot leaves by.
-local barrels = {
+Guns.sets = {
     [2] = {{side = -15, angle = 0}, {side = 15, angle = 0}},
     [3] = {{side = -20, angle = -0.03}, {side = 0, angle = 0}, {side = 20, angle = 0.03}},
     [4] = {{side = -28, angle = -0.04}, {side = -10, angle = 0}, {side = 10, angle = 0}, {side = 28, angle = 0.04}},
 }
-local fan = {{side = -26, angle = -0.3}, {side = -14, angle = -0.15}, {side = 0, angle = 0}, {side = 14, angle = 0.15}, {side = 26, angle = 0.3}}
+Guns.spread = {{side = -26, angle = -0.3}, {side = -14, angle = -0.15}, {side = 0, angle = 0}, {side = 14, angle = 0.15}, {side = 26, angle = 0.3}}
 
 function Guns.barrels(plane, count)
-    return plane.power == 1 and fan or barrels[count]
+    return plane.power == Guns.fan and Guns.spread or Guns.sets[count]
 end
 
 -- Returns where a shot leaves a plane and how far it flies in each step. The speed of the plane carries it.

@@ -1,7 +1,8 @@
--- How one plane flies by its command. The server, the player who predicts, the owner of a plane in a squad and both sides of a duel run this same code, which only adds, multiplies and compares numbers and takes its sines from `haylen.math`.
+-- How one plane flies by its command. The server, the player who predicts, the owner of a plane in a squad and both sides of a duel run this same code, which takes its sines from `haylen.math`, so every machine reaches the same place.
 local m = require('haylen.math')
 
 local Command = require('rules.command')
+local Guns = require('rules.guns')
 local Ranks = require('rules.ranks')
 
 local Plane = {
@@ -89,7 +90,7 @@ function Plane.fire(plane, rank)
         return false
     end
 
-    plane.pause = Ranks[rank].pause // (plane.power == 2 and 2 or 1)
+    plane.pause = Ranks[rank].pause // (plane.power == Guns.rapid and 2 or 1)
     plane.shots = (plane.shots + 1) % 256
     plane.safe = 0
     return true

@@ -20,9 +20,9 @@ function Chart.new(mode)
 
     -- The land reaches past the edge of the sky, so the storm shows something below it.
     local reach = rules.radius + 700
-    self:scatter(self.pieces, Chart.islands, 620, reach, 1.12, 5000)
-    self:scatter(self.pieces, Chart.islets, 235, reach, 0.85, 900, reach * reach // 420000)
-    self:scatter(self.floats, Chart.swimmers, 215, reach, 1, 1500, reach * reach // 1100000)
+    self:scatter(self.pieces, Chart.islands, 620, reach, 1.12)
+    self:scatter(self.pieces, Chart.islets, 235, reach, 0.85, reach * reach // 420000)
+    self:scatter(self.floats, Chart.swimmers, 215, reach, 1, reach * reach // 1100000)
     return self
 end
 
@@ -37,18 +37,18 @@ function Chart:add(list, name, x, y, room, scale)
 end
 
 -- Throws pieces of one size over the sky, as many as find room or `most` of them. Each one takes the look whose nearest twin is the farthest.
-function Chart:scatter(list, names, room, reach, scale, apart, most)
+function Chart:scatter(list, names, room, reach, scale, most)
+    local before = #list
     for _ = 1, 2600 do
         local angle, away = self:random() * math.pi * 2, math.sqrt(self:random()) * reach
         local x, y = math.cos(angle) * away, math.sin(angle) * away
         if self:isFree(x, y, room) then
-            self:add(list, Chart.choose(list, names, x, y, apart), x, y, room, scale * (0.92 + self:random() * 0.16))
-            if most and #list >= most + (list.before or 0) then
+            self:add(list, Chart.choose(list, names, x, y), x, y, room, scale * (0.92 + self:random() * 0.16))
+            if most and #list - before >= most then
                 break
             end
         end
     end
-    list.before = #list
 end
 
 function Chart:isFree(x, y, room)
@@ -61,10 +61,10 @@ function Chart:isFree(x, y, room)
     return true
 end
 
-function Chart.choose(list, names, x, y, apart)
+function Chart.choose(list, names, x, y)
     local chosen, best = names[1], -1
     for index, name in ipairs(names) do
-        local nearest = apart * apart * 4 + index
+        local nearest = math.huge
         for _, piece in ipairs(list) do
             if piece.name == name then
                 nearest = math.min(nearest, (piece.x - x) ^ 2 + (piece.y - y) ^ 2)

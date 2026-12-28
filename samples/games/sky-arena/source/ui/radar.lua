@@ -86,27 +86,36 @@ function Radar.drawPointer(x, y, angle, size, color)
     end
 end
 
--- Points at the closest planes that the screen does not show, and at the leader.
+-- Points at the closest planes that the screen does not show, and at the leader wherever it flies.
 function Radar.drawArrows(match, stage, own)
     local far = {}
     for slot, place in pairs(stage.shown) do
         local plane = match.world.planes[slot]
-        if slot ~= match.slot and plane and plane.fallen == 0 and not stage.isInside(stage.view, place) then
-            far[#far + 1] = {x = place.x, y = place.y, away = (place.x - own.x) ^ 2 + (place.y - own.y) ^ 2, color = slot == match.world.crown and Radar.colors.crown or Radar.colors.other}
+        if slot ~= match.slot and slot ~= match.world.crown and plane and plane.fallen == 0 and not stage.isInside(stage.view, place) then
+            far[#far + 1] = {x = place.x, y = place.y, away = (place.x - own.x) ^ 2 + (place.y - own.y) ^ 2}
         end
     end
     table.sort(far, function(first, second)
         return first.away < second.away
     end)
 
-    local visible = viewport.visibleRect()
-    local middleX, middleY = visible.x + visible.width / 2, visible.y + visible.height / 2
     for index = 1, math.min(Radar.arrows, #far) do
-        local angle = math.atan(far[index].y - own.y, far[index].x - own.x)
-        local reachX, reachY = visible.width * 0.5 - 60, visible.height * 0.5 - 60
-        local reach = math.min(reachX / math.max(0.001, math.abs(math.cos(angle))), reachY / math.max(0.001, math.abs(math.sin(angle))))
-        Radar.drawPointer(middleX + math.cos(angle) * reach, middleY + math.sin(angle) * reach, angle, 17, far[index].color)
+        Radar.drawArrow(far[index].x - own.x, far[index].y - own.y, Radar.colors.other)
     end
+    local crownX, crownY = Radar.crown(match, stage)
+    if crownX and not stage.isInside(stage.view, {x = crownX, y = crownY}) then
+        Radar.drawArrow(crownX - own.x, crownY - own.y, Radar.colors.crown)
+    end
+end
+
+-- Draws an arrow at the edge of the screen on the way to a place.
+function Radar.drawArrow(x, y, color)
+    local visible, angle = viewport.visibleRect(), math.atan(y, x)
+    local reachX = (visible.width / 2 - 60) / math.max(0.001, math.abs(math.cos(angle)))
+    local reachY = (visible.height / 2 - 60) / math.max(0.001, math.abs(math.sin(angle)))
+    local reach = math.min(reachX, reachY)
+    local middleX, middleY = visible.x + visible.width / 2, visible.y + visible.height / 2
+    Radar.drawPointer(middleX + math.cos(angle) * reach, middleY + math.sin(angle) * reach, angle, 17, color)
 end
 
 return Radar
