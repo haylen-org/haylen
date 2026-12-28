@@ -3936,16 +3936,17 @@ TEST_P(GpuRenderer3DTest, CapturesTheSameSkyInTilesAsInOneTile) {
         GTEST_SKIP() << kNoEnvironments;
     }
 
-    constexpr int kWidth = 896;
-    constexpr int kHeight = 512;
+    constexpr int kWidth = 512;
+    constexpr int kHeight = 320;
     static_cast<void>(world->addLight({.intensity = 8.0F, .direction = math::Vec3{0.3F, -1.0F, -0.4F}.getNormalized()}));
     lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16};
     options.clouds = {lighting3d::Environment3D::CloudLayer{.coverage = 0.5F, .density = 20.0F, .height = 300.0F, .size = 200.0F, .wind = {120.0F, 0.0F}, .thickness = 300.0F}};
     world->setEnvironment(lighting3d::Environment3D::create(options));
-    addLit(makeCube(1.0F), math::Mat4::compose({-1.0F, 3.0F, -4.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
-    addLit(makeCube(1.0F), math::Mat4::compose({1.5F, 4.0F, -5.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    addLit(makeCube(1.0F), math::Mat4::compose({-0.8F, 5.5F, -3.8F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    addLit(makeCube(1.0F), math::Mat4::compose({2.8F, 6.2F, -3.8F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
     camera.position = {0.0F, 2.0F, 0.0F};
-    camera.lookAt(camera.position + math::Vec3{0.2F, 0.5F, -1.0F});
+    // Every ray rises well above the horizon, near which the clouds lie so far away that the rounding of a ray moves it to another part of them.
+    camera.lookAt(camera.position + math::Vec3{0.2F, 1.0F, -1.0F});
     camera.clear = graphics3d::Camera3D::Clear::Environment;
     camera.samples = 1;
     world->setTimeScale(0.0F);
@@ -3961,7 +3962,7 @@ TEST_P(GpuRenderer3DTest, CapturesTheSameSkyInTilesAsInOneTile) {
     // clang-format on
     const graphics3d::Renderer3D::Capture whole = captureScene(kWidth, kHeight, kWidth);
     blows = true;
-    const graphics3d::Renderer3D::Capture tiled = captureScene(kWidth, kHeight, 448);
+    const graphics3d::Renderer3D::Capture tiled = captureScene(kWidth, kHeight, 256);
     EXPECT_EQ(whole.tiles, 1);
     EXPECT_EQ(tiled.tiles, 4);
     EXPECT_EQ(countDiffering(whole.image, tiled.image), 0);
@@ -6788,10 +6789,8 @@ TEST_P(GpuRenderer3DTest, ChangesTheLevelOfATerrainWithoutShowingIt) {
     // clang-format off
     const auto drawAt = [&](float lodDistance, std::size_t chunks) {
         ground.set("lodDistance", core::Variant::fromNumber(lodDistance));
-        EXPECT_TRUE(fixture->frameUntil([&] {
-            static_cast<void>(readStats());
-            return world->size() == chunks;
-        })) << "The terrain draws " << world->size() << " chunks instead of " << chunks << ".";
+        // A chunk joins the world hidden until its programs compiled, so the wait ends once the view drew every chunk.
+        EXPECT_TRUE(fixture->frameUntil([&] { return readStats().instances == chunks && world->size() == chunks; }, test::EngineFixture::kCompileTimeout)) << "The terrain draws " << world->size() << " chunks instead of " << chunks << ".";
         return readScene();
     };
     // clang-format on
@@ -6908,6 +6907,8 @@ TEST_P(GpuRenderer3DTest, DrawsEveryPrimitiveWithItsFacesOut) {
     // clang-format on
     camera.position = {1.0F, 1.2F, 1.8F};
     camera.lookAt({0.0F, 0.0F, 0.0F});
+    // Each pixel shows one face, since the test asks which face shows and not how much of a pixel an outline covers.
+    camera.samples = 1;
     // clang-format off
     const auto draw = [&](const graphics3d::Mesh3D& mesh, bool doubleSided) {
         const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F, .doubleSided = doubleSided});
