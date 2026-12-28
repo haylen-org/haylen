@@ -42,6 +42,9 @@ class TextInputTests: HaylenUiTestCase {
         startTyping()
         typeOnKeyboard("o")
         expectReport("o")
+
+        // While the keyboard of the screen shows, iOS takes the first hardware key that a test presses for itself, also from a plain field of UIKit. An arrow that moves nothing at the end of the text goes first.
+        app.typeKey(.rightArrow, modifierFlags: [])
         app.typeKey("z", modifierFlags: .command)
         expectReport("")
         app.typeKey("z", modifierFlags: [.command, .shift])
