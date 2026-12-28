@@ -26,6 +26,8 @@ class ImportedModels:
 
     # The materials of OBJ files, which only their conversion reads.
     MATERIALS = ".mtl"
+    # The seconds that a file system has to give a file a later time, whose step is milliseconds on Linux and two seconds at most on the disks of cameras.
+    STEP_SECONDS = 10
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -94,9 +96,9 @@ class ImportedModels:
     def convert(self, layout: PackageLayout, path: str, source: Path, scale: float, inputs: str) -> dict[str, object]:
         """Converts one model and returns its entry of the record."""
         output = ModelFormats.output(path)
-        stamp = FileStamps.digest({path: source})
         with StagedFiles.folder(layout.imported) as folder:
-            started = folder.stat().st_mtime_ns
+            started = self.next_time(folder)
+            stamp = FileStamps.digest({path: source})
             staged = folder / Path(output).name
             named = self.conversion.convert(source, staged, scale, ModelMetadata(path=PackageLayout.asset_path(path)))
             reads = {str(file): PreparedAssets.file_digest(file) for file in named}
@@ -108,6 +110,19 @@ class ImportedModels:
         reads |= {name: PreparedAssets.UNKNOWN for name in reads if ImportedModels.saved_between(Path(name), started, ended)}
         unchanged = FileStamps.digest({path: source}) == stamp
         return {"inputs": inputs if unchanged else PreparedAssets.UNKNOWN, "outputs": {output: PreparedAssets.file_digest(layout.imported / output)}, "replaces": [], "reads": reads}
+
+    def next_time(self, folder: Path) -> int:
+        """Waits until the file system of a folder gives a later time than that of the folder, and returns it in nanoseconds, so a file saved before has an earlier one, however long the step of that clock is."""
+        made = folder.stat().st_mtime_ns
+        mark = folder / "started"
+        deadline = self.context.clock.monotonic() + ImportedModels.STEP_SECONDS
+        while self.context.clock.monotonic() < deadline:
+            mark.touch()
+            time = mark.stat().st_mtime_ns
+            if time > made:
+                return time
+            self.context.clock.sleep(0.001)
+        raise BuildError(f"The disk of `{Repository.shown(folder.parent)}` gives every file the same time, so no build can tell when a model was saved. Build the app on another disk.")
 
     @staticmethod
     def saved_between(file: Path, started: int, ended: int) -> bool:
