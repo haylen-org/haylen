@@ -408,6 +408,7 @@ set(HAYLEN_TEST_SOURCES
   audio/SurroundTests.cpp
   audio/StreamedSoundTests.cpp
   audio/WaveformTests.cpp
+  audio/VorbisStreamTests.cpp
   content/BinaryTests.cpp
   content/BootstrapTests.cpp
   content/BootstrapWriterTests.cpp
@@ -1390,6 +1391,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-opus-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-opus-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-opus-fuzzer)
+
+  add_executable(haylen-vorbis-fuzzer fuzz/VorbisFuzzer.cpp support/OggPages.cpp)
+  set_target_properties(haylen-vorbis-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-vorbis-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-vorbis-fuzzer PRIVATE haylen::engine haylen-plugins)
+  target_link_options(haylen-vorbis-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-vorbis-fuzzer)
 
   add_executable(haylen-font-fuzzer fuzz/FontFuzzer.cpp)
   set_target_properties(haylen-font-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
