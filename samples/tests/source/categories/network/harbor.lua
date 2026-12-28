@@ -21,9 +21,9 @@ Harbor.looks = {
     green = {tint = '#FFB0FFC0', light = m.color('#FF1FA050')},
 }
 Harbor.ghost = '#80E8F6FF'
--- A boat turns toward its way by this share in each frame, and takes a move shorter than this many units for standing still.
-Harbor.turn = 0.22
-Harbor.still = 0.4
+-- How fast a boat turns toward its way, and the speed in units per second under which it stands still.
+Harbor.turnRate = 15
+Harbor.still = 24
 Harbor.jump = 60
 
 function Harbor:init()
@@ -42,14 +42,14 @@ function Harbor:pool(left, top, width, height, title, color)
     Art.frame({left, top, width, height}, 2000)
 end
 
--- Follows a boat to its new place and returns the angle that its bow points along, which `track`, a table that the test keeps for each boat, holds from frame to frame. A jump longer than a move of a boat, such as one of a correction, leaves the bow as it is.
-function Harbor.steer(track, x, y)
+-- Follows a boat to its new place and returns the angle that its bow points along, which `track`, a table that the test keeps for each boat, holds from frame to frame, over the seconds `dt` since the last one. A jump longer than a move of a boat, such as one of a correction, leaves the bow as it is.
+function Harbor.steer(track, x, y, dt)
     local dx, dy = x - (track.x or x), y - (track.y or y)
     local moved = math.sqrt(dx * dx + dy * dy)
     track.angle = track.angle or 0
-    if moved > Harbor.still and moved < Harbor.jump then
+    if moved > Harbor.still * dt and moved < Harbor.jump then
         local turn = (math.atan(dy, dx) - track.angle + math.pi) % m.tau - math.pi
-        track.angle = track.angle + turn * Harbor.turn
+        track.angle = track.angle + turn * m.dampFactor(Harbor.turnRate, dt)
     end
     track.x, track.y = x, y
     return track.angle

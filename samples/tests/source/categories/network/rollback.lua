@@ -116,6 +116,7 @@ end
 
 function Rollback:update(dt)
     Rollback.super.update(self, dt)
+    self.frameSeconds = dt
     self.network:advance(dt)
     self.clock:advance(dt)
     for _, half in ipairs(self.halves) do
@@ -181,11 +182,13 @@ function Rollback:drawHalf(half)
         Rollback.drawMark(left, top, mark, index == #half.marks)
     end
     local ball = player.state.ball
-    half.turn = half.turn + ball.vx * 0.02
+    -- The ball rolls by the way that it went, whatever the frame rate.
+    half.turn = half.turn + (ball.x - (half.ballX or ball.x)) / Field.ball
+    half.ballX = ball.x
     self.harbor:ball(left + ball.x, top + ball.y, Field.ball, half.turn, 4)
     for slot, place in ipairs(player.state.players) do
         local own = slot == half.slot
-        local angle = Harbor.steer(half.tracks[slot], place.x, place.y)
+        local angle = Harbor.steer(half.tracks[slot], place.x, place.y, self.frameSeconds)
         self.harbor:boat(left + place.x, top + place.y, Rollback.boat, angle, Rollback.looks[slot], 7, own)
         Rollback.drawLabel(own and 'Own' or 'Guessed', left + Rollback.labelPlace(place.x), top + place.y, Rollback.labelSide(half, slot))
     end

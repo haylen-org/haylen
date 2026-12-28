@@ -111,6 +111,7 @@ end
 
 function Prediction:update(dt)
     Prediction.super.update(self, dt)
+    self.frameSeconds = dt
     self.time = self.time + dt
     if self.time >= (self.pushes + 1) * Prediction.pushTime then
         self:push()
@@ -206,7 +207,7 @@ function Prediction:drawBoat(track, x, y, look, buttons)
         graphics2d.drawLine(x + right * from, y + down * from, base.x, base.y, 10, Test.ink, {layer = 9})
         graphics2d.drawPolygon({tip, base + side, base - side}, Test.ink, {layer = 9})
     end
-    self.harbor:boat(x, y, Prediction.boat, Harbor.steer(track, x, y), look, 7)
+    self.harbor:boat(x, y, Prediction.boat, Harbor.steer(track, x, y, self.frameSeconds), look, 7)
 end
 
 function Prediction:drawPulses(side, x, y)
@@ -231,7 +232,7 @@ function Prediction:draw(area)
         return
     end
     self:drawBoat(self.tracks.player, left + shown.x, top + shown.y, self.predicts and Harbor.looks.green or Harbor.looks.orange, self.buttons)
-    local angle = Harbor.steer(self.tracks.ghost, ghost.x, ghost.y)
+    local angle = Harbor.steer(self.tracks.ghost, ghost.x, ghost.y, self.frameSeconds)
     self.harbor:ghostBoat(left + ghost.x, top + ghost.y, Prediction.boat, angle, Test.accent, 5)
 
     -- The name of the pale boat stands on the side where neither the other boat nor its arrow is.
