@@ -96,9 +96,8 @@ Blender writes the models from the scripts of `tools/`, the painted icons come f
 
 The headless player runs the app with a tour by itself: it raises land with the mouse, lets it rain until the soil turns green, plants a seed, brings the night, waits for the animals, logs every step and quits. A step that takes too long fails the run.
 
-The UI tests press the island and the tools and read the line over the bar:
+The UI tests press the island and the tools on a phone and read the line over the bar:
 
 ```sh
-haylen app test samples/xr/tabletop-island --target web
 haylen app test samples/xr/tabletop-island --target ios-simulator
 ```
