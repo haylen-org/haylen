@@ -484,8 +484,8 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         return slots.contains(block) || pending.contains(block) || requested.contains(block);
     }
 
-    // Copies the bytes at the offset that arrived, up to the end of their block, from the cache, the memory of a block on its way to the cache or the block that gathers, and returns how many. The lock of the mutex opens while the disk reads, so the frame thread never waits for the disk.
-    [[nodiscard]] std::size_t copy(std::unique_lock<std::mutex>& lock, std::uint64_t offset, std::span<std::uint8_t> target) {
+    // Copies the bytes at the offset that arrived, up to the end of their block, from the cache, the memory of a block on its way to the cache or the block that gathers, and returns how many, or none when the block left the cache meanwhile. The lock of the mutex opens while the disk reads, so the frame thread never waits for the disk.
+    [[nodiscard]] std::optional<std::size_t> copy(std::unique_lock<std::mutex>& lock, std::uint64_t offset, std::span<std::uint8_t> target) {
         const std::uint64_t block = offset / kBlockBytes;
         const auto within = static_cast<std::size_t>(offset % kBlockBytes);
         const std::size_t wanted = std::min<std::size_t>(target.size(), static_cast<std::size_t>(getBlockBytes(block)) - within);
@@ -503,8 +503,8 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             readSlot(slot, within, target.first(wanted));
             lock.lock();
 
-            // A later block may have taken the slot while the disk read.
-            return slotBlocks[slot] == block ? wanted : copy(lock, offset, target);
+            // A later block may have taken the slot while the disk read, so the read asks for its block again.
+            return slotBlocks[slot] == block ? std::optional(wanted) : std::nullopt;
         }
 
         for (const std::shared_ptr<Fetch>& fetch : fetches) {
@@ -566,9 +566,13 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
             request(at);
             const std::span<std::uint8_t> rest = target.subspan(done, static_cast<std::size_t>(std::min<std::uint64_t>(target.size() - done, size - at)));
-            const std::size_t count = copy(lock, at, rest);
-            if (count > 0) {
-                done += count;
+            const std::optional<std::size_t> count = copy(lock, at, rest);
+            if (!count) {
+                continue;
+            }
+
+            if (*count > 0) {
+                done += *count;
                 deadline = std::chrono::steady_clock::now() + options.timeout;
                 continue;
             }
