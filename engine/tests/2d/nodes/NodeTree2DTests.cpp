@@ -217,6 +217,7 @@ TEST_F(NodeTree2DTest, RefusesAValueThatNoNodeHoldsWhereItIsWritten) {
     const std::shared_ptr<NodeTree2D> tree = NodeTree2D::create();
     Node2D tank = tree->add({.name = "tank", .position = {1.0F, 2.0F}, .scale = {1e-6F, 1e-6F}});
     Node2D gun = tank.add({.name = "gun", .position = {4.0F, 5.0F}});
+    Node2D tip = tree->add({.name = "speck", .scale = {1e-20F, 1e-20F}}).add({.name = "tip"});
 
     struct Refusal {
         std::function<void()> call;
@@ -237,6 +238,7 @@ TEST_F(NodeTree2DTest, RefusesAValueThatNoNodeHoldsWhereItIsWritten) {
         {[&] { gun.setWorldPosition({0.0F, kNothing}); }, "The property \"worldPosition\" of the node \"tank/gun\" takes finite numbers, while it was given (0, nan)."},
         {[&] { gun.setWorldPosition({1e38F, 2.0F}); }, "The property \"position\" of the node \"tank/gun\" takes finite numbers, while it was given (inf, 0)."},
         {[&] { gun.setWorldRotation(kEndless); }, "The property \"worldRotation\" of the node \"tank/gun\" takes a finite number, while it was given inf."},
+        {[&] { tip.setWorldRotation(1.0F); }, "The property \"rotation\" of the node \"speck/tip\" takes a finite number, while it was given nan."},
         {[&] { static_cast<void>(tank.add({.name = "hatch", .scale = {1.0F, kNothing}})); }, "The property \"scaleY\" of the node \"tank/hatch\" takes a finite number, while it was given nan."},
         {[&] { tree->writeTransforms(std::vector{tank, gun}, std::vector{9.0F, 9.0F, 0.0F, 9.0F, kNothing, 0.0F}); }, "The property \"position\" of the node \"tank/gun\" takes finite numbers, while it was given (9, nan)."},
     };

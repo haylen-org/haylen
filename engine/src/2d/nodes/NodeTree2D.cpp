@@ -319,10 +319,12 @@ void NodeTree2D::setWorldPosition(std::uint32_t index, math::Vec2 value) {
 
 // The rotation of a node is the direction of its right side, which a scale mirrored along `x` turns around.
 void NodeTree2D::setWorldRotation(std::uint32_t index, float value) {
-    requireFinite({.node = static_cast<std::int32_t>(index)}, "worldRotation", value);
+    const Subject subject{.node = static_cast<std::int32_t>(index)};
+    requireFinite(subject, "worldRotation", value);
+    const float rotation = getInverseOf(parents[index]).applyVector({math::Math::cos(value), math::Math::sin(value)}).getAngle();
+    requireFinite(subject, "rotation", rotation);
     Slot& slot = slots[index];
-    const math::Vec2 right = getInverseOf(parents[index]).applyVector({math::Math::cos(value), math::Math::sin(value)});
-    slot.rotation = right.getAngle();
+    slot.rotation = rotation;
     if (slot.scale.x < 0.0F) {
         slot.rotation = math::Math::wrapAngle(slot.rotation + math::Math::kPi);
     }
