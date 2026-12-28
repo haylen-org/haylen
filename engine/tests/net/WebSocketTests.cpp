@@ -384,9 +384,8 @@ TEST_F(WebSocketTest, ASocketClosedWhileConnectingNeverOpens) {
 
 TEST_F(WebSocketTest, CountsTheBytesThatWaitToBeWritten) {
     const EchoServer server;
-    WebSocket socket(jobs, server.getUrl());
-    std::size_t echoed = 0;
-    socket.received.connect([&echoed](std::string_view data, bool) { echoed += data.size(); });
+    // An echo would wait for a pump once it fills what the socket holds for its app, and the server would stop reading with it.
+    WebSocket socket(jobs, server.getUrl("/sink"));
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
     EXPECT_EQ(socket.getBufferedAmount(), 0U);
 
@@ -404,7 +403,7 @@ TEST_F(WebSocketTest, CountsTheBytesThatWaitToBeWritten) {
     socket.send("one more");
     EXPECT_EQ(socket.getBufferedAmount(), total + 8);
 
-    ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getBufferedAmount() == 0 && echoed == total + 8; }));
+    ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getBufferedAmount() == 0 && server.getReceivedBytes() == total + 8; }));
     socket.close();
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Closed; }));
     EXPECT_EQ(socket.getBufferedAmount(), 0U);
