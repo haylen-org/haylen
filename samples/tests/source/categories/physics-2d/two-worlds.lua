@@ -280,7 +280,7 @@ function TwoWorlds:update(dt)
     local pointer = self.pointer
     local pouchX, pouchY = self:pouch()
     local dx, dy = pointer.worldX - pouchX, pointer.worldY - pouchY
-    if pointer.pressed and self.shot and not ui.usingPointer() and dx * dx + dy * dy < TwoWorlds.maxPull * TwoWorlds.maxPull then
+    if pointer.pressed and self.shot and dx * dx + dy * dy < TwoWorlds.maxPull * TwoWorlds.maxPull then
         self.dragging = true
     end
     if self.dragging then

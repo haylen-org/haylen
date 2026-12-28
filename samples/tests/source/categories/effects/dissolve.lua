@@ -64,7 +64,7 @@ function Dissolve:enter()
         colors[index] = {id = edge.id, text = edge.text}
     end
     self:frame{
-        hint = 'A click, a tap, E, Enter, Space or the south button dissolves the sprite nearest the cursor or brings it back.',
+        hint = 'A click, a tap, Enter, Space or the south button dissolves the sprite nearest the cursor or brings it back.',
         code = Dissolve.code,
         cursor = true,
         controls = {

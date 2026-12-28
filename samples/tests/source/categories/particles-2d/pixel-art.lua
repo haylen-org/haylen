@@ -79,7 +79,7 @@ end
 
 function PixelArt:enter()
     self:frame{
-        hint = 'Every effect of the left half snaps to a grid of 5 units, the size of one pixel of its art, turns by quarter turns and holds the colors of its palette. A click, a tap, E, Enter, the south button or the button of the panel sets off both explosions.',
+        hint = 'Every effect of the left half snaps to a grid of 5 units, the size of one pixel of its art, turns by quarter turns and holds the colors of its palette. A click, a tap, Enter, the south button or the button of the panel sets off both explosions.',
         code = PixelArt.code,
         cursor = true,
         controls = {

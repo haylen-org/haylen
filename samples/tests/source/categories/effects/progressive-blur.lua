@@ -53,7 +53,7 @@ end
 
 function ProgressiveBlur:enter()
     self:frame{
-        hint = 'The region follows the cursor. A click, a tap, E, Enter, Space or the south button pins it in place or lets it follow again.',
+        hint = 'The region follows the cursor. A click, a tap, Enter, Space or the south button pins it in place or lets it follow again.',
         code = ProgressiveBlur.code,
         cursor = true,
         controls = {

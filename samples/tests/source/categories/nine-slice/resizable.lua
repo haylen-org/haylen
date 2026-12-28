@@ -19,8 +19,8 @@ Resizable.fills = {{id = 'stretch', text = 'Stretch'}, {id = 'tile', text = 'Til
 Resizable.text = 'Drag the middle to move the panel and the edges or corners to resize it. The corners keep their size, the edges and the center follow, and this text wraps inside the borders.'
 Resizable.actions = {actions = {
     {name = 'resize', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left'}},
-    Pointer.actions[1],
-    Pointer.actions[2],
+    Pointer.aimActions[1],
+    Pointer.aimActions[2],
 }}
 Resizable.code = [[
 local frame = graphics2d.newNineSlice(texture, {borders = {50, 50, 50, 50}})

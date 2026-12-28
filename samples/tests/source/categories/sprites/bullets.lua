@@ -97,6 +97,7 @@ function Bullets:enter()
     end
     self:frame{
         code = Bullets.code,
+        pointer = true,
         hint = 'In the aimed pattern the turret shoots at the pointer, or at a mark that circles it.',
         controls = {
             ui.formField{label = 'Pattern', ui.segmentedControl{id = 'pattern', items = Bullets.patterns, selected = 'spiral', onChange = function(event) self.pattern = event.value end}},
@@ -126,7 +127,7 @@ end
 
 -- The aimed pattern shoots at the pointer while it is over the stage, and at a mark that circles the turret otherwise.
 function Bullets:target()
-    local x, y = self:pointer()
+    local x, y = self.pointer.worldX, self.pointer.worldY
     if self.area:contains({x, y}) then
         return x, y
     end

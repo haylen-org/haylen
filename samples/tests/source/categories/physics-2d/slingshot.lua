@@ -148,7 +148,7 @@ function Slingshot:update(dt)
     end
     local pointer, pouch = self.pointer, Slingshot.pouch
     local dx, dy = pointer.worldX - pouch[1], pointer.worldY - pouch[2]
-    if pointer.pressed and self.shot and not ui.usingPointer() and dx * dx + dy * dy < Slingshot.maxPull * Slingshot.maxPull then
+    if pointer.pressed and self.shot and dx * dx + dy * dy < Slingshot.maxPull * Slingshot.maxPull then
         self.dragging = true
     end
     if self.dragging then

@@ -64,7 +64,7 @@ end
 function Materials:enter()
     self:frame{
         code = Materials.code,
-        hint = 'A click or a tap on the play area, E, Enter or the south button hits the bat. The palette button dresses the hero in the colors of another team.',
+        hint = 'A click or a tap on the play area, Enter or the south button hits the bat. The palette button dresses the hero in the colors of another team.',
         presses = true,
         controls = {
             ui.button{id = 'flash', text = 'Hit the bat', onClick = function()

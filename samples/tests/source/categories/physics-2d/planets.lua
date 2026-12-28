@@ -149,7 +149,7 @@ end
 -- A press marks where the ship starts and the release launches it, faster the farther the pointer went, unless the start lies inside a planet.
 function Planets:aim()
     local pointer = self.pointer
-    if pointer.pressed and not ui.usingPointer() then
+    if pointer.pressed then
         self.start = {pointer.worldX, pointer.worldY}
         for _, planet in ipairs(self.planets) do
             local spec = planet.spec

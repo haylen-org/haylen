@@ -23,7 +23,7 @@ function Infinite:enter()
     self.chunks = self.map:layer('ground').chunks
     self.empty = nil
     self:frame{
-        hint = 'Drag the map, or use WASD, the arrows, the directional pad or the left stick, and the mouse wheel zooms. The cell under the pointer can be negative, and R or the X button comes back to the origin.',
+        hint = 'Drag the map, or use WASD, the arrows, the directional pad or the left stick, and zoom with the mouse wheel, Z and X or the shoulder buttons. The cell under the pointer can be negative, and R or the X button comes back to the origin.',
         code = Infinite.code,
         controls = {
             ui.checkbox{id = 'chunks', text = 'Show the chunks', checked = true, onChange = function(event) self.showChunks = event.checked end},

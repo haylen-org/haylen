@@ -14,12 +14,15 @@ MapTest.defaultView = {1600, 860}
 MapTest.ink = '#FF1E1B33'
 -- The room around a map when the view fits it, in the units of the map.
 MapTest.margin = 32
-MapTest.gamepadHint = 'A gamepad aims with the right stick and presses with the right trigger.'
 MapTest.actions = {
     {name = 'reset', type = 'button', bindings = {'key:r', 'button:west'}},
     {name = 'previous', type = 'button', bindings = {'key:q', 'button:leftShoulder'}},
     {name = 'next', type = 'button', bindings = {'key:e', 'button:rightShoulder'}},
+}
+-- The actions of the tests that walk or that move the camera of the map, which give their play area the first focus and leave the pointer the right stick and the right trigger.
+MapTest.moveActions = {
     {name = 'move', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left', 'virtualStick:move'}},
+    {name = 'zoom', type = 'axis', positive = {'key:x', 'key:equal', 'key:keypadAdd', 'button:rightShoulder'}, negative = {'key:z', 'key:minus', 'key:keypadSubtract', 'button:leftShoulder'}},
 }
 
 function MapTest:init(entry)
@@ -34,19 +37,13 @@ function MapTest.loadMap(path)
     return tiled.newMap(assets.load(path, nil, {filter = 'linear'}))
 end
 
--- Mounts the frame of the harness around the map and loads the actions of every Tiled test and the pointer.
+-- Mounts the frame of the harness around the map and loads the actions of every Tiled test and the pointer, which updates once the zoom of the map is set.
 function MapTest:frame(options)
     options.view = options.view or MapTest.defaultView
-    options.hint = options.hint .. ' ' .. MapTest.gamepadHint
+    options.hint = options.hint .. ' ' .. (options.play and Pointer.aimHint or Pointer.hint)
+    options.actions = options.play and Test.joinActions(Test.joinActions(MapTest.actions, MapTest.moveActions), Pointer.aimActions) or Test.joinActions(MapTest.actions, Pointer.actions)
+    options.play = true
     MapTest.super.frame(self, options)
-
-    local actions = {}
-    for _, list in ipairs({MapTest.actions, Pointer.actions}) do
-        for _, action in ipairs(list) do
-            actions[#actions + 1] = action
-        end
-    end
-    self:loadActions({actions = actions})
 end
 
 -- The frame fits the view into the play area every frame once it has a size, and the zoom scale of the test multiplies that fit.

@@ -16,9 +16,9 @@ TileLayers.chunk = 8
 TileLayers.speed = 420
 -- A chunk that was generated or baked again glows for this many seconds.
 TileLayers.glow = 0.9
-TileLayers.actions = {actions = {
+TileLayers.actions = {
     {name = 'move', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left'}},
-}}
+}
 
 TileLayers.code = [[
 local grass = graphics2d.newTileLayer({terrain, transitions}, {cellWidth = 64, cellHeight = 64, chunkSize = 8})
@@ -64,11 +64,12 @@ function TileLayers:enter()
     self.generated, self.dropped, self.paintedCount = 0, 0, 0
     self.time = 0
     self.camera.position = {0, 0}
-    self:loadActions(TileLayers.actions)
     self:frame{
         code = TileLayers.code,
         hint = 'Move with the arrow keys, WASD or the left stick, or let the camera wander, and hold the pointer on the ground to paint dirt paths. Each square is a chunk, which glows when it is generated or baked again.',
         play = true,
+        pointer = true,
+        actions = TileLayers.actions,
     }
 end
 
@@ -183,9 +184,8 @@ function TileLayers:update(dt)
     self.camera.position = {self.camera.x + dx * TileLayers.speed * dt, self.camera.y + dy * TileLayers.speed * dt}
     self:stream()
 
-    local worldX, worldY, _, held = self:pointer()
-    if held then
-        self:paint(worldX, worldY)
+    if self.pointer.down then
+        self:paint(self.pointer.worldX, self.pointer.worldY)
     end
     local layer = self.layers[Terrain.grass]
     local painted = self.paintedCount == 0 and 'and no path is painted yet' or string.format('and you painted dirt on %d points of the map', self.paintedCount)

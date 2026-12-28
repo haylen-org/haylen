@@ -23,7 +23,7 @@ function TextShader:init(entry)
 end
 
 function TextShader:enter()
-    self:frame{code = TextShader.code, hint = 'A click or a tap on the play area, E, Enter or the south button flashes the last line.', presses = true}
+    self:frame{code = TextShader.code, hint = 'A click or a tap on the play area, Enter or the south button flashes the last line.', presses = true}
 end
 
 function TextShader:update(dt)

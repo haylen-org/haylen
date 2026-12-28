@@ -51,7 +51,7 @@ function Hits:enter()
         kinds[index] = {id = kind.id, text = kind.text}
     end
     self:frame{
-        hint = 'A click, a tap, E, Enter, Space or the south button hits the knight nearest the cursor. The meter in the corner shows the trauma of the camera.',
+        hint = 'A click, a tap, Enter, Space or the south button hits the knight nearest the cursor. The meter in the corner shows the trauma of the camera.',
         code = Hits.code,
         cursor = true,
         controls = {

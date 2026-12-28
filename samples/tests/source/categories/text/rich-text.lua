@@ -2,7 +2,6 @@
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local input = require('haylen.input')
 
 local Test = require('harness.test')
 local TextTest = require('categories.text.text-test')
@@ -69,7 +68,7 @@ function RichText:enter()
         self.options.maxWidth = RichText.columns[index]
         self.texts[index] = graphics2d.newRichText(markup, self.options)
     end
-    self:frame{code = RichText.code, page = {1880, 560}, hint = 'Move the pointer over a link or the hint: "text:linkAt" and "text:hintAt" report what lies under it in the status line. In a GUI the same links take the focus and the hint shows as a tooltip.'}
+    self:frame{pointer = true, code = RichText.code, page = {1880, 560}, hint = 'Move the pointer over a link or the hint: "text:linkAt" and "text:hintAt" report what lies under it in the status line. In a GUI the same links take the focus and the hint shows as a tooltip.'}
 end
 
 -- The columns stand apart by the room the page has past them.
@@ -91,7 +90,7 @@ function RichText:update(dt)
     if not self.stage then
         return
     end
-    local x, y = self:toStage(input.mousePosition())
+    local x, y = self.pointer.worldX, self.pointer.worldY
     local inline = self.texts[1]
     local link, hint = inline:linkAt(x, y), inline:hintAt(x, y)
     self:status(link and ('The pointer is over the link "' .. link .. '".') or hint and ('The pointer is over a hint that reads "' .. hint .. '".') or 'The pointer is over no link or hint.')

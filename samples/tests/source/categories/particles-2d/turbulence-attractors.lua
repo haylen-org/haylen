@@ -53,7 +53,7 @@ end
 
 function TurbulenceAttractors:enter()
     self:frame{
-        hint = 'The coins fly into the counter at the cursor: move it with the mouse, a finger, the arrows, WASD or a stick, and a click, a tap, E, Enter or the south button throws a handful more. The smoke curls more as the turbulence grows.',
+        hint = 'The coins fly into the counter at the cursor: move it with the mouse, a finger, the arrows, WASD or a stick, and a click, a tap, Enter or the south button throws a handful more. The smoke curls more as the turbulence grows.',
         code = TurbulenceAttractors.code,
         cursor = true,
         controls = {

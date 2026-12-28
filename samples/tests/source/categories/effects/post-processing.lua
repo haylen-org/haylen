@@ -170,7 +170,7 @@ function PostProcessing:enter()
         end}}
     end
     self:frame{
-        hint = 'The torch follows the cursor, and a click, a tap, E, Enter, Space or the south button sets off a bright burst there. The presets set every value at once.',
+        hint = 'The torch follows the cursor, and a click, a tap, Enter, Space or the south button sets off a bright burst there. The presets set every value at once.',
         code = PostProcessing.code,
         cursor = true,
         controls = controls,

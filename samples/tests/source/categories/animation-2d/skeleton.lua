@@ -81,7 +81,7 @@ function Skeletons:enter()
     self:frame{
         code = Skeletons.code,
         play = true,
-        hint = 'Turn on the reach and move the pointer or the right stick over the play area, and switch the layers with the controls.',
+        hint = 'Turn on the reach and move the pointer over the play area with the mouse, a finger, the arrows or a stick, and switch the layers with the controls.',
         controls = {
             ui.toggle{id = 'walk', text = 'Walk, crossfading from idle', onChange = function(event) self.walking = event.checked end},
             ui.toggle{id = 'slow', text = 'Slow down to a stop', onChange = function(event) self.animator:fadeSpeed(event.checked and 0 or 1, Skeletons.slowing) end},

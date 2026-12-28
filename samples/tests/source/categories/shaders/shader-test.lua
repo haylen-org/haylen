@@ -1,9 +1,8 @@
--- The base of the shader tests: the painted art and the materials of the category, a layout of a fixed height fitted into the play area with 0, 0 at its top-left corner, which widens with a wide play area so its cards fill it, the grid of cards the tests show their materials in, each a little scene with a sky, the ground and a title, and a press that a click or a tap on the play area, E, Enter, Space or the south or west button makes.
+-- The base of the shader tests: the painted art and the materials of the category, a layout of a fixed height fitted into the play area with 0, 0 at its top-left corner, which widens with a wide play area so its cards fill it, the grid of cards the tests show their materials in, each a little scene with a sky, the ground and a title, and a press that a click or a tap on the play area, Enter, Space or the south or west button makes.
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local input = require('haylen.input')
 
 local Pointer = require('harness.pointer')
 local Test = require('harness.test')
@@ -13,11 +12,6 @@ local ShaderTest = haylen.class('ShaderTest', Test)
 -- The least size of the layout, and how much wider than that a wide play area makes it.
 ShaderTest.layout = {1340, 760}
 ShaderTest.widest = 1.5
-ShaderTest.actions = {actions = {
-    Pointer.actions[1],
-    Pointer.actions[2],
-    {name = 'flash', type = 'button', bindings = {'key:e', 'key:enter', 'key:space', 'button:south', 'button:west'}},
-}}
 ShaderTest.linear = {filter = 'linear'}
 -- The pictures the materials shade: a path, the region of the picture in it, and where the subject stands in that region, on its feet or on its middle.
 ShaderTest.pictures = {
@@ -153,7 +147,7 @@ end
 function ShaderTest:frame(options)
     self.presses = options.presses
     if options.presses then
-        self:loadActions(ShaderTest.actions)
+        self:loadActions({actions = Pointer.actions})
         options.play = true
     end
     options.presses = nil
@@ -188,7 +182,7 @@ end
 
 -- Tells whether the player pressed this frame, on the play area or with a button.
 function ShaderTest:pressed()
-    return self.pointer.pressed or input.pressed('flash')
+    return self.pointer.pressed
 end
 
 function ShaderTest:ui()

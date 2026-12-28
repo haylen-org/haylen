@@ -49,7 +49,8 @@ function Batches:enter()
     self.wave = 0
     self:frame{
         code = Batches.code,
-        hint = 'Click or tap a gem to remove it, or empty space to add one. The wave turns the gems it passes with "batch:set".',
+        pointer = true,
+        hint = 'Press a gem to remove it, or empty space to add one. The wave turns the gems it passes with "batch:set".',
         controls = {
             ui.button{id = 'add', text = 'Scatter 500 gems', variant = 'primary', onClick = function() self:scatter(500) end},
             ui.button{id = 'refill', text = 'Refill the grid', onClick = function() self:fill(self.area) end},
@@ -130,9 +131,8 @@ function Batches:update(dt)
     if not self.area then
         return
     end
-    local x, y, pressed = self:pointer()
-    if pressed then
-        self:touch(x, y)
+    if self.pointer.pressed then
+        self:touch(self.pointer.worldX, self.pointer.worldY)
     end
     self:turn(dt)
 

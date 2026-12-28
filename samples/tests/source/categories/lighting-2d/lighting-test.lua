@@ -1,7 +1,6 @@
--- The base of the lighting tests: a lit canvas over the play area that fits a world of 1920 by 1080 around the origin, and for the tests that ask for it a cursor that starts in the middle and follows the mouse, a finger, the arrows, WASD, the directional pad and the sticks inside the play area. A click, a tap, E, Enter, Space, the south or west button or the right trigger place what a test places.
+-- The base of the lighting tests: a lit canvas over the play area that fits a world of 1920 by 1080 around the origin, and for the tests that ask for it a cursor that starts in the middle and follows the mouse, a finger, the arrows, WASD, the directional pad and the sticks inside the play area. A click, a tap, Enter, Space, the south or west button or the right trigger place what a test places.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local input = require('haylen.input')
 
 local Pointer = require('harness.pointer')
 local Test = require('harness.test')
@@ -10,11 +9,6 @@ local LightingTest = haylen.class('LightingTest', Test)
 
 LightingTest.view = {1920, 1080}
 LightingTest.tagSizes = {26, 20}
-LightingTest.actions = {actions = {
-    {name = 'cursor', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left', 'stick:right'}},
-    {name = 'press', type = 'button', bindings = {'axis:rightTrigger+'}},
-    {name = 'place', type = 'button', bindings = {'key:e', 'key:enter', 'key:space', 'button:south', 'button:west'}},
-}}
 
 function LightingTest:init(entry)
     LightingTest.super.init(self, entry)
@@ -28,7 +22,7 @@ function LightingTest:frame(options)
     self.cursor = options.cursor
     options.cursor = nil
     if self.cursor then
-        self:loadActions(LightingTest.actions)
+        self:loadActions({actions = Pointer.actions})
         options.play = true
     end
     options.view = options.view or LightingTest.view
@@ -47,7 +41,7 @@ end
 
 -- Tells whether the cursor pressed this frame, to place something.
 function LightingTest:pressed()
-    return self.pointer.pressed or input.pressed('place')
+    return self.pointer.pressed
 end
 
 -- The options of the lit canvas: the ambient light of the test, which some tests change while they run.

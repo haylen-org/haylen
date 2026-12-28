@@ -5,7 +5,6 @@ local haylen = require('haylen')
 local profiler = require('haylen.debug')
 
 local Look = require('categories.physics-2d.look')
-local Pointer = require('harness.pointer')
 local Test = require('harness.test')
 
 local PhysicsTest = haylen.class('PhysicsTest', Test)
@@ -13,7 +12,6 @@ local PhysicsTest = haylen.class('PhysicsTest', Test)
 -- The world the camera fits into the play area, as wide as the play area of a desktop window is against its height, so the stage fills it there.
 PhysicsTest.defaultView = {1600, 760}
 PhysicsTest.scope = 'physics step'
-PhysicsTest.gamepadHint = 'A gamepad aims with the right stick and presses with the right trigger.'
 PhysicsTest.actions = {
     {name = 'reset', type = 'button', bindings = {'key:r', 'button:west'}},
     {name = 'previous', type = 'button', bindings = {'key:q', 'button:leftShoulder'}},
@@ -31,7 +29,6 @@ PhysicsTest.solutionPlate = '#F2278A4F'
 
 function PhysicsTest:init(entry)
     PhysicsTest.super.init(self, entry)
-    self.pointer = Pointer()
     self.timings = {}
     self.labelFont = assets.font('text/fonts/lilita-one-regular.ttf', {bakeSize = 64, spread = 16})
     self.labelText = {size = 1, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = 0}
@@ -44,31 +41,17 @@ function PhysicsTest:init(entry)
     self.dividerStroke = {width = 1, color = '#B3FFFFFF', dashes = {1, 1}, cap = 'round', layer = 35}
 end
 
--- Mounts the frame of the harness around the world of the test and loads the actions of every physics test, the pointer and the `actions` of the options. Tests that drive a character instead of the pointer pass `pointer = false`.
+-- Mounts the frame of the harness around the world of the test with the pointer and loads the actions of every physics test with the `actions` of the options. Tests that drive a character instead of the pointer pass `pointer = false`.
 function PhysicsTest:frame(options)
     options.view = options.view or PhysicsTest.defaultView
-    if options.pointer ~= false then
-        options.hint = options.hint .. ' ' .. PhysicsTest.gamepadHint
-    end
+    options.pointer = options.pointer ~= false
+    options.actions = Test.joinActions(PhysicsTest.actions, options.actions)
     PhysicsTest.super.frame(self, options)
-
-    local actions = {}
-    for _, list in ipairs({PhysicsTest.actions, Pointer.actions, options.actions or {}}) do
-        for _, action in ipairs(list) do
-            actions[#actions + 1] = action
-        end
-    end
-    self:loadActions({actions = actions})
 end
 
 function PhysicsTest:update(dt)
     PhysicsTest.super.update(self, dt)
     Look.pixel = 1 / self.camera.zoom.x
-    self.pointer:update(dt, self)
-end
-
-function PhysicsTest:ui()
-    self.pointer:draw()
 end
 
 -- Draws a label on a plate at `x`, `y` of the world, which keeps its size on the screen at any zoom. The table `options` takes the `anchor` of the plate, `{0.5, 0.5}` by default, a text `color`, a `plate` color, the `size` in pixels of the screen and the `layer`.

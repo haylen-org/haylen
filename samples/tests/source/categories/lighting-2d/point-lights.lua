@@ -31,7 +31,7 @@ end
 
 function PointLights:enter()
     self:frame{
-        hint = 'Move the light with the mouse, a finger, the arrows, WASD or a stick. A click, a tap, E, Enter or the south button places a copy.',
+        hint = 'Move the light with the mouse, a finger, the arrows, WASD or a stick. A click, a tap, Enter or the south button places a copy.',
         code = PointLights.code,
         cursor = 'lamp',
         controls = {

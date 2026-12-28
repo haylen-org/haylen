@@ -7,7 +7,6 @@ local timer = require('haylen.timer')
 local tween = require('haylen.tween')
 local ui = require('haylen.ui')
 
-local Pointer = require('harness.pointer')
 local Test = require('harness.test')
 local TweenTest = require('categories.tween.tween-test')
 
@@ -24,7 +23,6 @@ function Overwrite:enter()
     self.overwrite = false
     self.gem = TweenTest.icon('gem')
     self.trail = collections.newRingBuffer(kTrail)
-    self.pointer = Pointer()
     self:frame({
         hint = 'Click or tap the stage to send the gem somewhere, or let the timer pick targets. Turn overwrite on to let the newest tween take the gem over.',
         code = kCode,
@@ -34,7 +32,7 @@ function Overwrite:enter()
             ui.label{id = 'pulling', text = ''},
         },
         focus = 'overwrite',
-        actions = Pointer.actions,
+        pointer = true,
     })
     timer.after(0.3, function() self:burst() end, {owner = self})
     timer.every(1.4, function() self:randomTarget() end, {owner = self})
@@ -60,7 +58,6 @@ end
 
 function Overwrite:update(dt)
     Overwrite.super.update(self, dt)
-    self.pointer:update(dt, self)
     if self.pointer.pressed then
         self:send(self.pointer.worldX, self.pointer.worldY)
     end
@@ -76,10 +73,6 @@ function Overwrite:update(dt)
         self:set('pulling', {text = text})
     end
     self:status(self.overwrite and 'Overwrite is on, so only the newest tween moves the gem.' or 'Overwrite is off, so every tween still alive pulls the gem toward its target.')
-end
-
-function Overwrite:ui()
-    self.pointer:draw()
 end
 
 function Overwrite:draw(area)

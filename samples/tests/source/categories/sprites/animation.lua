@@ -62,7 +62,8 @@ function Animation:enter()
 
     self:frame{
         code = Animation.code,
-        hint = 'Click or tap the meadow to attack. A queued clip starts when the clip before it ends its pass.',
+        pointer = true,
+        hint = 'Press on the meadow to attack. A queued clip starts when the clip before it ends its pass.',
         controls = {
             ui.row{gap = 12,
                 ui.button{id = 'idle', text = 'Idle', grow = 1, onClick = function() self:play('idle') end},
@@ -113,8 +114,7 @@ end
 function Animation:update(dt)
     Animation.super.update(self, dt)
     self.time = self.time + dt
-    local _, _, pressed = self:pointer()
-    if pressed then
+    if self.pointer.pressed then
         self:play('attack')
     end
     self.hero.animator:update(dt)

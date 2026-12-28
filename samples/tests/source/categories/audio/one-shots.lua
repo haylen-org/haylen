@@ -6,7 +6,6 @@ local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local AudioTest = require('categories.audio.audio-test')
-local Pointer = require('harness.pointer')
 local sounds = require('categories.audio.sounds')
 local Test = require('harness.test')
 
@@ -23,7 +22,6 @@ function OneShots:enter()
     self.options = {volume = 1, pitch = 1, pitchVariation = 0.1, pan = 0, fadeIn = 0}
     self.fadeOut, self.limit, self.loop, self.stolen = 0.2, 4, false, 0
     self.voices = {}
-    self.pointer = Pointer()
     local function slider(id, label, min, max, step)
         return ui.formField{label = label, ui.slider{id = id, min = min, max = max, step = step, value = self.options[id] or self[id], showValue = true, onChange = function(event)
             if self.options[id] then
@@ -35,8 +33,9 @@ function OneShots:enter()
     end
     self:frame({
         code = kCode,
-        hint = 'Click or tap the stage, or aim with the right stick and press the right trigger, to play at the pan of that spot.',
+        hint = 'Press on the stage to play at the pan of that spot.',
         focus = 'play',
+        pointer = true,
         controls = {
             ui.formField{label = 'Sound', ui.combo{id = 'sound', items = sounds.items(sounds.effects), selected = self.sound.id, onChange = function(event) self.sound = sounds.find(sounds.effects, event.value) end}},
             ui.row{wrap = true, gap = 12,
@@ -54,7 +53,6 @@ function OneShots:enter()
             ui.button{id = 'seed', text = 'Seed the variation with 7', onClick = function() audio.seedVariation(7) end},
         },
     })
-    self:loadActions({actions = Pointer.actions})
     -- The test opens with three voices from the left speaker to the right one.
     for index, pan in ipairs({-0.7, 0, 0.7}) do
         timer.after(0.3 * index, function() self:play(pan) end, {owner = self})
@@ -106,17 +104,12 @@ function OneShots:update(dt)
             table.remove(self.voices, index)
         end
     end
-    self.pointer:update(dt, self)
     if self.pointer.pressed and self.field then
         self:play(self:panAt(self.pointer.worldX))
     end
     local playing = #self.voices == 0 and 'No voice of the test plays' or AudioTest.count(#self.voices, 'voice', 'voices') .. ' of the test play'
     local stopped = self.stolen == 0 and 'has stopped none yet' or 'has stopped ' .. AudioTest.count(self.stolen, 'voice', 'voices')
     self:status(string.format('%s, and the limit of %s of one sound %s.', playing, AudioTest.count(self.limit, 'voice', 'voices'), stopped))
-end
-
-function OneShots:ui()
-    self.pointer:draw()
 end
 
 -- The field spans the stage from the left speaker to the right one, so the pan of a voice and the pan of a click share one scale.
@@ -154,7 +147,7 @@ function OneShots:draw(area)
         graphics2d.drawLine(x, top + 52, x, bottom - 56, index == 3 and 2 or 1, Test.line, {layer = 1})
         Test.caption(name, x, top + 16, {size = 19, anchor = {0.5, 0}, color = index % 2 == 1 and Test.ink or Test.muted})
     end
-    Test.caption('Click or tap anywhere on the field to play the sound at the pan of that spot.', left + width / 2, bottom - 40, {size = 19, anchor = {0.5, 0}})
+    Test.caption('Press anywhere on the field to play the sound at the pan of that spot.', left + width / 2, bottom - 40, {size = 19, anchor = {0.5, 0}})
     OneShots.speaker(left + 32, (top + bottom) / 2, 1)
     OneShots.speaker(left + width - 32, (top + bottom) / 2, -1)
 

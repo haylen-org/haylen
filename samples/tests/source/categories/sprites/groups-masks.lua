@@ -53,6 +53,7 @@ function GroupsMasks:enter()
     self:frame{
         code = GroupsMasks.code,
         view = self.layout.view,
+        pointer = true,
         hint = 'Move the pointer over the island to light the fog around it, and change the opacity of the faded sprites.',
         controls = {
             ui.formField{label = 'Opacity of the faded sprites', ui.slider{id = 'opacity', min = 0, max = 1, value = self.opacity, step = 0.05, showValue = true, onChange = function(event) self.opacity = event.value end}},
@@ -93,7 +94,6 @@ end
 function GroupsMasks:update(dt)
     GroupsMasks.super.update(self, dt)
     self.time = self.time + dt
-    self.pointerX, self.pointerY = self:pointer()
     local stats = graphics2d.stats()
     self:status(string.format('The masks and groups draw through %d canvases in %d passes and %d draw calls.', stats.canvases, stats.passes, stats.drawCalls))
 end
@@ -143,7 +143,7 @@ function GroupsMasks:drawFog(rect)
     Panels.card(rect, 'Fog of war around the pointer')
     local map, cell = self.map, self.cell
     local holeX, holeY
-    local pointerX, pointerY = self.pointerX or -1e9, self.pointerY or -1e9
+    local pointerX, pointerY = self.pointer.worldX, self.pointer.worldY
     if pointerX >= map[1] and pointerX <= map[1] + map[3] and pointerY >= map[2] and pointerY <= map[2] + map[4] then
         holeX, holeY = pointerX, pointerY
     else

@@ -56,7 +56,7 @@ end
 
 function CompositeEffects:enter()
     self:frame{
-        hint = 'The campfire follows the cursor: move it with the mouse, a finger, the arrows, WASD or a stick. A click, a tap, E, Enter, the south button or the button of the panel sets off the explosion at the cursor, and it also goes off by itself.',
+        hint = 'The campfire follows the cursor: move it with the mouse, a finger, the arrows, WASD or a stick. A click, a tap, Enter, the south button or the button of the panel sets off the explosion at the cursor, and it also goes off by itself.',
         code = CompositeEffects.code,
         cursor = true,
         controls = {

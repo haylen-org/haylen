@@ -160,7 +160,7 @@ function Pool:update(dt)
         self:build()
     end
     local pointer, cue = self.pointer, self.cueBall
-    if pointer.pressed and not ui.usingPointer() then
+    if pointer.pressed then
         self.dragging, self.breaking = true, false
     end
     if self.dragging then

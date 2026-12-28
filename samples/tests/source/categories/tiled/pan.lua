@@ -1,4 +1,4 @@
--- Moves the camera of a test: dragging the pointer pans it, the `move` action pans it with the keys, the directional pad or a stick, and the mouse wheel zooms it.
+-- Moves the camera of a test: dragging the pointer pans it, the `move` action pans it with the keys, the directional pad or a stick, and the mouse wheel and the `zoom` action zoom it.
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
@@ -7,6 +7,8 @@ local Pan = haylen.class('Pan')
 
 Pan.speed = 700
 Pan.wheelStep = 1.1
+-- How much closer a second of the zoom action brings the map.
+Pan.zoomRate = 2
 Pan.minScale, Pan.maxScale = 0.4, 4
 
 function Pan:init(test)
@@ -35,6 +37,7 @@ function Pan:update(dt)
     if scroll ~= 0 then
         self:zoom(Pan.wheelStep ^ scroll)
     end
+    self:zoom(Pan.zoomRate ^ (input.value('zoom') * dt))
 end
 
 return Pan

@@ -32,7 +32,7 @@ function Worlds:enter()
     self.worldArea = area
     self.empty = self:gaps()
     self:frame{
-        hint = 'Drag, or use the arrows, the directional pad or the left stick, to pan, and the mouse wheel or the buttons to zoom. The map under the pointer is outlined with its path and its place in the world, and R or the X button shows the whole world.',
+        hint = 'Drag, or use the arrows, the directional pad or the left stick, to pan, and the mouse wheel, Z and X, the shoulder buttons or the buttons of the panel to zoom. The map under the pointer is outlined with its path and its place in the world, and R or the X button shows the whole world.',
         code = Worlds.code,
         controls = {
             ui.row{wrap = true,

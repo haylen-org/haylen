@@ -55,7 +55,8 @@ function Strokes:enter()
     self:frame{
         code = Strokes.code,
         view = self.layout.view,
-        hint = 'Draw on the pad with the mouse or a finger to stroke a line, and pick how it joins, caps and dashes.',
+        pointer = true,
+        hint = 'Hold the pointer on the pad and move it to stroke a line, and pick how it joins, caps and dashes.',
         controls = {
             ui.formField{label = 'Join', ui.segmentedControl{id = 'join', items = Strokes.joins, selected = self.join, onChange = function(event) self.join = event.value end}},
             ui.formField{label = 'Cap', ui.segmentedControl{id = 'cap', items = Strokes.caps, selected = self.cap, onChange = function(event) self.cap = event.value end}},
@@ -75,13 +76,14 @@ end
 
 -- Adds the pointer to the line while it is held on the pad, a point every few units, and starts a new line when it goes down there.
 function Strokes:record()
-    local x, y, pressed, held = self:pointer()
+    local pointer = self.pointer
+    local x, y = pointer.worldX, pointer.worldY
     local left, top, width, height = self:padArea()
     local inside = x >= left and x <= left + width and y >= top and y <= top + height
-    if pressed and inside then
+    if pointer.pressed and inside then
         self.count = 0
     end
-    if not held or not inside or self.count >= Strokes.maxPoints then
+    if not pointer.down or not inside or self.count >= Strokes.maxPoints then
         return
     end
     if self.count > 0 then

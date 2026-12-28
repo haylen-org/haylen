@@ -63,7 +63,7 @@ end
 
 function DistanceField:enter()
     self:frame{
-        hint = 'The orb follows the cursor and pushes the water aside. A click, a tap, E, Enter, Space or the south button stops the crates turning or starts them again.',
+        hint = 'The orb follows the cursor and pushes the water aside. A click, a tap, Enter, Space or the south button stops the crates turning or starts them again.',
         code = self.source,
         cursor = true,
         controls = {

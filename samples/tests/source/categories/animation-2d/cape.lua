@@ -171,7 +171,7 @@ function Cape:enter()
     self:frame{
         code = Cape.code,
         play = true,
-        hint = 'The hero walks to and fro. Move the mouse, a finger or the right stick over the play area, and the hero follows it with the cape behind.',
+        hint = 'The hero walks to and fro. Move the mouse, a finger, the arrows or a stick over the play area, and the hero follows it with the cape behind.',
         controls = {
             ui.toggle{id = 'cape', text = 'The cape follows', checked = true, onChange = function(event) self.animator:fadeModifier('cape', event.checked and 1 or 0, 0.3) end},
             ui.toggle{id = 'joints', text = 'Show the bones of the cape', onChange = function(event) self.showing = event.checked end},

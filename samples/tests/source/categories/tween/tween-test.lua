@@ -19,12 +19,8 @@ TweenTest.tick = '#FF4A5370'
 
 -- Mounts the frame of the harness and loads the replay action with the `actions` of the options.
 function TweenTest:frame(options)
+    options.actions = Test.joinActions({TweenTest.replay}, options.actions)
     TweenTest.super.frame(self, options)
-    local actions = {TweenTest.replay}
-    for _, action in ipairs(options.actions or {}) do
-        actions[#actions + 1] = action
-    end
-    self:loadActions({actions = actions})
 end
 
 -- Returns an icon of the fantasy theme, such as `coin`, `gem`, `star`, `heart`, `potion`, `key` or `shield`, painted in high definition.

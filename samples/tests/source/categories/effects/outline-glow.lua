@@ -75,7 +75,7 @@ end
 
 function OutlineGlow:enter()
     self:frame{
-        hint = 'The sprite nearest the cursor shows its outline. A click, a tap, E, Enter, Space or the south button makes it glow or stop glowing.',
+        hint = 'The sprite nearest the cursor shows its outline. A click, a tap, Enter, Space or the south button makes it glow or stop glowing.',
         code = self:codeText(),
         cursor = true,
         controls = {

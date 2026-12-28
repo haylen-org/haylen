@@ -44,7 +44,7 @@ function Fireworks:init(entry)
 end
 
 function Fireworks:enter()
-    self:frame{hint = 'A click, a tap, E, Enter or the south button launches a rocket toward the cursor. Rockets also launch on their own.', code = Fireworks.code, cursor = true}
+    self:frame{hint = 'A click, a tap, Enter or the south button launches a rocket toward the cursor. Rockets also launch on their own.', code = Fireworks.code, cursor = true}
 end
 
 -- Launches a rocket toward `targetX` whose flight peaks at a random height that leaves room for its stars inside the canvas.

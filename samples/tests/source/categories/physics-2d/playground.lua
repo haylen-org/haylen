@@ -180,7 +180,7 @@ function Playground:update(dt)
             self.chosen = self:bodyAt(x, y) or self.chosen
         end
         self.grab:update(pointer, self.camera)
-    elseif pointer.pressed and not ui.usingPointer() then
+    elseif pointer.pressed then
         if self.tool == 'drop' then
             self:drop(x, y)
         elseif self.tool == 'shoot' then

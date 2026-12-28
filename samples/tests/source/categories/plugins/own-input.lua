@@ -42,7 +42,6 @@ function OwnInput:enter()
     self.angle, self.speed = 0, 1
     self.circles = 0
     self.way, self.marks = {}, {}
-    self:loadActions({actions = {{name = 'blow', type = 'button', bindings = {'key:space', 'button:south'}}}})
     input.addRecognizer({'circle'}, function() self:recognize() end, {owner = self})
     input.addFilter(function(event) return self:filter(event) end, {owner = self})
 
@@ -55,7 +54,9 @@ function OwnInput:enter()
     end
     self:frame({
         play = true,
-        hint = 'Draw a circle on the play area with a finger or with the left mouse button held, and the windmill winds up. A line does nothing. Start on the glass and the filter takes the press, so no circle comes of it. Blow with Space or the bottom button of a gamepad.',
+        pointer = true,
+        actions = {{name = 'blow', type = 'button', bindings = {'key:space', 'button:south'}}},
+        hint = 'Hold the pointer on the play area and draw a circle with it, and the windmill winds up. A line does nothing. Start on the glass with the mouse or a finger and the filter takes the press, so no circle comes of it. Blow with Space or the bottom button of a gamepad.',
         code = OwnInput.code,
         controls = {
             ui.sectionTitle{text = 'Prompts'},
@@ -83,19 +84,6 @@ function OwnInput:useGlyphs(on)
     end
 end
 
--- The point of the screen that the person holds, a finger or the pointer with its left button down, or `nil`.
-function OwnInput.heldPoint()
-    local touch = input.touches()[1]
-    if touch and touch.phase ~= 'ended' and touch.phase ~= 'cancelled' then
-        return m.vec2(touch.x, touch.y)
-    end
-    if input.mouseDown('left') then
-        local x, y = input.mousePosition()
-        return m.vec2(x, y)
-    end
-    return nil
-end
-
 -- Keeps the way of the point in steps, and returns how far the way turned, in radians, clockwise above 0: the sum of the turns from each step to the next. A line turns nothing, and a circle of any size a whole turn.
 function OwnInput.follow(way, point)
     local last = way[#way]
@@ -111,12 +99,12 @@ function OwnInput.follow(way, point)
 end
 
 function OwnInput:recognize()
-    local point = OwnInput.heldPoint()
-    local view = self.stage
-    if not point or not view or (#self.way == 0 and not view:contains(point)) then
+    local pointer = self.pointer
+    if not pointer.down then
         self.way = {}
         return
     end
+    local point = m.vec2(pointer.x, pointer.y)
     local turned = OwnInput.follow(self.way, point)
     if math.abs(turned) >= OwnInput.fullTurn then
         input.emitGesture({type = 'circle', x = point.x, y = point.y, rotation = turned})

@@ -41,7 +41,8 @@ function Layers:enter()
     self.row = {}
     self:frame{
         code = Layers.code,
-        hint = 'Click or tap a hero to select it. "As drawn" keeps every draw of a layer in the order it was made.',
+        pointer = true,
+        hint = 'Press a hero to select it. "As drawn" keeps every draw of a layer in the order it was made.',
         controls = {
             ui.formField{label = 'Order of the draws', ui.segmentedControl{id = 'sort', items = Layers.sorts, selected = 'y', onChange = function(event) self.sort = event.value end}},
             ui.button{id = 'next', text = 'Select the next hero', align = 'stretch', onClick = function() self.selected = self.selected % Layers.heroes + 1 end},
@@ -107,8 +108,8 @@ function Layers:update(dt)
         end
     end
 
-    local x, y, pressed = self:pointer()
-    if pressed then
+    if self.pointer.pressed then
+        local x, y = self.pointer.worldX, self.pointer.worldY
         for index, walker in ipairs(self.walkers) do
             local sprite = walker.sprite
             if math.abs(sprite.x - x) < 50 and y < sprite.y and y > sprite.y - 110 then

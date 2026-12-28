@@ -4,7 +4,6 @@ local haylen = require('haylen')
 local tween = require('haylen.tween')
 local ui = require('haylen.ui')
 
-local Pointer = require('harness.pointer')
 local Test = require('harness.test')
 local TweenTest = require('categories.tween.tween-test')
 local code = require('harness.code')
@@ -46,13 +45,12 @@ function Easing:enter()
         items[index] = {id = tostring(index), text = entry.name}
     end
     self.selected = 1
-    self.pointer = Pointer()
     self:frame({
         hint = 'Pick a curve with the stepper, a click or a tap on its plot. The dashed lines mark 0 and 1, and every plot spans what its curve reaches.',
         code = '',
         controls = {ui.formField{label = 'Curve', ui.stepper{id = 'curve', items = items, selected = '1', wrap = true, onChange = function(event) self:select(tonumber(event.value)) end}}},
         focus = 'curve',
-        actions = Pointer.actions,
+        pointer = true,
     })
     self:select(1)
 end
@@ -76,7 +74,6 @@ end
 
 function Easing:update(dt)
     Easing.super.update(self, dt)
-    self.pointer:update(dt, self)
     if self.pointer.pressed then
         local localX, localY = self.pointer.worldX, self.pointer.worldY
         for index = 1, #self.curves do
@@ -88,10 +85,6 @@ function Easing:update(dt)
     end
     local entry = self.curves[self.selected]
     self:status(string.format('The curve "%s" is %.0f%% through its time, with the value %.3f.', entry.name, entry.handle.progress * 100, entry.dot.value))
-end
-
-function Easing:ui()
-    self.pointer:draw()
 end
 
 function Easing:draw(area)

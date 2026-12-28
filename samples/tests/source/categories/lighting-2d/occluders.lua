@@ -68,7 +68,7 @@ end
 function Occluders:enter()
     local bounds = self.map.pixelBounds
     self:frame{
-        hint = 'Move the light with the mouse, a finger, the arrows, WASD or a stick. A click, a tap, E, Enter or the south button drops a crate at the cursor.',
+        hint = 'Move the light with the mouse, a finger, the arrows, WASD or a stick. A click, a tap, Enter or the south button drops a crate at the cursor.',
         code = Occluders.code,
         cursor = 'lamp',
         view = {bounds.height, bounds.height},

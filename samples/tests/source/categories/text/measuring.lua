@@ -1,7 +1,6 @@
 -- Measuring text: `measureText` sizes a block, `font:layout` returns the quad of every glyph, `ascent` and `lineHeight` place baselines, `font:glyph` gives the metrics of single characters, `font:shape` the advances kerning shortens, and rich text measures its block and lays out its lines, links and images.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local input = require('haylen.input')
 
 local Test = require('harness.test')
 local TextTest = require('categories.text.text-test')
@@ -55,7 +54,7 @@ function Measuring:resize(area)
 end
 
 function Measuring:enter()
-    self:frame{code = Measuring.code, hint = 'Move the pointer over the measured line to pick a glyph from the quads of "font:layout". Blue boxes are measured sizes, red lines are baselines, green boxes are glyph quads and orange bars are advances.'}
+    self:frame{pointer = true, code = Measuring.code, hint = 'Move the pointer over the measured line to pick a glyph from the quads of "font:layout". Blue boxes are measured sizes, red lines are baselines, green boxes are glyph quads and orange bars are advances.'}
 end
 
 -- Returns how much kerning shortens the advance of the first letter of a pair.
@@ -70,8 +69,7 @@ function Measuring:update(dt)
     if not self.stage then
         return
     end
-    local x, y = self:toStage(input.mousePosition())
-    x, y = x - self.lineX, y - self.lineY
+    local x, y = self.pointer.worldX - self.lineX, self.pointer.worldY - self.lineY
     self.picked = nil
     for index, quad in ipairs(self.layoutOfLine.quads) do
         if x >= quad.position.x and x < quad.position.x + quad.size.x and y >= quad.position.y and y < quad.position.y + quad.size.y then

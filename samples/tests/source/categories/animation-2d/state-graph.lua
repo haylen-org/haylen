@@ -38,8 +38,8 @@ StateGraph.glow = 1.5
 StateGraph.actions = {actions = {
     {name = 'move', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left'}},
     {name = 'attack', type = 'button', bindings = {'key:space', 'key:enter', 'button:south'}},
-    Pointer.actions[1],
-    Pointer.actions[2],
+    Pointer.aimActions[1],
+    Pointer.aimActions[2],
 }}
 
 -- The walker faces left and right only, so its blend spaces hold one clip on each side, a facing straight up or down keeps the side it faced, and the sprite flips for the left ones.

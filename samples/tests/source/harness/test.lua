@@ -9,6 +9,7 @@ local viewport = require('haylen.viewport')
 local window = require('haylen.window')
 
 local catalog = require('harness.catalog')
+local Pointer = require('harness.pointer')
 local code = require('harness.code')
 local navigation = require('harness.navigation')
 
@@ -46,7 +47,7 @@ Test.green = '#FF6FDCA0'
 Test.red = '#FFFF8A84'
 Test.violet = '#FFC9A0FF'
 
--- The stage camera shows stage-local coordinates, where 0, 0 is the top-left corner of the play area wherever the layout puts it, unless the frame names a `view` to fit. A test keeps `entry`, `camera`, `view`, `gui`, `stage`, `area`, `statusTime`, `statusText`, `pendingStatus`, `codeSource`, `codeTheme` and `regionGuis` on itself for the harness, so its own fields and methods take other names, and `log`, `status`, `set`, `setCode`, `cancel`, `spawn` and `listen` stay the methods of the harness and of scenes, as do the scene hooks such as `load`, `pause`, `resume` and `event`, which the scene system calls.
+-- The stage camera shows stage-local coordinates, where 0, 0 is the top-left corner of the play area wherever the layout puts it, unless the frame names a `view` to fit. A test keeps `entry`, `camera`, `view`, `gui`, `hasPointer`, `stage`, `area`, `statusTime`, `statusText`, `pendingStatus`, `codeSource`, `codeTheme` and `regionGuis` on itself for the harness, so its own fields and methods take other names, and `log`, `status`, `set`, `setCode`, `cancel`, `spawn` and `listen` stay the methods of the harness and of scenes, as do the scene hooks such as `load`, `pause`, `resume` and `event`, which the scene system calls.
 function Test:init(entry)
     self.entry = entry
     self.statusTime = Test.statusInterval
@@ -70,10 +71,15 @@ function Test:hearInput(kinds, handler)
     end
 end
 
--- Mounts the frame. The table `options` takes the `hint`, the `controls` of the panel and its `panelWidth`, `stage = false` for tests without a play area, `content`, nodes that take the place of the play area in a region that scrolls once they are taller than it, `fixed = true` for content that fills the region as it is and scrolls inside itself, such as a long collection, `code`, the Lua code the test runs, shown in a card under the play area or the content, which defaults to the `code` of the class of the test, where a test keeps it so the page that says why a platform cannot run the test shows it too, `play = true` for tests that read the keyboard, gamepads or remotes as game input, which gives the play area the first focus, the id of another control to `focus` first, `view`, the width and height of a world centered on the origin that the camera fits into the play area, and `overlay`, nodes such as touch controls drawn over the region, which anchor to it with `anchorTo = 'parent'`.
+-- Mounts the frame. The table `options` takes the `hint`, the `controls` of the panel and its `panelWidth`, `stage = false` for tests without a play area, `content`, nodes that take the place of the play area in a region that scrolls once they are taller than it, `fixed = true` for content that fills the region as it is and scrolls inside itself, such as a long collection, `code`, the Lua code the test runs, shown in a card under the play area or the content, which defaults to the `code` of the class of the test, where a test keeps it so the page that says why a platform cannot run the test shows it too, `play = true` for tests that read the keyboard, gamepads or remotes as game input, which gives the play area the first focus, the id of another control to `focus` first, `pointer`, `true` or the options of a `Pointer`, for tests that point at their play area, which `Test:addPointer` gives them, `actions`, the list of the actions that the test reads as game input, `view`, the width and height of a world centered on the origin that the camera fits into the play area, and `overlay`, nodes such as touch controls drawn over the region, which anchor to it with `anchorTo = 'parent'`.
 function Test:frame(options)
     self:checkStageCamera()
     options = options or {}
+    if options.pointer then
+        self:addPointer(options)
+    elseif options.actions then
+        self:loadActions({actions = options.actions})
+    end
     local entry = self.entry
     navigation.current = entry
     window.setBackLeavesApp(false)
@@ -95,9 +101,10 @@ function Test:frame(options)
         middle[2] = ui.panel{id = 'panel', width = options.panelWidth or grown, align = 'stretch', ui.scroll{grow = 1, height = 0, ui.column{gap = 12, alignItems = 'stretch', children = options.controls}}}
     end
 
+    -- The play area keeps the directions for the test, so the way down from Back passes it and reaches the code, while the View button and Tab enter the play area.
     local children = {
         ui.row{gap = 24, alignItems = 'start', maxTextScale = Test.frameTextScale,
-            ui.button{id = 'back', text = 'Back', onClick = function() self:cancel() end},
+            ui.button{id = 'back', text = 'Back', focusDown = stage and source and 'code-scroll' or nil, onClick = function() self:cancel() end},
             ui.column{grow = 1, gap = 4,
                 ui.row{gap = 16, minHeight = ui.themeMetric('controlHeight'), children = Test.titleRow(entry)},
                 ui.label{text = entry.description, color = 'textMuted'},
@@ -115,6 +122,24 @@ function Test:frame(options)
     end, {owner = self})
     self.gui:command(options.focus or (stage and options.play and 'stage') or 'back', 'focus')
     log.info(string.format('[%s] Started.', entry.code))
+end
+
+-- Gives the test the pointer of every device under `self.pointer`, which the harness updates once the frame follows the play area and draws from `ui`. The pointer of a test without `play` takes the directions and the accept buttons of the play area, and one with `play` leaves them to the `actions` of the test and keeps the right stick and the right trigger. The hint tells how the pointer moves.
+function Test:addPointer(options)
+    self.pointer = Pointer(options.pointer ~= true and options.pointer or nil)
+    self.hasPointer = true
+    local own = options.play
+    self:loadActions({actions = Test.joinActions(options.actions, own and Pointer.aimActions or Pointer.actions)})
+    options.hint = options.hint .. ' ' .. (own and Pointer.aimHint or Pointer.hint)
+    options.play = true
+end
+
+-- One list of the actions of two lists, either of which may be missing.
+function Test.joinActions(first, second)
+    local joined = {}
+    table.move(first or {}, 1, #(first or {}), 1, joined)
+    table.move(second or {}, 1, #(second or {}), #joined + 1, joined)
+    return joined
 end
 
 -- The code of the test, the mark of its dimension, which the list of its category shows too, and its title.
@@ -150,7 +175,7 @@ function Test:codeCard(source)
     self.codeTheme = ui.theme()
     local padding = Test.codePadding
     local height = math.ceil(ui.themeFont('monospace').lineHeight * Test.codeLineSpacing * Test.codeLines) + padding[1] * 2
-    return ui.card{id = 'code-card', height = height, padding = padding, direction = 'leftToRight', maxTextScale = Test.frameTextScale, ui.scroll{grow = 1, height = 0, ui.richText{id = 'code', text = code.markup(source), font = 'monospace'}}}
+    return ui.card{id = 'code-card', height = height, padding = padding, direction = 'leftToRight', maxTextScale = Test.frameTextScale, ui.scroll{id = 'code-scroll', grow = 1, height = 0, ui.richText{id = 'code', text = code.markup(source), font = 'monospace'}}}
 end
 
 -- Shows other code in the card, such as the calls with the values that the controls of the test picked, so the card always matches what the test shows. Code set before the frame of the test exists is the code its card starts with.
@@ -244,6 +269,9 @@ function Test:update(dt)
         self.area = m.rect2d(0, 0, stage.width, stage.height)
         self:resize(self.area)
     end
+    if self.hasPointer then
+        self.pointer:update(dt, self)
+    end
 end
 
 -- The margins of a GUI kept in the region are the distances from the edges of the frame, which fills the safe area, to the edges of the region.
@@ -285,6 +313,13 @@ function Test:render()
 end
 
 function Test:draw(area)
+end
+
+-- Draws the pointer over what the test drew. Tests with a pointer that override it call it.
+function Test:ui()
+    if self.hasPointer then
+        self.pointer:draw()
+    end
 end
 
 -- Converts a point of the screen, such as the pointer or a finger, to the coordinates of the stage camera.

@@ -100,7 +100,7 @@ function NodeTree:enter()
     self:frame{
         code = NodeTree.code,
         play = true,
-        hint = 'Move the pointer or the right stick to aim the turrets. The camera pans along the roads, and the tanks it leaves behind are culled.',
+        hint = 'Aim the turrets with the mouse, a finger, the arrows or a stick. The camera pans along the roads, and the tanks it leaves behind are culled.',
         controls = {
             ui.button{id = 'add', text = 'Add a tank', onClick = function() self:addTank() end},
             ui.button{id = 'destroy', text = 'Destroy a tank', onClick = function() self:destroyTank() end},

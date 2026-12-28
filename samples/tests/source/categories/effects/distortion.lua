@@ -52,7 +52,7 @@ end
 
 function Distortion:enter()
     self:frame{
-        hint = 'A click, a tap, E, Enter, Space or the south button sends a shock ring from the cursor.',
+        hint = 'A click, a tap, Enter, Space or the south button sends a shock ring from the cursor.',
         code = Distortion.code,
         cursor = true,
         controls = {

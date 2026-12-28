@@ -87,7 +87,7 @@ end
 
 function Timing:enter()
     self:frame{
-        hint = 'A click, a tap, E, Enter, the south button or the button of the panel fires everything again. The launch on the left also fires again a moment after its last part ends, with the delays of the slider.',
+        hint = 'A click, a tap, Enter, the south button or the button of the panel fires everything again. The launch on the left also fires again a moment after its last part ends, with the delays of the slider.',
         code = Timing.code,
         cursor = true,
         controls = {

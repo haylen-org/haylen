@@ -1,9 +1,8 @@
--- The base of the particle tests: a canvas over the play area that fits a world of 1920 by 1080 around the origin with a backdrop, the ground and the props of the scenes, and for the tests that ask for it a cursor that starts in the middle and follows the mouse, a finger, the arrows, WASD, the directional pad and the sticks inside the play area. A click, a tap, E, Enter, Space, the south or west button or the right trigger fire what a test fires.
+-- The base of the particle tests: a canvas over the play area that fits a world of 1920 by 1080 around the origin with a backdrop, the ground and the props of the scenes, and for the tests that ask for it a cursor that starts in the middle and follows the mouse, a finger, the arrows, WASD, the directional pad and the sticks inside the play area. A click, a tap, Enter, Space, the south or west button or the right trigger fire what a test fires.
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local input = require('haylen.input')
 
 local Pointer = require('harness.pointer')
 local Test = require('harness.test')
@@ -15,11 +14,6 @@ ParticleTest.atlases = {effects = 'particles-2d/library/textures/effects.json', 
 ParticleTest.tiles = 'tiled/tiles/terrain.png'
 ParticleTest.floors = {stone = {656, 16, 128, 128}, grass = {16, 16, 128, 128}, flowers = {176, 16, 128, 128}, dirt = {336, 16, 128, 128}, sand = {496, 16, 128, 128}}
 ParticleTest.gradients = {}
-ParticleTest.actions = {actions = {
-    {name = 'cursor', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left', 'stick:right'}},
-    {name = 'press', type = 'button', bindings = {'axis:rightTrigger+'}},
-    {name = 'fire', type = 'button', bindings = {'key:e', 'key:enter', 'key:space', 'button:south', 'button:west'}},
-}}
 
 -- Fills the emitter options `options` with the texture and the frames of a piece of the particle atlases of the library in `content/particles-2d/library/textures` and returns them: the frame `name`, or the frames `name-1`, `name-2` and on of a sheet. The pixel art pieces, whose names start with `pixel-`, come from the atlas with the nearest filter, and the others from the atlas with the linear filter.
 function ParticleTest.look(name, options)
@@ -135,7 +129,7 @@ function ParticleTest:frame(options)
     self.cursor = options.cursor
     options.cursor = nil
     if self.cursor then
-        self:loadActions(ParticleTest.actions)
+        self:loadActions({actions = Pointer.actions})
         options.play = true
     end
     options.view = options.view or ParticleTest.view
@@ -161,12 +155,12 @@ end
 
 -- Tells whether the cursor pressed this frame, to fire something.
 function ParticleTest:pressed()
-    return self.pointer.pressed or input.pressed('fire')
+    return self.pointer.pressed
 end
 
 -- Tells whether the cursor is held, to keep something going.
 function ParticleTest:held()
-    return self.pointer.down or input.down('fire')
+    return self.pointer.down
 end
 
 function ParticleTest:ui()
