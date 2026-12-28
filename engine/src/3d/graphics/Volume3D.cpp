@@ -449,7 +449,12 @@ std::optional<RenderWorld3D::Hit> Volume3D::raycast(const RenderWorld3D& world, 
     }
 
     const MeshInstance3D instance = *current.instance.get();
-    const math::Mat4 inverse = world.getTransform(instance).getInverse();
+    const math::Mat4 placed = world.getTransform(instance);
+    if (!placed.isInvertible()) {
+        return std::nullopt;
+    }
+
+    const math::Mat4 inverse = placed.getInverse();
     const std::optional<State::Way> way = current.enter(ray, inverse);
     const std::optional<float> distance = way ? current.findHalf(ray, *way, world.getClipPlanes(instance, 0, options.camera)) : std::nullopt;
     if (!distance) {

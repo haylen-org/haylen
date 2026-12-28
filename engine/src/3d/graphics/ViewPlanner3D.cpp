@@ -166,7 +166,6 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
     view.viewMatrix = sight.viewMatrix;
     view.projection = view.antialiasingNeeds.jitter ? ViewState3D::applyJitter(sight.projection, view.jitter, width, height) : sight.projection;
     view.viewProjection = view.projection * sight.viewMatrix;
-    view.inverseViewProjection = view.viewProjection.getInverse();
     view.planningViewProjection = sight.wholeProjection ? *sight.wholeProjection * sight.viewMatrix : view.viewProjection;
     view.planningProjection = sight.wholeProjection.value_or(sight.projection);
     if (sight.group != nullptr) {

@@ -167,7 +167,7 @@ graphics::GizmoView SelectionOverlay::getView(const Picking::Placement3D& placem
 
 std::optional<math::Transform3D> SelectionOverlay::getTransform(const Picking::Placement3D& placement) {
     const math::Mat4 world = placement.parent * placement.transform;
-    if (!world.isAffine() || !world.isInvertible()) {
+    if (!world.isAffine() || !world.isInvertible() || !placement.parent.isInvertible()) {
         return std::nullopt;
     }
 

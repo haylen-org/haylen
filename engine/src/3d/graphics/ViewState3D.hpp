@@ -277,7 +277,6 @@ struct ViewState3D {
     math::Mat4 viewMatrix;
     math::Mat4 projection;
     math::Mat4 viewProjection;
-    math::Mat4 inverseViewProjection;
     ViewBlock3D block;
     std::array<float, 4> logDepth{};
     std::array<float, 4> fragmentDistance{};

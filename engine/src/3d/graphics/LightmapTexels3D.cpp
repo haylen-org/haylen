@@ -5,6 +5,7 @@
 #include <map>
 #include <numeric>
 
+#include "3d/graphics/NormalTurn3D.hpp"
 #include "haylen/math/Mat3.hpp"
 
 namespace haylen::graphics3d {
@@ -15,7 +16,7 @@ LightmapTexels3D::LightmapTexels3D(const MeshData3D& data, const math::Mat4& pla
         positions.push_back(place.apply(position));
     }
 
-    const math::Mat3 turn = place.getNormalMatrix();
+    const math::Mat3 turn = NormalTurn3D::of(place);
     normals.reserve(mesh.normals.size());
     for (const math::Vec3& normal : mesh.normals) {
         const math::Vec3 turned = turn * normal;

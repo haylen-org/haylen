@@ -453,8 +453,9 @@ void PostChain3D::drawEyeLight(ViewState3D& view) {
     }
 
     const float nearDepth = math::Mat4::getDepthEnds(shared.depth.depthRange, shared.depth.reversedDepth).first;
-    const math::Mat4 toWorld = view.grouped ? view.planningViewProjection.getInverse() : view.inverseViewProjection;
-    const math::Vec4 middle = toWorld * math::Vec4{0.0F, 0.0F, nearDepth, 1.0F};
+    const math::Mat4 toCamera = (view.grouped ? view.planningProjection : view.projection).getInverse();
+    const math::Mat4 toWorld = (view.grouped ? view.group.getViewMatrix() : view.viewMatrix).getAffineInverse();
+    const math::Vec4 middle = toWorld * (toCamera * math::Vec4{0.0F, 0.0F, nearDepth, 1.0F});
     const std::array<float, 4> lens{middle.x / middle.w, middle.y / middle.w, middle.z / middle.w, 0.0F};
 
     gpu::Device::Bindings bindings;
