@@ -104,13 +104,15 @@ class TextInputCheck {
 
         const from = area.bottom - (area.bottom - area.top) / 5;
         const to = area.top + (area.bottom - area.top) / 5;
-        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: from }] });
+        // The finger moves without waiting for the answers of the browser, so a busy machine never holds it still for as long as the press that selects a word.
+        const sent = [session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: from }] })];
         for (let step = 1; step <= TextInputCheck.kDragSteps; step += 1) {
-            await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from + ((to - from) * step) / TextInputCheck.kDragSteps }] });
+            sent.push(session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from + ((to - from) * step) / TextInputCheck.kDragSteps }] }));
             await DevtoolsSession.pause(16);
         }
 
-        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        sent.push(session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }));
+        await Promise.all(sent);
     }
 
     // The pixels of the inside of the text area, whose place is in points of the page while the screenshot has the pixels of the screen.
