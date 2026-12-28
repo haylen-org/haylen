@@ -139,7 +139,7 @@ The quality says how much the renderer spends on light and shadow, and what new 
 | `antialiasing` | none | `'fxaa'` | `'temporal'` | The [antialiasing](#antialiasing) of a new camera, where an empty name, or `null` in `haylen.json`, means none. |
 | `samples` | `1` | `1` | `0` | The samples of each pixel of a new camera, 1, 2, 4 or 8, or 0 for the count that suits the device. |
 | `resolutionScale` | `0.75` | `1` | `1` | The [resolution scale](#resolution-scale) of a new camera. |
-| `adaptive` | kept | kept | kept | Whether the renderer lowers the quality while the GPU is too slow for it, which is off until the app asks for it, as [Adaptive quality](#adaptive-quality) explains. A preset leaves it as it is. |
+| `adaptive` | kept | kept | kept | Whether the renderer lowers the quality while the GPU is too slow for it, which is on from the start, as [Adaptive quality](#adaptive-quality) explains. A preset leaves it as it is. |
 
 An app without the key `quality` starts with the values that suit its device:
 
