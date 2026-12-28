@@ -358,12 +358,13 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
     static constexpr float kBufferTolerance = 1.0e-4F;
     static constexpr std::size_t kNoAction = std::numeric_limits<std::size_t>::max();
 
-    // How a binding holds its action in an update: not at all, since the update before, newly, or again after it let go since then.
+    // How a binding holds its action in an update: not at all, since the update before, newly, again after it let go since then, or for a tap that is over already.
     enum class Grip : std::uint8_t {
         None,
         Held,
         Fresh,
         Again,
+        Passed,
     };
 
     // A press of an action that a sequence names, at the time of its fixed step.
@@ -390,6 +391,8 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
         bool bufferStepped = false;
         float bufferAge = 0.0F;
         bool bound = false;
+        // Whether every control that held the action in the last update was let go before it, so the next press is a new one.
+        bool passed = false;
         float boundSeconds = 0.0F;
         bool tapped = false;
         float sinceTap = 0.0F;
@@ -412,10 +415,11 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
     void addEdge(const State& state, ActionEvent event);
     void updateAction(State& state, const Input& input, const VirtualInput& virtualInput, bool blocked);
 
-    // Whether a key or a button of the bindings was let go and pressed again since the last update while no other binding held the action, so an action that stays down was pressed once more. A remote that reports one press as a key and as a button of its gamepad presses once, since the binding that still holds keeps the action.
-    [[nodiscard]] bool isPressedAgain(const State& state, const ActionSources::Source* source, const Input& input, const VirtualInput& virtualInput) const noexcept;
-    [[nodiscard]] Grip getGrip(const Binding& binding, const Input& input) const noexcept;
-    [[nodiscard]] static Grip toGrip(bool wentDown, bool wentUp) noexcept;
+    // How the bindings of an action hold it together. A binding that holds it since before keeps the action whatever the others do, so a remote that reports one press as a key and as a button of its gamepad presses once.
+    [[nodiscard]] Grip readGrip(const State& state, const ActionSources::Source* source, const Input& input, const VirtualInput& virtualInput) const noexcept;
+    [[nodiscard]] Grip getGrip(const Binding& binding, const Input& input, const VirtualInput& virtualInput) const noexcept;
+    [[nodiscard]] static Grip toGrip(bool wentDown, bool wentUp, bool down) noexcept;
+    [[nodiscard]] static Grip join(Grip left, Grip right) noexcept;
     [[nodiscard]] bool applyTrigger(State& state, bool bound, bool again, const Input& input) const;
     void trackStepEdges(State& state, bool blocked) noexcept;
     void playStep() noexcept;

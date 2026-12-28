@@ -507,14 +507,18 @@ math::Rect2D Context::toDesign(const math::Rect2D& uiRect) const noexcept {
     return math::Rect2D::fromMinMax(backend.toDesign(uiRect.getMin()), backend.toDesign(uiRect.getMax()));
 }
 
-void Context::holdButton(std::string_view name) {
+Context::ButtonHold& Context::findButton(std::string_view name) {
     const auto found = heldButtons.find(name);
-    if (found != heldButtons.end()) {
-        found->second = true;
-        return;
-    }
+    return found != heldButtons.end() ? found->second : heldButtons.emplace(name, ButtonHold::None).first->second;
+}
 
-    heldButtons.emplace(name, true);
+void Context::holdButton(std::string_view name) {
+    ButtonHold& hold = findButton(name);
+    hold = std::max(hold, ButtonHold::Held);
+}
+
+void Context::pressButtonAgain(std::string_view name) {
+    findButton(name) = ButtonHold::Again;
 }
 
 void Context::setStick(std::string_view name, math::Vec2 value) {
@@ -529,8 +533,13 @@ void Context::setStick(std::string_view name, math::Vec2 value) {
 
 void Context::applyControls(input::VirtualInput& controls) {
     for (auto button = heldButtons.begin(); button != heldButtons.end();) {
-        controls.setButton(button->first, button->second);
-        button = button->second ? std::next(button) : heldButtons.erase(button);
+        const ButtonHold hold = button->second;
+        if (hold == ButtonHold::Again) {
+            controls.setButton(button->first, false);
+        }
+
+        controls.setButton(button->first, hold != ButtonHold::None);
+        button = hold != ButtonHold::None ? std::next(button) : heldButtons.erase(button);
     }
 
     for (auto stick = sticks.begin(); stick != sticks.end();) {
@@ -569,7 +578,7 @@ void Context::beginFrame(double now, float delta) noexcept {
     frameCodePointCount = 0;
     frameDrawListCount = 0;
     for (auto& [name, held] : heldButtons) {
-        held = false;
+        held = ButtonHold::None;
     }
 
     for (auto& [name, value] : sticks) {

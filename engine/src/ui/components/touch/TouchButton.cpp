@@ -81,6 +81,13 @@ void TouchButton::render(Context& context, const math::Rect2D&) {
         context.holdButton(action);
     }
 
+    // A finger that lands on the button that the frame before showed pressed let go of it first.
+    if (pressed && landed && down) {
+        context.pressButtonAgain(action);
+        context.emit(*this, Released{});
+        context.emit(*this, Pressed{});
+    }
+
     if (pressed != down) {
         down = pressed;
         invalidatePaint();

@@ -523,6 +523,9 @@ class Context final {
 
     // On-screen controls report every frame the virtual buttons they hold and the stick values they set. Applying them sets what the frame reported and releases what stops being reported, and the names stay while they are reported, so a steady frame allocates nothing.
     void holdButton(std::string_view name);
+
+    // Holds a button that was let go and pressed again since the last frame.
+    void pressButtonAgain(std::string_view name);
     void setStick(std::string_view name, math::Vec2 value);
     void applyControls(input::VirtualInput& controls);
     void releaseControls(input::VirtualInput& controls);
@@ -883,8 +886,17 @@ class Context final {
     int ignoringPointer = 0;
     Component* drawingNode = nullptr;
     const EventRedirect* redirect = nullptr;
-    // The virtual buttons and sticks of on-screen controls, with whether the frame held each button and the value it gave each stick.
-    std::map<std::string, bool, std::less<>> heldButtons;
+    // How a frame holds a virtual button of the on-screen controls.
+    enum class ButtonHold : std::uint8_t {
+        None,
+        Held,
+        Again,
+    };
+
+    ButtonHold& findButton(std::string_view name);
+
+    // The virtual buttons and sticks of on-screen controls, with how the frame held each button and the value it gave each stick.
+    std::map<std::string, ButtonHold, std::less<>> heldButtons;
     std::map<std::string, std::optional<math::Vec2>, std::less<>> sticks;
     std::vector<ReshapeLevel> reshapes;
     std::vector<Enclosure> enclosures;

@@ -1886,7 +1886,7 @@ Virtual buttons and sticks are named inputs that code or on-screen controls set,
 
 #### input.setVirtualButton(name, down)
 
-Presses or releases a virtual button. It stays as it was set until it is set again.
+Presses or releases a virtual button. It stays as it was set until it is set again. A button that goes down and up again before the next frame is down for that frame, and one that is let go and pressed again presses its actions once more, as with a [key](../input/input.md).
 
 ```lua
 local input = require('haylen.input')

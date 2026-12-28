@@ -416,6 +416,58 @@ TEST_F(ActionMapTest, PressesAnActionAgainOnceItsButtonWasLetGoAndPressedWithinA
     EXPECT_EQ(frame(true, 5), (std::vector<std::string>{"jab pressed"}));
 }
 
+TEST_F(ActionMapTest, PressesAnActionAgainInTheFrameAfterATap) {
+    ActionMap actions;
+    for (const std::string binding : {"key:enter", "mouse:left", "button:south", "virtual:jump"}) {
+        actions.define({.name = binding, .type = ActionMap::Action::Type::Button, .bindings = {test::ActionBindings::parse(binding)}});
+    }
+
+    Input input;
+    VirtualInput virtualInput;
+    const graphics::Viewport viewport = makeIdentityViewport();
+    std::array<GamepadState, 1> pads{GamepadState{.connected = true}};
+    bool held = false;
+    // clang-format off
+    const auto change = [&](bool down) {
+        held = down;
+        input.handleEvent(makeKeyEvent(down ? platform::Event::Type::KeyDown : platform::Event::Type::KeyUp, Key::Enter), viewport);
+        input.handleEvent({.type = down ? platform::Event::Type::MouseDown : platform::Event::Type::MouseUp, .mouseButton = MouseButton::Left}, viewport);
+        virtualInput.setButton("jump", down);
+        pads[0].presses[static_cast<std::size_t>(GamepadButton::South)] += down ? 1U : 0U;
+    };
+    const auto frame = [&](auto read) {
+        pads[0].buttons[static_cast<std::size_t>(GamepadButton::South)] = held;
+        input.updateGamepads(pads);
+        virtualInput.beginFrame();
+        actions.update(input, virtualInput, false);
+        input.endFrame();
+        std::string result;
+        for (const std::string name : {"key:enter", "mouse:left", "button:south", "virtual:jump"}) {
+            result += (actions.*read)(name) ? "1" : "0";
+        }
+
+        return result;
+    };
+    // clang-format on
+    EXPECT_EQ(frame(&ActionMap::isDown), "0000");
+
+    change(true);
+    change(false);
+    EXPECT_EQ(frame(&ActionMap::isPressed), "1111");
+    change(true);
+    EXPECT_EQ(frame(&ActionMap::isPressed), "1111");
+    EXPECT_EQ(frame(&ActionMap::isPressed), "0000");
+    EXPECT_TRUE(actions.isDown("virtual:jump"));
+
+    // A press that goes on past a lift within one frame counts once.
+    change(false);
+    change(true);
+    EXPECT_EQ(frame(&ActionMap::isPressed), "1111");
+    EXPECT_EQ(frame(&ActionMap::isPressed), "0000");
+    change(false);
+    EXPECT_EQ(frame(&ActionMap::isReleased), "1111");
+}
+
 TEST_F(ActionMapTest, DeliversEachPressToExactlyOneFixedStep) {
     ActionMap actions;
     actions.define({.name = "jump", .type = ActionMap::Action::Type::Button, .bindings = {test::ActionBindings::parse("virtual:jump")}});

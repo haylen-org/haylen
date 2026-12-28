@@ -1018,7 +1018,7 @@ float ActionMap::getBindingValue(const Binding& binding, const Input& input, con
     case Binding::Source::Rotary:
         return std::clamp(input.getRotary() * binding.direction, 0.0F, 1.0F);
     case Binding::Source::VirtualButton:
-        return devices.virtualControls && virtualInput.isButtonDown(getVirtualName(binding)) ? 1.0F : 0.0F;
+        return devices.virtualControls && (virtualInput.isButtonDown(getVirtualName(binding)) || virtualInput.isButtonPressed(getVirtualName(binding))) ? 1.0F : 0.0F;
     case Binding::Source::Control: {
         const math::Vec4 control = getControl(binding, input);
         if (binding.directed) {
@@ -1121,71 +1121,79 @@ bool ActionMap::isStoodIn(const Binding& binding, const ActionSources::Source* s
     return end != std::string::npos && ActionSources::standsIn(*source, std::string_view(binding.name).substr(1, end - 1));
 }
 
-bool ActionMap::isPressedAgain(const State& state, const ActionSources::Source* source, const Input& input, const VirtualInput& virtualInput) const noexcept {
+ActionMap::Grip ActionMap::readGrip(const State& state, const ActionSources::Source* source, const Input& input, const VirtualInput& virtualInput) const noexcept {
     const bool sourced = source != nullptr && std::max(std::fabs(source->value), source->vector.getLength()) >= pressThreshold;
     if (sourced) {
-        return false;
+        return Grip::Held;
     }
 
-    bool again = false;
+    Grip grip = Grip::None;
     std::size_t place = 0;
     for (const std::vector<Binding>* list : state.action.getLists()) {
         for (const Binding& binding : *list) {
             const bool reads = state.shadowed[place++] == 0 && !isStoodIn(binding, source);
-            if (!reads || std::fabs(binding.modify(getBindingValue(binding, input, virtualInput))) < pressThreshold) {
-                continue;
+            if (reads && std::fabs(binding.modify(getBindingValue(binding, input, virtualInput))) >= pressThreshold) {
+                grip = join(grip, getGrip(binding, input, virtualInput));
             }
-
-            const Grip grip = getGrip(binding, input);
-            if (grip == Grip::Held) {
-                return false;
-            }
-
-            again = again || grip == Grip::Again;
         }
     }
 
-    return again;
+    return grip;
 }
 
 // Only the keys and the buttons tell their presses, so everything else that holds the action holds it since before.
-ActionMap::Grip ActionMap::getGrip(const Binding& binding, const Input& input) const noexcept {
+ActionMap::Grip ActionMap::getGrip(const Binding& binding, const Input& input, const VirtualInput& virtualInput) const noexcept {
     switch (binding.source) {
     case Binding::Source::Key:
-        return toGrip(input.isKeyPressed(binding.key), input.isKeyReleased(binding.key));
+        return toGrip(input.isKeyPressed(binding.key), input.isKeyReleased(binding.key), input.isKeyDown(binding.key));
     case Binding::Source::MouseButton:
-        return toGrip(input.isMousePressed(binding.mouseButton), input.isMouseReleased(binding.mouseButton));
+        return toGrip(input.isMousePressed(binding.mouseButton), input.isMouseReleased(binding.mouseButton), input.isMouseDown(binding.mouseButton));
+    case Binding::Source::VirtualButton: {
+        const std::string_view name = getVirtualName(binding);
+        return toGrip(virtualInput.isButtonPressed(name), virtualInput.isButtonReleased(name), virtualInput.isButtonDown(name));
+    }
     case Binding::Source::GamepadButton:
         break;
     default:
         return Grip::Held;
     }
 
-    Grip strongest = Grip::None;
+    Grip grip = Grip::None;
     for (std::size_t index = 0; index < Input::kMaxGamepads; ++index) {
         const bool wentDown = input.isGamepadPressed(index, binding.gamepadButton);
-        const bool holds = wentDown || input.isGamepadDown(index, binding.gamepadButton);
-        if (!holds || !readsGamepad(index) || isGamepadButtonCaptured(index, binding.gamepadButton)) {
-            continue;
+        const bool down = input.isGamepadDown(index, binding.gamepadButton);
+        const bool holds = wentDown || down;
+        if (holds && readsGamepad(index) && !isGamepadButtonCaptured(index, binding.gamepadButton)) {
+            grip = join(grip, toGrip(wentDown, input.isGamepadReleased(index, binding.gamepadButton), down));
         }
-
-        const Grip grip = toGrip(wentDown, input.isGamepadReleased(index, binding.gamepadButton));
-        if (grip == Grip::Held) {
-            return grip;
-        }
-
-        strongest = std::max(strongest, grip);
     }
 
-    return strongest;
+    return grip;
 }
 
-ActionMap::Grip ActionMap::toGrip(bool wentDown, bool wentUp) noexcept {
+ActionMap::Grip ActionMap::toGrip(bool wentDown, bool wentUp, bool down) noexcept {
     if (!wentDown) {
         return Grip::Held;
     }
 
+    if (!down) {
+        return Grip::Passed;
+    }
+
     return wentUp ? Grip::Again : Grip::Fresh;
+}
+
+// Two controls that hold the action in different ways, neither of them since before, pressed it one after the other.
+ActionMap::Grip ActionMap::join(Grip left, Grip right) noexcept {
+    if (left == right || right == Grip::None) {
+        return left;
+    }
+
+    if (left == Grip::None) {
+        return right;
+    }
+
+    return left == Grip::Held || right == Grip::Held ? Grip::Held : Grip::Again;
 }
 
 // The chords read the actions they name in the same frame, so they update after every other action.
@@ -1306,7 +1314,9 @@ void ActionMap::updateAction(State& state, const Input& input, const VirtualInpu
 
     // Blocked input, a disabled context and an action that a recording plays read as idle, and an action that is down meanwhile, or whose controls changed hands, stays held, reading as up, until its bindings let go. An action that settles while its bindings are up has nothing to wait for, so its next press reads, and bindings that were let go and pressed again have waited.
     const bool active = state.enabled && !state.played && std::fabs(state.value) >= pressThreshold;
-    const bool again = active && isPressedAgain(state, source, input, virtualInput);
+    const Grip grip = active ? readGrip(state, source, input, virtualInput) : Grip::None;
+    const bool passed = std::exchange(state.passed, grip == Grip::Passed);
+    const bool again = grip == Grip::Again || grip == Grip::Passed || (grip == Grip::Fresh && passed);
     const bool settling = std::exchange(state.settling, false);
     state.held = active && (blocked || ((state.held || settling) && !again));
     // Bindings that are cut off did not let go, so no trigger presses the action for them.

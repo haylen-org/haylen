@@ -746,6 +746,23 @@ TEST_F(ComponentTest, TouchControlsIgnoreFingersWhileDisabled) {
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"attack:press", "attack:release"}));
 }
 
+TEST_F(ComponentTest, PressesATouchButtonAgainForAFingerThatLiftsAndLandsWithinAFrame) {
+    auto gui = mount(R"({"kind": "touchButton", "id": "attack", "action": "attack", "size": 120})");
+    const haylen::math::Vec2 attack = getBounds(*gui, "attack").getCenter();
+    haylen::input::VirtualInput& controls = getEngine().getService<haylen::input::VirtualInput>();
+    touch(haylen::platform::Event::Type::TouchBegan, 1, attack);
+    frames(2);
+    events.clear();
+
+    touch(haylen::platform::Event::Type::TouchEnded, 1, attack);
+    touch(haylen::platform::Event::Type::TouchBegan, 2, attack);
+    frames(2);
+    EXPECT_TRUE(controls.isButtonDown("attack"));
+    EXPECT_TRUE(controls.isButtonPressed("attack"));
+    EXPECT_TRUE(controls.isButtonReleased("attack"));
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"attack:release", "attack:press"}));
+}
+
 // Held touch controls set the same virtual input every frame without allocating, and let go of it once released.
 TEST_F(ComponentTest, HoldsTouchControlsWithoutAllocating) {
     // clang-format off
