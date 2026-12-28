@@ -672,7 +672,7 @@ Where the size of the area is not a whole number of times the size of the view, 
 
 ### Adaptive quality
 
-A scene costs more in some moments than in others, such as an explosion that covers the screen, and a phone gets slower as it gets hot. The adaptive quality keeps the frame rate through both: it measures the time that the GPU takes for each frame, gives up a little of the [quality](#quality) while that time passes a budget, and takes it back once there is room. It is on from the start of every app, so a game that is too heavy for a modest phone, a TV box or a 4K screen stays smooth without any work of the app. A device with room to spare draws the whole quality. An app that wants the same image at any cost turns it off:
+A scene costs more in some moments than in others, such as an explosion that covers the screen, and a phone gets slower as it gets hot. The adaptive quality keeps the frame rate through both: it measures the time that the GPU takes for each frame, gives up a little of the [quality](#quality) while that time passes a budget and the frames come late, and takes it back once there is room. It is on from the start of every app, so a game that is too heavy for a modest phone, a TV box or a 4K screen stays smooth without any work of the app. A device with room to spare draws the whole quality. An app that wants the same image at any cost turns it off:
 
 ```json
 {
@@ -697,7 +697,7 @@ camera.upscaling = 'temporal'
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `budget` | none | The seconds of the GPU that a frame may take. Without it a frame takes nine tenths of the time between two frames at the [`window.frameRate`](../lua-api/window.md#windowframerate) that the app asks for, or at 60 frames in a second for an app that asks for none, and never less than the refresh of the display leaves. In a session of [XR](../xr/xr.md) the time comes from the rate that its runtime tells. |
+| `budget` | none | The seconds of the GPU that a frame may take. Without it the frames should fit in the time between two frames at the [`window.frameRate`](../lua-api/window.md#windowframerate) that the app asks for, or at 60 frames in a second for an app that asks for none, and never less than the refresh of the display leaves. In a session of [XR](../xr/xr.md) the time comes from the rate that its runtime tells. |
 | `minimumScale` | `0.5` | The smallest scale of the views, from 0.25 to 1. |
 | `resolution` | `true` | Whether the views may draw fewer pixels. |
 | `clouds` | `true` | Whether the views may march through the [clouds with a body](environment.md#clouds-with-a-body) in fewer steps. |
@@ -716,7 +716,8 @@ The renderer takes its steps in this order, so a person sees the first ones leas
 6. The views draw fewer pixels again, down to `minimumScale`.
 
 - A step comes once three frames in a row pass the budget, so one slow frame changes nothing. The size of the views falls straight to the one that fits, and the other steps come one at a time.
-- A step goes back after 45 frames in a row that leave room for it. When it did not fit after all, the next try waits twice as long, so the picture never swings between two steps.
+- Without a `budget` of the app the pace of the frames decides. A step comes once the time of the GPU, smoothed over about half a second, fills the time between two frames, and two frames come late against the pace that the app asks for. A GPU with room to spare lowers its clock to save power, and then every frame takes most of that time, whatever it draws. Such a frame still comes in time, so it costs no pixel. Frames that come late since the processor holds them back cost none either.
+- A step goes back after 45 frames in a row that leave room for it, or, without a `budget` of the app, that come in time. When it did not fit after all, the picture returns to the step before, and the next try waits longer. Without a `budget` the size that failed rests for 900 frames, 15 seconds at 60 frames in a second, and twice as long after each further failure, up to 7200 frames, while the smaller sizes come back soon. A view of another world, a device that heats up or cools down, and a size that failed and then held as long start over. With a `budget` it waits 90 frames at first and 1440 at most. So the picture never swings between two steps.
 - A step that would change nothing is passed over, such as the shadows of an app whose lights name their own `shadowMapSize`. A value that a light or a probe sets itself never changes, nor does the filter of the shadows.
 - The grid of a [volumetric fog](fog.md#how-the-grid-works) keeps its cells at every size of the views, so the fog never jumps at a step and costs the same at all of them. The `fog.resolution` of the quality lowers that cost.
 - The shadows shrink inside the shadow maps that exist, so no step makes new ones.
@@ -725,7 +726,9 @@ The renderer takes its steps in this order, so a person sees the first ones leas
 - Every view of a frame draws by one step, both eyes of a headset included. A [capture](#captures), the cells of a [model atlas](model-atlases.md) and a [path traced](path-tracing.md) view always draw the whole quality.
 - Each new size makes the images of the view again, so an effect of the screen starts its history over at a change. The antialiasing goes on when the camera upscales with `'temporal'`.
 
-A device whose [thermal state](../lua-api/system.md#systemthermalstate) is `serious` keeps eight tenths of the budget and one that is `critical` six tenths, and a device that saves power keeps eight tenths. Windows, Linux, browsers and older versions of Android do not tell how hot the device is, so there only the time of the GPU counts.
+A `budget` counts the time that the GPU reports, whatever its clock. A GPU that lowers its clock takes longer for the same work, so a budget near the time between two frames can cost pixels that the GPU had room for. Name one only to keep the GPU below its limit on purpose, such as to save power or to leave time to other work, and choose it well under that time. An app that only wants smooth frames names none.
+
+A device whose [thermal state](../lua-api/system.md#systemthermalstate) is `serious` keeps eight tenths of the budget and one that is `critical` six tenths, and a device that saves power keeps eight tenths. Without a `budget` of the app, the views shrink at once to that share of their pixels as the device tells its state, before a frame comes late, stay at or below that size while it is hot, and grow again once it cooled. Windows, Linux, browsers and older versions of Android do not tell how hot the device is, so there only the time of the GPU counts.
 
 A device that does not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, follows the heat and the power saving alone: `serious` and power saving take the first three steps, and `critical` takes all of them.
 

@@ -35,6 +35,9 @@ void QualityController3D::start(const std::optional<Quality3D::Adaptive>& value)
 
     waitFrames = kFastFrames;
     trialFrames = 0;
+    heatShare = 1.0;
+    ceiling = 0;
+    forgetFailures();
     move(0, QualityAdaptation3D::Reason::None);
 }
 
@@ -76,34 +79,57 @@ QualityAdaptation3D::Reason QualityController3D::getHeatReason() const noexcept 
     return getThermalShare() <= getPowerShare() ? QualityAdaptation3D::Reason::Thermal : QualityAdaptation3D::Reason::PowerSaving;
 }
 
-void QualityController3D::addFrame(const gpu::Device::GpuFrameTime& time, double interval, const Uses& uses) noexcept {
-    if (!options || time.frame == heardFrame) {
+void QualityController3D::addFrame(const gpu::Device::GpuFrameTime& time, double interval, double passed, const Uses& uses) noexcept {
+    if (!options) {
+        return;
+    }
+
+    lateGap = passed > interval * kLateShare ? 0 : lateGap + 1;
+    lateFrames = lateGap == 0 ? lateFrames + 1 : lateFrames;
+    passedSeconds += std::min(passed, interval * kLongestFrame);
+    if (time.frame == heardFrame) {
         return;
     }
 
     // The device that replaces a lost one counts its frames from the start, and every one of them draws at the step of now.
     if (time.frame < heardFrame) {
         staleFrame = 0;
+        smoothSeconds = 0.0;
+        endStreak();
     }
 
     heardFrame = time.frame;
     if (heardFrame <= staleFrame) {
+        endStreak();
         return;
     }
 
-    const double budget = options->budget ? static_cast<double>(*options->budget) : interval * kBudgetShare;
     const double share = std::min(getThermalShare(), getPowerShare());
-    const double load = time.seconds / (budget * share);
+    if (options->budget) {
+        followBudget(time.seconds / (static_cast<double>(*options->budget) * share), uses);
+    } else {
+        followShare(share, uses);
+        followPace(time.seconds, interval, uses);
+    }
+}
 
+void QualityController3D::endStreak() noexcept {
+    slowFrames = 0;
+    lateFrames = 0;
+    busySeconds = 0.0;
+    passedSeconds = 0.0;
+}
+
+void QualityController3D::followBudget(double load, const Uses& uses) noexcept {
     // The least load of the slow frames tells what every one of them needed, so a spike among them never takes more steps.
     leastLoad = slowFrames > 0 ? std::min(leastLoad, load) : load;
     slowFrames = load > 1.0 ? slowFrames + 1 : 0;
     if (slowFrames >= kSlowFrames) {
-        const std::size_t lower = findLower(leastLoad, uses);
+        const std::size_t lower = findLower(level, leastLoad, uses);
         if (lower != level) {
             waitFrames = trialFrames > 0 ? std::min(waitFrames * 2, kMostFastFrames) : waitFrames;
             trialFrames = 0;
-            move(lower, leastLoad * share > 1.0 ? QualityAdaptation3D::Reason::GpuTime : getHeatReason());
+            move(lower, leastLoad * std::min(getThermalShare(), getPowerShare()) > 1.0 ? QualityAdaptation3D::Reason::GpuTime : getHeatReason());
             return;
         }
     }
@@ -114,19 +140,91 @@ void QualityController3D::addFrame(const gpu::Device::GpuFrameTime& time, double
         waitFrames = trialFrames == 0 ? kFastFrames : waitFrames;
     }
 
-    const std::size_t higher = findHigher(load, uses);
-    fastFrames = higher != level ? fastFrames + 1 : 0;
+    const std::size_t next = findNext(uses);
+    fastFrames = next != level && hasRoom(next, load, uses) ? fastFrames + 1 : 0;
     if (fastFrames >= waitFrames) {
         trialFrames = kTrialFrames;
-        move(higher, reason);
+        move(next, reason);
+    }
+}
+
+// The time of a GPU that follows the pace with its clock tells no room, so slow frames that come in time take no step, and a step goes back for a try while the frames fit. The step before a try that did not fit is known to fit, and a size that failed waits long for its next try, while the smaller ones come back soon.
+void QualityController3D::followPace(double seconds, double interval, const Uses& uses) noexcept {
+    if (uses.world != world) {
+        world = uses.world;
+        forgetFailures();
+    }
+
+    restFrames = std::min(restFrames + 1, kMostRetryFrames);
+    smoothSeconds = smoothSeconds > 0.0 ? smoothSeconds + (seconds - smoothSeconds) / kSmoothFrames : seconds;
+    const bool fits = smoothSeconds <= interval * kFullShare;
+    if (fits || lateGap > kLateGap) {
+        endStreak();
+    } else {
+        busySeconds += seconds;
+        ++slowFrames;
+    }
+
+    const double budget = interval * kBudgetShare;
+    const bool late = lateFrames >= kLateLimit && busySeconds >= passedSeconds * kBusyShare;
+    if (slowFrames >= kSlowFrames && late) {
+        const double load = busySeconds / static_cast<double>(slowFrames) / budget;
+        const std::size_t fitting = findLower(level, load * kAim / kPacedAim, uses);
+        const std::size_t lower = trialFrames > 0 ? std::min(fitting, triedFrom) : fitting;
+        if (lower != level) {
+            retryFrames = failedLevel ? std::min(retryFrames * 2, kMostRetryFrames) : kRetryFrames;
+            failedLevel = level;
+            restFrames = 0;
+            trialFrames = 0;
+            move(lower, QualityAdaptation3D::Reason::GpuTime);
+            return;
+        }
+    }
+
+    if (failedLevel && level <= *failedLevel && restFrames >= retryFrames) {
+        forgetFailures();
+    }
+
+    trialFrames = trialFrames > 0 && fits ? trialFrames - 1 : trialFrames;
+    const std::size_t next = findNext(uses);
+    fastFrames = fits && next != level && next >= ceiling ? fastFrames + 1 : 0;
+
+    // A larger size that fits even at the clock of now needs no long rest.
+    const bool failed = failedLevel && next <= *failedLevel;
+    const bool rested = !failed || restFrames >= retryFrames || (getScale(next) > getScale(level) && hasRoom(next, smoothSeconds / budget, uses));
+    if (fastFrames >= kFastFrames && rested) {
+        trialFrames = kTrialFrames;
+        triedFrom = level;
+        restFrames = failed ? 0 : restFrames;
+        move(next, reason);
+    }
+}
+
+void QualityController3D::forgetFailures() noexcept {
+    failedLevel.reset();
+    retryFrames = kRetryFrames;
+}
+
+void QualityController3D::followShare(double share, const Uses& uses) noexcept {
+    if (share == heatShare) {
+        return;
+    }
+
+    coolLevel = heatShare == 1.0 ? level : coolLevel;
+    heatShare = share;
+    ceiling = share < 1.0 ? findLower(coolLevel, kAim / share, uses) : 0;
+    trialFrames = 0;
+    forgetFailures();
+    if (ceiling > level) {
+        move(ceiling, getHeatReason());
     }
 }
 
 // The level after the last scale that the load asks for, or after the next step of another kind that changes something.
-std::size_t QualityController3D::findLower(double load, const Uses& uses) const noexcept {
-    const double wanted = static_cast<double>(getScale(level)) * std::sqrt(kAim / load);
-    std::size_t lower = level;
-    for (std::size_t index = level; index < ladder.size(); ++index) {
+std::size_t QualityController3D::findLower(std::size_t from, double load, const Uses& uses) const noexcept {
+    const double wanted = static_cast<double>(getScale(from)) * std::sqrt(kAim / load);
+    std::size_t lower = from;
+    for (std::size_t index = from; index < ladder.size(); ++index) {
         const Rung& rung = ladder[index];
         if (rung.step == QualityAdaptation3D::Step::Resolution) {
             lower = index + 1;
@@ -142,14 +240,14 @@ std::size_t QualityController3D::findLower(double load, const Uses& uses) const 
         }
 
         // The frames tell what the smaller views saved before a step of another kind follows.
-        return lower != level ? lower : index + 1;
+        return lower != from ? lower : index + 1;
     }
 
     return lower;
 }
 
-// The level above once the frames leave room for it, which takes the steps under it and over it that change nothing along. A larger scale fits when the budget holds the whole time of the frame grown by its pixels, although a part of that time, such as the shadows, stays the same.
-std::size_t QualityController3D::findHigher(double load, const Uses& uses) const noexcept {
+// The level above, which takes the steps under it and over it that change nothing along.
+std::size_t QualityController3D::findNext(const Uses& uses) const noexcept {
     std::size_t last = level;
     while (last > 0 && !isUsed(ladder[last - 1], uses)) {
         --last;
@@ -159,17 +257,23 @@ std::size_t QualityController3D::findHigher(double load, const Uses& uses) const
         return 0;
     }
 
-    std::size_t higher = last - 1;
-    while (higher > 0 && !isUsed(ladder[higher - 1], uses)) {
-        --higher;
+    std::size_t next = last - 1;
+    while (next > 0 && !isUsed(ladder[next - 1], uses)) {
+        --next;
     }
 
-    if (ladder[last - 1].step != QualityAdaptation3D::Step::Resolution) {
-        return load < kRoomyLoad ? higher : level;
+    return next;
+}
+
+// Whether the budget leaves room for a level above, which steps that change nothing always have. A larger scale fits when the budget holds the whole time of the frame grown by its pixels, although a part of that time, such as the shadows, stays the same.
+bool QualityController3D::hasRoom(std::size_t next, double load, const Uses& uses) const noexcept {
+    const bool changes = std::any_of(ladder.begin() + static_cast<std::ptrdiff_t>(next), ladder.begin() + static_cast<std::ptrdiff_t>(level), [&uses](const Rung& rung) { return isUsed(rung, uses); });
+    if (!changes) {
+        return true;
     }
 
-    const double growth = static_cast<double>(getScale(higher)) / static_cast<double>(getScale(last));
-    return load * growth * growth < kAim ? higher : level;
+    const double growth = static_cast<double>(getScale(next)) / static_cast<double>(getScale(level));
+    return growth > 1.0 ? load * growth * growth < kAim : load < kRoomyLoad;
 }
 
 // A device that does not measure its frames takes the steps up to those of the shadows while it is hot or saves power, and every step once it is critical.
@@ -227,8 +331,9 @@ void QualityController3D::move(std::size_t value, QualityAdaptation3D::Reason ca
 
     level = value;
     reason = level > 0 ? cause : QualityAdaptation3D::Reason::None;
-    slowFrames = 0;
     fastFrames = 0;
+    smoothSeconds = 0.0;
+    endStreak();
 }
 
 QualityAdaptation3D QualityController3D::getAdaptation() const noexcept {

@@ -331,12 +331,13 @@ TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) 
     EXPECT_EQ(engine.getError(), nullptr);
 }
 
-// Without a budget of its own, the adaptive quality takes the time between two frames from the session that paces them, here a headset of 72 hertz beside a window of 60 hertz.
+// Without a budget of its own, the adaptive quality takes the time between two frames from the session that paces them, here a headset of 72 hertz beside a window of 60 hertz, whose frames come late for the headset and in time for the window.
 TEST_F(Renderer3DViewsTest, FollowsTheFrameRateOfARunningXrSessionInTheAdaptiveQuality) {
+    constexpr double kPassed = 0.019;
     core::Engine& engine = fixture.engine();
-    getGpu().measureFrames(0.014);
+    getGpu().measureFrames(0.016);
     getRenderer().setQuality({.adaptive = Quality3D::Adaptive{}});
-    fixture.frames(20);
+    fixture.frames(20, kPassed);
     ASSERT_TRUE(getRenderer().getQualityAdaptation().has_value());
     EXPECT_EQ(getRenderer().getQualityAdaptation()->resolutionScale, 1.0F);
 
@@ -348,7 +349,7 @@ TEST_F(Renderer3DViewsTest, FollowsTheFrameRateOfARunningXrSessionInTheAdaptiveQ
     ASSERT_NE(provided, nullptr);
     provided->report(xr::Session::State::Ready);
     provided->report(xr::Session::State::Focused);
-    fixture.frames(20);
+    fixture.frames(20, kPassed);
     EXPECT_LT(getRenderer().getQualityAdaptation()->resolutionScale, 1.0F);
     EXPECT_EQ(engine.getError(), nullptr);
 }

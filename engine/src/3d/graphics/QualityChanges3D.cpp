@@ -111,6 +111,7 @@ void QualityChanges3D::noteUses() noexcept {
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     for (std::size_t index = 0; index < shared.viewCount; ++index) {
         const ViewState3D& view = shared.views[index];
+        qualityUses.world = qualityUses.world == nullptr && view.capture == 0 ? view.world.get() : qualityUses.world;
         qualityUses.clouds = qualityUses.clouds || (view.marchesClouds && view.capture == 0);
         qualityUses.sunShadows = qualityUses.sunShadows || view.shadows.sunFollows;
         for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
@@ -140,7 +141,7 @@ void QualityChanges3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>
     shared.gpuTime = time;
     shared.frameInterval = interval;
     if (time) {
-        qualityController.addFrame(*time, interval, qualityUses);
+        qualityController.addFrame(*time, interval, static_cast<double>(shared.frameSeconds), qualityUses);
     } else if (!shared.device.getGpu().getCapabilities().gpuTiming) {
         qualityController.followHeat();
     }
