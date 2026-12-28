@@ -9,8 +9,8 @@ local Profile = require('matches.profile')
 local Replica = require('matches.replica')
 local World = require('rules.world')
 
--- A shot looks back by `mostLag` steps at most to where its pilot saw the others, and the host shows the planes that players fly `flightDelay` steps late, so their next place is there before it is needed.
-local Authority = {bytesPerStep = 600, mostLag = 45, flightDelay = 4}
+-- A shot looks back by `mostLag` steps at most to where its pilot saw the others, a command waits for its step when it comes up to `mostEarly` steps before it, as after a moment in which the server stood still, and the host shows the planes that players fly `flightDelay` steps late, so their next place is there before it is needed.
+local Authority = {bytesPerStep = 600, mostLag = 45, mostEarly = 120, flightDelay = 4}
 Authority.__index = Authority
 
 -- Takes the peer of the host, the mode and, when the host plays too, its own profile.
@@ -88,7 +88,7 @@ function Authority:readCommands(player, seat, data)
     local last = first + count - 1
     for index = 1, count do
         local step = first + index - 1
-        if step > self.step and step <= self.step + 60 then
+        if step > self.step and step <= self.step + Authority.mostEarly then
             seat.commands[step] = Command.read(commands, index)
         end
     end
