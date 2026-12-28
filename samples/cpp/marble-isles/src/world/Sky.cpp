@@ -40,6 +40,7 @@ void Sky::light(Stage& stage, const CourseLook& look) {
     sun.castsShadows = true;
     sun.shadowDistance = 34.0F;
     sun.shadowCascades = 3;
+    sun.shadowCascadeSplit = 0.4F;
     stage.getView()->addLight(sun);
 }
 
