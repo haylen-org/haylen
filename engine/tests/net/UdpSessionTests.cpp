@@ -92,7 +92,7 @@ class UdpSessionTest : public ::testing::Test {
         // Adds the peer of a client of the server, or of the port that the options name.
         [[nodiscard]] Peer addClient(UdpSession::Options options) {
             options.role = Peer::Role::Client;
-            options.host = "127.0.0.1";
+            options.host = options.host.empty() ? "127.0.0.1" : options.host;
             options.port = options.port == 0 ? server->getPort() : options.port;
             sessions.push_back(UdpSession::create(jobs, std::move(options)));
             return sessions.back()->addPeer();
@@ -343,6 +343,17 @@ TEST_F(UdpSessionTest, GivesUpWhenNoServerAnswers) {
     std::vector<PeerHarness::Received> events;
     PeerHarness::take(client, events);
     EXPECT_TRUE(events.empty());
+}
+
+// The name of this machine may give the address of IPv6 first, where the server does not listen, so the client goes on to the next one.
+TEST_F(UdpSessionTest, JoinsAServerByItsNameAtTheAddressThatAnswers) {
+    const Peer server = harness.addServer({});
+    const Peer client = harness.addClient({.host = "localhost"});
+    EXPECT_EQ(describe(harness.waitFor(client, 1)), (std::vector<std::string>{"joined 1"}));
+    static_cast<void>(harness.waitFor(server, 1));
+
+    client.send(UdpSession::kServerPlayer, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Found you."));
+    EXPECT_EQ(describe(harness.waitFor(server, 1)), (std::vector<std::string>{"received 2 Found you."}));
 }
 
 // A client hears that the server ended its session, besides the server leaving.

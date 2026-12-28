@@ -241,7 +241,7 @@ void UdpSession::hear(std::span<const std::uint8_t> bytes, std::string_view host
         return;
     }
 
-    hearClient(packet);
+    hearClient(packet, host, port);
 }
 
 // A packet of no kind, of no known connection or of the other role is not meant for the session, which ignores it.
@@ -272,15 +272,22 @@ void UdpSession::answerStun(const StunMessage::Transaction& transaction, std::st
     answer(host, port);
 }
 
-void UdpSession::hearClient(std::span<const std::byte> packet) {
+// A client that went on to the next address of its server ignores the challenges and the refusals of an address that it asked before, while an accept that comes late still joins the server that sent it.
+void UdpSession::hearClient(std::span<const std::byte> packet, std::string_view host, int port) {
     const std::optional<UdpProtocol::Kind> kind = UdpProtocol::readKind(packet);
+    const bool answers = kind == UdpProtocol::Kind::Challenge || kind == UdpProtocol::Kind::Refuse;
+    const auto asked = std::ranges::find(servers, host);
+    if (answers && asked != servers.end() && host != servers[server]) {
+        return;
+    }
+
     if (kind == UdpProtocol::Kind::Challenge) {
         hearChallenge(packet);
         return;
     }
 
     if (kind == UdpProtocol::Kind::Accept) {
-        hearAccept(packet);
+        hearAccept(packet, host, port);
         return;
     }
 
@@ -394,7 +401,7 @@ void UdpSession::hearChallenge(std::span<const std::byte> packet) {
 }
 
 // An accept opens only under the keys that this client agreed with the server, so an accept that someone else forged opens never. An accept that names IDs a session cannot hold, or a largest message that no session carries, comes from no server of a session.
-void UdpSession::hearAccept(std::span<const std::byte> packet) {
+void UdpSession::hearAccept(std::span<const std::byte> packet, std::string_view host, int port) {
     const std::optional<UdpProtocol::Accept> accept = UdpProtocol::readAccept(packet);
     if (!accept || stage != Stage::Connecting || accept->ephemeral != ephemeralPublic) {
         return;
@@ -430,8 +437,8 @@ void UdpSession::hearAccept(std::span<const std::byte> packet) {
     remote.packets = std::make_unique<RateLimit>(options.maxPacketsPerSecond, now);
     remote.player = welcome.server;
     remote.resumeKey = keys.resume;
-    remote.host = servers[server];
-    remote.port = options.port;
+    remote.host = host;
+    remote.port = port;
     stage = Stage::Open;
     resume = 0;
     events->add(Peer::EventKind::Joined, remote.player, Peer::Channel::ReliableOrdered, {});
@@ -659,16 +666,19 @@ void UdpSession::requestConnection() {
         return;
     }
 
+    // The last request of an address has as long to be answered as the others.
+    if (requests > 0 && now - lastRequest < kConnectInterval) {
+        return;
+    }
+
     if (servers.size() > 1 && requests >= kRequestsPerAddress) {
         cookie = {};
         useServer((server + 1) % servers.size());
     }
 
-    if (!socketOpened || (requests > 0 && now - lastRequest < kConnectInterval)) {
-        return;
+    if (socketOpened) {
+        sendHello();
     }
-
-    sendHello();
 }
 
 // A hello that resumes proves that the client held its connection instead of bringing a token, which the server took once.

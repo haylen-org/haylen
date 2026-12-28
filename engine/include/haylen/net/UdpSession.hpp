@@ -177,11 +177,11 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     void hear(std::span<const std::uint8_t> bytes, std::string_view host, int port);
     void recoverSocket();
     void hearServer(std::span<const std::byte> packet, std::string_view host, int port);
-    void hearClient(std::span<const std::byte> packet);
+    void hearClient(std::span<const std::byte> packet, std::string_view host, int port);
     void hearHello(std::span<const std::byte> packet, std::string_view host, int port);
     void answerStun(const std::array<std::uint8_t, 12>& transaction, std::string_view host, int port);
     void hearChallenge(std::span<const std::byte> packet);
-    void hearAccept(std::span<const std::byte> packet);
+    void hearAccept(std::span<const std::byte> packet, std::string_view host, int port);
     void hearRefuse(std::span<const std::byte> packet);
     void hearSealed(std::span<const std::byte> packet, std::string_view host, int port);
     void hearData(std::uint64_t id, Remote& remote, std::span<const std::byte> packet, bool newest, std::string_view host, int port);
