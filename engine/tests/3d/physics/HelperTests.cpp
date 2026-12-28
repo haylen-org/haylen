@@ -12,6 +12,7 @@
 #include "haylen/3d/physics/Grabber3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::physics3d {
@@ -213,6 +214,28 @@ TEST_F(PhysicsHelper3DTest, HoldsAHeavyBodyByAPointFarFromItsCenterWithoutShakin
 
     EXPECT_LT((hand.getHandle() - hand.getTarget()).getLength(), 0.01F);
     EXPECT_LT(wobble, 0.05F);
+}
+
+// A point beside a thin rod turns it thousands of times more easily than it moves it, so the grabber solves its pull in numbers that tell the two apart.
+TEST_F(PhysicsHelper3DTest, HoldsAThinRodByAPointFarOutsideIt) {
+    PhysicsWorld3D world({}, backend);
+    const std::shared_ptr<const CollisionShape3D> thin = make(CollisionShape3D::Cylinder{.height = 2.0F, .radius = 0.02F});
+    const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3{1.0F, 2.0F, 3.0F}.getNormalized(), 0.8F);
+    Body3D rod = world.addBody({.shape = thin, .rotation = turn, .gravityScale = 0.0F, .sleepEnabled = false});
+    const math::Vec3 side = turn.rotate(math::Vec3::right());
+    for (const float reach : {4.0F, 30.0F, 120.0F}) {
+        SCOPED_TRACE(reach);
+        rod.setTransform({.rotation = turn});
+        rod.setLinearVelocity({});
+        rod.setAngularVelocity({});
+        Grabber3D hand(world, {});
+        hand.grab(rod, side * reach);
+        hand.moveTo(side * reach + math::Vec3{0.0F, 0.5F, 0.0F});
+        run(world, 180);
+        EXPECT_TRUE(hand.isHolding());
+        EXPECT_LT((hand.getHandle() - hand.getTarget()).getLength(), 0.01F);
+        EXPECT_LT(rod.getVelocityAt(hand.getHandle()).getLength(), 0.05F);
+    }
 }
 
 // Fields and grabbers act through their step hooks in C++, so a step with them allocates nothing once their lists grew.

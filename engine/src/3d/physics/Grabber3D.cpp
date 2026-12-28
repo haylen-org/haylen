@@ -1,11 +1,11 @@
 #include "haylen/3d/physics/Grabber3D.hpp"
 
-#include <array>
+#include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <stdexcept>
 
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -108,7 +108,7 @@ void Grabber3D::update(float deltaSeconds) {
     }
 
     const math::Vec3 handle = getHandle();
-    const math::Mat3 effectiveMass = getEffectiveMass(*held, handle - held->getWorldCenter());
+    const math::Vec3 arm = handle - held->getWorldCenter();
 
     const float angular = 2.0F * math::Math::kPi * options.hertz;
     const float spread = 2.0F * options.dampingRatio + deltaSeconds * angular;
@@ -118,7 +118,7 @@ void Grabber3D::update(float deltaSeconds) {
 
     const math::Vec3 error = handle - target;
     const math::Vec3 velocity = held->getVelocityAt(handle);
-    math::Vec3 impulse = effectiveMass * (velocity + error * bias) * -share;
+    math::Vec3 impulse = getImpulse(*held, arm, (velocity + error * bias) * -share);
     const float limit = options.strength * held->getMass() * math::Math::kStandardGravity * deltaSeconds;
     const float size = impulse.getLength();
     if (size > limit) {
@@ -128,18 +128,33 @@ void Grabber3D::update(float deltaSeconds) {
     held->applyImpulse(impulse, handle);
 }
 
-// The mass that a point of the body at the arm from its center of mass has against a push, the inverse of how much a unit impulse there changes the velocity of that point through the mass and the inverse inertia of the body.
-math::Mat3 Grabber3D::getEffectiveMass(const Body3D& body, math::Vec3 arm) {
-    const float inverseMass = 1.0F / body.getMass();
+// The columns tell how a unit impulse along each axis changes the velocity of the point, through the mass and the inverse inertia of the body, and make a symmetric matrix, which the pivots of its rows solve. A point far beside a thin body turns it millions of times more easily than it moves it, which only numbers of 64 bits tell apart. The turn of the body only adds to how the point gives way, so no pivot lies below the inverse mass but by the rounding of the inverse inertia.
+math::Vec3 Grabber3D::getImpulse(const Body3D& body, math::Vec3 arm, math::Vec3 change) {
+    const double inverseMass = 1.0 / body.getMass();
     const math::Mat3 inverseInertia = body.getInverseInertia();
-    static constexpr std::array<math::Vec3, 3> kAxes{math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 1.0F}};
-    std::array<math::Vec3, 3> columns{};
-    for (std::size_t axis = 0; axis < kAxes.size(); ++axis) {
-        const math::Vec3 push = kAxes[axis];
-        columns[axis] = push * inverseMass + math::Vec3::cross(inverseInertia * math::Vec3::cross(arm, push), arm);
-    }
+    const math::DVec3 reach = math::DVec3::fromVec3(arm);
+    const auto respond = [&](math::DVec3 push) { return push * inverseMass + math::DVec3::cross(multiply(inverseInertia, math::DVec3::cross(reach, push)), reach); };
+    const math::DVec3 x = respond({1.0, 0.0, 0.0});
+    const math::DVec3 y = respond({0.0, 1.0, 0.0});
+    const math::DVec3 z = respond({0.0, 0.0, 1.0});
 
-    return math::Mat3::fromColumns(columns[0], columns[1], columns[2]).getInverse();
+    const double pivotX = std::max(x.x, inverseMass);
+    const double shareXy = x.y / pivotX;
+    const double shareXz = x.z / pivotX;
+    const double pivotY = std::max(y.y - shareXy * x.y, inverseMass);
+    const double shareYz = (y.z - shareXy * x.z) / pivotY;
+    const double pivotZ = std::max(z.z - shareXz * x.z - shareYz * shareYz * pivotY, inverseMass);
+
+    const double restY = change.y - shareXy * change.x;
+    const double restZ = change.z - shareXz * change.x - shareYz * restY;
+    const double impulseZ = restZ / pivotZ;
+    const double impulseY = restY / pivotY - shareYz * impulseZ;
+    const double impulseX = change.x / pivotX - shareXy * impulseY - shareXz * impulseZ;
+    return math::DVec3{impulseX, impulseY, impulseZ}.toVec3();
+}
+
+math::DVec3 Grabber3D::multiply(const math::Mat3& matrix, math::DVec3 value) noexcept {
+    return math::DVec3::fromVec3(matrix.getColumn(0)) * value.x + math::DVec3::fromVec3(matrix.getColumn(1)) * value.y + math::DVec3::fromVec3(matrix.getColumn(2)) * value.z;
 }
 
 // The point that the grabber pulls toward lies in the world, so it moves with its origin.

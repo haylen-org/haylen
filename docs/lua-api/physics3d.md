@@ -1153,7 +1153,7 @@ end
 
 ### grabber:grab(ray)
 
-Takes the first body that the `Ray3D` hits when that body is dynamic, holds it by the point it hit, aims at that point and returns `true`, or returns `false`. The call `grabber:grab(body, point)` takes a body by a point instead, and a body that is not a live dynamic body of the world raises `A 3D grabber takes a live dynamic body of its world.`.
+Takes the first body that the `Ray3D` hits when that body is dynamic, holds it by the point it hit, aims at that point and returns `true`, or returns `false`. The call `grabber:grab(body, point)` takes a body by a point instead, and a body that is not a live dynamic body of the world raises `A 3D grabber takes a live dynamic body of its world.`. The point may lie outside the body, such as the end of a pole that nobody sees, and follows as calmly there. Only hundreds of meters beside a body as thin as a rod of 2 cm radius do the 32 bits of the numbers of a step let the point shake.
 
 ```lua
 local took = hand:grab(ray)

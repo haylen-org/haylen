@@ -9,6 +9,7 @@
 #include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -17,7 +18,7 @@ namespace haylen::physics3d {
 
 class PhysicsWorld3D;
 
-// A hand that drags a dynamic body of a 3D world with a mouse, a finger or a controller. It holds the body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, which acts on the point with the mass that the point has, the weight of the body and its turn around its center of mass, so a point far from the center of mass follows as calmly as one on it at any step, and whose push stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it pulls flies off. A body that stops being dynamic or is destroyed slips out of the hand. The grabber acts every step of its world until it is destroyed, so it must go before its world.
+// A hand that drags a dynamic body of a 3D world with a mouse, a finger or a controller. It holds the body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, which acts on the point with the mass that the point has, the weight of the body and its turn around its center of mass, so a point far from the center of mass, even far outside a thin body, follows as calmly as one on it at any step, and whose push stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it pulls flies off. A body that stops being dynamic or is destroyed slips out of the hand. The grabber acts every step of its world until it is destroyed, so it must go before its world.
 class Grabber3D final : public WorldHelper3D {
   public:
     // The spring pulls with its frequency in hertz and its damping ratio, where 1 stops without a swing.
@@ -86,7 +87,10 @@ class Grabber3D final : public WorldHelper3D {
     static constexpr std::uint64_t kNothing = ~std::uint64_t{0};
 
     static void check(const Options& value);
-    [[nodiscard]] static math::Mat3 getEffectiveMass(const Body3D& body, math::Vec3 arm);
+
+    // The impulse at the point of the body at the arm from its center of mass that changes the velocity of that point by `change`.
+    [[nodiscard]] static math::Vec3 getImpulse(const Body3D& body, math::Vec3 arm, math::Vec3 change);
+    [[nodiscard]] static math::DVec3 multiply(const math::Mat3& matrix, math::DVec3 value) noexcept;
     void update(float deltaSeconds);
     void shift(math::Vec3 offset);
 
