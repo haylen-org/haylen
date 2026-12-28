@@ -123,7 +123,7 @@ class Http final {
       public:
         virtual ~Interceptor() = default;
 
-        // Changes the request before it leaves, or returns a response of its own, such as one from a cache, which answers the request without a server and without the interceptors after it. The number is the one of `Transfer::getNumber`. What it throws fails the request with the code `Callback`.
+        // Changes the request before it leaves, or returns a response of its own, such as one from a cache, which answers the request without a server and without the interceptors after it. The timeout runs from the moment that the request was sent, so a change of it has no effect. The number is the one of `Transfer::getNumber`. What it throws fails the request with the code `Callback`.
         [[nodiscard]] virtual std::optional<Response> prepare(std::uint64_t number, Request& request) = 0;
 
         // Hears how a request that it prepared ended, with the request as it left. A request whose body its caller streams hands over the head of its response with an empty body. What it throws reaches the engine as an error.
@@ -173,10 +173,6 @@ class Http final {
 
     // Adds an interceptor after the ones added before, which prepares the requests that leave from the next one on and hears how they ended, until its owner ends. Call it on the frame thread.
     void addInterceptor(std::shared_ptr<Interceptor> interceptor, core::Lifetime owner);
-
-    [[nodiscard]] const std::string& getFailureHint() const noexcept {
-        return failureHint;
-    }
 
   private:
     static const Options& kDefaultOptions;

@@ -335,7 +335,7 @@ const haylen::net::HttpInterceptorsClient interceptors = engine.getClient<haylen
 const HaylenHandle added = interceptors.add("game-services.SignIn", signIn.getClient(), owner);
 ```
 
-A C++ app adds a `haylen::net::Http::Interceptor` to a client of its own with `addInterceptor(interceptor, owner)`, whose `prepare(number, request)` changes the `Request` in place or returns a `Response`, and what it throws fails the request with the code `callback`.
+A C++ app adds a `haylen::net::Http::Interceptor` to a client of its own with `addInterceptor(interceptor, owner)`, whose `prepare(number, request)` changes the `Request` in place or returns a `Response`, and what it throws fails the request with the code `callback`. The timeout alone does not change there, since it runs from the moment that the request was sent.
 
 ## WebSockets
 

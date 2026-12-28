@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/FileSystemsClient.hpp"
@@ -45,8 +46,10 @@ void RemoteFilesPlugin::stop(core::Engine&) {
     files->close("The app stopped, so its files of the network closed.");
 
     // The work that waits for the bytes of a file holds that file, so the last update lets both go.
-    files->update();
+    core::FailureList failures;
+    failures.attempt([this] { files->update(); });
     files.reset();
+    failures.raise();
 }
 
 } // namespace haylen::net

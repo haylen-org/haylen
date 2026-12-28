@@ -484,8 +484,8 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         return slots.contains(block) || pending.contains(block) || requested.contains(block);
     }
 
-    // Copies the bytes at the offset that arrived, up to the end of their block, from the cache, the memory of a block on its way to the cache or the block that gathers, and returns how many.
-    [[nodiscard]] std::size_t copy(std::uint64_t offset, std::span<std::uint8_t> target) {
+    // Copies the bytes at the offset that arrived, up to the end of their block, from the cache, the memory of a block on its way to the cache or the block that gathers, and returns how many. The lock of the mutex opens while the disk reads, so the frame thread never waits for the disk.
+    [[nodiscard]] std::size_t copy(std::unique_lock<std::mutex>& lock, std::uint64_t offset, std::span<std::uint8_t> target) {
         const std::uint64_t block = offset / kBlockBytes;
         const auto within = static_cast<std::size_t>(offset % kBlockBytes);
         const std::size_t wanted = std::min<std::size_t>(target.size(), static_cast<std::size_t>(getBlockBytes(block)) - within);
@@ -497,16 +497,14 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         }
 
         if (const auto found = slots.find(block); found != slots.end()) {
-            const std::scoped_lock lock(fileMutex);
-            file.seekg(static_cast<std::streamoff>(found->second * kBlockBytes + within));
-            file.read(reinterpret_cast<char*>(target.data()), static_cast<std::streamsize>(wanted));
-            if (!file.good()) {
-                file.clear();
-                throw std::runtime_error(std::format("The cache of the file \"{}\" could not be read from the disk of the app.", address));
-            }
+            const std::size_t slot = found->second;
+            slotUses[slot] = ++tick;
+            lock.unlock();
+            readSlot(slot, within, target.first(wanted));
+            lock.lock();
 
-            slotUses[found->second] = ++tick;
-            return wanted;
+            // A later block may have taken the slot while the disk read.
+            return slotBlocks[slot] == block ? wanted : copy(lock, offset, target);
         }
 
         for (const std::shared_ptr<Fetch>& fetch : fetches) {
@@ -537,6 +535,16 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         return true;
     }
 
+    void readSlot(std::size_t slot, std::size_t within, std::span<std::uint8_t> target) {
+        const std::scoped_lock lock(fileMutex);
+        file.seekg(static_cast<std::streamoff>(slot * kBlockBytes + within));
+        file.read(reinterpret_cast<char*>(target.data()), static_cast<std::streamsize>(target.size()));
+        if (!file.good()) {
+            file.clear();
+            throw std::runtime_error(std::format("The cache of the file \"{}\" could not be read from the disk of the app.", address));
+        }
+    }
+
     [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::uint8_t> target) {
         const core::PluginCalls::Wait wait(mutex, changed);
         std::unique_lock lock(mutex);
@@ -558,7 +566,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
             request(at);
             const std::span<std::uint8_t> rest = target.subspan(done, static_cast<std::size_t>(std::min<std::uint64_t>(target.size() - done, size - at)));
-            const std::size_t count = copy(at, rest);
+            const std::size_t count = copy(lock, at, rest);
             if (count > 0) {
                 done += count;
                 deadline = std::chrono::steady_clock::now() + options.timeout;
@@ -751,7 +759,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     // The answers of one `serve`, which only the frame thread touches.
     std::vector<Answer> answers;
 
-    // Guards the file of the cache, which a reader takes while it holds the mutex above and a write takes alone.
+    // Guards the file of the cache, which nobody takes while it holds the mutex above.
     std::mutex fileMutex;
     std::fstream file;
 };

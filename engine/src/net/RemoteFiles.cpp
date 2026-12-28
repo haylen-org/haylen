@@ -10,6 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Failure.hpp"
+#include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/PackageReader.hpp"
 
@@ -131,11 +132,13 @@ void RemoteFiles::update() {
         }
     }
 
+    core::FailureList failures;
     for (const std::shared_ptr<RemoteFile>& file : serving) {
-        file->serve();
+        failures.attempt([&file] { file->serve(); });
     }
 
     serving.clear();
+    failures.raise();
 }
 
 void RemoteFiles::close(const std::string& reason) {

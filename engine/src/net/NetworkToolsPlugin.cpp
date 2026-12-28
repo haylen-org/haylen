@@ -100,8 +100,9 @@ void NetworkToolsPlugin::startRecordings() {
     // clang-format on
 }
 
-void NetworkToolsPlugin::save(std::uint32_t player, std::vector<std::byte> bytes) const {
-    const std::string path = std::format("{}/{}-player-{}{}", kRecordingFolder, debug::DebugPlugin::makeCaptureName(), player, kRecordingExtension);
+void NetworkToolsPlugin::save(std::uint32_t player, std::vector<std::byte> bytes) {
+    ++savedRecordings;
+    const std::string path = std::format("{}/{}-{}-player-{}{}", kRecordingFolder, debug::DebugPlugin::makeCaptureName(), savedRecordings, player, kRecordingExtension);
     const std::span<const std::uint8_t> written(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
     // clang-format off
     static_cast<void>(owner->getStorage().writeAsync(path, {written.begin(), written.end()}, [path](const core::Result<void>& result) {

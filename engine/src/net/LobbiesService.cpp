@@ -73,6 +73,7 @@ void LobbiesService::stop() noexcept {
 LobbyConnectionClient LobbiesService::connect(std::string_view name, PeerClient peer, const LobbiesClient::ConnectOptions& options) {
     Peer taken(peer);
     LobbyConnection::Options settings{.playerName = std::string(options.playerName), .direct = !options.relayedOnly, .iceServers = ContractArguments::readIceServers(options.iceServers), .localAddresses = options.localAddresses};
+    ContractArguments::set(settings.timeout, options.timeout);
     std::shared_ptr<LobbyConnection> connection = ContractArguments::checked([&] { return plugin.connectLobbies(name, std::move(taken), std::move(settings), {}); });
     connections.push_back(std::make_unique<HeldConnection>(*this, std::move(connection)));
     return connections.back()->getClient();

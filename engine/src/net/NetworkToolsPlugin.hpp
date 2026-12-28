@@ -57,7 +57,7 @@ class NetworkToolsPlugin final : public core::Plugin {
     [[nodiscard]] std::string runCommand(const core::Json& arguments);
     [[nodiscard]] std::string describeState() const;
     void startRecordings();
-    void save(std::uint32_t player, std::vector<std::byte> bytes) const;
+    void save(std::uint32_t player, std::vector<std::byte> bytes);
 
     HaylenObject netObject{};
     HaylenObject debugObject{};
@@ -65,6 +65,9 @@ class NetworkToolsPlugin final : public core::Plugin {
     NetPlugin* net = nullptr;
     bool windowVisible = false;
     bool recording = false;
+
+    // The recordings that stop together share a time, so their count tells their files apart.
+    std::uint32_t savedRecordings = 0;
 };
 
 } // namespace haylen::net
