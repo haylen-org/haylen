@@ -32,6 +32,9 @@ export class AppPage {
     // The place of the element that a node of the accessibility tree describes, where the text of an element has the place of the element itself.
     static kPlace = "function () { const element = this.nodeType === Node.TEXT_NODE ? this.parentElement : this; const box = element.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; }";
 
+    // Whether the splash of the page gave way to the app, which takes no press under it.
+    static kShowsApp = "document.getElementById('splash')?.classList.contains('hidden') ?? true";
+
     // Keeps the function that the page gives the Launch Handler API, which the browser hands the files that open an installed web app.
     static kKeepFileConsumer = "if (window.LaunchQueue !== undefined) { const give = LaunchQueue.prototype.setConsumer; LaunchQueue.prototype.setConsumer = function (consumer) { window.haylenFileConsumer = consumer; give.call(this, consumer); }; }";
 
@@ -122,8 +125,14 @@ export class AppPage {
         return this.waitUntil(`The page still shows "${name}" after ${seconds} seconds.`, async () => (await this.element(name)) === null, seconds);
     }
 
-    // The middle of the element with the name, in the pixels of the page.
+    // Waits until the splash of the page gives way to the app, which a person sees before they press anything.
+    waitForApp() {
+        return this.waitUntil("The splash still covers the app.", () => this.session.evaluate(AppPage.kShowsApp));
+    }
+
+    // The middle of the element with the name, in the pixels of the page, once the page shows the app.
     async point(name) {
+        await this.waitForApp();
         const element = await this.waitFor(name);
         const { object } = await this.session.send("DOM.resolveNode", { backendNodeId: element.id });
         const answer = object === undefined ? {} : await this.session.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: AppPage.kPlace, returnByValue: true });
