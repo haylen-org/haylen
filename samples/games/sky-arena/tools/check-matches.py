@@ -149,7 +149,7 @@ class MatchChecker:
         parser = argparse.ArgumentParser(description="Plays the online modes of the game between machines and compares what each device saw.")
         parser.add_argument("--address", required=True, help="The address of the server, as the players reach it, with its first port when it is not 7400.")
         parser.add_argument("--server", required=True, metavar="COMMAND", help='The command that runs the server, with "{arguments}" where the launch arguments go.')
-        parser.add_argument("--host", required=True, metavar="COMMAND", help="The command that runs the player who hosts the duels and the parties.")
+        parser.add_argument("--host", required=True, metavar="COMMAND", help="The command that runs the player who hosts the duels and the squads.")
         parser.add_argument("--player", required=True, action="append", metavar="MACHINE/NAME=COMMAND", help="A device that plays. The devices of one machine play in turns. The option repeats.")
         parser.add_argument("--cleanup", action="append", default=[], metavar="COMMAND", help="A command that runs at the end, such as the one that uninstalls the app. The option repeats.")
         parser.add_argument("--mode", action="append", choices=MatchChecker.MODES, help="A mode to play instead of all three. The option repeats.")
