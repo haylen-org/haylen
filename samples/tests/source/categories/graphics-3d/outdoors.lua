@@ -30,17 +30,26 @@ function outdoors.grid(size, cells)
     return graphics3d.newMesh({positions = positions, normals = normals, indices = indices})
 end
 
--- A flat round grid that faces up around the point `middle`, from a fan at its middle out to the radius `reach` in meters, with `segments` cells around each ring and rings that widen with their distance from the middle so every cell stays about square. A surface that waves move keeps its detail near a camera above the middle and reaches the horizon with few cells. The optional table `shape` turns it into land: `height(x, z)` gives the height of each place, whose slope turns its normal, and `color(place)` its color.
-function outdoors.disc(middle, reach, segments, shape)
+-- The least that two rings of a round grid lie apart, in meters, and the angle of four pixels of a view 1080 pixels high.
+outdoors.nearest = 0.3
+outdoors.fourPixels = 0.0034
+
+-- The radii of the rings of a round grid. The rings widen with their distance from the middle, so its cells stay about square, and faster far out for a flat surface under an eye at the height `eye`, which sees it edge on there and would press many rings into one pixel.
+function outdoors.radii(reach, segments, eye)
     local radii = {}
-    local growth = 1 + math.pi * 2 / segments
-    local radius = 0.25
+    local radius = outdoors.nearest
     while radius < reach do
         radii[#radii + 1] = radius
-        radius = radius * growth
+        radius = radius + math.max(outdoors.nearest, radius * 2 * math.pi / segments, eye and radius * radius * outdoors.fourPixels / eye or 0)
     end
     radii[#radii + 1] = reach
+    return radii
+end
 
+-- A flat round grid that faces up around the point `middle`, from a fan at its middle out to the radius `reach` in meters, with `segments` cells around each ring. A surface that waves move keeps its detail near a camera above the middle and reaches the horizon with few cells, and a calm one, whose waves are far lower than its lowest eye, gives the height of that eye as `eye` of the table `look` and takes fewer still. The table `look` of land gives the height of each place as `height(x, z)`, whose slope turns its normal, and its color as `color(place)`.
+function outdoors.disc(middle, reach, segments, look)
+    local radii = outdoors.radii(reach, segments, look.eye)
+    local shape = look.height and look
     local positions, normals, indices = {}, {}, {}
     local colors = shape and {}
     outdoors.addPlace(positions, normals, colors, middle.x, middle.z, shape)

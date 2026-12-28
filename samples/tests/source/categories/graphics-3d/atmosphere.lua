@@ -50,7 +50,7 @@ Atmosphere.altitudes = {{id = '0', text = 'Sea level'}, {id = '4', text = '4 km'
 -- Where the person stands on the pier, how far the sea reaches from there and the cells around each ring of the sea, which the water reads to fade out the waves that its cells are too coarse for.
 Atmosphere.eyeAt = m.vec3(0, 2.5, 10)
 Atmosphere.reach = 900
-Atmosphere.segments = 192
+Atmosphere.segments = 96
 
 -- The days of the year of the stepper, by the first of January as day 1.
 Atmosphere.days = {{id = '80', text = 'March 21'}, {id = '172', text = 'June 21'}, {id = '266', text = 'September 23'}, {id = '355', text = 'December 21'}}
@@ -269,7 +269,7 @@ function Atmosphere:buildLand()
     self:plantPines(height)
 end
 
--- Pines on the grass of the headlands at random places, each turned and sized at random, whose crowns narrow in three tiers.
+-- Pines on the grass of the headlands at random places, each turned and sized at random, whose crowns narrow in three tiers of few faces, since thousands of them stand far across the bay, too far for their shadows to tell.
 function Atmosphere:plantPines(height)
     local random = m.random(5)
     local places = {}
@@ -294,12 +294,12 @@ function Atmosphere:plantPines(height)
         copies[first + 13], copies[first + 14], copies[first + 15], copies[first + 16] = place.x, place.y, place.z, 1
     end
 
-    local crown = graphics3d.newMesh(graphics3d.primitives.lathe({m.vec2(0, 0.14), m.vec2(0.23, 0.14), m.vec2(0.1, 0.44), m.vec2(0.18, 0.42), m.vec2(0.07, 0.7), m.vec2(0.12, 0.68), m.vec2(0, 1)}, {segments = 9}))
-    local trunk = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 0.025, bottomRadius = 0.035, height = 0.4, radialSegments = 7, capped = false}))
+    local crown = graphics3d.newMesh(graphics3d.primitives.lathe({m.vec2(0.23, 0.14), m.vec2(0.1, 0.44), m.vec2(0.18, 0.42), m.vec2(0.07, 0.7), m.vec2(0.12, 0.68), m.vec2(0, 1)}, {segments = 5}))
+    local trunk = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 0.025, bottomRadius = 0.035, height = 0.4, radialSegments = 3, capped = false}))
     local needles = graphics3d.newMaterial({baseColor = m.color('#FF3F6B3A'), roughness = 0.9})
     local bark = graphics3d.newMaterial({baseColor = m.color('#FF6B4E36'), roughness = 0.95})
-    self.world:setBatch(self.world:add({mesh = crown, materials = {needles}}), copies)
-    self.world:setBatch(self.world:add({mesh = trunk, materials = {bark}}), copies)
+    self.world:setBatch(self.world:add({mesh = crown, materials = {needles}, castsShadows = false}), copies)
+    self.world:setBatch(self.world:add({mesh = trunk, materials = {bark}, castsShadows = false}), copies)
 end
 
 -- A calm sea that mirrors the headlands, the lighthouse and the sky, on rings that reach the horizon.
@@ -308,8 +308,8 @@ function Atmosphere:buildSea()
     surface:set('water_color', {0.012, 0.07, 0.09, 0.94})
     surface:set('water_surface', {0.05, 0.2, 1.2, 0.35})
     surface:set('water_foam', {0.9, 0.95, 1, 0.9})
-    surface:set('water_grid', {0, 2 * math.pi / Atmosphere.segments, 0, 0})
-    self.world:add({mesh = outdoors.disc(Atmosphere.eyeAt, Atmosphere.reach, Atmosphere.segments), materials = {surface}, castsShadows = false})
+    surface:set('water_grid', {outdoors.nearest, 2 * math.pi / Atmosphere.segments, 0, 0})
+    self.world:add({mesh = outdoors.disc(Atmosphere.eyeAt, Atmosphere.reach, Atmosphere.segments, {eye = Atmosphere.eyeAt.y}), materials = {surface}, castsShadows = false})
     local waves = m.gerstnerWaves3d({{direction = {0.3, 1}, wavelength = 11, amplitude = 0.07, steepness = 0.25}, {direction = {-0.6, 1}, wavelength = 5, amplitude = 0.025}})
     self.sea = self.world:addWater({material = surface, waves = waves, level = 0, reflections = 'planar'})
 end

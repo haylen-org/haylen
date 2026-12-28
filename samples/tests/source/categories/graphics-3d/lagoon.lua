@@ -26,8 +26,8 @@ Lagoon.eyes = {
 
 -- How far the bed and the water reach from the middle of the lagoon, the cells around each ring of both and the place of the near plane of the camera, whose height the waves cross in the view at the water line.
 Lagoon.reach = 150
-Lagoon.bedSegments = 160
-Lagoon.waterSegments = 384
+Lagoon.bedSegments = 96
+Lagoon.waterSegments = 128
 Lagoon.nearPlane = 0.2
 
 -- The depth of the bed, the islet with its middle, its flat top and the foot of its slope, and the shore that rises toward the camera, all in meters.
@@ -156,7 +156,7 @@ function Lagoon:buildWater()
     self.lagoonMaterial:set('water_foam', {0.9, 0.95, 1, 0.4})
     self.lagoonMaterial:set('water_surface', {0.04, 0.12, 1.5, 0.4})
     self.lagoonMaterial:set('water_transmission', {0.85, 1.5, 9, 0})
-    self.world:add({mesh = outdoors.disc(m.vec3(0, 0, 0), Lagoon.reach, Lagoon.waterSegments), materials = {self.lagoonMaterial}, castsShadows = false})
+    self.world:add({mesh = outdoors.disc(m.vec3(0, 0, 0), Lagoon.reach, Lagoon.waterSegments, {eye = Lagoon.eyes.shore.at.y}), materials = {self.lagoonMaterial}, castsShadows = false})
     self.water = self.world:addWater({material = self.lagoonMaterial, waves = self.waves, level = 0, reflections = 'planar', caustics = true, wakeArea = 24, wakeCenter = Lagoon.course.center})
 end
 

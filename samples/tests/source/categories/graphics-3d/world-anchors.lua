@@ -86,7 +86,7 @@ end
 function WorldAnchors:buildLand()
     -- The colors of the points of a mesh are in linear light.
     local light, dark, earth = m.colorSpace.decode(m.color('#FF86C24E'), 'srgb'), m.colorSpace.decode(m.color('#FF5F9E3A'), 'srgb'), m.colorSpace.decode(m.color('#FFD2A968'), 'srgb')
-    local mesh = outdoors.disc(m.vec3(0, 0, 0), kReach, 192, {
+    local mesh = outdoors.disc(m.vec3(0, 0, 0), kReach, 128, {
         height = function(x, z)
             local rise = m.smoothstep(kGreen, kReach * 0.6, m.vec2(x, z):length())
             return rise * kHill * (1 + 0.6 * self.noise:fractal(x / 50, z / 50, 3))

@@ -4726,7 +4726,7 @@ local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
 
 local surface = graphics3d.newMaterial({preset = 'water'})
-local grid = graphics3d.newMesh(graphics3d.primitives.plane({size = m.vec2(200, 200), widthSegments = 256, depthSegments = 256}))
+local grid = graphics3d.newMesh(graphics3d.primitives.plane({size = m.vec2(200, 200), widthSegments = 100, depthSegments = 100}))
 world:add({mesh = grid, materials = {surface}, castsShadows = false})
 local sea = world:addWater({material = surface, spectrum = {direction = {1, 0.4}, windSpeed = 9}})
 ```
