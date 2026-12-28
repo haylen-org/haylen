@@ -1512,6 +1512,7 @@ The rules of the repository need no build either. The tests of `tools/tests/repo
 - That the engine holds no capability that only some apps need and declares no permission, through `EngineBoundaryTest`.
 - That every entry of another language runs through its guard, through `BoundaryEntriesTest` and `LuaEntriesTest`, that every public header reaches Lua, through `LuaReachTest`, and that every service of the plugin contract says how Lua reaches it, through `ContractTest`.
 - That the R8 rules of the Android library keep every class and method that the runtime looks up by name, through `AndroidKeepRulesTest`.
+- That the C++ of the Android runtime and the Java of the engine agree on the types of every method that the runtime looks up, of what each call passes and reads, and of every native method, through `AndroidJniTest`, since JNI ends the process of an app where they differ and no compiler compares them. The type that C++ casts a returned object to, and the JNI of dependencies, stay out of its reach.
 - That every enum names all its values in its one table, through `EnumNamesTest`.
 - That a block of a shader that apps fill keeps one size in every variant, through `ShaderBlocksTest`, and that every theme file follows its schema, through `ThemesTest`.
 - That the test port reaches the engine only through its public headers.
