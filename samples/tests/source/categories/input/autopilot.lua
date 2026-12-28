@@ -97,20 +97,9 @@ function Autopilot:steerAction(wanted)
     end
 end
 
--- The stick rests until the test shows alone and as the person goes back, so it never moves the focus of the list that a transition shows beside the test.
-function Autopilot:enterTransitionFinished()
-    self.alone = true
-end
-
-function Autopilot:cancel()
-    self.flying = false
-    self.pad:write({})
-    Autopilot.super.cancel(self)
-end
-
--- Writes the whole state of the virtual gamepad once in every frame: a stick that turns in a circle and the south button that fires now and then. It holds still while the greeting types, so its stick never moves the focus away from the field.
+-- Writes the whole state of the virtual gamepad once in every frame: a stick that turns in a circle and the south button that fires now and then. It holds still while the play area is without the focus, so it never moves the focus among the controls, of a field that types or of the list of tests.
 function Autopilot:writePad(dt)
-    if not self.alone or not self.flying or self.typing then
+    if not self.flying or ui.focusOwner() ~= 'playArea' then
         self.pad:write({})
         if self.source then
             self.source:update(0, {0, 0})
