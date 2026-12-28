@@ -1,0 +1,54 @@
+{
+    "name": "Haylen Marble",
+    "identifier": "com.haylen.app.marble",
+    "version": "1.0.0",
+    "category": "game",
+    "kind": "cpp",
+    "cpp": {
+        "sources": ["src"],
+        "includeDirectories": ["src"]
+    },
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Marble",
+        "width": 1280,
+        "height": 720,
+        "resizable": true,
+        "maxPixelDensity": 2,
+        "statusBar": "hidden",
+        "systemGestures": "deferred"
+    },
+    "design": {
+        "width": 1280,
+        "height": 720,
+        "scaling": "none"
+    },
+    "ui": {
+        "scaleMode": "physical"
+    },
+    "splash": {
+        "background": "#FFBFEAF2"
+    },
+    "clearColor": "#FFBFEAF2",
+    "localization": {
+        "folder": "locale",
+        "fallback": "en"
+    },
+    "physics3d": {
+        "gravity": [0, -14, 0],
+        "interpolate": true,
+        "enhancedInternalEdgeRemoval": true,
+        "categories": ["world", "marble", "crowns"]
+    },
+    "graphics3d": {
+        "features": ["materialTextures", "screenEffects", "shadows", "vertexColors", "worldEffects"]
+    },
+    "models": {
+        "profiles": {
+            "copies": {"weld": true, "optimize": true, "quantize": true, "levels": [0.5]}
+        },
+        "rules": [
+            {"match": "models/still/**", "profile": "copies"}
+        ]
+    }
+}

@@ -1,0 +1,1 @@
+{"texture": "star.png", "rate": 0, "maxParticles": 64, "lifetime": [0.4, 0.75], "speed": [2.5, 5], "spread": 6.2832, "gravity": [0, -5, 0], "damping": 1.6, "startSize": [0.24, 0.38], "endSize": 0.04, "spin": [-6, 6], "colors": ["#FFFFF1A0", "#FFFF8A5C", "#00F0473E"]}

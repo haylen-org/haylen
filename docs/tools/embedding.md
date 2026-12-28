@@ -267,6 +267,8 @@ haylen app run ~/apps/my-game
 haylen app run ~/apps/my-game --target ios-simulator
 ```
 
+The sample [Haylen Marble](../../samples/cpp/marble-isles/README.md) in `samples/cpp/marble-isles` is a whole game in C++ to read: 3D scenes with physics, shaders and particles, menus, sounds, saved progress and two plugins of the app, in small classes with one job each.
+
 The sample `samples/cpp/embedding` shows both sides of a C++ app. Its `haylen.json` names it `cpp` with its `src/` sources, so `haylen app run samples/cpp/embedding` builds it through the backends like any app. Its `CMakeLists.txt` is a CMake project of its own, which the tooling never reads, and which adds the engine from the checkout that `HAYLEN_ENGINE_SOURCE` names, in the way that its cache variable `CPP_EMBEDDING_MODE` picks: `subdirectory`, `cpm` or `package`. That project builds the app with the `CPP` option of `haylen_add_app`:
 
 ```cmake

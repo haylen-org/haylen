@@ -1,0 +1,85 @@
+#include "scenes/MenuScene.hpp"
+
+#include <string>
+
+#include "app/Sounds.hpp"
+#include "haylen/2d/graphics/SceneTransition2D.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/ui/Navigation.hpp"
+#include "haylen/ui/Ui.hpp"
+#include "scenes/PlayScene.hpp"
+#include "ui/CoursesPage.hpp"
+#include "ui/SettingsPage.hpp"
+#include "ui/TitlePage.hpp"
+
+namespace marble {
+
+using haylen::core::Engine;
+using haylen::core::Json;
+using haylen::ui::NavigationTransition;
+using haylen::ui::Presentation;
+using haylen::ui::Ui;
+
+void MenuScene::load(Engine& engine, haylen::core::SceneLoad&) {
+    backdrop = std::make_unique<Backdrop>(engine, course);
+}
+
+void MenuScene::enter(Engine& engine, const haylen::core::Variant&) {
+    engine.getService<Sounds>().playMusic("menu");
+
+    Ui& ui = engine.getService<Ui>();
+    const Json tree{{"kind", "stack"}, {"id", "pages"}, {"align", "stretch"}};
+    const auto frame = ui.createGui(tree, haylen::ui::Placement::Safe);
+    ui.mount(frame, 0, shared_from_this(), getLifetime());
+
+    const auto title = std::make_shared<TitlePage>(engine);
+    title->chosen.connect([this, &engine](std::string_view id) { choose(engine, id); });
+    pages = ui.getNavigation().createStack({.gui = frame, .node = "pages"}, title);
+    if (startsWithCourses) {
+        openCourses(engine);
+    }
+}
+
+void MenuScene::choose(Engine& engine, std::string_view id) {
+    if (id == "play") {
+        openCourses(engine);
+    } else if (id == "settings") {
+        static_cast<void>(engine.getService<Ui>().getNavigation().present(std::make_shared<SettingsPage>(engine), {.style = std::string(Presentation::kDialog)}));
+    } else if (id == "quit") {
+        engine.quit();
+    }
+}
+
+void MenuScene::openCourses(Engine& engine) {
+    const auto page = std::make_shared<CoursesPage>(engine, course);
+
+    // clang-format off
+    page->turned.connect([this, &engine](std::size_t next) {
+        course = next;
+        backdrop = std::make_unique<Backdrop>(engine, course);
+    });
+    page->chosen.connect([this, &engine](std::string_view id) {
+        if (id == "back") {
+            pages->pop();
+            return;
+        }
+
+        const auto fade = haylen::graphics2d::SceneTransition2D::fade(0.6F, haylen::math::Color::white());
+        engine.getService<haylen::core::SceneManager>().replace(std::make_shared<PlayScene>(course), {.transition = fade});
+    });
+    // clang-format on
+
+    pages->push(page, {.effect = std::string(NavigationTransition::kFade)});
+}
+
+void MenuScene::update(Engine&, float seconds) {
+    backdrop->update(seconds);
+}
+
+void MenuScene::render(Engine&) {
+    backdrop->render();
+}
+
+} // namespace marble

@@ -1,0 +1,1 @@
+{"texture": "streak.png", "rate": 26, "maxParticles": 96, "lifetime": [0.4, 0.62], "speed": [9, 13], "direction": [0, 0, -1], "spread": 0.05, "shape": "box", "shapeSize": [1.8, 1.7, 0.2], "facing": "velocity", "stretch": 0.10, "startSize": [0.05, 0.10], "endSize": 0.03, "colors": ["#00FFFFFF", "#CCFFFFFF", "#00FFFFFF"]}

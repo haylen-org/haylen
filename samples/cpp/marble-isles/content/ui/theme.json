@@ -1,0 +1,71 @@
+{
+    "name": "marble",
+    "imageFilter": "linear",
+    "fontFiles": {
+        "lilita": "fonts/lilita-one-regular.ttf"
+    },
+    "fonts": {
+        "body": {"font": "lilita", "size": 24},
+        "caption": {"font": "lilita", "size": 20},
+        "button": {"font": "lilita", "size": 27},
+        "heading": {"font": "lilita", "size": 30},
+        "title": {"font": "lilita", "size": 44}
+    },
+    "colors": {
+        "window": "#FF1E2138",
+        "panel": "#FF2F3352",
+        "raised": "#FF3A4066",
+        "overlay": "#701E1B33",
+        "text": "#FFFFFFFF",
+        "textMuted": "#FFC3C8E6",
+        "textDisabled": "#FF7A80A0",
+        "accent": "#FF2F86F6",
+        "accentHover": "#FF4A9AFF",
+        "accentStrong": "#FF1F6AD0",
+        "onAccent": "#FFFFFFFF",
+        "accentText": "#FF7DB8FF",
+        "warning": "#FFFFC93C",
+        "warningText": "#FFFFD764",
+        "danger": "#FFF0473E",
+        "border": "#FF4A5078",
+        "borderStrong": "#FF15172A",
+        "hover": "#1AFFFFFF",
+        "pressed": "#590B0D1E",
+        "selection": "#552F86F6",
+        "focus": "#FFFFC93C"
+    },
+    "metrics": {
+        "controlHeight": 68,
+        "controlRadius": 20,
+        "controlPaddingX": 26,
+        "controlPaddingY": 10,
+        "itemSpacing": 12,
+        "panelPadding": 10,
+        "focusWidth": 4,
+        "iconSize": 40,
+        "sliderTrackHeight": 26,
+        "sliderKnobSize": 44,
+        "dialogWidth": 560
+    },
+    "surfaces": {
+        "panel": {"image": "ui/panel.svg", "slice": 44, "scale": 0.8, "padding": [20, 26, 26, 26]},
+        "card": {"image": "ui/panel.svg", "slice": 44, "scale": 0.55, "padding": [7, 14, 10, 12]},
+        "dialog": {"image": "ui/panel.svg", "slice": 44, "scale": 0.8, "padding": [20, 26, 26, 26]},
+        "button": {"image": "ui/button.svg", "slice": [36, 40, 44, 40], "scale": 0.62},
+        "buttonHover": {"image": "ui/button.svg", "slice": [36, 40, 44, 40], "scale": 0.62, "tint": "#FFE4EAFF"},
+        "buttonPressed": {"image": "ui/button-pressed.svg", "slice": [36, 40, 44, 40], "scale": 0.62},
+        "buttonPrimary": {"image": "ui/button-primary.svg", "slice": [36, 40, 44, 40], "scale": 0.62},
+        "buttonPrimaryHover": {"image": "ui/button-primary.svg", "slice": [36, 40, 44, 40], "scale": 0.62, "tint": "#FFE4EEFF"},
+        "buttonPrimaryPressed": {"image": "ui/button-primary-pressed.svg", "slice": [36, 40, 44, 40], "scale": 0.62},
+        "buttonDestructive": {"image": "ui/button-danger.svg", "slice": [36, 40, 44, 40], "scale": 0.62},
+        "buttonDestructiveHover": {"image": "ui/button-danger.svg", "slice": [36, 40, 44, 40], "scale": 0.62, "tint": "#FFFFE8E6"},
+        "buttonDestructivePressed": {"image": "ui/button-danger-pressed.svg", "slice": [36, 40, 44, 40], "scale": 0.62},
+        "track": {"image": "ui/track.svg", "slice": [0, 32, 0, 32], "scale": 0.42, "padding": 4},
+        "trackFill": {"image": "ui/track-fill.svg", "slice": [0, 32, 0, 32], "scale": 0.3, "colorize": true},
+        "knob": {"image": "ui/knob.svg"},
+        "stickBase": {"image": "ui/stick-base.svg"},
+        "stickKnob": {"image": "ui/stick-knob.svg"},
+        "touchButton": {"image": "ui/touch-button.svg", "tint": "#E6FFFFFF"},
+        "touchButtonPressed": {"image": "ui/touch-button-pressed.svg"}
+    }
+}
