@@ -4,6 +4,8 @@ import tempfile
 from collections import deque
 from pathlib import Path
 
+import numpy
+
 from haylen_art.png_image import Image
 
 
@@ -32,14 +34,13 @@ class PaintedSheet:
     @staticmethod
     def key(painted: Image) -> Image:
         """Turns the magenta of every pixel of a painting into transparency, unmixing it from the colors of the edges."""
-        result = Image.blank(painted.width, painted.height)
-        for index in range(painted.width * painted.height):
-            red, green, blue = painted.pixels[index * 4 : index * 4 + 3]
-            alpha = PaintedSheet.coverage(red, green, blue)
-            if alpha <= 0.02:
-                continue
-            result.pixels[index * 4 : index * 4 + 4] = PaintedSheet.unmixed(red, green, blue, alpha)
-        return result
+        colors = numpy.frombuffer(bytes(painted.pixels), numpy.uint8).reshape(-1, 4)[:, :3].astype(numpy.float64)
+        magenta = numpy.minimum(colors[:, 0], colors[:, 2]) - colors[:, 1] - 30
+        alphas = numpy.clip(1.0 - magenta / (PaintedSheet.FULL_MAGENTA - 30), 0.0, 1.0)[:, None]
+        shown = alphas > 0.02
+        unmixed = (colors - (1 - alphas) * (255, 0, 255)) / numpy.where(shown, alphas, 1.0)
+        keyed = numpy.where(shown, numpy.concatenate([numpy.rint(unmixed).clip(0, 255), numpy.rint(alphas * 255)], axis=1), 0)
+        return Image(painted.width, painted.height, bytearray(keyed.astype(numpy.uint8).tobytes()))
 
     @staticmethod
     def key_around(painted: Image) -> Image:
@@ -106,13 +107,9 @@ class PaintedSheet:
     @staticmethod
     def bounds(image: Image, threshold: int = VISIBLE) -> tuple[int, int, int, int]:
         """Returns the box of the pixels of an image whose alpha passes the threshold as left, top, right and bottom, inclusive."""
-        xs, ys = [], []
-        for y in range(image.height):
-            for x in range(image.width):
-                if image.alpha(x, y) > threshold:
-                    xs.append(x)
-                    ys.append(y)
-        return min(xs), min(ys), max(xs), max(ys)
+        shown = numpy.frombuffer(bytes(image.pixels[3::4]), numpy.uint8).reshape(image.height, image.width) > threshold
+        rows, columns = numpy.flatnonzero(shown.any(axis=1)), numpy.flatnonzero(shown.any(axis=0))
+        return int(columns[0]), int(rows[0]), int(columns[-1]), int(rows[-1])
 
     @staticmethod
     def cut(painted: Image, box: tuple[int, int, int, int], factor: float, margin: int = 6, around: bool = False) -> Image:
