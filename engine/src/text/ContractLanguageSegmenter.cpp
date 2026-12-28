@@ -174,7 +174,7 @@ void ContractLanguageSegmenter::collectScript(void* user, const void* item) {
 void ContractLanguageSegmenter::collectStart(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
-        static_cast<std::vector<std::uint32_t>*>(user)->push_back(static_cast<const HaylenTextLanguageSegmenterCharacterStart*>(item)->offset);
+        static_cast<std::vector<std::uint32_t>*>(user)->push_back(core::ContractStruct::read<LanguageSegmenterClient::CharacterStart>(item).offset);
     });
     // clang-format on
 }

@@ -11,6 +11,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
@@ -199,8 +200,7 @@ void WatchedPeer::forward(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
         const Reading& reading = *static_cast<const Reading*>(user);
-        const auto& event = *static_cast<const HaylenNetPeerEvent*>(item);
-        reading.peer.hear(PeerClient::Event::fromC(event));
+        reading.peer.hear(core::ContractStruct::read<PeerClient::Event>(item));
         reading.events.write(reading.events.user, item);
     });
     // clang-format on
