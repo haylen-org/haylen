@@ -23036,7 +23036,7 @@ O dono pediu exemplos no nível dos melhores jogos, e o que existe está amador:
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
-- **Progress:** Em trabalho: cada sample e cada categoria do projeto de testes percorridos só com o controle.
+- **Progress:** Os samples e 665 testes foram percorridos só com o controle, um a um, e a lista está feita. Oito correções estão na `main`. Faltam testar cinco: o foco que se perdia ao voltar no Haylen Photos e no painel do carro, e em algumas listas e gráficos. Depois falta um controle de verdade no Mac e na Apple TV.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -23046,7 +23046,7 @@ O dono quer jogar e navegar com joystick em todos os samples e testes, na web, n
 #### Acceptance criteria
 
 - [ ] Menu, lista, jogo, pausa e volta funcionam só com o controle em cada sample e em cada teste.
-- [ ] Uma lista com cada sample e categoria mostra o que foi conferido.
+- [x] Uma lista com cada sample e categoria mostra o que foi conferido.
 
 #### Testes pendentes
 
