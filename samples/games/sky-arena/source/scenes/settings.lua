@@ -25,8 +25,8 @@ function Settings:enter()
         end,
         ui.panel{
             width = 1040,
-            gap = 22,
-            ui.label{text = widgets.text('settings.title'), font = 'title', textAlign = 'center', align = 'stretch'},
+            gap = 14,
+            ui.label{text = widgets.text('settings.title'), font = 'heading', textAlign = 'center', align = 'stretch'},
             ui.settingsForm{
                 self:field('name', {maxLength = 14, autocapitalize = 'words', contentType = 'name'}),
                 self:field('server', {maxLength = 120, keyboard = 'url'}),

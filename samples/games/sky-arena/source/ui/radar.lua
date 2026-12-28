@@ -1,11 +1,11 @@
--- The round map in the corner and the arrows at the edge of the screen, which tell where the bases, the leader and the closest planes are.
+-- The round map in the corner and the arrows around the middle of the screen, which tell where the bases, the leader and the closest planes are.
 local graphics2d = require('haylen.graphics2d')
 local viewport = require('haylen.viewport')
 
 local Modes = require('rules.modes')
 local Sky = require('rules.sky')
 
-local Radar = {size = 118, outline = '#FF1E1B33', colors = {own = '#FFFFC93C', other = '#FFFF6B62', base = '#FFFFFFFF', crown = '#FFFFD23F'}, arrows = 4}
+local Radar = {size = 118, outline = '#FF1E1B33', colors = {own = '#FFFFFFFF', other = '#FFFF6B62', base = '#FF9FD8FF', crown = '#FFFFD23F'}, arrows = 4}
 
 function Radar.draw(match, stage)
     local world, own = match.world, stage.shown[match.slot]
@@ -108,14 +108,11 @@ function Radar.drawArrows(match, stage, own)
     end
 end
 
--- Draws an arrow at the edge of the screen on the way to a place.
+-- Draws an arrow on the way to a place, on an oval that stays clear of everything that the HUD keeps at the edges.
 function Radar.drawArrow(x, y, color)
     local visible, angle = viewport.visibleRect(), math.atan(y, x)
-    local reachX = (visible.width / 2 - 60) / math.max(0.001, math.abs(math.cos(angle)))
-    local reachY = (visible.height / 2 - 60) / math.max(0.001, math.abs(math.sin(angle)))
-    local reach = math.min(reachX, reachY)
     local middleX, middleY = visible.x + visible.width / 2, visible.y + visible.height / 2
-    Radar.drawPointer(middleX + math.cos(angle) * reach, middleY + math.sin(angle) * reach, angle, 17, color)
+    Radar.drawPointer(middleX + math.cos(angle) * visible.width * 0.4, middleY + math.sin(angle) * visible.height * 0.3, angle, 17, color)
 end
 
 return Radar
