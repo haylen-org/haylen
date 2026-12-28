@@ -21,9 +21,9 @@
         "scaleMode": "physical"
     },
     "splash": {
-        "background": "#FF1C2029"
+        "background": "#FF0E1114"
     },
-    "clearColor": "#FF1C2029",
+    "clearColor": "#FF0E1114",
     "graphics3d": {
         "features": []
     },

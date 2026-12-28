@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
-  <defs><linearGradient id="cloud" x2="0" y2="100%"><stop stop-color="#fff"/><stop offset="1" stop-color="#b0bbd0"/></linearGradient></defs>
-  <path fill="url(#cloud)" d="M12 36a9 9 0 0 1-1-18 13 13 0 0 1 24 3 8 8 0 0 1 3 15Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.3 4.3 0 0 1-.5-8.6 5.8 5.8 0 0 1 11-.6 4.6 4.6 0 0 1-.5 9.2Z"/></svg>

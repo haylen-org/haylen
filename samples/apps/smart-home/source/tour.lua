@@ -69,7 +69,7 @@ end
 function Tour.checkScenes(panel, home)
     local overview = panel.tabs.current.top
     Tour.activate('Fri energy')
-    Tour.waitFor(function() return overview.day == 3 end, 'The chart did not select the requested day.')
+    Tour.waitFor(function() return overview.day == Home.daysShown - 2 end, 'The chart did not select the requested day.')
     Tour.activate('Today energy')
     Tour.waitFor(function() return overview.day == Home.daysShown end, 'The chart did not return to today.')
     Tour.open(panel, 'scenes', 'Open scenes')
@@ -109,6 +109,11 @@ function Tour.checkRoomsAndClimate(panel, home)
     Tour.activate('Kitchen lights')
     Tour.waitFor(function() return not kitchen.on end, 'The kitchen lights stayed on.')
 
+    Tour.activate('Turn every light on')
+    Tour.waitFor(function() return home:lightsOn() == 11 end, 'The button did not turn every light on.')
+    Tour.activate('Turn every light off')
+    Tour.waitFor(function() return home:lightsOn() == 0 end, 'The button did not turn every light off.')
+
     Tour.open(panel, 'climate', 'Climate')
     local target = home.climate.target
     Tour.activate('Raise target temperature')
@@ -136,7 +141,10 @@ function Tour.checkSecurityAndEnergy(panel, home)
     Tour.element('Solar output')
     Tour.element('Household use')
     Tour.element('Grid exchange')
-    assert(#home.solarCurve == 96 and #home.usage == 96 and home:consumption() > 0)
+    local energy = panel.tabs.current.top
+    Tour.activate('Mon energy')
+    Tour.waitFor(function() return energy.day == 1 end, 'The week did not select its first day.')
+    assert(#home.solarCurve == Home.slots and #home.usage == Home.slots and home:consumption() > 0)
 end
 
 function Tour.checkDevices(wall)

@@ -16,7 +16,7 @@ class ControlsTests: HaylenUiTestCase {
         tap("Raise target temperature")
         waitFor(element("22.0"))
         tap("Cool")
-        waitFor(element("Cooling"))
+        waitFor(element("Cooling to"))
         try saveScreenshot("climate")
 
         tap("Security")
@@ -38,7 +38,7 @@ class ControlsTests: HaylenUiTestCase {
         tap("Open scenes")
         tap("Movie scene")
         tap("Home")
-        waitFor(element("Movie"))
+        waitFor(element(startingWith: "Movie ·"))
         tap("Open living room controls")
         waitFor(element("Living room lights"))
     }

@@ -7,9 +7,14 @@ Home.minutesPerSecond = 1
 Home.startMinute = 18 * 60 + 24
 Home.minutesPerDay = 24 * 60
 Home.sunrise, Home.sunset = 6 * 60, 20 * 60
-Home.daysShown = 5
+Home.daysShown = 7
+-- The kilowatts of what never turns off, such as the fridge and the router.
+Home.baseLoad = 0.35
+-- The slots of the day that the charts plot, five for every hour.
+Home.slots, Home.slotMinutes = 120, 12
 
 local weekdays = {'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'}
+Home.dayNames = {Mon = 'Monday', Tue = 'Tuesday', Wed = 'Wednesday', Thu = 'Thursday', Fri = 'Friday', Sat = 'Saturday', Sun = 'Sunday'}
 local weather = {
     {icon = 'partly', text = 'Partly cloudy', mean = 18, swing = 6},
     {icon = 'rain', text = 'Light rain', mean = 15, swing = 4},
@@ -32,10 +37,10 @@ Home.allLocks = {front = true, garage = true, patio = true}
 
 -- What each scene sets: the brightness of every room and the color of its lights, the blinds, the alarm, the locks of the doors, the target and the mode of the climate.
 Home.scenes = {
-    home = {text = 'Arrive home', icon = 'sun', rooms = {living = 70, kitchen = 90, bedroom = 40, office = 0}, color = 'daylight', blinds = 100, alarm = 'off', locks = Home.dayLocks, target = 21.5, mode = 'heat'},
-    away = {text = 'Away', icon = 'lock', rooms = {living = 0, kitchen = 0, bedroom = 0, office = 0}, color = 'warm', blinds = 30, alarm = 'away', locks = Home.allLocks, target = 17, mode = 'auto'},
-    movie = {text = 'Movie', icon = 'film', rooms = {living = 15, kitchen = 0, bedroom = 0, office = 0}, color = 'violet', blinds = 0, alarm = 'off', locks = Home.dayLocks, target = 22, mode = 'heat'},
-    night = {text = 'Night', icon = 'moon', rooms = {living = 0, kitchen = 0, bedroom = 10, office = 0}, color = 'warm', blinds = 0, alarm = 'home', locks = Home.allLocks, target = 19, mode = 'auto'},
+    home = {text = 'Arrive home', short = 'Home', icon = 'sun', rooms = {living = 70, kitchen = 90, bedroom = 40, office = 0}, color = 'daylight', blinds = 100, alarm = 'off', locks = Home.dayLocks, target = 21.5, mode = 'heat'},
+    away = {text = 'Away', short = 'Away', icon = 'lock', rooms = {living = 0, kitchen = 0, bedroom = 0, office = 0}, color = 'warm', blinds = 30, alarm = 'away', locks = Home.allLocks, target = 17, mode = 'auto'},
+    movie = {text = 'Movie', short = 'Movie', icon = 'film', rooms = {living = 15, kitchen = 0, bedroom = 0, office = 0}, color = 'violet', blinds = 0, alarm = 'off', locks = Home.dayLocks, target = 22, mode = 'heat'},
+    night = {text = 'Night', short = 'Night', icon = 'moon', rooms = {living = 0, kitchen = 0, bedroom = 10, office = 0}, color = 'warm', blinds = 0, alarm = 'home', locks = Home.allLocks, target = 19, mode = 'auto'},
 }
 Home.sceneOrder = {'home', 'away', 'movie', 'night'}
 Home.startScene = 'home'
@@ -56,7 +61,7 @@ Home.events = {
     {icon = 'door', title = 'Entry motion detected', detail = 'Front path sensor'},
     {icon = 'parcel', title = 'Parcel delivered', detail = 'Front porch'},
 }
-Home.eventInterval = 25
+Home.eventInterval = 90
 
 function Home.new()
     local self = setmetatable({}, Home)
@@ -80,20 +85,19 @@ function Home.new()
     self:setScene(Home.startScene)
     self.usage = {}
     self.solarCurve = {}
-    local estimate, soFar = 0, 0
-    for slot = 1, 96 do
-        local minute = (slot - 1) * 15
+    local estimate = 0
+    for slot = 1, Home.slots do
+        local minute = (slot - 1) * Home.slotMinutes
         local usage = Home.usualUsage(minute)
         self.usage[slot] = usage
         self.solarCurve[slot] = Home.solarAt(minute)
-        estimate = estimate + usage * 0.25
-        soFar = soFar + usage * math.max(0, math.min(15, self.minute - minute)) / 60
+        estimate = estimate + usage * Home.slotMinutes / 60
     end
     self.dailyEnergy = {}
-    for index, factor in ipairs({1.05, 0.69, 1.25, 1.65}) do
+    for index, factor in ipairs({0.92, 1.12, 0.84, 1.02, 1.24, 1.05}) do
         self.dailyEnergy[index] = estimate * factor
     end
-    self.dailyEnergy[Home.daysShown] = soFar
+    self.dailyEnergy[Home.daysShown] = estimate * self:usualShare() * 0.94
     self.nextEvent = 20
     self.eventIndex = 1
     self.activity = {}
@@ -123,6 +127,40 @@ function Home.usualUsage(minute)
     return 0.4 + morning + evening
 end
 
+-- The energy of a usual day in kilowatt-hours, the mean of the days before today.
+function Home:usualEnergy()
+    local sum = 0
+    for index = 1, Home.daysShown - 1 do
+        sum = sum + self.dailyEnergy[index]
+    end
+    return sum / (Home.daysShown - 1)
+end
+
+-- The share of its energy that a usual day has used by this minute, so a day that still runs compares with the same hours of the others.
+function Home:usualShare()
+    local minuteOfDay, whole, soFar = self.minute % Home.minutesPerDay, 0, 0
+    for slot = 0, Home.slots - 1 do
+        local usage = Home.usualUsage(slot * Home.slotMinutes)
+        whole = whole + usage
+        soFar = soFar + usage * math.max(0, math.min(1, minuteOfDay / Home.slotMinutes - slot))
+    end
+    return soFar / whole
+end
+
+-- What today will have used at midnight when the rest of it goes as usual.
+function Home:expectedEnergy()
+    return self.dailyEnergy[Home.daysShown] + self:usualEnergy() * (1 - self:usualShare())
+end
+
+-- How much more a day used than a usual one as a share, less than zero when it used less. Today compares with the same hours.
+function Home:energyDifference(index)
+    local usual = self:usualEnergy()
+    if index == Home.daysShown then
+        usual = usual * self:usualShare()
+    end
+    return self.dailyEnergy[index] / usual - 1
+end
+
 -- The share of the day from 0 at midnight to 1 at the next one.
 function Home:dayShare()
     return (self.minute % (24 * 60)) / (24 * 60)
@@ -147,12 +185,12 @@ end
 
 function Home:consumption()
     local lights, climate, washer, speaker = self:devicePower()
-    return 0.35 + lights + climate + washer + speaker
+    return Home.baseLoad + lights + climate + washer + speaker
 end
 
 function Home:usageDay(index)
     local day = math.floor(self.minute / Home.minutesPerDay)
-    return weekdays[(day + index + 1) % #weekdays + 1]
+    return weekdays[(day + index - 1) % #weekdays + 1]
 end
 
 function Home:weather(offset)
@@ -173,6 +211,14 @@ function Home:balance()
     end
     local giving = self.battery > 0.08 and math.min(-surplus, 3.5) or 0
     return giving, -surplus - giving
+end
+
+function Home:batteryText()
+    local giving = self:balance()
+    if math.abs(giving) < 0.05 then
+        return 'Resting'
+    end
+    return giving > 0 and 'Powering the home' or 'Charging from the sun'
 end
 
 function Home:update(dt)
@@ -216,8 +262,7 @@ function Home:update(dt)
         end
     end
 
-    -- The usage of the day fills its slot of a quarter of an hour.
-    local slot = math.floor((self.minute % (24 * 60)) / 15) + 1
+    local slot = math.floor(self.minute % Home.minutesPerDay / Home.slotMinutes) + 1
     self.usage[slot] = self:consumption()
 
     self.nextEvent = self.nextEvent - dt
@@ -317,6 +362,13 @@ function Home:setRoomPower(room, on)
     self:customize()
 end
 
+-- Turns the lights of every room on, each at the brightness it had, or off.
+function Home:setEveryLight(on)
+    for _, room in ipairs(self.rooms) do
+        self:setRoomPower(room, on)
+    end
+end
+
 function Home:setRoomLevel(room, level)
     room.level, room.on = level, level > 0
     self:customize()
@@ -326,6 +378,11 @@ function Home:setRoomColor(room, color)
     room.color, room.on = color, true
     room.level = math.max(room.level, 10)
     self:customize()
+end
+
+function Home:togglePlayback()
+    self.speaker.playing = not self.speaker.playing
+    self.revision = self.revision + 1
 end
 
 function Home:toggleWasher()
