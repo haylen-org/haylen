@@ -1,19 +1,21 @@
 -- A part of a map covered with painted ground, such as hedges, water or a stone floor: the outlines of its cells or of any shape, with round corners, filled with a texture that repeats across the world, over the side that gives it height and the line around it.
 local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 
 local Cover = haylen.class('Cover')
 
--- The painted grounds, each with the world units that one repeat of its image spans.
+-- The painted grounds, each with the world units that one repeat of its image spans. A ground that is one tile of a sheet names its `area` there, which becomes an image of its own that repeats.
 Cover.grounds = {
     lawn = {path = 'physics-2d/lawn.png', span = 380},
     soil = {path = 'physics-2d/soil.png', span = 300},
     rock = {path = 'physics-2d/rock.png', span = 340},
-    stone = {path = 'lighting-2d/courtyard.png', span = 420},
+    stone = {path = 'lighting-2d/courtyard.png', span = 300},
     hedge = {path = 'algorithms/hedge.png', span = 190},
     water = {path = 'tiled/images/sea.png', span = 150},
+    sand = {path = 'tiled/tiles/terrain.png', area = {496, 16, 128, 128}, span = 120},
 }
 
 local kMask = {color = '#FFFFFFFF'}
@@ -21,7 +23,14 @@ local kMask = {color = '#FFFFFFFF'}
 -- The cover takes the name of a ground of `Cover.grounds`.
 function Cover:init(ground)
     local painted = Cover.grounds[ground]
-    self.texture = assets.texture(painted.path, {filter = 'linear', wrap = 'repeat', mipmaps = true})
+    local options = {filter = 'linear', wrap = 'repeat', mipmaps = true}
+    if painted.area then
+        local tile = graphics.newImage(painted.area[3], painted.area[4])
+        tile:blit(assets.load(painted.path, 'image'), 0, 0, {source = painted.area})
+        self.texture = graphics.newTexture(tile, options)
+    else
+        self.texture = assets.texture(painted.path, options)
+    end
     self.density = self.texture.width / painted.span
     self.path = graphics2d.newPath()
     self.shape = function() self.path:fill(0, 0, kMask) end
@@ -45,6 +54,17 @@ function Cover:addOutlines(outlines)
         end
         self.path:close()
     end
+end
+
+-- Adds a rectangle of the world with the rectangle `hole` cut out of it, such as the hedge around a yard, each with corners of the radius given.
+function Cover:addRing(outer, hole, radius)
+    self:addOutlines(m.polygon.subtract(Cover.rounded(outer, radius), Cover.rounded(hole, radius)))
+end
+
+-- Returns the outlines of a rectangle whose corners round off by `radius`.
+function Cover.rounded(rect, radius)
+    local left, top, right, bottom = rect[1] + radius, rect[2] + radius, rect[1] + rect[3] - radius, rect[2] + rect[4] - radius
+    return m.polygon.offset({{left, top}, {right, top}, {right, bottom}, {left, bottom}}, radius)
 end
 
 -- Adds the cells of a board that `inside(column, row)` picks, joined into areas whose corners round off, and returns their outlines.

@@ -740,7 +740,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | `ALG-001` | A* on a grid | A* with its four heuristics, weighted A* and jump point search run side by side through a garden of hedges that you plant. |  |
 | `ALG-002` | Hex and isometric grids | Paths over a land of painted tiles on hexagonal, isometric and staggered grids laid out like Tiled maps, around the water that you dig. |  |
 | `ALG-003` | Waypoint graph | A* and Dijkstra over the crossings of a village, with muddy crossings that cost more, one-way roads and gates that close. |  |
-| `ALG-004` | Flow field | Hundreds of units heading to the pointer through one field computed on a worker thread. |  |
+| `ALG-004` | Flow field | Hundreds of boats that one field, computed on a worker thread, carries around islands to the lighthouse under the pointer. |  |
 | `ALG-005` | Dijkstra and flee maps | Monsters that chase the player downhill on a Dijkstra map and others that flee on its flee map. |  |
 | `ALG-006` | Hierarchical path finding | HPA* on a 256 by 256 map against A* and jump point search, with local updates. |  |
 | `ALG-007` | Navigation mesh | A navigation mesh in tiles with funnel paths, an agent radius and crates that rebuild only the tiles they touch. |  |

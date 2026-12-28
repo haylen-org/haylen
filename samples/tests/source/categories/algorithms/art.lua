@@ -113,6 +113,11 @@ function Art.frame(rect, layer)
     graphics2d.drawShape({x - 11, y - 11, width + 22, height + 22}, {radius = 13, color = '#00000000', borderWidth = 4, borderColor = '#FFD9A05F', layer = layer})
 end
 
+-- Returns the layer of something that stands on the row `y` of a world, so what stands lower on the screen covers what stands behind it.
+function Art.depth(y)
+    return 1000 + math.floor(y)
+end
+
 -- Draws a trail along a flat list of points as gold dashes on a dark band, which reads over any ground.
 function Art.trail(points, width, layer)
     if #points < 4 then
