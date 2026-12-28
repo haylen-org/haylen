@@ -112,6 +112,12 @@ std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
 void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}
 ```
 
+[Haylen Marble](samples/cpp/marble-isles/README.md) is a whole 3D game made this way, in C++ alone:
+
+<p align="center">
+    <img src="extras/images/haylen-marble.jpg" alt="A glass marble at the foot of a wooden bridge between islands that float over the clouds in Haylen Marble, a 3D game in C++">
+</p>
+
 ## Plugins
 
 Every part of the engine is a plugin, and your plugins join it in the same way. They speak a contract in plain C, so any language that calls C can write one, with its source or as a closed binary. A plugin can:
@@ -210,6 +216,27 @@ Coding agents write correct apps with Haylen, because they can look everything u
 ## Documentation
 
 The [documentation](docs/README.md) explains how every part of Haylen works, from the architecture to shipping an app. It also lists the whole Lua API, every key of the manifests and every command.
+
+## Samples
+
+The samples are whole games and apps to run, read and change. Each one runs with `haylen app run` and its folder, and its page tells its controls and how it is made:
+
+| Sample | What it is | Folder |
+| --- | --- | --- |
+| Haylen Aces | A game of planes for many players, over the three network models | [`samples/games/sky-arena`](samples/games/sky-arena/README.md) |
+| Haylen Atoll | A living island on a table, for headsets and flat screens | [`samples/xr/tabletop-island`](samples/xr/tabletop-island/README.md) |
+| Haylen Bolts | An open world in 3D, with a van and robots that run wild | [`samples/games/bolt-city`](samples/games/bolt-city/README.md) |
+| Haylen Dashboard | The cockpit of an electric car | [`samples/apps/car-dashboard`](samples/apps/car-dashboard/README.md) |
+| Haylen Embedding | The engine inside a C++ project of your own | [`samples/cpp/embedding`](samples/cpp/embedding/README.md) |
+| Haylen Home | A wall panel for a home, with an app for the watch | [`samples/apps/smart-home`](samples/apps/smart-home/README.md) |
+| Haylen Island | A survival game in 2D around a campfire | [`samples/games/tiny-island`](samples/games/tiny-island/README.md) |
+| Haylen Lanterns | A 3D game of light and boats in a dark cove | [`samples/games/lantern-cove`](samples/games/lantern-cove/README.md) |
+| Haylen Marble | A 3D game in C++ alone, on islands in the sky | [`samples/cpp/marble-isles`](samples/cpp/marble-isles/README.md) |
+| Haylen Music | A music player with thousands of songs | [`samples/apps/music-streaming`](samples/apps/music-streaming/README.md) |
+| Haylen Photos | A feed of pictures, with stories, profiles and messages | [`samples/apps/photo-social`](samples/apps/photo-social/README.md) |
+| Haylen Quest | A tiny game that lives above the taskbar | [`samples/games/taskbar-quest`](samples/games/taskbar-quest/README.md) |
+| Haylen Rides | A ride service over the map of a city | [`samples/apps/ride-hailing`](samples/apps/ride-hailing/README.md) |
+| Haylen Tests | The test project, with a page for every feature of the engine | [`samples/tests`](samples/tests/README.md) |
 
 ## License
 
