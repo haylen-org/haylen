@@ -70,11 +70,6 @@ class CityGround:
         for step in range(1, len(corners) - 1):
             ColorMesh.triangle(lists, (first, first + step, first + step + 1))
 
-    def fan(self, center: tuple, ring: list, color: tuple) -> None:
-        """Adds a flat face with many corners as triangles around a point inside it, so every corner of its edge holds a triangle."""
-        for start, end in zip(ring, ring[1:] + ring[:1], strict=True):
-            self.polygon([center, start, end], color)
-
     def tile(self, box: tuple, height: float, color: tuple) -> None:
         x0, z0, x1, z1 = box
         self.polygon([(x0, height, z0), (x0, height, z1), (x1, height, z1), (x1, height, z0)], color)
@@ -116,39 +111,41 @@ class CityGround:
                 self.build_street(x, z, first[1] == second[1])
 
     def build_crossing(self, x: float, z: float) -> None:
-        """Adds the middle of a crossing, a face around its center with a corner at every line of the streets that meet there."""
-        lines = [-4.0, *(edge for bar in CityGround.BARS for edge in bar), 4.0]
-        around = [(-4.0, line) for line in lines[:-1]] + [(line, 4.0) for line in lines[:-1]]
-        around += [(-px, -pz) for px, pz in around]
-        self.fan((x, 0.0, z), [(x + px, 0.0, z + pz) for px, pz in around], CityGround.ASPHALT)
+        self.tile((x - 4.0, z - 4.0, x + 4.0, z + 4.0), 0.0, CityGround.ASPHALT)
 
     def build_street(self, x: float, z: float, along: bool) -> None:
-        """Adds a street of 72 meters around its middle: a crosswalk and a stop line at each end and dashes between the lanes."""
+        """Adds a street of 72 meters around its middle: a crosswalk and a stop line at each end and dashes between the lanes. Every face takes the corners of the faces beside it, and the faces with many corners on one side fan out from the side that has two."""
 
         # The street is laid along `u` with its lanes across `v`, and a turn keeps the faces up.
-        lines = [-4.0, *(edge for bar in CityGround.BARS for edge in bar), 4.0]
+        place = (x, z, along)
+        bars = [-4.0, *(edge for bar in CityGround.BARS for edge in bar), 4.0]
         near, far = CityPlan.CROSSWALK
         for side in (-1, 1):
-            steps = sorted(side * (40.0 - step) for step in (4.0, near, far, *CityGround.STOP))
-            for u0, u1 in pairwise(steps):
-                away = 40.0 - abs(u0 + u1) / 2
-                for v0, v1 in pairwise(lines):
-                    middle = (v0 + v1) / 2
-                    bar = near < away < far and any(low < middle < high for low, high in CityGround.BARS)
-                    stop = CityGround.STOP[0] < away < CityGround.STOP[1] and middle * side > 0.1
-                    self.polygon(CityGround.turned(x, z, along, [(u0, v0), (u0, v1), (u1, v1), (u1, v0)]), CityGround.PAINT if bar or stop else CityGround.ASPHALT)
-
-            # The plain strip behind the stop line joins the many lines of the crosswalk with the few of the middle.
-            outer, inner = side * (40.0 - CityGround.STOP[1]), side * 31.0
-            row = [(outer, line) for line in lines] + [(inner, line) for line in (4.0, 0.08, -0.08, -4.0)]
-            ring = CityGround.turned(x, z, along, [((outer + inner) / 2, 0.0), *(row if side < 0 else row[::-1])])
-            self.fan(ring[0], ring[1:], CityGround.ASPHALT)
+            curb, first, second, before, behind, inner = (side * (40.0 - step) for step in (4.0, near, far, *CityGround.STOP, 9.0))
+            lane = 0.4 * side
+            self.lay(place, [(curb, 4.0), (curb, -4.0), *((first, bar) for bar in bars)])
+            for index, (low, high) in enumerate(pairwise(bars)):
+                self.lay(place, [(first, low), (first, high), (second, high), (second, low)], CityGround.PAINT if index % 2 else CityGround.ASPHALT)
+            self.lay(place, [(before, lane), *((second, bar) for bar in reversed(bars) if bar <= lane), (before, -4.0)])
+            self.lay(place, [(before, lane), *((second, bar) for bar in bars if bar >= lane), (before, 4.0)])
+            for low, high in ((-4.0, lane), (lane, 4.0)):
+                painted = (low + high) * side > 0
+                self.lay(place, [(before, low), (before, high), (behind, high), (behind, low)], CityGround.PAINT if painted else CityGround.ASPHALT)
+            self.lay(place, [(behind, lane), (behind, -4.0), (inner, -4.0), (inner, -0.08)])
+            self.lay(place, [(behind, lane), (inner, -0.08), (inner, 0.08)])
+            self.lay(place, [(behind, lane), (inner, 0.08), (inner, 4.0), (behind, 4.0)])
 
         marks = [-31.0, *(edge for dash in CityGround.DASHES for edge in dash), 31.0]
-        for u0, u1 in pairwise(marks):
-            dash = (u0, u1) in CityGround.DASHES
-            for v0, v1 in ((-4.0, -0.08), (-0.08, 0.08), (0.08, 4.0)):
-                self.polygon(CityGround.turned(x, z, along, [(u0, v0), (u0, v1), (u1, v1), (u1, v0)]), CityGround.PAINT if dash and v1 == 0.08 else CityGround.ASPHALT)
+        for index, (low, high) in enumerate(pairwise(marks)):
+            self.lay(place, [(low, -0.08), (low, 0.08), (high, 0.08), (high, -0.08)], CityGround.PAINT if index % 2 else CityGround.ASPHALT)
+        for edge in (-1.0, 1.0):
+            self.lay(place, [(-31.0, 4.0 * edge), *((mark, 0.08 * edge) for mark in marks), (31.0, 4.0 * edge)])
+
+    def lay(self, place: tuple, points: list, color: tuple = ASPHALT) -> None:
+        """Adds a flat face of a street that faces up, whatever way its corners run, as triangles around its first corner."""
+        corners = CityGround.turned(*place, points)
+        turns = (first[2] * second[0] - first[0] * second[2] for first, second in zip(corners, corners[1:] + corners[:1], strict=True))
+        self.polygon(corners if sum(turns) > 0 else [corners[0], *corners[:0:-1]], color)
 
     @staticmethod
     def turned(x: float, z: float, along: bool, points: list) -> list:

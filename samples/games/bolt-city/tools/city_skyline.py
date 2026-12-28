@@ -1,4 +1,4 @@
-from itertools import pairwise
+import math
 from typing import ClassVar
 
 from city_ground import CityGround
@@ -63,7 +63,7 @@ class CitySkyline:
             if name in CitySkyline.TREES:
                 middle, radii, color = CitySkyline.TREES[name]
                 place = tuple(value + move for value, move in zip(item["position"], middle, strict=True))
-                mesh.ellipsoid(place, radii, ColorMesh.two_tone(color, tuple(value * 0.72 for value in color)), rings=4, segments=6)
+                mesh.ellipsoid(place, radii, ColorMesh.two_tone(color, tuple(value * 0.72 for value in color)), rings=3, segments=5)
         return mesh
 
     def build_block(self, item: dict, block: tuple) -> None:
@@ -76,17 +76,28 @@ class CitySkyline:
             corners.append((x + tx, z + tz))
         bottom, top = y + my, y + my + height
         self.ground.polygon([(cx, top, cz) for cx, cz in corners], roof)
-        rows = CitySkyline.rows(bottom, top) if windows else [(bottom, top, False)]
+        rows = CitySkyline.rows(bottom, top) if windows else []
         for start, end in zip(corners, corners[1:] + corners[:1], strict=True):
-            for low, high, glass in rows:
-                face = [(start[0], low, start[1]), (end[0], low, end[1]), (end[0], high, end[1]), (start[0], high, start[1])]
-                self.ground.polygon(face, CitySkyline.WINDOW if glass else wall, "window" if glass else "paint")
+            self.wall(start, end, (bottom, top), wall, "paint")
+            out = CitySkyline.outward(start, end)
+            first, second = ((cx + out[0], cz + out[1]) for cx, cz in (start, end))
+            for row in rows:
+                self.wall(first, second, row, CitySkyline.WINDOW, "window")
+
+    def wall(self, start: tuple, end: tuple, heights: tuple, color: tuple, part: str) -> None:
+        """Adds an upright face between two corners of a block and two heights."""
+        low, high = heights
+        self.ground.polygon([(start[0], low, start[1]), (end[0], low, end[1]), (end[0], high, end[1]), (start[0], high, start[1])], color, part)
+
+    @staticmethod
+    def outward(start: tuple, end: tuple) -> tuple:
+        """Returns the way out of a wall that lays its windows 20 centimeters before it, which keeps them apart from it even at the end of the view."""
+        along = end[0] - start[0], end[1] - start[1]
+        length = math.hypot(*along)
+        return -along[1] / length * 0.2, along[0] / length * 0.2
 
     @staticmethod
     def rows(bottom: float, top: float) -> list:
-        """Returns the rows of a wall from the bottom, each its two heights and whether it is glass."""
-        heights, height = [bottom], bottom
-        while height + CitySkyline.STOREY <= top + 0.01:
-            heights += [height + 1.2, height + 2.5]
-            height += CitySkyline.STOREY
-        return [(low, high, index % 2 == 1) for index, (low, high) in enumerate(pairwise([*heights, top]))]
+        """Returns the rows of windows of a wall, one for each storey, each its two heights."""
+        count = math.floor((top - bottom + 0.01) / CitySkyline.STOREY)
+        return [(bottom + CitySkyline.STOREY * storey + 1.2, bottom + CitySkyline.STOREY * storey + 2.5) for storey in range(count)]

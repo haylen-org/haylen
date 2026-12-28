@@ -132,7 +132,7 @@ class CityWriter:
         ground = CityGround(self.plan, district)
         self.write(f"districts/{district}/ground.glb", ground.near().glb("Ground"))
         bodies = [CityWriter.solid(f"ground-{index + 1}", shape, CityWriter.ASPHALT) for index, shape in enumerate(ground.bodies())]
-        children = [{"name": "ground", "prefab": f"districts/{district}/ground.glb", "children": bodies}]
+        children = [{"name": "ground", "prefab": f"districts/{district}/ground.glb", "nodes": CityWriter.unshadowed("Ground"), "children": bodies}]
         for item in self.plan.placed[district]:
             node = {"name": item["name"], "prefab": f"prefabs/{item['prefab']}.prefab", "position": CityWriter.rounded(item["position"])}
             if item["yaw"]:
@@ -142,6 +142,12 @@ class CityWriter:
             children.append(node)
         self.write_json(f"districts/{district}/{district}.prefab", {"dimension": 3, "name": district, "children": children})
         self.write(f"skyline/{district}.glb", CitySkyline(self.plan, district).build().glb("Skyline"))
+        self.write_json(f"skyline/{district}.prefab", {"dimension": 3, "name": f"{district}-skyline", "prefab": f"skyline/{district}.glb", "nodes": CityWriter.unshadowed("Skyline")})
+
+    @staticmethod
+    def unshadowed(node: str) -> dict:
+        """Returns the change of a model whose mesh casts no shadow: the ground, which has nothing under it, and a skyline, which stands farther away than the shadows reach."""
+        return {node: {"components": {"mesh3d": {"castsShadows": False}}}}
 
     # The data of the game.
 

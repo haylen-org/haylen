@@ -1,0 +1,1 @@
+{"dimension":3,"name":"harbor-skyline","prefab":"skyline/harbor.glb","nodes":{"Skyline":{"components":{"mesh3d":{"castsShadows":false}}}}}

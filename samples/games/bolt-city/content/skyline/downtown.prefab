@@ -1,0 +1,1 @@
+{"dimension":3,"name":"downtown-skyline","prefab":"skyline/downtown.glb","nodes":{"Skyline":{"components":{"mesh3d":{"castsShadows":false}}}}}

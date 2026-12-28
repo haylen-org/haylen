@@ -31,7 +31,7 @@ function Districts:addCell(name, overrides)
     self.cells:add({
         name = name,
         prefab = 'districts/' .. name .. '/' .. name .. '.prefab',
-        farPrefab = 'skyline/' .. name .. '.glb',
+        farPrefab = 'skyline/' .. name .. '.prefab',
         bounds = m.box3d(m.vec3(table.unpack(bounds.min)), m.vec3(table.unpack(bounds.max))),
         group = name,
         overrides = overrides,

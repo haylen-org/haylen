@@ -1,0 +1,1 @@
+{"dimension":3,"name":"park-skyline","prefab":"skyline/park.glb","nodes":{"Skyline":{"components":{"mesh3d":{"castsShadows":false}}}}}
