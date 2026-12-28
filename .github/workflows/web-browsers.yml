@@ -115,6 +115,8 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target web --config Release
       - name: UI tests of the web app
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target web
+      - name: UI tests of Haylen Aces
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/games/sky-arena --target web
       - name: Keep the screenshots of the UI tests
         if: failure()
         uses: actions/upload-artifact@v7
