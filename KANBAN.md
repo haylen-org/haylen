@@ -35,7 +35,7 @@
 | — | — | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
 | — | — | — | — | **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
 | — | — | — | — | **[KB-777 · Um grafo de material iluminado compila só as variantes que o app desenha](#kb-777)**<br>🟠 high · `performance` · 5/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
-| — | — | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
+| — | — | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora da biblioteca de interface](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
 | — | — | — | — | **[KB-784 · O CI guarda as etapas compiladas dos shaders no bucket](#kb-784)**<br>🟠 high · `chore` · 3/10 | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 |
 | — | — | — | — | **[KB-785 · Os ajudantes e os sentidos da física vivem enquanto o mundo vive](#kb-785)**<br>🟠 high · `fix` · 5/10 | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 |
 | — | — | — | — | **[KB-786 · Todo modelo oficial do glTF abre e desenha](#kb-786)**<br>🟠 high · `fix` · 5/10 | **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 |
@@ -368,7 +368,7 @@
 | — | — | — | — | — | **[KB-503 · Bloco 27 da GUI: vistas nativas no Android](#kb-503)**<br>🟠 high · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-502 · Bloco 26 da GUI: vistas nativas nas plataformas da Apple](#kb-502)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-501 · Bloco 25 da GUI: o nó das vistas nativas com o serviço da plataforma e o compositor](#kb-501)**<br>🟠 high · `feature` · 8/10 |
-| — | — | — | — | — | **[KB-499 · Bloco 23 da GUI: a remoção do Dear ImGui](#kb-499)**<br>🔴 critical · `refactor` · 6/10 |
+| — | — | — | — | — | **[KB-499 · Bloco 23 da GUI: a remoção da biblioteca de interface](#kb-499)**<br>🔴 critical · `refactor` · 6/10 |
 | — | — | — | — | — | **[KB-498 · Bloco 22 da GUI: as janelas de depuração na GUI própria](#kb-498)**<br>🔴 critical · `refactor` · 6/10 |
 | — | — | — | — | — | **[KB-497 · Bloco 21 da GUI: arrastar e soltar](#kb-497)**<br>🟠 high · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-496 · Bloco 20 da GUI: painéis divididos e o contrato de layout](#kb-496)**<br>🟠 high · `feature` · 5/10 |
@@ -395,7 +395,7 @@
 | — | — | — | — | — | **[KB-435 · A GUI aguenta o uso de um editor no celular e no desktop](#kb-435)**<br>🟠 high · `bug` · 5/10 |
 | — | — | — | — | — | **[KB-433 · Vários motores no mesmo processo, com um app rodando dentro de outro](#kb-433)**<br>🟡 medium · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-432 · Componentes de edição de texto e de código na GUI do motor](#kb-432)**<br>🟠 high · `feature` · 8/10 |
-| — | — | — | — | — | **[KB-431 · A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui](#kb-431)**<br>🔴 critical · `improvement` · 10/10 |
+| — | — | — | — | — | **[KB-431 · A GUI retida tem desenho, input e foco próprios, sem a biblioteca de interface](#kb-431)**<br>🔴 critical · `improvement` · 10/10 |
 | — | — | — | — | — | **[KB-428 · A escuta do mixer ouve exatamente o que a saída da plataforma toca, mesmo com a máquina carregada](#kb-428)**<br>🟡 medium · `bug` · 4/10 |
 | — | — | — | — | — | **[KB-427 · O compilador de shaders reescreve `continue` e `return` dentro de laços para os alvos de GLSL ES](#kb-427)**<br>🟡 medium · `improvement` · 5/10 |
 | — | — | — | — | — | **[KB-421 · As conclusões de troca de cena do `SceneManager` recebem um dono `core::Lifetime`](#kb-421)**<br>🟡 medium · `bug` · 3/10 |
@@ -9227,7 +9227,7 @@ Desenho:
 - `engine/lua/src/runtime/` fica só com o runtime dos scripts.
 - `JobsBinding`, `ScriptedScene`, `ScriptedTransition` e `ScriptedLoadingView` vão para `engine/lua/src/core/`, e o binding das fontes vai para `engine/lua/src/text/`.
 - `engine/lua/src/development/`, em `haylen::lua::development`, tem tudo o que só uma sessão de desenvolvimento tem: a recarga de módulos, o depurador, o orçamento de execução, os seus dois plugins e o `Development`. `engine/lua/src/plugins/` sai, e `debug/` fica só com os bindings de `haylen.debug`.
-- Um `lua::Module` por módulo Lua, com o nome dele (`WindowModule`, `DisplayModule`, `CollectionsModule`, `TimerModule`, `SceneModule`, `SignalModule`, `EventsModule`, `MathModule`, `TweenModule`, `AiModule`, `LogModule`, `ViewportModule`, `GraphicsModule`, `Lighting2DModule`, `SystemModule`, `AccessibilityModule`, `ImGuiModule` e `PreferencesModule`), e o `CoreBinding` se divide em `CoreBinding`, `LogBinding` e `ViewportBinding`.
+- Um `lua::Module` por módulo Lua, com o nome dele (`WindowModule`, `DisplayModule`, `CollectionsModule`, `TimerModule`, `SceneModule`, `SignalModule`, `EventsModule`, `MathModule`, `TweenModule`, `AiModule`, `LogModule`, `ViewportModule`, `GraphicsModule`, `Lighting2DModule`, `SystemModule`, `AccessibilityModule`, `LibraryModule` e `PreferencesModule`), e o `CoreBinding` se divide em `CoreBinding`, `LogBinding` e `ViewportBinding`.
 - `haylen.platform` vira `haylen.bridge`, com `docs/lua-api/bridge.md`, e o campo `haylen.platform` continua com o nome da plataforma. Os plugins do repositório irmão mudam na mesma janela. Os docs e os templates registram só pelo `haylen.log`.
 - `LuaPlayer.cpp` vira `engine/lua/src/player/ApplicationFactory.cpp`.
 - O traço `Type<T>::name` vira `kName`.
@@ -9744,10 +9744,10 @@ Achados cobertos: S-030, a parte do WebSocket de F-005 e de P-025 e a parte dos 
 
 #### Description
 
-As fontes têm cinco donos: o `Engine` faz a fonte padrão, o gerenciador de assets guarda fontes por caminho, o `UiPlugin` guarda nomes, famílias, caminhos e revisões e os passa ao atlas do ImGui, o registro de rich text tem a sua família padrão, e o `TextPlugin` monta as buscas das tags `[font]` e é dono das fontes do sistema. Um nome de fonte quer dizer coisas diferentes num tema, num rich text e numa chamada de desenho, e o texto do ImGui e o da engine se moldam diferente. O texto só chega à tela pelo renderizador 2D. A tela de erro, a de atualização, as estatísticas compactas e o progresso do retorno são quatro layouts pequenos feitos à mão sobre o renderizador 2D.
+As fontes têm cinco donos: o `Engine` faz a fonte padrão, o gerenciador de assets guarda fontes por caminho, o `UiPlugin` guarda nomes, famílias, caminhos e revisões e os passa ao atlas da biblioteca de interface, o registro de rich text tem a sua família padrão, e o `TextPlugin` monta as buscas das tags `[font]` e é dono das fontes do sistema. Um nome de fonte quer dizer coisas diferentes num tema, num rich text e numa chamada de desenho, e o texto da biblioteca de interface e o da engine se moldam diferente. O texto só chega à tela pelo renderizador 2D. A tela de erro, a de atualização, as estatísticas compactas e o progresso do retorno são quatro layouts pequenos feitos à mão sobre o renderizador 2D.
 
 Desenho:
-- `text::FontLibrary`, um serviço do plugin de texto, guarda as famílias com nome, a família padrão, os fallbacks do sistema (`text::SystemFontLookup`), as revisões e a recarga. A UI, o rich text, os renderizadores 2D e 3D e a camada de ferramentas do ImGui a leem, e o atlas do ImGui é alimentado por ela só para o `haylen.imgui` e as ferramentas de depuração.
+- `text::FontLibrary`, um serviço do plugin de texto, guarda as famílias com nome, a família padrão, os fallbacks do sistema (`text::SystemFontLookup`), as revisões e a recarga. A UI, o rich text, os renderizadores 2D e 3D e a camada de ferramentas da biblioteca de interface a leem, e o atlas da biblioteca de interface é alimentado por ela só para o `haylen.library` e as ferramentas de depuração.
 - `text::GlyphRun` é um buffer de quads de glifos com as suas páginas, feito uma vez de um `text::Layout`. O renderizador 2D, o 3D e o `graphics::ScreenCanvas` o desenham com o mesmo material de campo de distância.
 - As telas da engine desenham pelo `ScreenCanvas` com um `ui::FallbackLayout`, que não depende do plugin de UI, porque elas precisam funcionar quando a UI do app falhou.
 
@@ -10627,7 +10627,7 @@ Depois dos cartões do [KB-358](#kb-358), o `AGENTS.md` precisa descrever a orga
 Desenho:
 - O `AGENTS.md` descreve as pastas, as camadas, os plugins, as linguagens e os testes como ficaram, e o `docs/core/architecture.md` também.
 - No fim, o `AGENTS.md` e o `docs/core/architecture.md` são lidos uma vez inteiros contra a árvore, com cada caminho e cada teste citado conferido. Nenhum teste novo confere isso, pela regra de só criar testes que pegam um defeito real.
-- Cada biblioteca de terceiros fica só com o seu dono, sem um teste novo para isso: a Box2D só em `src/2d/physics/`, o miniaudio só em `src/audio/`, a HarfBuzz só em `src/text/` e no carregador de fontes do ImGui, o stb_image só em `graphics/Image.cpp`, o nanosvg só em `graphics`, o Clipper2 só em `math/Clipper2.hpp` e a Monocypher só em `content/crypto/`.
+- Cada biblioteca de terceiros fica só com o seu dono, sem um teste novo para isso: a Box2D só em `src/2d/physics/`, o miniaudio só em `src/audio/`, a HarfBuzz só em `src/text/` e no carregador de fontes da biblioteca de interface, o stb_image só em `graphics/Image.cpp`, o nanosvg só em `graphics`, o Clipper2 só em `math/Clipper2.hpp` e a Monocypher só em `content/crypto/`.
 - Cada classe que interpreta bytes de um formato binário tem a sua entrada no fuzzer, e o `docs/tools/testing.md` diz por que uma que só compara bytes, como o `gpu::PipelineFile`, não tem.
 - As regras que não viram teste, como o inglês do código, a arquitetura x86-64-v2, o nome `value` nos setters, a lista das entradas da raiz, os nomes dos métodos de plugin, as chamadas encadeadas, os formatadores das outras linguagens e o limite de cobertura, ficam com a decisão e o motivo no `docs/tools/testing.md`.
 
@@ -11330,25 +11330,25 @@ Em 2026-12-04, no SwiftShader antigo (GLES 3.0 4.0.0.1) que o emulador do Androi
 
 ### KB-431
 
-- **Title:** A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui
+- **Title:** A GUI retida tem desenho, input e foco próprios, sem a biblioteca de interface
 - **Status:** done
 - **Type:** improvement
 - **Priority:** critical
 - **Complexity:** 10
 - **Finished:** 2026-12-21
-- **Progress:** O plano tem 40 blocos: os blocos 14 a 23 tiram o Dear ImGui, o [KB-676](#kb-676) descreve a UI no contrato e os blocos 24 a 40 trazem as vistas nativas, os editores, os componentes de ferramentas e as vistas de mídia. Os blocos 2, 3, 4, 7, 9, 10, 11 e 12 estão prontos, os blocos 1, 5, 6 e 8 estão em testing com a evidência que falta, e o passo 5 do bloco 13 está no trem 5.
+- **Progress:** O plano tem 40 blocos: os blocos 14 a 23 tiram a biblioteca de interface, o [KB-676](#kb-676) descreve a UI no contrato e os blocos 24 a 40 trazem as vistas nativas, os editores, os componentes de ferramentas e as vistas de mídia. Os blocos 2, 3, 4, 7, 9, 10, 11 e 12 estão prontos, os blocos 1, 5, 6 e 8 estão em testing com a evidência que falta, e o passo 5 do bloco 13 está no trem 5.
 
 #### Description
 
-O `haylen.ui` é retido, mas o desenho, o hit test, o scroll, os IDs, o foco e as janelas das GUIs passam pelo Dear ImGui, e o SDK, o CMake e os headers públicos carregam essa dependência. A GUI passa a ter um backend próprio sobre o renderizador 2D, o texto e o input do motor: medida e arranjo por restrições, hit test sobre a mesma geometria do desenho, propagação e consumo de eventos com captura de ponteiro, gerenciador de foco com escopos, invalidação seletiva de layout e de desenho e redesenho só do que mudou, recorte aninhado e máscaras, e a árvore de acessibilidade a partir do mesmo layout. Continuam e passam para o backend novo o que já existe: componentes, temas, estados visuais (hover, pressed, focused, disabled, selected), animações e transições, gradientes, sombras, bordas e transparências, nine-slice, SVG, fontes e ícones, localização com plurais, navegação, apresentações, mensagens, owners, a montagem por tabelas e JSON e o hot reload. Entram como capacidades gerais: componentes reutilizáveis e templates, data binding opcional, componentes personalizados com desenho próprio em C++ e Lua, registro de componentes e de renderizadores por plugins, GUI sobre texturas e superfícies de objetos 3D e no espaço 3D, GUI nas saídas de outras telas, hot reload de interfaces e temas sem perder foco, rolagem e seleção, e ferramentas de inspeção e depuração visual da árvore, do layout, do recorte, do foco e dos eventos. O ImGui sai do núcleo, do SDK e dos binários. A arquitetura de plugins C++ tem de permitir que um plugin traga uma GUI imediata como o Dear ImGui para quem quiser, sem mudar a GUI do motor, mas o repositório não cria esse plugin. As janelas de depuração do motor passam a usar a GUI própria. Plataformas: tudo vale em todas; várias janelas existem só nos desktops, e nos celulares, TVs e na web a GUI vai para as saídas de `platform::Outputs`, como hoje.
+O `haylen.ui` é retido, mas o desenho, o hit test, o scroll, os IDs, o foco e as janelas das GUIs passam pela biblioteca de interface, e o SDK, o CMake e os headers públicos carregam essa dependência. A GUI passa a ter um backend próprio sobre o renderizador 2D, o texto e o input do motor: medida e arranjo por restrições, hit test sobre a mesma geometria do desenho, propagação e consumo de eventos com captura de ponteiro, gerenciador de foco com escopos, invalidação seletiva de layout e de desenho e redesenho só do que mudou, recorte aninhado e máscaras, e a árvore de acessibilidade a partir do mesmo layout. Continuam e passam para o backend novo o que já existe: componentes, temas, estados visuais (hover, pressed, focused, disabled, selected), animações e transições, gradientes, sombras, bordas e transparências, nine-slice, SVG, fontes e ícones, localização com plurais, navegação, apresentações, mensagens, owners, a montagem por tabelas e JSON e o hot reload. Entram como capacidades gerais: componentes reutilizáveis e templates, data binding opcional, componentes personalizados com desenho próprio em C++ e Lua, registro de componentes e de renderizadores por plugins, GUI sobre texturas e superfícies de objetos 3D e no espaço 3D, GUI nas saídas de outras telas, hot reload de interfaces e temas sem perder foco, rolagem e seleção, e ferramentas de inspeção e depuração visual da árvore, do layout, do recorte, do foco e dos eventos. A biblioteca de interface sai do núcleo, do SDK e dos binários. A arquitetura de plugins C++ tem de permitir que um plugin traga uma GUI imediata como a biblioteca de interface para quem quiser, sem mudar a GUI do motor, mas o repositório não cria esse plugin. As janelas de depuração do motor passam a usar a GUI própria. Plataformas: tudo vale em todas; várias janelas existem só nos desktops, e nos celulares, TVs e na web a GUI vai para as saídas de `platform::Outputs`, como hoje.
 
-Em 2026-12-07 o dono pediu que a UI inteira seja resolvida de uma vez: a GUI própria sem o Dear ImGui junto com os editores de texto e de código (KB-432), os defeitos de uso como editor (KB-435) e os componentes de ferramentas e vistas de mídia (KB-437), partindo de como os motores de referência e os bons projetos abertos resolvem UI, GUI e editor (nós de controle com contêineres de layout, tema, foco, propagação de input, servidor de texto, editores de texto e código, árvores, listas, menus e o próprio editor feito com a GUI do motor), e levando isso mais longe. O primeiro passo é um estudo desses projetos com o desenho da GUI nova e o plano de blocos, guardado fora do repositório, que não cita outros motores. Depois a implementação segue em blocos, com as capacidades atuais de `haylen.ui` preservadas: navegação, apresentações, mensagens, rolagem com inércia, campos com o texto nativo de cada plataforma, acessibilidade, tema, janelas de depuração e quadro repetido sem alocação.
+Em 2026-12-07 o dono pediu que a UI inteira seja resolvida de uma vez: a GUI própria sem a biblioteca de interface junto com os editores de texto e de código (KB-432), os defeitos de uso como editor (KB-435) e os componentes de ferramentas e vistas de mídia (KB-437), partindo de como os motores de referência e os bons projetos abertos resolvem UI, GUI e editor (nós de controle com contêineres de layout, tema, foco, propagação de input, servidor de texto, editores de texto e código, árvores, listas, menus e o próprio editor feito com a GUI do motor), e levando isso mais longe. O primeiro passo é um estudo desses projetos com o desenho da GUI nova e o plano de blocos, guardado fora do repositório, que não cita outros motores. Depois a implementação segue em blocos, com as capacidades atuais de `haylen.ui` preservadas: navegação, apresentações, mensagens, rolagem com inércia, campos com o texto nativo de cada plataforma, acessibilidade, tema, janelas de depuração e quadro repetido sem alocação.
 
 Em 2026-12-07 o dono subiu a meta: a GUI nova não é uma troca que faz o mesmo, é uma camada própria do motor que controla e estiliza cada detalhe (cada borda, cor, raio, tamanho, margem, preenchimento, sombra e elevação), controla controles nativos ([KB-459](#kb-459)) e resolve os problemas de UI que ferramentas multiplataforma têm, para ficar melhor que qualquer ferramenta existente em todas as plataformas. Por isso o desenho passa por uma pesquisa mais funda, com toolkits de UI além dos motores, antes dos blocos.
 
 #### Acceptance criteria
 
-- [ ] Nenhum header, símbolo, alvo do CMake ou patch do Dear ImGui fica no núcleo, no SDK ou nos binários padrão, e a Haylen compila sem essa dependência.
+- [ ] Nenhum header, símbolo, alvo do CMake ou patch da biblioteca de interface fica no núcleo, no SDK ou nos binários padrão, e a Haylen compila sem essa dependência.
 - [ ] Todos os componentes de `haylen.ui` e as janelas de depuração funcionam no backend próprio em todas as plataformas, com testes de UI, de GPU e de alocação zero no quadro repetido.
 - [ ] Um teste de extensão prova que um plugin C++ registra componentes e renderizadores próprios e uma GUI imediata pela interface pública.
 - [ ] O AGENTS.md e a documentação descrevem a GUI nova, com exemplos de cada componente.
@@ -12533,7 +12533,7 @@ São funções públicas do C++ sem forma em Lua, cada uma conferida no binding 
 - `navigation3d`: `Crowd:setFilter` e as leituras de `SourceGeometry`.
 - `animation3d`: as edições de uma trilha só.
 - `haylen`: a lista dos plugins da engine.
-- `haylen.imgui`: os menus e os controles que faltam.
+- `haylen.library`: os menus e os controles que faltam.
 
 Testes de Lua e referência de cada um.
 
@@ -12647,7 +12647,7 @@ Em 2026-12-07 o dono pediu tarefas para tudo o que a conversa sobre plugins leva
 
 ### KB-477
 
-- **Title:** Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui
+- **Title:** Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora da biblioteca de interface
 - **Status:** done
 - **Type:** feature
 - **Priority:** critical
@@ -12658,7 +12658,7 @@ Em 2026-12-07 o dono pediu tarefas para tudo o que a conversa sobre plugins leva
 
 #### Description
 
-Primeiro bloco do plano da GUI própria, que pertence ao [KB-431](#kb-431) e começa a implementação dele. O bloco já está em andamento e mantém o número e o conteúdo que tem no quadro. Ele dá ao renderizador 2D o que a GUI nova precisa para desenhar sem o Dear ImGui e tira a fonte padrão do pacote do Dear ImGui. Não espera nenhum bloco do contrato de plugins, porque não muda nada que um plugin alcança.
+Primeiro bloco do plano da GUI própria, que pertence ao [KB-431](#kb-431) e começa a implementação dele. O bloco já está em andamento e mantém o número e o conteúdo que tem no quadro. Ele dá ao renderizador 2D o que a GUI nova precisa para desenhar sem a biblioteca de interface e tira a fonte padrão do pacote do biblioteca de interface. Não espera nenhum bloco do contrato de plugins, porque não muda nada que um plugin alcança.
 
 Itens:
 
@@ -12667,7 +12667,7 @@ Itens:
 3. O desenho público de um texto já diagramado, `Renderer2D::drawText(const text::Layout&, math::Vec2, const text::Style&, const DrawOrder&)`, a partir do `drawTextLayout` privado, ou o glyph run do [KB-381](#kb-381) se aquele cartão entrar antes.
 4. Recortes arredondados por uma máscara com a forma de um retângulo arredondado, `pushClip(const math::Rect&, float radius)`, desenhada com o programa de formas.
 5. O Lua ganha nos canvases de `haylen.graphics2d` o `canvas:pushTransform`, o `pushTint`, o `drawText` com um layout de `haylen.text` e o `pushClip` arredondado.
-6. O mesmo arquivo Roboto Medium, com a sua licença, vai para `engine/fonts/`, e o `engine/CMakeLists.txt` passa a embuti-lo de lá em vez de `${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf`, com os mesmos bytes, para nenhum texto mudar.
+6. O mesmo arquivo Roboto Medium, com a sua licença, vai para `engine/fonts/`, e o `engine/CMakeLists.txt` passa a embuti-lo de lá em vez de `${library_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf`, com os mesmos bytes, para nenhum texto mudar.
 
 Testes: em `engine/tests/2d/graphics/`, sobre os quadros que o `gpu::NullDevice` grava, uma forma girada e escalada cai onde a transformação manda, pushes aninhados se compõem e a tinta multiplica a cor de cada tipo de desenho. Um layout desenhado duas vezes não aloca. Um teste de imagem confere o recorte arredondado contra uma referência. Os testes de Lua ficam em `engine/lua/tests/2d/graphics/`. Uma verificação confere que os bytes da fonte são os mesmos de antes.
 
@@ -12703,14 +12703,14 @@ Portões: os de todo bloco do plano, que são `haylen engine format --check`, `u
 
 #### Description
 
-Pertence ao [KB-431](#kb-431). O bloco dá a cada nó da GUI uma identidade própria da engine, guarda o estado transitório pela chave do nó em vez do armazenamento do Dear ImGui e marca só o que cada mudança de propriedade invalida. Não espera nenhum bloco do contrato de plugins.
+Pertence ao [KB-431](#kb-431). O bloco dá a cada nó da GUI uma identidade própria da engine, guarda o estado transitório pela chave do nó em vez do armazenamento da biblioteca de interface e marca só o que cada mudança de propriedade invalida. Não espera nenhum bloco do contrato de plugins.
 
 Itens:
 
 1. O `ui::NodeHandle` (índice e geração) e uma tabela de nós em cada GUI que entrega handles e detecta handles velhos, em `engine/include/haylen/ui/NodeHandle.hpp` e `engine/src/ui/NodeTable.cpp`.
-2. A `ui::NodeKey`, feita do id ou do tipo e da posição entre os irmãos sob a chave do pai, que substitui o `Component::key` e o `ImGuiID` que ele guarda, e o `ui::TargetId` (handle e parte).
-3. O `ui::NodeStateStore` de cada GUI, que guarda o estado transitório pela chave através de `replaceChildren` e do hot reload: foco, toque pressionado, posição da rolagem, estado aberto e, nos blocos seguintes, a sessão de edição, os estilos resolvidos e a vista nativa do nó. O estado que o armazenamento do Dear ImGui guardava por id, a rolagem das janelas filhas e o estado aberto das árvores e dos acordeões, passa para ele.
-4. O `ui::InteractionState` com todos os estados da seção 6.5 do desenho (hovered, pressed, focused, focus visible, focus within, selected, checked, indeterminate, expanded, disabled, read only, invalid, editing, empty, dragging, drop target e loading) em cada componente, preenchido por enquanto a partir do estado do item do Dear ImGui e lido pelo `Widgets` em vez de consultas ao Dear ImGui.
+2. A `ui::NodeKey`, feita do id ou do tipo e da posição entre os irmãos sob a chave do pai, que substitui o `Component::key` e o `LibraryID` que ele guarda, e o `ui::TargetId` (handle e parte).
+3. O `ui::NodeStateStore` de cada GUI, que guarda o estado transitório pela chave através de `replaceChildren` e do hot reload: foco, toque pressionado, posição da rolagem, estado aberto e, nos blocos seguintes, a sessão de edição, os estilos resolvidos e a vista nativa do nó. O estado que o armazenamento da biblioteca de interface guardava por id, a rolagem das janelas filhas e o estado aberto das árvores e dos acordeões, passa para ele.
+4. O `ui::InteractionState` com todos os estados da seção 6.5 do desenho (hovered, pressed, focused, focus visible, focus within, selected, checked, indeterminate, expanded, disabled, read only, invalid, editing, empty, dragging, drop target e loading) em cada componente, preenchido por enquanto a partir do estado do item da biblioteca de interface e lido pelo `Widgets` em vez de consultas ao biblioteca de interface.
 5. A `ui::Invalidation` (pintura, estilo, layout, estrutura e acessibilidade) com bits sujos em cada componente, e cada leitura de propriedade do `PropertyReader` declara o que invalida, tipo por tipo em `engine/src/ui/components/`.
 6. O `Gui::set` marca só o que cada propriedade alterada invalida, e cada GUI mantém a lista dos nós sujos num armazenamento que guarda a sua capacidade.
 
@@ -12722,7 +12722,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 
 #### Acceptance criteria
 
-- [x] Os nós têm handle, chave e alvo próprios, e nenhum componente guarda um `ImGuiID` como chave.
+- [x] Os nós têm handle, chave e alvo próprios, e nenhum componente guarda um `LibraryID` como chave.
 - [x] Uma subárvore reconstruída por `replaceChildren` ou pelo hot reload mantém o foco, a rolagem e o estado aberto, com testes.
 - [x] Cada propriedade declara o que invalida, e os testes provam que uma cor marca só pintura e um texto marca pintura e layout.
 - [x] Os portões de todo bloco e os sanitizers de memória e de threads passaram, e o `docs/ui/ui.md` descreve o modelo de nós.
@@ -12889,7 +12889,7 @@ Portões: os de todo bloco do plano, mais as capturas da categoria de sprites e 
 
 #### Description
 
-Pertence ao [KB-431](#kb-431). O bloco faz cada nó gravar o que pinta numa lista de desenho própria, só quando a pintura está suja, e reproduz as listas pelo renderizador 2D com a transformação e a tinta de cada nó. Assim um quadro que repete o anterior não grava nada de novo, e a GUI deixa de remodelar os vértices do Dear ImGui. As capturas ficam iguais.
+Pertence ao [KB-431](#kb-431). O bloco faz cada nó gravar o que pinta numa lista de desenho própria, só quando a pintura está suja, e reproduz as listas pelo renderizador 2D com a transformação e a tinta de cada nó. Assim um quadro que repete o anterior não grava nada de novo, e a GUI deixa de remodelar os vértices do biblioteca de interface. As capturas ficam iguais.
 
 Itens:
 
@@ -12897,7 +12897,7 @@ Itens:
 2. O `ui::Widgets` e o desenho de cada tipo passam para `paint(PaintContext&, Painter&)` com os valores de tema de hoje, gravando só quando a pintura está suja.
 3. O `ui::DrawListPlayer`, que reproduz uma GUI com a transformação e a tinta de cada nó pelas pilhas do renderizador do bloco 1. O `Component::reshape` e o `reshapeSince` saem.
 4. O cursor de texto, a seleção, o anel de foco e o destaque de hover ganham listas pequenas próprias, para piscar ou mudar sem regravar o nó.
-5. O replay passa por callbacks de desenho da janela do Dear ImGui de cada GUI por enquanto, para a ordem com o que o Dear ImGui ainda desenha ficar certa.
+5. O replay passa por callbacks de desenho da janela da biblioteca de interface de cada GUI por enquanto, para a ordem com o que a biblioteca de interface ainda desenha ficar certa.
 
 Testes: os `SmoothEdgeTests`, `TransformTests`, `StyleTests` e `ThemeTests` continuam verdes. Entram testes de que o piscar do cursor e uma mudança de hover não gravam texto, e testes de alocação de um quadro repetido, de uma mudança de hover e de um tween de escala.
 
@@ -13122,16 +13122,16 @@ Portões: os de todo bloco do plano, mais as capturas das categorias de sprites 
 
 #### Description
 
-Pertence ao [KB-431](#kb-431) e é o estágio de UI que o [KB-383](#kb-383) espera. O bloco cria a pilha de camadas da UI, o ponto de extensão que plugins usam para pôr camadas próprias acima ou abaixo das GUIs, e o roteador de input que entrega os eventos da plataforma camada por camada. Tudo o que ainda roda no Dear ImGui passa a morar numa camada interna, a `ui::ImGuiLayer`, atrás da mesma interface que os plugins usam, e cada bloco seguinte tira algo dela. Espera os blocos 3 e 4 do contrato de plugins, porque camadas e filtros de input são registros do contrato e o input roda no estágio `input`.
+Pertence ao [KB-431](#kb-431) e é o estágio de UI que o [KB-383](#kb-383) espera. O bloco cria a pilha de camadas da UI, o ponto de extensão que plugins usam para pôr camadas próprias acima ou abaixo das GUIs, e o roteador de input que entrega os eventos da plataforma camada por camada. Tudo o que ainda roda na biblioteca de interface passa a morar numa camada interna, a `ui::LibraryLayer`, atrás da mesma interface que os plugins usam, e cada bloco seguinte tira algo dela. Espera os blocos 3 e 4 do contrato de plugins, porque camadas e filtros de input são registros do contrato e o input roda no estágio `input`.
 
 Itens:
 
 1. A `ui::Layer` (ordem, teste de toque, ponteiro, teclas, texto, desenho, `isAnimating` e provedor de acessibilidade) e a `ui::LayerStack`, com `UiPlugin::addLayer(layer, lifetime)`, em cabeçalhos públicos.
 2. O `ui::InputRouter` com `PointerEvent` (com a pressão, a inclinação, a rotação e o hover da caneta), `KeyEvent`, `TextEvent` e `ActionEvent`, que recebe os eventos da plataforma em `UiPlugin::event`, enfileira e trata no começo do quadro, camada por camada a partir do topo.
-3. O `ui::Backend` e tudo o que o Dear ImGui ainda desenha e alimenta entram na `ui::ImGuiLayer` interna, então o roteador alimenta o Dear ImGui só por essa camada.
+3. O `ui::Backend` e tudo o que a biblioteca de interface ainda desenha e alimenta entram na `ui::LibraryLayer` interna, então o roteador alimenta a biblioteca de interface só por essa camada.
 4. O `ui.usingPointer()`, o `ui.usingKeyboard()`, o `UiPlugin::isUsingPointer` e o `isUsingKeyboard` respondem pelo roteador.
 5. O roteador é o estágio de UI do [KB-383](#kb-383): `handle(const platform::Event&)` responde se a UI tomou o evento.
-6. A camada de depuração fica no topo, e as janelas de depuração vão para ela, ainda desenhadas pelo Dear ImGui dentro dela.
+6. A camada de depuração fica no topo, e as janelas de depuração vão para ela, ainda desenhadas pela biblioteca de interface dentro dela.
 
 Testes em `engine/tests/ui/`: a ordem das camadas, uma camada de teste que toma o ponteiro sobre uma GUI, uma camada de teste abaixo das GUIs do app, e as respostas de `usingPointer` e `usingKeyboard`.
 
@@ -13142,7 +13142,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 #### Acceptance criteria
 
 - [x] Um plugin acrescenta uma camada acima ou abaixo das GUIs pela interface pública e recebe ponteiro, teclas e desenho, com testes.
-- [x] Todo evento da plataforma passa pelo `ui::InputRouter`, e o Dear ImGui só recebe input pela `ui::ImGuiLayer`.
+- [x] Todo evento da plataforma passa pelo `ui::InputRouter`, e a biblioteca de interface só recebe input pela `ui::LibraryLayer`.
 - [x] O `ui.usingPointer()` e o `ui.usingKeyboard()` respondem pelo roteador, com testes.
 - [x] Os portões de todo bloco, os sanitizers e a matriz completa do CI passaram, e os docs descrevem as camadas e o roteador.
 
@@ -13210,7 +13210,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 
 #### Description
 
-Pertence ao [KB-431](#kb-431), fecha o [KB-449](#kb-449) e fecha as partes de layout e de rolagem aninhada do [KB-275](#kb-275). O bloco tira do Dear ImGui o teste de toque, os itens, o scroll e as janelas filhas: cada GUI ganha uma lista de exibição, o toque é decidido nela em ordem de pintura e uma arena de gestos junta as regras de hoje de rolagem, arraste e toque longo. As GUIs do app saem da `ui::ImGuiLayer` e passam a reproduzir direto nos canvases da tela.
+Pertence ao [KB-431](#kb-431), fecha o [KB-449](#kb-449) e fecha as partes de layout e de rolagem aninhada do [KB-275](#kb-275). O bloco tira da biblioteca de interface o teste de toque, os itens, o scroll e as janelas filhas: cada GUI ganha uma lista de exibição, o toque é decidido nela em ordem de pintura e uma arena de gestos junta as regras de hoje de rolagem, arraste e toque longo. As GUIs do app saem da `ui::LibraryLayer` e passam a reproduzir direto nos canvases da tela.
 
 Itens:
 
@@ -13219,7 +13219,7 @@ Itens:
 3. A captura de ponteiro implícita e explícita, o cancelamento ao sair e ao esconder, e a entrada e saída de hover pelo ancestral comum, só para mouse e caneta, com o cursor do caminho em hover e o estado `hovered` do estilo.
 4. A `ui::GestureArena` com o `Component::getGestureInterest`, que recebe as regras do `ScrollArbiter`, do `ScrollFinger`, do `Context::keepDrag`, do `takeDrag`, do `takeEdgeScroll` e do toque longo, com a tolerância em pontos.
 5. O tratamento de ponteiro de cada tipo passa para `handlePointer`, e saem o `Widgets::addItem`, o `ItemAdd`, o `ItemHoverable`, o `ButtonBehavior` e o `InvisibleButton`, com o estado `pressed` vindo da arena.
-6. O `scroll`, as coleções e as áreas de texto viram áreas de rolagem simples da lista de exibição (recorte, deslocamento, fades e a faixa da barra), sem janelas filhas do Dear ImGui, com a roda e o trackpad por `takeWheel` como hoje, e as GUIs do app saem da `ui::ImGuiLayer` para camadas de GUI do runtime que reproduzem direto nos canvases da tela.
+6. O `scroll`, as coleções e as áreas de texto viram áreas de rolagem simples da lista de exibição (recorte, deslocamento, fades e a faixa da barra), sem janelas filhas da biblioteca de interface, com a roda e o trackpad por `takeWheel` como hoje, e as GUIs do app saem da `ui::LibraryLayer` para camadas de GUI do runtime que reproduzem direto nos canvases da tela.
 7. O `touchStick` e o `touchButton` viram membros da arena que reivindicam o dedo na hora, com vários dedos ao mesmo tempo, e o defeito do [KB-449](#kb-449) fica corrigido com um teste de regressão: um dedo que sai do círculo do stick continua sendo do stick até soltar, e nada mais o recebe.
 
 Testes: os `ScrollArbiterTests`, `ScrollerTests`, `WheelTests` e `NodeEventTests` continuam verdes. Entram testes da arena para cada regra do desenho, um segundo dedo, um arraste que começa num botão e rola, um fling parado por um dedo, o dedo do stick que sai do círculo em C++ e em Lua enquanto um segundo dedo gira a câmera, e testes de alocação de uma rolagem e de um fling. Testes de UI de rolagem e de toques no simulador do iOS e no emulador do Android, e as execuções no navegador da categoria `interface` com emulação de toque. Os testes de toque das categorias `interface`, `graphics-3d` e `physics-3d` são conferidos no simulador do iOS, no emulador do Android e no navegador.
@@ -13233,7 +13233,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 #### Acceptance criteria
 
 - [ ] O teste de toque, a captura, o hover e os gestos passam pela lista de exibição e pela arena, e nenhum código da UI chama `ItemAdd`, `ItemHoverable`, `ButtonBehavior` ou `InvisibleButton`.
-- [ ] As áreas de rolagem não usam janelas filhas do Dear ImGui, e as GUIs do app reproduzem direto nos canvases da tela.
+- [ ] As áreas de rolagem não usam janelas filhas da biblioteca de interface, e as GUIs do app reproduzem direto nos canvases da tela.
 - [ ] Um dedo que pressiona um controle de toque fica com ele até soltar em qualquer ponto da tela, e um segundo dedo fora do controle continua girando a câmera, com um teste de C++ e um de Lua que falham sem a correção.
 - [ ] Uma rolagem e um fling não alocam, conferido pelo `test::AllocationTracker`, e os testes de UI de rolagem e de toque passam no simulador do iOS, no emulador do Android e no navegador.
 - [ ] O teste `GUI-044` mostra a arena de forma interativa com o cartão de código, e os portões de todo bloco e os sanitizers passaram.
@@ -13313,11 +13313,11 @@ Portões: os de todo bloco do plano, com as capturas da categoria de input.
 
 #### Description
 
-Pertence ao [KB-431](#kb-431). O bloco tira o foco do Dear ImGui: o navegador de foco lê os alvos das listas de exibição, teclas e ações seguem uma ordem escrita até o mapa de ações, e o anel de foco passa a ser o contorno estilizado do estado `focusVisible`.
+Pertence ao [KB-431](#kb-431). O bloco tira o foco do biblioteca de interface: o navegador de foco lê os alvos das listas de exibição, teclas e ações seguem uma ordem escrita até o mapa de ações, e o anel de foco passa a ser o contorno estilizado do estado `focusVisible`.
 
 Itens:
 
-1. O `ui::FocusNavigator` lê os seus alvos das listas de exibição, com o `ui::TargetId` em vez do `ImGuiID`, e saem o `SetFocusID`, o `SetActiveID`, o `ClearActiveID`, o `SetKeyOwner` e o `SetKeyboardFocusHere`, com os estados `focused`, `focusVisible` e `focusWithin` para o estilo.
+1. O `ui::FocusNavigator` lê os seus alvos das listas de exibição, com o `ui::TargetId` em vez do `LibraryID`, e saem o `SetFocusID`, o `SetActiveID`, o `ClearActiveID`, o `SetKeyOwner` e o `SetKeyboardFocusHere`, com os estados `focused`, `focusVisible` e `focusWithin` para o estilo.
 2. Teclas e ações vão para o nó com foco, os seus ancestrais e escopos, depois para o gerenciador de foco e depois para o mapa de ações, com as regras do `UiPlugin::getCapture`.
 3. As partes dos tipos com vários alvos (segmentos, itens de rádio, abas, pontos do carrossel e partes de itens de coleção) viram partes de alvo.
 4. O `focusMode` com `accessibility`, mantendo o `focusable`, o `autofocus`, o `focusScope`, o `focusWrap`, o `focusRing` e os vizinhos, e o anel de foco desenhado como o `outline` estilizado do estado `focusVisible`.
@@ -13362,7 +13362,7 @@ Portões: os de todo bloco do plano.
 
 #### Description
 
-Pertence ao [KB-431](#kb-431) e fecha as partes de popups do [KB-435](#kb-435). O bloco tira os popups do Dear ImGui e os põe na camada de overlays, com um posicionamento que respeita a área útil (a área segura menos o teclado menos uma margem), regras claras para fechar e linhas com a altura de um alvo de toque.
+Pertence ao [KB-431](#kb-431) e fecha as partes de popups do [KB-435](#kb-435). O bloco tira os popups da biblioteca de interface e os põe na camada de overlays, com um posicionamento que respeita a área útil (a área segura menos o teclado menos uma margem), regras claras para fechar e linhas com a altura de um alvo de toque.
 
 Itens:
 
@@ -13411,14 +13411,14 @@ Portões: os de todo bloco do plano.
 
 #### Description
 
-Pertence ao [KB-431](#kb-431). O bloco tira do Dear ImGui as apresentações, as mensagens, os diálogos, as janelas e as transições da navegação, e reparte o desenho das GUIs que hoje fica no `UiPlugin` num `ui::GuiHost`. Depois deste bloco só os campos de texto e as janelas de depuração moram na `ui::ImGuiLayer`.
+Pertence ao [KB-431](#kb-431). O bloco tira da biblioteca de interface as apresentações, as mensagens, os diálogos, as janelas e as transições da navegação, e reparte o desenho das GUIs que hoje fica no `UiPlugin` num `ui::GuiHost`. Depois deste bloco só os campos de texto e as janelas de depuração moram na `ui::LibraryLayer`.
 
 Itens:
 
 1. A `ui::PresentationView` desenha sheets, covers, diálogos, drawers e popovers na camada de apresentações, com o fundo, a superfície, a seta e o grabber como partes estilizadas e os arrastes como membros da arena.
-2. Uma apresentação modal deixa as camadas abaixo inertes e estaciona o foco delas, como hoje, sem uma janela do Dear ImGui própria.
+2. Uma apresentação modal deixa as camadas abaixo inertes e estaciona o foco delas, como hoje, sem uma janela da biblioteca de interface própria.
 3. A `ui::MessageView` desenha cada pilha de mensagens na camada de mensagens, mantendo as prioridades, as pausas e os anúncios.
-4. O `dialog` e o `window` viram overlays e painéis flutuantes, e saem o `Begin` e as janelas do Dear ImGui das GUIs.
+4. O `dialog` e o `window` viram overlays e painéis flutuantes, e saem o `Begin` e as janelas da biblioteca de interface das GUIs.
 5. As transições do `NavigationStack` e o desenho das telas que entram e saem (`drawLeaving`, `drawAbove`, `drawUnder` e `drawCurrent`) viram replays das GUIs das telas, com os elementos compartilhados do bloco 9.
 6. O `UiPlugin::drawGuis`, o `drawPresented`, o `drawScreenGui`, o `beginWindow` e o `drawSafeArea` vão para o `ui::GuiHost`, e o `beginWindow` sai do cabeçalho público.
 
@@ -13430,7 +13430,7 @@ Portões: os de todo bloco do plano, e a matriz completa do CI no fim deste bloc
 
 #### Acceptance criteria
 
-- [ ] Apresentações, mensagens, diálogos, janelas e transições da navegação desenham nas camadas da GUI própria, sem janelas do Dear ImGui, e só os campos de texto e as janelas de depuração ficam na `ui::ImGuiLayer`.
+- [ ] Apresentações, mensagens, diálogos, janelas e transições da navegação desenham nas camadas da GUI própria, sem janelas da biblioteca de interface, e só os campos de texto e as janelas de depuração ficam na `ui::LibraryLayer`.
 - [ ] O voltar do sistema passa por todas as camadas na ordem certa, com testes, e os testes de navegação, apresentação e mensagens continuam verdes.
 - [ ] Um sheet que vai para um detent não aloca, conferido pelo `test::AllocationTracker`, e os testes de UI de apresentações e mensagens passam no simulador do iOS e no emulador do Android.
 - [ ] O `beginWindow` saiu do cabeçalho público, o desenho das GUIs mora no `ui::GuiHost`, e os portões de todo bloco e a matriz completa do CI passaram.
@@ -13460,7 +13460,7 @@ Portões: os de todo bloco do plano, e a matriz completa do CI no fim deste bloc
 
 #### Description
 
-Pertence ao [KB-431](#kb-431) e fecha os defeitos de campos de texto do [KB-435](#kb-435), cujas partes de popups vêm no bloco 16 e de painéis e layout no bloco 20. O bloco tira os campos de texto do Dear ImGui e os põe sobre o `text::Document` do bloco 12, com a vista, a edição, a sessão com o texto nativo de cada plataforma, os tipos de conteúdo com o preenchimento automático e os formulários, as alças de seleção, a lupa, o menu de edição do sistema e o desvio do teclado que acompanha a animação dele.
+Pertence ao [KB-431](#kb-431) e fecha os defeitos de campos de texto do [KB-435](#kb-435), cujas partes de popups vêm no bloco 16 e de painéis e layout no bloco 20. O bloco tira os campos de texto da biblioteca de interface e os põe sobre o `text::Document` do bloco 12, com a vista, a edição, a sessão com o texto nativo de cada plataforma, os tipos de conteúdo com o preenchimento automático e os formulários, as alças de seleção, a lupa, o menu de edição do sistema e o desvio do teclado que acompanha a animação dele.
 
 Itens:
 
@@ -13617,7 +13617,7 @@ Portões: os de todo bloco do plano.
 
 #### Description
 
-Pertence ao [KB-431](#kb-431) e entrega os contêineres com arrastar e soltar que o [KB-437](#kb-437) pede. O bloco tira o arrastar e soltar do Dear ImGui e o faz com uma sessão própria, com cargas tipadas e prévias na camada de arraste, iniciada por mouse, dedo, gamepad, controle remoto e leitor de tela.
+Pertence ao [KB-431](#kb-431) e entrega os contêineres com arrastar e soltar que o [KB-437](#kb-437) pede. O bloco tira o arrastar e soltar da biblioteca de interface e o faz com uma sessão própria, com cargas tipadas e prévias na camada de arraste, iniciada por mouse, dedo, gamepad, controle remoto e leitor de tela.
 
 Itens:
 
@@ -13666,7 +13666,7 @@ Portões: os de todo bloco do plano.
 
 #### Description
 
-Pertence ao [KB-437](#kb-437), cujas versões básicas da grade de dados, da tabela em árvore e do gráfico nascem aqui, e ao [KB-431](#kb-431), que pede as janelas de depuração na GUI própria. O bloco refaz as janelas de depuração da engine com a GUI própria, então a `ui::ImGuiLayer` fica vazia. Espera o bloco 6 do contrato de plugins, porque as janelas e os desenhos de depuração são serviços de `haylen.debug`.
+Pertence ao [KB-437](#kb-437), cujas versões básicas da grade de dados, da tabela em árvore e do gráfico nascem aqui, e ao [KB-431](#kb-431), que pede as janelas de depuração na GUI própria. O bloco refaz as janelas de depuração da engine com a GUI própria, então a `ui::LibraryLayer` fica vazia. Espera o bloco 6 do contrato de plugins, porque as janelas e os desenhos de depuração são serviços de `haylen.debug`.
 
 Itens:
 
@@ -13687,7 +13687,7 @@ Portões: os de todo bloco do plano.
 
 - [ ] A janela de estatísticas, o inspetor e a seleção de depuração rodam na GUI própria em toda plataforma, com o visual escuro e translúcido de hoje.
 - [ ] Os tipos `dataGrid`, `treeTable` e `chart` básicos existem em C++ e em Lua, com testes.
-- [ ] A `ui::ImGuiLayer` não guarda mais nada.
+- [ ] A `ui::LibraryLayer` não guarda mais nada.
 - [ ] Os portões de todo bloco passaram, e os docs das ferramentas de desenvolvimento descrevem as janelas novas.
 
 #### Testes pendentes
@@ -13702,7 +13702,7 @@ Portões: os de todo bloco do plano.
 
 ### KB-499
 
-- **Title:** Bloco 23 da GUI: a remoção do Dear ImGui
+- **Title:** Bloco 23 da GUI: a remoção da biblioteca de interface
 - **Status:** done
 - **Type:** refactor
 - **Priority:** critical
@@ -13713,34 +13713,34 @@ Portões: os de todo bloco do plano.
 
 #### Description
 
-Pertence ao [KB-431](#kb-431) e fecha o [KB-431](#kb-431) na parte que os critérios de aceite dele pedem: o Dear ImGui fora do núcleo, do SDK e dos binários, todos os componentes e janelas de depuração no backend próprio e um plugin que traz uma GUI imediata pela interface pública. As capacidades gerais da descrição do [KB-431](#kb-431) que vêm depois, as superfícies, as ferramentas da GUI e os componentes em Lua, seguem nos blocos 30, 39 e 40. O `haylen.imgui` sai sem substituto no repositório, e um plugin pode trazer um, como o dono decidiu.
+Pertence ao [KB-431](#kb-431) e fecha o [KB-431](#kb-431) na parte que os critérios de aceite dele pedem: a biblioteca de interface fora do núcleo, do SDK e dos binários, todos os componentes e janelas de depuração no backend próprio e um plugin que traz uma GUI imediata pela interface pública. As capacidades gerais da descrição do [KB-431](#kb-431) que vêm depois, as superfícies, as ferramentas da GUI e os componentes em Lua, seguem nos blocos 30, 39 e 40. O `haylen.library` sai sem substituto no repositório, e um plugin pode trazer um, como o dono decidiu.
 
 Itens:
 
-1. Saem a `ui::ImGuiLayer`, o `ui::Backend`, o `ImGuiConfig.hpp`, o `ImGuiAssert.hpp`, o `ImGuiConverter.hpp`, o `ImGuiFontLoader` e todo include de `imgui.h` (os arquivos da seção 18 do estudo), inclusive em `TrueTypeFont.hpp`, `EmbeddedFiles.hpp`, `SharedTextInput.hpp`, `FontFuzzer.cpp`, `ComponentFixture.hpp` e `UiFixture`.
-2. Sai o `haylen.imgui`: `engine/lua/src/ui/ImGuiBinding.*`, o seu registro no `UiModule`, `docs/lua-api/imgui.md` e as suas linhas nos índices, e a seção da janela imediata de `samples/tests/source/categories/interface/scroll-bars.lua`. O `GUI-028` mantém os seus outros componentes, e o `GUI-027` (`custom-gui.lua` com `immediate.lua`) fica e continua provando que uma GUI imediata não precisa de nada da GUI da engine.
-3. Saem o pacote, o alvo `haylen-imgui`, as definições `IMGUI_*`, o patch `imgui-key-repeats.patch` e a sua documentação de `engine/cmake/haylen-dependencies.cmake`, `engine/CMakeLists.txt`, `haylen-install.cmake`, `haylen-config.cmake.in` e `haylen-framework.cmake`, então nenhum SDK instala um cabeçalho do Dear ImGui.
+1. Saem a `ui::LibraryLayer`, o `ui::Backend`, o `LibraryConfig.hpp`, o `LibraryAssert.hpp`, o `LibraryConverter.hpp`, o `LibraryFontLoader` e todo include de `library.h` (os arquivos da seção 18 do estudo), inclusive em `TrueTypeFont.hpp`, `EmbeddedFiles.hpp`, `SharedTextInput.hpp`, `FontFuzzer.cpp`, `ComponentFixture.hpp` e `UiFixture`.
+2. Sai o `haylen.library`: `engine/lua/src/ui/LibraryBinding.*`, o seu registro no `UiModule`, `docs/lua-api/library.md` e as suas linhas nos índices, e a seção da janela imediata de `samples/tests/source/categories/interface/scroll-bars.lua`. O `GUI-028` mantém os seus outros componentes, e o `GUI-027` (`custom-gui.lua` com `immediate.lua`) fica e continua provando que uma GUI imediata não precisa de nada da GUI da engine.
+3. Saem o pacote, o alvo `haylen-library`, as definições da biblioteca, o patch `library-key-repeats.patch` e a sua documentação de `engine/cmake/haylen-dependencies.cmake`, `engine/CMakeLists.txt`, `haylen-install.cmake`, `haylen-config.cmake.in` e `haylen-framework.cmake`, então nenhum SDK instala um cabeçalho do biblioteca de interface.
 4. Um plugin de teste em `engine/tests/` com uma GUI imediata pequena que entra só por `ui::Layer`, `ui::TextInputSession`, `ui::AccessibilityProvider` e `Renderer2D` e prova, só com cabeçalhos públicos, captura de ponteiro, teclas, texto nativo, desenho, `isAnimating` e acessibilidade.
-5. Os testes da ferramenta que citam o Dear ImGui: `tools/tests/repository/test_boundary_entries.py`, `test_engine_messages.py`, `test_source_layout.py` e `tools/tests/platforms/apple/apple_fixture.py`, e uma verificação em `tools/tests/repository/test_dependencies.py` ou em `test_layer_isolation.py` que falha em qualquer arquivo da engine que cite o Dear ImGui, e o teste do repositório que o [KB-395](#kb-395) pede, que falha num cabeçalho público que inclui um cabeçalho de terceiros fora da lista permitida.
-6. O `AGENTS.md` descreve o runtime como ele é, reescrevendo as linhas sobre curvas desenhadas por callbacks da lista de desenho do Dear ImGui, o dedo segurado longe do Dear ImGui, as GUIs que dividem uma janela do Dear ImGui, apresentações e mensagens em janelas do Dear ImGui, nós da UI que nomeiam itens do Dear ImGui, as barras do `haylen.imgui`, os passos de rolagem do Dear ImGui, os apps que nunca incluem o backend do Dear ImGui e as fontes lidas pelo `ui::ImGuiFontLoader`, e acrescentando o modelo de estilo, o ponto de extensão das camadas e as pastas novas de `haylen::ui`.
-7. Os docs que citam o Dear ImGui: `docs/2d/graphics.md`, `docs/core/architecture.md`, `docs/graphics/text.md`, `docs/lua-api/README.md`, `docs/lua-api/ui.md`, `docs/tools/api-policy.md`, `docs/tools/build.md`, `docs/tools/embedding.md`, `docs/tools/testing.md`, `docs/ui/README.md`, `docs/ui/navigation.md`, `docs/ui/text-input.md`, `docs/ui/ui.md` e o `README.md` principal se ele o citar.
-8. Todo SDK é construído (`haylen sdk build` para Apple, Android, web e desktop) junto com `haylen engine consumers`, e os manifestos dos SDKs, as árvores instaladas e os binários são conferidos sem cabeçalho nem símbolo do Dear ImGui.
+5. Os testes da ferramenta que citam o biblioteca de interface: `tools/tests/repository/test_boundary_entries.py`, `test_engine_messages.py`, `test_source_layout.py` e `tools/tests/platforms/apple/apple_fixture.py`, e uma verificação em `tools/tests/repository/test_dependencies.py` ou em `test_layer_isolation.py` que falha em qualquer arquivo da engine que cite a biblioteca de interface, e o teste do repositório que o [KB-395](#kb-395) pede, que falha num cabeçalho público que inclui um cabeçalho de terceiros fora da lista permitida.
+6. O `AGENTS.md` descreve o runtime como ele é, reescrevendo as linhas sobre curvas desenhadas por callbacks da lista de desenho da biblioteca de interface, o dedo segurado longe da biblioteca de interface, as GUIs que dividem uma janela da biblioteca de interface, apresentações e mensagens em janelas da biblioteca de interface, nós da UI que nomeiam itens da biblioteca de interface, as barras do `haylen.library`, os passos de rolagem da biblioteca de interface, os apps que nunca incluem o backend da biblioteca de interface e as fontes lidas pelo `ui::LibraryFontLoader`, e acrescentando o modelo de estilo, o ponto de extensão das camadas e as pastas novas de `haylen::ui`.
+7. Os docs que citam o biblioteca de interface: `docs/2d/graphics.md`, `docs/core/architecture.md`, `docs/graphics/text.md`, `docs/lua-api/README.md`, `docs/lua-api/ui.md`, `docs/tools/api-policy.md`, `docs/tools/build.md`, `docs/tools/embedding.md`, `docs/tools/testing.md`, `docs/ui/README.md`, `docs/ui/navigation.md`, `docs/ui/text-input.md`, `docs/ui/ui.md` e o `README.md` principal se ele o citar.
+8. Todo SDK é construído (`haylen sdk build` para Apple, Android, web e desktop) junto com `haylen engine consumers`, e os manifestos dos SDKs, as árvores instaladas e os binários são conferidos sem cabeçalho nem símbolo do biblioteca de interface.
 
 Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `--sanitizers thread`, a matriz completa do CI e capturas de todas as categorias do projeto de testes antes e depois da linha inteira, que fecha o quarto grupo.
 
 #### Acceptance criteria
 
-- [ ] Nenhum cabeçalho, símbolo, alvo do CMake ou patch do Dear ImGui fica no núcleo, no SDK ou nos binários, conferido em todo SDK e em `haylen engine consumers`, e uma verificação do repositório falha num arquivo da engine que o cite.
+- [ ] Nenhum cabeçalho, símbolo, alvo do CMake ou patch da biblioteca de interface fica no núcleo, no SDK ou nos binários, conferido em todo SDK e em `haylen engine consumers`, e uma verificação do repositório falha num arquivo da engine que o cite.
 - [ ] O plugin de teste traz uma GUI imediata só pelos cabeçalhos públicos e prova ponteiro, teclas, texto nativo, desenho, `isAnimating` e acessibilidade.
-- [ ] O `haylen.imgui` saiu com a sua referência e as suas linhas nos índices, e o `GUI-027` continua passando.
-- [ ] O `AGENTS.md` e os docs descrevem a GUI própria no presente, sem citar o Dear ImGui.
+- [ ] O `haylen.library` saiu com a sua referência e as suas linhas nos índices, e o `GUI-027` continua passando.
+- [ ] O `AGENTS.md` e os docs descrevem a GUI própria no presente, sem citar o biblioteca de interface.
 - [ ] Os portões de todo bloco, os sanitizers e a matriz completa do CI passaram, e as capturas de todas as categorias ficaram iguais antes e depois da linha, fora as mudanças pedidas.
 
 #### Testes pendentes
 
 - [x] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `ImmediateGuiTest`. Esperado: A GUI escrita em Lua com botão, campo e lista funciona sobre a API pública de desenho e entrada.
 - [ ] **Mac, Windows e Linux:** `haylen engine consumers`. Esperado: Um projeto de fora compila e roda só com o que o SDK instala.
-- [ ] **Mac para Apple, Android e web, e cada desktop no seu sistema:** `haylen sdk build` com cada `--target`. Depois procure `imgui` nos cabeçalhos e nos símbolos das bibliotecas de `build/sdk/`. Esperado: Nenhum SDK traz Dear ImGui, nem em cabeçalho nem em símbolo.
+- [ ] **Mac para Apple, Android e web, e cada desktop no seu sistema:** `haylen sdk build` com cada `--target`. Depois procure `library` nos cabeçalhos e nos símbolos das bibliotecas de `build/sdk/`. Esperado: Nenhum SDK traz biblioteca de interface, nem em cabeçalho nem em símbolo.
 - [ ] **Navegador com WebGPU e com WebGL2:** `haylen app run samples/tests --target web -- --test GUI-027`, e depois `GUI-028`. Capture também um teste de cada categoria da interface e compare com as capturas de antes. Esperado: Nenhuma tela da interface mudou de aparência.
 - [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`. Esperado: Nenhum erro de memória nem de corrida na interface.
 
@@ -19079,12 +19079,12 @@ Para cada commit funcionar sozinho, o tooling escreve o `haylen-plugins.json` ju
 - **Priority:** high
 - **Complexity:** 7
 - **Finished:** 2026-12-21
-- **Parent:** [KB-431 · A GUI retida tem desenho, input e foco próprios, sem o Dear ImGui](#kb-431)
+- **Parent:** [KB-431 · A GUI retida tem desenho, input e foco próprios, sem a biblioteca de interface](#kb-431)
 - **Dependencies:** [KB-499](#kb-499), [KB-523](#kb-523)
 
 #### Description
 
-É a passada do contexto da UI, depois da remoção do Dear ImGui.
+É a passada do contexto da UI, depois da remoção do biblioteca de interface.
 
 1. Os serviços `Guis`, `Navigation` e `Themes` e os registros `ComponentKinds`, `Layers`, `TextInputSessions` e `AccessibilityProviders` ficam descritos em `engine/contract/ui.json`, com o `UiPlugin` em `engine/src/ui/`.
 2. O `ui::KindDescriptor` guarda só o que é da UI (partes, estados, usos do tema, invalidação e eventos) e tira as propriedades do descritor do tipo no registro de tipos.
@@ -23606,7 +23606,7 @@ Motivo da retirada: o dono decidiu que o JSON da engine continua sendo o nlohman
 
 ### KB-395
 
-- **Title:** A UI com um runtime próprio da engine, com superfícies, propriedades tipadas e acessibilidade por provedores, e o ImGui só como camada de ferramentas
+- **Title:** A UI com um runtime próprio da engine, com superfícies, propriedades tipadas e acessibilidade por provedores, e a biblioteca de interface só como camada de ferramentas
 - **Status:** doing
 - **Type:** refactor
 - **Priority:** high
@@ -23619,11 +23619,11 @@ Motivo da retirada: o dono decidiu que o JSON da engine continua sendo o nlohman
 
 #### Description
 
-A UI retida usa o ImGui como runtime e o vaza na API pública: nove cabeçalhos públicos incluem `imgui.h`, um inclui o `imgui_internal.h`, o `Context` expõe `ImGuiID` e `ImFont*`, e o `engine/src/ui` faz 423 chamadas ao ImGui, muitas internas. Um contexto só serve as GUIs, o `haylen.imgui` e as janelas de depuração, e trocar o plugin de UI quebra as ferramentas. Um plugin de componente precisa ser escrito com o interno do ImGui, e a UI não desenha em várias superfícies com entrada ao mesmo tempo. O modelo de dados é JSON de ponta a ponta, com uma segunda cópia das propriedades na GUI e eventos de nome e JSON. O `UiPlugin` (1199 linhas) e o `ui::Context` juntam responsabilidades demais. Só a UI acrescenta elementos acessíveis, chaveados pelo `ImGuiID`, e o Android e a web recebem a árvore inteira como JSON a cada mudança.
+A UI retida usa a biblioteca de interface como runtime e o vaza na API pública: nove cabeçalhos públicos incluem `library.h`, um inclui o `library_internal.h`, o `Context` expõe `LibraryID` e `ImFont*`, e o `engine/src/ui` faz 423 chamadas à biblioteca de interface, muitas internas. Um contexto só serve as GUIs, o `haylen.library` e as janelas de depuração, e trocar o plugin de UI quebra as ferramentas. Um plugin de componente precisa ser escrito com o interno da biblioteca de interface, e a UI não desenha em várias superfícies com entrada ao mesmo tempo. O modelo de dados é JSON de ponta a ponta, com uma segunda cópia das propriedades na GUI e eventos de nome e JSON. O `UiPlugin` (1199 linhas) e o `ui::Context` juntam responsabilidades demais. Só a UI acrescenta elementos acessíveis, chaveados pelo `LibraryID`, e o Android e a web recebem a árvore inteira como JSON a cada mudança.
 
 Desenho:
 - Um runtime de UI da engine: o `ui::Gui` faz o layout, o teste de toque, o foco e os ids por nó, e grava uma `ui::DrawList` que uma `ui::Surface` desenha pelo `ScreenCanvas`: a tela, um render target, um quad no mundo ou uma camada de XR, cada uma com a sua projeção de entrada (raios no 3D).
-- O ImGui fica como camada de ferramentas, com um contexto próprio para o `haylen.imgui` e as janelas de depuração, que não depende da UI do app. Nenhum cabeçalho público da UI inclui o ImGui.
+- A biblioteca de interface fica como camada de ferramentas, com um contexto próprio para o `haylen.library` e as janelas de depuração, que não depende da UI do app. Nenhum cabeçalho público da UI inclui o biblioteca de interface.
 - Os componentes registram as suas propriedades no registro de tipos, `Gui::set(id, property, value)` é tipado, o JSON passa pelo registro só no Lua e nos arquivos, e os eventos são tipados. A segunda cópia sai.
 - O `UiPlugin` se divide em `ui::GuiHost` (montar, camadas e desenho), `ui::ThemeLibrary`, a `text::FontLibrary`, a `ui::ImageLibrary`, o provedor de acessibilidade, o estágio de entrada e a `ui::Navigation` num plugin próprio. O `Context` fica com o estado de cada desenho: a pilha de estilos, as transformações, os recortes e a direção da escrita.
 - `platform::AccessibilityTree` é um serviço com provedores: a UI é um, os componentes de nós 2D e 3D são outros, os ids têm o escopo do provedor e as ações voltam a ele. O Android e a web recebem os elementos num layout binário de registros fixos.
@@ -23635,12 +23635,12 @@ Motivo da retirada: o trabalho deste cartão entrou no KB-431 em 2026-12-07, e o
 #### Acceptance criteria
 
 - [ ] As GUIs desenham na tela, num render target e num quad no mundo, com entrada, com testes e capturas iguais antes e depois na categoria UI.
-- [ ] Um plugin escreve um componente sem o ImGui e um provedor de acessibilidade, com testes.
+- [ ] Um plugin escreve um componente sem a biblioteca de interface e um provedor de acessibilidade, com testes.
 - [ ] Um quadro que repete o anterior não aloca na UI, conferido pelo `test::AllocationTracker`, e os benchmarks de UI não perdem desempenho.
 - [ ] Os eventos das GUIs são eventos tipados no canal da sua GUI ou sinais do seu componente, e o `ui::Event` com JSON, a fila por consulta e o `UiPlugin::events` saíram, com testes.
-- [ ] O código antigo saiu: o ImGui como runtime das GUIs, o JSON dentro do C++, a segunda cópia das propriedades e a árvore acessível em JSON.
+- [ ] O código antigo saiu: a biblioteca de interface como runtime das GUIs, o JSON dentro do C++, a segunda cópia das propriedades e a árvore acessível em JSON.
 - [ ] Os docs e o `AGENTS.md` descrevem o estado novo, no presente.
-- [ ] Um teste do repositório falha num cabeçalho público que inclui um cabeçalho de terceiros fora da lista permitida e num arquivo de `engine/src/ui` que chama o ImGui fora da camada de ferramentas.
+- [ ] Um teste do repositório falha num cabeçalho público que inclui um cabeçalho de terceiros fora da lista permitida e num arquivo de `engine/src/ui` que chama a biblioteca de interface fora da camada de ferramentas.
 
 #### Attachments
 
@@ -23876,7 +23876,7 @@ Achados cobertos: P-020, P-021, P-022, P-031, a parte da Apple e do Swift de F-0
 
 #### Description
 
-Backends substituíveis, parte da auditoria de extensibilidade abaixo: pela regra dos plugins sem limite, um plugin não só acrescenta a uma biblioteca ou a um backend que a Haylen embrulha, mas o substitui inteiro, no 2D e no 3D, atrás da interface da Haylen. Cada um tem uma interface de backend no seu contexto e um registro por nome, em que o backend embutido se registra pelo mesmo caminho que o de um plugin (a parte `enginePlugin` registra o seu antes de o app começar), e o app escolhe um por subsistema na seção `backends` do `haylen.json` (`"backends": {"physics3d": "acme-physics"}`), validada na resolução, com o embutido como padrão e um nome que nenhum plugin listado registra recusado com a frase que nomeia o plugin que falta. A engine garante ao código que usa a API da Haylen, em C++ e em Lua, o mesmo contrato com qualquer backend: os mesmos tipos, opções, eventos, donos e mensagens, as entregas na thread do quadro, os handles que detectam um objeto destruído, o quadro sem alocação e o trabalho pesado fora da thread do quadro, e o que o backend não tem responde `unsupported` com o motivo e aparece nas capacidades do subsistema. A suíte de conformidade de cada interface roda contra o embutido e contra o backend de teste do plugin de demonstração. O Varn, o nlohmann/json e o fast_float são a base fixa da engine e não são backends substituíveis, porque o contrato dos plugins e o JSON que o atravessa são construídos sobre eles. Os backends: a física 2D (Box2D atrás de `physics2d::PhysicsWorld2D`) e a física 3D (Jolt atrás de `physics3d::PhysicsWorld3D`); o mixer de áudio (`audio::Mixer`) e a saída do aparelho (miniaudio, atrás do `port::AudioOutput` que os ports já usam); a forma do texto (HarfBuzz, SheenBidi, libunibreak e BudouX atrás de `text::Layout` e `text::FontFile`) e a rasterização dos glifos (msdfgen atrás de `text::TrueTypeFont`); os decodificadores de imagem (stb_image, libwebp e o EXR atrás do registro de `graphics::Image::decode`), as imagens vetoriais (nanosvg atrás de `graphics::VectorImage`) e os decodificadores de vídeo (os de cada plataforma atrás de `Host::openVideo`, num registro que um decodificador de plugin também usa); o backend da UI (Dear ImGui atrás de `ui`); o renderizador 2D (`graphics2d::Renderer2D`) e o pipeline de render 3D (`graphics3d::Pipeline`); os dispositivos de GPU (atrás de `gpu::Device` e de `gpu::DeviceFactory`, que um plugin também alcança, além do dispositivo de um port); a navegação (a do 2D atrás de `navigation2d` e a Recast e Detour atrás de `navigation3d`); as operações de polígonos (Clipper2 atrás de `math::Polygon`); o armazém de conteúdo e as fontes de pacotes (`content::ContentManager` e `content::PackSource`); os transportes de rede (o HTTP, os sockets e o TLS do Varn atrás de `haylen::net`); os decodificadores de glTF e de texturas (Draco, meshoptimizer e Basis Universal, atrás dos tratadores de extensões do glTF e dos transcodificadores de textura); e toda outra biblioteca que a engine embrulhe. Testes: CPU da suíte de conformidade de cada interface com o embutido e o backend de teste, pytest da seção `backends`, o plugin de demonstração com um backend de teste por interface em todas as plataformas, e `docs/core/extending.md` com um exemplo por backend.
+Backends substituíveis, parte da auditoria de extensibilidade abaixo: pela regra dos plugins sem limite, um plugin não só acrescenta a uma biblioteca ou a um backend que a Haylen embrulha, mas o substitui inteiro, no 2D e no 3D, atrás da interface da Haylen. Cada um tem uma interface de backend no seu contexto e um registro por nome, em que o backend embutido se registra pelo mesmo caminho que o de um plugin (a parte `enginePlugin` registra o seu antes de o app começar), e o app escolhe um por subsistema na seção `backends` do `haylen.json` (`"backends": {"physics3d": "acme-physics"}`), validada na resolução, com o embutido como padrão e um nome que nenhum plugin listado registra recusado com a frase que nomeia o plugin que falta. A engine garante ao código que usa a API da Haylen, em C++ e em Lua, o mesmo contrato com qualquer backend: os mesmos tipos, opções, eventos, donos e mensagens, as entregas na thread do quadro, os handles que detectam um objeto destruído, o quadro sem alocação e o trabalho pesado fora da thread do quadro, e o que o backend não tem responde `unsupported` com o motivo e aparece nas capacidades do subsistema. A suíte de conformidade de cada interface roda contra o embutido e contra o backend de teste do plugin de demonstração. O Varn, o nlohmann/json e o fast_float são a base fixa da engine e não são backends substituíveis, porque o contrato dos plugins e o JSON que o atravessa são construídos sobre eles. Os backends: a física 2D (Box2D atrás de `physics2d::PhysicsWorld2D`) e a física 3D (Jolt atrás de `physics3d::PhysicsWorld3D`); o mixer de áudio (`audio::Mixer`) e a saída do aparelho (miniaudio, atrás do `port::AudioOutput` que os ports já usam); a forma do texto (HarfBuzz, SheenBidi, libunibreak e BudouX atrás de `text::Layout` e `text::FontFile`) e a rasterização dos glifos (msdfgen atrás de `text::TrueTypeFont`); os decodificadores de imagem (stb_image, libwebp e o EXR atrás do registro de `graphics::Image::decode`), as imagens vetoriais (nanosvg atrás de `graphics::VectorImage`) e os decodificadores de vídeo (os de cada plataforma atrás de `Host::openVideo`, num registro que um decodificador de plugin também usa); o backend da UI (biblioteca de interface atrás de `ui`); o renderizador 2D (`graphics2d::Renderer2D`) e o pipeline de render 3D (`graphics3d::Pipeline`); os dispositivos de GPU (atrás de `gpu::Device` e de `gpu::DeviceFactory`, que um plugin também alcança, além do dispositivo de um port); a navegação (a do 2D atrás de `navigation2d` e a Recast e Detour atrás de `navigation3d`); as operações de polígonos (Clipper2 atrás de `math::Polygon`); o armazém de conteúdo e as fontes de pacotes (`content::ContentManager` e `content::PackSource`); os transportes de rede (o HTTP, os sockets e o TLS do Varn atrás de `haylen::net`); os decodificadores de glTF e de texturas (Draco, meshoptimizer e Basis Universal, atrás dos tratadores de extensões do glTF e dos transcodificadores de textura); e toda outra biblioteca que a engine embrulhe. Testes: CPU da suíte de conformidade de cada interface com o embutido e o backend de teste, pytest da seção `backends`, o plugin de demonstração com um backend de teste por interface em todas as plataformas, e `docs/core/extending.md` com um exemplo por backend.
 
 A complexidade é uma estimativa provisória pelo tamanho do item.
 
@@ -24901,7 +24901,7 @@ A complexidade é uma estimativa provisória.
 
 #### Description
 
-No Windows a engine ignora as repetições de tecla do sistema e usa a repetição do Dear ImGui, que repete no máximo uma vez por quadro, então um Backspace segurado apaga mais devagar quando os quadros ficam lentos e não segue o atraso e a taxa que a pessoa configurou no sistema. A repetição de uma tecla segurada segue as repetições que o sistema manda em cada plataforma, e a UI aplica cada uma.
+No Windows a engine ignora as repetições de tecla do sistema e usa a repetição da biblioteca de interface, que repete no máximo uma vez por quadro, então um Backspace segurado apaga mais devagar quando os quadros ficam lentos e não segue o atraso e a taxa que a pessoa configurou no sistema. A repetição de uma tecla segurada segue as repetições que o sistema manda em cada plataforma, e a UI aplica cada uma.
 
 A complexidade é uma estimativa provisória.
 
