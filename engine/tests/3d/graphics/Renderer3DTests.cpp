@@ -3707,13 +3707,13 @@ TEST(Renderer3DDeviceTest, RunsTheEffectsOfThePortableTierWhereBuffersServeNoSto
     // clang-format on
     fixture.frames(1);
 
-    // The view draws its G-buffer, its depth and normals at half the size, the points of the hemisphere from those, their blur into the occlusion image and its surfaces, and the screen draws it.
+    // The view draws its G-buffer, its depth and normals at half the size, the points of the hemisphere from those, their blur at the same size, the join of the blur into the occlusion image and its surfaces, and the screen draws it.
     ASSERT_NE(device, nullptr);
     std::vector<std::string> passes;
     for (const gpu::NullDevice::PassRecord& pass : device->getLastFrame().passes) {
         passes.push_back(pass.label);
     }
-    EXPECT_EQ(passes, (std::vector<std::string>{"haylen-gbuffer3d-pass", "haylen-occlusion3d-halves-pass", "haylen-occlusion3d-pass", "haylen-occlusion3d-blur-pass", "haylen-view3d-pass", "haylen-swapchain"}));
+    EXPECT_EQ(passes, (std::vector<std::string>{"haylen-gbuffer3d-pass", "haylen-occlusion3d-halves-pass", "haylen-occlusion3d-pass", "haylen-occlusion3d-blur-pass", "haylen-occlusion3d-upsample-pass", "haylen-view3d-pass", "haylen-swapchain"}));
     EXPECT_TRUE(warnings.empty());
 
     camera.effects = {"screenGlobalIllumination"};

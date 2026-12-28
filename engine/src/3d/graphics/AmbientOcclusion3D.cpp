@@ -25,9 +25,10 @@ namespace haylen::graphics3d {
 
 // The programs and pipelines of the effect, the denoiser of the horizons and the images of half the size that it keeps for each slot of a view.
 struct AmbientOcclusion3D::State {
-    // The images of half the size of a view, the occlusion with the depth and the normals that it reads, arrays of a layer for each eye of a view of two eyes, which keep their size, formats and count of views while the view and the method do.
+    // The images of half the size of a view, the occlusion and its blur with the depth and the normals that they read, arrays of a layer for each eye of a view of two eyes, which keep their size, formats and count of views while the view and the method do.
     struct Half {
         graphics::GpuObject<gpu::Device::Image> image;
+        graphics::GpuObject<gpu::Device::Image> blurred;
         graphics::GpuObject<gpu::Device::Image> depth;
         graphics::GpuObject<gpu::Device::Image> normals;
         int width = 0;
@@ -62,17 +63,18 @@ struct AmbientOcclusion3D::State {
     };
 
     // The features of the programs of the effect in the order of their keys, where the program of the hemisphere takes none.
-    static constexpr std::array<std::string_view, 4> kFeatures{"", "horizons", "blur", "halves"};
+    static constexpr std::array<std::string_view, 5> kFeatures{"", "horizons", "blur", "upsample", "halves"};
     static constexpr std::size_t kHemisphereProgram = 0;
     static constexpr std::size_t kHorizonsProgram = 1;
     static constexpr std::size_t kBlurProgram = 2;
-    static constexpr std::size_t kHalvesProgram = 3;
+    static constexpr std::size_t kUpsampleProgram = 3;
+    static constexpr std::size_t kHalvesProgram = 4;
 
     static constexpr std::size_t kDepthSlot = 0;
     static constexpr std::size_t kNormalsSlot = 1;
     static constexpr std::size_t kHalfSlot = 2;
 
-    // The blur reads the depth of half the size where the other programs read the normals.
+    // The upsample reads the depth of half the size where the measuring programs read the normals.
     static constexpr std::size_t kHalfDepthSlot = 1;
 
     State(graphics::Device& graphics, const Options& settings);
@@ -139,6 +141,7 @@ const AmbientOcclusion3D::State::Half& AmbientOcclusion3D::State::prepareHalf(st
 
     const gpu::Device::TextureType type = views > 1 ? gpu::Device::TextureType::Array : gpu::Device::TextureType::Flat;
     half.image = device.makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-occlusion3d-half"});
+    half.blurred = device.makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = kOcclusionFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-occlusion3d-half-blurred"});
     half.depth = device.makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-occlusion3d-half-depth"});
     half.normals = device.makeImage({.type = type, .width = halfWidth, .height = halfHeight, .layers = views, .format = kNormalsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-occlusion3d-half-normals"});
     half.width = halfWidth;
@@ -271,7 +274,7 @@ std::vector<std::string> AmbientOcclusion3D::getTileChanges(int reach) const {
     return {std::format("Ambient occlusion reads the surfaces at most {} pixels around each pixel, so its radius ends there where it covers more pixels.", reach)};
 }
 
-// The occlusion takes a pass that copies the depth and the normals of the G-buffer at half the size of the view, a pass at that size, which measures from them, the denoiser for the horizons, and a pass at the size of the view, which blurs the result into the red channel of the occlusion image and keeps its other channels. The horizons of a view whose denoiser keeps its result measure nothing. A view of two eyes draws every pass as a pass of two views, each eye in its layer through its own numbers and turn.
+// The occlusion takes a pass that copies the depth and the normals of the G-buffer at half the size of the view, a pass at that size, which measures from them, the denoiser for the horizons, a pass that blurs the result at that size, and a pass at the size of the view, which brings it into the red channel of the occlusion image and keeps its other channels. The horizons of a view whose denoiser keeps its result measure nothing. A view of two eyes draws every pass as a pass of two views, each eye in its layer through its own numbers and turn.
 bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     State& current = *state;
     current.loadShader(surfaces.shaders);
@@ -295,7 +298,7 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
         .viewZ = {view[2], view[6], view[10], 0.0F},
         .settings = {options.radius, options.intensity, options.bias, surfaces.farDepth},
         .halfSize = {static_cast<float>(half.width), static_cast<float>(half.height), horizonReach, static_cast<float>(tile.reach)},
-        .noise = {turns ? static_cast<float>(surfaces.frame % ViewEffect3D::kNoiseFrames) : 0.0F, place[0], place[1], horizons ? 0.0F : 1.0F},
+        .noise = {turns ? static_cast<float>(surfaces.frame % ViewEffect3D::kNoiseFrames) : 0.0F, place[0], place[1], 0.0F},
     };
     const State::StereoBlock stereo = views > 1 ? State::makeStereoBlock(block, surfaces.eyes) : State::StereoBlock{};
     const std::span<const std::byte> settings = views > 1 ? std::as_bytes(std::span(&stereo, 1)) : std::as_bytes(std::span(&block, 1));
@@ -313,19 +316,23 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
         ScreenPass3D::draw(current.device, surfaces.composer, measured, half.width, half.height, current.getPipeline(surfaces.composer, program, half.format, gpu::Device::ColorMask::All, views), measure, settings, "haylen-occlusion3d-pass", views);
     }
 
-    gpu::Device::Image blurred = half.image.get();
-    if (horizons) {
-        blurred = current.getDenoiser().denoise(surfaces, blurred, half.width, half.height);
-    }
-
+    const gpu::Device::Image gathered = horizons ? current.getDenoiser().denoise(surfaces, half.image.get(), half.width, half.height) : half.image.get();
     gpu::Device::Bindings blur;
-    blur.textures[State::kDepthSlot] = surfaces.depth;
+    blur.textures[State::kDepthSlot] = half.depth.get();
     blur.samplers[State::kDepthSlot] = nearest;
-    blur.textures[State::kHalfDepthSlot] = half.depth.get();
-    blur.textures[State::kHalfSlot] = blurred;
+    blur.textures[State::kHalfSlot] = gathered;
     blur.samplers[State::kHalfSlot] = nearest;
+    const gpu::Device::ColorAttachment blurred{.image = half.blurred.get(), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, surfaces.composer, blurred, half.width, half.height, current.getPipeline(surfaces.composer, State::kBlurProgram, kOcclusionFormat, gpu::Device::ColorMask::All, views), blur, settings, "haylen-occlusion3d-blur-pass", views);
+
+    gpu::Device::Bindings upsample;
+    upsample.textures[State::kDepthSlot] = surfaces.depth;
+    upsample.samplers[State::kDepthSlot] = nearest;
+    upsample.textures[State::kHalfDepthSlot] = half.depth.get();
+    upsample.textures[State::kHalfSlot] = half.blurred.get();
+    upsample.samplers[State::kHalfSlot] = nearest;
     const gpu::Device::ColorAttachment occlusion{.image = surfaces.occlusion, .load = gpu::Device::Load::Keep};
-    ScreenPass3D::draw(current.device, surfaces.composer, occlusion, surfaces.width, surfaces.height, current.getPipeline(surfaces.composer, State::kBlurProgram, kOcclusionFormat, gpu::Device::ColorMask::Red, views), blur, settings, "haylen-occlusion3d-blur-pass", views);
+    ScreenPass3D::draw(current.device, surfaces.composer, occlusion, surfaces.width, surfaces.height, current.getPipeline(surfaces.composer, State::kUpsampleProgram, kOcclusionFormat, gpu::Device::ColorMask::Red, views), upsample, settings, "haylen-occlusion3d-upsample-pass", views);
     return horizons && current.denoiser->isSettling(surfaces);
 }
 

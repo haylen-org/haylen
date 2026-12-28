@@ -1,14 +1,15 @@
-// The ambient occlusion of 3D views, which reads the thin G-buffer of a view. The program `occlusion3d_halves`, compiled with `HAYLEN_HALVES`, copies the depth and the normal of the first of every four pixels into images of half the size, which the other programs read, so their many lookups stay close together in the memory of the GPU. The program `occlusion3d` measures at half the size of the view how much of the hemisphere above each surface the surfaces around it hide by points spread through the hemisphere, `occlusion3d_horizons`, compiled with `HAYLEN_HORIZONS`, measures it by the horizons that the surfaces around it raise along slices of the hemisphere, which gives the share of the cosine-weighted sky that each surface sees, and `occlusion3d_blur`, compiled with `HAYLEN_BLUR`, blurs that image at the size of the view across the surfaces of one depth only into the red channel of the occlusion image, so the occlusion of one surface never bleeds onto another. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers and turn. Every lookup stays inside its image.
+// The ambient occlusion of 3D views, which reads the thin G-buffer of a view. The program `occlusion3d_halves`, compiled with `HAYLEN_HALVES`, copies the depth and the normal of the first of every four pixels into images of half the size, which the other programs read, so their many lookups stay close together in the memory of the GPU. The program `occlusion3d` measures at half the size of the view how much of the hemisphere above each surface the surfaces around it hide by points spread through the hemisphere, `occlusion3d_horizons`, compiled with `HAYLEN_HORIZONS`, measures it by the horizons that the surfaces around it raise along slices of the hemisphere, which gives the share of the cosine-weighted sky that each surface sees. The program `occlusion3d_blur`, compiled with `HAYLEN_BLUR`, blurs that image at its own size over the 16 turns that the samples of neighbor pixels take, and `occlusion3d_upsample`, compiled with `HAYLEN_UPSAMPLE`, brings it to the size of the view in the red channel of the occlusion image. Both stay on the surfaces of one depth, so the occlusion of one surface never bleeds onto another. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers and turn. Every lookup stays inside its image.
 @feature halves HAYLEN_HALVES
 @feature horizons HAYLEN_HORIZONS
 @feature blur HAYLEN_BLUR
+@feature upsample HAYLEN_UPSAMPLE
 @include haylen/3d/stereo3d.glsl
 @include haylen/3d/view3d.glsl
 
 @fs occlusion3d_fs
 @include_block haylen_stereo3d
 
-// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, and the settings: the radius in meters, the intensity, the bias as a share of the radius and the depth that the depth image holds where no surface drew, then the size of the image of half the size in pixels with the most pixels of the view that the radius of the horizons covers and the most that a point of the hemisphere lands away from its pixel, 0 for no bound, and the frame whose turn of the slices the horizons take, which changes every frame while a denoiser gathers their samples, with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of, and 1 where the blur gathers the turns of the hemisphere. A view of two eyes holds the numbers and the rows of the turn of each eye in arrays of two, which the names of one view read for the eye of the pixel.
+// The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, and the settings: the radius in meters, the intensity, the bias as a share of the radius and the depth that the depth image holds where no surface drew, then the size of the image of half the size in pixels with the most pixels of the view that the radius of the horizons covers and the most that a point of the hemisphere lands away from its pixel, 0 for no bound, and the frame that moves the turns of the horizons on, which changes every frame while a denoiser gathers their samples, with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of. A view of two eyes holds the numbers and the rows of the turn of each eye in arrays of two, which the names of one view read for the eye of the pixel.
 layout(binding=0) uniform haylen_occlusion3d_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_size[2];
@@ -46,12 +47,14 @@ layout(binding=0) uniform haylen_occlusion3d_params {
 @sampler_type depth_sampler nonfiltering
 layout(binding=0) uniform haylen_layer_texture depth_image;
 layout(binding=0) uniform sampler depth_sampler;
-#ifdef HAYLEN_BLUR
-@sample_type half_depth depth
-layout(binding=1) uniform haylen_layer_texture half_depth;
+#if defined(HAYLEN_BLUR) || defined(HAYLEN_UPSAMPLE)
 @sampler_type half_sampler nonfiltering
 layout(binding=2) uniform haylen_layer_texture half_occlusion;
 layout(binding=2) uniform sampler half_sampler;
+#ifdef HAYLEN_UPSAMPLE
+@sample_type half_depth depth
+layout(binding=1) uniform haylen_layer_texture half_depth;
+#endif
 #else
 @sampler_type normals_sampler nonfiltering
 layout(binding=1) uniform haylen_layer_texture normals_image;
@@ -82,6 +85,13 @@ ivec2 half_texel_at(vec2 place) {
     return clamp(ivec2(place) / 2, ivec2(0), ivec2(half_size.xy) - 1);
 }
 
+// The place of a pixel among the 16 of its square of 4 by 4, laid out as an ordered dither, so any square of 4 by 4 pixels holds each number from 0 to 15 once.
+int turn_order(vec2 place) {
+    ivec2 cell = ivec2(place) & 3;
+    int crossed = cell.x ^ cell.y;
+    return ((crossed & 1) << 3) | ((cell.y & 1) << 2) | (crossed & 2) | ((cell.y & 2) >> 1);
+}
+
 #ifdef HAYLEN_HALVES
 void main() {
     ivec2 texel = source_texel(ivec2(gl_FragCoord.xy));
@@ -89,7 +99,7 @@ void main() {
     gl_FragDepth = read_depth(texel);
 }
 #elif defined(HAYLEN_BLUR)
-// Each pixel takes the pixels of half the size around it, weighted by how near their depth lies to its own, so the blur stops at the edges of surfaces. The horizons weigh 16 pixels by how near they lie. The hemisphere takes a square of 4 by 4 pixels around the place of the pixel, whose border shares the pixels it cuts, so each of the 16 turns of its samples weighs the same and their pattern cancels.
+// Each pixel takes the square of 4 by 4 pixels around its middle, whose border shares the pixels it cuts, so each of the 16 turns of the samples weighs the same and their pattern cancels in one frame. A pixel weighs less the farther its surface lies from the surface of the middle, so the blur stops at the edges of surfaces.
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     float depth = read_depth(pixel);
@@ -99,24 +109,50 @@ void main() {
     }
 
     float distance = haylen_view_distance(depth, view_size, view_offsets, view_depth);
-    vec2 center = gl_FragCoord.xy * 0.5 - 0.5;
-    bool even = noise.w > 0.5;
-    int taps = even ? 5 : 4;
-    ivec2 base = even ? ivec2(floor(center - 1.5)) : ivec2(floor(center)) - 1;
     ivec2 last = ivec2(half_size.xy) - 1;
     float sum = 0.0;
     float weights = 0.0;
-    for (int y = 0; y < taps; ++y) {
-        for (int x = 0; x < taps; ++x) {
-            ivec2 tap = clamp(base + ivec2(x, y), ivec2(0), last);
+    for (int y = -2; y <= 2; ++y) {
+        for (int x = -2; x <= 2; ++x) {
+            ivec2 tap = clamp(pixel + ivec2(x, y), ivec2(0), last);
+            float tap_depth = read_depth(tap);
+            if (tap_depth != settings.w) {
+                float tap_distance = haylen_view_distance(tap_depth, view_size, view_offsets, view_depth);
+                float inside = (abs(x) == 2 ? 0.5 : 1.0) * (abs(y) == 2 ? 0.5 : 1.0);
+                float weight = inside * exp(-abs(tap_distance - distance) / (0.05 * distance)) + 1e-5;
+                sum += texelFetch(haylen_layer_sampler(half_occlusion, half_sampler), haylen_layer_texel(tap), 0).r * weight;
+                weights += weight;
+            }
+        }
+    }
+
+    frag_color = vec4(sum / weights);
+}
+#elif defined(HAYLEN_UPSAMPLE)
+// Each pixel of the view blends the four pixels of half the size around it by how near they lie and by how near their depth lies to its own.
+void main() {
+    float depth = read_depth(ivec2(gl_FragCoord.xy));
+    if (depth == settings.w) {
+        frag_color = vec4(1.0);
+        return;
+    }
+
+    // A texel of half the size holds the surface at the middle of the first of its four pixels.
+    float distance = haylen_view_distance(depth, view_size, view_offsets, view_depth);
+    vec2 center = (gl_FragCoord.xy - 0.5) * 0.5;
+    ivec2 base = ivec2(floor(center));
+    vec2 share = center - vec2(base);
+    ivec2 last = ivec2(half_size.xy) - 1;
+    float sum = 0.0;
+    float weights = 0.0;
+    for (int y = 0; y < 2; ++y) {
+        for (int x = 0; x < 2; ++x) {
+            ivec2 tap = min(base + ivec2(x, y), last);
             float tap_depth = texelFetch(haylen_layer_sampler(half_depth, half_sampler), haylen_layer_texel(tap), 0).r;
             if (tap_depth != settings.w) {
                 float tap_distance = haylen_view_distance(tap_depth, view_size, view_offsets, view_depth);
-                vec2 offset = vec2(tap) - center;
-                vec2 inside = clamp(2.5 - abs(vec2(base + ivec2(x, y)) - center), 0.0, 1.0);
-                float near = even ? inside.x * inside.y : exp(-0.5 * dot(offset, offset));
-                float same = exp(-abs(tap_distance - distance) / (0.05 * distance));
-                float weight = near * same + 1e-5;
+                float near = (x == 0 ? 1.0 - share.x : share.x) * (y == 0 ? 1.0 - share.y : share.y);
+                float weight = near * exp(-abs(tap_distance - distance) / (0.05 * distance)) + 1e-5;
                 sum += texelFetch(haylen_layer_sampler(half_occlusion, half_sampler), haylen_layer_texel(tap), 0).r * weight;
                 weights += weight;
             }
@@ -129,12 +165,6 @@ void main() {
 // The slices of the hemisphere that each pixel takes in a frame, and the steps along each side of a slice.
 const int kSlices = 2;
 const int kSteps = 6;
-
-// A noise from 0 to 1 that changes in every pixel without a pattern the eye picks up, moved along by the frame.
-float pixel_noise(vec2 pixel, float frame) {
-    vec2 moved = pixel + frame * vec2(5.588238, 5.588238);
-    return fract(52.9829189 * fract(dot(moved, vec2(0.06711056, 0.00583715))));
-}
 
 // The normal of the surface that a texel of half the size holds, in the space of the camera.
 vec3 read_normal(ivec2 texel) {
@@ -201,9 +231,12 @@ void main() {
     // The radius covers this many pixels of the view at the depth of the point, kept within a quarter of the whole image and the reach of a tile.
     float w = view_offsets.z * p.z + view_offsets.w;
     float reach = min(settings.x * view_projection.x * view_size.x * 0.5 / w, half_size.z);
-    vec2 place = gl_FragCoord.xy + noise.yz;
-    float turn = pixel_noise(place, noise.x);
-    float jitter = pixel_noise(place.yx + 17.0, noise.x);
+
+    // Each of the 16 pixels of a square turns its slices and starts its steps by numbers of its own, spread evenly over both at once, so the blur gathers all of them in one frame and a surface that comes into sight shows no noise before it has a history. Every frame moves both on by the shares of the plastic number, which the history gathers.
+    int order = turn_order(gl_FragCoord.xy + noise.yz);
+    int mirrored = ((order & 1) << 3) | ((order & 2) << 1) | ((order & 4) >> 1) | ((order & 8) >> 3);
+    float turn = fract((float(order) + 0.5) / 16.0 + noise.x * 0.75487767);
+    float jitter = fract((float(mirrored) + 0.5) / 16.0 + noise.x * 0.56984029);
     float visible = 0.0;
     float open = 0.0;
     for (int slice = 0; slice < kSlices; ++slice) {
@@ -251,10 +284,7 @@ void main() {
     }
 
     // The samples turn around the normal by one of 16 angles, laid out over each square of 4 by 4 pixels as an ordered dither, so the blur, which weighs a square of 4 by 4 pixels evenly, gathers every angle and leaves no pattern.
-    ivec2 cell = ivec2(gl_FragCoord.xy + noise.yz) & 3;
-    int crossed = cell.x ^ cell.y;
-    int order = ((crossed & 1) << 3) | ((cell.y & 1) << 2) | (crossed & 2) | ((cell.y & 2) >> 1);
-    float turn = 6.28318531 * (float(order) + 0.5) / 16.0;
+    float turn = 6.28318531 * (float(turn_order(gl_FragCoord.xy + noise.yz)) + 0.5) / 16.0;
     vec3 helper = abs(n.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
     vec3 t = normalize(cross(helper, n));
     vec3 b = cross(n, t);
@@ -284,4 +314,4 @@ void main() {
 @end
 
 @program occlusion3d stereo3d_vs occlusion3d_fs
-@variants occlusion3d [halves|horizons|blur] [stereo]
+@variants occlusion3d [halves|horizons|blur|upsample] [stereo]

@@ -6493,6 +6493,37 @@ TEST_P(GpuRenderer3DTest, LeavesAFloorAsItIsToTheEdgesOfTheViewWithEveryEffect) 
     }
 }
 
+// A crease looks the same all along it, so the horizons darken neighbor pixels of a row alike already in the first frame after a cut, when no history smooths their samples, as on an instance that comes into sight.
+TEST_P(GpuRenderer3DTest, ShowsNoNoiseOfTheHorizonsInTheFirstFrameOfASurface) {
+    constexpr int kSide = 256;
+    constexpr float kGrain = 0.0002F;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const graphics3d::Mesh3D square = makeWall(true);
+    addLit(square, math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
+    addLit(square, math::Mat4::compose({0.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
+    camera.position = {0.0F, 1.0F, 3.0F};
+    camera.lookAt({0.0F, -1.0F, -2.0F});
+    addMethods();
+    camera.effects = {"horizons"};
+    static_cast<void>(readScene());
+    camera.cut();
+    const graphics::Image first = readScene();
+
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const int crease = static_cast<int>(camera.project({0.0F, -1.0F, -2.0F}, destination).y);
+    float grain = 0.0F;
+    int pairs = 0;
+    for (int y = crease - 12; y <= crease + 12; ++y) {
+        for (int x = kSide / 4; x < kSide * 3 / 4; ++x) {
+            grain += std::abs(readLight(first, x, y) - readLight(first, x + 1, y)) / std::max(readLight(first, x, y), 1e-4F);
+            ++pairs;
+        }
+    }
+
+    EXPECT_LT(grain / static_cast<float>(pairs), kGrain);
+}
+
 // A box that moves away from where its occlusion darkened the floor leaves no trail behind: the history of the floor where the box stood holds a surface it no longer shows, which the depth of the frame before rejects, and the history around it is clipped to the light that the floor shows now, so two frames after the move the floor there is as bright as the floor without occlusion.
 TEST_P(GpuRenderer3DTest, ForgetsTheOcclusionOfABoxThatMovedAway) {
     constexpr int kSide = 128;
