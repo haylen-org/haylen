@@ -104,6 +104,7 @@ class BatchAnimator2D final {
 
     [[nodiscard]] std::uint32_t findAnimation(std::string_view name) const;
     void check(std::size_t index) const;
+    static void requireFinite(double value);
     void advance(float amount, core::JobSystem* jobs);
 
     // Shows the frame of the time of a member, which plays on when its animation has not ended at that time.

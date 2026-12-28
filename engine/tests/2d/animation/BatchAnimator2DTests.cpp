@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <span>
@@ -149,6 +150,8 @@ TEST_F(BatchAnimator2DTest, RefusesAnimationsItCannotPlay) {
 
     EXPECT_THROW(animator.step(1), std::logic_error);
     EXPECT_THROW(animator.play(4, "walk"), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(animator.add("walk", std::numeric_limits<float>::infinity())), std::invalid_argument);
+    EXPECT_THROW(animator.seek(animator.add("walk"), std::numeric_limits<double>::quiet_NaN()), std::invalid_argument);
 
     BatchAnimator2D steps;
     steps.addAnimation("ticked", ticked);

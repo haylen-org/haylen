@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -63,8 +64,16 @@ void BatchAnimator2D::check(std::size_t index) const {
     }
 }
 
+// A time that is no number would hold the sprite on one frame for good.
+void BatchAnimator2D::requireFinite(double value) {
+    if (!std::isfinite(value)) {
+        throw std::invalid_argument("The speed and the time of a sprite of an animated batch are finite numbers.");
+    }
+}
+
 std::size_t BatchAnimator2D::add(std::string_view animation, float speed) {
     const std::uint32_t slot = findAnimation(animation);
+    requireFinite(speed);
     states.push_back({.animation = slot, .speed = speed});
     return states.size() - 1;
 }
@@ -134,6 +143,7 @@ const SpriteFrame2D& BatchAnimator2D::getShownFrame(std::size_t index) const {
 
 void BatchAnimator2D::seek(std::size_t index, double value) {
     check(index);
+    requireFinite(value);
     states[index].time = value;
     showTime(index);
 }
@@ -158,6 +168,7 @@ float BatchAnimator2D::getSpeed(std::size_t index) const {
 
 void BatchAnimator2D::setSpeed(std::size_t index, float value) {
     check(index);
+    requireFinite(value);
     states[index].speed = value;
 }
 
