@@ -331,7 +331,7 @@ Effects::FilterFunction StyleReader::readFilterFunction(const PropertyReader& re
             reader.fail(key, kShadowProblem);
         }
 
-        requireKeys(reader, key, argument, {"x", "y", "blur", "color"});
+        reader.requireKeys(key, argument, {"x", "y", "blur", "color"});
         graphics2d::Filter2D::DropShadow& shadow = function.function.shadow;
         for (const auto& [field, target, minimum] : {std::tuple{"x", &shadow.offset.x, -1.0e9F}, std::tuple{"y", &shadow.offset.y, -1.0e9F}, std::tuple{"blur", &shadow.blur, 0.0F}}) {
             if (argument.contains(field)) {
@@ -375,7 +375,7 @@ Effects::FilterFunction StyleReader::readFilterFunction(const PropertyReader& re
 // The map of a blur names its kind, its points as shares of the box of the node and its stops, each an offset with the radius there in UI units, and the kind `map` a picture of the package.
 graphics2d::BlurMap2D StyleReader::readBlurMap(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string& image) {
     using Map = graphics2d::BlurMap2D;
-    requireKeys(reader, key, value, {"kind", "edge", "from", "to", "center", "reach", "stops", "image"});
+    reader.requireKeys(key, value, {"kind", "edge", "from", "to", "center", "reach", "stops", "image"});
     Map map;
     if (value.contains("kind")) {
         const core::Json& kind = value.at("kind");
@@ -477,7 +477,7 @@ Effects::Backdrop StyleReader::readBackdrop(const PropertyReader& reader, const 
         reader.fail("backdrop", kProblem);
     }
 
-    requireKeys(reader, "backdrop", value, {"blur", "saturation", "brightness", "tint", "rim", "rimWidth", "refraction"});
+    reader.requireKeys("backdrop", value, {"blur", "saturation", "brightness", "tint", "rim", "rimWidth", "refraction"});
     graphics2d::Glass2D& glass = backdrop.glass.emplace();
     const bool mapped = value.contains("blur") && value.at("blur").is_object();
     if (mapped) {
@@ -525,7 +525,7 @@ Effects::Mask StyleReader::readMask(const PropertyReader& reader, const core::Js
     }
 
     if (shape.contains("image")) {
-        requireKeys(reader, "mask", shape, {"image"});
+        reader.requireKeys("mask", shape, {"image"});
         if (!shape.at("image").is_string() || shape.at("image").get_ref<const std::string&>().empty()) {
             reader.fail("mask", kProblem);
         }
@@ -549,7 +549,7 @@ void StyleReader::readTransform(const PropertyReader& reader, const core::Json& 
         reader.fail("transform", kProblem);
     }
 
-    requireKeys(reader, "transform", value, {"translateX", "translateY", "scale", "scaleX", "scaleY"});
+    reader.requireKeys("transform", value, {"translateX", "translateY", "scale", "scaleX", "scaleY"});
     if (value.contains("scale") && (value.contains("scaleX") || value.contains("scaleY"))) {
         reader.fail("transform", "takes either \"scale\" or \"scaleX\" and \"scaleY\"");
     }
@@ -637,7 +637,7 @@ Transition StyleReader::readTransition(const PropertyReader& reader, std::string
         reader.fail(key, kProblem);
     }
 
-    requireKeys(reader, key, value, {"duration", "delay", "easing", "spring", "motion", "properties"});
+    reader.requireKeys(key, value, {"duration", "delay", "easing", "spring", "motion", "properties"});
     if (value.contains("spring") && (value.contains("easing") || value.contains("duration"))) {
         reader.fail(key, "takes a \"duration\" and an \"easing\", or a \"spring\", which has no duration of its own");
     }
@@ -758,7 +758,7 @@ Theme::SpringValues StyleReader::readSpring(const PropertyReader& reader, std::s
         reader.fail(key, kProblem);
     }
 
-    requireKeys(reader, key, value, {"stiffness", "damping", "mass"});
+    reader.requireKeys(key, value, {"stiffness", "damping", "mass"});
     Theme::SpringValues spring{.stiffness = 0.0F, .damping = 0.0F, .mass = 1.0F};
     for (const auto& [name, field] : {std::pair{std::string_view("stiffness"), &spring.stiffness}, std::pair{std::string_view("damping"), &spring.damping}, std::pair{std::string_view("mass"), &spring.mass}}) {
         if (value.contains(name)) {
@@ -919,7 +919,7 @@ Paint StyleReader::readPaint(const PropertyReader& reader, std::string_view key,
     }
 
     if (value.is_object() && value.contains("surface")) {
-        requireKeys(reader, key, value, {"surface"});
+        reader.requireKeys(key, value, {"surface"});
         const core::Json& name = value.at("surface");
         const std::optional<Theme::Surface> surface = name.is_string() ? core::EnumNames<Theme::Surface>::fromName(name.get_ref<const std::string&>()) : std::nullopt;
         if (!surface) {
@@ -947,7 +947,7 @@ Paint StyleReader::readPaint(const PropertyReader& reader, std::string_view key,
 
 // A gradient names its kind and its stops, each a color spread evenly or a table with its `color` and the share `at` where it sits, and takes an angle in radians, a center and a radius as shares of the box.
 Paint::Gradient StyleReader::readGradient(const PropertyReader& reader, std::string_view key, const core::Json& value) {
-    requireKeys(reader, key, value, {"gradient", "angle", "center", "radius", "stops"});
+    reader.requireKeys(key, value, {"gradient", "angle", "center", "radius", "stops"});
     Paint::Gradient gradient;
     const core::Json& kind = value.at("gradient");
     const std::optional<graphics::Gradient::Kind> found = kind.is_string() ? core::EnumNames<graphics::Gradient::Kind>::fromName(kind.get_ref<const std::string&>()) : std::nullopt;
@@ -988,7 +988,7 @@ Paint::Gradient StyleReader::readGradient(const PropertyReader& reader, std::str
         const core::Json& stop = (*stops)[index];
         Paint::Gradient::Stop entry{.offset = last > 0.0F ? static_cast<float>(index) / last : 0.0F};
         if (stop.is_object() && stop.contains("color") && !stop.contains("r")) {
-            requireKeys(reader, key, stop, {"color", "at"});
+            reader.requireKeys(key, stop, {"color", "at"});
             entry.color = requireColor(reader, key, stop.at("color"));
             if (stop.contains("at")) {
                 const core::Json& at = stop.at("at");
@@ -1032,7 +1032,7 @@ void StyleReader::readBorder(const PropertyReader& reader, std::string_view key,
         reader.fail(key, "must be a width or a table with \"width\", \"color\", \"style\" and the sides");
     }
 
-    requireKeys(reader, key, value, {"width", "color", "style", "dash", "gap", "top", "bottom", "start", "end", "horizontal", "vertical"});
+    reader.requireKeys(key, value, {"width", "color", "style", "dash", "gap", "top", "bottom", "start", "end", "horizontal", "vertical"});
     if (value.contains("width") || value.contains("color")) {
         BorderSide side;
         if (value.contains("width")) {
@@ -1092,7 +1092,7 @@ BorderSide StyleReader::readSide(const PropertyReader& reader, std::string_view 
         reader.fail(key, kProblem);
     }
 
-    requireKeys(reader, key, value, {"width", "color"});
+    reader.requireKeys(key, value, {"width", "color"});
     BorderSide side;
     if (value.contains("width")) {
         side.width = readNumber(reader, key, value.at("width"), kProblem, 0.0F);
@@ -1115,7 +1115,7 @@ Corners StyleReader::readCorners(const PropertyReader& reader, std::string_view 
         return {.topStart = corner, .topEnd = corner, .bottomEnd = corner, .bottomStart = corner};
     }
 
-    requireKeys(reader, key, value, {"topStart", "topEnd", "bottomStart", "bottomEnd"});
+    reader.requireKeys(key, value, {"topStart", "topEnd", "bottomStart", "bottomEnd"});
     Corners corners;
     const std::array<std::pair<std::string_view, Corners::Corner*>, 4> named{{{"topStart", &corners.topStart}, {"topEnd", &corners.topEnd}, {"bottomEnd", &corners.bottomEnd}, {"bottomStart", &corners.bottomStart}}};
     for (std::size_t index = 0; index < named.size(); ++index) {
@@ -1190,7 +1190,7 @@ void StyleReader::readCornerShape(PropertyReader& reader, BoxStyle& box) {
     constexpr std::string_view kProblem = "must be \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" from 1 to 32";
     const core::Json* shape = value;
     if (value->is_object()) {
-        requireKeys(reader, "cornerShape", *value, {"shape", "exponent"});
+        reader.requireKeys("cornerShape", *value, {"shape", "exponent"});
         const auto exponent = value->find("exponent");
         if (exponent != value->end()) {
             const float number = exponent->is_number() ? core::JsonNumber::toFloat(*exponent) : 0.0F;
@@ -1231,7 +1231,7 @@ Polygon StyleReader::readPolygon(const PropertyReader& reader, const core::Json&
     float progress = 0.0F;
     const bool moving = value.contains("start") || value.contains("finish");
     if (moving) {
-        requireKeys(reader, "polygon", value, {"start", "finish", "progress"});
+        reader.requireKeys("polygon", value, {"start", "finish", "progress"});
         if (!value.contains("start") || !value.contains("finish")) {
             reader.fail("polygon", "must give the polygons at both ends of its way, \"start\" and \"finish\"");
         }
@@ -1258,7 +1258,7 @@ Polygon::Description StyleReader::readPolygonEnd(const PropertyReader& reader, c
         reader.fail("polygon", "must give each polygon as a table such as {kind = \"star\", points = 8, rounding = 0.2}");
     }
 
-    requireKeys(reader, "polygon", value, {"kind", "points", "innerRadius", "rounding", "innerRounding", "smoothing", "rotation", "vertices"});
+    reader.requireKeys("polygon", value, {"kind", "points", "innerRadius", "rounding", "innerRounding", "smoothing", "rotation", "vertices"});
     Polygon::Description polygon;
     if (value.contains("kind")) {
         const core::Json& kind = value.at("kind");
@@ -1310,7 +1310,7 @@ math::RoundedPolygon2D::Vertex StyleReader::readVertex(const PropertyReader& rea
         reader.fail("polygon", kVertexProblem);
     }
 
-    requireKeys(reader, "polygon", value, {"x", "y", "rounding", "smoothing"});
+    reader.requireKeys("polygon", value, {"x", "y", "rounding", "smoothing"});
     constexpr float kAny = std::numeric_limits<float>::lowest();
     math::RoundedPolygon2D::Vertex vertex;
     vertex.position = {readNumber(reader, "polygon", value.at("x"), kVertexProblem, kAny), readNumber(reader, "polygon", value.at("y"), kVertexProblem, kAny)};
@@ -1335,7 +1335,7 @@ std::vector<Shadow> StyleReader::readShadows(const PropertyReader& reader, std::
             reader.fail(key, kProblem);
         }
 
-        requireKeys(reader, key, entry, {"x", "y", "blur", "spread", "color", "inset"});
+        reader.requireKeys(key, entry, {"x", "y", "blur", "spread", "color", "inset"});
         Shadow shadow;
         for (const auto& [name, field, minimum] : {std::tuple{"x", &shadow.x, -1.0e9F}, std::tuple{"y", &shadow.y, -1.0e9F}, std::tuple{"blur", &shadow.blur, 0.0F}, std::tuple{"spread", &shadow.spread, -1.0e9F}}) {
             if (entry.contains(name)) {
@@ -1373,7 +1373,7 @@ BoxStyle::Outline StyleReader::readOutline(const PropertyReader& reader, std::st
         reader.fail(key, kProblem);
     }
 
-    requireKeys(reader, key, value, {"width", "color", "style", "offset"});
+    reader.requireKeys(key, value, {"width", "color", "style", "offset"});
     if (value.contains("width")) {
         outline.width = readNumber(reader, key, value.at("width"), kProblem, 0.0F);
     }
@@ -1427,7 +1427,7 @@ Edges StyleReader::readEdges(const PropertyReader& reader, std::string_view key,
         reader.fail(key, problem);
     }
 
-    requireKeys(reader, key, value, {"top", "bottom", "start", "end", "left", "right", "horizontal", "vertical"});
+    reader.requireKeys(key, value, {"top", "bottom", "start", "end", "left", "right", "horizontal", "vertical"});
     const bool logical = value.contains("start") || value.contains("end");
     const bool physical = value.contains("left") || value.contains("right");
     if (logical && physical) {
@@ -1464,14 +1464,6 @@ graphics2d::Box2D::BorderStyle StyleReader::readBorderStyle(const PropertyReader
     }
 
     return *style;
-}
-
-void StyleReader::requireKeys(const PropertyReader& reader, std::string_view key, const core::Json& value, std::initializer_list<std::string_view> known) {
-    for (const auto& [name, ignored] : value.items()) {
-        if (std::ranges::find(known, std::string_view(name)) == known.end()) {
-            reader.fail(key, std::format("has the unknown key \"{}\"", name));
-        }
-    }
 }
 
 } // namespace haylen::ui

@@ -1517,7 +1517,7 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
         return std::string("no error");
     };
     // clang-format on
-    EXPECT_EQ(failure("effects/broken.particles"), "The file \"effects/broken.particles\" has the unknown key \"sped\".");
+    EXPECT_EQ(failure("effects/broken.particles"), "The file \"effects/broken.particles\" has the unknown key \"sped\". Did you mean \"speed\"?");
     EXPECT_EQ(failure("effects/negative.particles"), "The key \"bursts[0].count\" of \"effects/negative.particles\" needs a whole number of at least 0, not -1.");
     EXPECT_EQ(failure("effects/unbounded.particles"), "The key \"maxParticles\" of \"effects/unbounded.particles\" needs a whole number of at least 0, not -1.");
     EXPECT_EQ(failure("effects/high.particles"), "The key \"layer\" of \"effects/high.particles\" needs a whole number, not 1e+20.");

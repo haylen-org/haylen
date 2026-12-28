@@ -23,6 +23,7 @@
 #include "haylen/3d/graphics/PathTracing3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/3d/PostEffects3D.hpp"
@@ -654,7 +655,7 @@ void Camera3DBinding::checkPostKeys(lua_State* L, int index, const std::vector<s
         if (lua_gettable(L, table) == LUA_TTABLE) {
             throw std::runtime_error(std::format("The settings \"{}\" of \"post\" are for an effect that \"effects\" does not name. Name the effect in \"effects\" to give it settings.", key));
         }
-        throw std::runtime_error(std::format("Unknown option \"{}\".", key));
+        throw std::runtime_error(std::format("Unknown option \"{}\".{}", key, haylen::core::SimilarName::ask(key, kPostFields)));
     }
 }
 

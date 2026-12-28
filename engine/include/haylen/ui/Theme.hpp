@@ -534,6 +534,10 @@ class Theme final {
     [[nodiscard]] static Image readImage(const core::JsonReader& value, const TextureLoader& loadTexture);
     [[nodiscard]] static Cue readCue(const core::JsonReader& value);
 
+    // The role that a key of a section of a theme or a style names. A key that names none fails as an unknown key.
+    [[nodiscard]] static Color readColorKey(const core::JsonReader& section, std::string_view key);
+    [[nodiscard]] static Metric readMetricKey(const core::JsonReader& section, std::string_view key);
+
     [[nodiscard]] static std::optional<Color> colorFromName(std::string_view value) noexcept;
     [[nodiscard]] static std::string_view colorName(Color value) noexcept;
     [[nodiscard]] static std::optional<Metric> metricFromName(std::string_view value) noexcept;

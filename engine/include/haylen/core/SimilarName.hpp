@@ -12,20 +12,22 @@ class SimilarName final {
   public:
     explicit SimilarName(std::string_view name);
 
+    // Compares the name with every one of a list, where `read` gives the name of an item that is no text.
+    template <typename Names, typename Read = std::identity> SimilarName(std::string_view name, const Names& names, Read read = {}) : SimilarName(name) {
+        for (const auto& item : names) {
+            offer(std::invoke(read, item));
+        }
+    }
+
     // Keeps the candidate when it is closer to the name than every one before it.
     void offer(std::string_view candidate);
 
     // The question that ends the error with the space before it, or an empty text while no candidate is close.
     [[nodiscard]] std::string getQuestion() const;
 
-    // The question for the closest name of a list, where `read` gives the name of an item that is no text.
+    // The question for the closest name of a list, which `read` reads as the constructor does.
     template <typename Names, typename Read = std::identity> [[nodiscard]] static std::string ask(std::string_view name, const Names& names, Read read = {}) {
-        SimilarName similar(name);
-        for (const auto& item : names) {
-            similar.offer(std::invoke(read, item));
-        }
-
-        return similar.getQuestion();
+        return SimilarName(name, names, read).getQuestion();
     }
 
   private:

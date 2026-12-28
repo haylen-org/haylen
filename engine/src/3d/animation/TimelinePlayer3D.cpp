@@ -14,6 +14,7 @@
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FrameThread.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Quat.hpp"
@@ -154,7 +155,7 @@ TimelinePlayer3D::PropertyBinding TimelinePlayer3D::bindProperty(const Timeline3
     binding.component = findComponent(binding.node, track.component, "a track");
     const core::TypeDescriptor::Property* property = binding.component.getType()->getValues().findProperty(track.property);
     if (property == nullptr || property->isReadOnly()) {
-        throw std::invalid_argument("The \"" + track.component + "\" component has no property \"" + track.property + "\" that the timeline can write.");
+        throw std::invalid_argument("The \"" + track.component + "\" component has no property \"" + track.property + "\" that the timeline can write." + core::SimilarName::ask(track.property, binding.component.getType()->getValues().getProperties(), [](const core::TypeDescriptor::Property& known) { return !known.isReadOnly() ? std::string_view(known.getName()) : std::string_view(); }));
     }
 
     binding.property = property;

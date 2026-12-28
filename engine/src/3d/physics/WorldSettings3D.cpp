@@ -9,6 +9,7 @@
 #include <type_traits>
 
 #include "haylen/3d/physics/CollisionCategories3D.hpp"
+#include "haylen/core/SimilarName.hpp"
 
 namespace haylen::physics3d {
 
@@ -34,7 +35,10 @@ void WorldSettings3D::readSection(const core::JsonReader& section) {
     section.requireObject();
     for (const auto& [key, value] : section.getValue().items()) {
         if (std::ranges::find(kKeys, key) == kKeys.end() && key != CollisionCategories3D::kKey && key != kBackendKey) {
-            section.failUnknownKey(key);
+            core::SimilarName similar(key, kKeys);
+            similar.offer(CollisionCategories3D::kKey);
+            similar.offer(kBackendKey);
+            section.failUnknownKey(key, similar);
         }
     }
 

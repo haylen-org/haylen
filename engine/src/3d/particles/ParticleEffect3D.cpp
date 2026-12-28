@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -48,11 +49,11 @@ std::string ParticleEffect3D::joinPath(std::string_view path, const core::JsonRe
     return io::Path::join(io::Path::directory(path), value.readText());
 }
 
-bool ParticleEffect3D::isEmitterKey(std::string_view key) noexcept {
+std::span<const std::string_view> ParticleEffect3D::getEmitterKeys() noexcept {
     static constexpr std::array<std::string_view, 71> kKeys{
         "texture", "filter", "wrap", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "cycle", "duration", "prewarm", "maxParticles", "simulation", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "spin", "spinCurve", "rotationAxis", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeRotation", "shapeThickness", "shapeSurface", "shapeMesh", "localSpace", "particleOrder", "subEmitters", "modules", "observers", "trail", "light", "particleLights", "facing", "mesh", "blend", "lit", "softDistance", "renderOrder", "layers", "castsShadows", "receivesShadows",
     };
-    return std::ranges::find(kKeys, key) != kKeys.end();
+    return kKeys;
 }
 
 ParticleEffect3D ParticleEffect3D::parse(std::string_view text, std::string_view path, const Reader& read, const ShapeReader& readShape) {
@@ -129,8 +130,9 @@ void ParticleEffect3D::readReference(const core::JsonReader& entry, std::string_
 void ParticleEffect3D::readEmitter(const core::JsonReader& options, std::string_view path, std::span<const std::string_view> ignored, EmitterConfig3D& config, Files& files, Context& context) {
     options.requireObject();
     for (const auto& [key, value] : options.getValue().items()) {
-        if (!isEmitterKey(key) && std::ranges::find(ignored, key) == ignored.end()) {
-            options.failUnknownKey(key);
+        const bool known = std::ranges::find(getEmitterKeys(), key) != getEmitterKeys().end() || std::ranges::find(ignored, key) != ignored.end();
+        if (!known) {
+            options.failUnknownKey(key, core::SimilarName(key, getEmitterKeys()));
         }
     }
 

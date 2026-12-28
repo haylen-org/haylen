@@ -133,7 +133,7 @@ struct ParticleEffect3D : assets::SharedAsset<ParticleEffect3D> {
     static void readTrail(const core::JsonReader& options, std::string_view path, EmitterConfig3D& config, Files& files);
     static void readShape(const core::JsonReader& options, std::string_view path, EmitterConfig3D& config, Context& context);
     static void readChildren(const core::JsonReader& options, std::string_view path, EmitterConfig3D& config, Files& files, Context& context);
-    [[nodiscard]] static bool isEmitterKey(std::string_view key) noexcept;
+    [[nodiscard]] static std::span<const std::string_view> getEmitterKeys() noexcept;
 
     // Reads a referenced effect file and applies the overrides on top of it.
     static void readReference(const core::JsonReader& entry, std::string_view path, EmitterConfig3D& config, Files& files, Context& context);

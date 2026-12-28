@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/SimilarName.hpp"
 
 namespace haylen::ui {
 
@@ -52,6 +53,14 @@ const core::Json* PropertyReader::take(std::string_view key, Invalidation what) 
 
 void PropertyReader::fail(std::string_view key, std::string_view problem) const {
     throw std::invalid_argument(describeProperty(getQualifiedName(key)) + " " + std::string(problem) + ".");
+}
+
+void PropertyReader::requireKeys(std::string_view key, const core::Json& value, std::initializer_list<std::string_view> known) const {
+    for (const auto& [name, item] : value.items()) {
+        if (std::ranges::find(known, std::string_view(name)) == known.end()) {
+            throw std::invalid_argument(std::format("{} has the unknown key \"{}\".{}", describeProperty(getQualifiedName(key)), name, core::SimilarName::ask(name, known)));
+        }
+    }
 }
 
 std::string PropertyReader::getQualifiedName(std::string_view key) const {
@@ -290,11 +299,7 @@ void PropertyReader::read(std::string_view key, Invalidation what, std::optional
         fail(key, "must be a table with \"colors\" or \"stops\" and an optional \"angle\", such as {colors = {\"#FFFFE9A0\", \"#FFC8861E\"}}");
     }
 
-    for (const auto& [name, item] : value->items()) {
-        if (name != "colors" && name != "stops" && name != "angle") {
-            fail(key, std::format("has the unknown key \"{}\"", name));
-        }
-    }
+    requireKeys(key, *value, {"colors", "stops", "angle"});
 
     const bool paired = value->contains("stops");
     const core::Json& list = value->at(paired ? "stops" : "colors");

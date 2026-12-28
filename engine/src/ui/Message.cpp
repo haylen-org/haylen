@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/core/Fnv1a.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/ui/MessageStyles.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "ui/MessageContent.hpp"
@@ -64,7 +65,9 @@ void Message::checkKeys(const core::Json& properties, bool creating) {
         const bool described = std::ranges::find(kContentKeys, key) != kContentKeys.end();
         const bool placed = std::ranges::find(kPlacementKeys, key) != kPlacementKeys.end();
         if (!described && !placed) {
-            throw std::invalid_argument("A message has no property \"" + key + "\".");
+            core::SimilarName similar(key, kContentKeys);
+            std::ranges::for_each(kPlacementKeys, [&similar](std::string_view name) { similar.offer(name); });
+            throw std::invalid_argument("A message has no property \"" + key + "\"." + similar.getQuestion());
         }
 
         if (placed && !creating) {

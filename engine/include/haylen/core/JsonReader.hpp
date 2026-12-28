@@ -15,6 +15,7 @@
 
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/FloatRange.hpp"
@@ -220,8 +221,18 @@ class JsonReader final {
     // Throws `std::invalid_argument` with the sentence that names the value followed by the reason, which ends the sentence and may add others, such as `nests deeper than 32 levels.`.
     [[noreturn]] void failBecause(std::string_view reason) const;
 
-    // Throws `std::invalid_argument` with the sentence that names a key that the object does not take.
-    [[noreturn]] void failUnknownKey(std::string_view key) const;
+    // The value of the enum that a key of the object names, such as a font of a theme. A key that names none fails as an unknown key.
+    template <NamedEnum Enum> [[nodiscard]] Enum readKeyName(std::string_view key) const {
+        const std::optional<Enum> found = EnumNames<Enum>::fromName(key);
+        if (!found) {
+            failUnknownKey(key, SimilarName(key, EnumNames<Enum>::kNames, &EnumNames<Enum>::Entry::first));
+        }
+
+        return *found;
+    }
+
+    // Throws `std::invalid_argument` with the sentence that names a key that the object does not take and asks for the closest one that it takes.
+    [[noreturn]] void failUnknownKey(std::string_view key, const SimilarName& similar) const;
 
   private:
     // The most keys that the sentence of an unknown key lists, beyond which a list would hide the key that was wrong.

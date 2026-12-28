@@ -11,6 +11,7 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 
 namespace haylen::core {
@@ -84,7 +85,7 @@ std::uint32_t TypesService::findProperty(std::uint32_t type, std::string_view na
     const TypeDescriptor& owner = requireType(type);
     const TypeDescriptor::Property* found = owner.findProperty(name);
     if (found == nullptr) {
-        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The type \"{}\" has no property \"{}\".", owner.getName(), name));
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The type \"{}\" has no property \"{}\".{}", owner.getName(), name, SimilarName::ask(name, owner.getProperties(), &TypeDescriptor::Property::getName)));
     }
 
     const auto [entry, added] = propertyIds.try_emplace(found, static_cast<std::uint32_t>(properties.size()));

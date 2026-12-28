@@ -109,7 +109,7 @@ struct ParticleEffect2D : assets::SharedAsset<ParticleEffect2D> {
     static void readLook(const std::string& key, const core::JsonReader& value, EmitterConfig2D& config);
     static void readShape(const std::string& key, const core::JsonReader& value, std::string_view path, EmitterConfig2D& config, Context& context);
     static void readOrder(const std::string& key, const core::JsonReader& value, EmitterConfig2D& config);
-    [[nodiscard]] static bool isEmitterKey(std::string_view key) noexcept;
+    [[nodiscard]] static std::span<const std::string_view> getEmitterKeys() noexcept;
 
     // Reads a referenced effect file, applies the overrides on top of it and checks that the result has a texture.
     static void readReference(const core::JsonReader& entry, std::string_view path, EmitterConfig2D& config, Files& files, Context& context);

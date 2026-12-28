@@ -57,7 +57,7 @@ const JsonReader& JsonReader::requireObject(std::span<const std::string_view> kn
         }
 
         if (known.size() > kListedKeys) {
-            throw std::invalid_argument(describeSubject() + " has the unknown key \"" + key + "\"." + SimilarName::ask(key, known));
+            failUnknownKey(key, SimilarName(key, known));
         }
 
         std::string choices;
@@ -349,8 +349,8 @@ void JsonReader::failBecause(std::string_view reason) const {
     throw std::invalid_argument(describeSubject() + " " + std::string(reason));
 }
 
-void JsonReader::failUnknownKey(std::string_view key) const {
-    throw std::invalid_argument(describeSubject() + " has the unknown key \"" + std::string(key) + "\".");
+void JsonReader::failUnknownKey(std::string_view key, const SimilarName& similar) const {
+    throw std::invalid_argument(describeSubject() + " has the unknown key \"" + std::string(key) + "\"." + similar.getQuestion());
 }
 
 std::string JsonReader::joiner(std::size_t index, std::size_t count) {

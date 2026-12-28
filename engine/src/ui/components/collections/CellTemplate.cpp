@@ -8,6 +8,7 @@
 
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionSource.hpp"
@@ -29,7 +30,7 @@ void CellTemplate::readDefinition(const core::Json& definition) {
 
     for (const auto& [key, value] : definition.items()) {
         if (std::ranges::find(kKeys, key) == kKeys.end()) {
-            throw std::invalid_argument("Unknown key \"" + key + "\" in \"collection.types." + name + "\".");
+            throw std::invalid_argument("Unknown key \"" + key + "\" in \"collection.types." + name + "\"." + core::SimilarName::ask(key, kKeys));
         }
     }
 

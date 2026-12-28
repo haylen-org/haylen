@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "haylen/2d/particles/ImageShape2D.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -38,11 +39,11 @@ std::vector<math::Color> ParticleEffect2D::readColors(const core::JsonReader& va
     return value.readList<math::Color>([](const core::JsonReader& item) { return item.readColor(); });
 }
 
-bool ParticleEffect2D::isEmitterKey(std::string_view key) noexcept {
+std::span<const std::string_view> ParticleEffect2D::getEmitterKeys() noexcept {
     static constexpr std::array<std::string_view, 74> kKeys{
         "texture", "filter", "wrap", "frames", "frameGrid", "frameMode", "frameRate", "rate", "rateOverDistance", "bursts", "delay", "cycle", "duration", "prewarm", "maxParticles", "simulation", "lifetime", "speed", "speedCurve", "direction", "directionMode", "spread", "inheritVelocity", "gravity", "radialAcceleration", "tangentialAcceleration", "damping", "turbulence", "attractors", "collision", "bounds", "boundsMode", "startSize", "endSize", "endSizeScale", "sizeCurve", "aspect", "stretch", "rotation", "rotationStep", "tilt", "alignToVelocity", "spin", "spinCurve", "colors", "colorTimes", "colorBlend", "tints", "tintMode", "shape", "shapeSize", "shapeAngle", "shapeArc", "shapePoints", "shapeThickness", "shapeImage", "colorFromImage", "localSpace", "pixelSnap", "particleOrder", "subEmitters", "modules", "trail", "light", "particleLights", "layer", "depth", "sortOffset", "visibility", "blend", "emission", "unshaded", "lightMask", "distortion",
     };
-    return std::find(kKeys.begin(), kKeys.end(), key) != kKeys.end();
+    return kKeys;
 }
 
 ParticleEffect2D ParticleEffect2D::parse(std::string_view text, std::string_view path, const Reader& read, const graphics::ImageDecoders& decoders) {
@@ -173,8 +174,8 @@ void ParticleEffect2D::readEmitter(const core::JsonReader& options, std::string_
             continue;
         }
 
-        if (!isEmitterKey(key)) {
-            options.failUnknownKey(key);
+        if (std::ranges::find(getEmitterKeys(), key) == getEmitterKeys().end()) {
+            options.failUnknownKey(key, core::SimilarName(key, getEmitterKeys()));
         }
 
         readKey(key, options.at(key), path, config, files, context);

@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/VariantMath.hpp"
 
 namespace haylen::core {
@@ -146,7 +147,7 @@ Variant TypeDescriptor::Property::convert(const Variant& value) const {
     }
 
     if (given == Variant::Kind::String && !isChoice(value.getString())) {
-        throw std::invalid_argument(std::format("The property \"{}\" of \"{}\" has no option \"{}\".", name, owner->getName(), value.getString()));
+        throw std::invalid_argument(std::format("The property \"{}\" of \"{}\" has no option \"{}\".{}", name, owner->getName(), value.getString(), SimilarName::ask(value.getString(), options.choices)));
     }
 
     const bool typed = given == Variant::Kind::Object && access.objectType != nullptr;

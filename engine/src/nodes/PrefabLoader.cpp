@@ -131,7 +131,7 @@ void PrefabLoader::checkComponents(const core::Json& components, const std::stri
         for (const auto& [key, value] : options.items()) {
             const core::TypeDescriptor::Property* property = values.findProperty(key);
             if (property == nullptr || !property->getFlags().serialize) {
-                throw std::invalid_argument("The \"" + name + "\" component of the node \"" + path + "\" has no option \"" + key + "\".");
+                throw std::invalid_argument("The \"" + name + "\" component of the node \"" + path + "\" has no option \"" + key + "\"." + core::SimilarName::ask(key, values.getProperties(), [](const core::TypeDescriptor::Property& known) { return known.getFlags().serialize ? std::string_view(known.getName()) : std::string_view(); }));
             }
 
             static_cast<void>(PropertyJson::read(name, *property, value));

@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -110,7 +111,7 @@ StateReplicatorBinding::Replicator& StateReplicatorBinding::check(lua_State* L) 
 std::size_t StateReplicatorBinding::findField(const Schema::Type& type, std::string_view name) {
     const std::optional<std::size_t> field = Schema::findField(type, name);
     if (!field) {
-        throw std::invalid_argument(std::format("The type \"{}\" has no field \"{}\".", type.name, name));
+        throw std::invalid_argument(std::format("The type \"{}\" has no field \"{}\".{}", type.name, name, haylen::core::SimilarName::ask(name, type.fields, &Schema::Field::name)));
     }
 
     return *field;

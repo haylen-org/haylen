@@ -1,4 +1,5 @@
 #include "haylen/core/PropertyTrack.hpp"
+#include "haylen/core/SimilarName.hpp"
 
 #include <algorithm>
 #include <format>
@@ -25,7 +26,7 @@ std::unique_ptr<PropertyTrack> PropertyTrack::forProperty(const TypeDescriptor& 
 PropertyTrack::Access PropertyTrack::accessProperty(const TypeDescriptor& type, void* object, std::string_view name) {
     const TypeDescriptor::Property* property = type.findProperty(name);
     if (property == nullptr || !property->getFlags().animate) {
-        throw std::invalid_argument(std::format("The type \"{}\" has no property \"{}\" that tweens animate. Mark a property with \"animate\" when its type registers.", type.getName(), name));
+        throw std::invalid_argument(std::format("The type \"{}\" has no property \"{}\" that tweens animate. Mark a property with \"animate\" when its type registers.{}", type.getName(), name, SimilarName::ask(name, type.getProperties(), [](const TypeDescriptor::Property& known) { return known.getFlags().animate ? std::string_view(known.getName()) : std::string_view(); })));
     }
 
     Access access;

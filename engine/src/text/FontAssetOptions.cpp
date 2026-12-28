@@ -6,6 +6,7 @@
 
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/SimilarName.hpp"
 
 namespace haylen::text {
 
@@ -15,7 +16,7 @@ TrueTypeFont::Options FontAssetOptions::read(const core::Json& options) {
     reader.requireObject();
     for (const auto& [key, value] : options.items()) {
         if (std::ranges::find(kKeys, key) == kKeys.end()) {
-            throw std::invalid_argument("Unknown option \"" + key + "\".");
+            throw std::invalid_argument("Unknown option \"" + key + "\"." + core::SimilarName::ask(key, kKeys));
         }
     }
 

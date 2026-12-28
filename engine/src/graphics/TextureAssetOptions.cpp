@@ -10,6 +10,7 @@
 
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/graphics/UnsupportedError.hpp"
 
 namespace haylen::graphics {
@@ -22,7 +23,7 @@ Texture::Options TextureAssetOptions::read(const core::Json& options) {
 
     for (const auto& [key, value] : options.items()) {
         if (std::ranges::find(kKeys, key) == kKeys.end()) {
-            throw std::invalid_argument("Unknown option \"" + key + "\".");
+            throw std::invalid_argument("Unknown option \"" + key + "\"." + core::SimilarName::ask(key, kKeys));
         }
     }
 

@@ -110,6 +110,9 @@ class PropertyReader final {
 
     [[noreturn]] void fail(std::string_view key, std::string_view problem) const;
 
+    // Throws for the first key of the table of a property that the property does not take.
+    void requireKeys(std::string_view key, const core::Json& value, std::initializer_list<std::string_view> known) const;
+
     // Names the values a number may take, such as `must be from 0 to 1`, leaving out a maximum that only marks the limit of its type.
     template <typename Number> [[nodiscard]] static std::string describeRange(Number minimum, Number maximum);
     [[nodiscard]] static std::string describeNumber(double number);

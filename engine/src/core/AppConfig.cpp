@@ -17,6 +17,7 @@
 #include "haylen/core/Applications.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/localization/LanguageTag.hpp"
@@ -540,7 +541,9 @@ void AppConfig::readKeys(const JsonReader& file, std::span<const std::string_vie
         }
 
         if (sections == Sections::Named && std::ranges::find(pluginSections, key) == pluginSections.end()) {
-            file.failUnknownKey(key);
+            SimilarName similar(key, kKeys);
+            std::ranges::for_each(pluginSections, [&similar](std::string_view section) { similar.offer(section); });
+            file.failUnknownKey(key, similar);
         }
 
         config.sections.emplace(key, value);

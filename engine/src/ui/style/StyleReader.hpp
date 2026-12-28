@@ -102,7 +102,6 @@ class StyleReader final {
     [[nodiscard]] static std::span<std::optional<Theme::Length>, 4> slots(BoxStyle& box, BoxStyle::Slot first) noexcept;
     [[nodiscard]] static float readNumber(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view problem, float minimum);
     [[nodiscard]] static graphics2d::Box2D::BorderStyle readBorderStyle(const PropertyReader& reader, std::string_view key, const core::Json& value);
-    static void requireKeys(const PropertyReader& reader, std::string_view key, const core::Json& value, std::initializer_list<std::string_view> known);
 };
 
 } // namespace haylen::ui

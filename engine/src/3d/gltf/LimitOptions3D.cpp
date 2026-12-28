@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/SimilarName.hpp"
 
 namespace haylen::gltf {
 
@@ -23,7 +24,7 @@ GltfLimits3D LimitOptions3D::read(const core::JsonReader& options) {
 
     for (const auto& [name, value] : given->getValue().items()) {
         if (std::ranges::find(kNames, name) == kNames.end()) {
-            given->failUnknownKey(name);
+            given->failUnknownKey(name, core::SimilarName(name, kNames));
         }
     }
 

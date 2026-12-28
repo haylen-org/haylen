@@ -52,33 +52,24 @@ Style Style::forText(const std::optional<math::Color>& color, const Font& font) 
 
 void Style::readColors(Style& style, const core::JsonReader& section) {
     for (const auto& [key, color] : section.getValue().items()) {
-        const std::optional<Theme::Color> role = Theme::colorFromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Theme::Color role = Theme::readColorKey(section, key);
 
-        style.colors[static_cast<std::size_t>(*role)] = readRoleColor(section.at(key));
+        style.colors[static_cast<std::size_t>(role)] = readRoleColor(section.at(key));
     }
 }
 
 void Style::readMetrics(Style& style, const core::JsonReader& section) {
     for (const auto& [key, metric] : section.getValue().items()) {
-        const std::optional<Theme::Metric> role = Theme::metricFromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Theme::Metric role = Theme::readMetricKey(section, key);
 
-        style.metrics[static_cast<std::size_t>(*role)] = section.at(key).readFloat(0.0F, std::numeric_limits<float>::max());
+        style.metrics[static_cast<std::size_t>(role)] = section.at(key).readFloat(0.0F, std::numeric_limits<float>::max());
     }
 }
 
 // A surface is read whole once its image arrives, since images load when they first draw, so only its keys and the path of its image are checked here.
 void Style::readSurfaces(Style& style, const core::JsonReader& section, const std::string& property) {
     for (const auto& [key, surface] : section.getValue().items()) {
-        const std::optional<Theme::Surface> role = core::EnumNames<Theme::Surface>::fromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Theme::Surface role = section.readKeyName<Theme::Surface>(key);
 
         const bool flat = surface.is_null() || (surface.is_boolean() && !surface.get<bool>());
         Surface entry{.definition = flat ? core::Json() : surface, .subject = "surface \"" + key + "\" of the " + property, .image = std::nullopt};
@@ -88,19 +79,16 @@ void Style::readSurfaces(Style& style, const core::JsonReader& section, const st
             static_cast<void>(image.at("image").readText());
         }
 
-        style.surfaces[static_cast<std::size_t>(*role)] = std::move(entry);
+        style.surfaces[static_cast<std::size_t>(role)] = std::move(entry);
     }
 }
 
 // A sound set to `false` plays nothing, whatever the theme gives the interaction.
 void Style::readSounds(Style& style, const core::JsonReader& section) {
     for (const auto& [key, value] : section.getValue().items()) {
-        const std::optional<Theme::Sound> role = core::EnumNames<Theme::Sound>::fromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Theme::Sound role = section.readKeyName<Theme::Sound>(key);
 
-        const auto index = static_cast<std::size_t>(*role);
+        const auto index = static_cast<std::size_t>(role);
         style.soundsSet.set(index);
 
         if (value.is_null() || (value.is_boolean() && !value.get<bool>())) {
@@ -113,14 +101,11 @@ void Style::readSounds(Style& style, const core::JsonReader& section) {
 
 void Style::readFonts(Style& style, const core::JsonReader& section) {
     for (const auto& [key, value] : section.getValue().items()) {
-        const std::optional<Theme::Font> role = core::EnumNames<Theme::Font>::fromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Theme::Font role = section.readKeyName<Theme::Font>(key);
 
         const core::JsonReader font = section.at(key);
         font.requireObject({"font", "size", "bold", "italic", "ligatures"});
-        Font& entry = style.fonts[static_cast<std::size_t>(*role)];
+        Font& entry = style.fonts[static_cast<std::size_t>(role)];
         if (const std::optional<core::JsonReader> name = font.find("font")) {
             entry.font = name->readText();
             if (entry.font->empty()) {

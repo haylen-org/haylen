@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/ui/motion/Interpolation.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
@@ -173,6 +174,24 @@ void Theme::checkTiles(const Image& image, const core::JsonReader& value) {
 
 std::optional<Theme::Color> Theme::colorFromName(std::string_view value) noexcept {
     return fromName<Color>(kColorRoles, value, &ColorRole::name);
+}
+
+Theme::Color Theme::readColorKey(const core::JsonReader& section, std::string_view key) {
+    const std::optional<Color> role = colorFromName(key);
+    if (!role) {
+        section.failUnknownKey(key, core::SimilarName(key, kColorRoles, &ColorRole::name));
+    }
+
+    return *role;
+}
+
+Theme::Metric Theme::readMetricKey(const core::JsonReader& section, std::string_view key) {
+    const std::optional<Metric> role = metricFromName(key);
+    if (!role) {
+        section.failUnknownKey(key, core::SimilarName(key, kMetricRoles, &MetricRole::name));
+    }
+
+    return *role;
 }
 
 std::string_view Theme::colorName(Color value) noexcept {
@@ -345,23 +364,17 @@ Theme Theme::fromJson(const core::JsonReader& document, const Theme& base, const
 
 void Theme::readColors(Theme& theme, const core::JsonReader& section) {
     for (const auto& [key, value] : section.getValue().items()) {
-        const std::optional<Color> role = colorFromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Color role = readColorKey(section, key);
 
-        theme.setColor(*role, readThemeColor(theme, section.at(key)));
+        theme.setColor(role, readThemeColor(theme, section.at(key)));
     }
 }
 
 void Theme::readMetrics(Theme& theme, const core::JsonReader& section) {
     for (const auto& [key, value] : section.getValue().items()) {
-        const std::optional<Metric> role = metricFromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Metric role = readMetricKey(section, key);
 
-        theme.setMetric(*role, readAmount(section.at(key)));
+        theme.setMetric(role, readAmount(section.at(key)));
     }
 }
 
@@ -373,14 +386,11 @@ void Theme::readFontFiles(Theme& theme, const core::JsonReader& section) {
 
 void Theme::readFonts(Theme& theme, const core::JsonReader& section) {
     for (const auto& [key, value] : section.getValue().items()) {
-        const std::optional<Font> role = core::EnumNames<Font>::fromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Font role = section.readKeyName<Font>(key);
 
         const core::JsonReader font = section.at(key);
         font.requireObject({"font", "size", "bold", "italic", "ligatures"});
-        FontStyle style = theme.getFont(*role);
+        FontStyle style = theme.getFont(role);
         if (const std::optional<core::JsonReader> family = font.find("font")) {
             style.font = family->readText();
             if (style.font.empty()) {
@@ -395,19 +405,16 @@ void Theme::readFonts(Theme& theme, const core::JsonReader& section) {
         font.readInto("bold", style.bold);
         font.readInto("italic", style.italic);
         font.readInto("ligatures", style.ligatures);
-        theme.setFont(*role, std::move(style));
+        theme.setFont(role, std::move(style));
     }
 }
 
 void Theme::readSurfaces(Theme& theme, const core::JsonReader& section, const TextureLoader& loadTexture) {
     for (const auto& [key, value] : section.getValue().items()) {
-        const std::optional<Surface> role = core::EnumNames<Theme::Surface>::fromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Surface role = section.readKeyName<Theme::Surface>(key);
 
         if (value.is_null()) {
-            theme.setSurface(*role, std::nullopt);
+            theme.setSurface(role, std::nullopt);
             continue;
         }
 
@@ -416,23 +423,20 @@ void Theme::readSurfaces(Theme& theme, const core::JsonReader& section, const Te
             surface.failBecause("needs a loader of textures, which the theme was read without.");
         }
 
-        theme.setSurface(*role, readImage(surface, loadTexture));
+        theme.setSurface(role, readImage(surface, loadTexture));
     }
 }
 
 void Theme::readSounds(Theme& theme, const core::JsonReader& section) {
     for (const auto& [key, value] : section.getValue().items()) {
-        const std::optional<Sound> role = core::EnumNames<Theme::Sound>::fromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Sound role = section.readKeyName<Theme::Sound>(key);
 
         if (value.is_null() || (value.is_boolean() && !value.get<bool>())) {
-            theme.setSound(*role, std::nullopt);
+            theme.setSound(role, std::nullopt);
             continue;
         }
 
-        theme.setSound(*role, readCue(section.at(key)));
+        theme.setSound(role, readCue(section.at(key)));
     }
 }
 
@@ -652,7 +656,14 @@ void Theme::readLengths(Theme& theme, const core::JsonReader& section, std::stri
     for (const auto& [key, value] : section.getValue().items()) {
         const std::optional<Length> token = Theme::LengthTokens::fromName(std::string(group) + "." + key);
         if (!token) {
-            section.failUnknownKey(key);
+            core::SimilarName similar(key);
+            for (const auto& [name, length] : LengthTokens::kNames) {
+                if (name.starts_with(group)) {
+                    similar.offer(name.substr(group.size() + 1));
+                }
+            }
+
+            section.failUnknownKey(key, similar);
         }
 
         theme.setLength(*token, readAmount(section.at(key)));
@@ -664,7 +675,7 @@ void Theme::readElevations(Theme& theme, const core::JsonReader& section) {
     for (const auto& [key, value] : section.getValue().items()) {
         const bool known = key.size() == 1 && key[0] >= '0' && key[0] < static_cast<char>('0' + kElevationCount);
         if (!known) {
-            section.failUnknownKey(key);
+            section.failUnknownKey(key, core::SimilarName(key));
         }
 
         const core::JsonReader entry = section.at(key);
@@ -716,20 +727,14 @@ void Theme::readMotion(Theme& theme, const core::JsonReader& section) {
     section.requireObject({"durations", "easings", "springs"});
     const core::JsonReader durations = section.section("durations");
     for (const auto& [key, value] : durations.getValue().items()) {
-        const std::optional<Duration> token = core::EnumNames<Theme::Duration>::fromName(key);
-        if (!token) {
-            durations.failUnknownKey(key);
-        }
+        const Duration token = durations.readKeyName<Theme::Duration>(key);
 
-        theme.setDuration(*token, readAmount(durations.at(key)));
+        theme.setDuration(token, readAmount(durations.at(key)));
     }
 
     const core::JsonReader easings = section.section("easings");
     for (const auto& [key, value] : easings.getValue().items()) {
-        const std::optional<Easing> token = core::EnumNames<Theme::Easing>::fromName(key);
-        if (!token) {
-            easings.failUnknownKey(key);
-        }
+        const Easing token = easings.readKeyName<Theme::Easing>(key);
 
         const core::JsonReader easing = easings.at(key);
         if (!easing.isList() || easing.size() != 4) {
@@ -738,39 +743,33 @@ void Theme::readMotion(Theme& theme, const core::JsonReader& section) {
 
         // The points x1 and x2 stay from 0 to 1, since time moves only forward.
         const Bezier curve{.x1 = easing.item(0).readFloat(0.0F, 1.0F), .y1 = easing.item(1).readFloat(), .x2 = easing.item(2).readFloat(0.0F, 1.0F), .y2 = easing.item(3).readFloat()};
-        theme.setEasing(*token, curve);
+        theme.setEasing(token, curve);
     }
 
     const core::JsonReader springs = section.section("springs");
     for (const auto& [key, value] : springs.getValue().items()) {
-        const std::optional<Spring> token = core::EnumNames<Theme::Spring>::fromName(key);
-        if (!token) {
-            springs.failUnknownKey(key);
-        }
+        const Spring token = springs.readKeyName<Theme::Spring>(key);
 
         const core::JsonReader entry = springs.at(key);
         entry.requireObject({"stiffness", "damping", "mass"});
-        SpringValues spring = theme.getSpring(*token);
+        SpringValues spring = theme.getSpring(token);
         for (const auto& [field, member] : {std::pair{"stiffness", &spring.stiffness}, std::pair{"damping", &spring.damping}, std::pair{"mass", &spring.mass}}) {
             if (const std::optional<core::JsonReader> number = entry.find(field)) {
                 *member = readPositive(*number);
             }
         }
 
-        theme.setSpring(*token, spring);
+        theme.setSpring(token, spring);
     }
 }
 
 void Theme::readTypeScale(Theme& theme, const core::JsonReader& section) {
     for (const auto& [key, value] : section.getValue().items()) {
-        const std::optional<TypeRole> role = core::EnumNames<Theme::TypeRole>::fromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const TypeRole role = section.readKeyName<Theme::TypeRole>(key);
 
         const core::JsonReader step = section.at(key);
         step.requireObject({"font", "size", "weight", "italic"});
-        TypeStyle style = theme.getType(*role);
+        TypeStyle style = theme.getType(role);
         if (const std::optional<core::JsonReader> font = step.find("font")) {
             style.font = font->readText();
             if (style.font.empty()) {
@@ -790,28 +789,25 @@ void Theme::readTypeScale(Theme& theme, const core::JsonReader& section) {
         }
 
         step.readInto("italic", style.italic);
-        theme.setType(*role, std::move(style));
+        theme.setType(role, std::move(style));
     }
 }
 
 // A role maps to a system color by its name, or to an object with the name in `color` and the share of alpha the role keeps in `alpha`.
 void Theme::readForcedColors(Theme& theme, const core::JsonReader& section) {
     for (const auto& [key, value] : section.getValue().items()) {
-        const std::optional<Color> role = colorFromName(key);
-        if (!role) {
-            section.failUnknownKey(key);
-        }
+        const Color role = readColorKey(section, key);
 
         const core::JsonReader entry = section.at(key);
         if (!value.is_object()) {
-            theme.setForcedColor(*role, {.color = entry.readName<platform::SystemColors::Role>(), .alpha = 1.0F});
+            theme.setForcedColor(role, {.color = entry.readName<platform::SystemColors::Role>(), .alpha = 1.0F});
             continue;
         }
 
         entry.requireObject({"color", "alpha"});
         const platform::SystemColors::Role color = entry.at("color").readName<platform::SystemColors::Role>();
         const float alpha = entry.find("alpha") ? entry.at("alpha").readFloat(0.0F, 1.0F) : 1.0F;
-        theme.setForcedColor(*role, {.color = color, .alpha = alpha});
+        theme.setForcedColor(role, {.color = color, .alpha = alpha});
     }
 }
 
