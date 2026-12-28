@@ -1,10 +1,13 @@
--- The input of an app: a gesture that the app invented, a circle that a finger or the mouse draws, which winds up a windmill, a pane of glass whose filter takes every press that lands on it before anything hears it, and prompts whose pictures come from a set of glyphs of the app. The recognizer follows the point that the person holds and adds up how far it turns around the middle of its way, so a circle of any size counts, in either direction. The space bar and the bottom button of a gamepad blow on the windmill too, since a gesture never stays the only way.
+-- The input of an app: a gesture that the app invented, a circle that a finger or the mouse draws, which winds up a windmill in the hills, a pane of glass whose filter takes every press that lands on it before anything hears it, and prompts whose pictures come from a set of glyphs of the app. The recognizer follows the point that the person holds and adds up how far it turns around the middle of its way, so a circle of any size counts, in either direction. The space bar and the bottom button of a gamepad blow on the windmill too, since a gesture never stays the only way.
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
+local Props = require('categories.algorithms.props')
 local Results = require('harness.results')
 local Test = require('harness.test')
 
@@ -19,6 +22,10 @@ OwnInput.markLife = 0.6
 OwnInput.gust = 2.4
 OwnInput.fastest = 12
 OwnInput.friction = 0.7
+
+-- The colors of the sky from its top down to the hills, and the share of the height of the tower where its sails turn, from its top.
+OwnInput.sky = {'#FF5DA9E9', '#FFCDEBFA'}
+OwnInput.hub = 0.17
 
 -- The controls whose prompts show, each with what the person reads beside its picture or in its place.
 OwnInput.prompts = {{binding = 'mouse:left', text = 'Draw a circle'}, {binding = 'key:space', text = 'Blow, Space'}, {binding = 'button:south', text = 'Blow, bottom button'}}
@@ -39,6 +46,17 @@ end, {owner = self})
 input.addGlyphSet(function(request) return pictures[request.binding] end, {owner = self})]]
 
 function OwnInput:enter()
+    local linear = {filter = 'linear', mipmaps = true}
+    -- The strips repeat without mipmaps, whose small levels would mix their bottom row into their top edge.
+    local strip = {filter = 'linear', wrap = 'repeat'}
+    self.clouds, self.mountains = assets.texture('camera-2d/clouds.png', strip), assets.texture('camera-2d/mountains.png', strip)
+    self.hills, self.grass = assets.texture('camera-2d/hills.png', strip), assets.texture('camera-2d/ground.png', strip)
+    self.tower, self.sail = assets.texture('plugins/windmill-tower.png', linear), assets.texture('plugins/windmill-sail.png', linear)
+    local air = graphics.newImage(4, 256)
+    air:fillGradient({angle = math.pi / 2, colors = OwnInput.sky})
+    self.air = graphics.newTexture(air, {filter = 'linear'})
+    self.props = Props()
+    self.time = 0
     self.angle, self.speed = 0, 1
     self.circles = 0
     self.way, self.marks = {}, {}
@@ -147,6 +165,7 @@ function OwnInput:update(dt)
     if input.pressed('blow') then
         self:blow(OwnInput.gust / 2)
     end
+    self.time = self.time + dt
     self.speed = 1 + (self.speed - 1) * OwnInput.friction ^ dt
     self.angle = self.angle + self.speed * dt
     for index = #self.marks, 1, -1 do
@@ -158,22 +177,40 @@ function OwnInput:update(dt)
     self:status(string.format('Circles %d, the windmill turns at %.1f radians per second', self.circles, self.speed))
 end
 
-function OwnInput:draw(area)
-    local x, y = area.width * 0.34, area.height * 0.42
-    local size = math.min(area.width * 0.3, area.height * 0.38)
-    graphics2d.drawPolygon({{x - size * 0.22, area.height - 24}, {x - size * 0.12, y}, {x + size * 0.12, y}, {x + size * 0.22, area.height - 24}}, '#FFB9A88C')
-    graphics2d.drawShape({x - size * 0.08, area.height - 24 - size * 0.34, size * 0.16, size * 0.34}, {radius = {size * 0.08, size * 0.08, 0, 0}, color = '#FF5A4636', layer = 1})
-    for blade = 0, 3 do
-        local turn = self.angle + blade * math.pi / 2
-        local along, across = m.vec2(math.cos(turn), math.sin(turn)), m.vec2(-math.sin(turn), math.cos(turn))
-        local from, to = m.vec2(x, y) + along * (size * 0.18), m.vec2(x, y) + along * size
-        graphics2d.drawPolygon({from, to, to + across * (size * 0.26), from + across * (size * 0.26)}, '#FFF2E6C8', {layer = 2})
-        graphics2d.drawLine(x, y, to.x, to.y, 8, '#FF7A5A3C', {layer = 3})
-    end
-    graphics2d.drawCircle(x, y, size * 0.09, '#FF7A5A3C', {layer = 4})
+-- Repeats a painted strip across the play area with its bottom edge at `bottom`, `shift` units to the left. The source stays one unit inside the top and bottom rows, which the repeat would otherwise blend into each other.
+function OwnInput.strip(texture, bottom, height, width, layer, shift)
+    local scale = texture.height / height
+    graphics2d.draw(texture, 0, bottom - height, {source = {(shift or 0) * scale, scale, width * scale, texture.height - scale * 2}, width = width, height = height, pivotX = 0, pivotY = 0, layer = layer})
+end
 
+function OwnInput:draw(area)
+    local width, height = area.width, area.height
+    local ground = height * 0.84
+    graphics2d.draw(self.air, 0, 0, {width = width, height = height, pivotX = 0, pivotY = 0})
+    OwnInput.strip(self.clouds, height * 0.42, height * 0.36, width, 0, self.time * -6)
+    OwnInput.strip(self.mountains, ground, height * 0.52, width, 0)
+    OwnInput.strip(self.hills, ground + height * 0.05, height * 0.42, width, 0, 120)
+    OwnInput.strip(self.grass, ground + height * 0.36, height * 0.42, width, 1)
+
+    local size = math.min(width * 0.3, height * 0.38)
+    self.props:draw('cottage', width * 0.1, ground + 6, height * 0.3, 2)
+    self.props:draw('tree', width * 0.6, ground + 4, height * 0.4, 2)
+    self.props:draw('pine', width * 0.93, ground + 4, height * 0.42, 2)
+    self.props:draw('bush', width * 0.19, ground + 14, height * 0.11, 4)
+    self:drawWindmill(width * 0.34, height * 0.42, size, ground + 12)
     self:drawWay()
     self:drawGlass()
+end
+
+-- Draws the windmill, whose four sails of the length `size` turn around the point `x`, `y` in front of its tower, which stands on `ground`.
+function OwnInput:drawWindmill(x, y, size, ground)
+    local tall = (ground - y) / (1 - OwnInput.hub)
+    graphics2d.draw(self.tower, x, ground, {width = tall * self.tower.width / self.tower.height, height = tall, pivotY = 1, layer = 3})
+    for blade = 0, 3 do
+        graphics2d.draw(self.sail, x, y, {width = size, height = size * self.sail.height / self.sail.width, pivotX = 0, pivotY = 0.88, rotation = self.angle + blade * math.pi / 2, layer = 4})
+    end
+    graphics2d.drawCircle(x, y, size * 0.095, '#FF1E1B33', {layer = 5})
+    graphics2d.drawCircle(x, y, size * 0.065, '#FFFFC93C', {layer = 5})
 end
 
 -- The way that the held point went, which grows warmer as it nears a circle.
@@ -193,8 +230,15 @@ function OwnInput:drawGlass()
         return
     end
     local left, top = glass.x - view.x, glass.y - view.y
-    graphics2d.drawShape({left, top, glass.width, glass.height}, {radius = 18, color = '#338FB0FF', borderWidth = 3, borderColor = '#998FB0FF', layer = 7})
-    Test.caption('Glass: the filter takes what lands here', left + glass.width / 2, top + 20, {anchor = {0.5, 0}, maxWidth = glass.width - 32, color = Test.ink, layer = 8})
+    local width, height = glass.width, glass.height
+    graphics2d.drawShape({left, top, width, height}, {radius = 14, color = '#59A8D4FF', borderWidth = 12, borderColor = '#FF1E1B33', layer = 7})
+    graphics2d.drawShape({left + 2, top + 2, width - 4, height - 4}, {radius = 12, color = '#00000000', borderWidth = 8, borderColor = '#FFB8783F', layer = 7})
+    for _, shine in ipairs({{0.1, 0.12}, {0.28, 0.04}}) do
+        local from, wide = left + width * shine[1], width * shine[2]
+        graphics2d.drawPolygon({{from + height * 0.3, top + height * 0.3}, {from + wide + height * 0.3, top + height * 0.3}, {from + wide, top + height - 14}, {from, top + height - 14}}, '#40FFFFFF', {layer = 7})
+    end
+    graphics2d.drawShape({left + 16, top + 16, width - 32, 36}, {radius = 10, color = '#D01A1E2B', layer = 7})
+    Test.caption('Glass: the filter takes what lands here', left + width / 2, top + 24, {anchor = {0.5, 0}, maxWidth = width - 40, color = Test.ink, layer = 8})
     for _, mark in ipairs(self.marks) do
         local x, y = self:toStage(mark.x, mark.y)
         graphics2d.drawRing(x, y, 12 + 60 * mark.age / OwnInput.markLife, 5, Test.accent, {layer = 8})
