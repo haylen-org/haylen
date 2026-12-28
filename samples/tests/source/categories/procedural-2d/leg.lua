@@ -1,15 +1,10 @@
 -- A leg of a procedural creature: a chain of segments from the hip that reaches its foot, and a foot that stays where it stands until the gait moves it to a new foothold in an arc. A creature places the hip, the rest point of the foot and the pole of the knee every frame, and `Leg.gait` or `Leg.wave` decides which feet step.
 local animation2d = require('haylen.animation2d')
-local collections = require('haylen.collections')
-local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 
 local Leg = haylen.class('Leg')
 
-Leg.outline = '#FF1E1B33'
-Leg.outlineWidth = 2.5
-
--- Takes the hip `x`, `y`, the `lengths` of its segments from the hip on, the length of a `tarsus` that angles from the foot up and out to the ankle the segments reach, when it has one, the `group` of `Leg.gait` or the `phase` of `Leg.wave` it steps with, the `stepTime` and `lift` of a step, the `widths` of each point and `color` of its stroke, and the `outline` color of the art style around it, `Leg.outline` by default, `outlineWidth` units wide.
+-- Takes the hip `x`, `y`, the `lengths` of its segments from the hip on, the length of a `tarsus` that angles from the foot up and out to the ankle the segments reach, when it has one, the `group` of `Leg.gait` or the `phase` of `Leg.wave` it steps with, and the `stepTime` and `lift` of a step.
 function Leg:init(options)
     self.chain = animation2d.newChain({x = options.x, y = options.y, lengths = options.lengths, angle = options.angle or math.pi / 2})
     self.footX, self.footY = self.chain:point(self.chain.count)
@@ -21,14 +16,6 @@ function Leg:init(options)
     self.phase = options.phase or 0
     self.tarsus = options.tarsus
     self.ankleX, self.ankleY = self.footX, self.footY
-    self.points = collections.newFloatBuffer((#options.lengths + (self.tarsus and 2 or 1)) * 2)
-    self.stroke = {widths = options.widths or {6, 5, 3}, color = options.color or '#FF20242E', join = 'round', cap = 'round', layer = options.layer or 5}
-    local outlineWidth = options.outlineWidth or Leg.outlineWidth
-    local widths = {}
-    for index, width in ipairs(self.stroke.widths) do
-        widths[index] = width + outlineWidth * 2
-    end
-    self.outlineStroke = {widths = widths, color = options.outline or Leg.outline, join = 'round', cap = 'round', layer = self.stroke.layer}
 end
 
 function Leg:stepping()
@@ -75,19 +62,6 @@ function Leg:update(dt, hipX, hipY, liftX, liftY, poleX, poleY)
         self.ankleY = self.footY + (liftY * 0.85 + outY / length * 0.5) * self.tarsus
     end
     self.chain:reach(self.ankleX, self.ankleY, self.reachOptions)
-end
-
-function Leg:draw(color, layer)
-    self.chain:writePoints(self.points)
-    if self.tarsus then
-        local last = self.chain.count * 2
-        self.points[last + 1], self.points[last + 2] = self.footX, self.footY
-    end
-    self.stroke.color = color or self.stroke.color
-    self.stroke.layer = layer or self.stroke.layer
-    self.outlineStroke.layer = self.stroke.layer
-    graphics2d.drawStroke(self.points, self.outlineStroke)
-    graphics2d.drawStroke(self.points, self.stroke)
 end
 
 -- Moves the feet that fell behind: a planted leg whose foot is farther than `stride` from its rest point steps to its rest point plus the lead `leadX`, `leadY`, or the `leadX` and `leadY` of the leg when it has its own, placed on the ground by `ground(x, y)` when given, while no leg of another group steps, so the groups take turns and the creature always stands on the others. A foot more than three strides away steps at once whatever the others do.

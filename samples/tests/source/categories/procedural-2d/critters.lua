@@ -1,4 +1,5 @@
--- Critters: bugs made from a seed and seen from above, each with its own kind of body, colors and pattern, the six legs of an insect on its thorax, antennae and sometimes wings. Every leg is a chain of three segments that grows from under the thorax and keeps its foot planted until the gait moves it, the legs step in two tripods, the front and back legs of one side with the middle leg of the other, and the antennae reach ahead and sway. The bugs wander, keep apart and run from the pointer, and a press scares the ones near it.
+-- Critters: bugs made from a seed and seen from above, each one of six painted bodies, of its own size and pace, with the six legs of an insect under its thorax and two antennae. Every leg is a chain of three segments that grows from under the thorax and keeps its foot planted until the gait moves it, the legs step in two tripods, the front and back legs of one side with the middle leg of the other, and the antennae reach ahead and sway. The bugs wander, keep apart and run from the pointer, and a press scares the ones near it.
+local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -6,26 +7,39 @@ local m = require('haylen.math')
 local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
+local Cutout = require('categories.procedural-2d.cutout')
 local Leg = require('categories.procedural-2d.leg')
 
 local Critters = haylen.class('Critters', AlgorithmTest)
 
 Critters.code = [[
 local random = m.random(seed)  -- The same seed makes the same bugs.
-local bug = {kind = kinds[random:integer(1, #kinds)], hue = random:nextFloat(), wings = random:chance(0.3)}
+local bug = {kind = kinds[random:integer(1, #kinds)], size = random:range(1.6, 2.3), heading = random:range(0, m.tau)}
 leg.restX, leg.restY = hipX + sideX * 26 * size + forwardX * reach, hipY + sideY * 26 * size + forwardY * reach
 Leg.gait(bug.legs, 10 * size, velocityX * 0.08, velocityY * 0.08)  -- Two tripods of legs take turns.
 if m.vec2(bug.x, bug.y):distance(m.vec2(pointer.worldX, pointer.worldY)) < 220 then bug.speed = 260 end]]
 
-Critters.kinds = {'beetle', 'ant', 'ladybug'}
+-- The painted bodies, each with its width at size 1, where the middle of its picture lies along the body, where its legs and its antennae grow and how far its legs spread.
+Critters.kinds = {
+    {body = 'ladybug', width = 42, along = -3, hips = 6, brow = 13, spread = 1},
+    {body = 'ladybug-yellow', width = 42, along = -3, hips = 6, brow = 13, spread = 1},
+    {body = 'beetle', width = 52, along = -2, hips = 5, brow = 13, spread = 1},
+    {body = 'stag', width = 52, along = -2, hips = 3, brow = 11, spread = 1},
+    {body = 'ant', width = 50, along = 0, hips = 6, brow = 18, spread = 0.82},
+    {body = 'bee', width = 44, along = -2, hips = 5, brow = 14, spread = 0.9},
+}
 Critters.legPairs = 3
-Critters.outline = '#FF1E1B33'
--- The spots of a pattern, as shares of the half length and the half width of the wing cases, one of each pair on each side, so no two spots overlap.
-Critters.spotPlaces = {{0.45, 0.45}, {-0.05, 0.62}, {-0.5, 0.42}, {0.1, 0.22}, {-0.65, 0.12}}
--- The ground spreads past what any screen shows, and the bugs keep to the part of it in view.
-Critters.ground = {-1500, -900, 3000, 1800}
+-- How a leg draws from the hip to the foot: its parts and their thickness at size 1.
+Critters.segments = {{part = 'critter-thigh', thickness = 6}, {part = 'critter-shin', thickness = 5}, {part = 'critter-foot', thickness = 4}}
+Critters.antenna = 17
+Critters.limbs, Critters.feelers, Critters.shell = {layer = 2}, {pivotX = 0.06, layer = 2}, {layer = 3}
+-- One copy of the seamless ground covers this many units.
+Critters.groundSize = 900
+Critters.shadow = '#4D2B2338'
 
 function Critters:enter()
+    self.cutout = Cutout('procedural-2d/critters.json')
+    self.ground = assets.texture('procedural-2d/garden-ground.png', {filter = 'linear', wrap = 'repeat', mipmaps = true})
     self.seed = 4
     self.count = 14
     self.bounds = {-760, -400, 1520, 800}
@@ -46,19 +60,9 @@ function Critters:enter()
     }
 end
 
--- Scatters pebbles and tufts of grass over the ground, and makes the bugs.
+-- Makes the bugs of the seed.
 function Critters:build()
     local random = m.random(self.seed)
-    local ground = Critters.ground
-    self.pebbles = {}
-    for _ = 1, 360 do
-        local shade = random:range(0.42, 0.7)
-        self.pebbles[#self.pebbles + 1] = {random:range(ground[1], ground[1] + ground[3]), random:range(ground[2], ground[2] + ground[4]), random:range(3, 11), random:range(2, 7), m.color(shade, shade * 0.9, shade * 0.72, 1)}
-    end
-    self.tufts = {}
-    for _ = 1, 180 do
-        self.tufts[#self.tufts + 1] = {random:range(ground[1], ground[1] + ground[3]), random:range(ground[2], ground[2] + ground[4]), random:range(8, 18)}
-    end
     self.bugs = {}
     for _ = 1, self.count do
         self.bugs[#self.bugs + 1] = Critters.make(random, self.bounds)
@@ -71,36 +75,20 @@ function Critters.make(random, bounds)
     local bug = {x = random:range(bounds[1] + 60, bounds[1] + bounds[3] - 60), y = random:range(bounds[2] + 60, bounds[2] + bounds[4] - 60), heading = random:range(0, math.pi * 2)}
     bug.size = random:range(1.6, 2.3)
     bug.kind = Critters.kinds[random:integer(1, #Critters.kinds)]
-    local hue = random:nextFloat()
-    bug.shell = m.fromHsv(hue, random:range(0.45, 0.8), random:range(0.55, 0.9))
-    bug.dark = m.fromHsv(hue, 0.6, 0.25)
-    bug.limb = m.fromHsv(hue, 0.5, 0.42)
-    bug.spots = bug.kind == 'ladybug' and random:integer(2, 5) or (random:chance(0.3) and random:integer(1, 3) or 0)
-    bug.wings = random:chance(0.3)
-    bug.length = random:range(0.85, 1.5)
     bug.cruise = random:range(30, 60) * bug.size
     bug.speed = bug.cruise
     bug.turn = random:range(0, 100)
     bug.fear = 0
-    local size = bug.size
-    -- An ant keeps shorter legs close to its slim body, so it never reads as a spider.
-    bug.span = bug.kind == 'ant' and 0.78 or 1
+    local size, spread = bug.size, bug.kind.spread
     bug.legs = {}
     -- The three pairs grow close together from under the thorax, the front pair reaching ahead and the back pair behind.
     for pair = 1, Critters.legPairs do
-        local along = 9 - (pair - 1) * 6
         for side = -1, 1, 2 do
-            local leg = Leg({x = bug.x, y = bug.y, lengths = {9 * size * bug.span, 10 * size * bug.span, 8 * size * bug.span}, group = (pair + (side > 0 and 1 or 0)) % 2 + 1, stepTime = 0.09, lift = 3, widths = {3.4 * size, 2.8 * size, 2.2 * size, 1.6 * size}, color = bug.limb, outlineWidth = 2, layer = 2})
-            leg.along, leg.side = along * size, side
+            local leg = Leg({x = bug.x, y = bug.y, lengths = {9 * size * spread, 10 * size * spread, 8 * size * spread}, group = (pair + (side > 0 and 1 or 0)) % 2 + 1, stepTime = 0.09, lift = 3})
+            leg.along, leg.side = (bug.kind.hips + (2 - pair) * 6) * size, side
             leg.reach = (2 - pair) * 18 * size
             bug.legs[#bug.legs + 1] = leg
         end
-    end
-    bug.antennae = {}
-    for side = -1, 1, 2 do
-        local antenna = Leg({x = bug.x, y = bug.y, lengths = {9 * size, 8 * size, 6 * size}, widths = {1.4 * size, 1.1 * size, 0.9 * size, 0.7 * size}, color = bug.limb, outlineWidth = 1.5, layer = 2})
-        antenna.side = side
-        bug.antennae[#bug.antennae + 1] = antenna
     end
     Critters.placeLegs(bug, 0, true)
     return bug
@@ -109,13 +97,13 @@ end
 -- Sets the hip, the rest point and the pole of every leg from the body, and the lead of a step from the velocity.
 function Critters.placeLegs(bug, dt, settle)
     local size = bug.size
-    local spread = 21 * size * bug.span
+    local spread = 21 * size * bug.kind.spread
     local fx, fy = math.cos(bug.heading), math.sin(bug.heading)
     local sx, sy = -fy, fx
     for _, leg in ipairs(bug.legs) do
         local side = leg.side
         leg.hipX, leg.hipY = bug.x + fx * leg.along + sx * side * 4 * size, bug.y + fy * leg.along + sy * side * 4 * size
-        leg.restX, leg.restY = leg.hipX + sx * side * spread + fx * leg.reach * bug.span, leg.hipY + sy * side * spread + fy * leg.reach * bug.span
+        leg.restX, leg.restY = leg.hipX + sx * side * spread + fx * leg.reach * bug.kind.spread, leg.hipY + sy * side * spread + fy * leg.reach * bug.kind.spread
         leg.poleX, leg.poleY = leg.hipX + sx * side * spread * 0.86 + fx * leg.reach * 0.2, leg.hipY + sy * side * spread * 0.86 + fy * leg.reach * 0.2
         leg.liftX, leg.liftY = sx * side, sy * side
         if settle then
@@ -196,92 +184,46 @@ function Critters:update(dt)
             leg:update(dt, leg.hipX, leg.hipY, leg.liftX, leg.liftY, leg.poleX, leg.poleY)
             stepping, legs = stepping + (leg:stepping() and 1 or 0), legs + 1
         end
-        local fx, fy = math.cos(bug.heading), math.sin(bug.heading)
-        local size = bug.size
-        for _, antenna in ipairs(bug.antennae) do
-            local side = antenna.side
-            local hipX, hipY = bug.x + fx * 20 * size + -fy * side * 4 * size, bug.y + fy * 20 * size + fx * side * 4 * size
-            local sway = math.sin(time * 6 + bug.turn + side) * 4 * size
-            antenna:place(hipX + fx * 18 * size - fy * side * (10 * size + sway), hipY + fy * 18 * size + fx * side * (10 * size + sway))
-            antenna:update(dt, hipX, hipY, 0, 0, hipX - fy * side * 30, hipY + fx * side * 30)
-        end
         running = running + (bug.fear > 0 and 1 or 0)
     end
     self:status(string.format('%d bugs, %d of them running from the pointer, with %d of their %d legs in a step.', #self.bugs, running, stepping, legs))
 end
 
--- A bug draws from the ground up: its soft shadow, its legs and antennae from under its body, the abdomen or the wing cases with their pattern, the thorax and the head, every part with the outline and the highlight of the art style.
-function Critters.drawBug(bug, time)
-    local size = bug.size
-    local angle = bug.heading
+-- A bug draws from the ground up: its soft shadow, its legs and its antennae from under its body, then the body.
+function Critters:drawBug(bug, time)
+    local cutout, kind, size, angle = self.cutout, bug.kind, bug.size, bug.heading
     local fx, fy = math.cos(angle), math.sin(angle)
-    local function ellipse(along, width, height, color, layer)
-        local x, y = bug.x + fx * along * size, bug.y + fy * along * size
-        graphics2d.drawShape({x - width * size / 2, y - height * size / 2, width * size, height * size}, {kind = 'ellipse', rotation = angle, color = color, borderWidth = 2.5, borderColor = Critters.outline, layer = layer})
-    end
-    local function shine(along, across, width, height, layer)
-        local x, y = bug.x + (fx * along - fy * across) * size, bug.y + (fy * along + fx * across) * size
-        graphics2d.drawShape({x - width * size / 2, y - height * size / 2, width * size, height * size}, {kind = 'ellipse', rotation = angle, color = '#80FFFFFF', layer = layer})
-    end
-    local abdomen = 30 * bug.length
-    -- The shadow lies under the whole body, from the head to the end of the abdomen, a little below it.
-    local tail = bug.kind == 'ant' and -10 - abdomen * 0.8 or -abdomen * 0.75 - 6
-    local middle, length = (25 + tail) / 2, 25 - tail
-    local shadowX, shadowY = bug.x + fx * middle * size, bug.y + (fy * middle + 4) * size
-    graphics2d.drawShape({shadowX - length * size / 2, shadowY - 10 * size, length * size, 20 * size}, {kind = 'ellipse', rotation = angle, color = '#45000000', softness = 6 * size, layer = 1})
+    local width = kind.width * size
+    local height = cutout:height(kind.body, width)
+    local x, y = bug.x + fx * kind.along * size, bug.y + fy * kind.along * size
+    graphics2d.drawShape({x - width * 0.5, y - height * 0.5 + 5 * size, width, height}, {kind = 'ellipse', rotation = angle, color = Critters.shadow, softness = 6 * size, layer = 1})
+
     for _, leg in ipairs(bug.legs) do
-        leg:draw()
-    end
-    for _, antenna in ipairs(bug.antennae) do
-        antenna:draw()
-    end
-    if bug.kind == 'ant' then
-        ellipse(-10 - abdomen * 0.35, abdomen * 0.9, abdomen * 0.65, bug.dark, 3)
-        shine(-6 - abdomen * 0.45, -abdomen * 0.12, abdomen * 0.3, abdomen * 0.14, 3)
-        ellipse(2, 13, 9, bug.shell, 3)
-        ellipse(13, 13, 12, bug.dark, 3)
-        shine(15, -2, 5, 3, 3)
-    else
-        local back = -abdomen * 0.25
-        ellipse(back, abdomen + 12, 28, bug.shell, 3)
-        local backX, backY = bug.x + fx * back * size, bug.y + fy * back * size
-        local halfLength = (abdomen + 12) * 0.5
-        graphics2d.drawLine(backX + fx * (halfLength - 6) * size, backY + fy * (halfLength - 6) * size, backX - fx * (halfLength - 2) * size, backY - fy * (halfLength - 2) * size, 2, Critters.outline, {layer = 3})
-        for spot = 1, bug.spots do
-            local place = Critters.spotPlaces[math.floor((spot - 1) / 2) % #Critters.spotPlaces + 1]
-            local across = (spot % 2 == 0 and 1 or -1) * place[2] * 14
-            local along = place[1] * halfLength
-            graphics2d.drawCircle(backX + (fx * along - fy * across) * size, backY + (fy * along + fx * across) * size, 3.2 * size, bug.dark, {layer = 3})
-        end
-        shine(back + halfLength * 0.35, -7, halfLength * 0.6, 4, 3)
-        ellipse(10, 14, 20, bug.dark, 3)
-        ellipse(19, 11, 13, bug.dark, 3)
-        shine(19, -2.5, 4, 2.5, 3)
-    end
-    if bug.wings then
-        local open = bug.fear > 0 and (0.5 + math.sin(time * 60) * 0.3) or 0.15
-        for side = -1, 1, 2 do
-            local wingAngle = angle + math.pi + side * open
-            local wx, wy = bug.x + math.cos(wingAngle) * 16 * size, bug.y + math.sin(wingAngle) * 16 * size
-            graphics2d.drawShape({wx - 18 * size, wy - 7 * size, 36 * size, 14 * size}, {kind = 'ellipse', rotation = wingAngle, color = '#55DDEEFF', borderWidth = 1.5, borderColor = '#99FFFFFF', layer = 4})
+        for index = #Critters.segments, 1, -1 do
+            local segment = Critters.segments[index]
+            local fromX, fromY = leg.chain:point(index)
+            local toX, toY = leg.chain:point(index + 1)
+            cutout:bone(segment.part, fromX, fromY, toX, toY, segment.thickness * size, Critters.limbs)
         end
     end
+
+    -- The antennae reach ahead and sway, and lie back while the bug runs.
+    local length = Critters.antenna * size
+    for side = -1, 1, 2 do
+        local lean = side * ((bug.fear > 0 and 1.3 or 0.5) + math.sin(time * 6 + bug.turn + side) * 0.18)
+        local rootX, rootY = bug.x + (fx * kind.brow - fy * side * 4) * size, bug.y + (fy * kind.brow + fx * side * 4) * size
+        cutout:part('critter-antenna', rootX, rootY, length, cutout:height('critter-antenna', length), angle + lean, Critters.feelers)
+    end
+    cutout:part(kind.body, x, y, width, height, angle, Critters.shell)
 end
 
--- The ground of packed earth fills the whole canvas, with pebbles and tufts of grass.
 function Critters:draw(area)
-    graphics2d.drawRect(graphics2d.canvasBounds(), '#FF8C7A58')
-    for _, pebble in ipairs(self.pebbles) do
-        graphics2d.drawEllipse(pebble[1], pebble[2], pebble[3], pebble[4], pebble[5])
-    end
-    for _, tuft in ipairs(self.tufts) do
-        for blade = -1, 1 do
-            graphics2d.drawLine(tuft[1] + blade * 3, tuft[2], tuft[1] + blade * 7, tuft[2] - tuft[3], 2.5, '#FF557E36')
-        end
-    end
+    local bounds, texture = graphics2d.canvasBounds(), self.ground
+    local scale = texture.width / Critters.groundSize
+    graphics2d.draw(texture, bounds.x, bounds.y, {source = {bounds.x * scale, bounds.y * scale, bounds.width * scale, bounds.height * scale}, width = bounds.width, height = bounds.height, pivotX = 0, pivotY = 0})
     local time = haylen.elapsed()
     for _, bug in ipairs(self.bugs) do
-        Critters.drawBug(bug, time)
+        self:drawBug(bug, time)
     end
 end
 
