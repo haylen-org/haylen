@@ -15,6 +15,9 @@ class PaintedSheet:
     # How strong the magenta of a pixel is where the painting shows nothing else. A painted background is never quite even, so this lies a little under the pure magenta.
     FULL_MAGENTA = 235
 
+    # A pixel whose red and blue stay under this belongs to the dark outline, since the magenta behind an edge would light it up.
+    OUTLINE = 90
+
     @staticmethod
     def coverage(red: int, green: int, blue: int) -> float:
         """Returns how much of a pixel is the painted subject rather than the magenta behind it."""
@@ -40,7 +43,7 @@ class PaintedSheet:
 
     @staticmethod
     def key_around(painted: Image) -> Image:
-        """Makes the magenta around the subject and in its gaps transparent, and unmixes it from the pixels that border it, so the colors near magenta inside the outline, such as a purple or a pink of the subject, stay whole."""
+        """Makes the magenta around the subject and in its gaps transparent, and unmixes it from the pixels that border it, so the colors near magenta inside the outline, such as a purple or a pink of the subject, stay whole, also when the outline itself is a dark purple."""
         width, height = painted.width, painted.height
         result = Image(width, height, bytearray(painted.pixels))
         seen = bytearray(width * height)
@@ -53,7 +56,7 @@ class PaintedSheet:
             index = queue.popleft()
             red, green, blue = painted.pixels[index * 4 : index * 4 + 3]
             alpha = PaintedSheet.coverage(red, green, blue)
-            if alpha >= 0.98:
+            if alpha >= 0.98 or max(red, blue) < PaintedSheet.OUTLINE:
                 continue
             result.pixels[index * 4 : index * 4 + 4] = bytes(4) if alpha <= 0.02 else PaintedSheet.unmixed(red, green, blue, alpha)
             x, y = index % width, index // width
