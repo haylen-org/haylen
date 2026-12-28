@@ -675,7 +675,7 @@ gpu::Device::StageCode ShaderResource::describeStage(const ShaderPackage::Source
         return {.bytecode = bytes.code, .entry = entry};
     }
 
-    // A Metal stage hands the device its library as its bytecode next to its source, which keys the library.
+    // A stage of Metal or HLSL hands the device its library as its bytecode next to its source, which keys the library of Metal.
     const std::string_view text(reinterpret_cast<const char*>(bytes.code.data()), bytes.code.size());
     return {.source = text, .bytecode = bytes.library, .entry = entry, .profile = profile};
 }

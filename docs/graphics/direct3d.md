@@ -66,13 +66,38 @@ A window that changes size resizes the swapchain before its next frame. Direct3D
 
 ## Shaders
 
-Shader packages carry HLSL for shader model 5.0, the `hlsl5` language, and the packages of Windows also carry DXIL of shader model 6.1, the `dxil` language, which DXC compiled and signed for Direct3D 12. Direct3D 12 runs the DXIL on a driver of shader model 6.1, so the device compiles nothing and hands the driver the code as it is. Direct3D 11, and Direct3D 12 on an older driver, compile the HLSL with `D3DCompile` when a program is made. Uniform blocks use the `b` registers, textures the `t` registers and samplers the `s` registers, and vertex inputs use the semantic `TEXCOORD` with the location as its index. Each block, texture and sampler of a stage takes a slot and a register of its own, and a program whose bindings of one stage share a slot or a register breaks the contract of the device, which throws `gpu::ContractError` with the rule `Program`.
+Shader packages carry HLSL for shader model 5.0, the `hlsl5` language, and the packages of Windows also carry DXIL of shader model 6.1, the `dxil` language, which DXC compiled and signed for Direct3D 12. Direct3D 12 runs the DXIL on a driver of shader model 6.1, so the device compiles nothing and hands the driver the code as it is. Direct3D 11, and Direct3D 12 on an older driver, compile the HLSL with `D3DCompile` when a program is made, unless the package carries its [bytecode](#bytecode-that-ships-with-an-app). Uniform blocks use the `b` registers, textures the `t` registers and samplers the `s` registers, and vertex inputs use the semantic `TEXCOORD` with the location as its index. Each block, texture and sampler of a stage takes a slot and a register of its own, and a program whose bindings of one stage share a slot or a register breaks the contract of the device, which throws `gpu::ContractError` with the rule `Program`.
 
 Compiling HLSL takes time, so the engine asks the device to prepare programs as soon as it knows them. A device that runs HLSL then compiles them on threads of its own, and making the program later takes the result, waits only for its own compilation while it runs, or compiles it at once when it still waits behind other compilations. The compiler of Direct3D unrolls loops that sample textures, so a shader with nested loops, such as an outline that searches around each pixel, can take more than ten seconds to compile. It also unrolls every loop that writes a component of a vector, or an entry of an array inside a structure, by an index that changes in the loop, and it refuses the shader when such a loop is long or its end is not a constant. Such a shader writes the whole vector instead, or keeps the array outside the structure. It can also drop the writes to an array at an index that the loop counts, such as the stack of a walk through a tree, when the turns of the loop end early with `continue`, so each turn of such a loop picks one of its cases with `else` instead. No compilation can stop, so the device never runs them on the pools of the engine, which a quit or a restart waits for. When the device goes away, the compilations that did not start never run, and the ones that run finish on their threads. A compilation holds only the library of the compiler and never the compiler of the device, so one that still runs keeps no queue alive that would start the next.
 
 Direct3D 12 also compiles the pipeline state for the GPU, in the call that makes it. The device makes a [pipeline of a queue](rhi.md#objects), of a render program or a compute program, on that queue, from a copy of the description that keeps its code and its root signature.
 
-Both devices keep the bytecode that `D3DCompile` made [for the next start](rhi.md#pipelines-that-outlive-the-run), so a later start compiles no HLSL again. The Direct3D 12 device also keeps its pipeline states in an `ID3D12PipelineLibrary`, which Direct3D itself refuses when it comes from another GPU or driver. A device whose driver has no such library keeps the bytecode alone.
+Both devices keep the bytecode that they made with `D3DCompile` [for the next start](rhi.md#pipelines-that-outlive-the-run), so a later start compiles no HLSL again. The Direct3D 12 device also keeps its pipeline states in an `ID3D12PipelineLibrary`, which Direct3D itself refuses when it comes from another GPU or driver. A device whose driver has no such library keeps the bytecode alone.
+
+### Bytecode that ships with an app
+
+A few programs take the compiler of Direct3D a long time: on a machine with four processors, the largest one of [path tracing](../3d/path-tracing.md) about 40 seconds, and those that bake [lightmaps](../3d/lightmaps.md) and light probes from 15 to 20. So the release of a Windows app carries the bytecode of its shaders next to their HLSL, and the device takes it as it is, without compiling anything, from the first start on. A Release build on Windows makes it with the same `d3dcompiler_47.dll` and the same optimization as the device, for the packages of 3D that the app keeps and for the shaders of the app and of its plugins alike. The packages of 2D and the others that the engine embeds carry theirs from an SDK that a Windows machine built in the Release configuration.
+
+The packages of 3D of the engine and every [material graph](../3d/material-graphs.md) without a list of `features` of its own, that of a material of a model included, get their bytecode once the app lists the features of 3D that it draws with, and every other shader always gets it:
+
+```json
+{
+    "graphics3d": {
+        "features": ["shadows", "screenEffects"]
+    }
+}
+```
+
+An app without the list carries every variant of the shaders of 3D, more than twelve thousand stages, and the graph of a lit surface some six hundred more, whose bytecode would take a build many hours, so they keep the HLSL alone and the build names them in a note. An app that lists its features carries only the stages of those: one with shadows, skinning, effects of the screen, path tracing, vertex colors, alpha masks and the textures of materials has about 1300. The first Release build compiles each stage once, on all the processors of the machine. For that app it takes about five minutes on four processors, and its packages of 3D grow from 1.2 to 2.6 MB.
+
+The compiler keeps the bytecode in the [folder of stages](../tools/build.md#the-shader-compiler) of the apps, so a later build compiles only what changed.
+
+The device still compiles HLSL in these cases, and it keeps the result for the next start:
+
+- A Debug build, whose shaders change while the app runs.
+- The packages of 3D of the engine and the material graphs without `features`, in an app that does not list its features of 3D.
+- A release that another system built, such as `content publish` on Linux, since only Windows has the compiler. The build says so in a note.
+- An SDK whose engine was built in the Debug configuration, for the packages that the engine embeds.
 
 ## Capabilities
 
