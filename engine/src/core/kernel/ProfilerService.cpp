@@ -29,6 +29,10 @@ void ProfilerService::endZone() {
 void ProfilerService::addSink(HaylenCallback sink, const ProfilerClient::SinkOptions& options) {
     // The service holds the callback before anything can fail, so a refused sink is released too.
     ContractCallback callback(sink);
+    if (!callback.isPresent()) {
+        throw ContractError(HAYLEN_RESULT_INVALID, "A sink of the profiler needs a callback.");
+    }
+
     const Lifetime owner = lifetimes.toLifetime(options.owner);
     const auto held = std::make_shared<HeldCallback>(owner, std::move(callback));
     // clang-format off

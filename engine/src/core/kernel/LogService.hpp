@@ -12,6 +12,7 @@
 
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/LogProvider.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 
 namespace haylen::core {
 
@@ -37,13 +38,19 @@ class LogService final : public LogProvider {
   private:
     static constexpr std::array<std::uint64_t, 1> kChains{HAYLEN_CORE_LOG_CONTEXT_TYPE};
 
+    // A sink of a plugin, whose end action leaves its owner with it, so an owner that outlives the service never reaches it.
+    struct Sink {
+        std::shared_ptr<ContractCallback> callback;
+        ScopedConnection ending{};
+    };
+
     // Removes the sink from the log, so no line reaches it from then on, and releases its callback.
     void removeSink(std::uint64_t listener) noexcept;
 
     LifetimesService& lifetimes;
     Reporter report;
     std::mutex mutex;
-    std::unordered_map<std::uint64_t, std::shared_ptr<ContractCallback>> sinks;
+    std::unordered_map<std::uint64_t, Sink> sinks;
 };
 
 } // namespace haylen::core

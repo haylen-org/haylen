@@ -15,6 +15,7 @@
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/LogClient.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginParametersClient.hpp"
@@ -221,6 +222,20 @@ TEST_F(KernelTest, RefusesAHoldOfTheEngineThatNothingWouldEnd) {
     }
 
     EXPECT_FALSE(kernel.getEngineHolds().isHeld());
+}
+
+// An owner that nobody ended, such as the one that a failed start left, ends with the kernel, once the log let go of its sinks.
+TEST_F(KernelTest, ReleasesASinkOfTheLogOnceWhenItsOwnerOutlivesTheLog) {
+    int released = 0;
+    {
+        Kernel ending;
+        const LifetimesClient lifetimes(*ending.getServices().find(LifetimesClient::kName));
+        const LogClient log(*ending.getServices().find(LogClient::kName));
+        const HaylenCallback sink{.invoke = [](void*, const HaylenStruct*, HaylenError*) noexcept -> HaylenResult { return HAYLEN_RESULT_OK; }, .user = &released, .release = [](void* user) noexcept { ++*static_cast<int*>(user); }};
+        log.addSink(sink, {.owner = lifetimes.create({}), .next = nullptr});
+    }
+
+    EXPECT_EQ(released, 1);
 }
 
 TEST_F(KernelTest, HandsEveryEnginePartTheValuesOfItsParametersBeforeAnyPackageOpens) {
