@@ -891,6 +891,53 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         return static_cast<float>(count) / static_cast<float>(kEdgeSteps);
     }
 
+    // A floor of 60 meters under a thin wall 6 meters tall and 4 meters long.
+    void addEdgeScene() {
+        target = fixture->engine().getGraphics().createRenderTarget(kEdgeSide, kEdgeSide);
+        graphics3d::MeshData3D floorData;
+        floorData.positions = {{-30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, -30.0F}, {-30.0F, 0.0F, -30.0F}};
+        floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+        floorData.indices = {0, 1, 2, 0, 2, 3};
+        addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+        addLit(makeCube(1.0F), math::Mat4::compose({0.0F, 3.0F, 0.0F}, math::Quat::identity(), {0.1F, 6.0F, 4.0F}));
+    }
+
+    // The shadow of a slanted bar at 201 steps along it: how far its edge lies from the line of the bar in pixels, and the least light of the floor across it, as a share of the light that the floor takes beside the shadow.
+    struct BarShadow {
+        std::vector<float> edges{};
+        std::vector<float> lights{};
+    };
+
+    // Hangs a bar of a thickness aslant over the floor past the shadow of the wall, 0.3 meters high under a sun at 45 degrees, and reads its shadow from a meter above. The edge is where the floor loses half of the most light that the bar takes from it there.
+    [[nodiscard]] BarShadow readBarShadow(float thickness) {
+        const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), 0.35F);
+        const math::Vec3 middle{8.0F, 0.0F, 0.0F};
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F});
+        const graphics3d::MeshInstance3D bar = world->add({.mesh = makeCube(1.0F), .materials = {material}, .transform = math::Mat4::compose(middle + math::Vec3{-0.3F, 0.3F, 0.0F}, turn, {thickness, thickness, 0.8F})});
+        camera.position = middle + math::Vec3{0.0F, 1.0F, 0.01F};
+        camera.lookAt(middle);
+        const graphics::Image image = readScene();
+        world->remove(bar);
+
+        const float full = readFloor(image, middle + math::Vec3{0.45F, 0.0F, 0.0F});
+        const float pixel = 2.0F * std::tan(camera.fieldOfView * 0.5F) / static_cast<float>(kEdgeSide);
+        BarShadow shadow;
+        for (int step = -100; step <= 100; ++step) {
+            const math::Vec3 along = middle + turn.rotate({0.0F, 0.0F, static_cast<float>(step) * 0.003F});
+            std::vector<float> lights;
+            for (float side = 0.3F; side >= -0.1F; side -= pixel) {
+                lights.push_back(readFloor(image, along + math::Vec3{side, 0.0F, 0.0F}) / full);
+            }
+
+            const float least = *std::ranges::min_element(lights);
+            const auto edge = std::ranges::find_if(lights, [&](float light) { return light < (1.0F + least) * 0.5F; });
+            shadow.edges.push_back(static_cast<float>(edge - lights.begin()));
+            shadow.lights.push_back(least);
+        }
+
+        return shadow;
+    }
+
     // A bar 0.78 meters wide and 2.2 meters tall, upright in the middle of the view, of five rows of vertices whose weights move from joint 0 at its foot to the joint of its top, with a morph target that pushes its upper rows to the right and leaves its foot alone.
     [[nodiscard]] static graphics3d::MeshData3D makeBar(std::uint16_t top) {
         graphics3d::MeshData3D data;
@@ -3670,19 +3717,13 @@ TEST_P(GpuRenderer3DTest, MatchesTheReferenceImageOfEachShadowFilter) {
     }
 }
 
-// A thin wall stands on a floor under a sun that travels across it at 45 degrees, so the end of the wall throws a side edge of the shadow that starts at the foot of the wall and runs away from it, where the end of the wall stands higher and higher over the floor. Seen from right above, the edge of the percentage-closer filter is about a texel wide at the foot and widens to the tent far from it with the size of the sun, while a sun without a size keeps the edge as sharp far away as at the foot.
+// A thin wall stands on a floor under a sun that travels across it at 45 degrees, so the end of the wall throws a side edge of the shadow that starts at the foot of the wall and runs away from it, where the end of the wall stands higher and higher over the floor. Seen from right above, the edge of the percentage-closer filter is about 1.4 texels wide at the foot and widens to the tent far from it with the size of the sun, while a sun without a size keeps the edge as sharp far away as at the foot.
 TEST_P(GpuRenderer3DTest, HardensTheShadowOfAnEdgeWhereItsCasterMeetsItsReceiver) {
     if (!castsShadows()) {
         GTEST_SKIP() << kNoShadows;
     }
 
-    target = fixture->engine().getGraphics().createRenderTarget(kEdgeSide, kEdgeSide);
-    graphics3d::MeshData3D floorData;
-    floorData.positions = {{-30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, -30.0F}, {-30.0F, 0.0F, -30.0F}};
-    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
-    floorData.indices = {0, 1, 2, 0, 2, 3};
-    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
-    addLit(makeCube(1.0F), math::Mat4::compose({0.0F, 3.0F, 0.0F}, math::Quat::identity(), {0.1F, 6.0F, 4.0F}));
+    addEdgeScene();
 
     // The one cascade fits the floor that the view sees, so its texels are about as large as the pixels of the view, and 5 meters from the wall the end of the wall stands 5 meters over the floor, past where the penumbra of the sun widens to the tent.
     lighting3d::Light3D sun{.intensity = math::Math::kPi, .direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true, .shadowCascades = 1, .shadowDistance = 40.0F, .sourceAngle = 0.05F};
@@ -3699,6 +3740,29 @@ TEST_P(GpuRenderer3DTest, HardensTheShadowOfAnEdgeWhereItsCasterMeetsItsReceiver
     const float hardAway = measureShadowEdge(5.0F);
     EXPECT_LT(hardAway, hardContact + 1.0F) << "The edge of a sun without a size is " << hardContact << " pixels wide at the foot of the wall and " << hardAway << " pixels wide 5 meters from it.";
     EXPECT_LT(hardAway * 2.0F, away) << "The edge of a sun without a size is " << hardAway << " pixels wide 5 meters from the wall, against " << away << " pixels for a sun of 0.05 radians.";
+}
+
+// A bar hangs aslant over the floor under a sun without a size. The edge of the shadow of a thick bar runs straight instead of along the sides of the texels, and the shadow of a bar as thick as a texel is one line of an even shade.
+TEST_P(GpuRenderer3DTest, ThrowsTheShadowOfASlantedBarWithoutTheStepsOfTheTexels) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    addEdgeScene();
+    world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true, .shadowCascades = 1, .shadowDistance = 40.0F, .sourceAngle = 0.0F});
+    camera.samples = 1;
+
+    // The edge along the wall is about 1.4 texels wide, which tells the size of a texel, and a bar is wider across the light than thick by the square root of 2.
+    const float edge = measureShadowEdge(5.0F);
+    const float pixel = 2.0F * std::tan(camera.fieldOfView * 0.5F) / static_cast<float>(kEdgeSide);
+    const BarShadow thick = readBarShadow(0.2F);
+    const auto [nearest, farthest] = std::ranges::minmax(thick.edges);
+    EXPECT_LT(farthest - nearest, edge * 0.45F) << "The edge of the shadow of the thick bar steps by " << farthest - nearest << " pixels, where a sharp edge is " << edge << " pixels wide.";
+
+    const BarShadow thin = readBarShadow(edge * pixel * 0.5F);
+    const auto [darkest, brightest] = std::ranges::minmax(thin.lights);
+    EXPECT_LT(brightest, 0.75F) << "The shadow of the thin bar breaks where the floor takes " << brightest << " of its light.";
+    EXPECT_LT(brightest - darkest, 0.3F) << "The shadow of the thin bar changes between " << darkest << " and " << brightest << " of the light of the floor.";
 }
 
 // A slab ends straight above the middle of a floor, under a sun and under a spot with a source of a medium and of a large size, and an orthographic view looks at the floor from under the slab. The penumbra runs evenly along the edge without grain, rises across it from full shadow to full light, and is as wide as the size of the source throws it from the height of the slab.

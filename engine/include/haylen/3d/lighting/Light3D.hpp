@@ -36,7 +36,7 @@ struct Light3D {
         Lumens,
     };
 
-    // How a light that casts shadows softens their edges. The percentage-closer filter keeps an edge about a texel wide where an object meets the ground and blends the comparisons of the depths around a point into a penumbra of up to a few texels as the size of the source of the light and the distance from what casts the shadow to what takes it widen it. The percentage-closer soft shadows keep widening that penumbra past a few texels, as wide as the source of the light casts it. The variance and exponential variance filters keep the moments of the depth in an image of their own, blurred, which the GPU filters like any texture, for broad soft edges at the cost of one lookup.
+    // How a light that casts shadows softens their edges. The percentage-closer filter keeps an edge about 1.4 texels wide where an object meets the ground and blends the comparisons of the depths around a point into a penumbra of up to a few texels as the size of the source of the light and the distance from what casts the shadow to what takes it widen it. The percentage-closer soft shadows keep widening that penumbra past a few texels, as wide as the source of the light casts it. The variance and exponential variance filters keep the moments of the depth in an image of their own, blurred, which the GPU filters like any texture, for broad soft edges at the cost of one lookup.
     enum class ShadowFilter : std::uint8_t {
         Pcf,
         Pcss,
