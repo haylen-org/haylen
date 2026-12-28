@@ -13,11 +13,11 @@ namespace haylen::input {
 
 std::uint64_t Gamepads::add(Virtual gamepad, core::Lifetime owner) {
     const std::uint64_t id = next;
-    entries.emplace(id, Entry{.gamepad = std::move(gamepad), .owner = std::move(owner), .state = {}});
+    entries.emplace(id, Entry{.gamepad = std::move(gamepad), .owner = std::move(owner), .written = {}});
     ++next;
 
     const std::scoped_lock lock(mutex);
-    written.emplace(id, State{});
+    written.emplace(id, Written{});
     return id;
 }
 
@@ -39,7 +39,14 @@ bool Gamepads::write(std::uint64_t id, const State& state) {
         return false;
     }
 
-    found->second = state;
+    Written& gamepad = found->second;
+    for (std::size_t button = 0; button < state.buttons.size(); ++button) {
+        if (state.buttons[button] && !gamepad.state.buttons[button]) {
+            ++gamepad.presses[button];
+        }
+    }
+
+    gamepad.state = state;
     return true;
 }
 
@@ -126,8 +133,8 @@ void Gamepads::update(std::span<GamepadState, Input::kMaxGamepads> states) {
 
     {
         const std::scoped_lock lock(mutex);
-        for (const auto& [id, state] : written) {
-            entries.at(id).state = state;
+        for (const auto& [id, gamepad] : written) {
+            entries.at(id).written = gamepad;
         }
     }
 
@@ -148,8 +155,9 @@ void Gamepads::update(std::span<GamepadState, Input::kMaxGamepads> states) {
         target.connected = true;
         target.name = entry->gamepad.name;
         target.labels = entry->gamepad.labels;
-        target.buttons = entry->state.buttons;
-        target.axes = entry->state.axes;
+        target.buttons = entry->written.state.buttons;
+        target.presses = entry->written.presses;
+        target.axes = entry->written.state.axes;
         target.motionSensors.reset();
         target.motion = {};
         target.touchpad = {};

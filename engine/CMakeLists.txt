@@ -2800,6 +2800,7 @@ add_library(haylen-portable-runtime STATIC
   src/runtime/SharedContainerService.cpp
   src/runtime/NativeViewMakersService.cpp
   src/runtime/PluginViews.cpp
+  src/runtime/GamepadPresses.cpp
   src/runtime/GamepadSlots.cpp
   src/runtime/GamepadVendors.cpp
   src/runtime/FrameCallbackGate.cpp

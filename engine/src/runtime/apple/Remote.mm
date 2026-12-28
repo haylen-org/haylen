@@ -1,20 +1,32 @@
 #import "runtime/apple/Remote.hpp"
 
+#include "haylen/platform/BoundaryGuard.hpp"
+
 namespace haylen::platform::apple {
 
-void Remote::read(GCMicroGamepad* remote, input::GamepadState& state) {
-    // The touch surface reports how far the finger moved since it landed, with up as positive, while the engine follows the screen with down as positive.
+void Remote::watch(GCMicroGamepad* remote, const std::shared_ptr<GamepadPresses>& buttons) {
     remote.reportsAbsoluteDpadValues = NO;
-    const float x = remote.dpad.xAxis.value;
-    const float y = -remote.dpad.yAxis.value;
-    state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftX)] = x;
-    state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftY)] = y;
-    state.buttons[static_cast<std::size_t>(input::GamepadButton::DpadLeft)] = x < -kPressThreshold;
-    state.buttons[static_cast<std::size_t>(input::GamepadButton::DpadRight)] = x > kPressThreshold;
-    state.buttons[static_cast<std::size_t>(input::GamepadButton::DpadUp)] = y < -kPressThreshold;
-    state.buttons[static_cast<std::size_t>(input::GamepadButton::DpadDown)] = y > kPressThreshold;
-    state.buttons[static_cast<std::size_t>(input::GamepadButton::South)] = remote.buttonA.pressed;
-    state.buttons[static_cast<std::size_t>(input::GamepadButton::West)] = remote.buttonX.pressed;
+    buttons->set(input::GamepadButton::South, remote.buttonA.pressed);
+    buttons->set(input::GamepadButton::West, remote.buttonX.pressed);
+    swipe(*buttons, remote.dpad.xAxis.value, remote.dpad.yAxis.value);
+
+    const std::shared_ptr<GamepadPresses> followed = buttons;
+    remote.buttonA.valueChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { BoundaryGuard::run("a button of the remote", [&] { followed->set(input::GamepadButton::South, pressed); }); };
+    remote.buttonX.valueChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { BoundaryGuard::run("a button of the remote", [&] { followed->set(input::GamepadButton::West, pressed); }); };
+    remote.dpad.valueChangedHandler = ^(GCControllerDirectionPad*, float x, float y) { BoundaryGuard::run("the touch surface of the remote", [&] { swipe(*followed, x, y); }); };
+}
+
+void Remote::swipe(GamepadPresses& buttons, float x, float y) {
+    buttons.set(input::GamepadButton::DpadLeft, x < -kPressThreshold);
+    buttons.set(input::GamepadButton::DpadRight, x > kPressThreshold);
+    buttons.set(input::GamepadButton::DpadUp, y > kPressThreshold);
+    buttons.set(input::GamepadButton::DpadDown, y < -kPressThreshold);
+}
+
+// The engine follows the screen with down as positive.
+void Remote::read(GCMicroGamepad* remote, input::GamepadState& state) {
+    state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftX)] = remote.dpad.xAxis.value;
+    state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftY)] = -remote.dpad.yAxis.value;
 }
 
 } // namespace haylen::platform::apple

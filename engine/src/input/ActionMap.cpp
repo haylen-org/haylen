@@ -1008,7 +1008,7 @@ float ActionMap::getBindingValue(const Binding& binding, const Input& input, con
     case Binding::Source::MouseButton:
         return devices.mouse && !isMouseButtonCaptured(binding.mouseButton) && (input.isMouseDown(binding.mouseButton) || input.isMousePressed(binding.mouseButton)) ? 1.0F : 0.0F;
     case Binding::Source::GamepadButton:
-        return anyGamepad([&](std::size_t index) { return input.isGamepadDown(index, binding.gamepadButton) && !isGamepadButtonCaptured(index, binding.gamepadButton) ? 1.0F : 0.0F; });
+        return anyGamepad([&](std::size_t index) { return (input.isGamepadDown(index, binding.gamepadButton) || input.isGamepadPressed(index, binding.gamepadButton)) && !isGamepadButtonCaptured(index, binding.gamepadButton) ? 1.0F : 0.0F; });
     case Binding::Source::GamepadAxis:
         return anyGamepad([&](std::size_t index) { return isGamepadAxisCaptured(index, binding.gamepadAxis) ? 0.0F : std::max(0.0F, input.getGamepadAxis(index, binding.gamepadAxis) * binding.direction); });
     case Binding::Source::Tilt: {
@@ -1121,6 +1121,73 @@ bool ActionMap::isStoodIn(const Binding& binding, const ActionSources::Source* s
     return end != std::string::npos && ActionSources::standsIn(*source, std::string_view(binding.name).substr(1, end - 1));
 }
 
+bool ActionMap::isPressedAgain(const State& state, const ActionSources::Source* source, const Input& input, const VirtualInput& virtualInput) const noexcept {
+    const bool sourced = source != nullptr && std::max(std::fabs(source->value), source->vector.getLength()) >= pressThreshold;
+    if (sourced) {
+        return false;
+    }
+
+    bool again = false;
+    std::size_t place = 0;
+    for (const std::vector<Binding>* list : state.action.getLists()) {
+        for (const Binding& binding : *list) {
+            const bool reads = state.shadowed[place++] == 0 && !isStoodIn(binding, source);
+            if (!reads || std::fabs(binding.modify(getBindingValue(binding, input, virtualInput))) < pressThreshold) {
+                continue;
+            }
+
+            const Grip grip = getGrip(binding, input);
+            if (grip == Grip::Held) {
+                return false;
+            }
+
+            again = again || grip == Grip::Again;
+        }
+    }
+
+    return again;
+}
+
+// Only the keys and the buttons tell their presses, so everything else that holds the action holds it since before.
+ActionMap::Grip ActionMap::getGrip(const Binding& binding, const Input& input) const noexcept {
+    switch (binding.source) {
+    case Binding::Source::Key:
+        return toGrip(input.isKeyPressed(binding.key), input.isKeyReleased(binding.key));
+    case Binding::Source::MouseButton:
+        return toGrip(input.isMousePressed(binding.mouseButton), input.isMouseReleased(binding.mouseButton));
+    case Binding::Source::GamepadButton:
+        break;
+    default:
+        return Grip::Held;
+    }
+
+    Grip strongest = Grip::None;
+    for (std::size_t index = 0; index < Input::kMaxGamepads; ++index) {
+        const bool wentDown = input.isGamepadPressed(index, binding.gamepadButton);
+        const bool holds = wentDown || input.isGamepadDown(index, binding.gamepadButton);
+        if (!holds || !readsGamepad(index) || isGamepadButtonCaptured(index, binding.gamepadButton)) {
+            continue;
+        }
+
+        const Grip grip = toGrip(wentDown, input.isGamepadReleased(index, binding.gamepadButton));
+        if (grip == Grip::Held) {
+            return grip;
+        }
+
+        strongest = std::max(strongest, grip);
+    }
+
+    return strongest;
+}
+
+ActionMap::Grip ActionMap::toGrip(bool wentDown, bool wentUp) noexcept {
+    if (!wentDown) {
+        return Grip::Held;
+    }
+
+    return wentUp ? Grip::Again : Grip::Fresh;
+}
+
 // The chords read the actions they name in the same frame, so they update after every other action.
 void ActionMap::update(const Input& input, const VirtualInput& virtualInput, bool blocked) {
     holdCaptured(input);
@@ -1146,22 +1213,31 @@ void ActionMap::collectEdges() {
         return;
     }
 
+    // An action that was let go and pressed again tells its release first.
     for (const State& state : actions) {
-        if (!state.pressed && !state.released) {
-            continue;
+        if (state.released) {
+            addEdge(state, ActionEvent::Released);
         }
 
-        if (edgeCount == edges.size()) {
-            edges.emplace_back();
+        if (state.pressed) {
+            addEdge(state, ActionEvent::Pressed);
         }
-
-        Edge& edge = edges[edgeCount];
-        edge.event = state.pressed ? ActionEvent::Pressed : ActionEvent::Released;
-        edge.action = state.action.name;
-        edge.value = state.value;
-        edge.vector = state.vector;
-        ++edgeCount;
     }
+}
+
+// The release of an action that is down again reads nothing, since the value belongs to the new press.
+void ActionMap::addEdge(const State& state, ActionEvent event) {
+    if (edgeCount == edges.size()) {
+        edges.emplace_back();
+    }
+
+    const bool passed = event == ActionEvent::Released && state.pressed;
+    Edge& edge = edges[edgeCount];
+    edge.event = event;
+    edge.action = state.action.name;
+    edge.value = passed ? 0.0F : state.value;
+    edge.vector = passed ? math::Vec2{} : state.vector;
+    ++edgeCount;
 }
 
 std::vector<std::exception_ptr> ActionMap::notify() {
@@ -1228,10 +1304,11 @@ void ActionMap::updateAction(State& state, const Input& input, const VirtualInpu
     }
     }
 
-    // Blocked input, a disabled context and an action that a recording plays read as idle, and an action that is down meanwhile, or whose controls changed hands, stays held, reading as up, until its bindings let go. An action that settles while its bindings are up has nothing to wait for, so its next press reads.
+    // Blocked input, a disabled context and an action that a recording plays read as idle, and an action that is down meanwhile, or whose controls changed hands, stays held, reading as up, until its bindings let go. An action that settles while its bindings are up has nothing to wait for, so its next press reads, and bindings that were let go and pressed again have waited.
     const bool active = state.enabled && !state.played && std::fabs(state.value) >= pressThreshold;
+    const bool again = active && isPressedAgain(state, source, input, virtualInput);
     const bool settling = std::exchange(state.settling, false);
-    state.held = active && (blocked || state.held || settling);
+    state.held = active && (blocked || ((state.held || settling) && !again));
     // Bindings that are cut off did not let go, so no trigger presses the action for them.
     const bool cut = blocked || state.held || state.played || !state.enabled;
     if (cut) {
@@ -1240,7 +1317,7 @@ void ActionMap::updateAction(State& state, const Input& input, const VirtualInpu
     }
 
     const bool bound = active && !state.held;
-    const bool triggered = applyTrigger(state, bound, input);
+    const bool triggered = applyTrigger(state, bound, again, input);
     state.down = triggered && !cut;
     // A trigger other than a press reads 0 until it presses the action, and a press that fires as the bindings let go, or by a trigger of a plugin, reads 1.
     const Trigger::Type rule = action.trigger.type;
@@ -1251,18 +1328,22 @@ void ActionMap::updateAction(State& state, const Input& input, const VirtualInpu
         state.value = 1.0F;
     }
 
-    state.pressed = state.down && !wasDown;
-    state.released = !state.down && wasDown;
+    // A release and a tap last one frame, so each one that follows another in the next frame is a press of its own.
+    const bool momentary = !added && (rule == Trigger::Type::Release || rule == Trigger::Type::Tap);
+    const bool repeated = state.down && wasDown && (again || momentary);
+    state.pressed = state.down && (!wasDown || repeated);
+    state.released = wasDown && (!state.down || repeated);
     trackStepEdges(state, blocked);
 }
 
-// Turns whether the bindings are down into whether the action is down. The bindings count the seconds they stay down, a double tap counts the seconds since the first tap, and a trigger of a plugin decides with the number it keeps for the action.
-bool ActionMap::applyTrigger(State& state, bool bound, const Input& input) const {
+// Turns whether the bindings are down into whether the action is down. Bindings that were let go and pressed again end one press and begin the next in the same update. The bindings count the seconds they stay down, a double tap counts the seconds since the first tap, and a trigger of a plugin decides with the number it keeps for the action.
+bool ActionMap::applyTrigger(State& state, bool bound, bool again, const Input& input) const {
     const Trigger& rule = state.action.trigger;
     const float seconds = input.getFrameSeconds();
     const bool wasBound = std::exchange(state.bound, bound);
-    const bool began = bound && !wasBound;
-    const bool ended = !bound && wasBound;
+    const bool began = bound && (!wasBound || again);
+    const bool ended = wasBound && (!bound || again);
+    const float lasted = state.boundSeconds;
     if (bound) {
         state.boundSeconds = began ? 0.0F : state.boundSeconds + seconds;
     }
@@ -1286,7 +1367,7 @@ bool ActionMap::applyTrigger(State& state, bool bound, const Input& input) const
     case Trigger::Type::Hold:
         return bound && state.boundSeconds >= rule.seconds;
     case Trigger::Type::Tap:
-        return ended && state.boundSeconds <= rule.seconds;
+        return ended && lasted <= rule.seconds;
     case Trigger::Type::DoubleTap:
         state.sinceTap += seconds;
         if (began) {
@@ -1320,6 +1401,12 @@ void ActionMap::trackStepEdges(State& state, bool blocked) noexcept {
         return;
     }
 
+    // An action that did both in one frame was let go before it was pressed.
+    if (state.released) {
+        state.pendingRelease = true;
+        state.releaseAfterPress = state.pendingPress;
+    }
+
     if (state.pressed) {
         if (state.releaseAfterPress) {
             state.pendingRelease = false;
@@ -1330,11 +1417,6 @@ void ActionMap::trackStepEdges(State& state, bool blocked) noexcept {
         state.buffered = true;
         state.bufferStepped = false;
         state.bufferAge = 0.0F;
-    }
-
-    if (state.released) {
-        state.pendingRelease = true;
-        state.releaseAfterPress = state.pendingPress;
     }
 }
 

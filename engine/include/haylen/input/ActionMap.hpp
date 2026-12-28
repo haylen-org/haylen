@@ -333,6 +333,7 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
     [[nodiscard]] bool isGamepadAxisCaptured(std::size_t index, GamepadAxis axis) const noexcept;
 
     [[nodiscard]] bool isDown(std::string_view name) const noexcept;
+    // Whether the action went down or up in this update. Both hold for an action whose key or button was let go and pressed again since the last one, which stays down.
     [[nodiscard]] bool isPressed(std::string_view name) const noexcept;
     [[nodiscard]] bool isReleased(std::string_view name) const noexcept;
     [[nodiscard]] float getValue(std::string_view name) const noexcept;
@@ -356,6 +357,14 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
     // Seconds that the age of a buffered press may pass its buffer by, so a buffer that is a whole number of steps keeps its last step despite rounding.
     static constexpr float kBufferTolerance = 1.0e-4F;
     static constexpr std::size_t kNoAction = std::numeric_limits<std::size_t>::max();
+
+    // How a binding holds its action in an update: not at all, since the update before, newly, or again after it let go since then.
+    enum class Grip : std::uint8_t {
+        None,
+        Held,
+        Fresh,
+        Again,
+    };
 
     // A press of an action that a sequence names, at the time of its fixed step.
     struct Press {
@@ -400,8 +409,14 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
 
     // Keeps the actions that went down or up in this update for `notify`, in storage that the next update reuses.
     void collectEdges();
+    void addEdge(const State& state, ActionEvent event);
     void updateAction(State& state, const Input& input, const VirtualInput& virtualInput, bool blocked);
-    [[nodiscard]] bool applyTrigger(State& state, bool bound, const Input& input) const;
+
+    // Whether a key or a button of the bindings was let go and pressed again since the last update while no other binding held the action, so an action that stays down was pressed once more. A remote that reports one press as a key and as a button of its gamepad presses once, since the binding that still holds keeps the action.
+    [[nodiscard]] bool isPressedAgain(const State& state, const ActionSources::Source* source, const Input& input, const VirtualInput& virtualInput) const noexcept;
+    [[nodiscard]] Grip getGrip(const Binding& binding, const Input& input) const noexcept;
+    [[nodiscard]] static Grip toGrip(bool wentDown, bool wentUp) noexcept;
+    [[nodiscard]] bool applyTrigger(State& state, bool bound, bool again, const Input& input) const;
     void trackStepEdges(State& state, bool blocked) noexcept;
     void playStep() noexcept;
     void typeSequences() noexcept;

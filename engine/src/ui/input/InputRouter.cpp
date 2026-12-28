@@ -310,6 +310,11 @@ void InputRouter::handleActions(const NavigationInput& navigation) {
     for (std::size_t index = 0; index < NavigationInput::kActionCount; ++index) {
         const auto action = static_cast<NavigationInput::Action>(index);
         const bool down = navigation.isDown(action);
+        const bool again = actionsDown[index] && navigation.isPressed(action);
+        if (again) {
+            static_cast<void>(handle(ActionEvent{.action = action, .down = false}));
+        }
+
         if (down != actionsDown[index]) {
             static_cast<void>(handle(ActionEvent{.action = action, .down = down}));
         }

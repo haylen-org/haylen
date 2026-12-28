@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `80bb5897a7ab5705de0e8eb91190ee9a430686c1f60e150a15eb4d37bd0b8e60`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6cd7c7a819f3fef80f06afd1fd312ca67e8c3d0d2379318d8e4fad49638bff28`.
 #pragma once
 
 #include <cstddef>
@@ -142,6 +142,7 @@ class ScriptedGamepadsProvider final : public haylen::platform::GamepadsProvider
         haylen::lua::ContractValues::readField(L, table, "vendor", [&] { result.vendor = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "product", [&] { result.product = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "buttons", [&] { result.buttons = readBoolList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "presses", [&] { result.presses = readU32List(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "axes", [&] { result.axes = readF32List(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "sensors", [&] { result.sensors = readBoolList(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "readings", [&] { result.readings = readBoolList(L, -1, storage); });
@@ -171,6 +172,17 @@ class ScriptedGamepadsProvider final : public haylen::platform::GamepadsProvider
         haylen::platform::GamepadsClient::Pads result;
         haylen::lua::ContractValues::readField(L, table, "slots", [&] { result.slots = readPlatformGamepadsPadList(L, -1, storage); });
         return result;
+    }
+
+    [[nodiscard]] static std::span<const uint32_t> readU32List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        const auto count = static_cast<std::size_t>(luaL_len(L, table));
+        const std::span<uint32_t> items = storage.makeItems<uint32_t>(count);
+        for (std::size_t position = 0; position < count; ++position) {
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        }
+        return items;
     }
 
     haylen::lua::ContractValues::Storage results;

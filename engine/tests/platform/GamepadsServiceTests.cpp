@@ -52,6 +52,8 @@ class GamepadsServiceTest : public ::testing::Test {
         input::GamepadState state{.connected = true, .name = "Wireless Controller", .labels = input::GamepadLabels::Shapes};
         state.buttons[static_cast<std::size_t>(input::GamepadButton::South)] = true;
         state.buttons[static_cast<std::size_t>(input::GamepadButton::DpadRight)] = true;
+        state.presses[static_cast<std::size_t>(input::GamepadButton::South)] = 3;
+        state.presses[static_cast<std::size_t>(input::GamepadButton::East)] = 1;
         state.axes = {0.5F, -0.25F, 0.0F, 1.0F, 0.0F, 0.75F};
         state.motionSensors.set();
         state.motion.sensors.set(static_cast<std::size_t>(input::MotionSensor::Accelerometer));
@@ -68,6 +70,7 @@ class GamepadsServiceTest : public ::testing::Test {
         EXPECT_EQ(read.name, expected.name);
         EXPECT_EQ(read.labels, expected.labels);
         EXPECT_EQ(read.buttons, expected.buttons);
+        EXPECT_EQ(read.presses, expected.presses);
         EXPECT_EQ(read.axes, expected.axes);
         EXPECT_EQ(read.motionSensors, expected.motionSensors);
         EXPECT_EQ(read.motion.sensors, expected.motion.sensors);

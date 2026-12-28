@@ -11,6 +11,7 @@
 
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GamepadState.hpp"
+#include "runtime/GamepadPresses.hpp"
 #include "runtime/GamepadSlots.hpp"
 
 namespace haylen::platform::sdl {
@@ -24,7 +25,7 @@ class Gamepads final {
     Gamepads& operator=(const Gamepads&) = delete;
     ~Gamepads();
 
-    // Opens a controller that SDL connected and closes one that SDL lost. SDL reports every controller that is connected when its gamepad subsystem starts this way too.
+    // Opens a controller that SDL connected, closes one that SDL lost and follows the buttons of the open ones. SDL reports every controller that is connected when its gamepad subsystem starts this way too.
     void handle(const SDL_Event& event);
 
     void poll(std::span<input::GamepadState> states);
@@ -43,6 +44,12 @@ class Gamepads final {
     [[nodiscard]] static float readTrigger(Sint16 value) noexcept;
 
   private:
+    // An open controller with its buttons as the events of SDL report them.
+    struct Controller {
+        SDL_Gamepad* pad = nullptr;
+        GamepadPresses buttons;
+    };
+
     static constexpr std::array<std::pair<SDL_GamepadButton, input::GamepadButton>, 15> kButtons{{
         {SDL_GAMEPAD_BUTTON_SOUTH, input::GamepadButton::South},
         {SDL_GAMEPAD_BUTTON_EAST, input::GamepadButton::East},
@@ -66,9 +73,12 @@ class Gamepads final {
         {input::MotionSensor::Gyroscope, SDL_SENSOR_GYRO},
     }};
 
-    [[nodiscard]] SDL_Gamepad* find(const void* identity) const noexcept;
+    void open(SDL_JoystickID id);
+    void close(SDL_JoystickID id);
+    void press(const SDL_GamepadButtonEvent& event);
+    [[nodiscard]] const Controller* find(const void* identity) const noexcept;
     void applyMotion(SDL_Gamepad* pad) const;
-    void read(SDL_Gamepad* pad, input::GamepadState& state) const;
+    void read(const Controller& controller, input::GamepadState& state) const;
     static void readMotion(SDL_Gamepad* pad, input::GamepadState& state);
 
     // Reads a vector of SDL, whose sensors point y out of the face of a controller and z toward the person, into the axes of a gamepad lying flat.
@@ -77,7 +87,7 @@ class Gamepads final {
     static void readTouchpads(SDL_Gamepad* pad, input::GamepadState& state);
 
     // The open controllers in the order they connected, and the list of their identities, which keeps its memory from frame to frame.
-    std::vector<SDL_Gamepad*> opened;
+    std::vector<Controller> opened;
     std::vector<const void*> connected;
     GamepadSlots slots;
     input::GamepadMotion::Sensors motion;

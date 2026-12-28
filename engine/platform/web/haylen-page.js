@@ -6755,6 +6755,8 @@ class HaylenWorkerBridge {
     static kPageKeys = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab", "Backspace", "PageUp", "PageDown", "Home", "End"]);
     // The buttons and axes of the standard mapping of the Gamepad API, whose triggers are the buttons 6 and 7.
     static kGamepadButtons = 17;
+    // A button is down from this value on, as the engine reads it in `worker::Gamepads`.
+    static kGamepadDownPoint = 0.5;
     // Why a runtime that ended takes no request, by how it ended.
     static kRefusals = { disposed: "The runtime was disposed of, so it takes no more requests.", terminated: "The worker of the runtime was terminated, so it takes no more requests." };
     static kGamepadAxes = 4;
@@ -6771,7 +6773,7 @@ class HaylenWorkerBridge {
         this.refusal = "";
         this.mixer = {};
         this.paused = false;
-        this.gamepads = { revision: 0, key: "", sent: "" };
+        this.gamepads = { revision: 0, key: "", sent: "", pads: [] };
     }
 
     // What the page posts before the worker started waits for it, and an ended worker hears nothing more.
@@ -6898,13 +6900,19 @@ class HaylenWorkerBridge {
         this.call("haylen_worker_key", null, ["string", "number", "number", "number"], [event.code, event.type === "keydown" ? 1 : 0, event.repeat ? 1 : 0, HaylenPageInput.readModifiers(event)]);
     }
 
-    static readPad(pad) {
+    // The state of a controller, whose presses count on from the last one that the page read while it stays connected, so a frame of the worker that comes late still hears every press.
+    static readPad(pad, last) {
         const buttons = Array.from({ length: HaylenWorkerBridge.kGamepadButtons }, (_, place) => {
             const button = pad.buttons[place];
             return button === undefined ? 0 : place === 6 || place === 7 ? button.value : button.pressed ? 1 : 0;
         });
         const axes = Array.from({ length: HaylenWorkerBridge.kGamepadAxes }, (_, place) => pad.axes[place] || 0);
-        return { index: pad.index, id: pad.id, buttons, axes };
+        const presses = buttons.map((value, place) => {
+            const wasDown = last !== undefined && last.buttons[place] >= HaylenWorkerBridge.kGamepadDownPoint;
+            const pressed = value >= HaylenWorkerBridge.kGamepadDownPoint && !wasDown;
+            return (last === undefined ? 0 : last.presses[place]) + (pressed ? 1 : 0);
+        });
+        return { index: pad.index, id: pad.id, buttons, presses, axes };
     }
 
     // Reads the controllers in the standard mapping of the Gamepad API at every animation frame of the page and posts them whenever they changed, with a new revision whenever one connected or left.
@@ -6913,7 +6921,9 @@ class HaylenWorkerBridge {
         if (connected === null) {
             return;
         }
-        const pads = connected.filter((pad) => pad && pad.connected && pad.mapping === "standard").map((pad) => HaylenWorkerBridge.readPad(pad));
+        const last = new Map(this.gamepads.pads.map((pad) => [pad.index, pad]));
+        const pads = connected.filter((pad) => pad && pad.connected && pad.mapping === "standard").map((pad) => HaylenWorkerBridge.readPad(pad, last.get(pad.index)));
+        this.gamepads.pads = pads;
         const key = pads.map((pad) => pad.index + ":" + pad.id).join("\n");
         if (key !== this.gamepads.key) {
             this.gamepads.key = key;

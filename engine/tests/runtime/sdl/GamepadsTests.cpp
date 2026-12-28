@@ -194,6 +194,20 @@ TEST_F(SdlGamepadsTest, ReadsTheButtonsTheSticksAndTheTriggersOfAController) {
     EXPECT_FLOAT_EQ(state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftTrigger)], 0.0F);
 }
 
+TEST_F(SdlGamepadsTest, CountsTheTapsBetweenTwoReadings) {
+    constexpr auto kSouth = static_cast<std::size_t>(input::GamepadButton::South);
+    SDL_Joystick* joystick = attach("Controller", 0x045E, 0x0B12);
+    pump();
+    for (const bool down : {true, false, true, false}) {
+        ASSERT_TRUE(SDL_SetJoystickVirtualButton(joystick, SDL_GAMEPAD_BUTTON_SOUTH, down));
+        SDL_UpdateJoysticks();
+    }
+
+    pump();
+    EXPECT_FALSE(states[0].buttons[kSouth]);
+    EXPECT_EQ(states[0].presses[kSouth], 2U);
+}
+
 TEST_F(SdlGamepadsTest, RumblesTheMotorsOfTheControllerInTheSlot) {
     attach("Controller", 0x045E, 0x0B12, &controllerMotors[0]);
     pump();

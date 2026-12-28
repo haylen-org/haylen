@@ -528,6 +528,15 @@ TEST_F(EmbeddedRuntimeTest, HandsTheGamepadsToTheAppWhileItHasTheFocus) {
     app.frames(2);
     EXPECT_TRUE(gamepads.isGamepadDown(0, input::GamepadButton::South));
 
+    // A button that was let go and pressed again within a frame of the app around it is a new press of the app.
+    const auto countPresses = [&gamepads] { return gamepads.getGamepad(0).presses[static_cast<std::size_t>(input::GamepadButton::South)]; };
+    const std::uint32_t before = countPresses();
+    ++pad.presses[static_cast<std::size_t>(input::GamepadButton::South)];
+    app.device().setGamepad(0, pad);
+    app.frames(2);
+    EXPECT_EQ(countPresses(), before + 1);
+    EXPECT_TRUE(gamepads.isGamepadDown(0, input::GamepadButton::South));
+
     app.device().setGamepad(0, input::GamepadState{});
     app.frames(3);
     EXPECT_FALSE(gamepads.getGamepad(0).connected);

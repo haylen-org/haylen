@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 500 of the contract.
+The engine follows version 501 of the contract.
 
 ## The context ai
 
@@ -8861,7 +8861,7 @@ What the bindings of an action did in one update.
 | --- | --- | --- |
 | `action` | `string` | The name of the action. |
 | `bound` | `bool` | Whether a binding of the action is down. |
-| `boundSeconds` | `f32` | The seconds that the bindings stayed down, or stayed down last when they are up. |
+| `boundSeconds` | `f32` | The seconds that the bindings stayed down, which start again at 0 also when a key or a button was let go and pressed again between two updates, or stayed down last when they are up. |
 | `frameSeconds` | `f32` | The seconds of the frame. |
 | `seconds` | `f32` | The `seconds` of the trigger in the action map. |
 | `memory` | `f64` | The number that the trigger kept for the action in the update before, 0 at first. |
@@ -18612,6 +18612,7 @@ What a slot of gamepads holds in a frame. The axes of the motion sensors follow 
 | `vendor` | `u32` | The USB vendor id of the maker of the gamepad, or 0 where its system reports none, such as the GameController framework of Apple platforms. |
 | `product` | `u32` | The USB product id of the gamepad, or 0 where its system reports none. |
 | `buttons` | `list<bool>` | Whether each button is down, in the order of the buttons of `haylen.input`: south, east, west, north, the shoulders, back, start, guide, the sticks and the four directions of the pad. |
+| `presses` | `list<u32>` | How many times each button went down since the gamepad connected, in the order of the buttons, so a press that ended before the poll still reaches the app. A provider that counts none leaves it empty, and the app then hears only the buttons that are down in a poll. |
 | `axes` | `list<f32>` | Each axis in the order of `haylen.input`: the left and right sticks from -1 to 1, then the left and right triggers from 0 to 1. |
 | `sensors` | `list<bool>` | Whether the gamepad has each motion sensor, in the order accelerometer, gyroscope and attitude. |
 | `readings` | `list<bool>` | Whether each motion sensor that runs delivered the readings of this frame, in the same order. |

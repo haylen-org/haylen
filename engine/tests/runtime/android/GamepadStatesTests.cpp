@@ -98,6 +98,27 @@ TEST_F(AndroidGamepadStatesTest, KeepsTheDirectionalPadKeysWhileTheSticksMove) {
     EXPECT_FALSE(button(read(controllers)[0], input::GamepadButton::DpadUp));
 }
 
+// A direction that a key of the pad and the hat both report is one press, and a tap between two readings still counts.
+TEST_F(AndroidGamepadStatesTest, CountsThePressesOfTheButtonsAndTheDirections) {
+    constexpr auto kSouth = static_cast<std::size_t>(input::GamepadButton::South);
+    constexpr auto kLeft = static_cast<std::size_t>(input::GamepadButton::DpadLeft);
+    GamepadStates controllers;
+    controllers.press(7, input::GamepadButton::South, true);
+    controllers.press(7, input::GamepadButton::South, false);
+    controllers.press(7, input::GamepadButton::DpadLeft, true);
+    controllers.move(7, {.hatX = -1.0F});
+    controllers.press(7, input::GamepadButton::DpadLeft, false);
+    States states = read(controllers);
+    EXPECT_FALSE(states[0].buttons[kSouth]);
+    EXPECT_EQ(states[0].presses[kSouth], 1U);
+    EXPECT_TRUE(states[0].buttons[kLeft]);
+    EXPECT_EQ(states[0].presses[kLeft], 1U);
+
+    controllers.move(7, {});
+    controllers.move(7, {.hatX = -1.0F});
+    EXPECT_EQ(read(controllers)[0].presses[kLeft], 2U);
+}
+
 TEST_F(AndroidGamepadStatesTest, KeepsEveryControllerInTheSlotOfItsFirstEvent) {
     GamepadStates controllers;
     controllers.press(4, input::GamepadButton::South, true);

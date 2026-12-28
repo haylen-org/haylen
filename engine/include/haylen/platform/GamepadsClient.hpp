@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0db784fd25003909b36fc550aa0d425cac557255bb4cc49e49b917dd4a34a30e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6a5806b5021e121b3b6b4ab614f7965b65c5e83c8ad221f9ae38574456789c91`.
 #pragma once
 
 #include <array>
@@ -67,6 +67,7 @@ class GamepadsClient final {
         std::uint32_t vendor{};
         std::uint32_t product{};
         std::span<const bool> buttons{};
+        std::span<const uint32_t> presses{};
         std::span<const float> axes{};
         std::span<const bool> sensors{};
         std::span<const bool> readings{};
@@ -87,6 +88,8 @@ class GamepadsClient final {
             result.product = value.product;
             result.buttons = value.buttons.data();
             result.buttonsCount = value.buttons.size();
+            result.presses = value.presses.data();
+            result.pressesCount = value.presses.size();
             result.axes = value.axes.data();
             result.axesCount = value.axes.size();
             result.sensors = value.sensors.data();
@@ -108,6 +111,7 @@ class GamepadsClient final {
             result.vendor = value.vendor;
             result.product = value.product;
             result.buttons = value.buttonsCount == 0 ? std::span<const bool>() : std::span<const bool>(value.buttons, value.buttonsCount);
+            result.presses = value.pressesCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.presses, value.pressesCount);
             result.axes = value.axesCount == 0 ? std::span<const float>() : std::span<const float>(value.axes, value.axesCount);
             result.sensors = value.sensorsCount == 0 ? std::span<const bool>() : std::span<const bool>(value.sensors, value.sensorsCount);
             result.readings = value.readingsCount == 0 ? std::span<const bool>() : std::span<const bool>(value.readings, value.readingsCount);

@@ -75,7 +75,7 @@ class Input final {
     void removeAll() noexcept;
     void updateGamepads(std::span<const GamepadState> states);
 
-    // Hides the buttons of the gamepads that are down until they are let go, which the engine does in its first frame, so a press that began before the app, such as the buttons of the hold that left an app that another app launched, never reaches it.
+    // Hides the buttons of the gamepads that are down until they are let go or pressed again, which the engine does in its first frame, so a press that began before the app, such as the buttons of the hold that left an app that another app launched, never reaches it.
     void hideHeldButtons() noexcept;
     // Moves the time of the input on by the seconds of a frame, which ages the touches and which the triggers of the action maps measure their holds and taps by, so the engine does it before the action maps update.
     void advance(float seconds) noexcept;
@@ -172,6 +172,7 @@ class Input final {
 
     [[nodiscard]] const GamepadState& getGamepad(std::size_t index) const noexcept;
     [[nodiscard]] bool isGamepadDown(std::size_t index, GamepadButton button) const noexcept;
+    // Whether the button went down or was let go since the last frame. Both hold for a tap that began and ended between two frames and for a button that was let go and pressed again.
     [[nodiscard]] bool isGamepadPressed(std::size_t index, GamepadButton button) const noexcept;
     [[nodiscard]] bool isGamepadReleased(std::size_t index, GamepadButton button) const noexcept;
     [[nodiscard]] float getGamepadAxis(std::size_t index, GamepadAxis axis) const noexcept;
@@ -303,6 +304,7 @@ class Input final {
     void handleTouches(const platform::Event& event, const graphics::Viewport& viewport);
     void addDisplayScroll(const std::string& display, math::Vec2 scroll);
     [[nodiscard]] Touch* findActiveTouch(std::uint64_t id) noexcept;
+    void findPresses(std::size_t index) noexcept;
     void hideButtons(std::size_t index) noexcept;
     [[nodiscard]] bool hasGamepadPress(std::size_t index) const noexcept;
     [[nodiscard]] bool isGamepadActive(std::size_t index) const noexcept;
@@ -321,6 +323,7 @@ class Input final {
     std::vector<math::Rect2D> controlAreas;
     std::array<GamepadState, kMaxGamepads> gamepads{};
     std::array<GamepadState, kMaxGamepads> previousGamepads{};
+    std::array<std::bitset<Controls::kGamepadButtonCount>, kMaxGamepads> pressedButtons{};
     std::array<std::bitset<Controls::kGamepadButtonCount>, kMaxGamepads> hiddenButtons{};
     KeyModifiers modifiers{};
     math::Vec2 mousePosition{};

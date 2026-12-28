@@ -9,27 +9,46 @@
 namespace haylen::platform::sdl {
 
 Gamepads::~Gamepads() {
-    for (SDL_Gamepad* pad : opened) {
-        SDL_CloseGamepad(pad);
+    for (const Controller& controller : opened) {
+        SDL_CloseGamepad(controller.pad);
     }
 }
 
 void Gamepads::handle(const SDL_Event& event) {
-    if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
-        if (SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which); pad != nullptr) {
-            opened.push_back(pad);
-            applyMotion(pad);
-        }
+    switch (event.type) {
+    case SDL_EVENT_GAMEPAD_ADDED:
+        open(event.gdevice.which);
+        break;
+    case SDL_EVENT_GAMEPAD_REMOVED:
+        close(event.gdevice.which);
+        break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        press(event.gbutton);
+        break;
+    default:
+        break;
+    }
+}
 
+// The buttons that are already down as the controller opens send no event, so they are read once.
+void Gamepads::open(SDL_JoystickID id) {
+    SDL_Gamepad* pad = SDL_OpenGamepad(id);
+    if (pad == nullptr) {
         return;
     }
 
-    if (event.type != SDL_EVENT_GAMEPAD_REMOVED) {
-        return;
+    Controller& controller = opened.emplace_back(Controller{.pad = pad, .buttons = {}});
+    for (const auto& [source, button] : kButtons) {
+        controller.buttons.set(button, SDL_GetGamepadButton(pad, source));
     }
 
-    SDL_Gamepad* pad = SDL_GetGamepadFromID(event.gdevice.which);
-    const auto found = std::ranges::find(opened, pad);
+    applyMotion(pad);
+}
+
+void Gamepads::close(SDL_JoystickID id) {
+    SDL_Gamepad* pad = SDL_GetGamepadFromID(id);
+    const auto found = std::ranges::find(opened, pad, &Controller::pad);
     if (pad == nullptr || found == opened.end()) {
         return;
     }
@@ -38,37 +57,49 @@ void Gamepads::handle(const SDL_Event& event) {
     SDL_CloseGamepad(pad);
 }
 
+void Gamepads::press(const SDL_GamepadButtonEvent& event) {
+    const auto button = std::ranges::find(kButtons, static_cast<SDL_GamepadButton>(event.button), &decltype(kButtons)::value_type::first);
+    const auto controller = std::ranges::find(opened, SDL_GetGamepadFromID(event.which), &Controller::pad);
+    if (button != kButtons.end() && controller != opened.end()) {
+        controller->buttons.set(button->second, event.down);
+    }
+}
+
 void Gamepads::poll(std::span<input::GamepadState> states) {
-    connected.assign(opened.begin(), opened.end());
+    connected.clear();
+    for (const Controller& controller : opened) {
+        connected.push_back(controller.pad);
+    }
+
     slots.update(connected);
 
     for (std::size_t index = 0; index < states.size(); ++index) {
-        SDL_Gamepad* pad = find(slots.getController(index));
-        if (pad == nullptr) {
+        const Controller* controller = find(slots.getController(index));
+        if (controller == nullptr) {
             states[index] = {};
             continue;
         }
 
-        read(pad, states[index]);
+        read(*controller, states[index]);
     }
 }
 
 void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) const {
-    SDL_Gamepad* pad = find(slots.getController(slot));
-    if (pad == nullptr) {
+    const Controller* controller = find(slots.getController(slot));
+    if (controller == nullptr) {
         return;
     }
 
     const auto strength = [](float value) { return static_cast<Uint16>(std::lround(std::clamp(value, 0.0F, 1.0F) * 65535.0F)); };
     const double milliseconds = std::min(std::round(static_cast<double>(seconds) * 1000.0), static_cast<double>(std::numeric_limits<Uint32>::max()));
-    SDL_RumbleGamepad(pad, strength(low), strength(high), static_cast<Uint32>(std::max(milliseconds, 0.0)));
+    SDL_RumbleGamepad(controller->pad, strength(low), strength(high), static_cast<Uint32>(std::max(milliseconds, 0.0)));
 }
 
 void Gamepads::setMotion(input::GamepadMotion::Sensors sensors) {
     motion = sensors;
 
-    for (SDL_Gamepad* pad : opened) {
-        applyMotion(pad);
+    for (const Controller& controller : opened) {
+        applyMotion(controller.pad);
     }
 }
 
@@ -101,22 +132,20 @@ float Gamepads::readTrigger(Sint16 value) noexcept {
     return std::clamp(static_cast<float>(value) / 32767.0F, 0.0F, 1.0F);
 }
 
-SDL_Gamepad* Gamepads::find(const void* identity) const noexcept {
-    const auto found = std::ranges::find_if(opened, [identity](const SDL_Gamepad* pad) { return pad == identity; });
-    return found != opened.end() ? *found : nullptr;
+const Gamepads::Controller* Gamepads::find(const void* identity) const noexcept {
+    const auto found = std::ranges::find_if(opened, [identity](const Controller& controller) { return controller.pad == identity; });
+    return found != opened.end() ? &*found : nullptr;
 }
 
-void Gamepads::read(SDL_Gamepad* pad, input::GamepadState& state) const {
+void Gamepads::read(const Controller& controller, input::GamepadState& state) const {
+    SDL_Gamepad* pad = controller.pad;
     const char* name = SDL_GetGamepadName(pad);
     state.connected = true;
     state.name = name != nullptr ? name : "Controller";
     state.vendor = SDL_GetGamepadVendor(pad);
     state.product = SDL_GetGamepadProduct(pad);
     state.labels = byVendor ? GamepadVendors::getLabels(state.vendor) : getLabels(SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_SOUTH));
-    for (const auto& [source, button] : kButtons) {
-        state.buttons[static_cast<std::size_t>(button)] = SDL_GetGamepadButton(pad, source);
-    }
-
+    controller.buttons.copyTo(state);
     state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftX)] = readStick(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX));
     state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftY)] = readStick(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY));
     state.axes[static_cast<std::size_t>(input::GamepadAxis::RightX)] = readStick(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX));

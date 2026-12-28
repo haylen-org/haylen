@@ -204,6 +204,7 @@ void Input::updateGamepads(std::span<const GamepadState> states) {
 
     for (std::size_t index = 0; index < kMaxGamepads; ++index) {
         gamepads[index] = index < states.size() ? states[index] : kDisconnectedGamepad;
+        findPresses(index);
         hideButtons(index);
     }
 
@@ -221,16 +222,28 @@ void Input::hideHeldButtons() noexcept {
             hiddenButtons[index].set(slot, gamepads[index].buttons[slot]);
         }
 
+        pressedButtons[index].reset();
         hideButtons(index);
     }
 }
 
-// A hidden button shows again once it is let go, and a gamepad that disconnects lets go of every one.
+// The count tells of a press that began and ended between two readings of a gamepad that stayed connected, and a button that is down after it was up is a press also where the platform counts none.
+void Input::findPresses(std::size_t index) noexcept {
+    const GamepadState& state = gamepads[index];
+    const GamepadState& previous = previousGamepads[index];
+    for (std::size_t slot = 0; slot < Controls::kGamepadButtonCount; ++slot) {
+        const bool counted = previous.connected && state.presses[slot] != previous.presses[slot];
+        const bool wentDown = state.buttons[slot] && !previous.buttons[slot] && !hiddenButtons[index].test(slot);
+        pressedButtons[index].set(slot, state.connected && (counted || wentDown));
+    }
+}
+
+// A hidden button shows again once it is let go or pressed again, and a gamepad that disconnects lets go of every one.
 void Input::hideButtons(std::size_t index) noexcept {
     GamepadState& state = gamepads[index];
     std::bitset<Controls::kGamepadButtonCount>& hidden = hiddenButtons[index];
     for (std::size_t slot = 0; slot < Controls::kGamepadButtonCount; ++slot) {
-        if (!state.connected || !state.buttons[slot]) {
+        if (!state.connected || !state.buttons[slot] || pressedButtons[index].test(slot)) {
             hidden.reset(slot);
         }
 
@@ -239,14 +252,12 @@ void Input::hideButtons(std::size_t index) noexcept {
 }
 
 bool Input::hasGamepadPress(std::size_t index) const noexcept {
-    const GamepadState& state = gamepads[index];
-    const GamepadState& previous = previousGamepads[index];
-    for (std::size_t slot = 0; slot < Controls::kGamepadButtonCount; ++slot) {
-        if (state.buttons[slot] && !previous.buttons[slot]) {
-            return true;
-        }
+    if (pressedButtons[index].any()) {
+        return true;
     }
 
+    const GamepadState& state = gamepads[index];
+    const GamepadState& previous = previousGamepads[index];
     const float threshold = getGamepadDeadzone();
     for (std::size_t slot = 0; slot < Controls::kGamepadAxisCount; ++slot) {
         if (std::fabs(state.axes[slot]) > threshold && std::fabs(previous.axes[slot]) <= threshold) {
@@ -390,12 +401,19 @@ bool Input::isGamepadDown(std::size_t index, GamepadButton button) const noexcep
 
 bool Input::isGamepadPressed(std::size_t index, GamepadButton button) const noexcept {
     const auto slot = static_cast<std::size_t>(button);
-    return index < kMaxGamepads && gamepads[index].buttons[slot] && !previousGamepads[index].buttons[slot];
+    return index < kMaxGamepads && pressedButtons[index].test(slot);
 }
 
 bool Input::isGamepadReleased(std::size_t index, GamepadButton button) const noexcept {
     const auto slot = static_cast<std::size_t>(button);
-    return index < kMaxGamepads && !gamepads[index].buttons[slot] && previousGamepads[index].buttons[slot];
+    if (index >= kMaxGamepads) {
+        return false;
+    }
+
+    const bool down = gamepads[index].buttons[slot];
+    const bool wasDown = previousGamepads[index].buttons[slot];
+    const bool pressed = pressedButtons[index].test(slot);
+    return wasDown ? !down || pressed : pressed && !down;
 }
 
 bool Input::isActive() const noexcept {
@@ -498,6 +516,10 @@ bool Input::isGamepadActive(std::size_t index) const noexcept {
     const GamepadState& previous = previousGamepads[index];
     if (!state.connected && !previous.connected) {
         return false;
+    }
+
+    if (pressedButtons[index].any()) {
+        return true;
     }
 
     for (std::size_t slot = 0; slot < Controls::kGamepadButtonCount; ++slot) {

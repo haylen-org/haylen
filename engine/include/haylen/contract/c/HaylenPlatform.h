@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8bf023cfa42f69744b76bab043ba2a4871c1a83d1cbdb1079c8c1d51971d3fdd`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `af05907e64413be2ae77786575c12f916ce9c6ce71731c2d88cd4f2ca76c45d5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1305,6 +1305,8 @@ typedef struct HaylenPlatformGamepadsPad {
     uint32_t product;
     const bool* buttons;
     size_t buttonsCount;
+    const uint32_t* presses;
+    size_t pressesCount;
     const float* axes;
     size_t axesCount;
     const bool* sensors;

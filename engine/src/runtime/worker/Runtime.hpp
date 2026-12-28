@@ -72,7 +72,7 @@ class Runtime final {
     static constexpr int kHiddenRate = 60;
 
     // The values that the page posts for each controller: its index, its buttons and its axes.
-    static constexpr std::size_t kRecordSize = 1 + Gamepads::kButtonCount + Gamepads::kAxisCount;
+    static constexpr std::size_t kRecordSize = 1 + 2 * Gamepads::kButtonCount + Gamepads::kAxisCount;
     static constexpr std::size_t kMaxControllers = 8;
 
     static void onFrame(void* state);

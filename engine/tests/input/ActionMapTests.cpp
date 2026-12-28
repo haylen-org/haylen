@@ -8,9 +8,11 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/ActionEvent.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/ActionSources.hpp"
@@ -359,6 +361,59 @@ TEST_F(ActionMapTest, GivesAKeyPressedAgainWithinAFrameToTheSideThatHoldsItNow) 
     input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::Escape), viewport);
     actions.update(input, virtualInput, false);
     EXPECT_TRUE(actions.isPressed("back"));
+}
+
+TEST_F(ActionMapTest, PressesAnActionAgainOnceItsButtonWasLetGoAndPressedWithinAFrame) {
+    constexpr auto kSouth = static_cast<std::size_t>(GamepadButton::South);
+    ActionMap actions;
+    // clang-format off
+    actions.load(core::Json::parse(R"({"actions": [
+        {"name": "jump", "type": "button", "bindings": ["key:enter", "button:south"]},
+        {"name": "jab", "type": "button", "bindings": ["button:south"], "trigger": {"type": "tap", "seconds": 0.2}}
+    ]})"));
+    // clang-format on
+    std::vector<std::string> heard;
+    const core::LifetimeSource owner;
+    const core::Connection presses = actions.on(ActionEvent::Pressed, [&heard](const ActionMap::Edge& edge) { heard.push_back(edge.action + " pressed"); }, owner.getLifetime());
+    const core::Connection releases = actions.on(ActionEvent::Released, [&heard](const ActionMap::Edge& edge) { heard.push_back(edge.action + " released"); }, owner.getLifetime());
+
+    Input input;
+    VirtualInput virtualInput;
+    const graphics::Viewport viewport = makeIdentityViewport();
+    std::array<GamepadState, 1> pads{GamepadState{.connected = true}};
+    // clang-format off
+    const auto frame = [&](bool down, std::uint32_t count) {
+        pads[0].buttons[kSouth] = down;
+        pads[0].presses[kSouth] = count;
+        input.updateGamepads(pads);
+        input.advance(0.1F);
+        actions.update(input, virtualInput, false);
+        EXPECT_TRUE(actions.notify().empty());
+        input.endFrame();
+        actions.beginStep(0.1F);
+        return std::exchange(heard, {});
+    };
+    // clang-format on
+
+    // A tap that began and ended between two frames of a connected gamepad lasts one frame.
+    EXPECT_TRUE(frame(false, 0).empty());
+    EXPECT_EQ(frame(false, 1), (std::vector<std::string>{"jump pressed"}));
+    EXPECT_TRUE(actions.isStepPressed("jump"));
+    EXPECT_EQ(frame(false, 1), (std::vector<std::string>{"jump released", "jab pressed"}));
+    EXPECT_TRUE(actions.isStepReleased("jump"));
+    EXPECT_EQ(frame(false, 1), (std::vector<std::string>{"jab released"}));
+
+    EXPECT_EQ(frame(true, 2), (std::vector<std::string>{"jump pressed"}));
+    EXPECT_EQ(frame(true, 3), (std::vector<std::string>{"jump released", "jump pressed", "jab pressed"}));
+    EXPECT_TRUE(actions.isDown("jump"));
+    EXPECT_TRUE(actions.isStepReleased("jump"));
+    EXPECT_TRUE(actions.isStepPressed("jump"));
+    EXPECT_EQ(frame(true, 4), (std::vector<std::string>{"jump released", "jump pressed", "jab released", "jab pressed"}));
+
+    // The key holds the action on its own, so the button presses nothing, as with a remote that reports one press as both.
+    input.handleEvent(makeKeyEvent(platform::Event::Type::KeyDown, Key::Enter), viewport);
+    EXPECT_EQ(frame(true, 4), (std::vector<std::string>{"jab released"}));
+    EXPECT_EQ(frame(true, 5), (std::vector<std::string>{"jab pressed"}));
 }
 
 TEST_F(ActionMapTest, DeliversEachPressToExactlyOneFixedStep) {

@@ -1,6 +1,10 @@
 #include "platform/EmbeddedGamepads.hpp"
 
+#include <algorithm>
+#include <functional>
+
 #include "haylen/core/Engine.hpp"
+#include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Gamepads.hpp"
 
@@ -21,6 +25,9 @@ void EmbeddedGamepads::follow(core::Engine& host, bool forwarded) {
         state.labels = device.labels;
         state.buttons = forwarded ? device.buttons : decltype(state.buttons){};
         state.axes = forwarded ? device.axes : decltype(state.axes){};
+        for (std::size_t button = 0; button < state.pressed.size(); ++button) {
+            state.pressed[button] = forwarded && devices.isGamepadPressed(slot, static_cast<input::GamepadButton>(button));
+        }
     }
 }
 
@@ -60,7 +67,24 @@ void EmbeddedGamepads::write(core::Engine& host, input::VirtualGamepadsClient ga
         }
 
         pad->forwarded = forwarded;
+        writePresses(gamepads, pad->handle, state);
         gamepads.write(pad->handle, {.buttons = state.buttons, .axes = state.axes});
+    }
+}
+
+// Every button that went down in the frame goes up and down once before the state of the frame, so the embedded app hears a tap that is over and a button that was pressed again.
+void EmbeddedGamepads::writePresses(input::VirtualGamepadsClient gamepads, HaylenHandle handle, const EmbeddedRecording::Gamepad& state) {
+    if (std::ranges::none_of(state.pressed, std::identity{})) {
+        return;
+    }
+
+    auto buttons = state.buttons;
+    for (const bool down : {false, true}) {
+        for (std::size_t button = 0; button < buttons.size(); ++button) {
+            buttons[button] = state.pressed[button] ? down : state.buttons[button];
+        }
+
+        gamepads.write(handle, {.buttons = buttons, .axes = state.axes});
     }
 }
 

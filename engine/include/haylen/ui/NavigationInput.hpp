@@ -58,14 +58,14 @@ class NavigationInput final {
         return down[static_cast<std::size_t>(action)];
     }
     [[nodiscard]] bool isPressed(Action action) const noexcept {
-        return down[static_cast<std::size_t>(action)] && !wasDown[static_cast<std::size_t>(action)];
+        return pressed[static_cast<std::size_t>(action)];
     }
 
   private:
     input::ActionMap defaults;
     input::ActionMap resolved;
     std::array<bool, kActionCount> down{};
-    std::array<bool, kActionCount> wasDown{};
+    std::array<bool, kActionCount> pressed{};
     std::array<bool, kActionCount> held{};
 };
 

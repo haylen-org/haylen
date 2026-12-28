@@ -31,8 +31,6 @@ NavigationInput::NavigationInput() {
 }
 
 void NavigationInput::update(const input::ActionMap& actions, const input::Input& devices, const input::VirtualInput& virtualInput, const std::bitset<input::Controls::kKeyCount>& taken, bool blocked, bool playing) {
-    wasDown = down;
-
     for (const std::string_view name : ActionNames::kNames | std::views::keys) {
         const input::ActionMap::Action* remapped = actions.findAction(name);
         const input::ActionMap::Action& wanted = remapped != nullptr ? *remapped : *defaults.findAction(name);
@@ -62,10 +60,13 @@ void NavigationInput::update(const input::ActionMap& actions, const input::Input
         const bool sideways = action == Action::Left || action == Action::Right;
         const bool upright = action == Action::Up || action == Action::Down;
         const bool weaker = (sideways && vertical > horizontal) || (upright && horizontal > vertical);
-        const bool pressed = resolved.isDown(name) && !weaker;
+        const bool active = resolved.isDown(name) && !weaker;
+        const bool fresh = resolved.isPressed(name);
+        const bool begins = active && (fresh || !down[index]);
         const bool game = action != Action::Cancel && action != Action::Focus;
-        held[index] = pressed && (held[index] || (playing && game && !wasDown[index]));
-        down[index] = pressed && !held[index];
+        held[index] = active && ((held[index] && !fresh) || (playing && game && begins));
+        pressed[index] = begins && !held[index];
+        down[index] = active && !held[index];
     }
 }
 

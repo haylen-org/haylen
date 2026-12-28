@@ -21,6 +21,8 @@ struct GamepadState {
     std::uint16_t vendor = 0;
     std::uint16_t product = 0;
     std::array<bool, Controls::kGamepadButtonCount> buttons{};
+    // How many times each button went down since the gamepad connected, so a press that also ended before the state was read still counts. It stays 0 where the platform counts none, and a press is then a button that is down and was up.
+    std::array<std::uint32_t, Controls::kGamepadButtonCount> presses{};
     std::array<float, Controls::kGamepadAxisCount> axes{};
     std::bitset<Controls::kMotionSensorCount> motionSensors{};
     MotionState motion{};

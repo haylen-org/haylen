@@ -45,8 +45,8 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
         ringVisible = false;
     }
 
-    // An item that accept pressed stays held until accept goes up, and nothing else moves meanwhile, as while a control edits.
-    if (heldId != 0 && !keys.isDown(NavigationInput::Action::Accept)) {
+    // An item that accept pressed stays held until accept goes up or presses again, and nothing else moves meanwhile, as while a control edits.
+    if (heldId != 0 && (!keys.isDown(NavigationInput::Action::Accept) || keys.isPressed(NavigationInput::Action::Accept))) {
         heldId = 0;
     }
 

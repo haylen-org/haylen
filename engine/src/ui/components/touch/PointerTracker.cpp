@@ -10,6 +10,7 @@ void PointerTracker::follow(const PointerEvent& event) noexcept {
             startPosition = event.position;
             device = event.device;
             pointer = event.id;
+            landed = true;
         }
         break;
     case PointerEvent::Kind::Move:
@@ -18,6 +19,10 @@ void PointerTracker::follow(const PointerEvent& event) noexcept {
         }
         break;
     case PointerEvent::Kind::Up:
+        if (isHolding(event)) {
+            position.reset();
+        }
+        break;
     case PointerEvent::Kind::Cancel:
         if (isHolding(event)) {
             reset();
@@ -44,6 +49,7 @@ void PointerTracker::resume(const PointerState::Press& press) noexcept {
 
 void PointerTracker::reset() noexcept {
     position.reset();
+    landed = false;
 }
 
 } // namespace haylen::ui

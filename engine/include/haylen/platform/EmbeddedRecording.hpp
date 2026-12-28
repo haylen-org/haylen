@@ -22,13 +22,14 @@ namespace haylen::platform {
 // The input that an embedded app heard in every frame of a run, with the seconds that each frame advanced, which `EmbeddedRuntime::startRecording` makes and `EmbeddedRuntime::play` plays back: its keys, characters, presses, fingers, pens, wheels and edits of text fields, the focus it gained and lost, and its gamepads. An app that starts the same way and reads nothing else that changes from run to run, such as the time of the day, an answer of the network or random numbers without a seed, then plays the same frames. `toBytes` writes it as a JSON document, for the files of a test or a report of a defect.
 class EmbeddedRecording final {
   public:
-    // A gamepad of the app as the app read it in a frame, in the slot that it has in the app around it.
+    // A gamepad of the app as the app read it in a frame, in the slot that it has in the app around it, with the buttons that are down and those that went down since the frame before, which a tap between two frames let go of already.
     struct Gamepad {
         std::size_t slot = 0;
         bool connected = false;
         std::string name{};
         input::GamepadLabels labels = input::GamepadLabels::Unknown;
         std::array<bool, input::Controls::kGamepadButtonCount> buttons{};
+        std::array<bool, input::Controls::kGamepadButtonCount> pressed{};
         std::array<float, input::Controls::kGamepadAxisCount> axes{};
 
         [[nodiscard]] bool operator==(const Gamepad&) const = default;
@@ -75,8 +76,12 @@ class EmbeddedRecording final {
 
   private:
     static constexpr std::string_view kSubject = "recording of an embedded app";
-    static constexpr std::int64_t kVersion = 1;
+    static constexpr std::int64_t kVersion = 2;
 
+    using Buttons = std::array<bool, input::Controls::kGamepadButtonCount>;
+
+    [[nodiscard]] static core::Json writeButtons(const Buttons& buttons);
+    [[nodiscard]] static Buttons readButtons(const core::JsonReader& reader);
     [[nodiscard]] static core::Json writeEvent(const Event& event);
     [[nodiscard]] static core::Json writeGamepad(const Gamepad& gamepad);
     [[nodiscard]] static core::Json writePen(const Pen& pen);

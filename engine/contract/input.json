@@ -343,7 +343,7 @@
             {
               "name": "boundSeconds",
               "type": "f32",
-              "documentation": "The seconds that the bindings stayed down, or stayed down last when they are up."
+              "documentation": "The seconds that the bindings stayed down, which start again at 0 also when a key or a button was let go and pressed again between two updates, or stayed down last when they are up."
             },
             {
               "name": "frameSeconds",

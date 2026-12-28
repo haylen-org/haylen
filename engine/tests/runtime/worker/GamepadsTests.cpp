@@ -27,6 +27,7 @@ TEST_F(WorkerGamepadsTest, ReadsTheStandardMapping) {
     record.buttons[12] = 1.0F;
     record.buttons[16] = 1.0F;
     record.buttons[7] = 0.25F;
+    record.presses[12] = 3;
     record.axes = {-0.5F, 1.0F, 0.0F, 0.75F};
     gamepads.update(std::vector{record});
 
@@ -36,6 +37,7 @@ TEST_F(WorkerGamepadsTest, ReadsTheStandardMapping) {
     EXPECT_EQ(state.labels, input::GamepadLabels::Shapes);
     EXPECT_TRUE(state.buttons[static_cast<std::size_t>(input::GamepadButton::South)]);
     EXPECT_TRUE(state.buttons[static_cast<std::size_t>(input::GamepadButton::DpadUp)]);
+    EXPECT_EQ(state.presses[static_cast<std::size_t>(input::GamepadButton::DpadUp)], 3U);
     EXPECT_TRUE(state.buttons[static_cast<std::size_t>(input::GamepadButton::Guide)]);
     EXPECT_FALSE(state.buttons[static_cast<std::size_t>(input::GamepadButton::East)]);
     EXPECT_FLOAT_EQ(state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftX)], -0.5F);

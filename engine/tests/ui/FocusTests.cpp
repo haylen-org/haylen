@@ -207,6 +207,45 @@ TEST_F(FocusTest, FollowsTheGamepadThatTheDefaultMapReads) {
     release(2);
 }
 
+// A person who presses quickly while frames come late moves the focus and presses the control once for each press.
+TEST_F(FocusTest, AnswersEveryPressOfAGamepadBetweenTwoFrames) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
+        {"kind": "button", "id": "a", "text": "A", "autofocus": true}, {"kind": "button", "id": "b", "text": "B"},
+        {"kind": "button", "id": "c", "text": "C"}, {"kind": "button", "id": "d", "text": "D"}
+    ]})");
+    input::GamepadState state{.connected = true};
+    const auto press = [&](input::GamepadButton button, bool holds) {
+        state.buttons[static_cast<std::size_t>(button)] = holds;
+        ++state.presses[static_cast<std::size_t>(button)];
+        getFixture().device().setGamepad(0, state);
+        frames(1);
+    };
+    // clang-format on
+    getFixture().device().setGamepad(0, state);
+    frames();
+
+    // The first press shows the ring around the control with the focus, and the next ones move it.
+    press(input::GamepadButton::DpadDown, false);
+    frames(1);
+    ASSERT_TRUE(isRingVisible());
+    EXPECT_TRUE(isFocused(*gui, "a"));
+    press(input::GamepadButton::DpadDown, false);
+    frames(1);
+    EXPECT_TRUE(isFocused(*gui, "b"));
+    press(input::GamepadButton::DpadDown, true);
+    press(input::GamepadButton::DpadDown, false);
+    frames(1);
+    EXPECT_TRUE(isFocused(*gui, "d"));
+
+    clearEvents();
+    press(input::GamepadButton::South, true);
+    press(input::GamepadButton::South, true);
+    press(input::GamepadButton::South, false);
+    frames(1);
+    EXPECT_EQ(countEvents("d:click"), 3U);
+}
+
 TEST_F(FocusTest, StopsNavigatingWithAKeyHeldWhenTheWindowLostTheFocus) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [

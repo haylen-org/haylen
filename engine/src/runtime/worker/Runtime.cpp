@@ -48,7 +48,8 @@ EM_JS(int, haylen_js_read_gamepads, (float* values, int capacity, int recordSize
         const record = (values >> 2) + pad * recordSize;
         HEAPF32[record] = pads[pad].index;
         HEAPF32.set(pads[pad].buttons, record + 1);
-        HEAPF32.set(pads[pad].axes, record + 1 + pads[pad].buttons.length);
+        HEAPF32.set(pads[pad].presses, record + 1 + pads[pad].buttons.length);
+        HEAPF32.set(pads[pad].axes, record + 1 + pads[pad].buttons.length + pads[pad].presses.length);
     }
     return count;
 });
@@ -294,8 +295,10 @@ void Runtime::readGamepads() {
         Gamepads::Record& target = gamepadRecords[pad];
         target.index = static_cast<std::size_t>(record[0]);
         target.id = gamepadIds.at(pad);
+        const float* presses = record + 1 + Gamepads::kButtonCount;
         std::copy_n(record + 1, Gamepads::kButtonCount, target.buttons.begin());
-        std::copy_n(record + 1 + Gamepads::kButtonCount, Gamepads::kAxisCount, target.axes.begin());
+        std::transform(presses, presses + Gamepads::kButtonCount, target.presses.begin(), [](float count) { return static_cast<std::uint32_t>(count); });
+        std::copy_n(presses + Gamepads::kButtonCount, Gamepads::kAxisCount, target.axes.begin());
     }
 
     gamepads.update(gamepadRecords);

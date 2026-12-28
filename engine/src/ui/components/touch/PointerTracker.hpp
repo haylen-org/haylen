@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
@@ -25,6 +26,11 @@ class PointerTracker final {
         return startPosition;
     }
 
+    // Whether a pointer pressed the control since the last call, which tells a control that reads its pointer once a frame of a tap that is already over.
+    [[nodiscard]] bool takeLanding() noexcept {
+        return std::exchange(landed, false);
+    }
+
     // Forgets the pointer, so a control that shows again waits for a new press.
     void reset() noexcept;
 
@@ -37,6 +43,7 @@ class PointerTracker final {
     math::Vec2 startPosition;
     PointerEvent::Device device = PointerEvent::Device::Mouse;
     std::uint64_t pointer = 0;
+    bool landed = false;
 };
 
 } // namespace haylen::ui

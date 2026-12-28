@@ -75,7 +75,8 @@ void TouchButton::render(Context& context, const math::Rect2D&) {
         tracker.reset();
     }
 
-    const bool pressed = getCommon().enabled && tracker.getPosition().has_value();
+    const bool landed = tracker.takeLanding();
+    const bool pressed = getCommon().enabled && (landed || tracker.getPosition().has_value());
     if (pressed) {
         context.holdButton(action);
     }

@@ -303,6 +303,47 @@ TEST_F(InputTest, GamepadEdgesAxesAndDeadzones) {
     EXPECT_EQ(input.getGamepadStick(7, haylen::input::GamepadStick::Left), haylen::math::Vec2{});
 }
 
+// A slow frame reads a gamepad late, so the count of the presses tells of a tap that is over and of a button that was let go and pressed again.
+TEST_F(InputTest, HearsTheGamepadPressesBetweenTwoFrames) {
+    constexpr auto kSouth = static_cast<std::size_t>(GamepadButton::South);
+    Input input;
+    std::array<GamepadState, 1> states{GamepadState{.connected = true}};
+    input.updateGamepads(states);
+
+    states[0].presses[kSouth] = 1;
+    input.updateGamepads(states);
+    EXPECT_TRUE(input.isGamepadPressed(0, GamepadButton::South));
+    EXPECT_TRUE(input.isGamepadReleased(0, GamepadButton::South));
+    EXPECT_FALSE(input.isGamepadDown(0, GamepadButton::South));
+    EXPECT_TRUE(input.isActive());
+    EXPECT_EQ(input.getLastDevice(), InputDevice::Gamepad);
+
+    input.updateGamepads(states);
+    EXPECT_FALSE(input.isGamepadPressed(0, GamepadButton::South));
+    EXPECT_FALSE(input.isGamepadReleased(0, GamepadButton::South));
+
+    states[0].buttons[kSouth] = true;
+    states[0].presses[kSouth] = 2;
+    input.updateGamepads(states);
+    EXPECT_FALSE(input.isGamepadReleased(0, GamepadButton::South));
+
+    states[0].presses[kSouth] = 3;
+    input.updateGamepads(states);
+    EXPECT_TRUE(input.isGamepadPressed(0, GamepadButton::South));
+    EXPECT_TRUE(input.isGamepadReleased(0, GamepadButton::South));
+    EXPECT_TRUE(input.isGamepadDown(0, GamepadButton::South));
+
+    // The presses from before the app are not its own, and a hidden button that was pressed again is.
+    input.hideHeldButtons();
+    EXPECT_FALSE(input.isGamepadPressed(0, GamepadButton::South));
+    input.updateGamepads(states);
+    EXPECT_FALSE(input.isGamepadPressed(0, GamepadButton::South));
+    states[0].presses[kSouth] = 4;
+    input.updateGamepads(states);
+    EXPECT_TRUE(input.isGamepadPressed(0, GamepadButton::South));
+    EXPECT_TRUE(input.isGamepadDown(0, GamepadButton::South));
+}
+
 // A button that the engine finds down as it starts, such as one of the hold that left an app that another app launched, reaches the app only once it is pressed again.
 TEST_F(InputTest, HiddenButtonsCountOnlyOncePressedAgain) {
     Input input;

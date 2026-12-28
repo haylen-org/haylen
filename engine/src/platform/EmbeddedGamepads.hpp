@@ -56,6 +56,8 @@ class EmbeddedGamepads final {
         std::size_t slot;
     };
 
+    static void writePresses(input::VirtualGamepadsClient gamepads, HaylenHandle handle, const EmbeddedRecording::Gamepad& state);
+
     std::array<std::unique_ptr<Pad>, input::Input::kMaxGamepads> pads;
     std::array<EmbeddedRecording::Gamepad, input::Input::kMaxGamepads> states{};
 };

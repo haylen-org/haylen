@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dff1e1391262b5297c9ccd9a974e5acd19e974827a103c8803af305768368e9c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `238af2905619c6cfba7b6edf831e05dc923d1c20398e43851a1702671802d040`.
 #pragma once
 
 #include <array>
@@ -105,7 +105,7 @@ class GamepadsClientBinding final {
     }
 
     static void pushPlatformGamepadsPad(lua_State* L, const haylen::platform::GamepadsClient::Pad& value) {
-        lua_createtable(L, 0, 13);
+        lua_createtable(L, 0, 14);
         haylen::lua::Stack::push(L, value.connected);
         lua_setfield(L, -2, "connected");
         haylen::lua::Stack::push(L, value.name);
@@ -118,6 +118,8 @@ class GamepadsClientBinding final {
         lua_setfield(L, -2, "product");
         pushBoolList(L, value.buttons);
         lua_setfield(L, -2, "buttons");
+        pushU32List(L, value.presses);
+        lua_setfield(L, -2, "presses");
         pushF32List(L, value.axes);
         lua_setfield(L, -2, "axes");
         pushBoolList(L, value.sensors);
@@ -146,6 +148,14 @@ class GamepadsClientBinding final {
         lua_createtable(L, 0, 1);
         pushPlatformGamepadsPadList(L, value.slots);
         lua_setfield(L, -2, "slots");
+    }
+
+    static void pushU32List(lua_State* L, std::span<const uint32_t> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            haylen::lua::Stack::push(L, items[position]);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
     }
 
     [[nodiscard]] static std::span<const bool> readBoolList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

@@ -92,6 +92,7 @@ TEST_F(EmbeddedRecordingTest, KeepsTheTextOfAField) {
 TEST_F(EmbeddedRecordingTest, KeepsTheGamepadsThatChanged) {
     EmbeddedRecording::Gamepad pad{.slot = 1, .connected = true, .name = "Pad", .labels = input::GamepadLabels::Unknown};
     pad.buttons[static_cast<std::size_t>(input::GamepadButton::South)] = true;
+    pad.pressed[static_cast<std::size_t>(input::GamepadButton::East)] = true;
     pad.axes[0] = -0.375F;
     EmbeddedRecording recording(64, 64);
     recording.add({.seconds = 0.01, .gamepads = {pad}});
@@ -117,15 +118,15 @@ TEST_F(EmbeddedRecordingTest, RefusesWhatIsNoRecording) {
     const std::initializer_list<std::string_view> damaged{
         "",
         "[]",
-        R"({"version": 1, "width": 64, "height": 64})",
-        R"({"version": 2, "width": 64, "height": 64, "frames": []})",
-        R"({"version": 1, "width": 64, "height": 64, "frames": [{"seconds": -1}]})",
-        R"({"version": 1, "width": 64, "height": 64, "frames": [{"seconds": 0, "extra": 1}]})",
-        R"({"version": 1, "width": 64, "height": 64, "frames": [{"seconds": 0, "events": [{"type": "resized"}]}]})",
-        R"({"version": 1, "width": 64, "height": 64, "frames": [{"seconds": 0, "events": [{"type": "nothing"}]}]})",
-        R"({"version": 1, "width": 64, "height": 64, "frames": [{"seconds": 0, "events": [{"type": "touchBegan", "touches": [1]}]}]})",
-        R"({"version": 1, "width": 64, "height": 64, "frames": [{"seconds": 0, "gamepads": [{"slot": 400, "connected": false}]}]})",
-        R"({"version": 1, "width": 64, "height": 64, "frames": [{"seconds": 0, "gamepads": [{"slot": 0, "connected": true, "name": "Pad", "labels": "unknown", "buttons": [], "axes": [0]}]}]})",
+        R"({"version": 2, "width": 64, "height": 64})",
+        R"({"version": 1, "width": 64, "height": 64, "frames": []})",
+        R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": -1}]})",
+        R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "extra": 1}]})",
+        R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "events": [{"type": "resized"}]}]})",
+        R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "events": [{"type": "nothing"}]}]})",
+        R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "events": [{"type": "touchBegan", "touches": [1]}]}]})",
+        R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "gamepads": [{"slot": 400, "connected": false}]}]})",
+        R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "gamepads": [{"slot": 0, "connected": true, "name": "Pad", "labels": "unknown", "buttons": [], "axes": [0]}]}]})",
     };
     // clang-format on
     for (const std::string_view bytes : damaged) {

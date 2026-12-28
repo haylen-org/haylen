@@ -779,7 +779,7 @@ scene.push({
 
 #### input.gamepadPressed(button, index)
 
-Returns `true` in the frame the button went down.
+Returns `true` in the frame the button went down, also for a tap that began and ended between two frames.
 
 ```lua
 local input = require('haylen.input')
@@ -796,7 +796,7 @@ scene.push({
 
 #### input.gamepadReleased(button, index)
 
-Returns `true` in the frame the button went up.
+Returns `true` in the frame the button went up, also when it is down again already.
 
 ```lua
 local input = require('haylen.input')
@@ -1735,7 +1735,7 @@ scene.push({
 
 #### input.pressed(action)
 
-Returns `true` in the frame the action went down.
+Returns `true` in the frame the action went down, also when it went down again after it was let go within the frame.
 
 ```lua
 local input = require('haylen.input')
@@ -1752,7 +1752,7 @@ scene.push({
 
 #### input.released(action)
 
-Returns `true` in the frame the action went up.
+Returns `true` in the frame the action went up, also when it is down again already.
 
 ```lua
 local input = require('haylen.input')

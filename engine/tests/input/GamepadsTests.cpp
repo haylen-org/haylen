@@ -128,6 +128,21 @@ TEST_F(GamepadsTest, ReadsAVirtualGamepadNextToTheGamepadsOfThePlatform) {
     EXPECT_EQ(resultOf([&] { static_cast<void>(virtualGamepads.getGamepad(id)); }), HAYLEN_RESULT_STALE);
 }
 
+TEST_F(GamepadsTest, HearsATapThatAPluginWroteBetweenTwoFrames) {
+    const HaylenHandle id = addRemote();
+    fixture.frames(2);
+    for (const bool down : {true, false}) {
+        const std::array<bool, 1> buttons{down};
+        virtualGamepads.write(id, {.buttons = buttons});
+    }
+
+    const input::GamepadButton south = GamepadButton::South;
+    const std::uint32_t before = input().getGamepad(0).presses[static_cast<std::size_t>(south)];
+    fixture.frames(1);
+    EXPECT_EQ(input().getGamepad(0).presses[static_cast<std::size_t>(south)], before + 1);
+    EXPECT_FALSE(input().isGamepadDown(0, south));
+}
+
 // A gamepad whose function fails as the app loses the focus keeps no other one rumbling and no key held.
 TEST_F(GamepadsTest, StopsEveryGamepadWhenOneOfThemFails) {
     Gamepads& gamepads = engine->getService<Gamepads>();

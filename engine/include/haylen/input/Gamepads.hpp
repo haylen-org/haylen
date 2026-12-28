@@ -53,7 +53,7 @@ class Gamepads final {
     // Removes a virtual gamepad, which the app reads as a gamepad that left in the next `update`. Throws `std::out_of_range` for a gamepad that was removed or whose owner ended.
     void remove(std::uint64_t id);
 
-    // Writes the buttons and axes of a virtual gamepad from any thread, which the app reads from the next `update` on. Returns `false` for a gamepad that was removed, and throws `std::invalid_argument` for an axis outside its range.
+    // Writes the buttons and axes of a virtual gamepad from any thread, which the app reads from the next `update` on, and every button that went down between two writes counts as a press, also when a later write lets it go before the update. Returns `false` for a gamepad that was removed, and throws `std::invalid_argument` for an axis outside its range.
     bool write(std::uint64_t id, const State& state);
 
     // Returns whether a virtual gamepad is added and neither removed nor ended with its owner.
@@ -76,10 +76,16 @@ class Gamepads final {
     void update(std::span<GamepadState, Input::kMaxGamepads> states);
 
   private:
+    // What the writers of a virtual gamepad wrote, with how many times each button went down since it was added.
+    struct Written {
+        State state{};
+        std::array<std::uint32_t, Controls::kGamepadButtonCount> presses{};
+    };
+
     struct Entry {
         Virtual gamepad;
         core::Lifetime owner;
-        State state{};
+        Written written{};
     };
 
     // Who holds a gamepad of the app: a slot of the platform, a virtual gamepad or nobody.
@@ -109,9 +115,9 @@ class Gamepads final {
     std::bitset<Input::kMaxGamepads> rumbling;
     core::FailureList failures;
 
-    // The states that writers wrote since the last update, which any thread writes and the frame thread reads.
+    // What the writers wrote until now, which any thread writes and the frame thread reads.
     mutable std::mutex mutex;
-    std::map<std::uint64_t, State> written;
+    std::map<std::uint64_t, Written> written;
 };
 
 } // namespace haylen::input

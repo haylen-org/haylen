@@ -54,7 +54,8 @@ void Gamepads::read(const Record& record, input::GamepadState& state) {
     state.product = GamepadVendors::findProductInBrowserId(record.id).value_or(0);
 
     for (const auto& [place, button] : kButtons) {
-        state.buttons[static_cast<std::size_t>(button)] = record.buttons[place] >= 0.5F;
+        state.buttons[static_cast<std::size_t>(button)] = record.buttons[place] >= kDownPoint;
+        state.presses[static_cast<std::size_t>(button)] = record.presses[place];
     }
 
     state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftX)] = std::clamp(record.axes[0], -1.0F, 1.0F);

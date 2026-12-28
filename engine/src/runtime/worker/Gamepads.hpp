@@ -21,11 +21,15 @@ class Gamepads final {
     static constexpr std::size_t kButtonCount = 17;
     static constexpr std::size_t kAxisCount = 4;
 
-    // The index of the browser for one controller while it stays connected, the `id` the browser describes it with, the values of its buttons from 0 to 1 and the positions of its sticks from -1 to 1, with down and right positive.
+    // A button is down from this value on, as the page counts its presses.
+    static constexpr float kDownPoint = 0.5F;
+
+    // The index of the browser for one controller while it stays connected, the `id` the browser describes it with, the values of its buttons from 0 to 1, how many times the page saw each one go down since the controller connected and the positions of its sticks from -1 to 1, with down and right positive.
     struct Record {
         std::size_t index = 0;
         std::string_view id;
         std::array<float, kButtonCount> buttons{};
+        std::array<std::uint32_t, kButtonCount> presses{};
         std::array<float, kAxisCount> axes{};
     };
 

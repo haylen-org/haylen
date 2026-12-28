@@ -11,6 +11,7 @@
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
+#include "runtime/GamepadPresses.hpp"
 
 namespace haylen::platform::android {
 
@@ -65,11 +66,18 @@ class GamepadStates final {
 
     void apply(std::size_t slot, const Motion& motion);
 
+    // Presses the directions that either the keys of the directional pad or the hat hold.
+    void holdDirections(std::size_t slot);
+
     // Returns the slot of the controller, which takes the first free slot with its first event, or nothing while every slot is taken.
     [[nodiscard]] std::optional<std::size_t> claim(std::int32_t device);
 
     std::array<std::optional<std::int32_t>, input::Input::kMaxGamepads> devices{};
     std::array<input::GamepadState, input::Input::kMaxGamepads> gamepads{};
+    std::array<GamepadPresses, input::Input::kMaxGamepads> buttons{};
+
+    // The directions that the keys of the directional pad hold and those that the hat holds.
+    std::array<std::bitset<4>, input::Input::kMaxGamepads> pads{};
     std::array<std::bitset<4>, input::Input::kMaxGamepads> hats{};
 
     // The trigger keys that are down, the left one first, and the controllers whose triggers are such keys alone.

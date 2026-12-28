@@ -56,9 +56,10 @@ void KeyState::beginFrame(float seconds, const NavigationInput& navigation, cons
     heardRepeated.reset();
     for (std::size_t index = 0; index < actions.size(); ++index) {
         Hold& action = actions[index];
-        const bool down = navigation.isDown(static_cast<NavigationInput::Action>(index)) && !up.test(index);
-        const float held = action.down && down ? action.seconds + seconds : 0.0F;
-        action.pressed = down && !action.down;
+        const auto name = static_cast<NavigationInput::Action>(index);
+        const bool down = navigation.isDown(name) && !up.test(index);
+        action.pressed = down && (!action.down || navigation.isPressed(name));
+        const float held = down && !action.pressed ? action.seconds + seconds : 0.0F;
         action.repeated = action.pressed || (down && crossesRepeat(action.seconds, held, kNavigationRepeatDelay, kNavigationRepeatRate));
         action.down = down;
         action.seconds = held;

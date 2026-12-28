@@ -210,6 +210,27 @@ Event EmbeddedRecording::readEvent(const core::JsonReader& reader) {
     return event;
 }
 
+core::Json EmbeddedRecording::writeButtons(const Buttons& buttons) {
+    core::Json names = core::Json::array();
+    for (std::size_t index = 0; index < buttons.size(); ++index) {
+        if (buttons[index]) {
+            names.push_back(core::EnumNames<input::GamepadButton>::name(static_cast<input::GamepadButton>(index)));
+        }
+    }
+
+    return names;
+}
+
+EmbeddedRecording::Buttons EmbeddedRecording::readButtons(const core::JsonReader& reader) {
+    const core::JsonReader names = reader.requireList();
+    Buttons buttons{};
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        buttons[static_cast<std::size_t>(names.item(index).readName<input::GamepadButton>())] = true;
+    }
+
+    return buttons;
+}
+
 core::Json EmbeddedRecording::writeGamepad(const Gamepad& gamepad) {
     core::Json object{{"slot", gamepad.slot}, {"connected", gamepad.connected}};
     if (!gamepad.connected) {
@@ -218,13 +239,8 @@ core::Json EmbeddedRecording::writeGamepad(const Gamepad& gamepad) {
 
     object["name"] = gamepad.name;
     object["labels"] = core::EnumNames<input::GamepadLabels>::name(gamepad.labels);
-    object["buttons"] = core::Json::array();
-    for (std::size_t index = 0; index < gamepad.buttons.size(); ++index) {
-        if (gamepad.buttons[index]) {
-            object["buttons"].push_back(core::EnumNames<input::GamepadButton>::name(static_cast<input::GamepadButton>(index)));
-        }
-    }
-
+    object["buttons"] = writeButtons(gamepad.buttons);
+    object["pressed"] = writeButtons(gamepad.pressed);
     object["axes"] = core::Json::array();
     for (const float axis : gamepad.axes) {
         object["axes"].push_back(core::JsonNumber::fromFloat(axis));
@@ -234,7 +250,7 @@ core::Json EmbeddedRecording::writeGamepad(const Gamepad& gamepad) {
 }
 
 EmbeddedRecording::Gamepad EmbeddedRecording::readGamepad(const core::JsonReader& reader) {
-    reader.requireObject({"slot", "connected", "name", "labels", "buttons", "axes"});
+    reader.requireObject({"slot", "connected", "name", "labels", "buttons", "pressed", "axes"});
     Gamepad gamepad{.slot = reader.at("slot").readWhole<std::size_t>(), .connected = reader.at("connected").readBool()};
     if (gamepad.slot >= input::Input::kMaxGamepads) {
         reader.at("slot").fail(std::format("a slot from 0 to {}", input::Input::kMaxGamepads - 1));
@@ -246,11 +262,8 @@ EmbeddedRecording::Gamepad EmbeddedRecording::readGamepad(const core::JsonReader
 
     gamepad.name = reader.at("name").readText();
     gamepad.labels = reader.at("labels").readName<input::GamepadLabels>();
-    const core::JsonReader buttons = reader.at("buttons").requireList();
-    for (std::size_t index = 0; index < buttons.size(); ++index) {
-        gamepad.buttons[static_cast<std::size_t>(buttons.item(index).readName<input::GamepadButton>())] = true;
-    }
-
+    gamepad.buttons = readButtons(reader.at("buttons"));
+    gamepad.pressed = readButtons(reader.at("pressed"));
     const core::JsonReader axes = reader.at("axes").requireList();
     if (axes.size() != gamepad.axes.size()) {
         axes.fail("a list of 6 numbers");
