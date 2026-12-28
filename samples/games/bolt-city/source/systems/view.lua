@@ -9,6 +9,7 @@ local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 local window = require('haylen.window')
 
+local Districts = require('world.districts')
 local config = require('config')
 local preferences = require('systems.preferences')
 
@@ -47,8 +48,8 @@ View.aimTurn = 0.65
 -- The angle within which the launcher helps to aim on a television, whose remote turns no view.
 View.remoteAssist = 1.2
 
--- The swing over the roofs behind the title and the ending: the meters from the point that it looks at and over the sea, the radians that it moves in a second at most, the angle that it starts from on an open circle, the directions that it checks for towers and how many of them on each side of a tower stay out too.
-View.roofs = {radius = 34, height = 21, speed = 0.045, start = 0.6, directions = 24, beside = 2}
+-- The swing over the roofs behind the title and the ending. The camera circles the square of the district at a radius, at the lowest of the heights from which an arc of `arc` radians is free of towers, and looks at a point over the square at the share `look` of its height, so the skyline fills the picture up to the horizon and never the ground alone. It moves `speed` radians in a second at most, starts from the angle `start` on an open circle and checks `directions` directions for towers, of which `beside` on each side of a tower stay out too.
+View.roofs = {radius = 46, heights = {13, 18, 25, 34, 46}, look = 0.62, arc = 0.8, speed = 0.045, start = 0.6, directions = 24, beside = 1}
 
 -- The meters within which the launcher helps to aim, and the seconds for which the crosshair stays on a target that is gone, such as a robot that the shot broke.
 View.assistReach = 40
@@ -329,20 +330,25 @@ function View:startDrift()
     self.time = 0
 end
 
--- The place of the camera over the roofs at an angle around a point.
-function View.overRoofs(center, angle)
-    return m.vec3(center.x + math.sin(angle) * View.roofs.radius, View.roofs.height, center.z + math.cos(angle) * View.roofs.radius)
+-- The place of the camera over the roofs at an angle around a point and at a height.
+function View.overRoofs(center, angle, height)
+    return m.vec3(center.x + math.sin(angle) * View.roofs.radius, height, center.z + math.cos(angle) * View.roofs.radius)
 end
 
--- The widest arc over the roofs without a tower between the camera and the point that it looks at or close beside that line, as its first angle and its width. Without such a tower it is the whole circle.
-function View:findSweep(center, target)
+-- The point over the square that the camera looks at from a height.
+function View.roofTarget(center, height)
+    return m.vec3(center.x, height * View.roofs.look, center.z)
+end
+
+-- The widest arc at a height without a tower between the camera and the point that it looks at or close beside that line, as its first angle and its width. Without such a tower it is the whole circle.
+function View:findArc(center, height)
     local count, beside = View.roofs.directions, View.roofs.beside
     local step = math.pi * 2 / count
+    local target = View.roofTarget(center, height)
     local closed = {}
     for index = 0, count - 1 do
-        local way = View.overRoofs(center, index * step) - target
-        local free = self:probe(m.ray3d(target, way:normalized(), way:length()))
-        if free and free < way:length() then
+        local way = View.overRoofs(center, index * step, height) - target
+        if self:probe(m.ray3d(target, way:normalized(), way:length() + 4)) then
             for offset = -beside, beside do
                 closed[(index + offset) % count] = true
             end
@@ -356,23 +362,34 @@ function View:findSweep(center, target)
             best, from = run, index - run + 1
         end
     end
-    if best == 0 or best >= count then
-        return {from = View.roofs.start, width = math.pi * 2}
+    if best >= count then
+        return {from = View.roofs.start, width = math.pi * 2, height = height}
     end
-    return {from = from * step, width = (best - 1) * step}
+    return {from = from * step, width = math.max(best - 1, 0) * step, height = height}
 end
 
--- Swings slowly over the roofs, for the title and the ending. It starts at the last angle of its arc and turns around at each end.
+-- The arc at the lowest height that is wide enough, or the one at the highest.
+function View:findSweep(center)
+    local arc
+    for _, height in ipairs(View.roofs.heights) do
+        arc = self:findArc(center, height)
+        if arc.width >= View.roofs.arc then
+            break
+        end
+    end
+    return arc
+end
+
+-- Swings slowly over the roofs of the district where the mechanic is, for the title and the ending. It starts at the last angle of its arc and turns around at each end.
 function View:drift(dt)
     self.time = self.time + dt
-    local center = self.city.player.position
-    local target = center + m.vec3(0, 5, 0)
-    self.sweep = self.sweep or self:findSweep(center, target)
+    local center = self.city.missions:mark(Districts.at(self.city.player.position), 'square')
+    self.sweep = self.sweep or self:findSweep(center)
     local half = math.max(self.sweep.width / 2, 0.01)
     local angle = self.sweep.from + half * (1 + math.cos(self.time * View.roofs.speed / half))
     self.camera.fieldOfView = View.lens.foot
-    self.camera.position = View.overRoofs(center, angle)
-    self.camera:lookAt(target)
+    self.camera.position = View.overRoofs(center, angle, self.sweep.height)
+    self.camera:lookAt(View.roofTarget(center, self.sweep.height))
 end
 
 function View:knock(amount)
