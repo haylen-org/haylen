@@ -17,6 +17,7 @@
 #include "haylen/core/ExecutorClient.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -54,11 +55,13 @@ class ProcessTest : public ::testing::Test {
 
         void startProcess(Kernel& kernel) override {
             ++processStarts;
+            processOwner = getOwner();
             kernel.publish(ClockStarted{.starts = processStarts});
         }
 
         void start(Engine& engine) override {
             ++engineStarts;
+            engineOwner = getOwner();
             engine.getTypes().add<ClockStarted>();
         }
 
@@ -69,6 +72,8 @@ class ProcessTest : public ::testing::Test {
         int processStarts = 0;
         int engineStarts = 0;
         int engineStops = 0;
+        HaylenOwner processOwner = 0;
+        HaylenOwner engineOwner = 0;
 
       private:
         static constexpr int kTable = 0;
@@ -122,6 +127,23 @@ TEST_F(ProcessTest, StartsAPluginOfTheProcessOnceAcrossRestarts) {
     EXPECT_EQ(clock->processStarts, 1);
     EXPECT_EQ(clock->engineStarts, 4);
     EXPECT_EQ(clock->engineStops, 3);
+}
+
+// What the plugin registers as the process starts it, such as a provider of content keys, stays while its parts of the engines come and go.
+TEST_F(ProcessTest, EndsTheOwnerOfEachPartOfThePluginWithThatPartAlone) {
+    test::EngineFixture fixture({}, nullptr, withClock());
+    ASSERT_NE(clock, nullptr);
+    const LifetimesClient lifetimes = fixture.engine().getClient<LifetimesClient>();
+    const HaylenOwner process = clock->processOwner;
+    const HaylenOwner first = clock->engineOwner;
+    EXPECT_FALSE(lifetimes.isEnded(process));
+    EXPECT_FALSE(lifetimes.isEnded(first));
+
+    fixture.restart();
+
+    EXPECT_FALSE(lifetimes.isEnded(process));
+    EXPECT_TRUE(lifetimes.isEnded(first));
+    EXPECT_FALSE(lifetimes.isEnded(clock->engineOwner));
 }
 
 TEST_F(ProcessTest, DeliversWhatThePluginPublishedBeforeAnyEngineToTheFirstEngine) {

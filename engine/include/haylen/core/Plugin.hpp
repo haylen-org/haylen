@@ -43,12 +43,12 @@ class Plugin {
     // Lets go of what the plugin holds of other plugins, such as the runtime of scripts that keep objects of them. It runs once every plugin of the scope stopped and before the first one is destroyed, in the reverse order of the start, also for a plugin whose start failed, so the last call to an object always finds the plugin that made it.
     virtual void releaseObjects() noexcept;
 
-    // The lifetime of the plugin in the engine or the process that runs it, which starts with the plugin and ends when it stops, so what the plugin registers under it, such as a listener or a request of frames, ends with it.
+    // The lifetime of the part of the plugin that runs, which starts with the part and ends when it stops, so what the plugin registers under it, such as a listener or a request of frames, ends with it. A plugin of the process has a lifetime for the process, from `startProcess` on, and one for each engine, which takes its place from `start` until `stop`, so what it registers for the process outlives every engine. A part that fails to start ends its lifetime.
     [[nodiscard]] Lifetime getLifetime() const noexcept {
-        return pluginLifetime.getLifetime();
+        return getPart().source.getLifetime();
     }
 
-    // The owner of the contract that ends with the lifetime of the plugin, which a plugin hands from its start on to the services that take a `HaylenOwner`, so what it registers there leaves right before `stop` or `stopProcess`. Throws `std::logic_error` before the start and from the stop on.
+    // The owner of the contract that ends with the lifetime of the part that runs, which a plugin hands from its start on to the services that take a `HaylenOwner`, so what it registers there leaves right before `stop` or `stopProcess`. Throws `std::logic_error` before the start and from the stop on.
     [[nodiscard]] HaylenOwner getOwner();
 
     // Fills the definition with the plugin, its lifecycle and what `define` declares.
@@ -66,6 +66,17 @@ class Plugin {
     }
 
   private:
+    // The lifetime of the plugin in the process or in the engine that runs it, with its owner of the contract once the plugin asked for one.
+    struct Part {
+        LifetimeSource source;
+        HaylenOwner owner = 0;
+
+        void end() noexcept {
+            owner = 0;
+            source.end();
+        }
+    };
+
     template <auto Method> void runHook(const HaylenStageContext& context) {
         using Class = typename FunctionTraits<decltype(Method)>::Class;
         const auto* view = static_cast<const HaylenScenesViewsView*>(context.view);
@@ -99,8 +110,13 @@ class Plugin {
     static HaylenResult startProcessEntry(void* self, const HaylenKernel* kernel, HaylenError* error) noexcept;
     static void stopProcessEntry(void* self) noexcept;
 
-    LifetimeSource pluginLifetime;
-    HaylenOwner pluginOwner = 0;
+    // The part of the process runs alone while no engine runs the plugin.
+    [[nodiscard]] const Part& getPart() const noexcept {
+        return startedEngine == nullptr && startedKernel != nullptr ? processPart : enginePart;
+    }
+
+    Part processPart;
+    Part enginePart;
     std::string describedId;
     Engine* startedEngine = nullptr;
     Kernel* startedKernel = nullptr;

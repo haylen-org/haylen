@@ -34,12 +34,13 @@ HaylenOwner Plugin::getOwner() {
         throw std::logic_error(std::format("{} has no owner now. The owner of a plugin lasts from its start until right before it stops, so call \"getOwner\" from \"start\" on and not in \"stop\".", subject));
     }
 
-    if (pluginOwner == 0) {
+    Part& part = startedEngine != nullptr ? enginePart : processPart;
+    if (part.owner == 0) {
         Kernel& kernel = startedEngine != nullptr ? startedEngine->getKernel() : *startedKernel;
-        pluginOwner = kernel.getLifetimes().follow(getLifetime());
+        part.owner = kernel.getLifetimes().follow(part.source.getLifetime());
     }
 
-    return pluginOwner;
+    return part.owner;
 }
 
 void Plugin::rethrowFailure() {
@@ -81,17 +82,23 @@ void Plugin::stopProcessEntry(void* self) noexcept {
     ContractGuard::call([self]() noexcept { static_cast<Plugin*>(self)->stopKernel(); });
 }
 
+// What a part registered before its start failed ends with it, so nothing calls a plugin that never started.
 void Plugin::startEngine(Engine& engine) {
     startedEngine = &engine;
-    pluginLifetime.restart();
-    keep([this, &engine] { start(engine); });
+    enginePart.source.restart();
+    try {
+        keep([this, &engine] { start(engine); });
+    } catch (...) {
+        startedEngine = nullptr;
+        enginePart.end();
+        throw;
+    }
 }
 
 // A failure of `stop` stays with the plugin, which the scope that stops it throws again once the stop returns.
 void Plugin::stopEngine() noexcept {
     Engine& stopping = *std::exchange(startedEngine, nullptr);
-    pluginOwner = 0;
-    pluginLifetime.end();
+    enginePart.end();
     try {
         stop(stopping);
     } catch (...) {
@@ -101,14 +108,19 @@ void Plugin::stopEngine() noexcept {
 
 void Plugin::startKernel(Kernel& kernel) {
     startedKernel = &kernel;
-    pluginLifetime.restart();
-    keep([this, &kernel] { startProcess(kernel); });
+    processPart.source.restart();
+    try {
+        keep([this, &kernel] { startProcess(kernel); });
+    } catch (...) {
+        startedKernel = nullptr;
+        processPart.end();
+        throw;
+    }
 }
 
 void Plugin::stopKernel() noexcept {
     Kernel& stopping = *std::exchange(startedKernel, nullptr);
-    pluginOwner = 0;
-    pluginLifetime.end();
+    processPart.end();
     try {
         stopProcess(stopping);
     } catch (...) {

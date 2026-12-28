@@ -182,6 +182,24 @@ class EnginePluginsTest : public ::testing::Test {
         std::vector<std::string>& steps;
     };
 
+    // A plugin that listens to the starts of other plugins under its lifetime and then fails to start.
+    class Failing final : public Plugin {
+      public:
+        explicit Failing(int& count) : heard(count) {}
+
+        void define(PluginDefinition& definition) override {
+            definition.setId("test.failing");
+        }
+
+        void start(Engine& engine) override {
+            engine.getEvents().on<Engine::PluginStarted>([this](const Engine::PluginStarted&, EventBus::Event&) { ++heard; }, {.owner = getLifetime()});
+            throw std::runtime_error("The plugin cannot start.");
+        }
+
+      private:
+        int& heard;
+    };
+
     [[nodiscard]] static int add(Engine& engine, int value) {
         const HaylenObject adder = engine.findObject(Names::intern(Adder::kService));
         return static_cast<const AdderTable*>(adder.table)->add(adder.self, value);
@@ -418,6 +436,16 @@ TEST_F(EnginePluginsTest, GivesAPluginItsOwnerOnlyBetweenItsStartAndItsStop) {
 
     const std::string reason = " has no owner now. The owner of a plugin lasts from its start until right before it stops, so call \"getOwner\" from \"start\" on and not in \"stop\".";
     EXPECT_EQ(steps, (std::vector<std::string>{"A plugin that no app added yet" + reason, "An owner.", "The plugin \"test.asker\"" + reason}));
+}
+
+TEST_F(EnginePluginsTest, EndsWhatAPluginRegisteredBeforeItFailedToStart) {
+    int heard = 0;
+    Fixture fixture([&heard](PluginSet& set) { set.add(std::make_unique<Failing>(heard)); });
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+
+    fixture.engine().getEvents().emit(Engine::PluginStarted{.id = "test.other"});
+
+    EXPECT_EQ(heard, 0);
 }
 
 TEST_F(EnginePluginsTest, StartsAPluginAfterTheProvidersOfWhatItRequiresAndAnnouncesEachStart) {
