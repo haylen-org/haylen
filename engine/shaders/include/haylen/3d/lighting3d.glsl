@@ -854,22 +854,27 @@ float haylen_filter_moments(vec2 place, float depth, bool exponential, float lea
     return min(lit, haylen_chebyshev(moments.zw, negative, negative_least * negative_least, leak));
 }
 
-// The share of each color of the light of one tile that reaches the point, from 0 in shadow to 1 in light, through the filter of its light, tinted by the transparent casters in front of it where the tile holds any. The point moves toward the light by the depth bias of the light, in texels of the tile, and the depth of the plane of its surface around it comes from two points of the plane a texel away, so every lookup of the filter compares the depth of the surface at its own place. A share of a texel along the normal, which grows with the angle between the surface and the light, moves only the place of the lookups, for a curved surface whose plane leaves it inside the filter, and keeps the depth where it is, so the shadow keeps its length. The variance filters compare the distance of the point from a spot or point light, or its depth in a cascade.
+// The share of each color of the light of one tile that reaches the point, from 0 in shadow to 1 in light, through the filter of its light, tinted by the transparent casters in front of it where the tile holds any. The point moves toward the light by the depth bias of the light, in texels of the tile, and the slope of the depth of the plane of its surface comes from how the projection moves a point of the plane, so every lookup of the filter compares the depth of the surface at its own place. A share of a texel along the normal, which grows with the angle between the surface and the light, moves only the place of the lookups, for a curved surface whose plane leaves it inside the filter, and keeps the depth where it is, so the shadow keeps its length. The variance filters compare the distance of the point from a spot or point light, or its depth in a cascade.
 vec3 haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float distance) {
     vec4 info = haylen_shadow_tiles[tile];
     float texel = info.y > 0.0 ? info.x * distance : info.x;
     float facing = clamp(dot(surface_normal, l), 0.0, 1.0);
     float angle = sqrt(1.0 - facing * facing);
-    vec3 receiver = p + l * (info.z * texel);
-    vec3 coordinate = haylen_project_shadow(tile, receiver);
 
-    vec3 side = abs(surface_normal.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-    vec3 first = normalize(cross(surface_normal, side)) * texel;
-    vec3 second = cross(surface_normal, first);
-    vec3 one = haylen_project_shadow(tile, receiver + first) - coordinate;
-    vec3 two = haylen_project_shadow(tile, receiver + second) - coordinate;
-    float determinant = one.x * two.y - two.x * one.y;
-    vec2 slope = abs(determinant) > 1e-12 ? vec2(one.z * two.y - two.z * one.y, one.x * two.z - two.x * one.z) / determinant : vec2(0.0);
+    // The rows of one projection give the place of the point, how a step in the world moves that place and its depth, and the move along the normal, so the plane needs no projection of its own for each point of it.
+    mat4 rows = transpose(haylen_shadow_matrices[tile]);
+    vec4 receiver = vec4(p + l * (info.z * texel), 1.0);
+    vec4 clip = vec4(dot(rows[0], receiver), dot(rows[1], receiver), dot(rows[2], receiver), dot(rows[3], receiver));
+    vec3 coordinate = clip.xyz / clip.w;
+    vec3 step_x = rows[0].xyz - coordinate.x * rows[3].xyz;
+    vec3 step_y = rows[1].xyz - coordinate.y * rows[3].xyz;
+    vec3 step_z = rows[2].xyz - coordinate.z * rows[3].xyz;
+
+    // Along each of these two directions of the plane, one of the two coordinates of the place stays.
+    vec3 keeps_x = cross(step_x, surface_normal);
+    vec3 keeps_y = cross(step_y, surface_normal);
+    float determinant = dot(step_x, keeps_y);
+    vec2 slope = abs(determinant) > 1e-12 ? vec2(dot(step_z, keeps_y), -dot(step_z, keeps_x)) / determinant : vec2(0.0);
 
     // The transmittance map adds a number of its own to the mode of the filter.
     vec4 mode = haylen_shadow_filters[tile];
@@ -888,10 +893,10 @@ vec3 haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float d
     slope *= followed;
 
     // A texel of the tile holds the depth of its middle, which the plane leaves by its slope over half a texel and the blend of four texels by a whole one, so the depth moves toward the light by that much.
-    float toward = haylen_project_shadow(tile, receiver + l * texel).z - coordinate.z;
-    float spread = sign(toward) * dot(abs(slope), haylen_shadow_atlas_texel.xy);
+    float spread = sign(dot(step_z, l)) * dot(abs(slope), haylen_shadow_atlas_texel.xy);
 
-    vec2 place = haylen_project_shadow(tile, receiver + surface_normal * (info.w * texel * kHaylenShadowOffset * angle)).xy;
+    vec3 aside = vec3(dot(rows[0].xyz, surface_normal), dot(rows[1].xyz, surface_normal), dot(rows[3].xyz, surface_normal)) * (info.w * texel * kHaylenShadowOffset * angle);
+    vec2 place = (clip.xy + aside.xy) / (clip.w + aside.z);
     vec4 rect = haylen_shadow_rects[tile];
     vec2 clamped = clamp(place, rect.xy, rect.zw);
     float depth = coordinate.z + spread + dot(slope, clamped - coordinate.xy);
@@ -917,24 +922,42 @@ vec3 haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float d
 
 @include_block haylen_sun_cascade3d
 
-// The share of the light of the sun that reaches the point, from the cascade that holds its distance along the camera, blended into the next cascade near its far end and faded near the end of the shadows to the share that reaches the points beyond it.
-vec3 haylen_sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l, float beyond) {
+// The share of each color of the light of the sun that its shadows leave at the point of the pixel, with the share of the point that lies within their reach in the fourth number, which is 0 for a point that they never reach.
+vec4 haylen_sun_share = vec4(1.0, 1.0, 1.0, 0.0);
+
+// Reads the share of a directional light with shadows at a point: the cascade that holds the point, blended into the next one near its far end and faded near the end of the shadows.
+void haylen_read_sun(int light, vec3 p, vec3 surface_normal) {
+    haylen_sun_share = vec4(1.0, 1.0, 1.0, 0.0);
+    int tile = int(haylen_light_extra(light).z + 0.5) - 1;
     float depth = dot(p - haylen_lights_eye(), haylen_shadow_forward.xyz);
-    int cascades = int(haylen_shadow_forward.w + 0.5);
-    if (depth >= haylen_shadow_fade.x) {
-        return vec3(beyond);
+    if (tile < 0 || depth >= haylen_shadow_fade.x || !haylen_receives_shadows()) {
+        return;
     }
 
     int cascade = haylen_sun_cascade(depth);
-    vec3 lit = haylen_sample_shadow(first + cascade, p, surface_normal, l, 1.0);
     float start = cascade == 0 ? 0.0 : haylen_shadow_splits[cascade - 1];
     float blend = clamp((depth - haylen_shadow_splits[cascade]) * haylen_shadow_fade.z / (haylen_shadow_splits[cascade] - start) + 1.0, 0.0, 1.0);
-    if (blend > 0.0 && cascade + 1 < cascades) {
-        lit = mix(lit, haylen_sample_shadow(first + cascade + 1, p, surface_normal, l, 1.0), blend);
-    }
+    int last = tile + min(cascade + int(ceil(blend)), int(haylen_shadow_forward.w + 0.5) - 1);
+    tile += cascade;
 
-    float fade = clamp((haylen_shadow_fade.x - depth) * haylen_shadow_fade.y, 0.0, 1.0);
-    return mix(vec3(beyond), lit, fade);
+    // The first tile gives all of its share to the zero that the light starts from. A branch for it would make the compiler copy the filters for each tile.
+    vec3 toward = -haylen_light_direction(light).xyz;
+    vec3 lit = vec3(0.0);
+    for (int read = tile; read <= last; ++read) {
+        lit = mix(lit, haylen_sample_shadow(read, p, surface_normal, toward, 1.0), read == tile ? 1.0 : blend);
+    }
+    haylen_sun_share = vec4(lit, clamp((haylen_shadow_fade.x - depth) * haylen_shadow_fade.y, 0.0, 1.0));
+}
+
+// Reads the share of the one directional light of the view that casts shadows. A lit stage calls it before it works out its surface, while it holds few values: a GPU that draws in tiles slows down with every register that a blended program over several samples keeps, and the filters of the shadows need the most of them. The loop of the lights never reads the cascades, since the code that Metal makes of that loop inside it for the A10X ends in an address fault of the GPU.
+void haylen_find_sun_share(vec3 p, vec3 surface_normal) {
+    int count = int(haylen_light_counts.x + 0.5);
+    for (int light = 0; light < count; ++light) {
+        if (haylen_light_type(haylen_light_direction(light)) == 0 && haylen_light_extra(light).z > 0.5) {
+            haylen_read_sun(light, p, surface_normal);
+            return;
+        }
+    }
 }
 
 #ifdef HAYLEN_LAYERS
@@ -1320,44 +1343,54 @@ vec3 haylen_light_cookie(vec4 direction, vec3 p) {
 }
 #endif
 
-// The direct light of a point or spot light, which fades with its distance and, for a spot, toward the edge of its cone, or for a point light with a profile by the share of its peak intensity that the profile sends toward the surface, and which the shadows of a light that casts them, or its baked shadows where it casts none, and its contact shadows hold back by the intensity of its shadows, with highlights as wide as the source of the light makes them.
-vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, vec3 surface_normal, float masked) {
-    vec4 place = haylen_light_position(index);
-    vec3 to_light = place.xyz - p;
-    float distance = length(to_light);
-    vec3 l = to_light / max(distance, 0.0001);
-    float fade = haylen_fade_with_distance(distance, place.w);
-    vec4 extra = haylen_light_extra(index);
-    vec4 direction = haylen_light_direction(index);
+// The direct light of a directional, point or spot light. The light of a point or spot light fades with its distance and, for a spot, toward the edge of its cone, or for a point light with a profile by the share of its peak intensity that the profile sends toward the surface. The shadows of a light that casts them, or its baked shadows where it casts none, and its contact shadows hold it back by the intensity of its shadows, and its highlights are as wide as its source makes them. The stage reads the shadows of the sun before its lights, and only the programs of a view where a point or spot light casts a shadow read the shadows of those lights.
+vec3 haylen_light_direct(int index, vec4 direction, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, vec3 surface_normal, float masked) {
     int type = haylen_light_type(direction);
-    haylen_widen_lobes(lobes, floor((extra.w + 0.5) / 4.0) * 0.0005 / max(distance, 0.0001));
-    if (type == 2) {
-        float along = clamp((dot(-l, direction.xyz) - extra.x) * extra.y, 0.0, 1.0);
-        fade *= along * along;
-    }
+    bool sun = type == 0;
+    vec4 extra = haylen_light_extra(index);
     vec4 light_color = haylen_light_color(index);
-    vec3 cookie = vec3(1.0);
+    vec3 l = -direction.xyz;
+    vec3 to_light = l;
+    float distance = 1.0;
+    float fade = 1.0;
+    float width = extra.x;
+    if (!sun) {
+        vec4 place = haylen_light_position(index);
+        to_light = place.xyz - p;
+        distance = length(to_light);
+        l = to_light / max(distance, 0.0001);
+        fade = haylen_fade_with_distance(distance, place.w);
+        width = floor((extra.w + 0.5) / 4.0) * 0.0005 / max(distance, 0.0001);
+        if (type == 2) {
+            float along = clamp((dot(-l, direction.xyz) - extra.x) * extra.y, 0.0, 1.0);
+            fade *= along * along;
+        }
+    }
+
+    haylen_widen_lobes(lobes, width);
+    vec3 color = light_color.rgb;
     if (kHaylenWorldEffects) {
         if (type == 1 && extra.x > 0.5) {
             fade *= haylen_light_profile(int(extra.x + 0.5) - 1, -l, direction.xyz, extra.y);
         }
-        cookie = haylen_light_cookie(direction, p);
+        color *= haylen_light_cookie(direction, p);
     }
     vec3 kept = vec3(masked);
 #ifdef HAYLEN_SHADOWS
     int shadow = haylen_receives_shadows() ? int(extra.z + 0.5) - 1 : -1;
     if (shadow >= 0 && fade > 0.0) {
-        if (type == 1) {
-            shadow += haylen_shadow_face(to_light);
+        if (sun) {
+            kept = mix(vec3(masked), haylen_sun_share.rgb, haylen_sun_share.a);
+        } else {
+            shadow += type == 1 ? haylen_shadow_face(to_light) : 0;
+            kept = haylen_sample_shadow(shadow, p, surface_normal, l, distance);
         }
-        kept = haylen_sample_shadow(shadow, p, surface_normal, l, distance);
     }
 #endif
 #ifdef HAYLEN_OCCLUSION
     kept *= haylen_contact_share(index);
 #endif
     vec3 shaded = fade * mix(vec3(1.0), kept, light_color.a);
-    vec3 color = light_color.rgb * cookie;
 #ifdef HAYLEN_LAYERS
     if (lobes.shading == kHaylenShadingShadowOnly) {
         haylen_gather_shadow(dot(n, l), color, fade, shaded);
@@ -1371,7 +1404,7 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
         float through = lobes.scatter_thickness;
 #ifdef HAYLEN_SHADOWS
         if (shadow >= 0) {
-            through = max(through, haylen_shadow_thickness(shadow, p));
+            through = max(through, sun ? haylen_sun_shadow_thickness(shadow, p) : haylen_shadow_thickness(shadow, p));
         }
 #endif
         lit += haylen_scatter_through(lobes, n, v, l, through) * (color * fade);
@@ -1644,99 +1677,48 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     haylen_screen_shares = haylen_screen_texel(haylen_view_occlusion, min(ivec2(gl_FragCoord.xy), haylen_screen_last(haylen_view_occlusion)));
 #endif
 
-    for (int index = 0; index < 2048; ++index) {
-        if (index >= count) {
+    // The lights without a position come first and those of the cluster of the pixel after them, in one loop, so the program holds the light of each once.
+    int cluster = haylen_find_cluster(dot(haylen_depth_row, vec4(p, 1.0)));
+    int first = cluster >= 0 ? int(haylen_cluster_word(cluster * 2)) : 0;
+    int lights = count + (cluster >= 0 ? int(haylen_cluster_word(cluster * 2 + 1)) : 0);
+    int known = int(haylen_light_counts.x + haylen_light_counts.y + 0.5);
+    for (int index = 0; index < 4096; ++index) {
+        if (index >= lights) {
             break;
         }
 
-        vec4 direction = haylen_light_direction(index);
+        // The decals of the cluster follow its lights in the list.
+        int light = index < count ? index : haylen_cluster_entry(first + index - count);
+        if (light >= known) {
+            break;
+        }
+
+        vec4 direction = haylen_light_direction(light);
         vec4 details = haylen_light_details(direction);
         if (!haylen_layers_reach(details.yz)) {
             continue;
         }
 
-        if (haylen_light_type(direction) == 0) {
-            vec3 color = haylen_light_color(index).rgb;
+        int type = haylen_light_type(direction);
+        lobes.highlight = details.x;
+        if (type < 3) {
+            direct += haylen_light_direct(light, direction, lobes, n, v, p, surface_normal, haylen_masked_share(details));
+        } else if (type >= 5) {
             if (kHaylenWorldEffects) {
-                color *= haylen_light_cookie(direction, p);
+                direct += haylen_light_area(light, lobes, n, v, p);
             }
-            HaylenLobes widened = lobes;
-            widened.highlight = details.x;
-            haylen_widen_lobes(widened, haylen_light_extra(index).x);
-            vec3 lit = vec3(haylen_masked_share(details));
-#ifdef HAYLEN_SHADOWS
-            int shadow = haylen_receives_shadows() ? int(haylen_light_extra(index).z + 0.5) - 1 : -1;
-            if (shadow >= 0) {
-                lit = haylen_sample_sun_shadow(shadow, p, surface_normal, -direction.xyz, lit.x);
-            }
-#endif
-#ifdef HAYLEN_OCCLUSION
-            lit *= haylen_contact_share(index);
-#endif
-            lit = mix(vec3(1.0), lit, haylen_light_color(index).a);
-#ifdef HAYLEN_LAYERS
-            if (lobes.shading == kHaylenShadingShadowOnly) {
-                haylen_gather_shadow(dot(n, -direction.xyz), color, 1.0, lit);
-                continue;
-            }
-#endif
-            direct += haylen_direct_light(widened, n, v, -direction.xyz, color, lit);
-#ifdef HAYLEN_LAYERS
-            if (dot(n, direction.xyz) > 0.0 && max(max(lobes.scatter_color.r, lobes.scatter_color.g), lobes.scatter_color.b) > 0.0) {
-                float through = lobes.scatter_thickness;
-#ifdef HAYLEN_SHADOWS
-                if (shadow >= 0) {
-                    through = max(through, haylen_sun_shadow_thickness(shadow, p));
-                }
-#endif
-                direct += haylen_scatter_through(lobes, n, v, -direction.xyz, through) * color;
-            }
-#endif
         } else {
-            ambient += haylen_sky_color(index, n);
+            ambient += haylen_sky_color(light, n);
 #ifndef HAYLEN_SIMPLE
-            sky += haylen_sky_color(index, reflected) * details.x;
+            sky += haylen_sky_color(light, reflected) * details.x;
 #endif
 #ifdef HAYLEN_LAYERS
-            coat_sky += haylen_sky_color(index, coat_reflected) * details.x;
-            behind += haylen_sky_color(index, -n);
+            coat_sky += haylen_sky_color(light, coat_reflected) * details.x;
+            behind += haylen_sky_color(light, -n);
             if (lobes.retroreflection > 0.0) {
-                retro_sky += haylen_sky_color(index, retro_reflected) * details.x;
+                retro_sky += haylen_sky_color(light, retro_reflected) * details.x;
             }
 #endif
-        }
-    }
-
-    int cluster = haylen_find_cluster(dot(haylen_depth_row, vec4(p, 1.0)));
-    if (cluster >= 0) {
-        int first = int(haylen_cluster_word(cluster * 2));
-        int lights = int(haylen_cluster_word(cluster * 2 + 1));
-        int known = int(haylen_light_counts.x + haylen_light_counts.y + 0.5);
-        for (int index = 0; index < 2048; ++index) {
-            if (index >= lights) {
-                break;
-            }
-
-            // The decals of the cluster follow its lights in the list.
-            int light = haylen_cluster_entry(first + index);
-            if (light >= known) {
-                break;
-            }
-
-            vec4 direction = haylen_light_direction(light);
-            vec4 details = haylen_light_details(direction);
-            if (!haylen_layers_reach(details.yz)) {
-                continue;
-            }
-
-            lobes.highlight = details.x;
-            if (haylen_light_type(direction) >= 5) {
-                if (kHaylenWorldEffects) {
-                    direct += haylen_light_area(light, lobes, n, v, p);
-                }
-            } else {
-                direct += haylen_light_point(light, lobes, n, v, p, surface_normal, haylen_masked_share(details));
-            }
         }
     }
 

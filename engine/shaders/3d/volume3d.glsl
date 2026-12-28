@@ -363,68 +363,47 @@ vec3 volume_light(vec3 p, vec3 v) {
     vec3 even = vec3(0.0);
     vec3 facing = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
-    for (int index = 0; index < 2048; ++index) {
-        if (index >= count) {
+    int cluster = haylen_find_cluster(dot(haylen_depth_row, vec4(p, 1.0)));
+    int first = cluster >= 0 ? int(haylen_cluster_word(cluster * 2)) : 0;
+    int lights = count + (cluster >= 0 ? int(haylen_cluster_word(cluster * 2 + 1)) : 0);
+    int known = int(haylen_light_counts.x + haylen_light_counts.y + 0.5);
+    for (int index = 0; index < 4096; ++index) {
+        if (index >= lights) {
             break;
         }
 
-        vec4 direction = haylen_light_direction(index);
+        // The decals of the cluster follow its lights in the list.
+        int light = index < count ? index : haylen_cluster_entry(first + index - count);
+        if (light >= known) {
+            break;
+        }
+
+        vec4 direction = haylen_light_direction(light);
         if (!haylen_layers_reach(haylen_light_details(direction).yz)) {
             continue;
         }
 
-        if (haylen_light_type(direction) != 0) {
-            vec3 above = haylen_sky_color(index, volume_normal);
-            vec3 below = haylen_sky_color(index, -volume_normal);
+        int type = haylen_light_type(direction);
+        if (type == 3 || type == 4) {
+            vec3 above = haylen_sky_color(light, volume_normal);
+            vec3 below = haylen_sky_color(light, -volume_normal);
             facing += mix(above, below, volume_back);
             even += (above + below) * 0.5;
             continue;
         }
 
-        vec4 color = haylen_light_color(index);
-        vec3 lit = vec3(1.0);
+        // The point has no surface, so it faces each light.
+        vec3 toward = type == 0 ? -direction.xyz : haylen_light_position(light).xyz - p;
+        toward /= max(length(toward), 0.0001);
+        if (type < 3) {
 #ifdef HAYLEN_SHADOWS
-        int shadow = haylen_receives_shadows() ? int(haylen_light_extra(index).z + 0.5) - 1 : -1;
-        if (shadow >= 0) {
-            lit = mix(lit, haylen_sample_sun_shadow(shadow, p, -direction.xyz, -direction.xyz, 1.0), color.a);
-        }
+            if (type == 0) {
+                haylen_read_sun(light, p, toward);
+            }
 #endif
-        if (kHaylenWorldEffects) {
-            color.rgb *= haylen_light_cookie(direction, p);
-        }
-        direct += haylen_direct_light(lobes, volume_normal, v, -direction.xyz, color.rgb, lit);
-    }
-
-    int cluster = haylen_find_cluster(dot(haylen_depth_row, vec4(p, 1.0)));
-    if (cluster >= 0) {
-        int first = int(haylen_cluster_word(cluster * 2));
-        int lights = int(haylen_cluster_word(cluster * 2 + 1));
-        int known = int(haylen_light_counts.x + haylen_light_counts.y + 0.5);
-        for (int index = 0; index < 2048; ++index) {
-            if (index >= lights) {
-                break;
-            }
-
-            // The decals of the cluster follow its lights in the list.
-            int light = haylen_cluster_entry(first + index);
-            if (light >= known) {
-                break;
-            }
-
-            vec4 direction = haylen_light_direction(light);
-            if (!haylen_layers_reach(haylen_light_details(direction).yz)) {
-                continue;
-            }
-
-            vec3 toward = haylen_light_position(light).xyz - p;
-            toward /= max(length(toward), 0.0001);
-            if (haylen_light_type(direction) >= 5) {
-                if (kHaylenWorldEffects) {
-                    direct += haylen_light_area(light, lobes, toward, v, p);
-                }
-            } else {
-                direct += haylen_light_point(light, lobes, toward, v, p, toward, 1.0);
-            }
+            direct += haylen_light_direct(light, direction, lobes, toward, v, p, toward, 1.0);
+        } else if (kHaylenWorldEffects) {
+            direct += haylen_light_area(light, lobes, toward, v, p);
         }
     }
 
