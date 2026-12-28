@@ -19,7 +19,7 @@ return {
         {code = 'ALG-014', dimension = '2d', title = 'Cellular caves', description = 'Caves grown by a cellular automaton, or dug by drunkard walkers, on a worker thread.', module = 'caves'},
         {code = 'ALG-015', dimension = '2d', title = 'Wave Function Collapse', description = 'Tile maps that follow adjacency rules, with tiles you pin in place.', module = 'wfc'},
         {code = 'ALG-016', dimension = '2d', title = 'Dungeons', description = 'Rooms and corridors under the ground from binary space partitioning or random placement, with a runner who crosses from the first room to the treasure.', module = 'dungeon'},
-        {code = 'ALG-017', dimension = '2d', title = 'Mazes', description = 'Perfect mazes from the recursive backtracker, Prim and Kruskal, solved with A*.', module = 'mazes'},
+        {code = 'ALG-017', dimension = '2d', title = 'Mazes', description = 'Perfect mazes of hedges from the recursive backtracker, Prim and Kruskal, solved with A* for a runner.', module = 'mazes'},
         {code = 'ALG-018', dimension = '2d', title = 'Voronoi and Delaunay', description = 'Voronoi cells, the Delaunay triangulation and Lloyd relaxation of points you add.', module = 'voronoi'},
         {code = 'ALG-019', dimension = '2d', title = 'Autotiling', description = 'Tiles picked from their neighbors with 4-bit masks, 47-tile blob masks and a Wang set.', module = 'autotile'},
         {code = 'ALG-020', dimension = '2d', title = 'Polygon booleans', description = 'Union, difference, intersection, exclusion, offsets and convex decomposition of polygons with holes.', module = 'polygons'},

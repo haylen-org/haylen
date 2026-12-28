@@ -1,4 +1,4 @@
--- Perfect mazes from the recursive backtracker, Prim and Kruskal, generated on a worker thread, drawn from `maze:toGrid` and solved with A* from the pin in one corner to the flag in the other, a line that walks the solution again and again.
+-- Perfect mazes of hedges from three algorithms, made on a worker thread and solved with A* on a navigation grid of the same tiles, whose one way a runner takes to the flag.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -9,25 +9,24 @@ local ui = require('haylen.ui')
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
 local Board = require('categories.algorithms.board')
-local picture = require('categories.algorithms.picture')
+local Cover = require('categories.algorithms.cover')
+local Runner = require('categories.algorithms.runner')
 
 local Mazes = haylen.class('Mazes', AlgorithmTest)
 
 Mazes.code = [[
-local maze = procedural2d.mazeAsync({width = 47, height = 25, algorithm = '%s', seed = 1}):await()
+local maze = procedural2d.mazeAsync({width = 31, height = 17, algorithm = '%s', seed = 1}):await()
 local tiles = maze:toGrid()  -- Cell x, y sits on tile 2x + 1, 2y + 1.
 local deadEnd = maze:openings(3, 4) == procedural2d.north  -- It opens to the north alone.
-local path = grid:findPath({1, 1}, {93, 49}, {diagonal = false})  -- A grid walkable where the tiles are 0.]]
+local path = grid:findPath({1, 1}, {61, 33}, {diagonal = false})  -- A grid walkable where the tiles are 0.]]
 
-local kWidth, kHeight = 47, 25
-local kColumns, kRows, kCell = kWidth * 2 + 1, kHeight * 2 + 1, 15
--- The solution walks this many tiles a second and rests at the flag before it walks again.
-local kWalkSpeed = 240
-local kRest = 1.5
+local kWidth, kHeight = 31, 17
+local kColumns, kRows, kCell = kWidth * 2 + 1, kHeight * 2 + 1, 23
+local kRunnerHeight, kRunnerSpeed = 58, 520
 
 function Mazes:enter()
     self:frame{
-        hint = 'The backtracker makes long winding corridors, while Prim and Kruskal make many short dead ends. Exactly one path joins the pin and the flag, and the gold line walks it. R or the X button takes a new seed.',
+        hint = 'The backtracker makes long winding corridors, while Prim and Kruskal make many short dead ends. Exactly one path joins the pin and the flag, and the runner takes it. R or the X button takes a new seed.',
         code = string.format(Mazes.code, 'backtracker'),
         controls = {
             ui.radioGroup{id = 'algorithm', items = {{id = 'backtracker', text = 'Recursive backtracker'}, {id = 'prim', text = 'Prim'}, {id = 'kruskal', text = 'Kruskal'}}, selected = 'backtracker', onChange = function(event)
@@ -46,7 +45,8 @@ function Mazes:enter()
     self.algorithm, self.solve, self.seed = 'backtracker', true, 1
     self.board = Board(kColumns, kRows, kCell)
     self.art = Art()
-    self.trace = {}
+    self.ground, self.hedges = Cover('soil'), Cover('hedge')
+    self.runner = Runner(self.art, kRunnerHeight, kRunnerSpeed)
     self:generate()
 end
 
@@ -64,7 +64,7 @@ function Mazes:generate()
     end, {owner = self})
 end
 
--- Draws the tiles of the maze and walks it with A* on a navigation grid of the same tiles.
+-- Grows the hedges of the tiles of the maze and solves it with A* on a navigation grid of the same tiles.
 function Mazes:show(maze)
     local tiles = maze:toGrid()
     local grid = navigation2d.newGrid(kColumns, kRows)
@@ -74,10 +74,10 @@ function Mazes:show(maze)
         end
     end
     self.path = grid:findPath({1, 1}, {kColumns - 2, kRows - 2}, {diagonal = false})
-    self.walked = 0
-    self.picture = picture.cells(kColumns, kRows, function(column, row)
-        return tiles:get(column, row) == 1 and '#FF263238' or '#FFD7CCC8'
-    end)
+    self.trail = self.board:points(self.path)
+    self.runner:follow(self.trail)
+    self.hedges:clear()
+    self.hedges:addCells(self.board, function(column, row) return tiles:get(column, row) == 1 end)
     self.deadEnds = 0
     for y = 0, kHeight - 1 do
         for x = 0, kWidth - 1 do
@@ -96,48 +96,28 @@ function Mazes:update(dt)
         self.seed = self.seed + 1
         self:generate()
     end
-    self:walk(dt)
+    if self.path then
+        self.runner:update(dt)
+    end
     self:status(string.format('The maze of %d by %d cells has %d passages and %d dead ends, and its solution of %d tiles was ready in %.0f ms.', kWidth, kHeight, self.passages or 0, self.deadEnds or 0, self.path and #self.path or 0, self.latency or 0))
 end
 
--- Moves the head of the solution along the path, keeping the points it walked in one list that only grows until it starts again.
-function Mazes:walk(dt)
-    local path, trace = self.path, self.trace
-    if path == nil then
-        return
-    end
-    self.walked = self.walked + dt * kWalkSpeed
-    if self.walked > #path + kRest * kWalkSpeed then
-        self.walked = 0
-    end
-    local count = math.min(#path, math.floor(self.walked) + 1)
-    if #trace > count * 2 then
-        for index = #trace, 1, -1 do
-            trace[index] = nil
-        end
-    end
-    for index = #trace // 2 + 1, count do
-        local cell = path[index]
-        trace[index * 2 - 1], trace[index * 2] = self.board:center(cell.x or cell[1], cell.y or cell[2])
-    end
-end
-
 function Mazes:draw(area)
-    if self.picture == nil then
+    if self.path == nil then
         return
     end
     local board = self.board
-    graphics2d.drawShape({board.left - 14, board.top - 14, board.width + 28, board.height + 28}, {radius = 12, color = '#FF10131B', borderWidth = 3, borderColor = '#FF3A4560', layer = -1})
-    board:drawPicture(self.picture)
-    local trace = self.trace
-    if self.solve and #trace >= 4 then
-        graphics2d.drawStroke(trace, {width = kCell * 0.42, color = '#FFFFC93C', join = 'round', cap = 'round', layer = 1})
-        graphics2d.drawCircle(trace[#trace - 1], trace[#trace], kCell * 0.5, '#FFFFF2B0', {layer = 2})
+    self.ground:paint(board.left, board.top, board.width, board.height, 0, '#FFF4E4DC')
+    self.hedges:draw(1, {height = 6, side = '#FF2C6B33', lineWidth = 2, line = Art.outline, shadow = 4})
+    Art.frame(board:bounds(), 30)
+    if self.solve then
+        Art.trail(self.trail, 6, 4)
     end
     local sx, sy = board:center(1, 1)
     local gx, gy = board:center(kColumns - 2, kRows - 2)
-    self.art:start(sx, sy + kCell * 0.4, 40, 10)
-    self.art:goal(gx, gy + kCell * 0.4, 40, 10)
+    self.art:start(sx, sy + kCell * 0.4, 56, 10)
+    self.art:goal(gx - 4, gy + kCell * 0.4, 62, 26)
+    self.runner:draw(20)
 end
 
 return Mazes
