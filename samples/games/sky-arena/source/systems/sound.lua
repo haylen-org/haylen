@@ -11,7 +11,7 @@ local Sound = {
         rank = {bus = 'ui', files = {'effects/rank.wav'}, volume = 0.7},
         shot = {bus = 'sfx', files = {'effects/shot-1.wav', 'effects/shot-2.wav', 'effects/shot-3.wav'}},
         hit = {bus = 'sfx', files = {'effects/hit-1.wav', 'effects/hit-2.wav'}, volume = 0.6},
-        hurt = {bus = 'sfx', files = {'effects/hurt.wav'}, volume = 0.8},
+        hurt = {bus = 'sfx', files = {'effects/hurt.wav'}, volume = 0.55},
         blast = {bus = 'sfx', files = {'effects/blast-1.wav', 'effects/blast-2.wav'}},
         splash = {bus = 'sfx', files = {'effects/splash.wav'}, volume = 0.7},
         star = {bus = 'sfx', files = {'effects/star.wav'}, volume = 0.5},

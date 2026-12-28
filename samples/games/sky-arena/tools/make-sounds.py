@@ -103,7 +103,17 @@ class Sounds:
         return cls.noise(8, 160, 700, 90) * gust + cls.noise(8, 900, 2600, 91) * gust**3 * 0.22
 
     @classmethod
-    def write(cls, name: str, samples: numpy.ndarray, volume: float) -> None:
+    def eased(cls, samples: numpy.ndarray) -> numpy.ndarray:
+        """Lets a sound start and end in silence within a few milliseconds, so it never clicks."""
+        rise, fall = cls.RATE // 1000, cls.RATE // 60
+        eased = samples.copy()
+        eased[:rise] *= numpy.linspace(0, 1, rise)
+        eased[-fall:] *= numpy.linspace(1, 0, fall)
+        return eased
+
+    @classmethod
+    def write(cls, name: str, samples: numpy.ndarray, volume: float, loops: bool = False) -> None:
+        samples = samples if loops else cls.eased(samples)
         levels = (samples / numpy.abs(samples).max() * volume * 32767).astype("<i2").tobytes()
         with wave.open(str(cls.FOLDER / f"{name}.wav"), "wb") as file:
             file.setnchannels(1)
@@ -126,8 +136,8 @@ class Sounds:
         cls.write("rank", cls.chime(1.3, 5, ((523.3, 0), (659.3, 0.1), (784, 0.2), (1046.5, 0.32))), 0.65)
         cls.write("go", cls.chime(0.8, 7, ((784, 0), (1046.5, 0.12))), 0.65)
         cls.write("pop", cls.pop(), 0.8)
-        cls.write("engine", cls.engine(), 0.5)
-        cls.write("wind", cls.wind(), 0.5)
+        cls.write("engine", cls.engine(), 0.5, loops=True)
+        cls.write("wind", cls.wind(), 0.5, loops=True)
 
 
 if __name__ == "__main__":
