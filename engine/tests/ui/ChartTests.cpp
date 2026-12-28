@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -14,7 +15,9 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
@@ -122,6 +125,22 @@ TEST_F(ChartTest, StandsTheBarsOnTheBaselineOfZero) {
     EXPECT_LT(bars[0].x, bars[1].x);
 }
 
+// A bar whose sides fall between two pixels shows blurred beside a sharp one, so every side lies on a pixel at any scale of the UI and every bar takes the same width.
+TEST_F(ChartTest, StandsTheBarsOnWholePixelsAtAFractionalScale) {
+    getUi().setScaling({.mode = Scaling::Mode::Design, .factor = 1.37F});
+    mountChart(R"("series": [{"id": "energy", "type": "bar", "color": ")" + std::string(kBarColor) + R"(", "values": [19, 23.2, 17.4, 21.1, 25.7, 21.7, 13]}])");
+    const std::vector<math::Rect2D> bars = getBars();
+    ASSERT_EQ(bars.size(), 7U);
+    const math::Vec2 density = getUi().getBackend().getDensity();
+    for (const math::Rect2D& bar : bars) {
+        for (const float edge : {bar.x * density.x, bar.getRight() * density.x, bar.y * density.y, bar.getBottom() * density.y}) {
+            EXPECT_NEAR(edge, std::round(edge), 0.02F);
+        }
+
+        EXPECT_NEAR(bar.width, bars.front().width, 0.01F);
+    }
+}
+
 TEST_F(ChartTest, FillsAnAreaFromTheBaselineOfZero) {
     // A line keeps its lowest value at the bottom of the plot, while an area holds zero in its range, so the same values stand higher.
     auto line = mountChart(R"("series": [{"id": "visits", "values": [2, 4]}])");
@@ -141,9 +160,10 @@ TEST_F(ChartTest, CountsTheSamplesOfAHistogramIntoBinsOfEqualWidth) {
     auto gui = mountChart(R"("bins": 3, "series": [{"id": "ages", "type": "histogram", "color": ")" + std::string(kBarColor) + R"(", "values": [1, 2, 2, 3, 3, 3]}])");
     const std::vector<math::Rect2D> bars = getBars();
     ASSERT_EQ(bars.size(), 3U);
-    EXPECT_NEAR(bars[1].height, bars[0].height * 2.0F, 0.5F);
-    EXPECT_NEAR(bars[2].height, bars[0].height * 3.0F, 0.5F);
-    EXPECT_NEAR(bars[2].height, getPlot(*gui).height, 0.5F);
+    const float tallest = getPlot(*gui).height;
+    EXPECT_NEAR(bars[0].height, tallest / 3.0F, 0.5F);
+    EXPECT_NEAR(bars[1].height, tallest * 2.0F / 3.0F, 0.5F);
+    EXPECT_NEAR(bars[2].height, tallest, 0.5F);
     EXPECT_NEAR(bars[0].width, bars[2].width, 0.01F);
     EXPECT_LT(bars[0].x, bars[1].x);
 }

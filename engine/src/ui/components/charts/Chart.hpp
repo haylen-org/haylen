@@ -183,6 +183,7 @@ class Chart final : public Component {
     void paintSlotAxis(Painter& painter, Context& context, const Areas& areas);
     void paintAreas(Painter& painter, Context& context, const math::Rect2D& plot);
     void paintBars(Painter& painter, Context& context, const math::Rect2D& plot);
+    [[nodiscard]] static float roundLength(float length, float density) noexcept;
     void paintLines(Painter& painter, Context& context, const math::Rect2D& plot);
     void paintPoints(Painter& painter, Context& context, const math::Rect2D& plot);
     void collectLine(Context& context, const math::Rect2D& plot, const Series& entry);

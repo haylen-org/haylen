@@ -894,13 +894,14 @@ void Chart::paintValueAxis(Painter& painter, Context& context, const Areas& area
     const math::Rect2D& plot = areas.plot;
     const Ticks ticks = getTicks(range, plot.height, kValueSpacing);
     const float line = Typography::getLineHeight(context, Theme::Font::Caption);
-    const float border = context.getMetric(Theme::Metric::BorderWidth);
+    const float density = context.getBackend().getDensity().y;
+    const float border = roundLength(context.getMetric(Theme::Metric::BorderWidth), density);
     const math::Color grid = context.getColor(Theme::Color::Border);
     const math::Color label = context.getColor(Theme::Color::TextMuted);
     for (int index = 0; index < getTickCount(ticks, range); ++index) {
         const double at = ticks.first + ticks.step * index;
         const float y = toY(plot, at);
-        Widgets::line(painter, {plot.x, y}, {plot.getRight(), y}, border, grid);
+        painter.drawShape({.bounds = {plot.x, LayoutContext::roundTo(y, density), plot.width, border}, .color = grid});
 
         std::string& shown = context.getFrameText();
         appendTick(shown, at, ticks.decimals);
@@ -977,7 +978,7 @@ void Chart::paintAreas(Painter& painter, Context& context, const math::Rect2D& p
     }
 }
 
-// The bars of one slot stand side by side across a share of its width, from the baseline to their values, with the corners away from the baseline rounded, and the bins of histograms fill nearly their whole width.
+// The bars of one slot stand side by side across a share of its width, from the baseline to their values, with the corners away from the baseline rounded, and the bins of histograms fill nearly their whole width. Their edges lie on whole pixels of the screen, so every bar is as wide and as sharp as the next one.
 void Chart::paintBars(Painter& painter, Context& context, const math::Rect2D& plot) {
     const bool histogram = hasType(SeriesType::Histogram);
     const SeriesType drawn = histogram ? SeriesType::Histogram : SeriesType::Bar;
@@ -988,9 +989,10 @@ void Chart::paintBars(Painter& painter, Context& context, const math::Rect2D& pl
 
     const auto slot = static_cast<float>(getContentWidth(plot) / (domain.high - domain.low) * getSlotWidth());
     const float group = slot * (histogram ? kBinShare : kBarShare);
-    const float width = group / bars;
+    const math::Vec2 density = context.getBackend().getDensity();
+    const float width = roundLength(group / bars, density.x);
     const float radius = std::min(kBarRadius, width * 0.5F);
-    const float zeroLine = toY(plot, std::clamp(0.0, range.low, range.high));
+    const float zeroLine = LayoutContext::roundTo(toY(plot, std::clamp(0.0, range.low, range.high)), density.y);
     const bool mirrored = context.isRightToLeft();
     const auto [from, to] = getShownSlots(context, plot);
     float placed = 0.0F;
@@ -1001,18 +1003,18 @@ void Chart::paintBars(Painter& painter, Context& context, const math::Rect2D& pl
         }
 
         const math::Color color = getColor(context, index);
-        const float along = width * placed - group * 0.5F;
+        const float along = width * (mirrored ? bars - placed - 1.0F : placed);
         for (std::size_t at = from; at <= to; ++at) {
             const std::optional<float> value = getSlotValue(entry, at);
             if (!value) {
                 break;
             }
 
-            const float top = toY(plot, *value);
-            const float center = toX(context, plot, getSlotCenter(at));
-            const math::Rect2D laid{mirrored ? center - along - width : center + along, std::min(top, zeroLine), width, std::fabs(zeroLine - top)};
+            const bool rising = *value > 0.0F;
+            const float height = std::fabs(LayoutContext::roundTo(toY(plot, *value), density.y) - zeroLine);
+            const float start = LayoutContext::roundTo(toX(context, plot, getSlotCenter(at)) - width * bars * 0.5F, density.x);
+            const math::Rect2D laid{start + along, rising ? zeroLine - height : zeroLine, width, height};
             if (laid.height > 0.0F) {
-                const bool rising = top < zeroLine;
                 const float upper = rising ? radius : 0.0F;
                 const float lower = rising ? 0.0F : radius;
                 painter.drawShape({.bounds = laid, .radii = {upper, upper, lower, lower}, .color = color});
@@ -1021,6 +1023,11 @@ void Chart::paintBars(Painter& painter, Context& context, const math::Rect2D& pl
 
         placed += 1.0F;
     }
+}
+
+// A length of less than a pixel, such as the bars of thousands of values, stays as it is, since whole pixels would lay it over its neighbors.
+float Chart::roundLength(float length, float density) noexcept {
+    return length * density < 1.0F ? length : LayoutContext::roundTo(length, density);
 }
 
 // Lines and the edges of areas draw as one stroke each, through the middle of their slots when the chart has bars and from one edge of the plot to the other otherwise.
