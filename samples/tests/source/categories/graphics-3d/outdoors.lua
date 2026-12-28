@@ -108,7 +108,27 @@ function outdoors.array(size, layers, colorSpace)
     return texture
 end
 
--- An atlas of the views of a tree around it in one row of the frames, each frame a trunk under a crown whose lit side turns with the view, whose alpha covers the texels on its edges by their share, so the cut of the mask follows the outline smoothly at any size.
+-- The skirts of a pine from the lowest one up: the height of each edge and the half of its width as shares of the picture, and how high each one rises to its tip.
+outdoors.skirts = {{edge = 0.16, reach = 0.46}, {edge = 0.34, reach = 0.38}, {edge = 0.52, reach = 0.29}, {edge = 0.69, reach = 0.19}}
+outdoors.skirtRise = 0.3
+
+-- How far a pine reaches to the side at a height of its picture, and how light its branches are there: a skirt is the lightest at its edge and lies in the shadow of the one over it near its top. The edges hang down in points, which the place `u` across the picture and the turn of the view move.
+function outdoors.skirtAt(u, v, turn)
+    local half, light = 0, 0
+    for _, skirt in ipairs(outdoors.skirts) do
+        local hang = 0.022 * math.cos((u / skirt.reach + turn) * 9)
+        local rise = (v - skirt.edge - hang) / outdoors.skirtRise
+        if rise >= 0 and rise < 1 then
+            local width = skirt.reach * (1 - rise) ^ 0.85
+            if math.abs(u) < width + 0.02 then
+                half, light = math.max(half, width), 1 - 0.45 * rise
+            end
+        end
+    end
+    return half, light
+end
+
+-- An atlas of the views of a pine around it in one row of the frames, each frame a trunk under four skirts of branches whose lit side turns with the view, whose alpha covers the texels on its edges by their share, so the cut of the mask follows the outline smoothly at any size.
 function outdoors.treeAtlas(frames, width, height)
     local bytes = {}
     for y = height - 1, 0, -1 do
@@ -116,16 +136,16 @@ function outdoors.treeAtlas(frames, width, height)
             local frame = x // width
             local u = ((x % width) + 0.5) / width - 0.5
             local v = (y + 0.5) / height
-            local light = 0.6 + 0.4 * math.cos(frame / frames * 2 * math.pi + u * 3)
-            local side = ((1 - v) * 0.55 - math.abs(u)) * width + 0.5
-            local bottom = (v - 0.25) * height + 0.5
-            local crown = math.max(0, math.min(1, side, bottom))
-            local trunk = v < 0.3 and math.max(0, math.min(1, (0.05 - math.abs(u)) * width + 0.5)) or 0
+            local turn = frame / frames * 2 * math.pi
+            local half, shade = outdoors.skirtAt(u, v, turn)
+            local light = (0.68 + 0.32 * math.cos(turn + u * 3)) * shade
+            local crown = half > 0 and math.max(0, math.min(1, (half - math.abs(u)) * width + 0.5)) or 0
+            local trunk = v < 0.24 and math.max(0, math.min(1, (0.045 - math.abs(u)) * width + 0.5)) or 0
             local alpha = math.floor(255 * math.max(crown, trunk) + 0.5)
             if trunk > crown then
-                bytes[#bytes + 1] = string.char(90, 60, 35, alpha)
+                bytes[#bytes + 1] = string.char(104, 68, 42, alpha)
             else
-                bytes[#bytes + 1] = string.char(math.floor(40 * light), math.floor(110 * light), math.floor(45 * light), alpha)
+                bytes[#bytes + 1] = string.char(math.floor(14 + 40 * light), math.floor(22 + 104 * light), math.floor(18 + 38 * light), alpha)
             end
         end
     end
