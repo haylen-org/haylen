@@ -1,6 +1,5 @@
--- Guards run by behavior trees: they chase the player when they see it past the walls, rest when their energy runs low and patrol their posts otherwise.
+-- Guards with lanterns in the yard of a castle at night, each driven by a behavior tree of its own: they patrol their posts, chase the intruder they see past the walls and rest at a fire when their energy runs low.
 local ai = require('haylen.ai')
-local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -10,6 +9,8 @@ local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
+local Cover = require('categories.algorithms.cover')
+local Props = require('categories.algorithms.props')
 
 local BehaviorTree = haylen.class('BehaviorTree', AlgorithmTest)
 
@@ -23,9 +24,13 @@ guard:tick(dt)  -- Starts over from the root once a branch finishes.]]
 
 local kSight = 300
 local kSpeed = 150
+local kCatch = 76
 local kWalls = {{{-300, -250}, {-300, 100}}, {{100, -100}, {400, -100}}, {{0, 150}, {0, 380}}, {{-600, 0}, {-420, 0}}, {{450, 100}, {650, 250}}}
 local kRest = {{-650, -330}, {650, 330}}
-local kArena = {-780, -410, 1560, 820}
+local kArena = {-776, -412, 1552, 824}
+-- The walls of the yard draw this thick, and barrels and crates stand along its edges, out of every way.
+local kThick = 34
+local kStores = {{'barrel', -250, -352, 74}, {'barrel', -196, -344, 74}, {'crate', 420, -356, 66}, {'crate', 90, 372, 66}, {'barrel', -90, 366, 74}, {'chest', -700, 110, 66}, {'crate', 724, 80, 66}, {'barrel', -640, 372, 74}}
 local kGuards = 4
 
 function BehaviorTree.moveToward(board, target, dt, speed)
@@ -39,6 +44,16 @@ function BehaviorTree.moveToward(board, target, dt, speed)
     board.position = board.position + offset / distance * step
     board.heading = offset:angle()
     return false
+end
+
+-- Runs after the player up to an arm's length away, and keeps looking at it there.
+function BehaviorTree.chase(board, dt)
+    local player = board.player
+    if board.position:distance(player) > kCatch then
+        BehaviorTree.moveToward(board, {player.x, player.y}, dt, kSpeed * 1.5)
+    else
+        board.heading = (player - board.position):angle()
+    end
 end
 
 -- Sight needs the player in range and no wall on the segment between them.
@@ -58,7 +73,7 @@ function BehaviorTree.tree()
             ai.action(function(board, dt)
                 board.state = 'Chasing'
                 board.energy = math.max(0, board.energy - dt * 0.12)
-                BehaviorTree.moveToward(board, {board.player.x, board.player.y}, dt, kSpeed * 1.5)
+                BehaviorTree.chase(board, dt)
             end),
             ai.succeeder(ai.cooldown(ai.action(function(board) board.shouts = board.shouts + 1 end), 2)),
         }),
@@ -98,7 +113,7 @@ end
 
 function BehaviorTree:enter()
     self:frame{
-        hint = 'The intruder in red follows the pointer. Each guard ticks its own tree, patrols its posts, chases the intruder it sees past the walls, shouting at most every two seconds, and rests at a campfire when its energy runs low. R or the X button resets the trees.',
+        hint = 'The intruder in red follows the pointer through the yard of a castle. Each guard ticks its own tree, patrols its posts, chases the intruder it sees past the walls, shouting at most every two seconds, and rests at a fire when its energy runs low. R or the X button resets the trees.',
         code = BehaviorTree.code,
         controls = {
             ui.button{id = 'tired', text = 'Tire every guard', onClick = function() self:tire() end},
@@ -107,8 +122,11 @@ function BehaviorTree:enter()
         },
         focus = 'tired',
     }
-    self.art = Art()
-    self.campfire = assets.texture('effects/campfire.png', {filter = 'linear'})
+    self.art, self.props = Art(), Props()
+    self.floor, self.walls = Cover('stone'), Cover('rock')
+    for _, wall in ipairs(kWalls) do
+        self.walls:addOutlines(m.polygon.stroke({wall[1], wall[2]}, kThick, {join = 'round', cap = 'round'}))
+    end
     local glow = graphics.newImage(128, 128)
     glow:fillGradient({kind = 'radial', stops = {{0, '#FFFFFFFF'}, {1, '#00FFFFFF'}}})
     self.glow = graphics.newTexture(glow, {filter = 'linear'})
@@ -191,43 +209,58 @@ function BehaviorTree:show(index, board)
     end
 end
 
--- The guards walk a courtyard with walls and two campfires to rest at, each with a cone of sight that fades with distance and turns red while it chases.
+-- The yard lies in the night with its walls, its stores and two fires to rest at, and every guard lights a cone of it with the lantern, whose light turns red while the guard chases.
 function BehaviorTree:draw(area)
-    graphics2d.drawShape(kArena, {radius = 18, color = '#FF26303F', borderWidth = 4, borderColor = '#FF3A4560', layer = -2})
-    for _, wall in ipairs(kWalls) do
-        graphics2d.drawStroke({wall[1][1], wall[1][2], wall[2][1], wall[2][2]}, {width = 16, color = '#FF15172A', cap = 'round', layer = 1})
-        graphics2d.drawStroke({wall[1][1], wall[1][2], wall[2][1], wall[2][2]}, {width = 10, color = '#FF8D97B5', cap = 'round', layer = 1})
+    self.floor:paint(kArena[1], kArena[2], kArena[3], kArena[4], -2, '#FF6E7096')
+    Art.frame(kArena, 2000)
+    self.walls:draw(10, {height = 16, side = '#FF55507A', lineWidth = 3, line = Art.outline, shadow = 14, color = '#FFC0BCDC'})
+    for _, store in ipairs(kStores) do
+        Art.shadow(store[2], store[3], store[4], 4)
+        self.props:draw(store[1], store[2], store[3] + 6, store[4], BehaviorTree.depth(store[3]), false, '#FFC8C4E0')
     end
     for _, bed in ipairs(kRest) do
-        graphics2d.draw(self.campfire, bed[1], bed[2] + 24, {width = 120, height = 75, pivotY = 1, layer = BehaviorTree.depth(bed[2])})
-        self.art:label('Rest spot', bed[1], bed[2] + 44, 18, '#FFE8EAF2', 1000)
+        self.props:draw('campfire', bed[1], bed[2] + 30, 116, BehaviorTree.depth(bed[2]))
+        self.art:label('Rest spot', bed[1], bed[2] + 50, 20, '#FFFFE0B0', 1990)
     end
+
     graphics2d.pushClip(kArena)
+    for _, bed in ipairs(kRest) do
+        self:light(bed[1], bed[2], 210, '#90FFB050', 0, m.tau)
+    end
     for _, guard in ipairs(self.guards) do
         local board = guard.blackboard
-        local x, y = board.position.x, board.position.y
         local chasing = board.state == 'Chasing'
-        graphics2d.drawShape({x - kSight, y - kSight, kSight * 2, kSight * 2}, {kind = 'ellipse', startAngle = board.heading - 0.6, sweep = 1.2, texture = self.glow, color = chasing and '#70F0473E' or '#38FFFFFF', layer = 0})
+        self:light(board.position.x, board.position.y, kSight, chasing and '#E0FF4A3E' or '#D0FFE08A', board.heading - 0.6, 1.2)
     end
     graphics2d.popClip()
     for _, guard in ipairs(self.guards) do
-        local board = guard.blackboard
-        local x, y = board.position.x, board.position.y
-        local depth = BehaviorTree.depth(y)
-        Art.shadow(x, y, 46, depth - 1)
-        self.art:character(x, y + 6, 104, board.state == 'Resting' and 'violet' or 'blue', depth, math.cos(board.heading) < 0)
-        graphics2d.drawShape({x - 30, y + 14, 60, 9}, {radius = 4.5, color = '#D0151824', layer = 1001})
-        graphics2d.drawShape({x - 30, y + 14, math.max(9, 60 * board.energy), 9}, {radius = 4.5, color = '#FF6FDCA0', layer = 1002})
-        self.art:label(board.state, x, y + 44, 18, board.state == 'Chasing' and '#FFFF8A84' or '#FFE8EAF2', 1003)
+        self:drawGuard(guard.blackboard)
     end
     local intruder = self.intruder
     Art.shadow(intruder.x, intruder.y, 46, BehaviorTree.depth(intruder.y) - 1)
     self.art:character(intruder.x, intruder.y + 6, 104, 'red', BehaviorTree.depth(intruder.y))
 end
 
--- Things lower in the courtyard draw in front of the ones behind them.
+-- Lights a sector of the floor that fades with distance.
+function BehaviorTree:light(x, y, radius, color, start, sweep)
+    graphics2d.drawShape({x - radius, y - radius, radius * 2, radius * 2}, {kind = 'ellipse', startAngle = start, sweep = sweep, texture = self.glow, color = color, blend = 'screen', layer = 0})
+end
+
+-- Draws a guard over a bar of its energy and the name of what it does.
+function BehaviorTree:drawGuard(board)
+    local x, y = board.position.x, board.position.y
+    local depth = BehaviorTree.depth(y)
+    local chasing, resting = board.state == 'Chasing', board.state == 'Resting'
+    Art.shadow(x, y, 50, depth - 1)
+    self.props:draw('guard', x, y + 6, 104, depth, math.cos(board.heading) < 0, resting and '#FFB0B8E0' or nil)
+    graphics2d.drawShape({x - 32, y + 14, 64, 11}, {radius = 5.5, color = '#E0151824', layer = 1991})
+    graphics2d.drawShape({x - 32, y + 14, math.max(11, 64 * board.energy), 11}, {radius = 5.5, color = board.energy < 0.3 and '#FFFFC93C' or '#FF6FDCA0', layer = 1992})
+    self.art:label(board.state, x, y + 46, 20, chasing and '#FFFF8A84' or '#FFE8EAF2', 1993)
+end
+
+-- Things lower in the yard draw in front of the ones behind them.
 function BehaviorTree.depth(y)
-    return math.floor(y + 500)
+    return 20 + math.floor(y + 500)
 end
 
 return BehaviorTree

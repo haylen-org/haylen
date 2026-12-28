@@ -25,7 +25,7 @@ return {
         {code = 'ALG-020', dimension = '2d', title = 'Polygon booleans', description = 'Union, difference, intersection, exclusion, offsets and convex decomposition of cookie dough with holes.', module = 'polygons'},
         {code = 'ALG-021', dimension = '2d', title = 'Marching squares', description = 'The coasts of a land that you raise from the sea, traced from its heights and simplified with Ramer-Douglas-Peucker.', module = 'marching-squares'},
         {code = 'ALG-022', dimension = '2d', title = 'Splines', description = 'A race track along Catmull-Rom, Bezier and B-spline curves that a car drives at a steady speed.', module = 'splines'},
-        {code = 'ALG-023', dimension = '2d', title = 'Behavior trees', description = 'Guards that patrol, chase what they see and rest, driven by behavior trees.', module = 'behavior-tree'},
+        {code = 'ALG-023', dimension = '2d', title = 'Behavior trees', description = 'Guards with lanterns that patrol the yard of a castle, chase the intruder they see and rest at a fire, driven by behavior trees.', module = 'behavior-tree'},
         {code = 'ALG-024', dimension = '2d', title = 'Utility AI', description = 'Villagers that weigh hunger, energy and fun with response curves.', module = 'utility'},
         {code = 'ALG-025', dimension = '2d', title = 'Influence maps', description = 'Two armies spread their threat over a map and read it to advance or retreat.', module = 'influence'},
         {code = 'ALG-026', dimension = '2d', title = 'Ray casts without physics', description = 'Rays against segments, rectangles, circles, polygons, chains, grids and spatial trees, with bounces and fans.', module = 'raycasts'},

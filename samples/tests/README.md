@@ -758,7 +758,7 @@ Path finding, spatial queries, procedural generation, geometry, game AI and conv
 | `ALG-020` | Polygon booleans | Union, difference, intersection, exclusion, offsets and convex decomposition of cookie dough with holes. |  |
 | `ALG-021` | Marching squares | The coasts of a land that you raise from the sea, traced from its heights and simplified with Ramer-Douglas-Peucker. |  |
 | `ALG-022` | Splines | A race track along Catmull-Rom, Bezier and B-spline curves that a car drives at a steady speed. |  |
-| `ALG-023` | Behavior trees | Guards that patrol, chase what they see and rest, driven by behavior trees. |  |
+| `ALG-023` | Behavior trees | Guards with lanterns that patrol the yard of a castle, chase the intruder they see and rest at a fire, driven by behavior trees. |  |
 | `ALG-024` | Utility AI | Villagers that weigh hunger, energy and fun with response curves. |  |
 | `ALG-025` | Influence maps | Two armies spread their threat over a map and read it to advance or retreat. |  |
 | `ALG-026` | Ray casts without physics | Rays against segments, rectangles, circles, polygons, chains, grids and spatial trees, with bounces and fans. |  |
