@@ -958,6 +958,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/RecordingNativeViews.cpp
   support/ShaderPackages.cpp
   support/SpzFiles.cpp
+  support/OggPages.cpp
   support/PhysicsQuery3DInputs.cpp
   support/PhysicsShapeInputs.cpp
   support/PortableStates3D.cpp

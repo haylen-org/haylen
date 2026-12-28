@@ -32,7 +32,8 @@ void VorbisStream::Closer::operator()(stb_vorbis* value) const noexcept {
 }
 
 std::uint64_t VorbisStream::getLength() {
-    return index.readLength();
+    const std::optional<OggPage> last = index.readLast();
+    return last ? last->getGranule() : 0;
 }
 
 std::uint64_t VorbisStream::read(std::span<float> target) {

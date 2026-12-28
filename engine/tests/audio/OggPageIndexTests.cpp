@@ -10,6 +10,7 @@
 #include "audio/OggPageIndex.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "support/AudioFiles.hpp"
+#include "support/OggPages.hpp"
 
 namespace haylen::audio {
 
@@ -23,13 +24,8 @@ class OggPageIndexTest : public ::testing::Test {
     // The audio pages of a whole file, found by walking its pages from the first, with the granule position of each.
     [[nodiscard]] static std::vector<OggPageIndex::Page> walk(const std::vector<std::uint8_t>& file) {
         std::vector<OggPageIndex::Page> pages;
-        for (std::size_t offset = 0; offset + 27 <= file.size();) {
+        for (const std::size_t offset : test::OggPages::find(file)) {
             const std::size_t count = file[offset + 26];
-            std::size_t size = 27 + count;
-            for (std::size_t segment = 0; segment < count; ++segment) {
-                size += file[offset + 27 + segment];
-            }
-
             std::uint64_t granule = 0;
             for (std::size_t index = 8; index-- > 0;) {
                 granule = (granule << 8U) | file[offset + 6 + index];
@@ -38,27 +34,9 @@ class OggPageIndexTest : public ::testing::Test {
             if (count > 0 && file[offset + 26 + count] < 255 && granule > 0 && granule != ~std::uint64_t{0}) {
                 pages.push_back({offset, granule});
             }
-
-            offset += size;
         }
 
         return pages;
-    }
-
-    // Writes the checksum of the page at the offset, which covers the whole page with the bytes of the checksum as zeros.
-    static void sign(std::vector<std::uint8_t>& file, std::size_t offset, std::size_t size) {
-        std::fill_n(file.begin() + static_cast<std::ptrdiff_t>(offset + 22), 4, std::uint8_t{0});
-        std::uint32_t value = 0;
-        for (std::size_t index = offset; index < offset + size; ++index) {
-            value ^= static_cast<std::uint32_t>(file[index]) << 24U;
-            for (int bit = 0; bit < 8; ++bit) {
-                value = (value & 0x80000000U) != 0 ? (value << 1U) ^ 0x04C11DB7U : value << 1U;
-            }
-        }
-
-        for (std::size_t index = 0; index < 4; ++index) {
-            file[offset + 22 + index] = static_cast<std::uint8_t>(value >> (8 * index));
-        }
     }
 
     // The page that a search for the frame should find: the last one that ends at or before it.
@@ -99,7 +77,9 @@ TEST_F(OggPageIndexTest, FindsTheLastPageBeforeAFrameInAFileItNeverRead) {
     }
 
     EXPECT_FALSE(index.find(pages.front().frames - 1));
-    EXPECT_EQ(index.readLength(), pages.back().frames);
+    const std::optional<OggPage> last = index.readLast();
+    ASSERT_TRUE(last);
+    EXPECT_EQ(last->getGranule(), pages.back().frames);
 }
 
 TEST_F(OggPageIndexTest, SkipsBytesInsidePagesThatOnlyLookLikeAPage) {
@@ -117,7 +97,7 @@ TEST_F(OggPageIndexTest, SkipsBytesInsidePagesThatOnlyLookLikeAPage) {
             damaged[fake + 6] ^= 0x40U;
         }
 
-        sign(damaged, real, end - real);
+        test::OggPages::sign(damaged, real);
     }
 
     const std::shared_ptr<io::PackageReader> reader = makeReader(damaged);
@@ -158,7 +138,7 @@ TEST_F(OggPageIndexTest, ReadsDamagedFilesWithoutFailing) {
         const std::shared_ptr<io::PackageReader> reader = makeReader(bytes);
         OggPageIndex index(*reader);
         EXPECT_NO_THROW(static_cast<void>(OggPageIndex::startsWith(*reader, std::span(file).first(7))));
-        EXPECT_NO_THROW(static_cast<void>(index.readLength()));
+        EXPECT_NO_THROW(static_cast<void>(index.readLast()));
         index.restart(0);
         index.record(0, bytes);
 

@@ -366,6 +366,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/MixerService.cpp
   src/audio/MixerState.cpp
   src/audio/MixerValues.cpp
+  src/audio/OggPage.cpp
   src/audio/OggPageIndex.cpp
   src/audio/PanSpatializer.cpp
   src/audio/PitchShift.cpp

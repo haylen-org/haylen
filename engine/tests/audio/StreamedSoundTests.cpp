@@ -30,6 +30,7 @@
 #include "support/AudioFiles.hpp"
 #include "support/CountingPackage.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/OggPages.hpp"
 
 namespace haylen::audio {
 
@@ -90,32 +91,14 @@ class StreamedSoundTest : public MixerFixture {
         return std::make_shared<test::CountingPackage>(std::make_shared<io::MemoryPackage>("music", std::move(files)));
     }
 
-    // Writes a sample rate into the identification header on the first page of an Ogg Vorbis file and the checksum of that page again, as a hostile file would declare it.
+    // Writes a sample rate into the identification header on the first page of an Ogg Vorbis file, as a hostile file would declare it.
     [[nodiscard]] static std::vector<std::uint8_t> withSampleRate(std::vector<std::uint8_t> file, std::uint32_t rate) {
-        const std::size_t segments = file[26];
-        const std::size_t packet = 27 + segments;
-        std::size_t pageSize = packet;
-        for (std::size_t segment = 0; segment < segments; ++segment) {
-            pageSize += file[27 + segment];
-        }
-
+        const std::size_t packet = 27 + std::size_t{file[26]};
         for (std::size_t byte = 0; byte < 4; ++byte) {
             file[packet + 12 + byte] = static_cast<std::uint8_t>(rate >> (8 * byte));
         }
 
-        std::fill_n(file.begin() + 22, 4, std::uint8_t{0});
-        std::uint32_t checksum = 0;
-        for (std::size_t index = 0; index < pageSize; ++index) {
-            checksum ^= static_cast<std::uint32_t>(file[index]) << 24;
-            for (int bit = 0; bit < 8; ++bit) {
-                checksum = (checksum & 0x80000000U) != 0 ? (checksum << 1) ^ 0x04C11DB7U : checksum << 1;
-            }
-        }
-
-        for (std::size_t byte = 0; byte < 4; ++byte) {
-            file[22 + byte] = static_cast<std::uint8_t>(checksum >> (8 * byte));
-        }
-
+        test::OggPages::sign(file, 0);
         return file;
     }
 

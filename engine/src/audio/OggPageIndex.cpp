@@ -7,32 +7,16 @@
 
 namespace haylen::audio {
 
-consteval std::array<std::uint32_t, 256> OggPageIndex::makeChecksumTable() {
-    std::array<std::uint32_t, 256> table{};
-    for (std::uint32_t index = 0; index < table.size(); ++index) {
-        std::uint32_t value = index << 24U;
-        for (int bit = 0; bit < 8; ++bit) {
-            value = (value & 0x80000000U) != 0 ? (value << 1U) ^ 0x04C11DB7U : value << 1U;
-        }
-
-        table[index] = value;
-    }
-
-    return table;
-}
-
-const std::array<std::uint32_t, 256> OggPageIndex::kChecksumTable = makeChecksumTable();
-
 bool OggPageIndex::startsWith(io::PackageReader& reader, std::span<const std::uint8_t> bytes) {
-    std::array<std::uint8_t, kLargestHeader> start{};
+    std::array<std::uint8_t, OggPage::kLargestHeader> start{};
     const std::span<const std::uint8_t> head = std::span(start).first(reader.read(0, start));
-    if (!holdsHeader(head) || !parse(head)) {
+    const std::optional<OggPage> page = OggPage::holdsHeader(head) ? OggPage::parse(head) : std::nullopt;
+    if (!page) {
         return false;
     }
 
-    const std::size_t packet = kHeaderSize + head[kSegmentsOffset];
     std::vector<std::uint8_t> first(bytes.size());
-    return reader.read(packet, first) == first.size() && std::ranges::equal(first, bytes);
+    return reader.read(page->getHeaderSize(), first) == first.size() && std::ranges::equal(first, bytes);
 }
 
 OggPageIndex::OggPageIndex(io::PackageReader& value) : reader(value) {}
@@ -53,21 +37,21 @@ void OggPageIndex::record(std::uint64_t offset, std::span<const std::uint8_t> by
         }
 
         const std::span<const std::uint8_t> rest = bytes.subspan(static_cast<std::size_t>(*recording - offset));
-        if (!holdsHeader(rest)) {
+        if (!OggPage::holdsHeader(rest)) {
             return;
         }
 
-        const std::optional<Header> parsed = parse(rest);
+        const std::optional<OggPage> parsed = OggPage::parse(rest);
         if (!parsed) {
             recording.reset();
             return;
         }
 
-        if (parsed->resumable) {
-            add({*recording, parsed->granule});
+        if (isResumable(*parsed)) {
+            add({*recording, parsed->getGranule()});
         }
 
-        *recording += parsed->size;
+        *recording += parsed->getSize();
     }
 }
 
@@ -96,130 +80,92 @@ std::optional<OggPageIndex::Page> OggPageIndex::find(std::uint64_t frame) {
 
     // A short span is read header by header, since every page in it starts where the one before it ends.
     for (std::uint64_t offset = low; offset < high;) {
-        const std::optional<Header> parsed = readHeader(offset);
+        const std::optional<OggPage> parsed = readHeader(offset);
         if (!parsed) {
             break;
         }
 
-        if (parsed->resumable) {
-            if (parsed->granule > frame) {
+        if (isResumable(*parsed)) {
+            if (parsed->getGranule() > frame) {
                 break;
             }
 
-            best = Page{offset, parsed->granule};
+            best = Page{offset, parsed->getGranule()};
             add(*best);
         }
 
-        offset += parsed->size;
+        offset += parsed->getSize();
     }
 
     return best;
 }
 
-std::uint64_t OggPageIndex::readLength() {
+std::optional<OggPage> OggPageIndex::readLast() {
     const std::uint64_t size = reader.getSize();
-    pageBytes.resize(static_cast<std::size_t>(std::min<std::uint64_t>(size, kLargestPage)));
+    pageBytes.resize(static_cast<std::size_t>(std::min<std::uint64_t>(size, OggPage::kLargestPage)));
     reader.readExactly(size - pageBytes.size(), pageBytes);
 
     // The granule position of the last page that a packet ends on counts the frames up to the end of the file.
     for (std::size_t start = pageBytes.size(); start-- > 0;) {
         const std::span<const std::uint8_t> rest = std::span(pageBytes).subspan(start);
-        if (!holdsHeader(rest)) {
+        if (!OggPage::holdsHeader(rest)) {
             continue;
         }
 
-        const std::optional<Header> parsed = parse(rest);
-        if (parsed && parsed->size <= rest.size() && parsed->granule != kNoGranule && checksum(rest.first(static_cast<std::size_t>(parsed->size))) == readNumber(rest.subspan(kChecksumOffset), 4)) {
-            return parsed->granule;
+        const std::optional<OggPage> parsed = OggPage::parse(rest);
+        if (parsed && parsed->getGranule() != OggPage::kNoGranule && parsed->isIntact(rest)) {
+            return parsed;
         }
     }
 
-    return 0;
+    return std::nullopt;
 }
 
-std::optional<OggPageIndex::Header> OggPageIndex::parse(std::span<const std::uint8_t> bytes) {
-    if (!std::ranges::equal(bytes.first(kCapture.size()), kCapture) || bytes[kCapture.size()] != 0) {
-        return std::nullopt;
-    }
-
-    const std::size_t count = bytes[kSegmentsOffset];
-    const std::span<const std::uint8_t> lacing = bytes.subspan(kHeaderSize, count);
-    Header parsed;
-    parsed.granule = readNumber(bytes.subspan(kGranuleOffset), 8);
-    parsed.size = kHeaderSize + count;
-    for (const std::uint8_t length : lacing) {
-        parsed.size += length;
-    }
-
-    // A granule position of zero belongs to the header packets, after which decoding starts only from the start of the file.
-    parsed.resumable = count > 0 && lacing.back() < 255 && parsed.granule > 0 && parsed.granule <= kLargestFrames;
-    return parsed;
+// A granule position of zero belongs to the header packets, after which decoding starts only from the start of the file.
+bool OggPageIndex::isResumable(const OggPage& page) noexcept {
+    return page.endsPacket() && page.getGranule() > 0 && page.getGranule() <= kLargestFrames;
 }
 
-bool OggPageIndex::holdsHeader(std::span<const std::uint8_t> bytes) noexcept {
-    return bytes.size() >= kHeaderSize && bytes.size() >= kHeaderSize + bytes[kSegmentsOffset];
-}
-
-std::uint64_t OggPageIndex::readNumber(std::span<const std::uint8_t> bytes, std::size_t count) noexcept {
-    std::uint64_t value = 0;
-    for (std::size_t index = count; index-- > 0;) {
-        value = (value << 8U) | bytes[index];
-    }
-
-    return value;
-}
-
-// The checksum of a page covers the whole page with the bytes of the checksum itself as zeros.
-std::uint32_t OggPageIndex::checksum(std::span<const std::uint8_t> page) noexcept {
-    std::uint32_t value = 0;
-    for (std::size_t index = 0; index < page.size(); ++index) {
-        const std::uint8_t byte = index >= kChecksumOffset && index < kChecksumOffset + 4 ? 0 : page[index];
-        value = (value << 8U) ^ kChecksumTable[((value >> 24U) ^ byte) & 0xFFU];
-    }
-
-    return value;
-}
-
-std::optional<OggPageIndex::Header> OggPageIndex::readHeader(std::uint64_t offset) {
+std::optional<OggPage> OggPageIndex::readHeader(std::uint64_t offset) {
     const std::span<std::uint8_t> bytes = std::span(headerBytes).first(reader.read(offset, headerBytes));
-    return holdsHeader(bytes) ? parse(bytes) : std::nullopt;
+    return OggPage::holdsHeader(bytes) ? OggPage::parse(bytes) : std::nullopt;
 }
 
 // Reads a whole page and checks its checksum, which tells a page from bytes inside a packet that only look like one.
-std::optional<OggPageIndex::Header> OggPageIndex::readCheckedPage(std::uint64_t offset) {
-    const std::optional<Header> parsed = readHeader(offset);
-    if (!parsed || offset + parsed->size > reader.getSize()) {
+std::optional<OggPage> OggPageIndex::readCheckedPage(std::uint64_t offset) {
+    const std::optional<OggPage> parsed = readHeader(offset);
+    if (!parsed || offset + parsed->getSize() > reader.getSize()) {
         return std::nullopt;
     }
 
-    pageBytes.resize(static_cast<std::size_t>(parsed->size));
+    pageBytes.resize(static_cast<std::size_t>(parsed->getSize()));
     reader.readExactly(offset, pageBytes);
-    return checksum(pageBytes) == readNumber(std::span(pageBytes).subspan(kChecksumOffset), 4) ? parsed : std::nullopt;
+    return parsed->isIntact(pageBytes) ? parsed : std::nullopt;
 }
 
 // Finds the first page after which decoding can start between two offsets of the file, and records it.
 std::optional<OggPageIndex::Page> OggPageIndex::synchronize(std::uint64_t from, std::uint64_t to) {
     probeBytes.resize(kProbeSize);
     for (std::uint64_t offset = from; offset < to;) {
-        const std::size_t count = reader.read(offset, std::span(probeBytes).first(static_cast<std::size_t>(std::min<std::uint64_t>(kProbeSize, to - offset + kCapture.size() - 1))));
-        if (count < kCapture.size()) {
+        const std::size_t count = reader.read(offset, std::span(probeBytes).first(static_cast<std::size_t>(std::min<std::uint64_t>(kProbeSize, to - offset + OggPage::kCapture.size() - 1))));
+        if (count < OggPage::kCapture.size()) {
             return std::nullopt;
         }
 
-        for (std::size_t start = 0; start + kCapture.size() <= count && offset + start < to; ++start) {
-            if (!std::equal(kCapture.begin(), kCapture.end(), probeBytes.begin() + static_cast<std::ptrdiff_t>(start))) {
+        for (std::size_t start = 0; start + OggPage::kCapture.size() <= count && offset + start < to; ++start) {
+            if (!std::equal(OggPage::kCapture.begin(), OggPage::kCapture.end(), probeBytes.begin() + static_cast<std::ptrdiff_t>(start))) {
                 continue;
             }
 
-            std::optional<Header> parsed = readCheckedPage(offset + start);
+            std::optional<OggPage> parsed = readCheckedPage(offset + start);
             if (!parsed) {
                 continue;
             }
 
             // Once one page is found, the next pages start where each one ends.
             std::uint64_t at = offset + start;
-            while (parsed && !parsed->resumable) {
-                at += parsed->size;
+            while (parsed && !isResumable(*parsed)) {
+                at += parsed->getSize();
                 parsed = at < to ? readHeader(at) : std::nullopt;
             }
 
@@ -227,12 +173,12 @@ std::optional<OggPageIndex::Page> OggPageIndex::synchronize(std::uint64_t from, 
                 return std::nullopt;
             }
 
-            const Page found{at, parsed->granule};
+            const Page found{at, parsed->getGranule()};
             add(found);
             return found;
         }
 
-        offset += count - (kCapture.size() - 1);
+        offset += count - (OggPage::kCapture.size() - 1);
     }
 
     return std::nullopt;
