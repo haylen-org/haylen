@@ -37,6 +37,7 @@
 #include "haylen/lua/ValueCheck.hpp"
 #include "haylen/lua/ValueError.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/tweens/TweenClient.hpp"
 #include "haylen/tweens/TweenObject.hpp"
 #include "modules/TweenModule.hpp"
@@ -864,7 +865,7 @@ int TweenBinding::shake(lua_State* L) {
     return startReadyMade(L, {kShakeFields}, {"x", "y"}, [](Builder& builder, const haylen::core::Variant& current) {
         lua_State* state = builder.state;
         int vibrato = 10;
-        float randomness = 90.0F;
+        float randomness = haylen::math::Math::kHalfPi;
         auto seed = static_cast<std::uint32_t>(std::random_device{}());
         if (builder.fields) {
             builder.fields->read("vibrato", vibrato);

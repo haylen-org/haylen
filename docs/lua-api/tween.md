@@ -472,7 +472,7 @@ Shakes the fields `x` and `y` around their current values with a strength that f
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `vibrato` | integer | `10` | How many times it swings. A value below `1` raises `A shake needs a vibrato of at least 1.` |
-| `randomness` | number | `90` | How far each shake bends at random, in degrees from `0` to `180`. A `Vec2` swings about opposite to the shake before it, bent by up to this angle, and a number makes some swings shorter. Values outside the range stop at its ends. |
+| `randomness` | number | `math.pi / 2` | How far each shake bends at random, in radians from `0` to `math.pi`. A `Vec2` swings about opposite to the shake before it, bent by up to this angle, and a number makes some swings shorter. Values outside the range stop at its ends. |
 | `seed` | integer | random | A number from `0` to `4294967295` that makes the pattern repeat the same way every time. |
 
 ```lua
@@ -517,7 +517,7 @@ local cutscene = tween.timeline({
     onStep = function(step) print('Step ' .. step .. ' ended.') end,
     onComplete = function() print('The cutscene is over.') end,
 })
-cutscene:append(tween.to(door, 0.5, {angle = 90}))
+cutscene:append(tween.to(door, 0.5, {angle = math.rad(90)}))
     :append(tween.to(hero, 1, {x = 300}))
     :join(tween.to(hero, 0.3, {alpha = 1}))
     :append(0.25)
@@ -798,7 +798,7 @@ Jumps to the end in the direction the tween plays, which is the start for a twee
 local tween = require('haylen.tween')
 
 local door = {angle = 0}
-local opening = tween.to(door, 2, {angle = 90}, {onComplete = function() print('The door is open.') end})
+local opening = tween.to(door, 2, {angle = math.rad(90)}, {onComplete = function() print('The door is open.') end})
 
 opening:complete()
 print(door.angle) -- 90.0

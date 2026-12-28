@@ -50,7 +50,7 @@ std::shared_ptr<TweenMotion> TweenMotion::shake(int vibrato, float randomness, s
 
     auto motion = std::shared_ptr<TweenMotion>(new TweenMotion(Kind::Shake));
     motion->count = vibrato;
-    motion->amount = std::clamp(randomness, 0.0F, 180.0F);
+    motion->amount = std::clamp(randomness, 0.0F, math::Math::kPi);
     motion->seed = randomSeed;
     return motion;
 }
@@ -200,11 +200,11 @@ Variant TweenMotion::shakeOffsetAt(const Variant& strength, int index) const {
     const float random = hash(seed, static_cast<std::uint32_t>(index));
     if (strength.getKind() == Variant::Kind::Number) {
         const float sign = index % 2 == 0 ? 1.0F : -1.0F;
-        return Variant::fromNumber(static_cast<double>(sign * decay * (1.0F - 0.5F * random * amount / 180.0F)) * strength.getNumber());
+        return Variant::fromNumber(static_cast<double>(sign * decay * (1.0F - 0.5F * random * amount / math::Math::kPi)) * strength.getNumber());
     }
 
     const math::Vec2 reach = strength.getVec2();
-    const float angle = hash(seed, 0U) * math::Math::kTau + static_cast<float>(index) * math::Math::kPi + (random * 2.0F - 1.0F) * math::Math::radians(amount);
+    const float angle = hash(seed, 0U) * math::Math::kTau + static_cast<float>(index) * math::Math::kPi + (random * 2.0F - 1.0F) * amount;
     return Variant::fromVec2(math::Vec2{math::Math::cos(angle) * reach.x, math::Math::sin(angle) * reach.y} * decay);
 }
 

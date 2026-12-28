@@ -30,7 +30,7 @@ class TweenMotion final {
     // Follows a quadratic or cubic Bézier curve from the start to the end through one or two control points.
     [[nodiscard]] static std::shared_ptr<TweenMotion> bezier(std::vector<math::Vec2> controls);
 
-    // Shakes around the start value `vibrato` times with a strength that fades out. Randomness in degrees, from 0 to 180, bends the direction of each shake of a vector, and the random seed makes the pattern repeatable.
+    // Shakes around the start value `vibrato` times with a strength that fades out. The randomness is an angle in radians, from 0 to pi, that bends the direction of each shake of a vector, and the random seed makes the pattern repeatable.
     [[nodiscard]] static std::shared_ptr<TweenMotion> shake(int vibrato, float randomness, std::uint32_t randomSeed);
 
     // Springs toward the offset and back `vibrato` times, fading out. Elasticity, from 0 to 1, is how far it swings past the start on the way back.

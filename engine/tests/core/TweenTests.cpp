@@ -222,8 +222,8 @@ TEST(TweenMotionTest, FollowsShapesAndComesBack) {
     EXPECT_GT(cubic->getDistance(start, Variant::of(math::Vec2{100.0F, 0.0F})), 100.0F);
 
     // Shakes and punches return to the start, and a seed makes a shake repeatable.
-    const auto shake = TweenMotion::shake(10, 90.0F, 7U);
-    const auto sameShake = TweenMotion::shake(10, 90.0F, 7U);
+    const auto shake = TweenMotion::shake(10, math::Math::kHalfPi, 7U);
+    const auto sameShake = TweenMotion::shake(10, math::Math::kHalfPi, 7U);
     const Variant strength = Variant::fromVec2({5.0F, 5.0F});
     EXPECT_FLOAT_EQ(shake->evaluate(start, strength, 0.33F).getVec2().x, sameShake->evaluate(start, strength, 0.33F).getVec2().x);
     EXPECT_GT(shake->evaluate(start, strength, 0.1F).getVec2().getLength(), 0.1F);
@@ -247,7 +247,7 @@ TEST(TweenMotionTest, FollowsShapesAndComesBack) {
     EXPECT_FLOAT_EQ(jump->getDistance(start, Variant::of(math::Vec2{30.0F, 40.0F})), 50.0F);
 
     EXPECT_THROW(static_cast<void>(TweenMotion::jump(1.0F, 0)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(TweenMotion::shake(0, 90.0F, 1U)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::shake(0, math::Math::kHalfPi, 1U)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(TweenMotion::punch(0, 0.5F)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(TweenMotion::blink(0)), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(TweenMotion::path({}, false, false)), std::invalid_argument);
