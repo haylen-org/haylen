@@ -852,7 +852,7 @@ A patched package, such as SDL, keys its place in the cache with `haylen_patched
 | PCRE2 | 10.50 | BSD 3-clause. The regular expressions of the searches of text, compiled from its sources as `haylen-pcre2` with its generic configuration: only its library of 8-bit code units, with Unicode and without its compiler of machine code, since some platforms let no app make memory that runs. Every match runs within a bound of steps, depth and memory, so a pattern that backtracks without end fails instead of holding a thread. Only the class `text::Pattern` of `engine/src/text/` includes its header. |
 | BudouX | v0.10.2 | Apache 2.0. Only its Thai phrase model, a JSON file that the engine embeds to break Thai lines. |
 | fast_float | v8.3.3 | Headers only. It parses floating point numbers on every platform, since `std::from_chars` for floating point needs iOS, tvOS and macOS 26. |
-| miniaudio | 0.11.26 | Compiled as `haylen-miniaudio`, and the Vorbis decoder of stb in its `extras` folder as `haylen-stb-vorbis`, which only the plugin `haylen.audio.vorbis` links. |
+| miniaudio | 0.11.26 | Compiled as `haylen-miniaudio`, and the Vorbis decoder of stb in its `extras` folder as `haylen-stb-vorbis`, which only the plugin `haylen.audio.vorbis` links, with the [patches](#patches) of `engine/cmake/patches`. |
 | Box2D | v3.2.0 | With the [patches](#patches) of `engine/cmake/patches`. It picks its SIMD instructions when the app starts, AVX2 where the processor has it and SSE2 otherwise on x64, Neon on 64-bit ARM, plain math on 32-bit ARM and the SIMD of WebAssembly on the web. |
 | Jolt Physics | v5.7.0 | The built-in backend of 3D physics, in single precision with 32-bit object layers and in its cross-platform deterministic mode, so a world steps to the same state on every platform, with the [patches](#patches) of `engine/cmake/patches`. Its own job system, profiler, object streams, asserts and GPU compute stay out, and its debug renderer builds into every configuration, since the debug drawing `physics3d` draws through it in every build while the drawing is on. It compiles with RTTI, since classes of the engine derive from its classes, and without exceptions, as Jolt ships, so every function that the engine hands Jolt is `noexcept`. It picks its SIMD instructions when it compiles: SSE4.2 and POPCNT on x64, Neon on 64-bit ARM, plain math on 32-bit ARM and the SIMD of WebAssembly on the web. Its precompiled header stays off, so compiler caches keep its objects. |
 | Clipper2 | 2.0.1 | The polygon booleans, offsets and constrained triangulations of `math::Polygon2D`. A patch includes the header `iterator` in its core header, which uses `std::back_inserter` and which the standard library of Emscripten does not bring in through another header. |
@@ -1146,6 +1146,10 @@ The library ngtcp2 clears the secrets of a connection on Windows with `SecureZer
 #### ngtcp2-openssl-layer.patch
 
 The library ngtcp2 builds a crypto layer for each TLS library that it finds, and QuicTLS and LibreSSL carry the names of OpenSSL. So its configure warns that the layers of both are missing even where it found OpenSSL and builds the layer of OpenSSL, the one that the engine links. The patch keeps those two warnings for a build that has no layer of OpenSSL either.
+
+#### miniaudio-surround-vorbis.patch
+
+The Vorbis decoder of stb, which miniaudio keeps in its `extras` folder, reads the residue of channels that the encoder coded together. It bounds that residue by the size of two channels, whatever their number, so a file of three channels or more lost a part of its sound and read the rest from the wrong place. The patch bounds it by the number of channels that the residue holds, as the specification of Vorbis does, so the 5.1 of a file plays as it was encoded. The test `StreamedSoundTest.PlaysEachChannelOfASurroundFileThroughItsSpeaker` plays such a file.
 
 #### libdatachannel-sctp-lock.patch
 

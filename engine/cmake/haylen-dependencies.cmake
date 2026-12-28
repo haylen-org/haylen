@@ -425,10 +425,16 @@ CPMAddPackage(
 )
 haylen_license(fast-float NAME "fast_float" SPDX MIT FILES "${fast_float_SOURCE_DIR}/LICENSE-MIT" TARGETS haylen-fast-float PACKAGES fast_float)
 
+# The Vorbis decoder that miniaudio vendors takes the residue of any number of channels coded together as that of two, which cuts it short and breaks every sound of more than two channels, so a patch counts the channels.
+set(miniaudio_patches "${CMAKE_CURRENT_LIST_DIR}/patches/miniaudio-surround-vorbis.patch")
+set(miniaudio_hash 838ba55a21c9142adf7b76bdc4351e5cd8b7ae128f46b25ec25f94ae9969c600)
+haylen_patched_package_key(miniaudio_cache_key ${miniaudio_hash} ${miniaudio_patches})
 CPMAddPackage(
   NAME miniaudio
   URL "https://github.com/mackron/miniaudio/archive/refs/tags/0.11.26.tar.gz"
-  URL_HASH SHA256=838ba55a21c9142adf7b76bdc4351e5cd8b7ae128f46b25ec25f94ae9969c600
+  URL_HASH SHA256=${miniaudio_hash}
+  PATCHES ${miniaudio_patches}
+  CUSTOM_CACHE_KEY ${miniaudio_cache_key}
   DOWNLOAD_ONLY YES
 )
 haylen_license(miniaudio NAME "miniaudio" SPDX "Unlicense OR MIT-0" FILES "${miniaudio_SOURCE_DIR}/LICENSE" TARGETS haylen-miniaudio PACKAGES miniaudio)

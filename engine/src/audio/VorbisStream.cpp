@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "audio/OggChannels.hpp"
 #include "haylen/io/PackageReader.hpp"
 
 // The declarations of the Vorbis decoder that miniaudio compiles in `MiniaudioImpl.c`.
@@ -45,9 +46,10 @@ std::uint64_t VorbisStream::read(std::span<float> target) {
         }
 
         const std::size_t count = std::min(frames - done, packetFrames - packetTaken);
-        for (std::size_t frame = 0; frame < count; ++frame) {
-            for (std::size_t channel = 0; channel < channels; ++channel) {
-                target[(done + frame) * channels + channel] = packet[channel][packetTaken + frame];
+        for (std::size_t channel = 0; channel < channels; ++channel) {
+            const float* source = packet[OggChannels::toFile(channel, channels)] + packetTaken;
+            for (std::size_t frame = 0; frame < count; ++frame) {
+                target[(done + frame) * channels + channel] = source[frame];
             }
         }
 

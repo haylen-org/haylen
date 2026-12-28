@@ -1,12 +1,16 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -100,6 +104,21 @@ class StreamedSoundTest : public MixerFixture {
 
         test::OggPages::sign(file, 0);
         return file;
+    }
+
+    // How much of a channel sounds at a frequency, as the amplitude of that tone.
+    [[nodiscard]] static double measureTone(std::span<const float> samples, std::uint32_t channels, std::size_t channel, double frequency, double sampleRate) {
+        double sine = 0.0;
+        double cosine = 0.0;
+        const std::size_t frames = samples.size() / channels;
+        for (std::size_t frame = 0; frame < frames; ++frame) {
+            const double angle = 2.0 * std::numbers::pi * frequency * static_cast<double>(frame) / sampleRate;
+            const double sample = samples[frame * channels + channel];
+            sine += sample * std::sin(angle);
+            cosine += sample * std::cos(angle);
+        }
+
+        return 2.0 * std::hypot(sine, cosine) / static_cast<double>(frames);
     }
 
     // Tells whether the positions run on one frame at a time from the first, wrapping to the start of a file of the length.
@@ -448,6 +467,23 @@ TEST_F(StreamedSoundTest, ReadsTheLengthOfAnOggFileFromItsLastWholePage) {
     std::vector<std::uint8_t> garbage = file;
     std::fill(garbage.end() - 64, garbage.end(), std::uint8_t{'S'});
     EXPECT_LE(stream(makeReader(garbage)).getFrameCount(), whole);
+}
+
+// Each speaker of the file of 5.1 plays a tone of its own. The Ogg formats keep the center between the front pair and the low frequencies last, while the mixer keeps the front pair, the center, the low frequencies and the pair behind.
+TEST_F(StreamedSoundTest, PlaysEachChannelOfASurroundFileThroughItsSpeaker) {
+    static constexpr std::array<double, 6> kFrequencies{400.0, 600.0, 500.0, 60.0, 700.0, 800.0};
+    for (const std::string name : {"speakers.ogg"}) {
+        SCOPED_TRACE(name);
+        const Sound sound = decode(test::AudioFiles::read(name));
+        ASSERT_EQ(sound.getChannels(), 6U);
+        const std::vector<float>& samples = sound.getData()->getContent()->samples;
+        for (std::size_t channel = 0; channel < kFrequencies.size(); ++channel) {
+            for (std::size_t tone = 0; tone < kFrequencies.size(); ++tone) {
+                const double amplitude = measureTone(samples, 6, channel, kFrequencies[tone], sound.getSampleRate());
+                EXPECT_TRUE(tone == channel ? amplitude > 0.35 : amplitude < 0.02) << "Channel " << channel << " plays the tone of channel " << tone << " at " << amplitude << ".";
+            }
+        }
+    }
 }
 
 TEST_F(StreamedSoundTest, RefusesAFileWhoseHeaderDeclaresMoreFramesASecondThanItCanPlay) {
