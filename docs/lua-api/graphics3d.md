@@ -7757,7 +7757,7 @@ An ambient occlusion with options of its own, which darkens the ambient and hemi
 | --- | --- | --- | --- |
 | `radius` | number | `0.5` | The distance in meters within which surfaces hide one another, above 0. |
 | `intensity` | number | `1` | The strength of the darkening, 0 or more. |
-| `bias` | number | `0.05` | The share of the radius by which a surface must lie in front of a point of the hemisphere to hide it, from 0 up to 1, which keeps flat surfaces from darkening themselves. |
+| `bias` | number | `0.05` | The share of the radius by which a surface must stand above the plane of a point to hide its sky from the points of the hemisphere, from 0 up to 1, which keeps flat surfaces from darkening themselves. |
 | `method` | string or `nil` | `nil` | `'horizons'` or `'hemisphere'`, or `nil` for the horizons on the modern tier and the hemisphere on the portable tier. An unknown method raises an error that names it. |
 | `history` | number | `0.9` | The share of the history of the horizons that each frame keeps, from 0 to 0.98. |
 

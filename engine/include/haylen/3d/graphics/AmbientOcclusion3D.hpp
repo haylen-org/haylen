@@ -15,7 +15,7 @@
 
 namespace haylen::graphics3d {
 
-// The ambient occlusion of the surfaces of 3D views, which darkens the light of the sky, the ambient and hemisphere lights, in creases, corners and the gaps between objects, where the surfaces around a point hide much of the sky above it. It measures at half the size of the view either by the horizons that the surfaces around each point raise along two slices of its hemisphere, which give the share of the cosine-weighted sky it sees and which a denoiser gathers over the frames as the slices turn, or by how many of 12 points spread through its hemisphere lie behind what the view sees, and then blurs that at the size of the view across surfaces of one depth only into the red channel of the occlusion image, so the darkening of one surface never bleeds onto another. The horizons measure on the modern tier and the points on the portable tier, unless the options name a method. The 3D renderer offers one with the default options under the name `ambientOcclusion`, and an app adds others with options of their own through `Renderer3D::addEffect`.
+// The ambient occlusion of the surfaces of 3D views, which darkens the light of the sky, the ambient and hemisphere lights, in creases, corners and the gaps between objects, where the surfaces around a point hide much of the sky above it. It measures at half the size of the view either by the horizons that the surfaces around each point raise along two slices of its hemisphere, which give the share of the cosine-weighted sky it sees and which a denoiser gathers over the frames as the slices turn, or by the horizons that the surfaces raise where 12 points spread through its hemisphere land on the view, and then blurs that at the size of the view across surfaces of one depth only into the red channel of the occlusion image, so the darkening of one surface never bleeds onto another. The horizons measure on the modern tier and the points on the portable tier, unless the options name a method. The 3D renderer offers one with the default options under the name `ambientOcclusion`, and an app adds others with options of their own through `Renderer3D::addEffect`.
 class AmbientOcclusion3D final : public ViewEffect3D {
   public:
     enum class Method : std::uint8_t {
@@ -23,7 +23,7 @@ class AmbientOcclusion3D final : public ViewEffect3D {
         Hemisphere,
     };
 
-    // The radius in meters within which surfaces hide one another, the strength of the darkening, the bias of the points of the hemisphere, the share of the radius by which a surface must lie in front of a point to hide it, which keeps flat surfaces from darkening themselves, the method, which follows the tier when it is empty, and the share of the history of the horizons that each frame keeps.
+    // The radius in meters within which surfaces hide one another, the strength of the darkening, the bias of the points of the hemisphere, the share of the radius by which a surface must stand above the plane of a point to hide its sky, which keeps flat surfaces from darkening themselves, the method, which follows the tier when it is empty, and the share of the history of the horizons that each frame keeps.
     struct Options {
         float radius = 0.5F;
         float intensity = 1.0F;

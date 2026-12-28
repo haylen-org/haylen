@@ -68,6 +68,12 @@ out vec4 frag_color;
 // The samples that each pixel of half the size takes in the hemisphere above its surface.
 const int kSamples = 12;
 
+// The last share of the radius over which a surface hides less and less, so a surface past the radius hides nothing.
+const float kFadeShare = 0.615;
+
+// How much more of the sky a surface hides than the samples add up, by a case with a known answer: a wall hides half of the sky of the floor at its foot, where the samples, each of which finds one height of the wall instead of its highest, add up to 0.28.
+const float kHiddenScale = 1.8;
+
 // The golden angle in radians, which spreads the samples around the normal evenly.
 const float kGoldenAngle = 2.39996323;
 
@@ -202,7 +208,7 @@ float find_horizon(vec2 pixel, vec2 direction, float reach, float jitter, vec3 p
             vec3 point = surface_point(landing, texel, seen);
             vec3 toward = point - p;
             float distance = length(toward);
-            float fade = clamp((radius - distance) / (0.615 * radius), 0.0, 1.0);
+            float fade = clamp((radius - distance) / (kFadeShare * radius), 0.0, 1.0);
             highest = max(highest, mix(lowest, dot(toward, v) / max(distance, 1e-4), fade));
         }
     }
@@ -266,7 +272,7 @@ void main() {
     frag_color = vec4(clamp(1.0 - settings.y * (1.0 - share), 0.0, 1.0));
 }
 #else
-// The pixel measures how many points spread through the hemisphere above its surface lie behind the surfaces that the view sees in front of them, counting only the surfaces within the radius, and points that leave the view hide nothing.
+// The pixel looks at the surfaces that the view sees where points spread through the hemisphere above its surface land. Each surface hides the sky below it as a horizon does, the square of the sine of its height above the plane of the pixel, and less over the last part of the radius. A point that leaves the view hides nothing.
 void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy);
     float depth = read_depth(texel);
@@ -300,15 +306,17 @@ void main() {
         vec2 landing = haylen_view_pixel(point, view_size, view_projection, view_offsets);
         bool inside = view_offsets.z * point.z + view_offsets.w > 0.0 && all(greaterThanEqual(landing, vec2(0.0))) && all(lessThan(landing, view_size.xy));
         bool near = half_size.w <= 0.0 || distance(landing, pixel) <= half_size.w;
-        float seen = read_depth(half_texel_at(landing));
+        ivec2 found = half_texel_at(landing);
+        float seen = read_depth(found);
         if (inside && near && seen != settings.w) {
-            float seen_distance = haylen_view_distance(seen, view_size, view_offsets, view_depth);
-            float reach = smoothstep(0.0, 1.0, radius / max(abs(-p.z - seen_distance), 1e-4));
-            occluded += seen_distance <= -point.z - bias ? reach : 0.0;
+            vec3 toward = haylen_view_position(vec2(source_texel(found)) + 0.5, seen, view_size, view_projection, view_offsets, view_depth) - p;
+            float away = max(length(toward), 1e-4);
+            float rise = max(dot(toward, n) - bias, 0.0) / away;
+            occluded += rise * rise * clamp((radius - away) / (kFadeShare * radius), 0.0, 1.0);
         }
     }
 
-    frag_color = vec4(clamp(1.0 - settings.y * occluded / float(kSamples), 0.0, 1.0));
+    frag_color = vec4(clamp(1.0 - settings.y * kHiddenScale * occluded / float(kSamples), 0.0, 1.0));
 }
 #endif
 @end

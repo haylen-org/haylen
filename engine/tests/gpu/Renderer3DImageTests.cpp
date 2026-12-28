@@ -6565,6 +6565,57 @@ TEST_P(GpuRenderer3DTest, DarkensTheAmbientLightInTheCreaseOfAFloorAndAWall) {
     }
 }
 
+// A box over a floor under the light of the sky alone, by both methods of the ambient occlusion and three radii. A box that floats higher than the radius leaves itself and the floor around and behind it as bright as without the effect, and a box on the floor hides about as much of the sky at its foot by either method.
+TEST_P(GpuRenderer3DTest, DarkensTheFootOfABoxAndNothingBehindABoxPastTheRadius) {
+    constexpr int kSide = 512;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    addLit(makeWall(true), math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {4.0F, 4.0F, 4.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient, .intensity = math::Math::kPi}));
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F});
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+
+    // The box and the camera grow with the radius, so it covers as many pixels each time.
+    for (const float radius : {0.25F, 0.5F, 1.0F}) {
+        const float side = radius * 2.0F;
+        camera.position = math::Vec3{0.0F, 3.4F, 5.5F} * side;
+        camera.lookAt(math::Vec3{0.0F, 0.2F, 0.6F} * side);
+        for (const auto method : {graphics3d::AmbientOcclusion3D::Method::Hemisphere, graphics3d::AmbientOcclusion3D::Method::Horizons}) {
+            const auto effect = std::make_shared<graphics3d::AmbientOcclusion3D>(fixture->engine().getGraphics(), graphics3d::AmbientOcclusion3D::Options{.radius = radius, .method = method});
+            core::Connection offered = renderer.addEffect("measured", effect);
+            const std::string_view name = core::EnumNames<graphics3d::AmbientOcclusion3D::Method>::name(method);
+            for (const float height : {0.0F, radius * 1.2F}) {
+                const graphics3d::MeshInstance3D box = world->add({.mesh = makeCube(1.0F), .materials = {material}, .transform = math::Mat4::compose({0.0F, radius + height, 0.0F}, math::Quat::identity(), {side, side, side})});
+                camera.effects.clear();
+                const graphics::Image plain = readScene();
+                camera.effects = {"measured"};
+                const graphics::Image occluded = readScene({}, kSettleFrames);
+                world->remove(box);
+
+                if (height > 0.0F) {
+                    // The rows above the box show floor so far away that the radius is less than a pixel high.
+                    float farthest = 0.0F;
+                    for (int y = kSide / 8; y < kSide; ++y) {
+                        for (int x = 0; x < kSide; ++x) {
+                            farthest = std::max(farthest, readLight(plain, x, y) - readLight(occluded, x, y));
+                        }
+                    }
+
+                    EXPECT_LE(farthest, kLightTolerance) << "A box past the radius of " << radius << " meters darkens the view by " << name << '.';
+                    continue;
+                }
+
+                const math::Vec3 foot = camera.project({0.0F, 0.0F, radius * 1.1F}, destination);
+                const int x = static_cast<int>(foot.x);
+                const int y = static_cast<int>(foot.y);
+                EXPECT_NEAR(1.0F - readLight(occluded, x, y) / readLight(plain, x, y), 0.38F, 0.08F) << "The foot of the box by " << name << " with a radius of " << radius << " meters.";
+            }
+
+            offered.disconnect();
+        }
+    }
+}
+
 // A floor that fills the view under a steep camera, lit from straight above by a sun with contact shadows and by the sky, keeps its light up to the pixels at the edges of the view with every effect of the screen, in half floats and in the 8 bits of a device without them, whose coarse steps of light turn even a slight darkening into a whole step: the rays and taps that land outside the view find nothing instead of reading the edge, and the horizons find the floor along each slice in the plane of the slice, so the floor raises no horizon above itself.
 TEST_P(GpuRenderer3DTest, LeavesAFloorAsItIsToTheEdgesOfTheViewWithEveryEffect) {
     const graphics3d::Material3D polished = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 0.2F});
