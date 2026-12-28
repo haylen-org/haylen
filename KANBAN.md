@@ -2,17 +2,17 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (8 tasks) | DOING (15 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (115 tasks) | DONE (584 tasks, 30 days) |
+| TODO (9 tasks) | DOING (15 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (115 tasks) | DONE (584 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-830 · Um passeio do Haylen Bolts parou uma vez com "The matrix has no inverse"](#kb-830)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-829 · O ângulo de um degradê da interface usa radianos, como todo o resto do Lua](#kb-829)**<br>🟡 medium · `refactor` · 3/10 |
 | **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-818 · Os jogos rodam lisos na Apple TV 4K de primeira geração](#kb-818)**<br>🔴 critical · `bug` · 9/10 | **[KB-430 · O OpenGL ES do SwiftShader antigo não registra nenhum erro nos quadros do renderizador 3D](#kb-430)**<br>🟠 high · `bug` · 3/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-828 · Uma classe de um tema muda também as cores e as medidas do nó](#kb-828)**<br>🟡 medium · `bug` · 5/10 |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-819 · Um aperto de botão nunca se perde no projeto de testes nem nos jogos](#kb-819)**<br>🔴 critical · `bug` · 5/10 | **[KB-453 · A página web não deixa o navegador dar zoom, selecionar texto nem roubar gestos do app](#kb-453)**<br>🟠 high · `bug` · 4/10 | — | **[KB-660 · O CarPlay mostra o mapa do Ride Hailing, sem tela preta e com os nomes das ruas parados](#kb-660)**<br>🔴 critical · `feature` · 7/10 | **[KB-824 · O herói do Haylen Quest tem um sprite bem desenhado](#kb-824)**<br>🟡 medium · `bug` · 4/10 |
 | **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-687 · No iPhone dobrável, as teclas chegam ao teste e a loja rola até o item](#kb-687)**<br>🟠 high · `bug` · 5/10 | **[KB-636 · A tela de erro desenhou com uma textura de tipo inválido no Windows Debug](#kb-636)**<br>🟠 high · `bug` · 6/10 | — | **[KB-671 · Music Streaming fica em carregamento infinito no CarPlay](#kb-671)**<br>🔴 critical · `bug` · 5/10 | **[KB-820 · A aderência padrão de um corpo 3D é a de um piso comum](#kb-820)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟠 high · `task` · 5/10 | — | — | **[KB-690 · Um objeto do cache de compilação vindo de outra pasta traz a lista de cabeçalhos certa, e mudar um cabeçalho recompila quem o usa](#kb-690)**<br>🔴 critical · `bug` · 4/10 | **[KB-817 · O gráfico de energia do Haylen Home fica nítido e se entende](#kb-817)**<br>🟢 low · `bug` · 3/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-797 · Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-692 · A CI testa só os recursos da engine, por plataforma escolhida à mão, e os testes inúteis saem](#kb-692)**<br>🔴 critical · `refactor` · 8/10 | **[KB-814 · O boneco do esqueleto 2D fica inteiro em todo quadro](#kb-814)**<br>🔴 critical · `bug` · 6/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-833 · A roupa de um personagem bem iluminado vira chuvisco com o ajuste de cores](#kb-833)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-788 · Contrato: texturas, alvos de desenho, malhas, modelos, mundos de desenho e leituras de volta, e o plugin que faz ou troca um tipo de asset da engine](#kb-788)**<br>🔴 critical · `feature` · 8/10 | **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟡 medium · `feature` · 7/10 |
-| — | **[KB-834 · A física 2D volta a um estado anterior também depois que um material, um filtro ou uma junta mudou](#kb-834)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-792 · O SDK de Windows na versão final cabe no limite de 4 GB de uma biblioteca](#kb-792)**<br>🔴 critical · `bug` · 6/10 | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 |
+| **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟠 high · `task` · 5/10 | — | — | **[KB-690 · Um objeto do cache de compilação vindo de outra pasta traz a lista de cabeçalhos certa, e mudar um cabeçalho recompila quem o usa](#kb-690)**<br>🔴 critical · `bug` · 4/10 | **[KB-817 · O gráfico de energia do Haylen Home fica nítido e se entende](#kb-817)**<br>🟢 low · `bug` · 3/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-797 · Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-692 · A CI testa só os recursos da engine, por plataforma escolhida à mão, e os testes inúteis saem](#kb-692)**<br>🔴 critical · `refactor` · 8/10 | **[KB-814 · O boneco do esqueleto 2D fica inteiro em todo quadro](#kb-814)**<br>🔴 critical · `bug` · 6/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-833 · A roupa de um personagem bem iluminado vira chuvisco com o ajuste de cores](#kb-833)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-788 · Contrato: texturas, alvos de desenho, malhas, modelos, mundos de desenho e leituras de volta, e o plugin que faz ou troca um tipo de asset da engine](#kb-788)**<br>🔴 critical · `feature` · 8/10 | **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-834 · A física 2D volta a um estado anterior também depois que um material, um filtro ou uma junta mudou](#kb-834)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-792 · O SDK de Windows na versão final cabe no limite de 4 GB de uma biblioteca](#kb-792)**<br>🔴 critical · `bug` · 6/10 | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 |
 | — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-802 · Um jogo 3D com rollback volta com a forma errada depois que um corpo trocou de forma](#kb-802)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 |
 | — | **[KB-800 · Os acertos pequenos que as revisões anotaram](#kb-800)**<br>🟡 medium · `chore` · 5/10 | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 |
 | — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-795 · Um material recusado pela tampa de um corte mostra a tela de erro em vez de fechar o app](#kb-795)**<br>🟠 high · `bug` · 3/10 |
@@ -23530,6 +23530,30 @@ Um jogo com rollback volta o mundo a um passo anterior e o joga de novo. Na fís
 
 - None
 
+### KB-835
+
+- **Title:** Duas compilações na mesma máquina não apagam os shaders prontos uma da outra
+- **Status:** todo
+- **Type:** performance
+- **Priority:** medium
+- **Complexity:** 3
+- **Parent:** [KB-021](#kb-021)
+
+#### Description
+
+O compilador de shaders guarda cada etapa pronta numa pasta que todas as árvores da máquina dividem. Ao terminar, ele apaga as mais antigas quando a pasta passa do seu tamanho, que é de 5 GB, e não avisa. Com duas compilações ao mesmo tempo, uma apaga o que a outra acabou de fazer, e tudo compila de novo. O menor tamanho decide para todas, e uma árvore guarda o tamanho da sua primeira configuração.
+
+#### Acceptance criteria
+
+- [ ] Nada que foi usado no último dia sai da pasta.
+- [ ] Quando a pasta passa do seu tamanho, uma linha diz o tamanho que ela tem e a opção que o muda.
+- [ ] Todas as árvores de uma máquina recebem o mesmo tamanho da ferramenta.
+- [ ] Um teste do compilador prova a regra, e a página do build a explica.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -23554,7 +23578,7 @@ Um jogo com rollback volta o mundo a um passo anterior e o joga de novo. Na fís
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-835. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-836. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
