@@ -2,21 +2,21 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (8 tasks) | DOING (16 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (112 tasks) | DONE (583 tasks, 30 days) |
+| TODO (7 tasks) | DOING (16 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (113 tasks) | DONE (583 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-830 · Um passeio do Haylen Bolts parou uma vez com "The matrix has no inverse"](#kb-830)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-829 · O ângulo de um degradê da interface usa radianos, como todo o resto do Lua](#kb-829)**<br>🟡 medium · `refactor` · 3/10 |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-430 · O OpenGL ES do SwiftShader antigo não registra nenhum erro nos quadros do renderizador 3D](#kb-430)**<br>🟠 high · `bug` · 3/10 | — | **[KB-660 · O CarPlay mostra o mapa do Ride Hailing, sem tela preta e com os nomes das ruas parados](#kb-660)**<br>🔴 critical · `feature` · 7/10 | **[KB-828 · Uma classe de um tema muda também as cores e as medidas do nó](#kb-828)**<br>🟡 medium · `bug` · 5/10 |
 | **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-818 · Os jogos rodam lisos na Apple TV 4K de primeira geração](#kb-818)**<br>🔴 critical · `bug` · 9/10 | **[KB-453 · A página web não deixa o navegador dar zoom, selecionar texto nem roubar gestos do app](#kb-453)**<br>🟠 high · `bug` · 4/10 | — | **[KB-671 · Music Streaming fica em carregamento infinito no CarPlay](#kb-671)**<br>🔴 critical · `bug` · 5/10 | **[KB-824 · O herói do Haylen Quest tem um sprite bem desenhado](#kb-824)**<br>🟡 medium · `bug` · 4/10 |
-| **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | **[KB-636 · A tela de erro desenhou com uma textura de tipo inválido no Windows Debug](#kb-636)**<br>🟠 high · `bug` · 6/10 | — | **[KB-690 · Um objeto do cache de compilação vindo de outra pasta traz a lista de cabeçalhos certa, e mudar um cabeçalho recompila quem o usa](#kb-690)**<br>🔴 critical · `bug` · 4/10 | **[KB-820 · A aderência padrão de um corpo 3D é a de um piso comum](#kb-820)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-687 · No iPhone dobrável, as teclas chegam ao teste e a loja rola até o item](#kb-687)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-692 · A CI testa só os recursos da engine, por plataforma escolhida à mão, e os testes inúteis saem](#kb-692)**<br>🔴 critical · `refactor` · 8/10 | **[KB-817 · O gráfico de energia do Haylen Home fica nítido e se entende](#kb-817)**<br>🟢 low · `bug` · 3/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟠 high · `task` · 5/10 | — | — | **[KB-788 · Contrato: texturas, alvos de desenho, malhas, modelos, mundos de desenho e leituras de volta, e o plugin que faz ou troca um tipo de asset da engine](#kb-788)**<br>🔴 critical · `feature` · 8/10 | **[KB-814 · O boneco do esqueleto 2D fica inteiro em todo quadro](#kb-814)**<br>🔴 critical · `bug` · 6/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-797 · Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-792 · O SDK de Windows na versão final cabe no limite de 4 GB de uma biblioteca](#kb-792)**<br>🔴 critical · `bug` · 6/10 | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | **[KB-636 · A tela de erro desenhou com uma textura de tipo inválido no Windows Debug](#kb-636)**<br>🟠 high · `bug` · 6/10 | — | **[KB-690 · Um objeto do cache de compilação vindo de outra pasta traz a lista de cabeçalhos certa, e mudar um cabeçalho recompila quem o usa](#kb-690)**<br>🔴 critical · `bug` · 4/10 | **[KB-820 · A aderência padrão de um corpo 3D é a de um piso comum](#kb-820)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-687 · No iPhone dobrável, as teclas chegam ao teste e a loja rola até o item](#kb-687)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-692 · A CI testa só os recursos da engine, por plataforma escolhida à mão, e os testes inúteis saem](#kb-692)**<br>🔴 critical · `refactor` · 8/10 | **[KB-817 · O gráfico de energia do Haylen Home fica nítido e se entende](#kb-817)**<br>🟢 low · `bug` · 3/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟠 high · `task` · 5/10 | — | — | **[KB-788 · Contrato: texturas, alvos de desenho, malhas, modelos, mundos de desenho e leituras de volta, e o plugin que faz ou troca um tipo de asset da engine](#kb-788)**<br>🔴 critical · `feature` · 8/10 | **[KB-814 · O boneco do esqueleto 2D fica inteiro em todo quadro](#kb-814)**<br>🔴 critical · `bug` · 6/10 |
+| — | **[KB-797 · Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-792 · O SDK de Windows na versão final cabe no limite de 4 GB de uma biblioteca](#kb-792)**<br>🔴 critical · `bug` · 6/10 | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 |
 | — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-802 · Um jogo 3D com rollback volta com a forma errada depois que um corpo trocou de forma](#kb-802)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 |
 | — | **[KB-800 · Os acertos pequenos que as revisões anotaram](#kb-800)**<br>🟡 medium · `chore` · 5/10 | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 |
 | — | **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-819 · Um aperto de botão nunca se perde no projeto de testes nem nos jogos](#kb-819)**<br>🔴 critical · `bug` · 5/10 | **[KB-795 · Um material recusado pela tampa de um corte mostra a tela de erro em vez de fechar o app](#kb-795)**<br>🟠 high · `bug` · 3/10 |
-| — | **[KB-816 · Todo sample e todo teste funciona com controle](#kb-816)**<br>🟡 medium · `feature` · 6/10 | — | — | **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
-| — | **[KB-831 · O play da tela bloqueada traz de volta a música que outro app interrompeu](#kb-831)**<br>🟡 medium · `bug` · 3/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-783 · A limpeza do servidor guarda os pacotes das versões instaladas](#kb-783)**<br>🟠 high · `bug` · 3/10 |
+| — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
+| — | **[KB-816 · Todo sample e todo teste funciona com controle](#kb-816)**<br>🟡 medium · `feature` · 6/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-783 · A limpeza do servidor guarda os pacotes das versões instaladas](#kb-783)**<br>🟠 high · `bug` · 3/10 |
 | — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-782 · Um recurso baixado sob demanda traz os arquivos que ele cita](#kb-782)**<br>🟠 high · `bug` · 3/10 |
 | — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-778 · Uma superfície `.glsl` sem `@variants` avisa quando a lista do app não tem um atributo que ela lê](#kb-778)**<br>🟡 medium · `bug` · 5/10 |
 | — | **[KB-809 · Um projeto novo em C++ mostra o 3D da engine no lugar do que saiu](#kb-809)**<br>🟢 low · `feature` · 7/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-672 · Nomes curtos e identificadores com.haylen.app.<produto> em todos os apps do repositório](#kb-672)**<br>🟠 high · `refactor` · 5/10 |
@@ -112,11 +112,11 @@
 | — | — | — | — | **[KB-825 · Um jogo de aviões visto de cima, com muitos jogadores, prova o multijogador](#kb-825)**<br>🟡 medium · `feature` · 9/10 | **[KB-150 · Grafos de comportamento do glTF (KHR_interactivity), lidos em haylen::gltf e executados em nodes3d](#kb-150)**<br>🟡 medium · `feature` · 8/10 |
 | — | — | — | — | **[KB-826 · Um sample novo de realidade virtual é uma ilha viva sobre a mesa](#kb-826)**<br>🟡 medium · `feature` · 9/10 | **[KB-147 · Integração com as cenas de hoje (core::Scene)](#kb-147)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | **[KB-827 · Haylen Home tem componentes bem desenhados](#kb-827)**<br>🟡 medium · `feature` · 6/10 | **[KB-146 · Cenas e prefabs 3D](#kb-146)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | **[KB-132 · Arame e coordenadas baricêntricas](#kb-132)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-131 · Materiais e efeitos de material prontos, feitos pelo contrato de superfície e pelos grafos em…](#kb-131)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-130 · Efeitos por stencil nos materiais](#kb-130)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-822 · A engine toca Opus sem plugin](#kb-822)**<br>🟢 low · `feature` · 5/10 | **[KB-129 · Decalques](#kb-129)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | — | **[KB-128 · Grafos de material na engine](#kb-128)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-831 · O play da tela bloqueada traz de volta a música que outro app interrompeu](#kb-831)**<br>🟡 medium · `bug` · 3/10 | **[KB-132 · Arame e coordenadas baricêntricas](#kb-132)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | **[KB-131 · Materiais e efeitos de material prontos, feitos pelo contrato de superfície e pelos grafos em…](#kb-131)**<br>🟡 medium · `feature` · 7/10 |
+| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-130 · Efeitos por stencil nos materiais](#kb-130)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-129 · Decalques](#kb-129)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-822 · A engine toca Opus sem plugin](#kb-822)**<br>🟢 low · `feature` · 5/10 | **[KB-128 · Grafos de material na engine](#kb-128)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-125 · Outros modelos de luz embutidos, escolhidos por model no material](#kb-125)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-122 · Segurança de todos os parsers 3D](#kb-122)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-121 · Recarga e dependências de assets 3D](#kb-121)**<br>🟡 medium · `feature` · 3/10 |
@@ -23007,10 +23007,11 @@ O personagem do exemplo de esqueleto 2D aparece deformado, com partes fora do lu
 ### KB-815
 
 - **Title:** Samples e testes têm arte 2D e 3D de nível profissional
-- **Status:** todo
+- **Status:** doing
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 10
+- **Progress:** As 700 páginas foram vistas uma a uma. As de algoritmos, de rede e três de cena já têm mundos próprios na `main`, e as de partículas 2D estão em trabalho.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -23084,7 +23085,7 @@ As barras do gráfico de energia ficaram estranhas, com bordas borradas, e parec
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** Medido na Apple TV da sala: Haylen Bolts gasta perto de 170 ms de placa de vídeo por quadro e Haylen Lanterns 123, quase tudo na passada das superfícies 3D, e nem menos pixels nem a qualidade baixa mudam isso. Em trabalho: o custo dessa passada na engine. O Lanterns também parou com um erro na TV, cuja causa se procura.
+- **Progress:** Medido na Apple TV da sala, com o Haylen Bolts na direção, a 1920 por 1080: 74 ms de placa de vídeo por quadro para uma meta de 16. A sombra do sol toma perto de 15, a oclusão com o seu borrão 20, e as quatro amostras 14, porque a engine grava as amostras na memória em vez de as resolver no próprio bloco. O tempo da placa contava duas vezes o que um quadro divide com o seguinte. Em trabalho: esses quatro defeitos da engine, e os níveis de detalhe dos modelos dos jogos.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -23195,7 +23196,7 @@ A referência Lua passa de 900 mil palavras e não existe guia curto, então uma
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 5
-- **Progress:** Na `main`, como o plugin opcional `haylen.audio.opus`. Um minuto de música em 96 kbit/s ocupa 729 KB, como o Vorbis no mesmo bitrate, e decodifica em 98 ms contra 58. O decodificador soma cerca de 200 KB a um app. Falta a rodada final no Mac alugado, o Windows e o Linux, e alguém ouvir uma música longa e um laço no navegador, no Android e na Apple TV.
+- **Progress:** Na `main`, com os testes do núcleo e do Lua inteiros verdes. Falta ouvir a faixa da `AUD-011` no navegador, no Android e na Apple TV.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -23434,11 +23435,11 @@ Numa das primeiras rodadas de direção sem tela, o Haylen Bolts parou depois de
 ### KB-831
 
 - **Title:** O play da tela bloqueada traz de volta a música que outro app interrompeu
-- **Status:** doing
+- **Status:** testing
 - **Type:** bug
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** Escrito e revisado para iPhone, Android e web, com o Haylen Music usando a chamada. Os testes estão na fila do Mac alugado.
+- **Progress:** Na `main`, na engine, no plugin `audio-player` e no Haylen Music: uma chamada pede o som de volta quando a pessoa aperta o play, também em segundo plano, e responde se o sistema o deu. O núcleo e o Lua passaram inteiros num Mac. Falta provar num Android e num iPhone, com outro app de música e com uma ligação.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -23447,9 +23448,9 @@ Quando outro app toma o som de vez, como um vídeo ou outra música, a pessoa to
 
 #### Acceptance criteria
 
-- [ ] Uma chamada em C++, no contrato de plugins e no Lua pede o som de volta, também com o app em segundo plano, e responde se o sistema o deu.
-- [ ] O plugin dos controles do sistema e o Haylen Music a usam no play.
-- [ ] Os testes da engine provam a volta das vozes, e a documentação explica quando chamar.
+- [x] Uma chamada em C++, no contrato de plugins e no Lua pede o som de volta, também com o app em segundo plano, e responde se o sistema o deu.
+- [x] O plugin dos controles do sistema e o Haylen Music a usam no play.
+- [x] Os testes da engine provam a volta das vozes, e a documentação explica quando chamar.
 
 #### Attachments
 
