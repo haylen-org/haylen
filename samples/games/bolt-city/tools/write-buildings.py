@@ -78,12 +78,12 @@ class BuildingModels:
 
     @staticmethod
     def slab_point(size: tuple, corner: float, place: tuple, rows: list, u: float, v: float) -> tuple:
-        """Returns a point around an upright slab, whose outline is a rectangle with corners of the radius `corner` in three steps."""
+        """Returns a point around an upright slab, whose outline is a rectangle with corners of the radius `corner` in two steps."""
         reach, height = rows[round(u * (len(rows) - 1))]
         if not reach:
             return (place[0], place[1] + height, place[2])
-        side, share = divmod(round(v * 16) % 16, 4)
-        angle = math.pi / 2 * (side + share / 3)
+        side, share = divmod(round(v * 12) % 12, 3)
+        angle = math.pi / 2 * (side + share / 2)
         along = (1, 1), (1, -1), (-1, -1), (-1, 1)
         x = along[side][0] * (size[0] / 2 - corner) + corner * math.sin(angle)
         z = along[side][1] * (size[2] / 2 - corner) + corner * math.cos(angle)
@@ -94,7 +94,7 @@ class BuildingModels:
         """Adds a box with upright round corners, which stands with its bottom at the height of its place. A slab that is not `capped` has only its sides, for a band around a house."""
         tall = size[1]
         rows = [(1, 0.0), (1, tall), (1, tall), (0, tall)] if capped else [(1, 0.0), (1, tall)]
-        mesh.surface(len(rows) - 1, 16, lambda u, v: BuildingModels.slab_point(size, corner, place, rows, u, v), ColorMesh.plain(color), part=part)
+        mesh.surface(len(rows) - 1, 12, lambda u, v: BuildingModels.slab_point(size, corner, place, rows, u, v), ColorMesh.plain(color), part=part)
 
     @staticmethod
     def facing(side: str, size: tuple, along: float, out: float) -> tuple:

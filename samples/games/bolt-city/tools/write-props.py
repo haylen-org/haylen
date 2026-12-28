@@ -99,41 +99,35 @@ class PropModels:
     @staticmethod
     def oak() -> ColorMesh:
         mesh = ColorMesh()
-        mesh.tube([(0.0, -0.1, 0.0), (0.04, 0.9, 0.02), (0.0, 1.8, 0.0), (0.05, 2.7, 0.0)], [0.30, 0.19, 0.16, 0.12], ColorMesh.plain(PropModels.BARK), segments=5)
+        mesh.tube([(0.0, -0.1, 0.0), (0.03, 1.3, 0.01), (0.05, 2.7, 0.0)], [0.30, 0.17, 0.12], ColorMesh.plain(PropModels.BARK), segments=4)
         leaf = ColorMesh.two_tone(PropModels.LEAF, PropModels.LEAF_DARK, -0.1)
-        for center, radii in (
-            ((0.0, 3.6, 0.0), (1.55, 1.30, 1.50)),
-            ((0.95, 3.0, 0.45), (0.95, 0.80, 0.90)),
-            ((-0.90, 3.05, -0.35), (1.0, 0.85, 0.95)),
-            ((-0.15, 3.0, 0.95), (0.85, 0.70, 0.80)),
-            ((0.25, 4.5, -0.2), (0.95, 0.80, 0.90)),
-        ):
-            mesh.ellipsoid(center, radii, leaf, rings=5, segments=7)
+        mesh.ellipsoid((0.0, 3.6, 0.0), (1.60, 1.35, 1.55), leaf, rings=5, segments=7)
+        for center, radii in (((0.98, 3.0, 0.45), (1.0, 0.85, 0.95)), ((-0.92, 3.05, -0.35), (1.05, 0.9, 1.0)), ((-0.15, 3.0, 0.98), (0.9, 0.75, 0.85)), ((0.25, 4.5, -0.2), (1.0, 0.85, 0.95))):
+            mesh.ellipsoid(center, radii, leaf, rings=4, segments=5)
         return mesh
 
     @staticmethod
     def cypress() -> ColorMesh:
         mesh = ColorMesh()
-        PropModels.drum(mesh, 0.14, -0.1, 0.8, PropModels.BARK, segments=5)
+        PropModels.turned(mesh, [(-0.1, 0.15), (0.8, 0.14)], PropModels.BARK, segments=5)
         leaf = ColorMesh.two_tone(PropModels.PINE, PropModels.PINE_DARK, 0.0)
         for bottom, radius, height in ((0.55, 1.05, 1.9), (1.65, 0.85, 1.8), (2.75, 0.62, 1.8)):
-            profile = [(bottom + 0.12, 0.0), (bottom, radius * 0.75), (bottom + 0.10, radius), (bottom + height * 0.45, radius * 0.60), (bottom + height * 0.9, radius * 0.12), (bottom + height, 0.0)]
-            mesh.revolve(profile, leaf, segments=7)
+            mesh.revolve([(bottom + 0.14, 0.0), (bottom + 0.02, radius), (bottom + 0.02, radius), (bottom + height * 0.45, radius * 0.60), (bottom + height, 0.0)], leaf, segments=7)
         return mesh
 
     @staticmethod
     def palm() -> ColorMesh:
         mesh = ColorMesh()
-        trunk = [(0.0, -0.1, 0.0), (0.18, 1.2, 0.0), (0.28, 2.4, 0.0), (0.26, 3.6, 0.0), (0.12, 4.7, 0.0)]
-        mesh.tube(trunk, [0.26, 0.17, 0.15, 0.13, 0.12], ColorMesh.plain(PropModels.CARD), segments=5)
-        leaf = ColorMesh.two_tone(PropModels.LEAF, PropModels.LEAF_DARK, 0.0)
+        trunk = [(0.0, -0.1, 0.0), (0.20, 1.4, 0.0), (0.28, 3.0, 0.0), (0.12, 4.7, 0.0)]
+        mesh.tube(trunk, [0.26, 0.17, 0.14, 0.12], ColorMesh.plain(PropModels.CARD), segments=4)
+        leaf = ColorMesh.two_tone(PropModels.LEAF, PropModels.LEAF_DARK, -0.6)
         for index in range(8):
             angle = 2 * math.pi * index / 8 + 0.2
             lift = 0.25 * (index % 2)
-            mesh.surface(5, 4, lambda u, v, angle=angle, lift=lift: PropModels.frond((0.12, 4.75, 0.0), angle, lift, u, v), leaf)
+            mesh.surface(4, 3, lambda u, v, angle=angle, lift=lift: PropModels.frond((0.12, 4.75, 0.0), angle, lift, u, v), leaf)
         for index in range(3):
             angle = 2.1 * index
-            mesh.ellipsoid((0.12 + 0.20 * math.cos(angle), 4.55, 0.20 * math.sin(angle)), (0.15, 0.16, 0.15), ColorMesh.plain(PropModels.WOOD_DARK), rings=4, segments=5)
+            mesh.ellipsoid((0.12 + 0.20 * math.cos(angle), 4.55, 0.20 * math.sin(angle)), (0.16, 0.17, 0.16), ColorMesh.plain(PropModels.WOOD_DARK), rings=3, segments=4)
         return mesh
 
     @staticmethod
@@ -151,15 +145,15 @@ class PropModels:
         mesh = ColorMesh()
         leaf = ColorMesh.two_tone(PropModels.LEAF, PropModels.LEAF_DARK, -0.05)
         for center, radii in (((0.0, 0.45, 0.0), (0.75, 0.60, 0.65)), ((0.55, 0.32, 0.15), (0.50, 0.42, 0.45)), ((-0.55, 0.30, -0.10), (0.48, 0.40, 0.46))):
-            mesh.ellipsoid(center, radii, leaf, rings=4, segments=7)
-        for index in range(7):
+            mesh.ellipsoid(center, radii, leaf, rings=4, segments=6)
+        for index in range(5):
             angle = 2.4 * index
             mesh.ellipsoid(
                 (0.55 * math.cos(angle), 0.72 + 0.12 * (index % 3), 0.45 * math.sin(angle)),
-                (0.07, 0.06, 0.07),
+                (0.08, 0.07, 0.08),
                 ColorMesh.plain(PropModels.CORAL if index % 2 else PropModels.CREAM),
-                rings=3,
-                segments=5,
+                rings=2,
+                segments=4,
             )
         return mesh
 
@@ -169,22 +163,22 @@ class PropModels:
     def lamp() -> ColorMesh:
         """A street lamp of 5 meters whose arm reaches over the street, toward positive `z`."""
         mesh = ColorMesh()
-        PropModels.turned(mesh, [(0.0, 0.0), (0.0, 0.20), (0.0, 0.20), (0.35, 0.16), (0.45, 0.075), (4.6, 0.055), (4.6, 0.0)], PropModels.NAVY, segments=6)
-        mesh.tube([(0.0, 4.4, 0.0), (0.0, 4.95, 0.12), (0.0, 5.12, 0.55), (0.0, 5.05, 1.05)], [0.055, 0.055, 0.05, 0.05], ColorMesh.plain(PropModels.NAVY), segments=5)
-        PropModels.turned(mesh, [(4.86, 0.0), (4.86, 0.34), (4.86, 0.34), (4.98, 0.30), (5.14, 0.12), (5.16, 0.0)], PropModels.TEAL, (0.0, 0.0, 1.15), 8)
-        mesh.ellipsoid((0.0, 4.86, 1.15), (0.24, 0.13, 0.24), ColorMesh.plain(PropModels.CREAM), rings=4, segments=7, part="streetlight")
+        PropModels.turned(mesh, [(0.0, 0.20), (0.35, 0.16), (0.45, 0.075), (4.6, 0.055)], PropModels.NAVY, segments=6)
+        mesh.tube([(0.0, 4.4, 0.0), (0.0, 5.02, 0.25), (0.0, 5.05, 1.05)], [0.055, 0.055, 0.05], ColorMesh.plain(PropModels.NAVY), segments=4)
+        PropModels.turned(mesh, [(4.86, 0.0), (4.86, 0.34), (4.86, 0.34), (5.02, 0.28), (5.16, 0.0)], PropModels.TEAL, (0.0, 0.0, 1.15), 7)
+        mesh.ellipsoid((0.0, 4.86, 1.15), (0.24, 0.13, 0.24), ColorMesh.plain(PropModels.CREAM), rings=3, segments=6, part="streetlight")
         return mesh
 
     @staticmethod
     def signal() -> ColorMesh:
         """A traffic light, whose three lenses have materials of their own, `red`, `amber` and `green`."""
         mesh = ColorMesh()
-        PropModels.turned(mesh, [(0.0, 0.0), (0.0, 0.16), (0.0, 0.16), (0.25, 0.12), (0.30, 0.06), (3.0, 0.06), (3.0, 0.0)], PropModels.IRON, segments=6)
+        PropModels.turned(mesh, [(0.0, 0.16), (0.25, 0.12), (0.30, 0.06), (3.0, 0.06)], PropModels.IRON, segments=6)
         PropModels.block(mesh, (0.42, 1.20, 0.34), (0.0, 2.75, 0.0), PropModels.YELLOW, 0.06)
         for index, (part, color) in enumerate((("green", (0.35, 0.95, 0.55)), ("amber", (1.0, 0.75, 0.25)), ("red", (1.0, 0.32, 0.28)))):
             height = 2.97 + 0.37 * index
-            mesh.ellipsoid((0.0, height, 0.17), (0.13, 0.13, 0.05), ColorMesh.plain(color), rings=4, segments=7, part=part)
-            PropModels.plain(mesh, (0.32, 0.05, 0.22), (0.0, height + 0.13, 0.24), PropModels.IRON)
+            mesh.ellipsoid((0.0, height, 0.17), (0.13, 0.13, 0.05), ColorMesh.plain(color), rings=3, segments=6, part=part)
+            PropModels.plain(mesh, (0.32, 0.05, 0.22), (0.0, height + 0.13, 0.24), PropModels.IRON, ((0, 0, -1),))
         return mesh
 
     @staticmethod
@@ -202,19 +196,18 @@ class PropModels:
     @staticmethod
     def bin() -> ColorMesh:
         mesh = ColorMesh()
-        PropModels.turned(mesh, [(0.0, 0.0), (0.0, 0.24), (0.0, 0.24), (0.80, 0.30), (0.80, 0.30), (0.80, 0.0)], PropModels.TEAL, segments=8)
-        PropModels.turned(mesh, [(0.80, 0.0), (0.80, 0.33), (0.86, 0.33), (0.98, 0.20), (1.02, 0.0)], PropModels.NAVY, segments=8)
-        PropModels.turned(mesh, [(0.40, 0.0), (0.40, 0.285), (0.40, 0.285), (0.52, 0.295), (0.52, 0.295), (0.52, 0.0)], PropModels.CREAM, segments=8)
+        PropModels.turned(mesh, [(0.0, 0.24), (0.80, 0.30)], PropModels.TEAL, segments=8)
+        PropModels.turned(mesh, [(0.80, 0.30), (0.80, 0.33), (0.80, 0.33), (0.86, 0.33), (0.97, 0.21), (1.02, 0.0)], PropModels.NAVY, segments=8)
+        PropModels.turned(mesh, [(0.40, 0.275), (0.42, 0.292), (0.50, 0.298), (0.52, 0.275)], PropModels.CREAM, segments=8)
         return mesh
 
     @staticmethod
     def hydrant() -> ColorMesh:
         mesh = ColorMesh()
-        PropModels.turned(mesh, [(0.0, 0.0), (0.0, 0.20), (0.0, 0.20), (0.08, 0.20), (0.08, 0.13), (0.55, 0.13), (0.55, 0.17), (0.62, 0.17), (0.74, 0.10), (0.80, 0.0)], PropModels.CORAL, segments=8)
-        for side in (-1, 1):
-            mesh.limb((0.0, 0.42, 0.0), (0.20 * side, 0.42, 0.0), (0.075, 0.075), ColorMesh.plain(PropModels.CORAL), rings=5, segments=6)
-            mesh.ellipsoid((0.23 * side, 0.42, 0.0), (0.04, 0.09, 0.09), ColorMesh.plain(PropModels.YELLOW), rings=3, segments=6)
-        mesh.ellipsoid((0.0, 0.42, 0.14), (0.10, 0.10, 0.05), ColorMesh.plain(PropModels.YELLOW), rings=3, segments=6)
+        PropModels.turned(mesh, [(0.0, 0.20), (0.08, 0.20), (0.08, 0.13), (0.55, 0.13), (0.55, 0.17), (0.62, 0.17), (0.74, 0.10), (0.80, 0.0)], PropModels.CORAL, segments=7)
+        mesh.tube([(-0.22, 0.42, 0.0), (0.22, 0.42, 0.0)], [0.075, 0.075], ColorMesh.plain(PropModels.CORAL), segments=5)
+        for center, radii in (((-0.23, 0.42, 0.0), (0.05, 0.10, 0.10)), ((0.23, 0.42, 0.0), (0.05, 0.10, 0.10)), ((0.0, 0.42, 0.14), (0.10, 0.10, 0.06))):
+            mesh.ellipsoid(center, radii, ColorMesh.plain(PropModels.YELLOW), rings=3, segments=5)
         return mesh
 
     @staticmethod
@@ -222,11 +215,11 @@ class PropModels:
         mesh = ColorMesh()
         for x in (-0.20, 0.20):
             for z in (-0.16, 0.16):
-                PropModels.plain(mesh, (0.07, 0.28, 0.07), (x, 0.0, z), PropModels.NAVY)
+                PropModels.plain(mesh, (0.07, 0.28, 0.07), (x, 0.0, z), PropModels.NAVY, ((0, 1, 0), (0, -1, 0)))
         PropModels.block(mesh, (0.56, 0.80, 0.48), (0.0, 0.24, 0.0), PropModels.CORAL, 0.06)
-        mesh.ellipsoid((0.0, 1.03, 0.0), (0.28, 0.17, 0.24), ColorMesh.plain(PropModels.CORAL), rings=5, segments=10)
-        PropModels.plain(mesh, (0.38, 0.06, 0.04), (0.0, 0.84, 0.24), PropModels.NAVY)
-        PropModels.plain(mesh, (0.26, 0.20, 0.03), (0.0, 0.50, 0.245), PropModels.CREAM)
+        mesh.revolve([(1.0, 0.28), (1.12, 0.22), (1.20, 0.0)], ColorMesh.plain(PropModels.CORAL), segments=8, shape=lambda point: (point[0], point[1], point[2] * 0.86))
+        PropModels.plain(mesh, (0.38, 0.06, 0.04), (0.0, 0.84, 0.24), PropModels.NAVY, ((0, 0, -1),))
+        PropModels.plain(mesh, (0.26, 0.20, 0.03), (0.0, 0.50, 0.245), PropModels.CREAM, ((0, 0, -1),))
         return mesh
 
     @staticmethod
@@ -236,15 +229,15 @@ class PropModels:
         leaf = ColorMesh.two_tone(PropModels.LEAF, PropModels.LEAF_DARK, 0.0)
         for step in range(4):
             x = -0.62 + 0.41 * step
-            mesh.ellipsoid((x, 0.60, 0.02 * (-1) ** step), (0.27, 0.24, 0.24), leaf, rings=4, segments=5)
-            mesh.ellipsoid((x + 0.05, 0.83, 0.06), (0.08, 0.06, 0.08), ColorMesh.plain((PropModels.CORAL, PropModels.YELLOW)[step % 2]), rings=3, segments=4)
+            mesh.ellipsoid((x, 0.60, 0.02 * (-1) ** step), (0.28, 0.26, 0.25), leaf, rings=3, segments=5)
+            mesh.ellipsoid((x + 0.05, 0.80, 0.06), (0.09, 0.08, 0.09), ColorMesh.plain((PropModels.CORAL, PropModels.YELLOW)[step % 2]), rings=2, segments=4)
         return mesh
 
     @staticmethod
     def bollard() -> ColorMesh:
         mesh = ColorMesh()
-        PropModels.turned(mesh, [(0.0, 0.0), (0.0, 0.17), (0.0, 0.17), (0.10, 0.15), (0.55, 0.10), (0.62, 0.16), (0.72, 0.17), (0.80, 0.0)], PropModels.NAVY, segments=7)
-        PropModels.turned(mesh, [(0.36, 0.0), (0.36, 0.125), (0.46, 0.118), (0.46, 0.0)], PropModels.CREAM, segments=7)
+        PropModels.turned(mesh, [(0.0, 0.17), (0.10, 0.15), (0.55, 0.10), (0.62, 0.16), (0.72, 0.17), (0.80, 0.0)], PropModels.NAVY, segments=7)
+        PropModels.turned(mesh, [(0.35, 0.115), (0.37, 0.135), (0.45, 0.128), (0.47, 0.10)], PropModels.CREAM, segments=7)
         return mesh
 
     # What a car or an explosion knocks over.
@@ -260,23 +253,24 @@ class PropModels:
 
     @staticmethod
     def crate() -> ColorMesh:
+        """A crate whose frame leaves out every face that lies inside it, since dozens of crates stand in a district."""
         mesh = ColorMesh()
         PropModels.plain(mesh, (0.92, 0.92, 0.92), (0.0, 0.04, 0.0), PropModels.WOOD)
-        for x in (-0.44, 0.44):
-            for z in (-0.44, 0.44):
-                PropModels.plain(mesh, (0.14, 1.0, 0.14), (x, 0.0, z), PropModels.WOOD_DARK)
+        for x in (-1, 1):
+            for z in (-1, 1):
+                PropModels.plain(mesh, (0.14, 1.0, 0.14), (0.44 * x, 0.0, 0.44 * z), PropModels.WOOD_DARK, ((-x, 0, 0), (0, 0, -z)))
         for y in (0.02, 0.84):
-            for side in (-0.44, 0.44):
-                PropModels.plain(mesh, (0.96, 0.14, 0.13), (0.0, y, side), PropModels.WOOD_DARK)
-                PropModels.plain(mesh, (0.13, 0.14, 0.96), (side, y, 0.0), PropModels.WOOD_DARK)
+            for side in (-1, 1):
+                PropModels.plain(mesh, (0.74, 0.14, 0.13), (0.0, y, 0.44 * side), PropModels.WOOD_DARK, ((1, 0, 0), (-1, 0, 0), (0, 0, -side)))
+                PropModels.plain(mesh, (0.13, 0.14, 0.74), (0.44 * side, y, 0.0), PropModels.WOOD_DARK, ((0, 0, 1), (0, 0, -1), (-side, 0, 0)))
         return mesh
 
     @staticmethod
     def barrel() -> ColorMesh:
         mesh = ColorMesh()
-        PropModels.turned(mesh, [(0.0, 0.0), (0.0, 0.29), (0.0, 0.29), (0.90, 0.29), (0.90, 0.29), (0.90, 0.0)], PropModels.TEAL, segments=10)
-        for height in (0.0, 0.29, 0.58, 0.86):
-            PropModels.turned(mesh, [(height, 0.0), (height, 0.31), (height + 0.05, 0.31), (height + 0.05, 0.0)], PropModels.YELLOW, segments=10)
+        PropModels.turned(mesh, [(0.0, 0.0), (0.0, 0.29), (0.0, 0.29), (0.90, 0.29), (0.90, 0.29), (0.90, 0.0)], PropModels.TEAL, segments=9)
+        for height in (0.02, 0.42, 0.82):
+            PropModels.turned(mesh, [(height, 0.285), (height + 0.03, 0.315), (height + 0.06, 0.285)], PropModels.YELLOW, segments=9)
         return mesh
 
     @staticmethod
