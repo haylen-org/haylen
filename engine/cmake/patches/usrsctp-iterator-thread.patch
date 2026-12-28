@@ -1,0 +1,99 @@
+Lets `usrsctp_init_nothreads` start no thread at all. The iterator that tells every endpoint of a new address ran on a thread of its own even there, outside the lock that its caller holds around usrsctp, so `usrsctp_handle_timers` runs it now.
+
+--- a/usrsctplib/netinet/sctp_bsd_addr.c
++++ b/usrsctplib/netinet/sctp_bsd_addr.c
+@@ -75,7 +75,10 @@
+ struct iterator_control sctp_it_ctl;
+ #if !(defined(__FreeBSD__) && !defined(__Userspace__))
+ 
+-static void
++#if !defined(__Userspace__)
++static
++#endif
++void
+ sctp_cleanup_itqueue(void)
+ {
+ 	struct sctp_iterator *it, *nit;
+@@ -170,7 +173,11 @@
+ }
+ 
+ void
++#if defined(__Userspace__)
++sctp_startup_iterator(int start_threads)
++#else
+ sctp_startup_iterator(void)
++#endif
+ {
+ 	if (sctp_it_ctl.thread_proc) {
+ 		/* You only get one */
+@@ -181,6 +188,10 @@
+ 	SCTP_IPI_ITERATOR_WQ_INIT();
+ 	TAILQ_INIT(&sctp_it_ctl.iteratorhead);
+ #if defined(__Userspace__)
++	/* Without threads of its own, usrsctp_handle_timers() runs the iterators. */
++	if (!start_threads) {
++		return;
++	}
+ 	if (sctp_userspace_thread_create(&sctp_it_ctl.thread_proc, &sctp_iterator_thread)) {
+ 		SCTP_PRINTF("ERROR: Creating sctp_iterator_thread failed.\n");
+ 	} else {
+--- a/usrsctplib/netinet/sctp_bsd_addr.h
++++ b/usrsctplib/netinet/sctp_bsd_addr.h
+@@ -42,7 +42,12 @@
+ extern struct iterator_control sctp_it_ctl;
+ void sctp_wakeup_iterator(void);
+ 
++#if defined(__Userspace__)
++void sctp_startup_iterator(int start_threads);
++void sctp_cleanup_itqueue(void);
++#else
+ void sctp_startup_iterator(void);
++#endif
+ 
+ #ifdef INET6
+ void sctp_gather_internal_ifa_flags(struct sctp_ifa *ifa);
+--- a/usrsctplib/netinet/sctp_pcb.c
++++ b/usrsctplib/netinet/sctp_pcb.c
+@@ -6589,7 +6589,11 @@
+ 	(void)pthread_cond_init(&sctp_it_ctl.iterator_wakeup, NULL);
+ #endif
+ #endif
++#if defined(__Userspace__)
++	sctp_startup_iterator(start_threads);
++#else
+ 	sctp_startup_iterator();
++#endif
+ 
+ #if defined(__FreeBSD__) && !defined(__Userspace__)
+ #if defined(SCTP_MCORE_INPUT) && defined(SMP)
+@@ -6687,6 +6691,8 @@
+ 		pthread_join(sctp_it_ctl.thread_proc, NULL);
+ 		sctp_it_ctl.thread_proc = 0;
+ #endif
++	} else {
++		sctp_cleanup_itqueue();
+ 	}
+ #endif
+ #if defined(SCTP_PROCESS_LEVEL_LOCKS)
+--- a/usrsctplib/user_socket.c
++++ b/usrsctplib/user_socket.c
+@@ -38,6 +38,7 @@
+ #include <netinet/sctp_var.h>
+ #include <netinet/sctp_sysctl.h>
+ #include <netinet/sctp_input.h>
++#include <netinet/sctp_bsd_addr.h>
+ #include <netinet/sctp_peeloff.h>
+ #include <netinet/sctp_callout.h>
+ #include <netinet/sctp_crc32.h>
+@@ -3358,6 +3359,11 @@
+ void usrsctp_handle_timers(uint32_t elapsed_milliseconds)
+ {
+ 	sctp_handle_tick(sctp_msecs_to_ticks(elapsed_milliseconds));
++	if (SCTP_BASE_VAR(iterator_thread_started) == 0) {
++		SCTP_IPI_ITERATOR_WQ_LOCK();
++		sctp_iterator_worker();
++		SCTP_IPI_ITERATOR_WQ_UNLOCK();
++	}
+ }
+ 
+ int

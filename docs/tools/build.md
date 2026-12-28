@@ -1156,6 +1156,10 @@ The Vorbis decoder of stb, which miniaudio keeps in its `extras` folder, reads t
 
 The SCTP of the data channels, usrsctp, runs its timers on a thread of its own, while the threads of libdatachannel send, receive and close. It guards its data with many locks, but it reads some values under another lock than the one they are written under, or under none. So a timer that goes off while another thread starts it again can act on half of its last values and half of the next ones. The patch puts one lock around every call of libdatachannel into usrsctp. It also runs the timers from a thread of libdatachannel under that lock, through the functions `usrsctp_init_nothreads` and `usrsctp_handle_timers` that usrsctp offers for it. The timers run until usrsctp is done with its last connection, and they stop under the same lock, since usrsctp then frees what a timer reads.
 
+#### usrsctp-iterator-thread.patch
+
+The function `usrsctp_init_nothreads` leaves the timers of usrsctp to its caller, but it still starts one thread, which tells every endpoint of an address that came or went. Each connection of libdatachannel brings such an address, so that thread reads the endpoints while the threads of libdatachannel write them under the one lock of `libdatachannel-sctp-lock.patch`. The patch starts no thread there, and `usrsctp_handle_timers` does that work under the lock of its caller instead.
+
 #### libdatachannel-stored-calls.patch
 
 A data channel that opens, closes or fails before anyone listens keeps that call and makes it once a callback is set. The assignment of the callback also copies the place of the kept call, outside the lock, so a channel that opens on another thread at that moment can lose its event. The patch gives the class an assignment of its own, which touches the kept call only under the lock.

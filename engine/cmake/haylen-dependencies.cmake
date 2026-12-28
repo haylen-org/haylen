@@ -162,10 +162,15 @@ if(VARN_ENABLE_TLS AND NOT HAYLEN_PORT_PLATFORM)
     DOWNLOAD_ONLY YES
   )
   haylen_license(libjuice NAME "libjuice" SPDX MPL-2.0 FILES "${libjuice_SOURCE_DIR}/LICENSE" TARGETS haylen-juice PACKAGES libjuice SOURCE "https://github.com/paullouisageneau/libjuice/archive/refs/tags/v1.7.6.tar.gz")
+  set(usrsctp_patches "${CMAKE_CURRENT_LIST_DIR}/patches/usrsctp-iterator-thread.patch")
+  set(usrsctp_hash aca2934d38e0b60150e7c76364ab974ffb7e7e69121ea9c3cb625c6c6aee4246)
+  haylen_patched_package_key(usrsctp_cache_key ${usrsctp_hash} ${usrsctp_patches})
   CPMAddPackage(
     NAME usrsctp
     URL "https://github.com/paullouisageneau/usrsctp/archive/b80710d09ae9e5921d32fa23d1f9db22fa851c83.tar.gz"
-    URL_HASH SHA256=aca2934d38e0b60150e7c76364ab974ffb7e7e69121ea9c3cb625c6c6aee4246
+    URL_HASH SHA256=${usrsctp_hash}
+    PATCHES ${usrsctp_patches}
+    CUSTOM_CACHE_KEY ${usrsctp_cache_key}
     DOWNLOAD_ONLY YES
   )
   haylen_license(usrsctp NAME "usrsctp" SPDX BSD-3-Clause FILES "${usrsctp_SOURCE_DIR}/LICENSE.md" TARGETS haylen-usrsctp PACKAGES usrsctp)
