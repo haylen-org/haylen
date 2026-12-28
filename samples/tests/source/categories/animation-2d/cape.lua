@@ -20,12 +20,9 @@ Cape.ground = 205
 Cape.scale = 1.45
 Cape.speed = 240
 -- The walk carries a hero of scale 1 this many units a second, so the feet keep to the ground.
-Cape.stride = 165
--- The bones of the cape hang one under the other from the collar, each as long as a row of the mesh of the cape is high.
+Cape.stride = 115
+-- The bones of the cape hang one under the other from the collar and share the height of its mesh.
 Cape.bones = {'capeTop', 'capeMiddle', 'capeHem'}
-Cape.collar = {-8.55, -45.77}
-Cape.length = 23.9
-Cape.columns = 3
 Cape.actions = {actions = Pointer.actions}
 Cape.gait = {
     parameters = {walking = true},
@@ -114,10 +111,12 @@ end
 -- Builds the skeleton of the puppet with three bones for its cape, whose mesh follows them row by row, and with the clips that move the body alone.
 function Cape.newSkeleton()
     local document = assets.load('animation-2d/puppet.skeleton', 'json')
+    local cape = document.skins.default.cape.cape
+    local length = cape.vertices[#cape.vertices] / #Cape.bones
     local bones = table.move(document.bones, 1, #document.bones, 1, {})
     for index, name in ipairs(Cape.bones) do
         local first = index == 1
-        bones[#bones + 1] = {name = name, parent = first and 'torso' or Cape.bones[index - 1], x = first and Cape.collar[1] or Cape.length, y = first and Cape.collar[2] or 0, rotation = first and 90 or 0, length = Cape.length}
+        bones[#bones + 1] = {name = name, parent = first and 'cape' or Cape.bones[index - 1], x = first and 0 or length, rotation = first and 90 or 0, length = length}
     end
 
     local skins = {}
@@ -127,23 +126,23 @@ function Cape.newSkeleton()
             skins[name][slot] = attachments
         end
     end
-    skins.default.cape = {cape = Cape.mesh(document.skins.default.cape.cape)}
+    skins.default.cape = {cape = Cape.mesh(cape, length)}
     local atlas = assets.load('animation-2d/puppet.json', 'spriteAtlas2d', AnimationTest.linear)
     return animation2d.newSkeleton({bones = bones, slots = document.slots, skins = skins, ik = document.ik, clips = {walk = document.clips.walk, idle = document.clips.idle}}, atlas)
 end
 
--- Returns the mesh of the cape with every row of its vertices on the joint between two of its bones. The bones point down from the collar, so the x of a bone runs down the cape.
-function Cape.mesh(mesh)
+-- Returns the mesh of the cape with each vertex held by the two bones whose middles lie nearest to it. The bones point down from the collar, so the x of a bone runs down the cape.
+function Cape.mesh(mesh, length)
     local weights = {}
     for vertex = 1, #mesh.vertices // 2 do
-        local row = (vertex - 1) // Cape.columns
-        local across, down = Cape.collar[1] - mesh.vertices[vertex * 2 - 1], mesh.vertices[vertex * 2] - Cape.collar[2]
-        local above, below = math.max(row, 1), math.min(row + 1, #Cape.bones)
-        local share = above == below and 1 or 0.5
-        weights[vertex] = {{bone = Cape.bones[above], x = down - (above - 1) * Cape.length, y = across, weight = share}}
-        if above ~= below then
-            weights[vertex][2] = {bone = Cape.bones[below], x = down - (below - 1) * Cape.length, y = across, weight = share}
-        end
+        local across, down = -mesh.vertices[vertex * 2 - 1], mesh.vertices[vertex * 2]
+        local place = m.clamp(down / length + 0.5, 1, #Cape.bones)
+        local above = math.min(math.floor(place), #Cape.bones - 1)
+        local below = above + 1
+        weights[vertex] = {
+            {bone = Cape.bones[above], x = down - (above - 1) * length, y = across, weight = below - place},
+            {bone = Cape.bones[below], x = down - (below - 1) * length, y = across, weight = place - above},
+        }
     end
     return {type = 'mesh', frame = mesh.frame, uvs = mesh.uvs, triangles = mesh.triangles, weights = weights}
 end
@@ -227,7 +226,7 @@ function Cape:drawBones()
     for index, name in ipairs(Cape.bones) do
         local bone = self.animator.pose:bone(name)
         local start = self.hero:toWorld(m.vec2(bone.worldX, bone.worldY))
-        local reach = Cape.length * bone.worldScaleX
+        local reach = self.animator.pose:boneLength(name) * bone.worldScaleX
         local stop = self.hero:toWorld(m.vec2(bone.worldX + math.cos(bone.worldRotation) * reach, bone.worldY + math.sin(bone.worldRotation) * reach))
         graphics2d.drawLine(start.x, start.y, stop.x, stop.y, 5, '#FFFFC93C', {layer = 5})
         graphics2d.drawCircle(start.x, start.y, 7, '#FF1E1B33', {layer = 6})

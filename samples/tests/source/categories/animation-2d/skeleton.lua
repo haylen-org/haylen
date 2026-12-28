@@ -22,7 +22,7 @@ Skeletons.scale = 1.45
 Skeletons.rowScale = 0.72
 Skeletons.lines = 5
 -- The walk carries a puppet of scale 1 this many units a second, so its feet keep to the ground.
-Skeletons.stride = 165
+Skeletons.stride = 115
 Skeletons.fade = 0.25
 -- The seconds that the clip of the puppet takes to slow to a stop and to come back to its speed.
 Skeletons.slowing = 1.5

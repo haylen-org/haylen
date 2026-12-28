@@ -29,9 +29,9 @@ local seen = lighting2d.illuminateNodes(ambient, tree, x, y)]]
 Torch.speed = 190
 Torch.scale = 0.8
 -- The walk carries a hero of scale 1 this many units a second, so the feet keep to the ground.
-Torch.stride = 165
+Torch.stride = 115
 -- The place of the hand while it holds the torch up, in the space of the hero.
-Torch.grip = {54, -96}
+Torch.grip = {32, -114}
 Torch.light = 1.5
 Torch.radius = 620
 Torch.walls = {{x = -380, y = -130, width = 420, height = 72}, {x = 380, y = 120, width = 420, height = 72}}
@@ -145,6 +145,7 @@ function Torch:addHero()
     self.gait = animation.newStateGraph(Torch.gait):newPlayer(self.animator)
     self.animator.pose:setIkTarget('reach', Torch.grip[1], Torch.grip[2])
     self.animator.pose:setIkMix('reach', 1)
+    self.animator.pose:setAttachment('frontHand', 'fist')
 
     self.torch = self.hero:add({name = 'torch', x = Torch.grip[1], y = Torch.grip[2], layer = 1, components = {
         sprite2d = {texture = 'lighting-2d/scenery.png', filter = 'linear', source = {1807, 4, 109, 312}, size = {28, 80}, pivot = {0.5, 0.6}},
