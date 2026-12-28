@@ -1340,6 +1340,11 @@ void Collection::render(Context& context, const math::Rect2D& bounds) {
 
 // Cells measured for the first time move the lines after them, so the view holds the item it shows while the window settles. Cells that a jump left behind go to the pools first, so the new items reuse them.
 void Collection::bindWindow(Context& context) {
+    // The focus that the app asked for while the collection was empty lands on the first item that comes.
+    if (getCount() > 0 && takeFocusRequest()) {
+        focusItem(0);
+    }
+
     LayoutContext cellLayout(context);
     for (int pass = 0; pass < 2; ++pass) {
         holdView();
@@ -2510,6 +2515,8 @@ void Collection::command(Context& context, std::string_view name, const core::Js
 
     if (getCount() > 0) {
         focusItem(std::min(focusedIndex.value_or(visibleRange ? visibleRange->first : 0), getCount() - 1));
+    } else {
+        requestFocus(context);
     }
 }
 

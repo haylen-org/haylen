@@ -6850,7 +6850,7 @@ end
 
 Sends the command `name` to the node `id`. The table `arguments` is optional, and only `scrollTo`, `goToLine`, `replace` and `replaceAll` take one.
 
-- The command `'focus'` moves the keyboard, gamepad and remote focus to the node. The focus ring stays visible when the player was already navigating. It shows at once when the player last used a gamepad or has no pointer device. A mouse or touch player sees it only once they start navigating. The first accept also counts as navigating: it shows the ring and presses the focused node. A node that does not show yet takes the focus once it draws, unless the person presses something first or the node, or a node around it, turns its `visible` to `false` meanwhile.
+- The command `'focus'` moves the keyboard, gamepad and remote focus to the node. The focus ring stays visible when the player was already navigating. It shows at once when the player last used a gamepad or has no pointer device. A mouse or touch player sees it only once they start navigating. The first accept also counts as navigating: it shows the ring and presses the focused node. A node that does not show yet takes the focus once it draws, unless the person presses something first or the node, or a node around it, turns its `visible` to `false` meanwhile. On a collection without items yet, the focus goes to the first item that comes.
 - The command `'open'` opens a `contextMenu` below its child, as a right click would.
 - The command `'scrollTo'` scrolls a `scroll` to a place, as described below.
 - The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.

@@ -95,6 +95,17 @@ class CollectionTest : public ::testing::Test {
     test::LuaFixture fixture;
 };
 
+// A screen asks for the focus of its list before the items of the list arrive, and the first item takes it once it comes.
+TEST_F(CollectionTest, FocusesTheFirstItemThatComesAfterTheFocusWasAskedFor) {
+    fixture.runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.collection{id = 'list', height = 600, types = {row = {template = ui.button{part = 'open', bind = {text = 'title'}}}}}}, {placement = 'screen'}) gui:command('list', 'focus')");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return ui.focused() == nil"), "true");
+
+    fixture.runLua("gui:collection('list'):setItems({{id = 'first', title = 'First'}, {id = 'second', title = 'Second'}})");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return ui.focused().item"), "first");
+}
+
 TEST_F(CollectionTest, ChangesTheListAndTheCollectionTogether) {
     mountRows(100);
     EXPECT_EQ(fixture.lua("return list.count .. ' ' .. tostring(gui:collection('list') == list)"), "100 true");
