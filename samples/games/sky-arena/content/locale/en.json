@@ -25,7 +25,7 @@
         "touch": "Touch controls",
         "back": "Back"
     },
-    "touch": {"fire": "Fire", "boost": "Boost"},
+    "touch": {"leave": "Leave the match", "fire": "Fire", "boost": "Boost"},
     "match": {
         "connecting": "Looking for the server",
         "failed": "That did not work",

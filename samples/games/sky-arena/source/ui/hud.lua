@@ -24,7 +24,7 @@ function Hud.new(owner, onLeave)
             gap = 14,
             ui.row{
                 align = 'stretch',
-                ui.button{id = 'leave', icon = 'ui/icons/leave.png', variant = 'icon', align = 'start', focusable = false, accessibilityLabel = widgets.text('match.leave'), onClick = function()
+                ui.button{id = 'leave', icon = 'ui/icons/leave.png', variant = 'icon', align = 'start', focusable = false, accessibilityLabel = widgets.text('touch.leave'), onClick = function()
                     self:ask(true)
                 end},
                 ui.spacer{grow = 1},

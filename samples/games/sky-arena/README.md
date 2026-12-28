@@ -161,8 +161,10 @@ sky-arena/
     match_device.py      A device of that check, with what it wrote to its log.
     match_report.py      The comparison of two devices of a match.
     server_ports.py      The question to each port of the server.
-  ui-tests/apple/
-    StartTests.swift     The UI test that starts a flight from the menu.
+  ui-tests/
+    apple/               The UI test that starts a flight from the menu, with a tap or the remote of the Apple TV.
+    android/             The same with a finger, and the way back to the menu.
+    web/                 The same with the mouse and the keys of a page.
 ```
 
 A model hands the rest of the game one object with the same fields: `world` with the state to draw, `slot` with the plane of the player, `alpha` with the place between two steps, `smoothing` for corrections, and `ended` with the reason once the match is over. So `scenes/match.lua` and `view/stage.lua` never ask which model plays, and a new model needs one file in `source/matches/` and one line in `source/online/entry.lua`.

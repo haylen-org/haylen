@@ -25,7 +25,7 @@
         "touch": "Controles na tela",
         "back": "Voltar"
     },
-    "touch": {"fire": "Atirar", "boost": "Acelerar"},
+    "touch": {"leave": "Sair da partida", "fire": "Atirar", "boost": "Acelerar"},
     "match": {
         "connecting": "Procurando o servidor",
         "failed": "Não deu certo",
