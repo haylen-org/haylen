@@ -145,8 +145,8 @@ sky-arena/
     ui/                  The HUD, the radar, the choice of the plane and shared widgets.
     systems/             The start of the game, its launch arguments, the controls, the preferences, the sounds and the check of a match.
   content/
-    art/                 The atlas of everything that flies, floats or bursts.
-    map/                 The islands, the bases, the sea and the clouds.
+    art/                 The atlas of everything that flies, floats or bursts, and the sea.
+    map/                 The islands, the bases and the clouds.
     ui/                  The theme with its images, icons, planes and the logo.
     input/actions.json   The action map.
     locale/              English and Portuguese text.

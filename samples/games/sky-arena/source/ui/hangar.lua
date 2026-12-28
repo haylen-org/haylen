@@ -28,7 +28,7 @@ function Hangar.picture(livery)
 end
 
 function Hangar:arrow(id, icon, step)
-    return ui.button{id = id, icon = 'ui/icons/' .. icon .. '.svg', variant = 'icon', align = 'center', accessibilityLabel = widgets.text('start.' .. id), onClick = function()
+    return ui.button{id = id, icon = 'ui/' .. icon .. '.svg', variant = 'icon', align = 'center', accessibilityLabel = widgets.text('start.' .. id), onClick = function()
         sound.play('click')
         self:turn(step)
     end}

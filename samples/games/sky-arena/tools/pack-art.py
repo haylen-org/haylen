@@ -76,7 +76,7 @@ class ArtPacker:
 
         for painting, island in ArtPacker.ISLANDS.items():
             ArtPacker.write_webp(PaintedSheet.trimmed(PaintedMap.key(self.read(painting))), f"map/{island}.webp")
-        ArtPacker.write_webp(self.read("sea"), "map/sea.webp")
+        ArtPacker.write_webp(self.read("sea"), "art/sea.webp")
         self.write_clouds()
         ArtPacker.write_webp(ArtPacker.shrunk(PaintedSheet.trimmed(PaintedSheet.key(self.read("logo"))), 0.66), "ui/logo.webp")
         for name, cell in zip(ArtPacker.ICONS, ArtPacker.cells(self.read("icons"), 3, 2), strict=True):

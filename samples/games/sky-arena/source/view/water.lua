@@ -6,7 +6,7 @@ local Water = {far = 1.7}
 Water.__index = Water
 
 function Water.new()
-    return setmetatable({picture = assets.texture('map/sea.webp', {filter = 'linear', wrap = 'repeat', mipmaps = true}), time = 0}, Water)
+    return setmetatable({picture = assets.texture('art/sea.webp', {filter = 'linear', wrap = 'repeat', mipmaps = true}), time = 0}, Water)
 end
 
 function Water:update(dt)
