@@ -156,6 +156,8 @@ The capability `mobileGpu` of [`graphics.capabilities()`](../lua-api/graphics.md
 {"graphics3d": {"quality": "high"}}
 ```
 
+So a camera on a phone, a tablet or a television starts with one sample, and on the modern tier with `fxaa`, since the GPU of such a device can pay several times over for a surface that blends over 4 samples, as the [measurements on an Apple TV](../graphics/rhi.md#blended-draws-over-several-samples) show. A camera that sets its `samples` keeps them, and one that sets them to `nil` takes the count that the device draws, 4 on most of them, which suits only the faster ones.
+
 An object without a `preset` starts from the values of the device and changes the ones that it names. A light or a reflection probe that sets a value itself, such as `shadowMapSize`, `shadowCascades`, `shadowDistance` or `shadowFilter` of a [light](lighting.md#lights-that-cast-shadows) or `facesPerFrame` of a probe, always keeps it, so the quality decides only what the scene leaves open.
 
 The key `quality` of the `graphics3d` section of `haylen.json` gives the quality that the app starts with. A text names a preset, and an object names the `preset` that it starts from and the values that it changes:

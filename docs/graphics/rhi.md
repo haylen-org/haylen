@@ -1465,7 +1465,7 @@ A blended draw over several samples costs more on the A10X the more values its f
 | 16 | 130 ms | 361 ms |
 | 32 | 238 ms | 1251 ms |
 
-With one sample the lit surface of the engine takes the same time blended as opaque, and over 4 samples the blending alone costs nothing extra with a short stage, so neither the blending nor the samples are the cost by themselves. The alpha of the color and the depth writes change nothing. So a fragment stage that draws blended reads what needs many values, such as the filter of a shadow, first, while it holds few others.
+The lit surface of the engine takes about 9 ms opaque and 10 ms blended with one sample, and 13 ms opaque and 50 ms blended over 4, while a short stage blends over 4 samples as fast as over one, so neither the blending nor the samples are the cost by themselves. An alpha of 1 and the depth writes change almost nothing. So a fragment stage that draws blended reads what needs many values, such as the filter of a shadow, first, while it holds few others.
 
 ### Cube arrays and multisampled textures on OpenGL ES
 
