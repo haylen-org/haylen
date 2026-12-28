@@ -432,7 +432,7 @@
             {"name": "positional", "type": "bool", "documentation": "Whether the voice sounds from the emitter."},
             {"name": "emitter", "type": "struct<Spatializer.Emitter>", "documentation": "The emitter of a positional voice."},
             {"name": "processMode", "type": "enum<core.ProcessMode>", "documentation": "Whether the voice plays while the engine is paused, where `inherit` takes the mode of its bus."},
-            {"name": "effects", "type": "list<object<Effect>>", "documentation": "The effects that process the voice in order before its bus."},
+            {"name": "effects", "type": "list<object<Effect>>", "documentation": "The effects that process the voice in order before its bus, each of which the mixer releases once nothing processes it, also when the voice does not play."},
             {"name": "priority", "type": "u32", "documentation": "The priority from 0 to 255, which decides the voice that a play stops when every voice plays."},
             {"name": "loopStart", "type": "f32", "documentation": "The second where a loop starts again."},
             {"name": "loopEnd", "type": "f32", "documentation": "The second where a loop ends, or 0 for the end of the sound."},
@@ -629,7 +629,7 @@
     {
       "name": "Effects",
       "kind": "singleton",
-      "documentation": "The effects of the engine for plugins, such as a reverb, an echo or a filter, which a plugin makes by the name of their kind and hands the mixer as the objects that `Mixer.addEffect` and `Mixer.addBusEffect` take. Each effect is an object of a registered type, such as `Filter` or `Reverb`, so `haylen.core.Types` reads and writes its properties by name and `haylen.tweens.Tweens` animates them while it plays.",
+      "documentation": "The effects of the engine for plugins, such as a reverb, an echo or a filter, which a plugin makes by the name of their kind and hands the mixer as the objects that `Mixer.addEffect` and `Mixer.addBusEffect` take. Each effect is an object of a registered type, such as `FilterEffect` or `Reverb`, so `haylen.core.Types` reads and writes its properties by name and `haylen.tweens.Tweens` animates them while it plays.",
       "lua": {"reason": "A script makes the same effects with `audio.newEffect` of `haylen.audio`, whose objects hold the properties themselves."},
       "structs": [
         {

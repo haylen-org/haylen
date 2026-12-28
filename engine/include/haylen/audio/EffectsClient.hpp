@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0f4c51525b4d9e5ad93aac45b0fce047f00fe579137d050fd899a847dbf52419`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `79ad7eb8b270e4e666fe60f105f5e70e6140ccc71ab905aee00adc7a4638877b`.
 #pragma once
 
 #include <cstdint>
@@ -13,7 +13,7 @@
 
 namespace haylen::audio {
 
-// The client of the service `haylen.audio.Effects`, which calls the table of its provider. The effects of the engine for plugins, such as a reverb, an echo or a filter, which a plugin makes by the name of their kind and hands the mixer as the objects that `Mixer.addEffect` and `Mixer.addBusEffect` take. Each effect is an object of a registered type, such as `Filter` or `Reverb`, so `haylen.core.Types` reads and writes its properties by name and `haylen.tweens.Tweens` animates them while it plays.
+// The client of the service `haylen.audio.Effects`, which calls the table of its provider. The effects of the engine for plugins, such as a reverb, an echo or a filter, which a plugin makes by the name of their kind and hands the mixer as the objects that `Mixer.addEffect` and `Mixer.addBusEffect` take. Each effect is an object of a registered type, such as `FilterEffect` or `Reverb`, so `haylen.core.Types` reads and writes its properties by name and `haylen.tweens.Tweens` animates them while it plays.
 class EffectsClient final {
   public:
     // The effect to make.

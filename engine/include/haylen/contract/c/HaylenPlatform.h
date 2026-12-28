@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `af05907e64413be2ae77786575c12f916ce9c6ce71731c2d88cd4f2ca76c45d5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `13738c397aff93ef9d6f041208280c4926aff6c5951999ffa089e6f1a80de815`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -2107,7 +2107,7 @@ typedef struct HaylenPlatformEmbeddedAppsTable {
     HaylenResult (*send)(void* self, HaylenHandle app, HaylenString name, HaylenString data, HaylenError* error);
     // Returns what the app is now.
     HaylenResult (*getState)(void* self, HaylenHandle app, HaylenPlatformEmbeddedAppsState* result, HaylenError* error);
-    // Returns the texture that the app draws into, which `haylen.graphics2d.DrawLists` draws and whose object of `getInstance` a script takes. It keeps the last frame of an app that stopped.
+    // Returns the texture that the app draws into, which `haylen.graphics2d.DrawLists2D` draws and whose object of `getInstance` a script takes. It keeps the last frame of an app that stopped.
     HaylenResult (*getTexture)(void* self, HaylenHandle app, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Ends the app and lets go of its texture.
     HaylenResult (*close)(void* self, HaylenHandle app, HaylenError* error);

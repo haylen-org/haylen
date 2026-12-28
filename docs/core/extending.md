@@ -20,7 +20,7 @@ Every part meets the engine at the same place, the [plugin contract](../tools/co
 - A **registry** is a service with an `add`. Each entry has an owner and leaves once its owner ends.
 - A **stage** is a moment of the frame, such as `haylen.stage.update`. A plugin hooks its functions to it.
 
-The parts of the engine meet each other through the same services and registries. Not every part is a service. A plugin of any language makes, changes and reads [textures and render targets](../graphics/rendering.md#textures-of-plugins-of-any-language) through services, while a few objects stand outside the contract, such as the 2D and 3D renderers, models and the registry of GPU devices. The engine provides these as source-only services, which are classes of C++, so only the plugins that a C++ app compiles from its own sources reach them, as [Services](plugins.md#services) explains. A plugin of Lua reaches models and effects through the Lua API instead.
+The parts of the engine meet each other through the same services and registries. Not every part is a service. A plugin of any language makes, changes and reads [textures and render targets](../graphics/rendering.md#textures-of-plugins-of-any-language) through services, while a few objects stand outside the contract, such as the 2D and 3D renderers. The engine provides these as source-only services, which are classes of C++, so only the plugins that a C++ app compiles from its own sources reach them, as [Services](plugins.md#services) explains. A plugin of any other language draws through the services of its dimension, and a plugin of Lua through the Lua API.
 
 ### The two dimensions
 
@@ -593,7 +593,7 @@ The services `haylen.graphics2d.DrawLists2D` and `Canvases2D` draw from a stage,
 | `haylen.graphics3d.BehaviorOperations3D` | Operations of the behavior graphs of glTF files. | `graphics3d.addBehaviorOperation`, `contributes` | [`haylen.graphics3d`](../lua-api/graphics3d.md#graphics3daddbehavioroperationextension-name-definition-options) |
 | `haylen.graphics3d.CameraControls3D` | Kinds of camera control. | - | [Controls of plugins](../3d/cameras.md#controls-of-plugins) |
 | `haylen.graphics3d.Passes3D` | Passes that draw the scene again. | `graphics3d.addPass` | [`haylen.graphics3d`](../lua-api/graphics3d.md#graphics3daddpassname-pass-options) |
-| `haylen.graphics3d.PickSources3D` | Places of the instances that a plugin drives, which the gizmo of the inspector shows and moves. | `graphics3d.addPickSource` | [Places that a script or a plugin keeps](../3d/gizmos.md#places-that-a-script-or-a-plugin-keeps) |
+| `haylen.graphics3d.PickSources3D` | Places of the instances that a plugin drives, which the gizmo of the inspector shows and moves. | `graphics3d.addPickSource`, `contributes` | [Places that a script or a plugin keeps](../3d/gizmos.md#places-that-a-script-or-a-plugin-keeps) |
 | `haylen.graphics3d.PostEffects3D` | Effects of the finished image. | `graphics3d.addPostEffect` | [Plugins of any language](../3d/rendering.md#plugins-of-any-language) |
 | `haylen.graphics3d.ToneMappings3D` | Tone mappings. | `graphics3d.addToneMapping` | [`haylen.graphics3d`](../lua-api/graphics3d.md#graphics3daddtonemappingname-shader-options) |
 | `haylen.graphics3d.ViewEffects3D` | Effects of the screen, such as an ambient occlusion or reflections. | - | [Effects of plugins of any language](../3d/post-processing.md#effects-of-plugins-of-any-language) |
@@ -671,7 +671,7 @@ The services `haylen.graphics3d.Meshes3D`, `Materials3D`, `Models3D`, `RenderWor
 | `haylen.net.Authenticators` | Ways to sign the player in. | `contributes` | [Below](#an-authenticator) |
 | `haylen.net.HttpInterceptors` | Steps of the HTTP requests of the app, its plugins and its scripts. | `contributes` | [Interceptors](../network/networking.md#interceptors) |
 | `haylen.net.Matchmakers` | Places where players meet before a match. | `contributes` | [Below](#a-matchmaker) |
-| `haylen.net.Peers` | Peers that the app and its plugins share. | `net.addSharedPeer` | [Shared peers](../network/architecture.md#shared-peers) |
+| `haylen.net.Peers` | Peers that the app and its plugins share. | `net.addSharedPeer`, `contributes` | [Shared peers](../network/architecture.md#shared-peers) |
 | `haylen.net.Transports` | Ways to carry the messages of a match. | `contributes` | [Transports of plugins](../network/architecture.md#transports-of-plugins) |
 
 ### Platform, development and XR

@@ -1332,7 +1332,7 @@
         },
         {
           "name": "getTexture",
-          "documentation": "Returns the texture of the picture, which stays the same for the life of the video and is transparent until the first frame. `haylen.graphics2d.DrawLists` draws it, and a script takes its object of `getInstance`.",
+          "documentation": "Returns the texture of the picture, which stays the same for the life of the video and is transparent until the first frame. `haylen.graphics2d.DrawLists2D` draws it, and a script takes its object of `getInstance`.",
           "thread": "frame",
           "errors": ["stale", "failed"],
           "parameters": [

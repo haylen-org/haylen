@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 501 of the contract.
+The engine follows version 502 of the contract.
 
 ## The context ai
 
@@ -2120,7 +2120,7 @@ How a voice plays.
 | `positional` | `bool` | Whether the voice sounds from the emitter. |
 | `emitter` | `struct<Spatializer.Emitter>` | The emitter of a positional voice. |
 | `processMode` | `enum<core.ProcessMode>` | Whether the voice plays while the engine is paused, where `inherit` takes the mode of its bus. |
-| `effects` | `list<object<Effect>>` | The effects that process the voice in order before its bus. |
+| `effects` | `list<object<Effect>>` | The effects that process the voice in order before its bus, each of which the mixer releases once nothing processes it, also when the voice does not play. |
 | `priority` | `u32` | The priority from 0 to 255, which decides the voice that a play stops when every voice plays. |
 | `loopStart` | `f32` | The second where a loop starts again. |
 | `loopEnd` | `f32` | The second where a loop ends, or 0 for the end of the sound. |
@@ -2230,7 +2230,7 @@ In Lua: Decoders read files on the threads of the workers, where Lua never runs,
 
 ### `haylen.audio.Effects`
 
-A singleton service. The effects of the engine for plugins, such as a reverb, an echo or a filter, which a plugin makes by the name of their kind and hands the mixer as the objects that `Mixer.addEffect` and `Mixer.addBusEffect` take. Each effect is an object of a registered type, such as `Filter` or `Reverb`, so `haylen.core.Types` reads and writes its properties by name and `haylen.tweens.Tweens` animates them while it plays. The C++ layer calls it through `audio::EffectsClient` and implements it through `audio::EffectsProvider`.
+A singleton service. The effects of the engine for plugins, such as a reverb, an echo or a filter, which a plugin makes by the name of their kind and hands the mixer as the objects that `Mixer.addEffect` and `Mixer.addBusEffect` take. Each effect is an object of a registered type, such as `FilterEffect` or `Reverb`, so `haylen.core.Types` reads and writes its properties by name and `haylen.tweens.Tweens` animates them while it plays. The C++ layer calls it through `audio::EffectsClient` and implements it through `audio::EffectsProvider`.
 
 In Lua: A script makes the same effects with `audio.newEffect` of `haylen.audio`, whose objects hold the properties themselves.
 
@@ -6380,7 +6380,7 @@ In Lua: Scripts do the same through `haylen.video`.
 | `follow(video: handle<Video>, seconds: f64)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves the video to the time that another clock gives in every frame, such as that of a timeline, around the end for a video that loops. A step ahead plays on and a jump seeks, so a video that a person scrubs shows its pictures on the way. |
 | `setPlayback(video: handle<Video>, playback: struct<Playback>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes how the video plays. |
 | `getState(video: handle<Video>)` | `struct<State>` | `frame` | `stale` | Returns what the video is now. |
-| `getTexture(video: handle<Video>, owner: owner)` | `handle<Textures.Texture>` | `frame` | `stale`, `failed` | Returns the texture of the picture, which stays the same for the life of the video and is transparent until the first frame. `haylen.graphics2d.DrawLists` draws it, and a script takes its object of `getInstance`. |
+| `getTexture(video: handle<Video>, owner: owner)` | `handle<Textures.Texture>` | `frame` | `stale`, `failed` | Returns the texture of the picture, which stays the same for the life of the video and is transparent until the first frame. `haylen.graphics2d.DrawLists2D` draws it, and a script takes its object of `getInstance`. |
 | `close(video: handle<Video>)` | Nothing | `frame` | `stale` | Stops the video and lets go of its decoder. A texture of it that somebody holds keeps the last picture. |
 
 #### The enum `Videos.Status` of graphics
@@ -17957,7 +17957,7 @@ In Lua: Scripts do the same through `haylen.embedded`.
 | `postInput(app: handle<App>, event: struct<EventQueue.Event>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Hands the app an event of the player in the pixels of its surface, which it hears at the start of its next frame. An app that does not run hears none. |
 | `send(app: handle<App>, name: string, data: string)` | Nothing | `frame` | `invalid`, `stale` | Sends the app a message, which it hears at the start of its next frame through `embedded.on` or `haylen.platform.HostApp`. Fails with `invalid` while the app does not run. |
 | `getState(app: handle<App>)` | `struct<State>` | `frame` | `stale` | Returns what the app is now. |
-| `getTexture(app: handle<App>, owner: owner)` | `handle<graphics.Textures.Texture>` | `frame` | `stale`, `failed`, `unsupported` | Returns the texture that the app draws into, which `haylen.graphics2d.DrawLists` draws and whose object of `getInstance` a script takes. It keeps the last frame of an app that stopped. |
+| `getTexture(app: handle<App>, owner: owner)` | `handle<graphics.Textures.Texture>` | `frame` | `stale`, `failed`, `unsupported` | Returns the texture that the app draws into, which `haylen.graphics2d.DrawLists2D` draws and whose object of `getInstance` a script takes. It keeps the last frame of an app that stopped. |
 | `close(app: handle<App>)` | Nothing | `frame` | `stale` | Ends the app and lets go of its texture. |
 
 #### The enum `EmbeddedApps.Status` of platform

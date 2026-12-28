@@ -3265,7 +3265,7 @@
         },
         {
           "name": "getTexture",
-          "documentation": "Returns the texture that the app draws into, which `haylen.graphics2d.DrawLists` draws and whose object of `getInstance` a script takes. It keeps the last frame of an app that stopped.",
+          "documentation": "Returns the texture that the app draws into, which `haylen.graphics2d.DrawLists2D` draws and whose object of `getInstance` a script takes. It keeps the last frame of an app that stopped.",
           "thread": "frame",
           "errors": ["stale", "failed", "unsupported"],
           "parameters": [

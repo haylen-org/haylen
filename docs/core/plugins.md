@@ -854,7 +854,7 @@ class LogCounter final : public haylen::core::Plugin, public haylen::core::LogPr
         definition.wrap(haylen::core::LogClient::kName, getObject(), inner);
     }
 
-    void write(const haylen::core::LogClient::Record& record) noexcept override {
+    void write(const haylen::core::LogClient::Record& record) override {
         ++records;
         haylen::core::LogClient(inner).write(record);
     }

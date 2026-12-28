@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `92c36dae8779af1c6484168b2834ebeac388c6cc1f01d62b450b7657e15b5229`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8ccf1a8fb7cf03750f930abacb252ffed582cabcb3210c66760385452a97df9f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -694,7 +694,7 @@ typedef struct HaylenGraphicsVideosTable {
     HaylenResult (*setPlayback)(void* self, HaylenHandle video, const HaylenGraphicsVideosPlayback* playback, HaylenError* error);
     // Returns what the video is now.
     HaylenResult (*getState)(void* self, HaylenHandle video, HaylenGraphicsVideosState* result, HaylenError* error);
-    // Returns the texture of the picture, which stays the same for the life of the video and is transparent until the first frame. `haylen.graphics2d.DrawLists` draws it, and a script takes its object of `getInstance`.
+    // Returns the texture of the picture, which stays the same for the life of the video and is transparent until the first frame. `haylen.graphics2d.DrawLists2D` draws it, and a script takes its object of `getInstance`.
     HaylenResult (*getTexture)(void* self, HaylenHandle video, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Stops the video and lets go of its decoder. A texture of it that somebody holds keeps the last picture.
     HaylenResult (*close)(void* self, HaylenHandle video, HaylenError* error);

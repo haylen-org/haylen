@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `fa4546e9f3d1c5f9b1c6f8e194112e7cd0256d5cd6191399cc23cc066ccd6be7`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `b8e61d4387d925ca040b61006e9f64ecfd6f66dff5743b9bcc6f6e69eb0e3d96`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -718,7 +718,7 @@ typedef struct HaylenAudioDecodersTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenAudioEffectsTable`.
 static const char HAYLEN_AUDIO_EFFECTS_SERVICE[] = "haylen.audio.Effects";
 
-// The effects of the engine for plugins, such as a reverb, an echo or a filter, which a plugin makes by the name of their kind and hands the mixer as the objects that `Mixer.addEffect` and `Mixer.addBusEffect` take. Each effect is an object of a registered type, such as `Filter` or `Reverb`, so `haylen.core.Types` reads and writes its properties by name and `haylen.tweens.Tweens` animates them while it plays.
+// The effects of the engine for plugins, such as a reverb, an echo or a filter, which a plugin makes by the name of their kind and hands the mixer as the objects that `Mixer.addEffect` and `Mixer.addBusEffect` take. Each effect is an object of a registered type, such as `FilterEffect` or `Reverb`, so `haylen.core.Types` reads and writes its properties by name and `haylen.tweens.Tweens` animates them while it plays.
 typedef struct HaylenAudioEffectsTable {
     // Makes an effect of the engine by the name of its kind. It fails with `invalid` for a name that is no kind, an option that the kind does not take and a value out of the range of its option.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAudioEffectsOptions* options, HaylenHandle* result, HaylenError* error);
