@@ -634,6 +634,7 @@ void NullDevice::recordPass(const PassDesc& desc) {
     record.shadingRates = desc.shadingRates.isValid();
     record.coarseDraws = 0;
     record.instances = 0;
+    record.label.assign(desc.label);
     record.groups.assign(groupPath);
 }
 

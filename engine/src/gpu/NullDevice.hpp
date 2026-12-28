@@ -93,6 +93,7 @@ class NullDevice final : public Device {
         int bundles = 0;
         bool shadingRates = false;
         int coarseDraws = 0;
+        std::string label;
         std::string groups;
     };
 

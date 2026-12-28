@@ -91,17 +91,22 @@ void ScreenPass3D::draw(graphics::Device& device, graphics::FrameComposer& compo
 void ScreenPass3D::draw(graphics::Device& device, graphics::FrameComposer& composer, std::span<const gpu::Device::ColorAttachment> colors, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const std::byte> settings, std::string_view label, int views) {
     const Uniforms block{.slot = kSettingsBlock, .bytes = settings};
     const std::span<const Uniforms> uniforms = settings.empty() ? std::span<const Uniforms>() : std::span(&block, 1);
-    drawInto(device, composer, colors, width, height, pipeline, bindings, uniforms, label, views);
+    drawInto(device, composer, colors, std::nullopt, width, height, pipeline, bindings, uniforms, label, views);
 }
 
 void ScreenPass3D::drawUniforms(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views) {
-    drawInto(device, composer, std::span(&color, 1), width, height, pipeline, bindings, uniforms, label, views);
+    drawInto(device, composer, std::span(&color, 1), std::nullopt, width, height, pipeline, bindings, uniforms, label, views);
+}
+
+void ScreenPass3D::drawDepth(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, const gpu::Device::DepthStencilAttachment& depth, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const std::byte> settings, std::string_view label, int views) {
+    const Uniforms block{.slot = kSettingsBlock, .bytes = settings};
+    drawInto(device, composer, std::span(&color, 1), depth, width, height, pipeline, bindings, std::span(&block, 1), label, views);
 }
 
 // The images of effects are never turned, so the turn of the vertex stage is the identity.
-void ScreenPass3D::drawInto(graphics::Device& device, graphics::FrameComposer& composer, std::span<const gpu::Device::ColorAttachment> colors, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views) {
+void ScreenPass3D::drawInto(graphics::Device& device, graphics::FrameComposer& composer, std::span<const gpu::Device::ColorAttachment> colors, const std::optional<gpu::Device::DepthStencilAttachment>& depth, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views) {
     gpu::Device& gpu = device.getGpu();
-    composer.beginPass({.colors = colors, .label = label, .views = views});
+    composer.beginPass({.colors = colors, .depthStencil = depth, .label = label, .views = views});
     if (composer.getPipelineWaits().waitsFor(pipeline)) {
         composer.endPass();
         return;

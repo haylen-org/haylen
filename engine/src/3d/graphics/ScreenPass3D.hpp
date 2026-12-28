@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -52,11 +53,14 @@ class ScreenPass3D final {
     // Draws as `draw` does with every block of `uniforms` at its slot besides slot 1, which holds the turn of the vertex stage.
     static void drawUniforms(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views = 1);
 
+    // Draws as `draw` does into an image and into a depth image, for a program that writes its depth.
+    static void drawDepth(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, const gpu::Device::DepthStencilAttachment& depth, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const std::byte> settings, std::string_view label, int views = 1);
+
   private:
     // The most features that the variant of a pass takes, with the one of the views of two eyes.
     static constexpr std::size_t kMostFeatures = 8;
 
-    static void drawInto(graphics::Device& device, graphics::FrameComposer& composer, std::span<const gpu::Device::ColorAttachment> colors, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views);
+    static void drawInto(graphics::Device& device, graphics::FrameComposer& composer, std::span<const gpu::Device::ColorAttachment> colors, const std::optional<gpu::Device::DepthStencilAttachment>& depth, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views);
     [[nodiscard]] static std::uint64_t getKey(std::uint32_t number, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering, int outputs) noexcept;
     [[nodiscard]] static std::span<const std::string_view> addViews(std::span<const std::string_view> features, int views, std::array<std::string_view, kMostFeatures>& storage);
     [[nodiscard]] static gpu::Device::Blend getBlend(Layering layering) noexcept;

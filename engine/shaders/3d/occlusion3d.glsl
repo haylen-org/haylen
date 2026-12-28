@@ -1,4 +1,5 @@
-// The ambient occlusion of 3D views, which reads the thin G-buffer of a view. The program `occlusion3d` measures at half the size of the view how much of the hemisphere above each surface the surfaces around it hide by points spread through the hemisphere, `occlusion3d_horizons`, compiled with `HAYLEN_HORIZONS`, measures it by the horizons that the surfaces around it raise along slices of the hemisphere, which gives the share of the cosine-weighted sky that each surface sees, and `occlusion3d_blur`, compiled with `HAYLEN_BLUR`, blurs that image at the size of the view across the surfaces of one depth only into the red channel of the occlusion image, so the occlusion of one surface never bleeds onto another. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers and turn. Every lookup stays inside its image.
+// The ambient occlusion of 3D views, which reads the thin G-buffer of a view. The program `occlusion3d_halves`, compiled with `HAYLEN_HALVES`, copies the depth and the normal of the first of every four pixels into images of half the size, which the other programs read, so their many lookups stay close together in the memory of the GPU. The program `occlusion3d` measures at half the size of the view how much of the hemisphere above each surface the surfaces around it hide by points spread through the hemisphere, `occlusion3d_horizons`, compiled with `HAYLEN_HORIZONS`, measures it by the horizons that the surfaces around it raise along slices of the hemisphere, which gives the share of the cosine-weighted sky that each surface sees, and `occlusion3d_blur`, compiled with `HAYLEN_BLUR`, blurs that image at the size of the view across the surfaces of one depth only into the red channel of the occlusion image, so the occlusion of one surface never bleeds onto another. Every program also compiles with `stereo` for a view of two eyes, which draws both eyes at once into the layers of its images, each eye through its own numbers and turn. Every lookup stays inside its image.
+@feature halves HAYLEN_HALVES
 @feature horizons HAYLEN_HORIZONS
 @feature blur HAYLEN_BLUR
 @include haylen/3d/stereo3d.glsl
@@ -46,6 +47,8 @@ layout(binding=0) uniform haylen_occlusion3d_params {
 layout(binding=0) uniform haylen_layer_texture depth_image;
 layout(binding=0) uniform sampler depth_sampler;
 #ifdef HAYLEN_BLUR
+@sample_type half_depth depth
+layout(binding=1) uniform haylen_layer_texture half_depth;
 @sampler_type half_sampler nonfiltering
 layout(binding=2) uniform haylen_layer_texture half_occlusion;
 layout(binding=2) uniform sampler half_sampler;
@@ -66,16 +69,26 @@ const int kSamples = 12;
 const float kGoldenAngle = 2.39996323;
 
 float read_depth(ivec2 texel) {
-    ivec2 last = ivec2(view_size.xy) - 1;
-    return texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(clamp(texel, ivec2(0), last)), 0).r;
+    return texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(texel), 0).r;
 }
 
-// The texel of the depth image that a texel of half the size measures: the first of the four it covers.
+// The pixel of the view that a texel of half the size holds: the first of the four it covers.
 ivec2 source_texel(ivec2 half_texel) {
     return min(half_texel * 2, ivec2(view_size.xy) - 1);
 }
 
-#ifdef HAYLEN_BLUR
+// The texel of half the size that holds a place of the view, held inside the image.
+ivec2 half_texel_at(vec2 place) {
+    return clamp(ivec2(place) / 2, ivec2(0), ivec2(half_size.xy) - 1);
+}
+
+#ifdef HAYLEN_HALVES
+void main() {
+    ivec2 texel = source_texel(ivec2(gl_FragCoord.xy));
+    frag_color = texelFetch(haylen_layer_sampler(normals_image, normals_sampler), haylen_layer_texel(texel), 0);
+    gl_FragDepth = read_depth(texel);
+}
+#elif defined(HAYLEN_BLUR)
 // Each pixel takes the pixels of half the size around it, weighted by how near their depth lies to its own, so the blur stops at the edges of surfaces. The horizons weigh 16 pixels by how near they lie. The hemisphere takes a square of 4 by 4 pixels around the place of the pixel, whose border shares the pixels it cuts, so each of the 16 turns of its samples weighs the same and their pattern cancels.
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
@@ -96,7 +109,7 @@ void main() {
     for (int y = 0; y < taps; ++y) {
         for (int x = 0; x < taps; ++x) {
             ivec2 tap = clamp(base + ivec2(x, y), ivec2(0), last);
-            float tap_depth = read_depth(source_texel(tap));
+            float tap_depth = texelFetch(haylen_layer_sampler(half_depth, half_sampler), haylen_layer_texel(tap), 0).r;
             if (tap_depth != settings.w) {
                 float tap_distance = haylen_view_distance(tap_depth, view_size, view_offsets, view_depth);
                 vec2 offset = vec2(tap) - center;
@@ -123,16 +136,15 @@ float pixel_noise(vec2 pixel, float frame) {
     return fract(52.9829189 * fract(dot(moved, vec2(0.06711056, 0.00583715))));
 }
 
-// The normal of the surface that a pixel of the view shows, in the space of the camera.
+// The normal of the surface that a texel of half the size holds, in the space of the camera.
 vec3 read_normal(ivec2 texel) {
     vec3 world_normal = haylen_unfold_normal(texelFetch(haylen_layer_sampler(normals_image, normals_sampler), haylen_layer_texel(texel), 0).rg);
     return normalize(vec3(dot(view_x.xyz, world_normal), dot(view_y.xyz, world_normal), dot(view_z.xyz, world_normal)));
 }
 
-// The point of the surface that the view sees at a place between the middles of its pixels: where the ray of the place meets the plane of the surface of the pixel under it, so the points along a slice lie in the plane of the slice and a flat surface raises no horizon above itself. A ray that grazes that plane takes the point of the middle of the pixel.
-vec3 surface_point(vec2 place, float depth) {
-    ivec2 texel = ivec2(place);
-    vec3 middle = haylen_view_position(vec2(texel) + 0.5, depth, view_size, view_projection, view_offsets, view_depth);
+// The point of the surface that the view sees at a place between the middles of its pixels: where the ray of the place meets the plane of the surface that the texel of half the size under it holds, so the points along a slice lie in the plane of the slice and a flat surface raises no horizon above itself. A ray that grazes that plane takes the point of the middle of the pixel.
+vec3 surface_point(vec2 place, ivec2 texel, float depth) {
+    vec3 middle = haylen_view_position(vec2(source_texel(texel)) + 0.5, depth, view_size, view_projection, view_offsets, view_depth);
     vec3 normal = read_normal(texel);
     vec3 on_ray = haylen_view_position(place, depth, view_size, view_projection, view_offsets, view_depth);
     vec2 device = place / view_size.xy * 2.0 - 1.0;
@@ -154,9 +166,10 @@ float find_horizon(vec2 pixel, vec2 direction, float reach, float jitter, vec3 p
     for (int index = 0; index < kSteps && inside; ++index) {
         vec2 landing = pixel + direction * (reach * (float(index) + jitter) / float(kSteps) + 1.0);
         inside = all(greaterThanEqual(landing, vec2(0.0))) && all(lessThan(landing, view_size.xy));
-        float seen = read_depth(ivec2(landing));
+        ivec2 texel = half_texel_at(landing);
+        float seen = read_depth(texel);
         if (inside && seen != settings.w) {
-            vec3 point = surface_point(landing, seen);
+            vec3 point = surface_point(landing, texel, seen);
             vec3 toward = point - p;
             float distance = length(toward);
             float fade = clamp((radius - distance) / (0.615 * radius), 0.0, 1.0);
@@ -170,14 +183,14 @@ float find_horizon(vec2 pixel, vec2 direction, float reach, float jitter, vec3 p
 
 // Each slice through the eye and the normal raises a horizon on each side, and the cosine-weighted share of the sky between the horizons, projected onto the slice, adds up over the slices into the light that reaches the surface.
 void main() {
-    ivec2 texel = source_texel(ivec2(gl_FragCoord.xy));
+    ivec2 texel = ivec2(gl_FragCoord.xy);
     float depth = read_depth(texel);
     if (depth == settings.w) {
         frag_color = vec4(1.0);
         return;
     }
 
-    vec2 pixel = vec2(texel) + 0.5;
+    vec2 pixel = vec2(source_texel(texel)) + 0.5;
     vec3 p = haylen_view_position(pixel, depth, view_size, view_projection, view_offsets, view_depth);
     vec3 n = read_normal(texel);
     vec3 v = haylen_view_toward(p, view_offsets);
@@ -222,14 +235,14 @@ void main() {
 #else
 // The pixel measures how many points spread through the hemisphere above its surface lie behind the surfaces that the view sees in front of them, counting only the surfaces within the radius, and points that leave the view hide nothing.
 void main() {
-    ivec2 texel = source_texel(ivec2(gl_FragCoord.xy));
+    ivec2 texel = ivec2(gl_FragCoord.xy);
     float depth = read_depth(texel);
     if (depth == settings.w) {
         frag_color = vec4(1.0);
         return;
     }
 
-    vec2 pixel = vec2(texel) + 0.5;
+    vec2 pixel = vec2(source_texel(texel)) + 0.5;
     vec3 p = haylen_view_position(pixel, depth, view_size, view_projection, view_offsets, view_depth);
     vec3 world_normal = haylen_unfold_normal(texelFetch(haylen_layer_sampler(normals_image, normals_sampler), haylen_layer_texel(texel), 0).rg);
     vec3 n = normalize(vec3(dot(view_x.xyz, world_normal), dot(view_y.xyz, world_normal), dot(view_z.xyz, world_normal)));
@@ -257,7 +270,7 @@ void main() {
         vec2 landing = haylen_view_pixel(point, view_size, view_projection, view_offsets);
         bool inside = view_offsets.z * point.z + view_offsets.w > 0.0 && all(greaterThanEqual(landing, vec2(0.0))) && all(lessThan(landing, view_size.xy));
         bool near = half_size.w <= 0.0 || distance(landing, pixel) <= half_size.w;
-        float seen = read_depth(ivec2(landing));
+        float seen = read_depth(half_texel_at(landing));
         if (inside && near && seen != settings.w) {
             float seen_distance = haylen_view_distance(seen, view_size, view_offsets, view_depth);
             float reach = smoothstep(0.0, 1.0, radius / max(abs(-p.z - seen_distance), 1e-4));
@@ -271,4 +284,4 @@ void main() {
 @end
 
 @program occlusion3d stereo3d_vs occlusion3d_fs
-@variants occlusion3d [horizons|blur] [stereo]
+@variants occlusion3d [halves|horizons|blur] [stereo]
