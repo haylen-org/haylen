@@ -16,6 +16,7 @@ from puppet_rig import PuppetRig
 
 from haylen_art.painted_sheet import PaintedSheet
 from haylen_art.png_image import Image
+from haylen_art.skyline_atlas import SkylineAtlas
 
 
 class PuppetPacker:
@@ -46,23 +47,6 @@ class PuppetPacker:
         return parts
 
     @staticmethod
-    def pack(images: dict[str, Image]) -> tuple[Image, dict]:
-        """Packs the parts in shelves, tallest first, and returns the atlas with the place of each part."""
-        gap = PuppetPacker.GAP
-        places, x, y, shelf = {}, gap, gap, 0
-        for name in sorted(images, key=lambda name: -images[name].height):
-            image = images[name]
-            if x + image.width + gap > PuppetPacker.ATLAS_WIDTH:
-                x, y, shelf = gap, y + shelf + gap, 0
-            places[name] = (x, y, image.width, image.height)
-            x, shelf = x + image.width + gap, max(shelf, image.height)
-
-        atlas = Image.blank(PuppetPacker.ATLAS_WIDTH, y + shelf + gap)
-        for name, (left, top, _, _) in places.items():
-            atlas.paste(images[name], left, top)
-        return atlas, places
-
-    @staticmethod
     def text(value: object, depth: int, indent: str = "") -> str:
         """Returns a JSON value with the items of its first `depth` levels on lines of their own and what lies deeper on one line."""
         if depth == 0 or not isinstance(value, dict | list) or not value:
@@ -81,7 +65,7 @@ class PuppetPacker:
         if len(sys.argv) != 2:
             sys.exit('Name the folder of the paintings, such as "uv run samples/tests/tools/animation-2d/pack-puppet.py build/art/puppet".')
         parts = PuppetPacker.cut(Path(sys.argv[1]))
-        atlas, places = PuppetPacker.pack({name: part.image for name, part in parts.items()})
+        atlas, places = SkylineAtlas.pack({name: part.image for name, part in parts.items()}, PuppetPacker.ATLAS_WIDTH, PuppetPacker.GAP)
         atlas.write(PuppetPacker.CONTENT / "puppet.png")
         frames = {name: {"frame": {"x": x, "y": y, "w": w, "h": h}} for name, (x, y, w, h) in places.items()}
         sheet = {"frames": frames, "meta": {"image": "puppet.png", "size": {"w": atlas.width, "h": atlas.height}}}

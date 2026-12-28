@@ -12,6 +12,7 @@ from typing import ClassVar
 
 from haylen_art.painted_sheet import PaintedSheet
 from haylen_art.png_image import Image
+from haylen_art.skyline_atlas import SkylineAtlas
 
 
 class HeroPacker:
@@ -64,27 +65,10 @@ class HeroPacker:
         return frames
 
     @staticmethod
-    def pack(images: list[Image]) -> tuple[Image, list[tuple[int, int]]]:
-        """Packs the images in shelves, tallest first, and returns the atlas with the place of each one."""
-        gap, places = HeroPacker.GAP, [(0, 0)] * len(images)
-        x, y, shelf = gap, gap, 0
-        for index in sorted(range(len(images)), key=lambda index: -images[index].height):
-            image = images[index]
-            if x + image.width + gap > HeroPacker.ATLAS_WIDTH:
-                x, y, shelf = gap, y + shelf + gap, 0
-            places[index] = (x, y)
-            x, shelf = x + image.width + gap, max(shelf, image.height)
-
-        atlas = Image.blank(HeroPacker.ATLAS_WIDTH, y + shelf + gap)
-        for image, (left, top) in zip(images, places, strict=True):
-            atlas.paste(image, left, top)
-        return atlas, places
-
-    @staticmethod
     def main() -> None:
         if len(sys.argv) != 2:
             sys.exit('Name the folder of the paintings, such as "uv run samples/games/taskbar-quest/tools/pack-hero.py build/art/hero".')
-        cut, entries, tags = [], [], []
+        cut, entries, tags = {}, [], []
         width, height = HeroPacker.CELL
         for name, times in HeroPacker.TIMES.items():
             tag = {"name": name, "from": len(cut), "to": len(cut) + len(times) - 1, "direction": "forward"}
@@ -95,13 +79,13 @@ class HeroPacker:
                     sys.exit(f'The frame {index + 1} of "{name}" reaches past its cell of {width} by {height} pixels.')
                 trim = {"x": left, "y": top, "w": image.width, "h": image.height}
                 entries.append({"filename": f"{name} {index}", "spriteSourceSize": trim, "sourceSize": {"w": width, "h": height}, "duration": time})
-                cut.append(image)
+                cut[f"{name} {index}"] = image
 
         fall = next(tag for tag in tags if tag["name"] == "fall")
         tags.append({**fall, "name": "rise", "direction": "reverse"})
-        atlas, places = HeroPacker.pack(cut)
-        for entry, image, (left, top) in zip(entries, cut, places, strict=True):
-            entry["frame"] = {"x": left, "y": top, "w": image.width, "h": image.height}
+        atlas, regions = SkylineAtlas.pack(cut, HeroPacker.ATLAS_WIDTH, HeroPacker.GAP)
+        for entry in entries:
+            entry["frame"] = dict(zip("xywh", regions[entry["filename"]], strict=True))
         atlas.write(HeroPacker.IMAGES / "hero.png")
         lines = [",\n        ".join(json.dumps(item) for item in items) for items in (entries, tags)]
         size = json.dumps({"w": atlas.width, "h": atlas.height})
