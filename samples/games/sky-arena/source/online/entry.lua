@@ -26,20 +26,26 @@ end
 
 -- Pages reach the server over WebSocket, and native apps over UDP, which loses no time on packets that came too late. The player types the address, so one that no server can have fails like a server that does not answer, and gives no peer.
 function Entry:connect(place)
-    if haylen.platform == 'web' or Address.isWhole(self.server) then
-        local valid, socket = pcall(net.connectWebSocket, Address.socket(self.server, place), {owner = self.owner})
-        if not valid then
-            self:fail('server', socket)
-            return nil
-        end
-
-        self.socket = socket
-        return socket:addPeer()
+    local overSocket = haylen.platform == 'web' or Address.isWhole(self.server)
+    local valid, link
+    if overSocket then
+        valid, link = pcall(net.connectWebSocket, Address.socket(self.server, place), {owner = self.owner})
+    else
+        local host, port = Address.session(self.server, place)
+        valid, link = pcall(net.newUdpSession, {host = host, port = port})
     end
 
-    local host, port = Address.session(self.server, place)
-    self.session = net.newUdpSession({host = host, port = port})
-    return self.session:addPeer()
+    if not valid then
+        self:fail('server', link)
+        return nil
+    end
+
+    if overSocket then
+        self.socket = link
+    else
+        self.session = link
+    end
+    return link:addPeer()
 end
 
 function Entry:meet(peer)
