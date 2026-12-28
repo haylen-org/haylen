@@ -80,7 +80,13 @@ vec3 show_depth(float distance) {
 // The hue tells the direction of the motion on the screen, red to the right and a quarter of the wheel further for each quarter turn clockwise, and the brightness its length in pixels.
 vec3 show_velocity(vec2 moved) {
     float pixels = length(moved);
-    return pixels < 0.01 ? vec3(0.0) : haylen_palette_hue(atan(moved.y, moved.x) / 6.2831853) * clamp(pixels / settings.w, 0.05, 1.0);
+    if (pixels < 0.01) {
+        return vec3(0.0);
+    }
+
+    // A motion along a row may hold a negative 0, from which some GPUs turn the angle half around.
+    float down = moved.y == 0.0 ? 0.0 : moved.y;
+    return haylen_palette_hue(atan(down, moved.x) / 6.2831853) * clamp(pixels / settings.w, 0.05, 1.0);
 }
 
 void main() {
