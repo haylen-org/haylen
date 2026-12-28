@@ -21544,7 +21544,7 @@ O módulo de Wear OS do `watch-companion` compila, com o seu `verification-metad
 - **Priority:** critical
 - **Complexity:** 8
 - **Parent:** [KB-021](#kb-021)
-- **Progress:** O mesh3d inteiro compila no M4 livre em 333 segundos no Debug do macOS e em 295 no Release, com o cache vazio. A leitura única dos pacotes do 3D e a chave dos estágios por compilador estão na `main`, e as imagens da placa de vídeo passaram no Metal. Em trabalho, para o próximo compilador: uma linha de comentário não recompila nada, porque os estágios guardam as linhas da fonte só quando alguém pede, e a compressão rápida nas compilações de desenvolvimento. Falta a medida das duas.
+- **Progress:** Medido no Mac M4 com o compilador novo: uma linha comum recompila em 54 s, uma linha de recurso raro em 33 s e um comentário não recompila nada. A primeira compilação completa para Mac leva de 394 a 476 s, contra a meta de 300. O nosso compilador gasta 57 s, e o resto é o da Apple, com 5.382 etapas. O shader cresceu 75% desde 23 de dezembro por causa de neblina, sondas, luzes e sombras, mas uma superfície comum ficou mais leve. Próximo passo, no compilador seguinte: não compilar duas vezes as etapas com as mesmas instruções, cerca de um quinto na amostra. Passo possível depois: um programa separado para óculos e distâncias enormes, sem tirar nada do SDK.
 
 #### Description
 
@@ -23088,7 +23088,7 @@ As barras do gráfico de energia ficaram estranhas, com bordas borradas, e parec
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** Medido na Apple TV da sala, com o Haylen Bolts na direção, a 1920 por 1080: 74 ms de placa de vídeo por quadro para uma meta de 16. A sombra do sol toma perto de 15, a oclusão com o seu borrão 20, e as quatro amostras 14, porque a engine grava as amostras na memória em vez de as resolver no próprio bloco. O tempo da placa contava duas vezes o que um quadro divide com o seguinte. Em trabalho: esses quatro defeitos da engine, e os níveis de detalhe dos modelos dos jogos.
+- **Progress:** No Haylen Lanterns com modelos leves, a imagem Rápida leva 26,7 ms na Apple TV, e a meta é 16. As duas partes grandes são a mistura do chão, uns 10 ms, e a sombra do sol, uns 9. A luz com a sombra calculada antes, a borda nova da sombra e o chão novo estão escritos e em teste de GPU. A sombra nova cai de uns 84 para 46 ms numa folha transparente de tela cheia, com o sol ligado. Faltam o tempo do jogo com o chão novo, o Haylen Bolts, a oclusão em meia resolução e uma hora de jogo sem falha.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
