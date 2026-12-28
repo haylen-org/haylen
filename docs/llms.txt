@@ -93,7 +93,7 @@ Input:
 3D:
 - Keeping `"graphics3d": {"features": []}`, which `haylen app new` writes into `haylen.json`. Remove the key `graphics3d`, or no view of 3D draws.
 - A larger `z` for ahead. In 3D `y` points up, a camera looks along negative `z`, and one unit is one meter.
-- Heavy models. Phones and TVs need low-poly ones: a prop has a few hundred triangles, a character about 2,000 and a whole view up to 200,000, as 3d/performance.md explains.
+- Heavy models. Phones and TVs need low-poly ones: a prop has a few hundred triangles, a character about 2,000 and a whole view up to 200,000, as 3d/performance.md explains. How to give them a face, layers and good colors is in 3d/art-styles.md.
 - A world without light, which draws black. Give it `view.environment` and a light, as every 3D recipe does.
 - `material = paint`. An instance takes a list: `view:add({mesh = mesh, materials = {paint}, transform = m.compose({x, y, z})})`.
 - `primitives.cylinder({radius = 1})` and `primitives.cone`. A cylinder has `topRadius`, `bottomRadius` and `height`, and a cone has a `topRadius` of 0.

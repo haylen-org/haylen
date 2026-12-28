@@ -168,6 +168,8 @@ What makes a low-poly model look good is not its count:
 - **Curves by their size.** A wheel that covers a tenth of the screen looks round with 12 segments, and one far away with 6.
 - **Color and light.** Vertex colors with soft gradients, a darker tone where parts meet, and a sun with one clear shadow give more depth than vertices do.
 
+The guide of the [art styles](art-styles.md) shows how to design such models, from the face of a character to the roof of a house.
+
 Read `triangles` of [`graphics3d.stats`](../lua-api/graphics3d.md#graphics3dstats) for what a view draws, and use the debug view `overdraw` to see where small triangles pile up. The [levels of detail](#draw-distances-and-levels-of-detail) lower the count further with the distance, and they help a light model too, but they never make a heavy one light from close by.
 
 ## Which tool fits which problem

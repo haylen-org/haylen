@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (9 tasks) | DOING (15 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (115 tasks) | DONE (584 tasks, 30 days) |
+| TODO (15 tasks) | DOING (15 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (115 tasks) | DONE (584 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-830 · Um passeio do Haylen Bolts parou uma vez com "The matrix has no inverse"](#kb-830)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-829 · O ângulo de um degradê da interface usa radianos, como todo o resto do Lua](#kb-829)**<br>🟡 medium · `refactor` · 3/10 |
@@ -10,15 +10,15 @@
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-819 · Um aperto de botão nunca se perde no projeto de testes nem nos jogos](#kb-819)**<br>🔴 critical · `bug` · 5/10 | **[KB-453 · A página web não deixa o navegador dar zoom, selecionar texto nem roubar gestos do app](#kb-453)**<br>🟠 high · `bug` · 4/10 | — | **[KB-660 · O CarPlay mostra o mapa do Ride Hailing, sem tela preta e com os nomes das ruas parados](#kb-660)**<br>🔴 critical · `feature` · 7/10 | **[KB-824 · O herói do Haylen Quest tem um sprite bem desenhado](#kb-824)**<br>🟡 medium · `bug` · 4/10 |
 | **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-687 · No iPhone dobrável, as teclas chegam ao teste e a loja rola até o item](#kb-687)**<br>🟠 high · `bug` · 5/10 | **[KB-636 · A tela de erro desenhou com uma textura de tipo inválido no Windows Debug](#kb-636)**<br>🟠 high · `bug` · 6/10 | — | **[KB-671 · Music Streaming fica em carregamento infinito no CarPlay](#kb-671)**<br>🔴 critical · `bug` · 5/10 | **[KB-820 · A aderência padrão de um corpo 3D é a de um piso comum](#kb-820)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟠 high · `task` · 5/10 | — | — | **[KB-690 · Um objeto do cache de compilação vindo de outra pasta traz a lista de cabeçalhos certa, e mudar um cabeçalho recompila quem o usa](#kb-690)**<br>🔴 critical · `bug` · 4/10 | **[KB-817 · O gráfico de energia do Haylen Home fica nítido e se entende](#kb-817)**<br>🟢 low · `bug` · 3/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-797 · Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-692 · A CI testa só os recursos da engine, por plataforma escolhida à mão, e os testes inúteis saem](#kb-692)**<br>🔴 critical · `refactor` · 8/10 | **[KB-814 · O boneco do esqueleto 2D fica inteiro em todo quadro](#kb-814)**<br>🔴 critical · `bug` · 6/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-833 · A roupa de um personagem bem iluminado vira chuvisco com o ajuste de cores](#kb-833)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-788 · Contrato: texturas, alvos de desenho, malhas, modelos, mundos de desenho e leituras de volta, e o plugin que faz ou troca um tipo de asset da engine](#kb-788)**<br>🔴 critical · `feature` · 8/10 | **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-834 · A física 2D volta a um estado anterior também depois que um material, um filtro ou uma junta mudou](#kb-834)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-792 · O SDK de Windows na versão final cabe no limite de 4 GB de uma biblioteca](#kb-792)**<br>🔴 critical · `bug` · 6/10 | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 |
-| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-802 · Um jogo 3D com rollback volta com a forma errada depois que um corpo trocou de forma](#kb-802)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 |
-| — | **[KB-800 · Os acertos pequenos que as revisões anotaram](#kb-800)**<br>🟡 medium · `chore` · 5/10 | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 |
-| — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-795 · Um material recusado pela tampa de um corte mostra a tela de erro em vez de fechar o app](#kb-795)**<br>🟠 high · `bug` · 3/10 |
-| — | **[KB-816 · Todo sample e todo teste funciona com controle](#kb-816)**<br>🟡 medium · `feature` · 6/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
-| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-783 · A limpeza do servidor guarda os pacotes das versões instaladas](#kb-783)**<br>🟠 high · `bug` · 3/10 |
-| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | **[KB-782 · Um recurso baixado sob demanda traz os arquivos que ele cita](#kb-782)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-836 · As ferramentas de arte 3D fazem rosto, cabelo, mãos e roupa em camadas](#kb-836)**<br>🟡 medium · `feature` · 8/10 | **[KB-797 · Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-692 · A CI testa só os recursos da engine, por plataforma escolhida à mão, e os testes inúteis saem](#kb-692)**<br>🔴 critical · `refactor` · 8/10 | **[KB-814 · O boneco do esqueleto 2D fica inteiro em todo quadro](#kb-814)**<br>🔴 critical · `bug` · 6/10 |
+| **[KB-837 · Um conjunto aprovado de cada estilo mostra o nível que toda a arte 3D precisa ter](#kb-837)**<br>🟡 medium · `feature` · 9/10 | **[KB-833 · A roupa de um personagem bem iluminado vira chuvisco com o ajuste de cores](#kb-833)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-788 · Contrato: texturas, alvos de desenho, malhas, modelos, mundos de desenho e leituras de volta, e o plugin que faz ou troca um tipo de asset da engine](#kb-788)**<br>🔴 critical · `feature` · 8/10 | **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-838 · Os modelos e personagens do projeto de testes seguem o guia de arte 3D](#kb-838)**<br>🟡 medium · `feature` · 10/10 | **[KB-834 · A física 2D volta a um estado anterior também depois que um material, um filtro ou uma junta mudou](#kb-834)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-792 · O SDK de Windows na versão final cabe no limite de 4 GB de uma biblioteca](#kb-792)**<br>🔴 critical · `bug` · 6/10 | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 |
+| **[KB-839 · Haylen Bolts tem uma cidade, pessoas, carros e robôs do estilo arredondado](#kb-839)**<br>🟡 medium · `feature` · 10/10 | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-802 · Um jogo 3D com rollback volta com a forma errada depois que um corpo trocou de forma](#kb-802)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-840 · Haylen Lanterns, Atoll e Marble recebem personagens, plantas e construções do guia](#kb-840)**<br>🟡 medium · `feature` · 10/10 | **[KB-800 · Os acertos pequenos que as revisões anotaram](#kb-800)**<br>🟡 medium · `chore` · 5/10 | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-841 · Uma cena realista com cenário, herói e inimigos prova que a engine faz esse estilo](#kb-841)**<br>🟡 medium · `feature` · 10/10 | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-795 · Um material recusado pela tampa de um corte mostra a tela de erro em vez de fechar o app](#kb-795)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-816 · Todo sample e todo teste funciona com controle](#kb-816)**<br>🟡 medium · `feature` · 6/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-783 · A limpeza do servidor guarda os pacotes das versões instaladas](#kb-783)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | **[KB-782 · Um recurso baixado sob demanda traz os arquivos que ele cita](#kb-782)**<br>🟠 high · `bug` · 3/10 |
 | — | — | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-778 · Uma superfície `.glsl` sem `@variants` avisa quando a lista do app não tem um atributo que ela lê](#kb-778)**<br>🟡 medium · `bug` · 5/10 |
 | — | — | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-672 · Nomes curtos e identificadores com.haylen.app.<produto> em todos os apps do repositório](#kb-672)**<br>🟠 high · `refactor` · 5/10 |
 | — | — | — | — | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | **[KB-667 · Uma vista 3D que limpa só a profundidade soma a luz aditiva e o brilho sobre o que está embaixo dela](#kb-667)**<br>🟠 high · `bug` · 6/10 |
@@ -22837,7 +22837,7 @@ O dono achou a `main` sem compilar para tvOS: o swapchain do Metal ligava o HDR 
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 9
-- **Progress:** Na `main`: as rodas viram para o lado certo, a van e o compacto freiam sem travar, há quatro armas com munição, alvo, som e modelo próprios, e o menu mostra a praça de qualquer lugar salvo. O site do jogo abre no WebGPU e no WebGL2. Faltam os valores novos da física nos carros, um controle de verdade, o iPhone e a Apple TV.
+- **Progress:** Na `main`: as rodas viram para o lado certo, a van e o compacto freiam sem travar, há quatro armas com munição, alvo, som e modelo próprios, e o menu mostra a praça de qualquer lugar salvo. O site do jogo abre no WebGPU e no WebGL2. Faltam os valores novos da física nos carros, um controle de verdade, o iPhone e a Apple TV. A arte da cidade, das pessoas e dos carros segue no [KB-839](#kb-839).
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -22917,7 +22917,7 @@ No teste do espelho, o céu muda e o espelho continua mostrando o antigo.
 - **Type:** bug
 - **Priority:** medium
 - **Complexity:** 8
-- **Progress:** O tanque vira parado e andando, e a cabana, o acampamento, o guindaste, o moinho, o boneco e os pinheiros foram refeitos. O palco dos testes 3D ganha céu, areia e madeira, e a revisão das 700 páginas diz o que ainda está fraco.
+- **Progress:** O tanque vira parado e andando. A cabana, o acampamento, o guindaste, o moinho, o boneco e os pinheiros foram refeitos, mas o dono ainda acha os personagens toscos. O segundo critério segue no [KB-838](#kb-838), pelo guia `docs/3d/art-styles.md`.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -23013,7 +23013,7 @@ O personagem do exemplo de esqueleto 2D aparece deformado, com partes fora do lu
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 10
-- **Progress:** As 700 páginas foram vistas uma a uma. As de algoritmos, de rede e três de cena já têm mundos próprios na `main`, e as de partículas 2D estão em trabalho.
+- **Progress:** O dono mandou 34 imagens do nível que ele quer e achou os modelos 3D de hoje amadores, mesmo os leves. Cada imagem foi analisada, e o guia `docs/3d/art-styles.md` diz como fazer cinco estilos, do facetado ao realista, com medidas, passos, lista de revisão e erros a evitar. O `AGENTS.md` exige essa lista de todo modelo. O foco agora é a engine, então os modelos vêm depois, na ordem: ferramentas no [KB-836](#kb-836), conjunto aprovado no [KB-837](#kb-837), testes no [KB-838](#kb-838), Bolts no [KB-839](#kb-839), Lanterns, Atoll e Marble no [KB-840](#kb-840) e a cena realista no [KB-841](#kb-841).
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -23022,6 +23022,7 @@ O dono pediu exemplos no nível dos melhores jogos, e o que existe está amador:
 
 #### Acceptance criteria
 
+- [x] O guia da arte 3D descreve cada estilo com proporção, rosto, roupa, construção, natureza, cor, material, luz, limites e revisão.
 - [ ] Uma peça de cada tipo, um personagem 2D animado, um cenário 2D, um personagem 3D e uma cena 3D, é aprovada pelo dono antes de qualquer outra.
 - [ ] A arte aprovada vira o guia de todos os samples e testes, com paleta, contorno, luz, proporção e tamanho.
 - [ ] Cada cena é comparada com o guia em capturas da web, do celular e da TV antes de entrar.
@@ -23554,6 +23555,195 @@ O compilador de shaders guarda cada etapa pronta numa pasta que todas as árvore
 
 - None
 
+### KB-836
+
+- **Title:** As ferramentas de arte 3D fazem rosto, cabelo, mãos e roupa em camadas
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 8
+- **Parent:** [KB-815](#kb-815)
+
+#### Description
+
+As ferramentas de `tools/haylen_art` só juntam caixas, bolas e tubos, então todo boneco sai com cabeça de bola, mão sem dedo e casaco de uma cor. Antes de refazer qualquer modelo, elas ganham as peças que o guia `docs/3d/art-styles.md` pede. Quem usa a engine também pode usar essas ferramentas nos seus jogos.
+
+1. **Cabeça:** planos de rosto, mandíbula, nariz, orelha com fundo escuro, olho com íris e brilho, sobrancelha, boca e barba com volume, cada um com medidas que mudam a idade e o humor.
+2. **Cabelo:** mechas grossas com ponta, que se sobrepõem numa direção, e franja.
+3. **Corpo:** proporção em cabeças, membros que afinam, pescoço, mãos com polegar e dedos que seguram um objeto, botas com sola, salto e cano, três anéis em cada junta.
+4. **Roupa:** cinto, fivela, tira, gola, punho, barra irregular, placas que se sobrepõem, capa e bolsa, todos com espessura.
+5. **Cor:** sombra escura no contato das peças, linha clara nas bordas de fora e degradê dos pés à cabeça, gravados nos vértices ou numa paleta.
+6. **Construção e natureza:** viga, tábua, telha em fileiras, pedra gasta, tronco com raiz, copa em massas, rocha em colunas e grama que cai pela borda.
+7. **Conferência:** um comando faz uma folha com frente, lado, costas, silhueta preta a 64 pixels e a conta de triângulos de cada parte.
+
+#### Acceptance criteria
+
+- [ ] Cada peça da lista existe, com um exemplo na folha de conferência.
+- [ ] Um boneco de teste, feito só com as ferramentas, passa em toda a lista de revisão do guia com até 2.500 triângulos.
+- [ ] A mesma semente dá sempre o mesmo modelo, e o validador do glTF não acha erro.
+- [ ] O guia diz qual ferramenta faz cada parte, com um exemplo de código.
+
+#### Attachments
+
+- None
+
+### KB-837
+
+- **Title:** Um conjunto aprovado de cada estilo mostra o nível que toda a arte 3D precisa ter
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 9
+- **Parent:** [KB-815](#kb-815)
+
+#### Description
+
+Um conjunto pequeno por estilo, feito inteiro antes de refazer qualquer sample, para o dono aprovar olhando. Usa as ferramentas do [KB-836](#kb-836).
+
+| Estilo | Personagem | Inimigo | Objetos e cenário |
+| --- | --- | --- | --- |
+| Facetado | Uma exploradora com capa, tiras e lampião | Um golem de pedra | Acampamento com barraca, carroça e fogueira |
+| Arredondado | Três moradores com corpos e trabalhos diferentes | Um robô de limpeza bravo | Uma esquina com café, carro e árvores |
+| Pintado | Um ferreiro com avental | Um javali | Uma casa torta, um moinho e um caminho |
+| Heroico | Um guerreiro visto de perto | Um minotauro próprio, sem copiar nenhum | Um altar em ruínas |
+
+Cada personagem tem os clipes de parado, andar, correr e bater. Cada conjunto é visto num palco próprio, com luz do guia.
+
+#### Acceptance criteria
+
+- [ ] A folha de frente, lado e costas de cada personagem é pintada com o `codex` e aceita antes do modelo.
+- [ ] Cada modelo passa em toda a lista de revisão de `docs/3d/art-styles.md`.
+- [ ] Cada conjunto roda dentro dos limites de triângulos do guia, e os três primeiros são medidos no celular Android e na Apple TV do dono.
+- [ ] O dono aprova cada estilo por imagem e por vídeo curto antes que ele chegue a um sample.
+
+#### Attachments
+
+- None
+
+### KB-838
+
+- **Title:** Os modelos e personagens do projeto de testes seguem o guia de arte 3D
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 10
+- **Parent:** [KB-815](#kb-815)
+
+#### Description
+
+O dono achou os personagens dos testes toscos. Depois do conjunto aprovado no [KB-837](#kb-837), cada modelo dividido pelas páginas é refeito, com os mesmos nomes, ossos, encaixes, clipes e escala, para nenhuma página mudar.
+
+- **Personagens:** `buddy`, `puppet`, `blob` e os bonecos de navegação, multidão e física.
+- **Construções e objetos:** cabana, moinho, guindaste, baú, acampamento, telas e placas.
+- **Natureza:** carvalho com a sua imagem de longe, pinheiros, plantas, rochas e pássaros.
+- **Veículos:** carro, moto, tanque, lancha e barco de trabalho.
+- **Chão e fundo:** nenhuma página fica com um chão de uma cor só até o horizonte.
+
+O commit `45e0a5bd84` já deixou parte deles mais leve, mas com o desenho antigo, e por isso não entrou. Dele se aproveitam as peças de `toy_parts.py` e `blender_model.py`.
+
+#### Acceptance criteria
+
+- [ ] Uma tabela lista cada modelo, os triângulos, as páginas que o usam e o estilo que recebe.
+- [ ] Cada modelo passa na lista de revisão do guia, com imagem de antes e depois na página que o mostra mais de perto.
+- [ ] Os clipes, os alvos de forma e os encaixes do boneco passam em todas as páginas de animação.
+- [ ] Uma página comum fica abaixo de 200 mil triângulos por quadro com as sombras, e as que passam disso dizem o motivo.
+
+#### Attachments
+
+- None
+
+### KB-839
+
+- **Title:** Haylen Bolts tem uma cidade, pessoas, carros e robôs do estilo arredondado
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 10
+- **Parent:** [KB-815](#kb-815)
+
+#### Description
+
+Hoje os prédios são caixas com janelas iguais, a praça e o parque são áreas lisas e as pessoas têm olho de ponto. O jogo passa ao estilo arredondado do guia.
+
+- **Prédios:** cada bairro tem prédios com uma ideia própria, cantos redondos, molduras, toldos, varandas, letreiros e telhados com peças.
+- **Pessoas:** cinco corpos diferentes, rostos com humor, roupas em camadas e um objeto de trabalho para cada uma.
+- **Herói:** boné, mochila de ferramentas, luvas e uma silhueta que ninguém mais tem.
+- **Veículos:** frente com faróis e grade, linha forte na lateral, rodas um pouco grandes.
+- **Robôs:** cada tipo mostra pela forma o que faz.
+- **Ruas e parque:** desnível, canteiros, bancos em grupo, marcas de uso, flores e árvores variadas.
+
+#### Acceptance criteria
+
+- [ ] O estilo arredondado foi aprovado no [KB-837](#kb-837).
+- [ ] Oito vistas da cidade passam na lista de revisão do guia, com imagem de antes e depois.
+- [ ] Na imagem Rápida, cada vista fica abaixo de 200 mil triângulos com as sombras.
+- [ ] O jogo anda do começo ao fim sem colisão ou missão quebrada pelos modelos novos.
+
+#### Attachments
+
+- None
+
+### KB-840
+
+- **Title:** Haylen Lanterns, Atoll e Marble recebem personagens, plantas e construções do guia
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 10
+- **Parent:** [KB-815](#kb-815)
+
+#### Description
+
+- **Lanterns, estilo pintado:** o faroleiro ganha rosto, barba ou mechas, casaco com forro, cordas e lampião. As palmeiras têm folhas dobradas e tortas, o farol e a cabana mostram pedra e madeira, o barco tem tábuas e desgaste, e os caranguejos têm expressão.
+- **Atoll, estilo arredondado:** cada bicho tem silhueta e humor próprios que se leem de cima da mesa, e as plantas têm três idades.
+- **Marble, estilo arredondado:** as árvores perdem a copa de bolas, as casas saem do formato de caixa e cada lugar tem um objeto grande só dele.
+
+#### Acceptance criteria
+
+- [ ] O estilo de cada jogo foi aprovado no [KB-837](#kb-837).
+- [ ] Cada personagem, bicho e construção passa na lista de revisão do guia, com imagem de antes e depois.
+- [ ] Os três jogos ficam nos seus limites de triângulos e não ficam mais lentos no celular e na Apple TV.
+- [ ] O README de cada sample traz a paleta, as proporções e as medidas da sua arte.
+
+#### Attachments
+
+- None
+
+### KB-841
+
+- **Title:** Uma cena realista com cenário, herói e inimigos prova que a engine faz esse estilo
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 10
+- **Parent:** [KB-815](#kb-815)
+
+#### Description
+
+O dono quer também o estilo realista: cenário, personagem e inimigos, todos realistas. A cena é pequena e jogável. Uma pessoa entra ao anoitecer num galpão abandonado, com uma lanterna, e dois inimigos vigiam o lugar. Nada copia uma pessoa real, um personagem ou um arquivo de outra empresa.
+
+A parte da engine vem primeiro. A cena é o teste de tudo o que o realismo pede, e cada falta vira correção na engine:
+
+1. Pele com luz por baixo, olho com reflexo, cabelo em fios e pano com trama, lado a lado sob sol, céu nublado e lanterna.
+2. Sombra suave que não granula, sombra de contato e luz indireta no galpão.
+3. Exposição, cor e brilho que guardam o detalhe no claro e no escuro.
+4. Mistura de clipes, pés no chão, olhar que segue o alvo e correção das juntas.
+5. Texturas grandes que carregam aos poucos e níveis de detalhe sem salto que se veja.
+
+Exemplos realistas feitos para o navegador servem de medida, lado a lado, com a mesma luz.
+
+#### Acceptance criteria
+
+- [ ] Uma página de teste mostra pele, olho, cabelo, pano, couro e metal sob as três luzes, no WebGPU e no WebGL2, e diz o que cada um não faz.
+- [ ] O herói e um inimigo passam na lista de revisão do guia, com os limites de triângulos do estilo realista.
+- [ ] A cena roda a 60 quadros por segundo num computador comum com placa de vídeo, e a página diz em quais aparelhos ela não roda.
+- [ ] O que faltou na engine foi corrigido nela, com teste, e não contornado na cena.
+- [ ] O dono aprova as imagens do herói, do inimigo e do cenário.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -23578,7 +23768,7 @@ O compilador de shaders guarda cada etapa pronta numa pasta que todas as árvore
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-836. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-842. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
