@@ -1,9 +1,11 @@
 -- The tools of a match on two players inside the app: a server sends the place of a boat 30 times in a second, and the network that `net.setConditions` simulates brings it late, uneven or not at all. The strip under the two lanes shows how late each message arrived. A recording of the player plays again on the right lane, without the network.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local m = require('haylen.math')
 local net = require('haylen.net')
 local ui = require('haylen.ui')
 
+local Harbor = require('categories.network.harbor')
 local Results = require('harness.results')
 local Test = require('harness.test')
 
@@ -25,11 +27,13 @@ for _, event in ipairs(actor:receive()) do
 end]]
 
 MatchTools.step = 1 / 30
-MatchTools.lanes = {width = 780, height = 420, offset = 410, y = -140}
-MatchTools.strip = {width = 1600, height = 190, y = 220, longest = 0.6}
-MatchTools.reach = {320, 150}
+MatchTools.lanes = {width = 780, height = 390, offset = 410, y = -120}
+MatchTools.strip = {width = 1588, height = 180, y = 240, longest = 0.6}
+MatchTools.reach = {320, 134}
 MatchTools.water = '#FF1B2433'
-MatchTools.grid = '#14FFFFFF'
+-- The boat, and the smallest and the largest drop of the foam that it leaves.
+MatchTools.boat = 100
+MatchTools.foam = {2.5, 5}
 MatchTools.trail = 24
 -- The strip shows this many messages, and one that did not arrive after this many seconds counts as lost.
 MatchTools.shown = 150
@@ -44,6 +48,7 @@ function MatchTools:init(entry)
 end
 
 function MatchTools:enter()
+    self.harbor = Harbor()
     self.time, self.sent = 0, 0
     self.places, self.live, self.played = {}, {}, {}
     self.arrivals = {}
@@ -228,29 +233,23 @@ function MatchTools:isTouring()
     return self.untouched
 end
 
-function MatchTools.drawLane(center, title)
+function MatchTools:drawLane(center, title)
     local lanes = MatchTools.lanes
-    local left, top = center - lanes.width / 2, lanes.y - lanes.height / 2
-    Test.caption(title, center, top - 12, {size = 26, color = Test.ink, anchor = {0.5, 1}, maxWidth = lanes.width, wrap = false, minScale = 0.6})
-    graphics2d.drawShape({left, top, lanes.width, lanes.height}, {radius = 22, color = MatchTools.water, borderWidth = 2, borderColor = Test.line, layer = 0})
-    for line = 1, 7 do
-        graphics2d.drawLine(left + line * lanes.width / 8, top + 2, left + line * lanes.width / 8, top + lanes.height - 2, 1.5, MatchTools.grid, {layer = 1})
-    end
-    for line = 1, 3 do
-        graphics2d.drawLine(left + 2, top + line * lanes.height / 4, left + lanes.width - 2, top + line * lanes.height / 4, 1.5, MatchTools.grid, {layer = 1})
-    end
+    self.harbor:pool(center - lanes.width / 2, lanes.y - lanes.height / 2, lanes.width, lanes.height, title)
 end
 
--- The newest place is the boat and the ones before it are its wake, whose gaps are the messages that the network lost.
-function MatchTools.drawBoat(center, trail, color)
+-- The newest place is the boat, with its bow along its way, and the ones before it are the foam of its wake, whose gaps are the messages that the network lost.
+function MatchTools:drawBoat(center, trail, look)
     local y = MatchTools.lanes.y
-    for index, place in ipairs(trail) do
-        local newest = index == #trail
-        graphics2d.drawCircle(center + place.x, y + place.y, newest and 20 or 3 + 5 * index / #trail, newest and color or Test.muted, {layer = newest and 3 or 2})
+    local small, large = MatchTools.foam[1], MatchTools.foam[2]
+    for index = 1, #trail - 1 do
+        local place, share = trail[index], index / #trail
+        graphics2d.drawCircle(center + place.x, y + place.y, small + (large - small) * share, m.color(1, 1, 1, 0.25 + 0.6 * share), {layer = 2})
     end
-    local newest = trail[#trail]
+    local newest, before = trail[#trail], trail[math.max(1, #trail - 3)]
     if newest then
-        graphics2d.drawRing(center + newest.x, y + newest.y, 26, 4, Test.ink, {layer = 3})
+        local angle = math.atan(newest.y - before.y, newest.x - before.x)
+        self.harbor:boat(center + newest.x, y + newest.y, MatchTools.boat, angle, look, 5)
     end
 end
 
@@ -276,14 +275,14 @@ end
 
 function MatchTools:draw(area)
     local offset = MatchTools.lanes.offset
-    MatchTools.drawLane(-offset, 'The server')
-    MatchTools.drawBoat(-offset, self.places, Test.accent)
+    self:drawLane(-offset, 'The server')
+    self:drawBoat(-offset, self.places, Harbor.looks.blue)
     if self.replay then
-        MatchTools.drawLane(offset, string.format('The recording, %.1f of %.1f seconds', self.replay.time, self.replay.length))
-        MatchTools.drawBoat(offset, self.played, Test.warm)
+        self:drawLane(offset, string.format('The recording, %.1f of %.1f seconds', self.replay.time, self.replay.length))
+        self:drawBoat(offset, self.played, Harbor.looks.orange)
     else
-        MatchTools.drawLane(offset, self.recording and 'The player, which records' or 'The player')
-        MatchTools.drawBoat(offset, self.live, Test.green)
+        self:drawLane(offset, self.recording and 'The player, which records' or 'The player')
+        self:drawBoat(offset, self.live, Harbor.looks.green)
     end
     self:drawStrip()
 end
