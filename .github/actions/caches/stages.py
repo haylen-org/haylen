@@ -38,9 +38,7 @@ class ShaderStages:
     PART = "part-"
     # The outcome of a step that succeeded, as GitHub names it.
     SUCCEEDED = "success"
-    # The largest size in GiB at which the compiler trims the folder in a job, which holds every stage of the engine and its tests with a change of the largest shader, by kind where a kind needs more: the packages of Windows carry two more languages than those of the other systems. A disk with less than twice as much free as the job starts, such as that of a runner of macOS, gives the folder half of what it has.
-    SIZE = 13
-    SIZES = MappingProxyType({"windows-debug": 40})
+    # The variable that hands the builds of the job the size in GiB at which the compiler trims the folder.
     SIZE_VARIABLE = "HAYLEN_SHADER_STAGES_SIZE"
     # The end of the name of every archive, after its number.
     SUFFIX = ".tar.zst"
@@ -81,7 +79,7 @@ class ShaderStages:
             if len(command) == 4 and command[0] == "restore":
                 # The disk tells its free size only through a folder that exists.
                 stages.folder.mkdir(parents=True, exist_ok=True)
-                size = stages.limit(command[1])
+                size = stages.limit()
                 stages.restore(f"{command[1]}/{command[2]}", command[3], size)
                 with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as variables:
                     variables.write(f"{ShaderStages.SIZE_VARIABLE}={size}\n")
@@ -92,9 +90,9 @@ class ShaderStages:
         except Bucket.Error as failure:
             sys.exit(f"::error::{failure}")
 
-    def limit(self, kind: str) -> int:
-        """The size in GiB that the folder of the stages of a kind takes at most in this job."""
-        return min(ShaderStages.SIZES.get(kind, ShaderStages.SIZE), self.free() // (2 * 1024**3))
+    def limit(self) -> int:
+        """The size in GiB that the folder of the stages takes at most in this job, half of what the disk has free, since a job that changed every stage holds the restored ones and its own until it saves."""
+        return self.free() // (2 * 1024**3)
 
     def restore(self, kind: str, sources: str, size: int) -> None:
         print(f"The disk of the stages has {self.free()} bytes free as the job starts, and the folder of the stages takes at most {size} GiB of it.")
@@ -165,7 +163,7 @@ class ShaderStages:
         used = {name: size for name, size in held.items() if (self.folder / name).stat().st_mtime_ns >= state["started"]}
         if not self.mark.is_file() and len(used) == len(held):
             print(
-                f'::warning::The compiler trimmed the folder of the stages of "{state["kind"]}" during the job down to stages that the job used, since they alone pass the limit of {os.environ[ShaderStages.SIZE_VARIABLE]} GiB, which the "SIZE", the "SIZES" and the free disk give in `.github/actions/caches/stages.py`, and left {len(held)} stages in {sum(held.values())} bytes. '
+                f'::warning::The compiler trimmed the folder of the stages of "{state["kind"]}" during the job down to stages that the job used, since they alone pass the limit of {os.environ[ShaderStages.SIZE_VARIABLE]} GiB, half of the disk that was free as it started, and left {len(held)} stages in {sum(held.values())} bytes. '
                 "The folder may lack stages that the build took, so the job uploads nothing."
             )
             return

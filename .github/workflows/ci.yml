@@ -254,6 +254,9 @@ jobs:
     name: Windows Tests
     runs-on: windows-latest
     timeout-minutes: 350
+    env:
+      # The job draws on both Direct3D alone, and the null device of the engine tests also takes the language of WebGL2, so the job leaves out those of Vulkan and OpenGL, which the jobs of Linux compile from the same sources with the same compiler.
+      HAYLEN_SHADER_LANGUAGES: dxil;hlsl5;glsl300es
     steps:
       - name: Check out
         uses: actions/checkout@v7

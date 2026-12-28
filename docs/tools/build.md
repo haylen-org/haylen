@@ -1159,6 +1159,18 @@ The transcoder and the encoder of Basis Universal include the header of the copy
 
 The encoder of Basis Universal reads and writes QOI, PNG, JPEG and OpenEXR files through copies of QOI, jpgd, a PNG reader, miniz and TinyEXR that it bundles, while the model tool hands it the pixels that the engine decoded and reads OpenEXR through the TinyEXR of the engine. A second TinyEXR and readers that no call reaches would only grow the tool. The patch takes those includes out of `encoder/basisu_enc.cpp` and makes each function that reads or writes such a file fail with a sentence that names the file, so the library compiles without the sources of those copies, and the build turns its reader of Wuffs off with `BASISU_USE_WUFFS_LDR_LOADER`. Its copy of miniz stays, since the encoder measures how small its blocks compress with it.
 
+#### basis-universal-damaged-files.patch
+
+The transcoder of Basis Universal checks most of a KTX2 file and refuses a damaged one, but it asserts on some values that the file alone decides, so such a file ends the app of a development build, while a final build goes on with a value that means nothing. The patch makes each of these places in `transcoder/basisu_transcoder.cpp` and `transcoder/basisu_transcoder_internal.h` fail the transcoding, which the engine reports as a damaged file:
+
+- A number of variable length that never ends, in the runs of ETC1S and of UASTC HDR 6x6.
+- A block of UASTC HDR 6x6 that takes the endpoints of its neighbor for more than one partition, which no encoder writes.
+- A level of UASTC or ASTC HDR whose size unpacked is not the one that the level index declares.
+- A negative color in a solid block of ASTC HDR 6x6, which BC6H cannot hold.
+- Global data of ETC1S shorter than its header, which the transcoder reads past the end of the file.
+
+It also lets the brightest half float, 65504, into the encoder of BC6H, which asserts that every color of a sound file lies below it. The decoder in the encoder library reads the same numbers of variable length, so `encoder/basisu_astc_hdr_6x6_enc.cpp` follows.
+
 ### Choices that need no patch
 
 - The Android runtime asks EGL for the newest OpenGL ES version that the device declares in `ro.opengles.version`. The emulator creates a context of exactly the version an app asks for, while every context reports the newest version of the device. So a context of an older version would report features, such as the limits of OpenGL ES 3.1, that it rejects.
