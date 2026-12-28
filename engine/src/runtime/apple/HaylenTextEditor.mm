@@ -300,51 +300,67 @@ using haylen::platform::TextInput;
         dismissed = NO;
     }
 #endif
-    if (!editing || value.id != field || value.revision != revision) {
+    const BOOL replaces = !editing || value.id != field || value.revision != revision;
+    const BOOL opens = !view.isFirstResponder;
+    applying = YES;
+    if (replaces) {
         field = value.id;
         revision = value.revision;
-        applying = YES;
-        NSString* text = haylen::platform::apple::Strings::toNSString(value.text);
-#if TARGET_OS_TV
-        static_cast<UITextField*>(view).text = text;
-#else
-        const BOOL same = view.markedTextRange == nil && [[HaylenTextEditor textOf:view] isEqualToString:text];
-        if (!same && [view isKindOfClass:UITextView.class]) {
-            static_cast<UITextView*>(view).text = text;
-        } else if (!same) {
-            static_cast<UITextField*>(view).text = text;
-        }
-#endif
-        UITextPosition* start = [view positionFromPosition:view.beginningOfDocument offset:static_cast<NSInteger>(haylen::platform::apple::TextInput::toUtf16(text, value.selectionStart))];
-        UITextPosition* end = [view positionFromPosition:view.beginningOfDocument offset:static_cast<NSInteger>(haylen::platform::apple::TextInput::toUtf16(text, value.selectionEnd))];
-        if (start != nil && end != nil) {
-            view.selectedTextRange = [view textRangeFromPosition:start toPosition:end];
-#if !TARGET_OS_TV
-            placedSelection = [HaylenTextEditor rangeOf:view.selectedTextRange in:view];
-            placedBackward = value.selectionBackward;
-#endif
-        }
-
-        applying = NO;
+        [HaylenTextEditor write:haylen::platform::apple::Strings::toNSString(value.text) in:view];
     }
 
     editing = YES;
 
 #if TARGET_OS_TV
-    if (!view.isFirstResponder) {
+    if (opens) {
         [self openKeyboard];
     } else if (reconfigured) {
         [view reloadInputViews];
     }
 #else
     // A view that takes over from the other one becomes the first responder directly, which ends the editing of the other without a dismissal and without closing the keyboard, as the focus moves between native fields.
-    if (!view.isFirstResponder) {
+    if (opens) {
         finishing = handingOver;
         [view becomeFirstResponder];
         finishing = NO;
     } else if (reconfigured) {
         [view reloadInputViews];
     }
+#endif
+
+    // UIKit moves the caret of a field to the end of its text as the field becomes the first responder, so the selection of the UI goes in after that.
+    if (replaces || opens) {
+        [self placeSelection:value];
+    }
+
+    applying = NO;
+}
+
++ (void)write:(NSString*)text in:(UIView<UITextInput>*)view {
+#if TARGET_OS_TV
+    static_cast<UITextField*>(view).text = text;
+#else
+    const BOOL same = view.markedTextRange == nil && [[HaylenTextEditor textOf:view] isEqualToString:text];
+    if (!same && [view isKindOfClass:UITextView.class]) {
+        static_cast<UITextView*>(view).text = text;
+    } else if (!same) {
+        static_cast<UITextField*>(view).text = text;
+    }
+#endif
+}
+
+- (void)placeSelection:(const TextInput::Field&)value {
+    NSString* text = [HaylenTextEditor textOf:current];
+    UITextPosition* start = [current positionFromPosition:current.beginningOfDocument offset:static_cast<NSInteger>(haylen::platform::apple::TextInput::toUtf16(text, value.selectionStart))];
+    UITextPosition* end = [current positionFromPosition:current.beginningOfDocument offset:static_cast<NSInteger>(haylen::platform::apple::TextInput::toUtf16(text, value.selectionEnd))];
+    if (start == nil || end == nil) {
+        return;
+    }
+
+    current.selectedTextRange = [current textRangeFromPosition:start toPosition:end];
+#if !TARGET_OS_TV
+    placedSelection = [HaylenTextEditor rangeOf:current.selectedTextRange in:current];
+    placedBackward = value.selectionBackward;
 #endif
 }
 
@@ -433,24 +449,23 @@ using haylen::platform::TextInput;
 }
 
 #if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
-// The menu lies on the view of the app, while UIKit gathers its commands from the view that edits, the first responder, which offers the commands of the field alone while the menu shows.
+// The menu belongs to the view that edits, since UIKit asks the view of a menu which commands it carries out, and hands the paste that the person picks to that view.
 - (BOOL)showMenu:(std::uint64_t)menuField target:(const haylen::math::Rect2D&)target commands:(std::span<const TextInput::EditCommand>)commands {
     if (!editing || menuField != field || !current.isFirstResponder) {
         return NO;
     }
 
-    UIView* host = ((__bridge UIWindow*)haylen::platform::NativeWindow::getHandle()).rootViewController.view;
     if (menu == nil) {
         menu = [[UIEditMenuInteraction alloc] initWithDelegate:self];
     }
 
-    if (menu.view != host) {
+    if (menu.view != current) {
         [menu.view removeInteraction:menu];
-        [host addInteraction:menu];
+        [current addInteraction:menu];
     }
 
     menuCommands.assign(commands.begin(), commands.end());
-    menuTarget = haylen::platform::apple::TextInput::toPoints(target);
+    menuTarget = [current convertRect:haylen::platform::apple::TextInput::toPoints(target) fromView:current.superview];
     UIEditMenuConfiguration* configuration = [UIEditMenuConfiguration configurationWithIdentifier:nil sourcePoint:CGPointMake(CGRectGetMidX(menuTarget), CGRectGetMinY(menuTarget))];
     [menu presentEditMenuWithConfiguration:configuration];
     return YES;
