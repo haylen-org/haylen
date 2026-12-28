@@ -392,12 +392,12 @@ function OrbitView:update(dt, stage, covers)
     end
     self.covers = covers or {}
     self:arrange(stage)
+    -- A stage without a subject has no camera to turn, but its presses still reach the test, such as one that looks around with a camera of its own.
+    local motion = {rotate = m.vec2(0, 0), pan = m.vec2(0, 0), zoom = 0}
+    self:follow(stage, motion)
     if not self.control then
         return
     end
-
-    local motion = {rotate = m.vec2(0, 0), pan = m.vec2(0, 0), zoom = 0}
-    self:follow(stage, motion)
     local turnX, turnY = input.vector('orbitTurn')
     motion.rotate = motion.rotate + m.vec2(turnX, turnY) * (OrbitView.stickSpeed * dt) + self.nudge
     self.nudge = m.vec2(0, 0)
