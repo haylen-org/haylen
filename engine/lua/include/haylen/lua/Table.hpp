@@ -109,6 +109,9 @@ class Table final {
     // Returns the key under the value on top of the stack when `own` names it, nothing when `extras` names it, and raises an error for any other key.
     static std::optional<std::string_view> findKey(lua_State* L, FieldNames own, std::initializer_list<FieldNames> extras);
 
+    // Raises the error of an option that none of the lists name, which ends with the closest name that they have.
+    [[noreturn]] static void refuseKey(std::string_view key, FieldNames own, std::span<const FieldNames> extras);
+
     // Raises the error at the top of the stack again as a problem with what `subject` names, such as `The option "size"`, in the running function.
     static int raiseError(lua_State* L, const std::string& subject);
 };

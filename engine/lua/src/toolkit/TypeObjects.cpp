@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -99,7 +100,16 @@ int TypeObjects::index(lua_State* L) {
 
     const haylen::core::TypeDescriptor::Method* method = object.type->findMethod(name);
     if (method == nullptr) {
-        throw std::invalid_argument(std::format("The \"{}\" has no property or method \"{}\".", object.type->getName(), name));
+        haylen::core::SimilarName similar(name);
+        for (const haylen::core::TypeDescriptor::Property& known : object.type->getProperties()) {
+            similar.offer(known.getName());
+        }
+
+        for (const haylen::core::TypeDescriptor::Method& known : object.type->getMethods()) {
+            similar.offer(known.getName());
+        }
+
+        throw std::invalid_argument(std::format("The \"{}\" has no property or method \"{}\".{}", object.type->getName(), name, similar.getQuestion()));
     }
 
     lua_pushlightuserdata(L, const_cast<haylen::core::TypeDescriptor::Method*>(method));
@@ -115,7 +125,7 @@ int TypeObjects::newIndex(lua_State* L) {
     const std::string_view name = luaL_checkstring(L, 2);
     const haylen::core::TypeDescriptor::Property* property = object.type->findProperty(name);
     if (property == nullptr) {
-        throw std::invalid_argument(std::format("The \"{}\" has no property \"{}\".", object.type->getName(), name));
+        throw std::invalid_argument(std::format("The \"{}\" has no property \"{}\".{}", object.type->getName(), name, haylen::core::SimilarName::ask(name, object.type->getProperties(), &haylen::core::TypeDescriptor::Property::getName)));
     }
 
     if (property->isReadOnly() || object.type->getCategory() == haylen::core::TypeDescriptor::Category::Event) {

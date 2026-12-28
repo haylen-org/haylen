@@ -118,7 +118,7 @@ class Binding final {
         // clang-format on
     }
 
-    // Registers a module of the engine that owns the state, so `require(name)` returns the table built by `opener`. Throws `std::runtime_error` when a module of Varn or an earlier registration already has the name.
+    // Registers a module of the engine that owns the state, so `require(name)` returns the table built by `opener`, which refuses the names that it does not have. Throws `std::runtime_error` when a module of Varn or an earlier registration already has the name.
     static void preload(lua_State* L, const char* name, lua_CFunction opener);
 
     // Puts `opener` in place of the module of the engine of the name, for a module that replaces it, and drops the value that scripts required, so the next `require(name)` builds the replacement. Throws `std::runtime_error` when no module of the engine has the name.
@@ -128,6 +128,10 @@ class Binding final {
     static void newModule(lua_State* L, const luaL_Reg* functions);
 
   private:
+    // Pushes the function that opens a module, which holds the name and the opener.
+    static void pushOpener(lua_State* L, const char* name, lua_CFunction opener);
+    static int openModule(lua_State* L);
+
     template <typename Argument> static constexpr bool kMutableReference = std::is_lvalue_reference_v<Argument> && !std::is_const_v<std::remove_reference_t<Argument>> && Bound<std::remove_cvref_t<Argument>>;
 
     // Mutable references to bound objects alias the userdata, while every other argument is converted into its own value.

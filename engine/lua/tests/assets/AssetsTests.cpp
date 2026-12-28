@@ -345,7 +345,7 @@ TEST_F(AssetsTest, GivesUpAPreloadAndItsProgressFunctionWithItsOwner) {
     EXPECT_EQ(lua("return calls .. ' ' .. tostring(next(tracker))"), "0 nil");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    EXPECT_EQ(lua("return select(2, pcall(assets.preloadAsync, 'world', nil, {ownr = {}}))"), "Unknown option \"ownr\".");
+    EXPECT_EQ(lua("return select(2, pcall(assets.preloadAsync, 'world', nil, {ownr = {}}))"), "Unknown option \"ownr\". Did you mean \"owner\"?");
     EXPECT_NE(lua("assets.preloadAsync('world', 'progress')").find("bad argument #2 to 'preloadAsync' (function expected, got string)"), std::string::npos);
     EXPECT_NE(lua("assets.preloadAsync('world', nil, {owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
 }
@@ -413,7 +413,7 @@ TEST_F(AssetsTest, ExplainsInvalidOptionsAndGroups) {
     EXPECT_NE(lua("return assets.font('fonts/ui.ttf', {atlasSize = 3000000000})").find("The key \"atlasSize\" of the options of a font needs a whole number from -2147483648 to 2147483647, not 3000000000."), std::string::npos);
     EXPECT_NE(lua("return assets.font('fonts/ui.ttf', {face = 1.5})").find("The key \"face\" of the options of a font needs a whole number, not 1.5."), std::string::npos);
     EXPECT_NE(lua("return assets.font('fonts/ui.ttf', {bakeSize = 1e300})").find("The key \"bakeSize\" of the options of a font needs a number of the range of a float, not 1e+300."), std::string::npos);
-    EXPECT_EQ(lua("return select(2, pcall(assets.texture, 'images/hero.png', {filtr = 'linear'}))"), "Unknown option \"filtr\".");
+    EXPECT_EQ(lua("return select(2, pcall(assets.texture, 'images/hero.png', {filtr = 'linear'}))"), "Unknown option \"filtr\". Did you mean \"filter\"?");
     EXPECT_EQ(lua("return select(2, pcall(assets.font, 'fonts/ui.ttf', {size = 32}))"), "Unknown option \"size\".");
     EXPECT_EQ(lua("return select(2, pcall(assets.load, 'data/level.json', nil, {strict = true}))"), "Unknown option \"strict\".");
     EXPECT_NE(lua("return assets.texture('images/hero.png', 'linear')").find("bad argument #2 to 'texture' (table expected, got string)"), std::string::npos);

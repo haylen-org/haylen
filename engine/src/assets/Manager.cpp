@@ -23,6 +23,7 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Result.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/debug/TraceSpan.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/io/Package.hpp"
@@ -849,7 +850,7 @@ core::Json Manager::normalizeOptions(std::string_view typeName, const core::Json
 
     for (const auto& [key, value] : given.items()) {
         if (std::ranges::find(source->type.options, key) == source->type.options.end()) {
-            throw LoadError(LoadError::Problem::Options, "Unknown option \"" + key + "\".");
+            throw LoadError(LoadError::Problem::Options, "Unknown option \"" + key + "\"." + core::SimilarName::ask(key, source->type.options));
         }
     }
 

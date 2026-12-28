@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/assets/AssetIds.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/VariantHash.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
@@ -171,7 +172,7 @@ core::Variant ComponentStore::get(const Node& node, const ComponentType& type, s
     const core::TypeDescriptor& values = type.getValues();
     const core::TypeDescriptor::Property* found = values.findProperty(property);
     if (found == nullptr) {
-        throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component has no property \"" + std::string(property) + "\".");
+        throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component has no property \"" + std::string(property) + "\"." + core::SimilarName::ask(property, values.getProperties(), &core::TypeDescriptor::Property::getName));
     }
 
     return values.read(pool.components->getValues(index), *found);
@@ -185,7 +186,7 @@ void ComponentStore::set(const Node& node, const ComponentType& type, std::strin
     const core::TypeDescriptor& values = type.getValues();
     const core::TypeDescriptor::Property* found = values.findProperty(property);
     if (found == nullptr) {
-        throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component has no property \"" + std::string(property) + "\".");
+        throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component has no property \"" + std::string(property) + "\"." + core::SimilarName::ask(property, values.getProperties(), &core::TypeDescriptor::Property::getName));
     }
 
     // The value passes the checks of the options of the component, so every way in refuses a value with the same sentence, such as the name of a value that an enum lacks.
@@ -275,7 +276,7 @@ void ComponentStore::load(const Node& node, const core::Json& components, const 
     for (const auto& [name, options] : components.items()) {
         std::shared_ptr<const ComponentType> type = registry.find(name);
         if (!type) {
-            throw std::invalid_argument("No component type is named \"" + name + "\". Register it in the component types of the nodes plugin.");
+            throw std::invalid_argument("No component type is named \"" + name + "\". Register it in the component types of the nodes plugin." + core::SimilarName::ask(name, registry.getTypes(), &ComponentType::getName));
         }
 
         types.push_back(std::move(type));

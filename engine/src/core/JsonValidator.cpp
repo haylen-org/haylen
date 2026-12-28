@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/Utf8.hpp"
 
 namespace haylen::core {
@@ -18,7 +19,7 @@ void JsonValidator::requireKnownKeys(const Json& object, std::initializer_list<s
 
     for (const auto& [key, value] : object.items()) {
         if (std::find(allowed.begin(), allowed.end(), key) == allowed.end()) {
-            throw std::invalid_argument("Unknown key \"" + key + "\" in " + std::string(context) + ".");
+            throw std::invalid_argument("Unknown key \"" + key + "\" in " + std::string(context) + "." + SimilarName::ask(key, allowed));
         }
     }
 }
@@ -30,7 +31,7 @@ void JsonValidator::requireKnownOptions(const Json& options, std::initializer_li
 
     for (const auto& [key, value] : options.items()) {
         if (std::find(allowed.begin(), allowed.end(), key) == allowed.end()) {
-            throw std::invalid_argument("Unknown option \"" + key + "\".");
+            throw std::invalid_argument("Unknown option \"" + key + "\"." + SimilarName::ask(key, allowed));
         }
     }
 }

@@ -9,6 +9,7 @@
 
 #include "haylen/core/FunctionTraits.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/MissingMember.hpp"
 #include "haylen/lua/NativeProperty.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeTable.hpp"
@@ -313,11 +314,11 @@ template <Bound T> class ClassBuilder final {
     }
 
     static int refuseMember(lua_State* L) {
-        throw std::runtime_error(std::format("The type \"{}\" has no member \"{}\".", Type<T>::kName, luaL_tolstring(L, 2, nullptr)));
+        MissingMember::raise(L, std::format("The type \"{}\" has no member", Type<T>::kName), 2, {lua_upvalueindex(1), lua_upvalueindex(2)});
     }
 
     static int refuseProperty(lua_State* L) {
-        throw std::runtime_error(std::format("The type \"{}\" has no writable property \"{}\".", Type<T>::kName, luaL_tolstring(L, 2, nullptr)));
+        MissingMember::raise(L, std::format("The type \"{}\" has no writable property", Type<T>::kName), 2, {lua_upvalueindex(1)});
     }
 
     static int index(lua_State* L) {

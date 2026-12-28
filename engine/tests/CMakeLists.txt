@@ -466,6 +466,7 @@ set(HAYLEN_TEST_SOURCES
   core/SceneManagerTests.cpp
   core/SerialQueueTests.cpp
   core/SignalTests.cpp
+  core/SimilarNameTests.cpp
   core/SnapshotsTests.cpp
   core/StepHashesTests.cpp
   core/TweenSchedulerTests.cpp

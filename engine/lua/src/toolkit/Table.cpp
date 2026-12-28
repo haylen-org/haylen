@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "haylen/core/SimilarName.hpp"
+
 namespace haylen::lua {
 
 void Table::checkFields(lua_State* L, int index, std::span<const FieldNames> allowed) {
@@ -19,7 +21,7 @@ void Table::checkFields(lua_State* L, int index, std::span<const FieldNames> all
         const std::string_view key = lua_tostring(L, -1);
         const bool known = std::any_of(allowed.begin(), allowed.end(), [key](FieldNames names) { return std::find(names.begin(), names.end(), key) != names.end(); });
         if (!known) {
-            throw std::invalid_argument(std::format("Unknown option \"{}\".", key));
+            refuseKey(key, {}, allowed);
         }
     }
 }
@@ -37,10 +39,25 @@ std::optional<std::string_view> Table::findKey(lua_State* L, FieldNames own, std
     }
 
     if (std::none_of(extras.begin(), extras.end(), [key](FieldNames names) { return std::find(names.begin(), names.end(), key) != names.end(); })) {
-        throw std::invalid_argument(std::format("Unknown option \"{}\".", text));
+        refuseKey(key, own, extras);
     }
 
     return std::nullopt;
+}
+
+void Table::refuseKey(std::string_view key, FieldNames own, std::span<const FieldNames> extras) {
+    haylen::core::SimilarName similar(key);
+    for (const std::string_view name : own) {
+        similar.offer(name);
+    }
+
+    for (const FieldNames names : extras) {
+        for (const std::string_view name : names) {
+            similar.offer(name);
+        }
+    }
+
+    throw std::invalid_argument(std::format("Unknown option \"{}\".{}", key, similar.getQuestion()));
 }
 
 void Table::requireType(lua_State* L, std::string_view field, int type) {

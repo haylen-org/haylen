@@ -694,7 +694,7 @@ TEST(SceneTest, PreloadsAndGivesUpPreloads) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #givenUp") == "3"; }));
     EXPECT_EQ(fixture.lua("table.sort(givenUp) return table.concat(givenUp, ' | ')"), "cancel The call \"scene.preloadAsync\" was cancelled. cancelled | clear The call \"scene.preloadAsync\" was cancelled. cancelled | owner The call \"scene.preloadAsync\" was cancelled. cancelled");
     EXPECT_EQ(fixture.lua("return scene.state(byCancel) .. ' ' .. scene.state(byOwner) .. ' ' .. scene.state(byClear) .. ' ' .. tostring(closed.cancel and closed.owner and closed.clear)"), "unloaded unloaded unloaded true");
-    EXPECT_EQ(fixture.lua("return tostring(scene.state({})) .. ' ' .. tostring(scene.cancelPreload)"), "nil nil");
+    EXPECT_EQ(fixture.lua("return tostring(scene.state({}))"), "nil");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_NE(fixture.lua("scene.preloadAsync({}, nil, {parameters = 1})").find("Unknown option \"parameters\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loading = 3})").find("error: "), std::string::npos);

@@ -322,6 +322,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/ContractValues.cpp
   src/toolkit/GuiAnchorConverter.cpp
   src/toolkit/JsonConverter.cpp
+  src/toolkit/MissingMember.cpp
   src/toolkit/Module.cpp
   src/toolkit/Modules.cpp
   src/toolkit/NativeProperty.cpp

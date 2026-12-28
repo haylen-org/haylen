@@ -22,6 +22,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -32,6 +33,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/GuiAnchorConverter.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/MissingMember.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -920,7 +922,12 @@ int UiBinding::kindBuilder(lua_State* L) {
 int UiBinding::moduleIndex(lua_State* L) {
     const std::string_view key = lua::Stack::read<std::string_view>(L, 2);
     if (!getUi(L).getComponents().contains(key)) {
-        throw std::runtime_error(std::format("The module \"haylen.ui\" has no member \"{}\".", key));
+        haylen::core::SimilarName similar(key);
+        for (const std::string& kindName : getUi(L).getComponents().getKinds()) {
+            similar.offer(kindName);
+        }
+
+        lua::MissingMember::raise(L, "The module \"haylen.ui\" has no member", 2, {1}, std::move(similar));
     }
 
     lua_pushvalue(L, 2);

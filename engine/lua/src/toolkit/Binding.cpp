@@ -4,6 +4,7 @@
 #include <string>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/MissingMember.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "varn/runtime/Runtime.h"
@@ -14,6 +15,12 @@ void Binding::preload(lua_State* L, const char* name, lua_CFunction opener) {
     if (!Runtime::getEngine(L).getService<ScriptPlugin>().getRuntime().addModule(name, opener)) {
         throw std::runtime_error("The Lua module \"" + std::string(name) + "\" cannot be added, because a built-in module, such as \"json\", or another module of the engine already has its name. Give the module another name.");
     }
+
+    lua_getglobal(L, "package");
+    lua_getfield(L, -1, "preload");
+    pushOpener(L, name, opener);
+    lua_setfield(L, -2, name);
+    lua_pop(L, 2);
 }
 
 void Binding::replace(lua_State* L, const char* name, lua_CFunction opener) {
@@ -25,12 +32,27 @@ void Binding::replace(lua_State* L, const char* name, lua_CFunction opener) {
     }
 
     lua_pop(L, 1);
-    lua_pushcfunction(L, opener);
+    pushOpener(L, name, opener);
     lua_setfield(L, -2, name);
     lua_getfield(L, -2, "loaded");
     lua_pushnil(L);
     lua_setfield(L, -2, name);
     lua_pop(L, 3);
+}
+
+void Binding::pushOpener(lua_State* L, const char* name, lua_CFunction opener) {
+    lua_pushstring(L, name);
+    lua_pushcfunction(L, opener);
+    lua_pushcclosure(L, &native<&openModule>, 2);
+}
+
+int Binding::openModule(lua_State* L) {
+    lua_pushvalue(L, lua_upvalueindex(2));
+    lua_insert(L, 1);
+    lua_call(L, lua_gettop(L) - 1, 1);
+
+    MissingMember::guard(L, lua_tostring(L, lua_upvalueindex(1)));
+    return 1;
 }
 
 void Binding::newModule(lua_State* L, const luaL_Reg* functions) {

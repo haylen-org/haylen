@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -53,7 +54,7 @@ const haylen::core::TypeDescriptor::Property& NodeBinding::checkProperty(lua_Sta
         throw std::invalid_argument("The property \"" + propertyName + "\" of a \"" + kindName + "\" node holds a list or a table. Change it with \"gui:set\".");
     }
 
-    throw std::invalid_argument("A \"" + kindName + "\" node has no property \"" + propertyName + "\".");
+    throw std::invalid_argument("A \"" + kindName + "\" node has no property \"" + propertyName + "\"." + haylen::core::SimilarName::ask(name, kindDescriptor.getProperties(), &haylen::ui::KindDescriptor::Property::getName));
 }
 
 int NodeBinding::get(lua_State* L) {

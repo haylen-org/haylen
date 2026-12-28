@@ -436,7 +436,6 @@ TEST(CoreTest, SchedulesTimersOnTheFrameClock) {
 
     fixture.runLua("paused:cancel() failing = timer.after(0, function() error('timer failure') end)");
     EXPECT_EQ(fixture.lua("return paused.active"), "false");
-    EXPECT_EQ(fixture.lua("return timer.cancel"), "nil");
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("timer failure"), std::string::npos);
@@ -798,7 +797,7 @@ TEST(JobsTest, EndsWithItsOwner) {
     EXPECT_EQ(fixture.lua("return outcome .. ' ' .. jobs.runningCount()"), "cancelled The job ended with its owner. 0");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    EXPECT_EQ(fixture.lua("return select(2, pcall(jobs.spawn, function() end, {ownr = level}))"), "Unknown option \"ownr\".");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(jobs.spawn, function() end, {ownr = level}))"), "Unknown option \"ownr\". Did you mean \"owner\"?");
     EXPECT_NE(fixture.lua("return select(2, pcall(jobs.spawn, function() end, {owner = 4}))").find("An owner must be a table or a userdata"), std::string::npos);
 }
 

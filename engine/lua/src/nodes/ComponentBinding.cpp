@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -58,7 +59,9 @@ std::shared_ptr<const haylen::nodes::ComponentType> ComponentBinding::findType(l
 std::shared_ptr<const haylen::nodes::ComponentType> ComponentBinding::checkType(lua_State* L, int index) {
     std::shared_ptr<const haylen::nodes::ComponentType> found = findType(L, index);
     if (!found) {
-        throw std::runtime_error(std::format("No component type is named \"{}\". Register it in the component types of the nodes plugin.", lua::Stack::read<std::string_view>(L, index)));
+        const std::string_view name = lua::Stack::read<std::string_view>(L, index);
+        const haylen::nodes::ComponentTypes& known = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes();
+        throw std::runtime_error(std::format("No component type is named \"{}\". Register it in the component types of the nodes plugin.{}", name, haylen::core::SimilarName::ask(name, known.getTypes(), &haylen::nodes::ComponentType::getName)));
     }
 
     return found;
@@ -67,7 +70,7 @@ std::shared_ptr<const haylen::nodes::ComponentType> ComponentBinding::checkType(
 const haylen::core::TypeDescriptor::Property& ComponentBinding::checkProperty(const haylen::nodes::ComponentType& componentType, std::string_view name) {
     const haylen::core::TypeDescriptor::Property* property = componentType.getValues().findProperty(name);
     if (property == nullptr) {
-        throw std::runtime_error(std::format("The \"{}\" component has no property \"{}\".", componentType.getName(), name));
+        throw std::runtime_error(std::format("The \"{}\" component has no property \"{}\".{}", componentType.getName(), name, haylen::core::SimilarName::ask(name, componentType.getValues().getProperties(), &haylen::core::TypeDescriptor::Property::getName)));
     }
 
     return *property;

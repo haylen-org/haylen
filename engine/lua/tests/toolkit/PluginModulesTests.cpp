@@ -218,13 +218,13 @@ TEST_F(PluginModulesTest, AModuleOfAPluginReplacesAModuleOfTheEngineUntilItLeave
     const HaylenHandle handle = getModules(engine).replace("haylen.log", log.getClient(), test::Owners::make(fixture.engine()));
 
     // A script that required the module of the engine keeps it, and the next `require` gets the module of the plugin.
-    EXPECT_EQ(fixture.lua("return tostring(require('haylen.log').replaced) .. ' ' .. tostring(engineLog.replaced)"), "true nil");
+    EXPECT_EQ(fixture.lua("return tostring(require('haylen.log').replaced) .. ' ' .. tostring(rawget(engineLog, 'replaced'))"), "true nil");
     EXPECT_THROW(getModules(engine).replace("haylen.log", log.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
     EXPECT_THROW(getModules(engine).replace("maps", log.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
     EXPECT_THROW(getModules(engine).replace("haylen.nothing", log.getClient(), test::Owners::make(fixture.engine())), haylen::core::ContractError);
 
     getModules(engine).remove(handle);
-    EXPECT_EQ(fixture.lua("return tostring(require('haylen.log').replaced) .. ' ' .. type(require('haylen.log').info)"), "nil function");
+    EXPECT_EQ(fixture.lua("return tostring(rawget(require('haylen.log'), 'replaced')) .. ' ' .. type(require('haylen.log').info)"), "nil function");
 }
 
 TEST_F(PluginModulesTest, ASearcherOfAPluginFindsTheModulesThatNoOtherModuleTakes) {

@@ -155,7 +155,7 @@ TEST_F(Environment3DTest, RefusesWrongOptions) {
     EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {sky = 'faces'}) return error"), "An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.");
     EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {faces = {}}) return error"), "The faces of an environment need a list of six textures, the faces +X, -X, +Y, -Y, +Z and -Z.");
     EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {resolution = 100}) return error"), "The resolution of an environment must be a power of 2 from 16 to 2048, the side of the faces of the cube that its sky bakes into.");
-    EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {sunIntensity = 2}) return error"), "Unknown option \"sunIntensity\".");
+    EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {sunIntensity = 2}) return error"), "Unknown option \"sunIntensity\". Did you mean \"intensity\"?");
     EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {background = {fit = 'cover'}}) return error"), "Unknown option \"fit\".");
 }
 

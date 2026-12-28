@@ -882,6 +882,18 @@ TEST(OptionsTest, RefusesAValueThatIsNoTable) {
     EXPECT_NE(fixture.lua("return nestOptions({scale = 2})").find("A value of \"nestOptions\" is invalid: table expected, got number."), std::string::npos);
 }
 
+TEST(BindingTest, NamesTheMemberThatAWrongNameMeant) {
+    test::LuaFixture fixture;
+    fixture.runLua("m = require('haylen.math') ui = require('haylen.ui') nodes2d = require('haylen.nodes2d') tree = nodes2d.tree(require('haylen.nodes').newWorld())");
+
+    EXPECT_NE(fixture.lua("return m.vec2(1, 2):getLenght()").find("The type \"haylen.Vec2\" has no member \"getLenght\". Did you mean \"length\"?"), std::string::npos);
+    EXPECT_NE(fixture.lua("tree:add({}).positon = m.vec2(1, 2)").find("has no writable property \"positon\". Did you mean \"position\"?"), std::string::npos);
+    EXPECT_NE(fixture.lua("return m.vector2(1, 2)").find("The module \"haylen.math\" has no member \"vector2\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("return nodes2d.trees").find("The module \"haylen.nodes2d\" has no member \"trees\". Did you mean \"tree\"?"), std::string::npos);
+    EXPECT_NE(fixture.lua("return ui.buton({})").find("The module \"haylen.ui\" has no member \"buton\". Did you mean \"button\"?"), std::string::npos);
+    EXPECT_NE(fixture.lua("tree:add({rotaton = 1})").find("Unknown option \"rotaton\". Did you mean \"rotation\"?"), std::string::npos);
+}
+
 TEST(BindingTest, RefusesAModuleNameThatIsTaken) {
     test::LuaFixture fixture;
     lua_State* L = fixture.lua();

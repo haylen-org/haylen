@@ -9,6 +9,7 @@
 
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/SimilarName.hpp"
 
 namespace haylen::core {
 
@@ -56,7 +57,7 @@ const JsonReader& JsonReader::requireObject(std::span<const std::string_view> kn
         }
 
         if (known.size() > kListedKeys) {
-            failUnknownKey(key);
+            throw std::invalid_argument(describeSubject() + " has the unknown key \"" + key + "\"." + SimilarName::ask(key, known));
         }
 
         std::string choices;

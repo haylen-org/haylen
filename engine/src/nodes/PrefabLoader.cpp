@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
@@ -115,7 +116,7 @@ void PrefabLoader::checkComponents(const core::Json& components, const std::stri
     for (const auto& [name, options] : components.items()) {
         const std::shared_ptr<const ComponentType> type = types.find(name);
         if (!type) {
-            throw std::invalid_argument("The node \"" + path + "\" holds a \"" + name + "\" component, and no component type has that name. Register it in the component types of the nodes plugin.");
+            throw std::invalid_argument("The node \"" + path + "\" holds a \"" + name + "\" component, and no component type has that name. Register it in the component types of the nodes plugin." + core::SimilarName::ask(name, types.getTypes(), &ComponentType::getName));
         }
 
         if (!type->supports(tree->getDimension())) {
