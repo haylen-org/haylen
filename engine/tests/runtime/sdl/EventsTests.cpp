@@ -360,9 +360,8 @@ TEST_F(EventsTest, TranslatesTheWindowAndTheApp) {
 
 // SDL reports a file of a drop at a time and ends every drag, also one that left the window or that carried text, and reports the links and files that open the app as files without a window.
 TEST_F(EventsTest, GathersTheFilesOfADropOnTheWindow) {
-    Events events;
     // clang-format off
-    const auto report = [&events](SDL_EventType type, SDL_WindowID window, const char* data = nullptr) {
+    const auto report = [this](SDL_EventType type, SDL_WindowID window, const char* data = nullptr) {
         SDL_DropEvent drop{};
         drop.type = type;
         drop.windowID = window;
