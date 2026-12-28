@@ -1,8 +1,8 @@
--- The plugin opens a screen of its own, a UIKit controller or an AppKit sheet on Apple platforms, an AndroidX activity on Android, a popup page on the web and a native window over the window of the app on the desktops, and its answer reaches the call. Apple platforms add the same question in SwiftUI. The engine covers the app before the screen shows, so the app is inactive, halted and muted, and it draws nothing under the opaque screen. A second screen fails with `busy` while one shows, and a timer of the app gives a screen up while it shows, which closes it. A screen whose app restarts before it ends, the redirect screen of the web, whose page loads again, and the screen of an Android app whose process ended under it reach the next app as `screenRestored` with the state the app gave.
+-- The plugin opens a screen of its own, a UIKit controller or an AppKit sheet on Apple platforms, an AndroidX activity on Android, a popup page on the web and a native window over the window of the app on the desktops, and its answer reaches the call. Apple platforms add the same question in SwiftUI. The engine covers the app before the screen shows, so the app is inactive, halted and muted, and it draws nothing under the opaque screen. A second screen fails with `busy` while one shows, and a task of the app gives a screen up while it shows, which closes it. That task waits on the clock of the event loop, which goes on under the screen, since the timers of a halted app stand still. A screen whose app restarts before it ends, the redirect screen of the web, whose page loads again, and the screen of an Android app whose process ended under it reach the next app as `screenRestored` with the state the app gave.
+local async = require('async')
 local events = require('haylen.events')
 local haylen = require('haylen')
 local bridge = require('haylen.bridge')
-local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
 local DemoTest = require('categories.plugins.demo-test')
@@ -118,7 +118,7 @@ function Screen:cancelLater()
         local cancellation = haylen.newCancellation()
         local cancelled = false
         self:act(function()
-            timer.waitAsync(1):await()
+            async.sleep(1000):await()
             cancelled = true
             cancellation:cancel()
         end)
@@ -137,15 +137,17 @@ function Screen:cancelLater()
     end)
 end
 
--- The app restarts a second after the screen showed, from a timer of the halted app, and the screen keeps showing and covers the next app, whose `screenRestored` listener receives the answer.
+-- The app restarts a second after the screen covered it, from a task of the halted app, and the screen keeps showing and covers the next app, whose `screenRestored` listener receives the answer.
 function Screen:openAndRestart()
     self:act(function()
         local name = Screen.rows[5].name
         self.results:set('restored', 'waiting', name, 'The app restarts under the screen. Answer it and open this test again.')
         local promise = demo.openScreenAsync({state = {test = 'screen', restartedAt = os.date('%H:%M:%S')}})
         self:act(function()
-            DemoTest.waitFor(function() return bridge.screenShowing() and haylen.appCovered() end, 2)
-            timer.waitAsync(1):await()
+            while not (promise:isDone() or bridge.screenShowing() and haylen.appCovered()) do
+                async.sleep(10):await()
+            end
+            async.sleep(1000):await()
             if not promise:isDone() then
                 haylen.requestRestart()
             end

@@ -19,7 +19,7 @@ class ScreenTests: TestProjectCase {
         activate("Cancel after a second")
         expectCheck("A cancel closes the screen", containing: "The call failed with \"cancelled\"")
 
-        // The app restarts a second after the screen covers it, from a timer that nothing outside the app shows, so the test answers the screen once that time passed.
+        // The app restarts a second after the screen covers it, which nothing outside the app shows, so the test answers the screen once that time passed.
         activate("Restart under it")
         waitFor(app.buttons["Decline"])
         Thread.sleep(forTimeInterval: Self.restartDelay)
