@@ -454,19 +454,19 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
     const double now = getTime();
     for (const std::weak_ptr<UdpSession>& session : udpSessions) {
         if (const std::shared_ptr<UdpSession> held = session.lock()) {
-            held->update(now);
+            failures.attempt([&] { held->update(now); });
         }
     }
 
     for (const std::weak_ptr<DirectSession>& session : directSessions) {
         if (const std::shared_ptr<DirectSession> held = session.lock()) {
-            held->update(now);
+            failures.attempt([&] { held->update(now); });
         }
     }
 
     for (const std::weak_ptr<WebRtcSession>& session : webRtcSessions) {
         if (const std::shared_ptr<WebRtcSession> held = session.lock()) {
-            held->update(now);
+            failures.attempt([&] { held->update(now); });
         }
     }
 
@@ -489,31 +489,35 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
 
 void NetPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
     const double now = getTime();
+    core::FailureList failures;
     for (const std::weak_ptr<UdpSession>& session : udpSessions) {
         if (const std::shared_ptr<UdpSession> held = session.lock()) {
-            held->flush(now);
+            failures.attempt([&] { held->flush(now); });
         }
     }
 
     for (const std::weak_ptr<DirectSession>& session : directSessions) {
         if (const std::shared_ptr<DirectSession> held = session.lock()) {
-            held->flush(now);
+            failures.attempt([&] { held->flush(now); });
         }
     }
 
     for (const std::weak_ptr<WebTransportServer>& server : webTransportServers) {
         if (const std::shared_ptr<WebTransportServer> held = server.lock()) {
-            held->flush();
+            failures.attempt([&] { held->flush(); });
         }
     }
+
+    failures.raise();
 }
 
 // The servers run no code of the app while they pump, since their events wait for the reader of their peer.
 void NetPlugin::pumpPlatform(core::Engine& engine, const core::Plugin::StageContext&) {
     bool heard = false;
+    core::FailureList failures;
     for (const std::weak_ptr<WebTransportServer>& server : webTransportServers) {
         if (const std::shared_ptr<WebTransportServer> held = server.lock()) {
-            heard = held->pump() || heard;
+            failures.attempt([&] { heard = held->pump() || heard; });
         }
     }
 
@@ -524,6 +528,8 @@ void NetPlugin::pumpPlatform(core::Engine& engine, const core::Plugin::StageCont
     if (isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }
+
+    failures.raise();
 }
 
 bool NetPlugin::hasSessionEvents() {

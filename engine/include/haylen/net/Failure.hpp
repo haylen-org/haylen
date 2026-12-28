@@ -17,6 +17,8 @@ struct Failure {
 
     // The error that a call throws, which carries the name of the code, across the plugin contract too.
     [[nodiscard]] static core::ContractError makeError(Code code, const std::string& message);
+
+    [[nodiscard]] static bool hasCode(const core::ContractError& error, Code code);
 };
 
 } // namespace haylen::net

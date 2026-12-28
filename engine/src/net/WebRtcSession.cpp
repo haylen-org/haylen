@@ -352,6 +352,9 @@ void WebRtcSession::hear(std::uint32_t player, const platform::PeerConnectionsCl
         link.closed = true;
         if (link.joined) {
             events->add(Peer::EventKind::Left, player, Peer::Channel::ReliableOrdered, {});
+        } else if (!link.failed) {
+            const std::string reason = std::format("The player {} ended the connection before it opened here.", player);
+            notices.add({.kind = EventKind::Failed, .player = player}, std::as_bytes(std::span(reason)));
         }
 
         return;

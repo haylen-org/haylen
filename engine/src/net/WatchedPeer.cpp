@@ -130,7 +130,30 @@ void WatchedPeer::flush() {
         return;
     }
 
-    outbound.take(watch->getTime(), [this](const DelayLine::Packet& packet, std::span<const std::byte> data) { carry(packet.to, packet.channel, data); });
+    crowded.clear();
+    // clang-format off
+    outbound.take(watch->getTime(), [this](const DelayLine::Packet& packet, std::span<const std::byte> data) {
+        const bool waits = std::ranges::find(crowded, packet.to) != crowded.end() && packet.channel != Peer::Channel::Unreliable;
+        if (waits || !deliver(packet, data)) {
+            crowded.push_back(packet.to);
+            outbound.add({.arrival = packet.arrival, .to = packet.to, .kind = packet.kind, .channel = packet.channel}, data);
+        }
+    });
+    // clang-format on
+}
+
+// The app sent the message long ago, so one that the transport has no room for yet waits for the next frame with the ones behind it.
+bool WatchedPeer::deliver(const DelayLine::Packet& packet, std::span<const std::byte> data) const {
+    try {
+        carry(packet.to, packet.channel, data);
+        return true;
+    } catch (const core::ContractError& error) {
+        if (!Failure::hasCode(error, Failure::Code::Busy)) {
+            throw;
+        }
+
+        return false;
+    }
 }
 
 // A message to a player that left while it waited is lost, as one that a real network still carries is.

@@ -134,6 +134,8 @@ class WatchedPeer final : public PeerProvider {
     void hear(const PeerClient::Event& event);
     void forget(std::uint32_t player);
     void hold(const PeerClient::Event& event);
+    // Hands a message that crossed the simulated network to the transport, and returns whether it had room for it.
+    [[nodiscard]] bool deliver(const DelayLine::Packet& packet, std::span<const std::byte> data) const;
     void carry(std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) const;
 
     std::shared_ptr<PeerWatch> watch;
@@ -145,6 +147,9 @@ class WatchedPeer final : public PeerProvider {
     PeerEvents ready;
     std::map<std::uint32_t, Link> links;
     std::vector<std::uint32_t> leavers;
+
+    // The players whose transport had no room for a message in this frame, which every frame reuses.
+    std::vector<std::uint32_t> crowded;
     std::array<Recording, 2> recordings;
     bool carrier = false;
     std::optional<Closed> closed;
