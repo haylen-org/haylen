@@ -1432,6 +1432,11 @@
               "name": "highSpeed",
               "type": "f32",
               "documentation": "The speed at which the steer is that share, in meters each second."
+            },
+            {
+              "name": "tractionControl",
+              "type": "f32",
+              "documentation": "How much the power of a driven wheel is held back before its tire breaks away, a share from 0, off, to 1, whole."
             }
           ]
         }
@@ -9735,6 +9740,11 @@
               "name": "highSpeed",
               "type": "f32",
               "documentation": "The speed at which the lock is that share, in meters per second."
+            },
+            {
+              "name": "tractionControl",
+              "type": "f32",
+              "documentation": "How much the power of a driven wheel is held back before its tire breaks away, from 0, off, to 1, whole."
             }
           ]
         },

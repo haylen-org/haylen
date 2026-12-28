@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 513 of the contract.
+The engine follows version 514 of the contract.
 
 ## The context ai
 
@@ -14443,6 +14443,7 @@ A new wheeled vehicle on its chassis.
 | `steeringSpeed` | `f32` | How fast it steers. |
 | `highSpeedLock` | `f32` | The share of the largest steer of each wheel that is left at `highSpeed` and above. |
 | `highSpeed` | `f32` | The speed at which the steer is that share, in meters each second. |
+| `tractionControl` | `f32` | How much the power of a driven wheel is held back before its tire breaks away, a share from 0, off, to 1, whole. |
 
 ### `haylen.physics3d.TrackedVehicleMotion3D`
 
@@ -15920,6 +15921,7 @@ A new vehicle on wheels, whose every option counts as it is.
 | `steeringSpeed` | `f32` | How fast the wheels turn toward the steering of the driver, in radians per second. |
 | `highSpeedLock` | `f32` | The share of the lock that is left at `highSpeed`. |
 | `highSpeed` | `f32` | The speed at which the lock is that share, in meters per second. |
+| `tractionControl` | `f32` | How much the power of a driven wheel is held back before its tire breaks away, from 0, off, to 1, whole. |
 
 #### The struct `Vehicles3D.TrackedOptions` of physics3d
 

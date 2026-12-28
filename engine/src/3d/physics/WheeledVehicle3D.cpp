@@ -114,6 +114,10 @@ void WheeledVehicle3D::check(const Options& value) const {
         throw std::invalid_argument("The \"steeringSpeed\" and \"highSpeed\" of a 3D vehicle must be finite numbers above zero, and its \"highSpeedLock\" a share from 0 to 1.");
     }
 
+    if (!(value.tractionControl >= 0.0F && value.tractionControl <= 1.0F)) {
+        throw std::invalid_argument("The \"tractionControl\" of a 3D vehicle must be a share from 0, off, to 1, whole.");
+    }
+
     VehicleHelper3D::checkDrive(value.engine, value.gearbox);
     if (value.lean && value.wheels.size() != 2) {
         throw std::invalid_argument("A 3D motorcycle needs two wheels, the front wheel first.");

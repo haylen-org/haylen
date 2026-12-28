@@ -22,5 +22,6 @@ return {
         {code = 'P3D-016', dimension = '3d', title = 'Ragdolls', description = 'A limp ragdoll held at the hips next to one whose motors follow a pose that the person picks by a strength from 0 to 1, with stands that the person takes away.', module = 'ragdolls'},
         {code = 'P3D-017', dimension = '3d', title = 'Water', description = 'A boat on Gerstner waves whose hold fills with water and floats its cargo next to one whose exclusion keeps the hold dry, with the waves, the density of the water and more cargo set live.', module = 'water'},
         {code = 'P3D-018', dimension = '3d', title = 'Fracture', description = 'Slabs that a heavy ball breaks into Voronoi cells made ahead of time next to slabs cut by planes through the point where the ball struck.', module = 'fracture'},
+        {code = 'P3D-019', dimension = '3d', title = 'Traction control', description = 'Two cars whose rear wheels drive in the same corner with the throttle held down, one that spins around without traction control next to one that keeps its line with it, driven by one input, with the speed, the wheels that drive and the share of the help set live.', module = 'traction-control'},
     },
 }

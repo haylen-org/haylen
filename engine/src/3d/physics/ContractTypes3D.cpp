@@ -714,6 +714,7 @@ template <typename Crossing> Crossing ContractTypes3D::toVehicle(const WheeledVe
         .steeringSpeed = value.steeringSpeed,
         .highSpeedLock = value.highSpeedLock,
         .highSpeed = value.highSpeed,
+        .tractionControl = value.tractionControl,
     };
 }
 
@@ -783,6 +784,7 @@ template <typename Crossing> WheeledVehicle3D::Options ContractTypes3D::fromWhee
     options.steeringSpeed = value.steeringSpeed;
     options.highSpeedLock = value.highSpeedLock;
     options.highSpeed = value.highSpeed;
+    options.tractionControl = value.tractionControl;
     return options;
 }
 

@@ -41,6 +41,7 @@ TEST(PhysicsVehicle3DTest, DrivesACarAndReportsItsWheels) {
             steeringSpeed = 3,
             highSpeedLock = 0.5,
             highSpeed = 20,
+            tractionControl = 0.5,
         })
         for step = 1, 60 do world:step(1 / 60) end
         car.right = 1
@@ -57,6 +58,7 @@ TEST(PhysicsVehicle3DTest, DrivesACarAndReportsItsWheels) {
     EXPECT_EQ(fixture.lua("return string.format('%s %s %.0f', tostring(car.gear >= 1), tostring(car.rpm > 1000), car.forward)"), "true true 1");
     EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f', eased, car.steering)"), "0.10 0.00");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{}}, differentials = {{leftWheel = 1, rightWheel = false}}, highSpeedLock = 2}) return message:match('The \"steering.*')"), "The \"steeringSpeed\" and \"highSpeed\" of a 3D vehicle must be finite numbers above zero, and its \"highSpeedLock\" a share from 0 to 1.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{}}, differentials = {{leftWheel = 1, rightWheel = false}}, tractionControl = 2}) return message:match('The \"traction.*')"), "The \"tractionControl\" of a 3D vehicle must be a share from 0, off, to 1, whole.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() car.brake = 2 end) return message:match('The \"forward\".*')"), "The \"forward\" and \"right\" inputs of a 3D vehicle go from -1 to 1, and its \"brake\" and \"handBrake\" from 0 to 1.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{spokes = 3}}}) return message:match('Unknown.*')"), "Unknown option \"spokes\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{lateralFriction = {{0.1, 1}, {0.05, 1.2}}}}}) return message:match('The \"long.*')"), "The \"longitudinalFriction\" and \"lateralFriction\" of a wheel of a 3D vehicle are curves of at least one point, each a slip and a friction of zero or more, whose slips grow from each point to the next.");

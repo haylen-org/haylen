@@ -79,6 +79,7 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
     };
 
     // The chassis is a dynamic body of the shape, the mass in kilograms and the center of mass, which a car keeps low so it does not roll over. The up and forward directions are those of the chassis, and the vehicle limits how far it pitches or rolls, up to half a turn, which is no limit. The category and mask belong to the chassis, and the wheels find the bodies that the mask takes. The steered wheels turn toward the steering of the input at `steeringSpeed` radians per second, and their lock shrinks with the speed of the chassis toward the share `highSpeedLock` of their `maxSteerAngle`, which it reaches at `highSpeed` meters per second, so a sharp input at speed turns the car without rolling it.
+    // The share `tractionControl`, from 0, off, to 1, whole, holds back the power of a driven wheel before its tire breaks away: at 1 a wheel spins no faster than its tire grips and keeps the grip that a turn takes from it sideways, and at a smaller share the tire slips up to one over the share times as far, along the wheel and across it, so a car that drifts takes little of it or none.
     struct Options {
         std::shared_ptr<const CollisionShape3D> shape{};
         math::Vec3 position{};
@@ -100,6 +101,7 @@ class WheeledVehicle3D final : public std::enable_shared_from_this<WheeledVehicl
         float steeringSpeed = 1.5F;
         float highSpeedLock = 0.3F;
         float highSpeed = 25.0F;
+        float tractionControl = 1.0F;
     };
 
     // What the driver does: the throttle from -1 to 1, which reverses an automatic gearbox below 0, the steering from -1, left, to 1, right, and the brake and the hand brake from 0 to 1.

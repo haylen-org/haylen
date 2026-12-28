@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `0db3ae3528d24f2421757884c5bebdea913e12d892b0d718a46e452de0e87760`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5244dd92c3425fe1233c304de1b038d38dba3736362c9f389b5dd2ee40317744`.
 #pragma once
 
 #include <array>
@@ -387,6 +387,7 @@ class WheeledVehicleMotion3DClient final {
         float steeringSpeed{};
         float highSpeedLock{};
         float highSpeed{};
+        float tractionControl{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DWheeledVehicleMotion3DOptions toC(const Options& value) noexcept {
@@ -418,6 +419,7 @@ class WheeledVehicleMotion3DClient final {
             result.steeringSpeed = value.steeringSpeed;
             result.highSpeedLock = value.highSpeedLock;
             result.highSpeed = value.highSpeed;
+            result.tractionControl = value.tractionControl;
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenPhysics3DWheeledVehicleMotion3DOptions& value) noexcept {
@@ -444,6 +446,7 @@ class WheeledVehicleMotion3DClient final {
             result.steeringSpeed = value.steeringSpeed;
             result.highSpeedLock = value.highSpeedLock;
             result.highSpeed = value.highSpeed;
+            result.tractionControl = value.tractionControl;
             result.next = value.header.next;
             return result;
         }

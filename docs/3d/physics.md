@@ -689,9 +689,29 @@ end
 
 ### Tires
 
-A tire grips the ground by its friction, and its friction depends on how much it slips. The slip ratio says how much faster or slower the tire turns than the ground passes under it, from 0 while it rolls with the ground to 1 when it is locked and slides, and past 1 when the engine spins it on the spot. The slip angle says how far the ground passes under it across its direction, in radians. Each wheel of a `WheeledVehicle3D` holds two friction curves: `longitudinalFriction` over the slip ratio and `lateralFriction` over the slip angle, each a list of `{slip, friction}` points joined by straight lines. The default is a road tire. Its friction climbs to 1.2 at a slip ratio of 0.06 or a slip angle of 0.05 radians, about 3 degrees, and falls to 1 once the tire slides. A wheel that holds turns exactly with the ground, and its tire pushes along it with whatever the engine or the brake asks for, up to that peak. A wheel spins or locks only when they ask for more. An automatic gearbox stays in its gear while a wheel that it drives spins, since the engine then turns faster than the car goes, so a car that takes a hard turn in first gear keeps the strong push of that gear until the throttle eases. The friction of the ground combines with the curve, so the same tire grips less on ice than on asphalt. The function [`vehicle:wheel`](../lua-api/physics3d.md#vehiclewheelindex) tells both slips after each step, so an app plays the sound and the smoke of a skid from what the tire really does.
+A tire grips the ground by its friction, and its friction depends on how much it slips. The slip ratio says how much faster or slower the tire turns than the ground passes under it, from 0 while it rolls with the ground to 1 when it is locked and slides, and past 1 when the engine spins it on the spot. The slip angle says how far the ground passes under it across its direction, in radians. Each wheel of a `WheeledVehicle3D` holds two friction curves: `longitudinalFriction` over the slip ratio and `lateralFriction` over the slip angle, each a list of `{slip, friction}` points joined by straight lines. The default is a road tire. Its friction climbs to 1.2 at a slip ratio of 0.06 or a slip angle of 0.05 radians, about 3 degrees, and falls to 1 once the tire slides. A wheel that holds turns exactly with the ground, and its tire pushes along it with whatever the engine or the brake asks for, up to that peak. A wheel spins or locks only when they ask for more. The friction of the ground combines with the curve, so the same tire grips less on ice than on asphalt. The function [`vehicle:wheel`](../lua-api/physics3d.md#vehiclewheelindex) tells both slips after each step, so an app plays the sound and the smoke of a skid from what the tire really does.
 
-A tire pushes the ground with at most the peak of each of its frictions times the load on it, and both pushes together stay within the ellipse of those two peaks. The force that drives or brakes the wheel takes its share of the ellipse first, and the grip across the wheel keeps what is left. So a tire that rolls under a little drive still grips across almost all it can, while a wheel that spins under power or locks under the brake slides sideways, as a real tire does. A car with front-wheel drive that turns at its full lock with the throttle open slides wide instead of spinning or rolling over. A car with rear-wheel drive turns tighter under the throttle and holds its full lock off the throttle and at a part throttle, while the full throttle spins its rear wheels and swings its rear out, and so does the hand brake.
+A tire pushes the ground with at most the peak of each of its frictions times the load on it, and both pushes together stay within the ellipse of those two peaks. The force that drives or brakes the wheel takes its share of the ellipse first, and the grip across the wheel keeps what is left. So a tire that rolls under a little drive still grips across almost all it can, while a wheel that spins under power or locks under the brake slides sideways, as a real tire does. A car with front-wheel drive that turns at its full lock with the throttle open slides wide instead of spinning or rolling over. Without traction control, a car with rear-wheel drive turns tighter under the throttle and holds its full lock off the throttle and at a part throttle, while the full throttle spins its rear wheels and swings its rear out, and so does the hand brake.
+
+A keyboard knows only the full throttle and none, and the full power of a strong engine asks the tires for more than they have, so the rear of a car whose rear wheels drive would swing around in its first corner. The option `tractionControl` holds that power back, as the traction control of a road car does. In every step each driven wheel gets only the power that its tire still grips after what the turn takes, so the car speeds up with the whole grip of its tires on a straight road and keeps its line in a corner with the throttle held down. It is a share from `0`, off, to `1`, whole, and `1` is the default. A smaller share lets the tires slip up to one over the share times as far, so an app picks how much each of its cars drifts.
+
+```lua
+local drifter = world:addWheeledVehicle({
+    shape = physics3d.newBox({1.8, 0.6, 4}),
+    position = {0, 1, 0},
+    centerOfMass = {0, -0.3, 0},
+    wheels = {
+        {position = {-0.9, -0.3, -1.4}},
+        {position = {0.9, -0.3, -1.4}},
+        {position = {-0.9, -0.3, 1.4}, maxSteerAngle = 0},
+        {position = {0.9, -0.3, 1.4}, maxSteerAngle = 0},
+    },
+    differentials = {{leftWheel = 3, rightWheel = 4}},
+    tractionControl = 0.2,
+})
+```
+
+An automatic gearbox takes `switchTime`, half a second by default, for each shift, and the engine pushes nothing until the clutch bites again. That short pause is the shift and not the traction control, so a sporty car takes a shorter `switchTime` and `clutchReleaseTime`. Without traction control an automatic gearbox stays in its gear while a wheel that it drives spins, since the engine then turns faster than the car goes, so a car that slides in first gear keeps the strong push of that gear until the throttle eases.
 
 Road cars are set up to slide wide before their rear lets go, which keeps them calm in the hands of a driver. A car with rear-wheel drive gets that from rear tires that hold a little more across the wheel than the front ones, as the wider rear tires of a road car do:
 
@@ -712,7 +732,7 @@ local car = world:addWheeledVehicle({
 })
 ```
 
-A drift car takes the same curves on every wheel, or rear tires that grip less, and an arcade car takes higher curves on every wheel. The [reference](../lua-api/physics3d.md#worldaddwheeledvehicleoptions) lists the keys of a wheel.
+A drift car takes little `tractionControl` or none, with the same curves on every wheel or rear tires that grip less, and an arcade car takes higher curves on every wheel. The [reference](../lua-api/physics3d.md#worldaddwheeledvehicleoptions) lists the keys of a wheel.
 
 ### Vehicles made of nodes
 

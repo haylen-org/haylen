@@ -34,6 +34,7 @@ void VehicleComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::lean>("lean", {.flags = saved});
     type.field<&Settings::antiRollStiffness>("antiRollStiffness", {.flags = saved, .unit = "newtons per meter"});
     type.field<&Settings::steeringSpeed>("steeringSpeed", {.flags = saved, .unit = "radians per second"});
+    type.field<&Settings::tractionControl>("tractionControl", {.flags = saved});
     type.field<&Settings::maxPitchRollAngle>("maxPitchRollAngle", {.flags = saved, .unit = "radians"});
 }
 
@@ -79,6 +80,7 @@ void VehicleComponent3D::Pool::apply(std::size_t index) {
     ComponentValues3D::requireFinite(kComponent, "maxTorque", settings.maxTorque);
     ComponentValues3D::requireFinite(kComponent, "antiRollStiffness", settings.antiRollStiffness);
     ComponentValues3D::requireFinite(kComponent, "steeringSpeed", settings.steeringSpeed);
+    ComponentValues3D::requireFinite(kComponent, "tractionControl", settings.tractionControl);
     ComponentValues3D::requireFinite(kComponent, "maxPitchRollAngle", settings.maxPitchRollAngle);
     vehicle.changed = vehicle.changed || settings != vehicle.applied;
     vehicle.applied = settings;
@@ -235,7 +237,7 @@ nodes3d::Node3D VehicleComponent3D::Pool::findNode(const Body3D& body) const noe
 // The driven wheels that share an axle split a differential, left of the middle first, and a driven wheel alone on its axle takes one of its own, as the rear wheel of a motorcycle does. The engine splits its torque evenly between them, and every axle of two wheels gets an anti-roll bar.
 WheeledVehicle3D::Options VehicleComponent3D::Pool::wheeledOptions(const Vehicle& vehicle, const PhysicsWorld3D& world) const {
     const Settings& settings = vehicle.settings;
-    WheeledVehicle3D::Options options{.shape = world.getBackend().createShape({.geometry = CollisionShape3D::Box{.size = settings.size}}), .mass = settings.mass, .centerOfMass = settings.centerOfMass, .maxPitchRollAngle = settings.maxPitchRollAngle, .steeringSpeed = settings.steeringSpeed};
+    WheeledVehicle3D::Options options{.shape = world.getBackend().createShape({.geometry = CollisionShape3D::Box{.size = settings.size}}), .mass = settings.mass, .centerOfMass = settings.centerOfMass, .maxPitchRollAngle = settings.maxPitchRollAngle, .steeringSpeed = settings.steeringSpeed, .tractionControl = settings.tractionControl};
     options.engine.maxTorque = settings.maxTorque;
     options.gearbox.mode = settings.gearbox;
     if (settings.lean) {

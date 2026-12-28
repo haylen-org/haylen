@@ -43,7 +43,7 @@ class VehicleComponent3D final : public nodes::ComponentType {
         Tracks,
     };
 
-    // A vehicle as its properties set it: how it drives, the size of the box of its chassis, its mass and center of mass, the torque of its engine, the mode of its gearbox, whether it leans as a motorcycle, the stiffness of the anti-roll bar of each axle, how fast its wheels steer and how far it pitches or rolls, with the meanings of the options of `WheeledVehicle3D` and `TrackedVehicle3D`.
+    // A vehicle as its properties set it: how it drives, the size of the box of its chassis, its mass and center of mass, the torque of its engine, the mode of its gearbox, whether it leans as a motorcycle, the stiffness of the anti-roll bar of each axle, how fast its wheels steer, how much its traction control holds its power back and how far it pitches or rolls, with the meanings of the options of `WheeledVehicle3D` and `TrackedVehicle3D`.
     struct Settings {
         Drive drive = Drive::Wheels;
         math::Vec3 size{1.8F, 0.6F, 4.0F};
@@ -54,6 +54,7 @@ class VehicleComponent3D final : public nodes::ComponentType {
         bool lean = false;
         float antiRollStiffness = 20000.0F;
         float steeringSpeed = 1.5F;
+        float tractionControl = 1.0F;
         float maxPitchRollAngle = math::Math::kPi;
 
         static void describe(core::TypeBuilder<Settings>& type);

@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -109,6 +110,43 @@ class PhysicsVehicle3DTest : public ::testing::Test {
 
         vehicle.setInput({.forward = throttle, .right = 1.0F});
         return follow(world, vehicle, 300);
+    }
+
+    // The car of the guide with every default, of 1500 kilograms, whose layout says which wheels drive.
+    [[nodiscard]] WheeledVehicle3D::Options plainCar(Layout layout) const {
+        WheeledVehicle3D::Options options = car();
+        options.wheels.clear();
+        for (const math::Vec3 position : {math::Vec3{-0.9F, -0.3F, -1.4F}, math::Vec3{0.9F, -0.3F, -1.4F}, math::Vec3{-0.9F, -0.3F, 1.4F}, math::Vec3{0.9F, -0.3F, 1.4F}}) {
+            WheeledVehicle3D::Wheel wheel{.position = position};
+            wheel.maxSteerAngle = position.z < 0.0F ? wheel.maxSteerAngle : 0.0F;
+            options.wheels.push_back(wheel);
+        }
+
+        options.differentials = roadCar(layout).differentials;
+        return options;
+    }
+
+    // Drives the car the way a keyboard does, on a floor that names no friction: the full throttle up to the speed in meters per second, the full lock to the right until it turned a quarter, with the throttle held or let go, and the full throttle straight on for two seconds.
+    [[nodiscard]] Turn turnCorner(const WheeledVehicle3D::Options& options, float speed, bool held) {
+        PhysicsWorld3D world({}, backend);
+        world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {1000.0F, 1.0F, 1000.0F}}), .position = {0.0F, -0.5F, 0.0F}});
+        WheeledVehicle3D vehicle(world, options);
+        drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+        vehicle.setInput({.forward = 1.0F});
+        for (int step = 0; step < 1200 && vehicle.getBody().getLinearVelocity().getLength() < speed; ++step) {
+            world.step(kStep);
+        }
+
+        Turn corner;
+        const auto add = [&corner](const Turn& part) { corner = {.lowest = std::min(corner.lowest, part.lowest), .slide = std::max(corner.slide, part.slide), .turned = corner.turned + part.turned}; };
+        vehicle.setInput({.forward = held ? 1.0F : 0.0F, .right = 1.0F});
+        for (int step = 0; step < 600 && corner.turned > -math::Math::kPi / 2.0F; ++step) {
+            add(follow(world, vehicle, 1));
+        }
+
+        vehicle.setInput({.forward = 1.0F});
+        add(follow(world, vehicle, 120));
+        return corner;
     }
 
     // The throttle that drives the rear wheels of the road car in the gear with the grip of the inside one, times the share.
@@ -408,13 +446,14 @@ TEST_F(PhysicsVehicle3DTest, RollsTheWheelsOfAMotorcycleAndTheTracksOfATankUnder
     }
 }
 
-// An engine that asks the tires for less than they grip never spins a wheel. The clutch closes on an engine that already idles, so the first moment of the way counts only once the car rolls as fast as the idle turns its wheels.
+// An engine that asks the tires for less than they grip never spins a wheel, also without traction control. The clutch closes on an engine that already idles, so the first moment of the way counts only once the car rolls as fast as the idle turns its wheels.
 TEST_F(PhysicsVehicle3DTest, SpeedsUpUnderTheGripOfItsTiresWithoutSpinningAWheel) {
     PhysicsWorld3D world({}, backend);
     addFloor(world);
-    WheeledVehicle3D vehicle(world, roadCar(Layout::All));
+    WheeledVehicle3D::Options options = roadCar(Layout::All);
+    options.tractionControl = 0.0F;
+    WheeledVehicle3D vehicle(world, options);
     drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
-    const WheeledVehicle3D::Options& options = vehicle.getOptions();
     const float idle = options.engine.minRPM * 2.0F * math::Math::kPi / 60.0F / (options.gearbox.gearRatios[0] * options.differentials[0].ratio) * options.wheels[0].radius;
     vehicle.setInput({.forward = 0.6F});
     float slip = 0.0F;
@@ -567,13 +606,16 @@ TEST_F(PhysicsVehicle3DTest, HoldsAFullLockWithFrontAndAllWheelDrive) {
     }
 }
 
-// The power takes its share of the grip of the rear tires, so a car whose rear wheels drive turns tighter under the throttle than one whose front wheels drive. In every gear it holds its full lock up to the throttle that the inside rear wheel still grips against, swings its rear out only once the full throttle spins its rear wheels, and never rolls over.
+// Without traction control the power takes its share of the grip of the rear tires, so a car whose rear wheels drive turns tighter under the throttle than one whose front wheels drive. In every gear it holds its full lock up to the throttle that the inside rear wheel still grips against, swings its rear out only once the full throttle spins its rear wheels, and never rolls over.
 TEST_F(PhysicsVehicle3DTest, HoldsAFullLockWithRearWheelDriveUntilTheFullThrottleSwingsItsRearOut) {
-    const Turn front = turnHard(roadCar(Layout::Front), 8.0F, 0.5F);
-    const Turn rear = turnHard(roadCar(Layout::Rear), 8.0F, 0.5F);
+    WheeledVehicle3D::Options options = roadCar(Layout::Rear);
+    WheeledVehicle3D::Options pulled = roadCar(Layout::Front);
+    options.tractionControl = 0.0F;
+    pulled.tractionControl = 0.0F;
+    const Turn front = turnHard(pulled, 8.0F, 0.5F);
+    const Turn rear = turnHard(options, 8.0F, 0.5F);
     EXPECT_LT(rear.turned, front.turned);
 
-    const WheeledVehicle3D::Options options = roadCar(Layout::Rear);
     for (const float speed : {8.0F, 14.0F}) {
         for (const int gear : {1, 2, 3}) {
             for (const float share : {0.0F, 1.0F}) {
@@ -592,20 +634,135 @@ TEST_F(PhysicsVehicle3DTest, HoldsAFullLockWithRearWheelDriveUntilTheFullThrottl
     EXPECT_GT(power.slide, 1.0F);
 }
 
-// Rear tires that grip more across the wheel than the front ones, as a road car takes them, keep the rear of a car whose rear wheels drive within the lock of its front wheels, which can still catch it, under a throttle past the grip of its inside rear wheel, where the same car on the same tires all around swings its rear out past that lock.
+// Without traction control, rear tires that grip more across the wheel than the front ones, as a road car takes them, keep the rear of a car whose rear wheels drive within the lock of its front wheels, which can still catch it, under a throttle past the grip of its inside rear wheel, where the same car on the same tires all around swings its rear out past that lock.
 TEST_F(PhysicsVehicle3DTest, HoldsTheRearOfARearWheelDriveCarOnRearTiresThatGripMore) {
     const std::vector<math::Vec2> rearTire{{0.0F, 0.0F}, {0.05F, 1.4F}, {0.35F, 1.2F}};
-    const WheeledVehicle3D::Options options = roadCar(Layout::Rear);
+    WheeledVehicle3D::Options options = roadCar(Layout::Rear);
+    WheeledVehicle3D::Options gripping = roadCar(Layout::Rear, rearTire);
+    options.tractionControl = 0.0F;
+    gripping.tractionControl = 0.0F;
     const float lock = options.wheels[0].maxSteerAngle;
     const float throttle = rearThrottle(options, 2, 1.4F);
     for (const float speed : {8.0F, 14.0F}) {
         const Turn plain = turnHard(options, speed, throttle, 2);
-        const Turn gripped = turnHard(roadCar(Layout::Rear, rearTire), speed, throttle, 2);
+        const Turn gripped = turnHard(gripping, speed, throttle, 2);
         SCOPED_TRACE(testing::Message() << speed << " meters per second");
         EXPECT_GT(plain.slide, lock);
         EXPECT_GT(gripped.lowest, 0.9F);
         EXPECT_LT(gripped.slide, lock);
         EXPECT_LT(gripped.turned, -1.0F);
+    }
+}
+
+// A keyboard knows only the full throttle and none, so a car of the defaults takes a corner with the throttle held or let go without its rear breaking away, whichever wheels drive, and leaves the corner about where it steered.
+TEST_F(PhysicsVehicle3DTest, TurnsACornerOnAKeyboardWithoutSliding) {
+    for (const Layout layout : {Layout::Front, Layout::Rear, Layout::All}) {
+        for (const float speed : {8.0F, 14.0F}) {
+            for (const bool held : {true, false}) {
+                const Turn corner = turnCorner(plainCar(layout), speed, held);
+                SCOPED_TRACE(testing::Message() << "Layout " << static_cast<int>(layout) << ", " << speed << " meters per second, throttle " << (held ? "held" : "let go"));
+                EXPECT_LT(corner.slide, 0.3F);
+                EXPECT_GT(corner.lowest, 0.9F);
+                EXPECT_NEAR(corner.turned, -math::Math::kPi / 2.0F, 0.35F);
+            }
+        }
+    }
+}
+
+// An app that wants its cars to drift turns the traction control off, and the held throttle then swings the rear of a car whose rear wheels drive all the way around.
+TEST_F(PhysicsVehicle3DTest, SwingsItsRearOutUnderAHeldThrottleWithoutTractionControl) {
+    WheeledVehicle3D::Options options = plainCar(Layout::Rear);
+    options.tractionControl = 0.0F;
+    for (const float speed : {8.0F, 14.0F}) {
+        EXPECT_GT(turnCorner(options, speed, true).slide, 1.5F) << speed;
+    }
+}
+
+// On a straight road the traction control gives the power all that the driven tires grip: the friction of the tires times the weight on their axle, which grows by what the push moves to the rear, over the mass with the turning of the wheels that roll along.
+TEST_F(PhysicsVehicle3DTest, SpeedsUpWithTheWholeGripOfItsTiresUnderTractionControl) {
+    PhysicsWorld3D world({}, backend);
+    addFloor(world);
+    WheeledVehicle3D::Options options = roadCar(Layout::Rear);
+    WheeledVehicle3D vehicle(world, options);
+    vehicle.getBody().setLinearDamping(0.0F);
+    drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+    drive(world, vehicle, WheeledVehicle3D::Input{.forward = 1.0F}, 30);
+    const float before = vehicle.getBody().getLinearVelocity().getLength();
+    drive(world, vehicle, WheeledVehicle3D::Input{.forward = 1.0F}, 60);
+
+    constexpr float kWheelInertia = 0.9F;
+    const float friction = std::sqrt(options.wheels[2].longitudinalFriction[1].y);
+    const float lean = 0.47F / (options.wheels[2].position.z - options.wheels[0].position.z);
+    const float rolling = 1.0F + 2.0F * kWheelInertia / (options.wheels[0].radius * options.wheels[0].radius * options.mass);
+    const float grip = friction * math::Math::kStandardGravity * 0.5F / (rolling - friction * lean);
+    EXPECT_GT(vehicle.getBody().getLinearVelocity().getLength() - before, 0.95F * grip);
+}
+
+// A driven wheel on ice or over a hole takes no push from the one beside it, which drives the car on by all that its tire grips under a quarter of the weight.
+TEST_F(PhysicsVehicle3DTest, KeepsPushingWithADrivenWheelOnIceOrInTheAir) {
+    WheeledVehicle3D::Options options = roadCar(Layout::Rear);
+    const float friction = std::sqrt(options.wheels[3].longitudinalFriction[1].y);
+    const float push = friction * math::Math::kStandardGravity / 4.0F;
+    const auto addHalf = [this](PhysicsWorld3D& world, float side, float ground) { world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {50.0F, 1.0F, 400.0F}}), .position = {side * 25.0F, -0.5F, 0.0F}, .friction = ground}); };
+    PhysicsWorld3D icy({}, backend);
+    addHalf(icy, -1.0F, 0.02F);
+    addHalf(icy, 1.0F, 1.0F);
+    WheeledVehicle3D slipping(icy, options);
+    drive(icy, slipping, WheeledVehicle3D::Input{}, 60);
+    drive(icy, slipping, WheeledVehicle3D::Input{.forward = 1.0F}, 30);
+    const float started = slipping.getBody().getLinearVelocity().getLength();
+    drive(icy, slipping, WheeledVehicle3D::Input{.forward = 1.0F}, 60);
+    EXPECT_GT(slipping.getBody().getLinearVelocity().getLength() - started, 0.9F * push);
+
+    PhysicsWorld3D holed({}, backend);
+    addHalf(holed, 1.0F, 1.0F);
+    holed.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {1.6F, 1.0F, 2.0F}}), .position = {-0.8F, -0.5F, -1.35F}, .friction = 1.0F});
+    WheeledVehicle3D hanging(holed, options);
+    drive(holed, hanging, WheeledVehicle3D::Input{}, 60);
+    ASSERT_FALSE(hanging.getWheel(2).contact);
+    drive(holed, hanging, WheeledVehicle3D::Input{.forward = 1.0F}, 30);
+    EXPECT_GT(-hanging.getBody().getLinearVelocity().z, 1.0F);
+}
+
+// A car starts on a hill of 20 degrees at the full throttle. The front wheels carry less of the weight on a hill, so they pull it up only on a ground that grips more than a common floor.
+TEST_F(PhysicsVehicle3DTest, StartsOnAHillUnderTractionControl) {
+    const math::Quat tilt = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, math::Math::kPi / 9.0F);
+    const math::Vec3 up = tilt.rotate({0.0F, 1.0F, 0.0F});
+    for (const Layout layout : {Layout::Front, Layout::Rear, Layout::All}) {
+        PhysicsWorld3D world({}, backend);
+        Body3D hill = world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {40.0F, 1.0F, 400.0F}}), .position = up * -0.5F, .rotation = tilt});
+        if (layout == Layout::Front) {
+            hill.setFriction(1.0F);
+        }
+
+        WheeledVehicle3D::Options options = plainCar(layout);
+        options.position = up;
+        options.rotation = tilt;
+        WheeledVehicle3D vehicle(world, options);
+        drive(world, vehicle, WheeledVehicle3D::Input{.brake = 1.0F}, 60);
+        const math::Vec3 parked = vehicle.getBody().getPosition();
+        drive(world, vehicle, WheeledVehicle3D::Input{.forward = 1.0F}, 180);
+        EXPECT_GT(math::Vec3::dot(vehicle.getBody().getPosition() - parked, tilt.rotate(math::Vec3::forward())), 0.5F) << static_cast<int>(layout);
+    }
+}
+
+// While no tire reaches its grip the traction control changes nothing, so an app that measures out the throttle by itself and a car on a ground that grips well drive to the same place with it and without it.
+TEST_F(PhysicsVehicle3DTest, LeavesTheDriveAloneWhileNoTireSlips) {
+    for (const WheeledVehicle3D::Input& input : {WheeledVehicle3D::Input{.forward = 0.15F, .right = 0.3F}, WheeledVehicle3D::Input{.forward = 0.3F, .right = 0.3F}, WheeledVehicle3D::Input{.forward = 1.0F}}) {
+        std::array<math::Vec3, 2> ends;
+        for (const std::size_t help : {0U, 1U}) {
+            PhysicsWorld3D world({}, backend);
+            world.addBody({.type = Body3D::Type::Static, .shape = make(CollisionShape3D::Box{.size = {400.0F, 1.0F, 400.0F}}), .position = {0.0F, -0.5F, 0.0F}, .friction = 3.0F});
+            WheeledVehicle3D::Options options = plainCar(Layout::Rear);
+            options.tractionControl = static_cast<float>(help);
+            WheeledVehicle3D vehicle(world, options);
+            drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+            drive(world, vehicle, input, 180);
+            ends[help] = vehicle.getBody().getPosition();
+        }
+
+        EXPECT_GT(ends[0].getLength(), 5.0F);
+        EXPECT_LT((ends[1] - ends[0]).getLength(), 1.0e-3F) << input.forward;
     }
 }
 
@@ -679,6 +836,9 @@ TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsCh
     WheeledVehicle3D::Options wide = car();
     wide.highSpeedLock = 1.5F;
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, wide)); }), steering);
+    WheeledVehicle3D::Options doubtful = car();
+    doubtful.tractionControl = -0.5F;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, doubtful)); }), "The \"tractionControl\" of a 3D vehicle must be a share from 0, off, to 1, whole.");
     WheeledVehicle3D::Options twisted = car();
     twisted.antiRollBars.front().rightWheel = twisted.antiRollBars.front().leftWheel;
     EXPECT_FALSE(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, twisted)); }).empty());

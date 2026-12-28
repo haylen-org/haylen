@@ -32,7 +32,7 @@ class WheeledVehicle3DBinding final {
     using ScriptedVehicle = lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::WheeledVehicle3D>;
     using Vehicle = haylen::physics3d::WheeledVehicle3D;
 
-    static constexpr std::array<std::string_view, 10> kVehicleFields{"wheels", "engine", "gearbox", "differentials", "differentialLimitedSlipRatio", "antiRollBars", "lean", "steeringSpeed", "highSpeedLock", "highSpeed"};
+    static constexpr std::array<std::string_view, 11> kVehicleFields{"wheels", "engine", "gearbox", "differentials", "differentialLimitedSlipRatio", "antiRollBars", "lean", "steeringSpeed", "highSpeedLock", "highSpeed", "tractionControl"};
     static constexpr std::array<std::string_view, 6> kWheelFields{"steeringAxis", "maxSteerAngle", "maxBrakeTorque", "maxHandBrakeTorque", "longitudinalFriction", "lateralFriction"};
     static constexpr std::array<std::string_view, 6> kDifferentialFields{"leftWheel", "rightWheel", "ratio", "leftRightSplit", "limitedSlipRatio", "engineTorqueRatio"};
     static constexpr std::array<std::string_view, 3> kAntiRollBarFields{"leftWheel", "rightWheel", "stiffness"};

@@ -1021,6 +1021,7 @@ Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF fi
 | `P3D-016` | Ragdolls | A limp ragdoll held at the hips next to one whose motors follow a pose that the person picks by a strength from 0 to 1, with stands that the person takes away. |  |
 | `P3D-017` | Water | A boat on Gerstner waves whose hold fills with water and floats its cargo next to one whose exclusion keeps the hold dry, with the waves, the density of the water and more cargo set live. |  |
 | `P3D-018` | Fracture | Slabs that a heavy ball breaks into Voronoi cells made ahead of time next to slabs cut by planes through the point where the ball struck. |  |
+| `P3D-019` | Traction control | Two cars whose rear wheels drive in the same corner with the throttle held down, one that spins around without traction control next to one that keeps its line with it, driven by one input, with the speed, the wheels that drive and the share of the help set live. |  |
 
 #### Procedural generation 3D (PRC)
 

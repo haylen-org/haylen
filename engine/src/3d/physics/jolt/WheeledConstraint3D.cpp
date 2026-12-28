@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "3d/physics/jolt/Converter3D.hpp"
@@ -11,7 +12,7 @@
 
 namespace haylen::physics3d::jolt {
 
-WheeledConstraint3D::WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body& chassis, const WheeledVehicle3D::Options& options) : system(physics) {
+WheeledConstraint3D::WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body& chassis, const WheeledVehicle3D::Options& options) : system(physics), tractionControl(options.tractionControl) {
     JPH::VehicleConstraintSettings settings = VehicleConstraintBuilder3D::describe(options);
     for (const WheeledVehicle3D::Wheel& wheel : options.wheels) {
         JPH::Ref<JPH::WheelSettingsWV> joltWheel = new JPH::WheelSettingsWV;
@@ -64,6 +65,11 @@ WheeledConstraint3D::WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body&
         joltDifferential.mLimitedSlipRatio = differential.limitedSlipRatio;
         joltDifferential.mEngineTorqueRatio = differential.engineTorqueRatio / shares;
         controller->mDifferentials.push_back(joltDifferential);
+        for (const std::optional<std::size_t>& wheel : {differential.leftWheel, differential.rightWheel}) {
+            if (wheel) {
+                tires[*wheel].driven = true;
+            }
+        }
     }
 
     controller->mDifferentialLimitedSlipRatio = options.differentialLimitedSlipRatio;
@@ -100,17 +106,22 @@ math::Vec2 WheeledConstraint3D::getPeak(const std::vector<math::Vec2>& points) {
     return std::ranges::max(points, {}, &math::Vec2::y);
 }
 
-// A tire grips the ground with the geometric mean of its friction and the friction of the ground, and the wheel keeps the friction of the ground for the ellipse of its grip.
+// A tire grips the ground with the geometric mean of its friction and the friction of the ground, and the wheel keeps the friction of the ground for the ellipse of its grip and how far it slips across for the traction control.
 void WheeledConstraint3D::combineFriction(JPH::uint wheelIndex, float& longitudinal, float& lateral, const JPH::Body& ground) {
     Tire& tire = tires[wheelIndex];
     tire.ground = ground.GetFriction();
     longitudinal = std::sqrt(longitudinal * tire.ground);
     lateral = std::sqrt(lateral * tire.ground);
+
+    const JPH::Wheel& wheel = *constraint->GetWheel(wheelIndex);
+    const JPH::Vec3 velocity = getVelocity(wheel);
+    const float speed = std::max(std::abs(velocity.Dot(wheel.GetContactLongitudinal())), kWalk);
+    tire.sideways = std::abs(velocity.Dot(wheel.GetContactLateral())) / (speed * std::max(tire.lateralPeak.x, kLeastPeak));
 }
 
 // A tire pushes the ground with at most the peak of each of its frictions times its load, and both pushes together stay within the ellipse of those peaks. The solver works the impulse along the wheel out first, so the impulse across the wheel keeps what the impulse along it left of the ellipse.
 // The solver turns a wheel that holds exactly with the ground, without the small slip that a real tire takes for its push, so a tire under the slip of its peak pushes with up to that peak, and only a tire that slides past it follows its curve.
-void WheeledConstraint3D::limitTire(JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction, float longitudinalSlip) const {
+void WheeledConstraint3D::limitTire(JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction, float longitudinalSlip) {
     const Tire& tire = tires[wheelIndex];
     const float longitudinalGrip = std::sqrt(tire.longitudinalPeak.y * tire.ground) * suspensionImpulse;
     longitudinal = longitudinalSlip <= tire.longitudinalPeak.x ? longitudinalGrip : longitudinalFriction * suspensionImpulse;
@@ -119,10 +130,42 @@ void WheeledConstraint3D::limitTire(JPH::uint wheelIndex, float& longitudinal, f
         return;
     }
 
+    holdPower(wheelIndex, longitudinal, longitudinalGrip);
+
     const auto& wheel = static_cast<const JPH::WheelWV&>(*constraint->GetWheel(wheelIndex));
     const float used = std::min(std::abs(wheel.GetLongitudinalLambda()) / longitudinalGrip, 1.0F);
     const float lateralGrip = std::sqrt(tire.lateralPeak.y * tire.ground) * suspensionImpulse;
     lateral = std::min(lateral, lateralGrip * std::sqrt(1.0F - used * used));
+}
+
+// The traction control takes the turning that the engine gave a driven wheel past what its tire may use, before the solver pushes the ground with it.
+// A tire that slips along and across at once holds within a circle whose radius is the slip of its peak, so what a turn takes across leaves the rest for the power, and a share under 1 widens the circle.
+void WheeledConstraint3D::holdPower(JPH::uint wheelIndex, float& longitudinal, float grip) {
+    const Tire& tire = tires[wheelIndex];
+    const JPH::WheeledVehicleController& controller = getController();
+    auto& wheel = static_cast<JPH::WheelWV&>(*constraint->GetWheel(wheelIndex));
+    if (tractionControl <= 0.0F || !tire.driven || controller.GetForwardInput() == 0.0F || wheel.mBrakeImpulse != 0.0F) {
+        return;
+    }
+
+    const float direction = controller.GetTransmission().GetCurrentRatio() < 0.0F ? -1.0F : 1.0F;
+    const float along = direction * getVelocity(wheel).Dot(wheel.GetContactLongitudinal());
+    const float radius = 1.0F / tractionControl;
+    const float room = std::sqrt(std::max(radius * radius - tire.sideways * tire.sideways, 0.0F));
+
+    longitudinal = std::min(longitudinal, grip * std::min(room, 1.0F));
+    const JPH::WheelSettingsWV& settings = *wheel.GetSettings();
+    const float spin = tire.longitudinalPeak.x * room * std::abs(along);
+    const float push = std::max(longitudinal - direction * wheel.GetLongitudinalLambda(), 0.0F);
+    const float fastest = (along + spin) / settings.mRadius + push * settings.mRadius / settings.mInertia;
+    if (direction * wheel.GetAngularVelocity() > fastest) {
+        wheel.SetAngularVelocity(direction * fastest);
+    }
+}
+
+// How fast the chassis moves over the ground where a wheel touches it.
+JPH::Vec3 WheeledConstraint3D::getVelocity(const JPH::Wheel& wheel) const {
+    return constraint->GetVehicleBody()->GetPointVelocity(wheel.GetContactPosition()) - wheel.GetContactPointVelocity();
 }
 
 void WheeledConstraint3D::setInput(const WheeledVehicle3D::Input& value) {

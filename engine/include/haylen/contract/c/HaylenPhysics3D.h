@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8333ad2845051ce640f6a6c92684425fecd2a8017e62794c18081935d1ab6910`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `3b674715ab4d620339359013d3a74659faf80b45ca2a5c5a28a88fd6b7f014df`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -361,6 +361,7 @@ typedef struct HaylenPhysics3DWheeledVehicleMotion3DOptions {
     float steeringSpeed;
     float highSpeedLock;
     float highSpeed;
+    float tractionControl;
 } HaylenPhysics3DWheeledVehicleMotion3DOptions;
 
 // The id of the type of `HaylenPhysics3DWheeledVehicleMotion3DOptions`, the hash of `haylen.physics3d.WheeledVehicleMotion3D.Options`.
@@ -1347,6 +1348,7 @@ typedef struct HaylenPhysics3DVehicles3DWheeledOptions {
     float steeringSpeed;
     float highSpeedLock;
     float highSpeed;
+    float tractionControl;
 } HaylenPhysics3DVehicles3DWheeledOptions;
 
 // The id of the type of `HaylenPhysics3DVehicles3DWheeledOptions`, the hash of `haylen.physics3d.Vehicles3D.WheeledOptions`.

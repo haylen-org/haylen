@@ -1565,6 +1565,7 @@ Makes a vehicle of the world with its chassis. The table `options` needs `shape`
 | `lean` | table | none | Makes a motorcycle of two wheels, the front wheel first, with `maxAngle`, 45 degrees in radians, `springConstant`, `5000`, and `springDamping`, `1000`. |
 | `steeringSpeed` | number | `1.5` | How fast the steered wheels turn toward the steering of `right`, in radians per second, above zero. |
 | `highSpeedLock`, `highSpeed` | number | `0.3`, `25` | The share of its `maxSteerAngle` that a wheel still steers at the speed `highSpeed` in meters per second and above, from 0 to 1, so the lock shrinks in a straight line from the whole angle at rest. A share of 1 keeps the whole lock at any speed. |
+| `tractionControl` | number | `1` | How much the vehicle holds back the power of a driven wheel before its tire breaks away, a share from 0, off, to 1, whole. At 1 a wheel spins no faster than its tire grips and keeps the grip that a turn takes from it sideways. At a smaller share the tire slips up to one over the share times as far, so `0.5` lets it slip twice as far and `0.2` lets the rear of a powerful car drift. It never brakes the vehicle, and tracks have none. |
 
 Each wheel takes these keys:
 
@@ -1589,6 +1590,7 @@ The points of a friction curve join with straight lines, and the curve stays fla
 - No differential, a differential out of range or shares of the engine that do not add up to 1 raise `A 3D vehicle needs at least one differential, each with a "ratio" above zero, a "leftRightSplit" from 0 to 1, a "limitedSlipRatio" above 1 and an "engineTorqueRatio" of zero or more, and the "engineTorqueRatio" values of its differentials, their shares of the engine, must add up to 1.`, and a `differentialLimitedSlipRatio` of 1 or less raises `The "differentialLimitedSlipRatio" of a 3D vehicle must be a number above 1.`.
 - An anti-roll bar with a negative stiffness raises `The anti-roll bars of a 3D vehicle need a "stiffness" of zero or more.`.
 - A `steeringSpeed` or `highSpeed` that is not above zero, or a `highSpeedLock` outside 0 to 1, raises `The "steeringSpeed" and "highSpeed" of a 3D vehicle must be finite numbers above zero, and its "highSpeedLock" a share from 0 to 1.`.
+- A `tractionControl` outside 0 to 1 raises `The "tractionControl" of a 3D vehicle must be a share from 0, off, to 1, whole.`.
 - A friction curve without points, with a slip or a friction below zero, or whose slips do not grow from each point to the next raises `The "longitudinalFriction" and "lateralFriction" of a wheel of a 3D vehicle are curves of at least one point, each a slip and a friction of zero or more, whose slips grow from each point to the next.`.
 - A motorcycle of another number of wheels raises `A 3D motorcycle needs two wheels, the front wheel first.`, and a `lean` out of range raises `The "lean" of a 3D motorcycle needs a "maxAngle" from 0 to a quarter turn, in radians, and a "springConstant" and a "springDamping" of zero or more.`.
 - A `maxPitchRollAngle` below 0 or past half a turn raises `The "maxPitchRollAngle" of a 3D vehicle must be an angle from 0 to half a turn, in radians, where half a turn is no limit.`.
@@ -1758,6 +1760,7 @@ The properties of the `vehicle3d` component, which `node:addComponent('vehicle3d
 | `lean` | boolean | `false` | Whether the vehicle leans into its turns as a motorcycle. |
 | `antiRollStiffness` | number | `20000` | The stiffness of the anti-roll bar of each axle in newtons per meter, or `0` for none. |
 | `steeringSpeed` | number | `1.5` | How fast the steered wheels turn toward the steering, in radians per second. |
+| `tractionControl` | number | `1` | How much a vehicle on wheels holds back the power of a driven wheel before its tire breaks away, a share from 0, off, to 1, whole. |
 | `maxPitchRollAngle` | number | `math.pi` | How far the chassis pitches or rolls before the vehicle holds it, in radians. |
 
 A value of another kind raises a sentence that names the property and what it takes, such as `The property "drive" of the "vehicle3d" component takes the name of one of its values.`, and another key raises `The "vehicle3d" component has no property "<key>".`. A vehicle that does not build, such as one on tracks whose wheels name no track, raises `The vehicle of the node "<path>" does not build.` with the reason in the update that builds it, and waits for a change of its properties, its wheels or its world. The vehicle of a node that is off leaves the world, so its handles and its `body` end, and it builds again at rest where its node stands once the node turns on.
@@ -3177,6 +3180,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The "differentialLimitedSlipRatio" of a 3D vehicle must be a number above 1.` | Raised by `world:addWheeledVehicle`, as its section explains. |
 | `The anti-roll bars of a 3D vehicle need a "stiffness" of zero or more.` | Raised by `world:addWheeledVehicle`, as its section explains. |
 | `The "steeringSpeed" and "highSpeed" of a 3D vehicle must be finite numbers above zero, and its "highSpeedLock" a share from 0 to 1.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The "tractionControl" of a 3D vehicle must be a share from 0, off, to 1, whole.` | Raised by `world:addWheeledVehicle`, as its section explains. |
 | `The "longitudinalFriction" and "lateralFriction" of a wheel of a 3D vehicle are curves of at least one point, each a slip and a friction of zero or more, whose slips grow from each point to the next.` | Raised by `world:addWheeledVehicle`, as its section explains. |
 | `A 3D motorcycle needs two wheels, the front wheel first.` | Raised by `world:addWheeledVehicle`, as its section explains. |
 | `The "lean" of a 3D motorcycle needs a "maxAngle" from 0 to a quarter turn, in radians, and a "springConstant" and a "springDamping" of zero or more.` | Raised by `world:addWheeledVehicle`, as its section explains. |

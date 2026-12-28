@@ -103,6 +103,7 @@ WheeledVehicle3DBinding::Vehicle::Options WheeledVehicle3DBinding::readOptions(l
     fields.read("steeringSpeed", options.steeringSpeed);
     fields.read("highSpeedLock", options.highSpeedLock);
     fields.read("highSpeed", options.highSpeed);
+    fields.read("tractionControl", options.tractionControl);
     readWheels(L, index, options);
     VehicleParts3DBinding::readEngine(L, index, options.engine);
     VehicleParts3DBinding::readGearbox(L, index, options.gearbox);
