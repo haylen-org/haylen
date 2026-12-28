@@ -4,12 +4,14 @@
 #include <vector>
 
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #import "runtime/apple/HaylenAccessibilityElement.h"
 #import "runtime/apple/HaylenNativeViewHost.h"
 #import "runtime/apple/HaylenNativeViewsLayer.h"
 
 using haylen::platform::AccessibilityElements;
+using haylen::platform::BoundaryGuard;
 
 @implementation HaylenAccessibilityView {
     std::shared_ptr<const AccessibilityElements> elements;
@@ -174,13 +176,39 @@ using haylen::platform::AccessibilityElements;
         return CGRectZero;
     }
 
-    const CGFloat scale = self.output ? [self pixelsPerPoint] : haylen::platform::NativeWindow::getScale();
+    const CGFloat scale = [self scale];
     CGRect frame = CGRectMake(bounds->x / scale, bounds->y / scale, bounds->width / scale, bounds->height / scale);
 #if TARGET_OS_OSX
     // AppKit places the frames of elements from the bottom of the view.
     frame.origin.y = self.bounds.size.height - CGRectGetMaxY(frame);
 #endif
     return frame;
+}
+
+// The object of the element on top at a point of the view, as the elements draw over each other, or the host of the native view that it shows. The search of the system would take the first element in the order of the reader, such as a native view under a button that a GUI draws over it.
+- (id)objectAtPoint:(CGPoint)point {
+    // clang-format off
+    return BoundaryGuard::run(__func__, nil, [&]() -> id {
+        if (elements == nullptr) {
+            return nil;
+        }
+
+        const CGFloat scale = [self scale];
+        const std::uint64_t found = elements->findAt({static_cast<float>(point.x * scale), static_cast<float>(point.y * scale)});
+        if (found == 0) {
+            return nil;
+        }
+
+        HaylenAccessibilityElement* object = [self knownObjectOf:found];
+        HaylenNativeViewHost* host = object.nativeView != 0 ? [nativeViews findHost:object.nativeView] : nil;
+        return host != nil ? static_cast<id>(host) : object;
+    });
+    // clang-format on
+}
+
+// The pixels of the framebuffer in each point of the view.
+- (CGFloat)scale {
+    return self.output ? [self pixelsPerPoint] : haylen::platform::NativeWindow::getScale();
 }
 
 // The target of an output takes every pixel of its window.
@@ -211,6 +239,18 @@ using haylen::platform::AccessibilityElements;
 // The view lets every click through to the app and stands for the UI as a group whose children are its elements.
 - (NSView*)hitTest:(NSPoint)point {
     return nil;
+}
+
+// AppKit hands the point on the screen, which counts from the bottom, while the elements count from the top.
+- (id)accessibilityHitTest:(NSPoint)point {
+    asked = YES;
+    const NSPoint place = [self convertPoint:[self.window convertPointFromScreen:point] fromView:nil];
+    id object = [self objectAtPoint:CGPointMake(place.x, self.bounds.size.height - place.y)];
+    if ([object isKindOfClass:HaylenNativeViewHost.class]) {
+        return [object accessibilityHitTest:point];
+    }
+
+    return object != nil ? object : self;
 }
 
 - (BOOL)isAccessibilityElement {
@@ -293,6 +333,17 @@ using haylen::platform::AccessibilityElements;
 - (NSArray*)accessibilityElements {
     asked = YES;
     return shown;
+}
+
+// The element that a finger finds as it explores the screen, which UIKit asks for from iOS, iPadOS, Mac Catalyst and tvOS 18 and visionOS 2 on.
+- (id)accessibilityHitTest:(CGPoint)point withEvent:(UIEvent*)event API_AVAILABLE(ios(18.0), tvos(18.0), visionos(2.0)) {
+    asked = YES;
+    id object = [self objectAtPoint:point];
+    if ([object isKindOfClass:HaylenNativeViewHost.class]) {
+        return [object accessibilityHitTest:[self convertPoint:point toView:object] withEvent:event];
+    }
+
+    return [object isAccessibilityElement] ? object : nil;
 }
 
 - (NSInteger)accessibilityElementCount {
