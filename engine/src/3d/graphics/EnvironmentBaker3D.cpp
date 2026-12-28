@@ -49,20 +49,24 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         const lighting3d::Environment3D::Options& baked = entry.baked;
         const bool follows = !reloaded && canFollow(entry, options, place);
         const bool airChanged = options.atmosphere != baked.atmosphere || options.clouds != baked.clouds;
-        const bool valuesChanged = options.values != baked.values || (shaded && options.intensity != baked.intensity);
+        const bool painted = options.sky == lighting3d::Environment3D::Sky::Gradient;
+        const bool gradientChanged = painted && options.gradient != baked.gradient;
+        const bool valuesChanged = options.values != baked.values || ((shaded || painted) && options.intensity != baked.intensity);
         const bool skyChanged = entry.bakedVersion == 0 || reloaded || options.shader != baked.shader || valuesChanged || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.faces != baked.faces || options.gradient != baked.gradient || airChanged || options.intensity != baked.intensity || options.resolution != baked.resolution;
         const bool ambientChanged = skyChanged || options.ambient != baked.ambient || options.ambientColor != baked.ambientColor || options.groundColor != baked.groundColor || options.ambientHarmonics != baked.ambientHarmonics;
         entry.baked = options;
         entry.bakedVersion = environment.getVersion();
         entry.shaderVersion = shaded ? options.shader.getVersion() : 0U;
         takeShaderTextures(entry);
-        if (ambientChanged && !follows) {
+        // The light of a sky that follows comes with its bake, while an ambient light of its own colors needs none and takes them at once.
+        const bool ambientStarts = ambientChanged && (!follows || !takesSkyLight(options));
+        if (ambientStarts) {
             holdIrradiance(entry);
         }
 
         if (follows) {
             entry.light = getSkyLight(entry);
-            entry.skyMoved = entry.skyMoved || airChanged || valuesChanged;
+            entry.skyMoved = entry.skyMoved || airChanged || gradientChanged || valuesChanged;
         } else if (skyChanged) {
             takeSight(entry, place);
             prepareImages(entry, options.resolution);
@@ -70,7 +74,7 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
             ++entry.revision;
         }
 
-        if (ambientChanged && !follows) {
+        if (ambientStarts) {
             entry.bakesHarmonics = !workOutIrradiance(entry);
             entry.awaitsHarmonics = false;
             ++entry.harmonicsRequest;
@@ -338,9 +342,31 @@ graphics::GpuObject<gpu::Device::Image> EnvironmentBaker3D::makeReflectionCube(c
 bool EnvironmentBaker3D::canFollow(const Entry& entry, const lighting3d::Environment3D::Options& options, const SkySight3D& sight) noexcept {
     using Sky = lighting3d::Environment3D::Sky;
     const lighting3d::Environment3D::Options& baked = entry.baked;
-    const bool moves = options.sky == Sky::Atmosphere || (options.sky == Sky::Shader && options.shader == baked.shader);
+    const bool moves = options.sky == Sky::Atmosphere || options.sky == Sky::Gradient || (options.sky == Sky::Shader && options.shader == baked.shader);
     const bool sameSky = moves && entry.bakedVersion != 0 && baked.sky == options.sky && entry.sight.world == sight.world;
-    return sameSky && !AirOptics3D(options.atmosphere).hasJumpedFrom(AirOptics3D(baked.atmosphere)) && options.resolution == baked.resolution && options.ambient == baked.ambient && options.ambientColor == baked.ambientColor && options.groundColor == baked.groundColor && options.ambientHarmonics == baked.ambientHarmonics;
+    if (!sameSky || options.resolution != baked.resolution || options.ambient != baked.ambient) {
+        return false;
+    }
+
+    return options.sky == Sky::Gradient ? !hasJumped(baked, options) : !AirOptics3D(options.atmosphere).hasJumpedFrom(AirOptics3D(baked.atmosphere));
+}
+
+bool EnvironmentBaker3D::hasJumped(const lighting3d::Environment3D::Options& before, const lighting3d::Environment3D::Options& now) noexcept {
+    const lighting3d::Environment3D::Gradient& old = before.gradient;
+    const lighting3d::Environment3D::Gradient& fresh = now.gradient;
+    const std::array<std::pair<math::Color, math::Color>, 3> changes{{{old.zenithColor, fresh.zenithColor}, {old.horizonColor, fresh.horizonColor}, {old.groundColor, fresh.groundColor}}};
+    float brightest = 0.0F;
+    float change = 0.0F;
+    for (const auto& [from, to] : changes) {
+        const std::array<float, 4> last = toLinear(from, before.intensity);
+        const std::array<float, 4> next = toLinear(to, now.intensity);
+        for (std::size_t channel = 0; channel < 3; ++channel) {
+            brightest = std::max({brightest, last[channel], next[channel]});
+            change = std::max(change, std::abs(next[channel] - last[channel]));
+        }
+    }
+
+    return change > kGradientJump * brightest;
 }
 
 bool EnvironmentBaker3D::isFollowing(const Entry& entry, std::uint64_t frame) noexcept {

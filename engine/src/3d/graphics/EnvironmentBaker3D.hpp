@@ -211,6 +211,9 @@ class EnvironmentBaker3D final {
     static constexpr double kNearMeters = 50.0;
     static constexpr double kNearShare = 0.05;
 
+    // The share of the brightest light of a gradient past which a change of its colors counts as a jump, such as a cut from day to night, while the steps of a day stay below it.
+    static constexpr float kGradientJump = 0.5F;
+
     // How far the clouds pass by in the sky before it bakes again, in radians, with the least seconds of the world between two of those bakes, and the frames in which the reflections blend into the new cube.
     struct CloudPace {
         double angle = 0.0;
@@ -250,8 +253,11 @@ class EnvironmentBaker3D final {
     void prepareImages(Entry& entry, int resolution);
     [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeReflectionCube(const Entry& entry);
 
-    // Whether the options take an entry from the air that it holds to one near it, with the same size and ambient light, which a bake follows over frames.
+    // Whether the options take an entry from the sky that it holds to one near it, with the same size and kind of ambient light, which a bake follows over frames.
     [[nodiscard]] static bool canFollow(const Entry& entry, const lighting3d::Environment3D::Options& options, const SkySight3D& sight) noexcept;
+
+    // Whether the light of a color of a gradient changed by more than `kGradientJump` of the brightest light of both skies.
+    [[nodiscard]] static bool hasJumped(const lighting3d::Environment3D::Options& before, const lighting3d::Environment3D::Options& now) noexcept;
     [[nodiscard]] static bool isFollowing(const Entry& entry, std::uint64_t frame) noexcept;
 
     // Whether the ambient light or the cube of an entry are still those from before a change of its sky, which the next bake or the one on its way brings.

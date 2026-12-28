@@ -4318,6 +4318,45 @@ TEST_F(Renderer3DTest, FollowsTheSunOfAnAtmosphereWithoutHoldingItsFramesBack) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A gradient whose colors move on by the steps of a day bakes over frames like the sky of an atmosphere, while an ambient light of its own colors follows at once and needs no bake.
+TEST_F(Renderer3DTest, FollowsTheColorsOfAGradientOverFrames) {
+    using Environment = lighting3d::Environment3D;
+    static_cast<void>(addAt({}, Material3D::create()));
+    Environment environment = Environment::create({.sky = Environment::Sky::Gradient, .gradient = {.zenithColor = math::Color::fromHex(0x3A6FB4FF)}, .ambient = Environment::Ambient::Hemisphere, .resolution = 16});
+    world->setEnvironment(environment);
+    camera.clear = Camera3D::Clear::Environment;
+    renderWorldEachFrame();
+    fixture.frames(1);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isBakingEnvironments(); }));
+    fixture.frames(1);
+    EXPECT_EQ(countEnvironmentPasses(), 0);
+
+    // The first frame draws the six faces of the sky and each of the others one face of the two levels of the reflection.
+    Environment::Options options = environment.getOptions();
+    options.gradient.zenithColor = math::Color::fromHex(0x305C98FF);
+    options.ambientColor = math::Color::fromHex(0xC0C0C0FF);
+    environment.setOptions(options);
+    for (int frame = 0; frame < EnvironmentBaker3D::kFollowSteps; ++frame) {
+        fixture.frames(1);
+        EXPECT_TRUE(getRenderer().isSettling()) << frame;
+        EXPECT_EQ(countEnvironmentPasses(), frame == 0 ? 6 : 2) << frame;
+    }
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isSettling(); }));
+
+    // The ambient light alone bakes nothing.
+    options.ambientColor = math::Color::fromHex(0xA0A0A0FF);
+    environment.setOptions(options);
+    fixture.frames(1);
+    EXPECT_EQ(countEnvironmentPasses(), 0);
+
+    // A sky that jumps, such as from a day to a night, bakes whole in its frame.
+    options.gradient = {.zenithColor = math::Color::fromHex(0x101830FF), .horizonColor = math::Color::fromHex(0x182038FF), .groundColor = math::Color::fromHex(0x0C0C10FF)};
+    environment.setOptions(options);
+    fixture.frames(1);
+    EXPECT_EQ(countEnvironmentPasses(), 18);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A sky shader that takes the place of a sky holds no frame back while its program compiles and its light bakes. The rotation of the world turns it without another bake, since no sun shines on it, and a camera with the same sky of its own, which the world never turns, keeps one bake apart.
 TEST_F(Renderer3DTest, TurnsTheSkyOfAShaderWithoutAnotherBake) {
     static_cast<void>(addAt({}, Material3D::create()));
