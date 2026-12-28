@@ -1452,6 +1452,21 @@ The Vulkan driver of the Android 16 (API 36) emulator images crashes inside `vkS
 
 WebGL2 of Chrome 159 on macOS, through ANGLE on Metal on an Apple M4, gave derivatives inside a branch over a uniform wrong values at the edges of the triangles, although GLSL ES 3.00 defines them there. The water of 3D showed it as squares of two pixels along its mesh, while the same water on WebGPU of the same browser had none. The cause inside the driver is not known. A shader that takes its derivatives before the branch does not depend on it, as the water does.
 
+Metal on the A10X of the first Apple TV 4K, of the Apple3 family, with tvOS 26.6.1, ended a program of a lit surface with an address fault of the GPU, `kIOGPUCommandBufferCallbackErrorPageFault`. The program read the cascades of the sun in a loop inside its loop of the lights. A probe that drew one sheet with it, without the engine, failed in each of 4 runs, while the validation of shaders on an Apple M4 reported nothing. Four versions of the program each passed 4 runs: with a single cascade, without the tint of transparent casters, with the blend of the cascades written another way over the same reads, and with the reads of the sun before the loop of the lights. The version that makes the same reads points to the machine code and not to an address of the shader, but the exact construct that fails is not known. The shader library reads the sun before the loop of the lights, which is also faster there, as [the next section](#blended-draws-over-several-samples) shows.
+
+### Blended draws over several samples
+
+A blended draw over several samples costs more on the A10X the more values its fragment stage holds at once. A probe drew a sheet of 1920 by 1080 with fragment stages of the same amount of work, and took the time of the GPU over 4 samples:
+
+| Vectors of four 32-bit floats held at once | Opaque | Blended |
+| --- | --- | --- |
+| 4 | 123 ms | 138 ms |
+| 8 | 134 ms | 287 ms |
+| 16 | 130 ms | 361 ms |
+| 32 | 238 ms | 1251 ms |
+
+With one sample the lit surface of the engine takes the same time blended as opaque, and over 4 samples the blending alone costs nothing extra with a short stage, so neither the blending nor the samples are the cost by themselves. The alpha of the color and the depth writes change nothing. So a fragment stage that draws blended reads what needs many values, such as the filter of a shadow, first, while it holds few others.
+
 ### Cube arrays and multisampled textures on OpenGL ES
 
 GLSL ES 3.00 has no multisampled textures, which GLSL ES 3.10 brings, so the shader compiler writes the `glsl300es` code of a program that reads one as GLSL ES 3.10, `#version 310 es`. The OpenGL ES device reports `multisampledTextures` from OpenGL ES 3.1 on, where its multisampled images that programs may read are textures of `GL_TEXTURE_2D_MULTISAMPLE` made by `glTexStorage2DMultisample`, and WebGL2 has none. GLSL ES 3.00 has no cube arrays, and GLSL ES 3.10 has them only behind an extension. So the shader compiler writes the `glsl300es` code of a program that samples a cube array as GLSL ES 3.20, `#version 320 es`, and every other program as GLSL ES 3.00. An OpenGL ES context compiles that code only from OpenGL ES 3.2 on, so the OpenGL ES device reports `cubeArrays` only there and refuses such a program elsewhere. WebGL2 runs GLSL ES 3.00 alone and has no cube map array target, so it never has cube arrays. The graphics layer refuses an image of the type `CubeArray` and a shader that samples one on a device without them, with a sentence that names the graphics API.
