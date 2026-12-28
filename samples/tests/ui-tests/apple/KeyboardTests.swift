@@ -8,6 +8,13 @@ class KeyboardTests: TestProjectCase {
     }
 
     func testTheKeysOfATestReachTheApp() throws {
+#if os(iOS) && targetEnvironment(simulator)
+        // The iOS 27.2 simulator of the foldable iPhone, build 24B91016s, hands the keys of a test to no app, as a plain UIKit app whose view controller is the first responder shows, while the one of an iPhone 17 does. A newer runtime runs the test again.
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"]
+        try XCTSkipIf(model == "iPhone19,4" && system.majorVersion == 27 && system.minorVersion == 2, "The iOS 27.2 simulator of the foldable iPhone gives the keys of a test to no app, also to one without Haylen.")
+#endif
+
         app.typeKey("a", modifierFlags: [])
         expectPresses("The keyboard saw 1 press, with no modifier held")
         app.typeKey("b", modifierFlags: [])
