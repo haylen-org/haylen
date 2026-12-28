@@ -25,6 +25,7 @@ from haylen.platforms.apple.mac_keyboard import MacKeyboard
 from haylen.platforms.apple.simulator_content_size import SimulatorContentSize
 from haylen.platforms.apple.simulator_face import SimulatorFace
 from haylen.platforms.apple.simulator_menu import SimulatorMenu
+from haylen.platforms.apple.simulator_push import SimulatorPush
 from haylen.platforms.apple.ui_test_results import UiTestResults
 from haylen.platforms.apple.unified_log import UnifiedLog
 from haylen.platforms.apple.watch_app import WatchApp
@@ -55,6 +56,7 @@ class AppleUiTests:
     MAC_NAME = "this Mac"
     INPUT_SOURCE_FILE = "input-source"
     CONTENT_SIZE_FILE = "content-size"
+    PUSH_MESSAGE_FILE = "push-message.json"
     # The folder of the screenshots in the container of the runner on a device, which the run copies back.
     DEVICE_OUTPUT = "Library/Caches/ui-tests"
     # The name that Xcode suggests for a screenshot that a test attached to a result bundle as it exports it: the name of the attachment, its place and a unique identifier, and the extension of a PNG image. XCTest attaches its own screenshots as HEIC images and its descriptions of elements as text.
@@ -254,7 +256,8 @@ class AppleUiTests:
             self.context.process.run(AppleUiTests.keyboard_command(udid, False))
 
         content_size = SimulatorContentSize(self.context.process, udid, AppleUiTests.content_size_file(runner))
-        answer = functools.partial(self.answer_on_simulator, results, content_size, udid, simulator["name"], info["CFBundleIdentifier"])
+        push = SimulatorPush(self.context.process, udid, info["CFBundleIdentifier"], runner / AppleUiTests.PUSH_MESSAGE_FILE)
+        answer = functools.partial(self.answer_on_simulator, results, content_size, push, udid, simulator["name"], info["CFBundleIdentifier"])
         try:
             with UnifiedLog(self.context, info["CFBundleExecutable"], ["xcrun", "simctl", "spawn", udid]) as errors:
                 UiTestRun(self.context, answer=answer).run(AppleUiRunner.command("test-without-building", *project, classes, results.bundle), self.context.environment)
@@ -269,10 +272,11 @@ class AppleUiTests:
         if errors:
             raise BuildError(f"The UI tests passed, but the engine logged {len(errors)} errors meanwhile, the first being: {errors[0]}")
 
-    def answer_on_simulator(self, results: UiTestResults, content_size: SimulatorContentSize, udid: str, name: str, identifier: str, line: str) -> None:
-        """Keeps the test that a line of the run ends as failed, samples the app when a line reports a failure as it happens, sets the content size of the simulator that a test asks for, shows the simulator the face that a test asks for, and connects the CarPlay display again or locks the simulator when a test asks for it."""
+    def answer_on_simulator(self, results: UiTestResults, content_size: SimulatorContentSize, push: SimulatorPush, udid: str, name: str, identifier: str, line: str) -> None:
+        """Keeps the test that a line of the run ends as failed, samples the app when a line reports a failure as it happens, sets the content size of the simulator that a test asks for, sends the app the push message of a test, shows the simulator the face that a test asks for, and connects the CarPlay display again or locks the simulator when a test asks for it."""
         results.record(line)
         content_size.answer(line)
+        push.answer(line)
         SimulatorFace(self.context.process, udid).answer(line)
         if UiTestResults.FAILURE.search(line):
             self.sample_app(udid, identifier, results.folder)

@@ -317,6 +317,15 @@ class HaylenUiTestCase: XCTestCase {
     }
 #endif
 
+#if !os(macOS) && targetEnvironment(simulator)
+    // Sends the app a push message with the payload, as a server sends it through APNs, whether the app shows, waits behind the Home Screen or ended. A runner inside a simulator runs no tool of the Mac, so the test writes the payload in a line of its output, and "haylen app test" hands it to the simulator. The test then waits for the notification or for what the app does.
+    func pushMessage(_ payload: [String: Any]) throws {
+        let json = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+        print("HaylenPushMessage: \(String(decoding: json, as: UTF8.self))")
+        fflush(stdout)
+    }
+#endif
+
 #if os(iOS) && targetEnvironment(simulator)
     // Enrolls a face in a simulator with Face ID, or forgets it, as the menu Features > Face ID of the Simulator app does, which the runner cannot reach, so the test asks "haylen app test" in a line of its output. The system fills no saved password on a phone without a face, a finger or a passcode.
     func setFaceEnrolled(_ enrolled: Bool) {
