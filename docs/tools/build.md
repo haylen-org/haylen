@@ -1156,6 +1156,10 @@ The library ngtcp2 builds a crypto layer for each TLS library that it finds, and
 
 The Vorbis decoder of stb, which miniaudio keeps in its `extras` folder, reads the residue of channels that the encoder coded together. It bounds that residue by the size of two channels, whatever their number, so a file of three channels or more lost a part of its sound and read the rest from the wrong place. The patch bounds it by the number of channels that the residue holds, as the specification of Vorbis does, so the 5.1 of a file plays as it was encoded. The test `StreamedSoundTest.PlaysEachChannelOfASurroundFileThroughItsSpeaker` plays such a file.
 
+#### miniaudio-vorbis-partition-memory.patch
+
+The same decoder keeps a table of the partitions of a residue on the stack while it decodes a packet. The size of a partition comes from the file, so a damaged file with partitions of one value asks for up to 8 MiB, more than the stack of a thread that decodes sounds. The patch takes the table from the heap once, as the headers of the file are read, so a file that asks for more memory than the device has fails to open.
+
 #### libdatachannel-sctp-lock.patch
 
 The SCTP of the data channels, usrsctp, runs its timers on a thread of its own, while the threads of libdatachannel send, receive and close. It guards its data with many locks, but it reads some values under another lock than the one they are written under, or under none. So a timer that goes off while another thread starts it again can act on half of its last values and half of the next ones. The patch puts one lock around every call of libdatachannel into usrsctp. It also runs the timers from a thread of libdatachannel under that lock, through the functions `usrsctp_init_nothreads` and `usrsctp_handle_timers` that usrsctp offers for it. The timers run until usrsctp is done with its last connection, and they stop under the same lock, since usrsctp then frees what a timer reads.
