@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/math/Math.hpp"
+#include "haylen/platform/BoundaryGuard.hpp"
 #import "runtime/apple/Remote.hpp"
 
 // The methods of CoreHaptics that a rumble calls, with `id` in place of its types, since the engine reaches the framework through GameController without linking it.
@@ -80,7 +81,6 @@ void Gamepads::poll(std::span<input::GamepadState> states) {
             continue;
         }
 
-        takeChanges(controller, *followed);
         followed->copyTo(state);
         read(controller.extendedGamepad, state);
         state.labels = getLabels(controller.extendedGamepad);
@@ -232,45 +232,36 @@ GCController* Gamepads::find(NSArray<GCController*>* controllers, const void* id
 
 std::shared_ptr<GamepadPresses> Gamepads::watch(GCController* controller) {
     auto followed = std::make_shared<GamepadPresses>();
-    if (controller.extendedGamepad == nil) {
+    GCExtendedGamepad* pad = controller.extendedGamepad;
+    if (pad == nil) {
         Remote::watch(controller.microGamepad, followed);
         return followed;
     }
 
-    controller.input.inputStateQueueDepth = kQueuedStates;
-    take([controller.input capture], *followed);
+    follow(pad.buttonA, input::GamepadButton::South, followed);
+    follow(pad.buttonB, input::GamepadButton::East, followed);
+    follow(pad.buttonX, input::GamepadButton::West, followed);
+    follow(pad.buttonY, input::GamepadButton::North, followed);
+    follow(pad.leftShoulder, input::GamepadButton::LeftShoulder, followed);
+    follow(pad.rightShoulder, input::GamepadButton::RightShoulder, followed);
+    follow(pad.buttonOptions, input::GamepadButton::Back, followed);
+    follow(pad.buttonMenu, input::GamepadButton::Start, followed);
+    follow(pad.buttonHome, input::GamepadButton::Guide, followed);
+    follow(pad.leftThumbstickButton, input::GamepadButton::LeftStick, followed);
+    follow(pad.rightThumbstickButton, input::GamepadButton::RightStick, followed);
+
+    follow(pad.dpad.up, input::GamepadButton::DpadUp, followed);
+    follow(pad.dpad.down, input::GamepadButton::DpadDown, followed);
+    follow(pad.dpad.left, input::GamepadButton::DpadLeft, followed);
+    follow(pad.dpad.right, input::GamepadButton::DpadRight, followed);
     return followed;
 }
 
-void Gamepads::takeChanges(GCController* controller, GamepadPresses& buttons) {
-    while (GCControllerInputState* state = [controller.input nextInputState]) {
-        take(state, buttons);
-    }
-}
+void Gamepads::follow(GCControllerButtonInput* element, input::GamepadButton button, const std::shared_ptr<GamepadPresses>& buttons) {
+    buttons->set(button, element.pressed);
 
-void Gamepads::take(GCControllerInputState* state, GamepadPresses& buttons) {
-    const std::array<std::pair<input::GamepadButton, GCInputButtonName>, 11> names{{
-        {input::GamepadButton::South, GCInputButtonA},
-        {input::GamepadButton::East, GCInputButtonB},
-        {input::GamepadButton::West, GCInputButtonX},
-        {input::GamepadButton::North, GCInputButtonY},
-        {input::GamepadButton::LeftShoulder, GCInputLeftShoulder},
-        {input::GamepadButton::RightShoulder, GCInputRightShoulder},
-        {input::GamepadButton::Back, GCInputButtonOptions},
-        {input::GamepadButton::Start, GCInputButtonMenu},
-        {input::GamepadButton::Guide, GCInputButtonHome},
-        {input::GamepadButton::LeftStick, GCInputLeftThumbstickButton},
-        {input::GamepadButton::RightStick, GCInputRightThumbstickButton},
-    }};
-    for (const auto& [button, name] : names) {
-        buttons.set(button, state.buttons[name].pressedInput.pressed);
-    }
-
-    id<GCDirectionPadElement> directions = state.dpads[GCInputDirectionPad];
-    buttons.set(input::GamepadButton::DpadUp, directions.up.pressed);
-    buttons.set(input::GamepadButton::DpadDown, directions.down.pressed);
-    buttons.set(input::GamepadButton::DpadLeft, directions.left.pressed);
-    buttons.set(input::GamepadButton::DpadRight, directions.right.pressed);
+    const std::shared_ptr<GamepadPresses> followed = buttons;
+    element.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { BoundaryGuard::run("a button of the gamepad", [&] { followed->set(button, pressed); }); };
 }
 
 void Gamepads::read(GCExtendedGamepad* pad, input::GamepadState& state) {

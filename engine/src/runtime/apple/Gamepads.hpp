@@ -40,12 +40,9 @@ class Gamepads final {
   private:
     GamepadSlots slots;
     std::vector<const void*> connected;
-    // The buttons of every connected controller by its identity, which the handlers of a remote hold too.
+    // The buttons of every connected controller by its identity, which its handlers hold too.
     std::map<const void*, std::shared_ptr<GamepadPresses>> buttons;
     input::GamepadMotion::Sensors motion;
-
-    // The states that a controller keeps for a frame that comes late, which GameController says is enough to miss no change.
-    static constexpr NSInteger kQueuedStates = 20;
 
     [[nodiscard]] static GCController* find(NSArray<GCController*>* controllers, const void* identity);
     static void read(GCExtendedGamepad* pad, input::GamepadState& state);
@@ -53,9 +50,8 @@ class Gamepads final {
     // Begins to follow the buttons of a controller that connected.
     [[nodiscard]] static std::shared_ptr<GamepadPresses> watch(GCController* controller);
 
-    // Takes every change of the buttons that the controller kept since the last frame.
-    static void takeChanges(GCController* controller, GamepadPresses& buttons);
-    static void take(GCControllerInputState* state, GamepadPresses& buttons);
+    // Takes each change of a button as the system reports it. A gamepad without the button has no element for it, whose messages do nothing.
+    static void follow(GCControllerButtonInput* element, input::GamepadButton button, const std::shared_ptr<GamepadPresses>& buttons);
     void readMotion(GCController* controller, input::GamepadState& state) const;
     static void readTouchpads(GCController* controller, input::GamepadState& state);
     [[nodiscard]] static input::GamepadLabels getLabels(GCExtendedGamepad* pad);
