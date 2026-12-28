@@ -1,4 +1,5 @@
--- A navigation mesh built in tiles on worker threads from a floor and rocks, with funnel paths that keep an agent radius clear, and crates that the player adds or removes, which rebuild only the tiles they touch.
+-- A navigation mesh over a village seen from above, built in tiles from its yard with the houses as holes, funnel paths that keep the radius of the adventurer clear, and crates that rebuild only the tiles they touch.
+local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -9,13 +10,14 @@ local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
+local Cover = require('categories.algorithms.cover')
 
 local NavMesh = haylen.class('NavMesh', AlgorithmTest)
 
 NavMesh.code = [[
 local floor = navigation2d.newSourceGeometry()
 floor:addPolygon(boundary)
-floor:addBox(rock.center, rock.halfExtents, {rotation = rock.rotation, area = 'none'})
+floor:addBox(house.center, house.halfExtents, {rotation = house.rotation, area = 'none'})
 local mesh = navigation2d.buildNavMeshAsync(floor, {tileSize = 256}):await()  -- Inside a coroutine.
 local crate = mesh:addObstacle({shape = 'box', position = {140, 30}, halfExtents = {40, 30}})
 local goal = mesh:findNearest({400, 380}).position
@@ -24,12 +26,17 @@ mesh:removeObstacle(crate)]]
 
 local kBoundary = {{-740, -400}, {740, -400}, {740, 400}, {140, 400}, {140, 300}, {-140, 300}, {-140, 400}, {-740, 400}}
 local kSpeed = 260
+local kYard = {-800, -460, 1600, 920}
+-- The painted roofs of the houses side by side in their image, and the crate, each the area it covers there.
+local kRoofs = {{6, 6, 238, 183}, {256, 6, 234, 183}, {502, 6, 243, 184}}
+local kCrate = {4, 4, 152, 143}
+local kHouses, kCrateSize = 13, 74
 -- The dashed ring of the agent radius, whose points the draw moves in place.
 NavMesh.ringSteps = 48
 
 function NavMesh:enter()
     self:frame{
-        hint = 'Tap or click to send the agent there, or to add and remove crates with the other brushes. The rocks come from the first build on worker threads, and each crate rebuilds only the tiles it touches. Paths turn only at corners and skip gaps narrower than the agent. R or the X button places new obstacles.',
+        hint = 'Tap or click to send the adventurer there, or to add and remove crates with the other brushes. The houses come from the first build on worker threads, and each crate rebuilds only the tiles it touches. Paths turn only at corners and skip gaps narrower than the ring around the adventurer. R or the X button builds a new village.',
         code = NavMesh.code,
         controls = {
             ui.formField{label = 'Brush', ui.radioGroup{id = 'brush', items = {{id = 'walk', text = 'Walk there'}, {id = 'add', text = 'Add a crate'}, {id = 'remove', text = 'Remove a crate'}}, selected = 'walk', onChange = function(event) self.brush = event.value end}},
@@ -38,21 +45,25 @@ function NavMesh:enter()
                 self:route()
             end}},
             ui.checkbox{id = 'triangles', text = 'Show the triangles', checked = true, onChange = function(event) self.showTriangles = event.checked end},
-            ui.button{id = 'reset', text = 'New obstacles', onClick = function() self:build() end},
+            ui.button{id = 'reset', text = 'New village', onClick = function() self:build() end},
         },
         focus = 'brush',
     }
     self.brush, self.radius, self.showTriangles = 'walk', 20, true
     self.random = m.random(67)
     self.art = Art()
+    self.lawn, self.hedge = Cover('lawn'), Cover('hedge')
+    self.hedge:addOutlines(m.polygon.subtract(Cover.rounded(kYard, 4), kBoundary))
+    self.roofs = assets.texture('tiled/tiles/roofs.png', {filter = 'linear', mipmaps = true})
+    self.crate = assets.texture('physics-2d/crate.png', {filter = 'linear', mipmaps = true})
     self.agent = {x = -680, y = -340, facing = 1}
     self.ring = {}
     self:build()
 end
 
--- A turned box around a point, with its corners for drawing and for finding the box under a tap.
-function NavMesh:randomObstacle(x, y)
-    local width, height, angle = self.random:range(60, 180), self.random:range(40, 120), self.random:range(0, math.pi)
+-- A box of a size around a point, turned at random, with its corners for its shadow and for finding the box under a tap.
+function NavMesh:randomObstacle(x, y, width, height)
+    local angle = self.random:range(0, math.pi)
     local cos, sin = math.cos(angle), math.sin(angle)
     local points = {}
     for _, corner in ipairs({{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) do
@@ -62,12 +73,12 @@ function NavMesh:randomObstacle(x, y)
     return {center = {x, y}, halfExtents = {width / 2, height / 2}, rotation = angle, points = points}
 end
 
--- The rocks build into the first mesh in tiles on worker threads, and later crates rebuild the tiles they touch.
+-- The houses build into the first mesh in tiles on worker threads, and later crates rebuild the tiles they touch.
 function NavMesh:build()
-    self.rocks, self.crates = {}, {}
-    -- Rocks keep apart from each other and from the corner where the agent starts, so none overlap.
+    self.houses, self.crates = {}, {}
+    -- Houses keep apart from each other and from the corner where the agent starts, so none overlap.
     local centers = {}
-    while #self.rocks < 14 do
+    while #self.houses < kHouses do
         local x, y = self.random:range(-600, 600), self.random:range(-300, 250)
         local clear = math.abs(x + 680) + math.abs(y + 340) > 220
         for _, center in ipairs(centers) do
@@ -75,19 +86,20 @@ function NavMesh:build()
         end
         if clear then
             centers[#centers + 1] = {x, y}
-            self.rocks[#self.rocks + 1] = self:randomObstacle(x, y)
+            self.houses[#self.houses + 1] = self:randomObstacle(x, y, self.random:range(120, 176), self.random:range(92, 120))
+            self.houses[#self.houses].roof = kRoofs[#self.houses % #kRoofs + 1]
         end
     end
     local floor = navigation2d.newSourceGeometry()
     floor:addPolygon(kBoundary)
-    for _, rock in ipairs(self.rocks) do
-        floor:addBox(rock.center, rock.halfExtents, {rotation = rock.rotation, area = 'none'})
+    for _, house in ipairs(self.houses) do
+        floor:addBox(house.center, house.halfExtents, {rotation = house.rotation, area = 'none'})
     end
     self.mesh, self.path, self.triangles = nil, nil, nil
-    local rocks, started = self.rocks, haylen.elapsed()
+    local houses, started = self.houses, haylen.elapsed()
     haylen.spawn(function()
         local mesh = navigation2d.buildNavMeshAsync(floor, {tileSize = 256}):await()
-        if mesh == nil or rocks ~= self.rocks then
+        if mesh == nil or houses ~= self.houses then
             return
         end
         self.mesh = mesh
@@ -139,7 +151,7 @@ function NavMesh:apply(x, y)
             self:route()
         end
     elseif self.brush == 'add' then
-        local crate = self:randomObstacle(x, y)
+        local crate = self:randomObstacle(x, y, kCrateSize, kCrateSize)
         crate.id = self.mesh:addObstacle({shape = 'box', position = crate.center, halfExtents = crate.halfExtents, rotation = crate.rotation})
         self.crates[#self.crates + 1] = crate
         self:rebuilt()
@@ -190,31 +202,35 @@ function NavMesh:walk(dt)
     end
 end
 
--- The rock around the boundary is dark, with a wall along the boundary that also runs around the block of rock jutting in from the bottom, the floor inside it is lighter, and the obstacles stand on it with a dark rim.
+-- Draws a box seen from above, turned and stretched to its size, over its shadow on the ground.
+function NavMesh:drawBox(texture, source, box, layer)
+    local shadow = {}
+    for index, point in ipairs(box.points) do
+        shadow[index] = {point[1] + 9, point[2] + 12}
+    end
+    graphics2d.drawPolygon(shadow, '#50101828', {layer = layer})
+    graphics2d.draw(texture, box.center[1], box.center[2], {source = source, width = box.halfExtents[1] * 2, height = box.halfExtents[2] * 2, rotation = box.rotation, layer = layer + 1})
+end
+
 function NavMesh:draw(area)
-    graphics2d.drawShape({-790, -450, 1580, 900}, {radius = 18, color = '#FF1A1F2C', layer = -2})
-    graphics2d.drawPolygon(kBoundary, '#FF2E3A52', {layer = -1})
-    self.boundaryStroke = self.boundaryStroke or NavMesh.flat(kBoundary)
-    graphics2d.drawStroke(self.boundaryStroke, {width = 16, color = '#FF15172A', closed = true, join = 'round', layer = 2})
-    graphics2d.drawStroke(self.boundaryStroke, {width = 9, color = '#FF8D97B5', closed = true, join = 'round', layer = 2})
-    for _, rock in ipairs(self.rocks) do
-        graphics2d.drawPolygon(rock.points, '#FF7C86A3', {layer = 2})
-        graphics2d.drawStroke(NavMesh.flat(rock.points), {width = 4, color = '#FF15172A', closed = true, join = 'round', layer = 2})
+    self.lawn:spread(-20)
+    self.hedge:draw(-10, {height = 8, side = '#FF2C6B33', lineWidth = 3, line = Art.outline, shadow = 6})
+    for _, house in ipairs(self.houses) do
+        self:drawBox(self.roofs, house.roof, house, 2)
     end
     for _, crate in ipairs(self.crates) do
-        graphics2d.drawPolygon(crate.points, '#FFB07A44', {layer = 2})
-        graphics2d.drawStroke(NavMesh.flat(crate.points), {width = 4, color = '#FF5A3A20', closed = true, join = 'round', layer = 2})
+        self:drawBox(self.crate, kCrate, crate, 2)
     end
     if self.triangles and self.showTriangles then
         for _, triangle in ipairs(self.triangles) do
-            graphics2d.drawStroke(triangle, {width = 2, color = '#38FFFFFF', closed = true, layer = 1})
+            graphics2d.drawStroke(triangle, {width = 2.5, color = '#90FFFFFF', closed = true, layer = 1})
         end
     end
     if self.path then
-        graphics2d.drawStroke(NavMesh.flat(self.path), {width = 6, color = '#FFFFC93C', join = 'round', cap = 'round', layer = 3})
+        Art.trail(NavMesh.flat(self.path), 8, 4)
     end
     if self.goal then
-        self.art:goal(self.goal.x, self.goal.y + 6, 44, 4)
+        self.art:goal(self.goal.x, self.goal.y + 6, 72, 6)
     end
     local agent = self.agent
     if self.radius > 0 then
@@ -223,10 +239,11 @@ function NavMesh:draw(area)
             local angle = step / NavMesh.ringSteps * math.pi * 2
             ring[step * 2 + 1], ring[step * 2 + 2] = agent.x + math.cos(angle) * self.radius, agent.y + math.sin(angle) * self.radius
         end
-        graphics2d.drawStroke(ring, {width = 3, color = '#FF2FB3C4', closed = true, dashes = {10, 8}, layer = 5})
+        graphics2d.drawCircle(agent.x, agent.y, self.radius, '#702FB3F4', {layer = 7})
+        graphics2d.drawStroke(ring, {width = 4, color = '#FFFFFFFF', closed = true, dashes = {10, 8}, layer = 7})
     end
-    Art.shadow(agent.x, agent.y, 36, 5)
-    self.art:character(agent.x, agent.y + 4, 86, 'teal', 6, agent.facing < 0)
+    Art.shadow(agent.x, agent.y, 36, 8)
+    self.art:runner(agent.x, agent.y + 4, 92, self.path and self.path[self.waypoint] and haylen.elapsed() or nil, 9, agent.facing < 0)
 end
 
 function NavMesh.flat(points)
