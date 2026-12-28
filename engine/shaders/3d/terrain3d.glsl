@@ -69,12 +69,6 @@ layout(binding=2) uniform sampler terrain_normals_sampler;
 const float kTerrainLeastWeight = 0.004;
 const int kTerrainBlended = 8;
 
-// A sample of a layer: its color with its height, and its normal in the world.
-struct TerrainSample {
-    vec4 color;
-    vec3 normal;
-};
-
 // The places that every layer reads at a scale of its own, in meters, with the slopes of each projection across the pixel, which every lookup takes through `textureGrad`, since a lookup of a layer runs only where the layer shows.
 struct TerrainLookup {
     HaylenStochasticGrid ground;
@@ -98,70 +92,80 @@ vec3 terrain_normal(vec2 uv, vec2 slope_x, vec2 slope_y, float layer, float stre
     return vec3(normal.xy * strength, normal.z);
 }
 
-// A layer seen from above, through stochastic tiling where the material asks for it.
-TerrainSample terrain_ground(TerrainLookup lookup, int layer, float scale, vec3 surface_normal) {
+// The color of a layer with its height at one scale: from above on gentle slopes, through stochastic tiling where the material asks for it, along the axes of the world on steep ones and both between.
+vec4 terrain_layer_color(TerrainLookup lookup, int layer, float scale) {
     float index = float(layer);
-    float strength = terrain_layers[layer].w;
-    TerrainSample result;
-    vec3 flat_normal;
-    if (lookup.stochastic) {
-        HaylenStochastic tile = haylen_stochastic_at(lookup.ground, scale);
-        vec4 first = terrain_color(tile.first, tile.slope_x, tile.slope_y, index);
-        vec4 second = terrain_color(tile.second, tile.slope_x, tile.slope_y, index);
-        vec4 third = terrain_color(tile.third, tile.slope_x, tile.slope_y, index);
-        result.color = haylen_stochastic_blend(tile, first, second, third);
-        vec3 first_normal = terrain_normal(tile.first, tile.slope_x, tile.slope_y, index, strength);
-        vec3 second_normal = terrain_normal(tile.second, tile.slope_x, tile.slope_y, index, strength);
-        vec3 third_normal = terrain_normal(tile.third, tile.slope_x, tile.slope_y, index, strength);
-        flat_normal = first_normal * tile.weights.x + second_normal * tile.weights.y + third_normal * tile.weights.z;
-    } else {
-        vec2 uv = lookup.ground.point * scale;
-        vec2 slope_x = lookup.ground.slope_x * scale;
-        vec2 slope_y = lookup.ground.slope_y * scale;
-        result.color = terrain_color(uv, slope_x, slope_y, index);
-        flat_normal = terrain_normal(uv, slope_x, slope_y, index, strength);
+    vec4 ground = vec4(0.0);
+    if (lookup.steep < 1.0) {
+        if (lookup.stochastic) {
+            HaylenStochastic tile = haylen_stochastic_at(lookup.ground, scale);
+            vec4 first = terrain_color(tile.first, tile.slope_x, tile.slope_y, index);
+            vec4 second = terrain_color(tile.second, tile.slope_x, tile.slope_y, index);
+            vec4 third = terrain_color(tile.third, tile.slope_x, tile.slope_y, index);
+            ground = haylen_stochastic_blend(tile, first, second, third);
+        } else {
+            ground = terrain_color(lookup.ground.point * scale, lookup.ground.slope_x * scale, lookup.ground.slope_y * scale, index);
+        }
     }
-
-    HaylenTriplanar above = lookup.sides;
-    above.weights = vec3(0.0, 1.0, 0.0);
-    result.normal = haylen_triplanar_normal(above, surface_normal, vec3(0.0, 0.0, 1.0), flat_normal, vec3(0.0, 0.0, 1.0));
-    return result;
-}
-
-// A layer projected along the three axes of the world, for steep slopes.
-TerrainSample terrain_sides(TerrainLookup lookup, int layer, float scale, vec3 surface_normal) {
-    float index = float(layer);
-    float strength = terrain_layers[layer].w;
-    vec2 ground_x = lookup.ground.slope_x * scale;
-    vec2 ground_y = lookup.ground.slope_y * scale;
-    vec4 x = terrain_color(lookup.sides.x * scale, lookup.x_slope_x * scale, lookup.x_slope_y * scale, index);
-    vec4 y = terrain_color(lookup.sides.y * scale, ground_x, ground_y, index);
-    vec4 z = terrain_color(lookup.sides.z * scale, lookup.z_slope_x * scale, lookup.z_slope_y * scale, index);
-    vec3 x_normal = terrain_normal(lookup.sides.x * scale, lookup.x_slope_x * scale, lookup.x_slope_y * scale, index, strength);
-    vec3 y_normal = terrain_normal(lookup.sides.y * scale, ground_x, ground_y, index, strength);
-    vec3 z_normal = terrain_normal(lookup.sides.z * scale, lookup.z_slope_x * scale, lookup.z_slope_y * scale, index, strength);
-    TerrainSample result;
-    result.color = haylen_triplanar_blend(lookup.sides, x, y, z);
-    result.normal = haylen_triplanar_normal(lookup.sides, surface_normal, x_normal, y_normal, z_normal);
-    return result;
-}
-
-// A layer at one scale, from above on gentle slopes, along the axes on steep ones and both between.
-TerrainSample terrain_layer(TerrainLookup lookup, int layer, float scale, vec3 surface_normal) {
     if (lookup.steep <= 0.0) {
-        return terrain_ground(lookup, layer, scale, surface_normal);
+        return ground;
     }
 
-    TerrainSample sides = terrain_sides(lookup, layer, scale, surface_normal);
-    if (lookup.steep >= 1.0) {
-        return sides;
+    vec4 x = terrain_color(lookup.sides.x * scale, lookup.x_slope_x * scale, lookup.x_slope_y * scale, index);
+    vec4 y = terrain_color(lookup.sides.y * scale, lookup.ground.slope_x * scale, lookup.ground.slope_y * scale, index);
+    vec4 z = terrain_color(lookup.sides.z * scale, lookup.z_slope_x * scale, lookup.z_slope_y * scale, index);
+    return mix(ground, haylen_triplanar_blend(lookup.sides, x, y, z), min(lookup.steep, 1.0));
+}
+
+// The normal of a layer in the world at one scale, by the same lookups as its color.
+vec3 terrain_layer_normal(TerrainLookup lookup, int layer, float scale, vec3 surface_normal) {
+    float index = float(layer);
+    float strength = terrain_layers[layer].w;
+    vec3 ground = vec3(0.0);
+    if (lookup.steep < 1.0) {
+        vec3 flat_normal;
+        if (lookup.stochastic) {
+            HaylenStochastic tile = haylen_stochastic_at(lookup.ground, scale);
+            flat_normal = terrain_normal(tile.first, tile.slope_x, tile.slope_y, index, strength) * tile.weights.x + terrain_normal(tile.second, tile.slope_x, tile.slope_y, index, strength) * tile.weights.y + terrain_normal(tile.third, tile.slope_x, tile.slope_y, index, strength) * tile.weights.z;
+        } else {
+            flat_normal = terrain_normal(lookup.ground.point * scale, lookup.ground.slope_x * scale, lookup.ground.slope_y * scale, index, strength);
+        }
+        HaylenTriplanar above = lookup.sides;
+        above.weights = vec3(0.0, 1.0, 0.0);
+        ground = haylen_triplanar_normal(above, surface_normal, vec3(0.0, 0.0, 1.0), flat_normal, vec3(0.0, 0.0, 1.0));
+    }
+    if (lookup.steep <= 0.0) {
+        return ground;
     }
 
-    TerrainSample ground = terrain_ground(lookup, layer, scale, surface_normal);
-    TerrainSample result;
-    result.color = mix(ground.color, sides.color, lookup.steep);
-    result.normal = normalize(mix(ground.normal, sides.normal, lookup.steep));
-    return result;
+    vec3 x = terrain_normal(lookup.sides.x * scale, lookup.x_slope_x * scale, lookup.x_slope_y * scale, index, strength);
+    vec3 y = terrain_normal(lookup.sides.y * scale, lookup.ground.slope_x * scale, lookup.ground.slope_y * scale, index, strength);
+    vec3 z = terrain_normal(lookup.sides.z * scale, lookup.z_slope_x * scale, lookup.z_slope_y * scale, index, strength);
+    vec3 sides = haylen_triplanar_normal(lookup.sides, surface_normal, x, y, z);
+    return lookup.steep >= 1.0 ? sides : normalize(mix(ground, sides, lookup.steep));
+}
+
+// The color of a layer with its height at a point, whose tiles grow with the distance, by the share `far` of the far tiles from 0 to 1.
+vec4 terrain_point_color(TerrainLookup lookup, int layer, float far) {
+    float scale = 1.0 / max(terrain_layers[layer].x, 1e-3);
+    vec4 near = far < 1.0 ? terrain_layer_color(lookup, layer, scale) : vec4(0.0);
+    return far > 0.0 ? mix(near, terrain_layer_color(lookup, layer, scale / max(terrain_distance.z, 1.0)), far) : near;
+}
+
+// The normal of a layer at a point by the same tiles, or the one of the ground for a layer whose normals have no strength.
+vec3 terrain_point_normal(TerrainLookup lookup, int layer, float far, vec3 surface_normal) {
+    if (terrain_layers[layer].w <= 0.0) {
+        return surface_normal;
+    }
+
+    float scale = 1.0 / max(terrain_layers[layer].x, 1e-3);
+    vec3 near = far < 1.0 ? terrain_layer_normal(lookup, layer, scale, surface_normal) : vec3(0.0);
+    if (far <= 0.0) {
+        return near;
+    }
+
+    vec3 wide = terrain_layer_normal(lookup, layer, scale / max(terrain_distance.z, 1.0), surface_normal);
+    return far >= 1.0 ? wide : normalize(mix(near, wide, far));
 }
 
 // Whether a layer is one of the strongest that a point blends, where the first of two equal weights counts as the stronger one.
@@ -205,37 +209,14 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     lookup.steep = 1.0 - smoothstep(terrain_settings.w, terrain_settings.z, abs(f.face_normal.y));
     float far = smoothstep(terrain_distance.x, terrain_distance.y, f.view_depth);
 
-    // Each layer that shows takes its weight raised by its height, and the layers that reach within the blend depth of the highest one share the point, so the higher material shows through where layers meet. The samples hold only the layers that show, so a surface of many layers costs a point what the layers there cost.
-    TerrainSample samples[kTerrainBlended];
-    vec2 surfaces[kTerrainBlended];
-    float raised[kTerrainBlended];
+    // Each layer that shows takes its weight raised by its height, and the layers that reach within the blend depth of the highest one share the point, so the higher material shows through where layers meet. A first round finds the highest one where several layers lie, and a second one adds each layer that reaches it into one sum, so the program keeps no list of samples, which a small GPU holds in slow memory.
     float highest = -1.0;
-    int shown = 0;
-    for (int layer = 0; layer < count; ++layer) {
-        float weight = weights[layer >> 2][layer & 3];
-        if (weight >= kTerrainLeastWeight && (present <= kTerrainBlended || terrain_leads(weights, count, layer))) {
-            float scale = 1.0 / max(terrain_layers[layer].x, 1e-3);
-            TerrainSample near_sample;
-            TerrainSample far_sample;
-            if (far < 1.0) {
-                near_sample = terrain_layer(lookup, layer, scale, f.face_normal);
+    if (present > 1) {
+        for (int layer = 0; layer < count; ++layer) {
+            float weight = weights[layer >> 2][layer & 3];
+            if (weight >= kTerrainLeastWeight && (present <= kTerrainBlended || terrain_leads(weights, count, layer))) {
+                highest = max(highest, weight + terrain_point_color(lookup, layer, far).a * terrain_settings.y);
             }
-            if (far > 0.0) {
-                far_sample = terrain_layer(lookup, layer, scale / max(terrain_distance.z, 1.0), f.face_normal);
-            }
-            if (far <= 0.0) {
-                samples[shown] = near_sample;
-            } else if (far >= 1.0) {
-                samples[shown] = far_sample;
-            } else {
-                samples[shown].color = mix(near_sample.color, far_sample.color, far);
-                samples[shown].normal = normalize(mix(near_sample.normal, far_sample.normal, far));
-            }
-
-            surfaces[shown] = terrain_layers[layer].yz;
-            raised[shown] = weight + samples[shown].color.a * terrain_settings.y;
-            highest = max(highest, raised[shown]);
-            ++shown;
         }
     }
 
@@ -243,12 +224,18 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec3 normal = vec3(0.0);
     vec2 surface = vec2(0.0);
     float total = 0.0;
-    for (int index = 0; index < shown; ++index) {
-        float share = max(raised[index] - highest + max(terrain_settings.y, 1e-3), 0.0);
-        color += samples[index].color.rgb * share;
-        normal += samples[index].normal * share;
-        surface += surfaces[index] * share;
-        total += share;
+    for (int layer = 0; layer < count; ++layer) {
+        float weight = weights[layer >> 2][layer & 3];
+        if (weight >= kTerrainLeastWeight && (present <= kTerrainBlended || terrain_leads(weights, count, layer))) {
+            vec4 texel = terrain_point_color(lookup, layer, far);
+            float share = present > 1 ? max(weight + texel.a * terrain_settings.y - highest + max(terrain_settings.y, 1e-3), 0.0) : 1.0;
+            if (share > 0.0) {
+                color += texel.rgb * share;
+                normal += terrain_point_normal(lookup, layer, far, f.face_normal) * share;
+                surface += terrain_layers[layer].yz * share;
+                total += share;
+            }
+        }
     }
 
     if (total <= 0.0) {
