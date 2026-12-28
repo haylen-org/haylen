@@ -11,6 +11,7 @@ from haylen.core.repository import Repository
 from haylen.model.operation import Operation
 from haylen.model.sdk_join_request import SdkJoinRequest
 from haylen.model.sdk_manifest import SdkManifest
+from haylen.sdk.sdk_guide import SdkGuide
 
 
 class SdkJoinCommand(Command):
@@ -42,5 +43,6 @@ class SdkJoinCommand(Command):
         folder = Path(arguments.output).expanduser().resolve() if arguments.output else Repository.SDKS / f"{first.port}-{first.configuration.value.lower()}"
         session.terminal.step(f'Joining {len(manifests)} SDKs of the engine port "{first.port}" in the "{first.configuration.value}" configuration')
         manifest = port.port.join_sdks(SdkJoinRequest(manifests, folder))
+        SdkGuide.install(manifest.folder)
         session.terminal.success(f"Installed the joined SDK into `{Repository.shown(manifest.folder)}`.")
         return {**manifest.describe(), "folder": str(manifest.folder)}

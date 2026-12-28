@@ -7,7 +7,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class DocsTest:
-    """The documentation is one tree that a reader walks from the main page: every relative link reaches its page and heading, the indexes reach every page, every row of a table has as many cells as its header, and every Lua module has its reference page in both indexes."""
+    """The documentation is one tree that a reader walks from the main page: every relative link reaches its page and heading, the indexes reach every page, every row of a table has as many cells as its header, every Lua module has its reference page in both indexes, and the guide for an AI names pages that exist and every recipe."""
 
     DOCS = Repository.ROOT / "docs"
     PRELOAD = re.compile(r'\bBinding::preload\(\s*\w+\s*,\s*"(haylen(?:\.\w+)?)"')
@@ -67,6 +67,13 @@ class DocsTest:
         pages = {path.resolve() for path in DocsTest.DOCS.rglob("*.md") if path.name != "README.md"}
         assert sorted(DocsTest.shown(path) for path in pages - reached) == []
         assert sorted(path.relative_to(DocsTest.DOCS).as_posix() for path in DocsTest.DOCS.rglob("*.md") if path.parent.parent != DocsTest.DOCS and path.parent != DocsTest.DOCS) == []
+
+    def test_the_guide_for_an_ai_names_pages_that_exist(self):
+        # The guide `docs/llms.txt` travels to every SDK, so it names each page by its path under `docs/` instead of a link.
+        named = set(re.findall(r"(?<![\w/.])(?:[\w-]+/)*[\w-]+\.md\b", (DocsTest.DOCS / "llms.txt").read_text(encoding="utf-8")))
+        assert named
+        assert sorted(name for name in named if not (DocsTest.DOCS / name).is_file()) == []
+        assert sorted(path.name for path in (DocsTest.DOCS / "recipes").glob("*.md") if path.name != "README.md" and f"recipes/{path.name}" not in named) == []
 
     def test_every_row_of_a_table_has_as_many_cells_as_its_header(self):
         wrong = [f"{DocsTest.shown(path)}, {section}: {row}" for path in DocsTest.pages() for section, row in MarkdownPage(path).uneven_rows()]

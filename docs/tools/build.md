@@ -249,7 +249,7 @@ The option `--target` repeats, and every target it names must belong to one engi
 
 ### What an SDK holds
 
-The engine port writes `haylen-sdk.json` into the folder of the SDK, whose fields the [reference of `haylen-sdk.json`](../reference/haylen-sdk-json.md) lists.
+The engine port writes `haylen-sdk.json` into the folder of the SDK, whose fields the [reference of `haylen-sdk.json`](../reference/haylen-sdk-json.md) lists. Next to it, the command puts [`llms.txt`](../llms.txt), the short guide for an AI that writes apps.
 
 A port keeps the slices of its folder that the same engine sources built in the same configuration, so building one slice later adds it to the SDK. An SDK of other sources or another configuration leaves the folder before the first new slice installs.
 

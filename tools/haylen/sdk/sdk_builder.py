@@ -9,6 +9,7 @@ from haylen.model.configuration import Configuration
 from haylen.model.operation import Operation
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
+from haylen.sdk.sdk_guide import SdkGuide
 
 
 class SdkBuilder:
@@ -55,5 +56,6 @@ class SdkBuilder:
         if reason:
             self.context.terminal.note(reason)
         manifest = port.port.build_sdk(request)
+        SdkGuide.install(manifest.folder)
         self.context.terminal.success(f"Installed the SDK into `{Repository.shown(manifest.folder)}`.")
         return manifest

@@ -1,0 +1,136 @@
+# Haylen
+
+> Haylen is an engine for games and apps in 2D and 3D. You write an app in Lua 5.5, and one folder runs on macOS, Windows, Linux, iOS, Android, TVs, the web and headsets. This page is the short guide for an AI that writes such an app. Read it whole, then open the recipe nearest to the task and the pages of the names that you use.
+
+Every page below is a path under https://raw.githubusercontent.com/haylen-org/haylen/main/docs/ or under the folder `docs/` of a checkout of the repository. The names of the API are strict: an unknown function, option, property or key raises an error, which suggests the closest name. So take every name from a recipe or a reference page, never guess one, and never test whether one exists, as `if ui.toast then` does, since the test raises the error too.
+
+## An app
+
+```text
+my-app/
+  haylen.json        The settings. Every key is optional, and an unknown key is an error.
+  source/main.lua    The entry point. `require('scenes.menu')` loads `source/scenes/menu.lua`.
+  content/           Images, sounds, fonts and models.
+```
+
+A whole `haylen.json`: `{"name": "My App", "design": {"width": 1920, "height": 1080}}`. A whole `source/main.lua`:
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+input.loadActions({actions = {
+    {name = 'move', type = 'vector', up = {'key:w', 'key:up'}, down = {'key:s', 'key:down'}, left = {'key:a', 'key:left'}, right = {'key:d', 'key:right'}, bindings = {'stick:left'}},
+    {name = 'jump', type = 'button', bindings = {'key:space', 'button:south'}},
+}})
+
+local Game = {}
+
+function Game:enter()                      -- Once, when the scene shows. Make things here or in `load`.
+    self.x, self.y = 960, 540
+end
+
+function Game:update(dt)                   -- Every frame, with the seconds since the last one.
+    local dx, dy = input.vector('move')
+    self.x, self.y = self.x + dx * 400 * dt, self.y + dy * 400 * dt
+end
+
+function Game:render()                     -- Every frame. Draw here and nowhere else.
+    graphics2d.beginScreen()
+    graphics2d.drawCircle(self.x, self.y, 40, '#4AA3F0')
+    graphics2d.drawText(nil, 'Hello', 60, 60, {size = 48})
+end
+
+scene.push(Game)
+```
+
+The other hooks of a scene are `load`, `fixedUpdate(step)` for physics, `lateUpdate(dt)` for cameras, `exit` and `unload`.
+
+## Commands
+
+```sh
+haylen app new my-app             # Makes an app. Put your code in its source/main.lua.
+haylen app run my-app             # Plays it in a window, reloads each file that you save and prints its log.
+haylen app run my-app --target web --open
+haylen app build my-app --target android --config Release
+```
+
+The command `haylen` is the file `haylen` at the root of the checkout. To check an app without a window, play it on the headless player of the desktop SDK, which `haylen app run` installs, such as `build/sdk/desktop-release/macos-arm64/bin/haylen-headless my-app --frames 300`. An error stops it with its message, file and line. When the only error line is `The app did not quit within 300 frames.`, the app ran well.
+
+## Rules that cause most mistakes
+
+Every line gives the wrong way, then the right way.
+
+General:
+- `haylen.graphics2d.drawRect(...)` as a global. Require each module at the top: `local graphics2d = require('haylen.graphics2d')`.
+- `sprite:setX(5)`, `sprite:getX()`. State is a property: `sprite.x = 5`.
+- `sprite.position.x = 5` changes a copy and does nothing. Write `sprite.x = 5` or `sprite.position = {5, y}`.
+- `#RRGGBBAA`. A color is `'#RRGGBB'` or `'#AARRGGBB'`, with the alpha first.
+- `'content/hero.png'`. A path starts inside `content/`: `assets.texture('hero.png')` with `local assets = require('haylen.assets')`.
+- Naming a file that does not exist. Draw shapes, or make the picture or the sound in code, as the recipes do.
+- Degrees. Every angle is in radians, `math.rad(90)`, besides the gradients in the `style` of a UI node.
+- Pixels of the window. Positions are design units, 1920 by 1080 by default, on every screen, and so are `input.mousePosition()` and the UI. A screen of another shape shows more than the design, so fill `viewport.visibleRect()` with the background and keep a score inside `viewport.safeRect()`, both of `haylen.viewport`.
+- A global variable for the next scene. Hand it over: `scene.replace(GameOver, {parameters = {score = 12}})` reaches `GameOver:enter(parameters)`.
+- A timer, listener or tween without an end. Pass the owner: `timer.every(1, fn, {owner = self})`, `tween.to(target, 0.3, {x = 100}, {ease = 'quadOut', owner = self})`.
+- A yoyo tween with `yoyo` or `repeats`. The options are `loopMode = 'pingPong'` and `repeatCount = 1`, or `-1` for ever.
+- Changing the variable of a `for` loop, which Lua 5.5 refuses to compile. Copy it to a local first.
+- `io.open` for a save. Use `storage.writeSlot('slot-1', state)` and `storage.readSlot('slot-1')`, with plain numbers, texts and tables. A best score or a setting goes into `haylen.preferences`: `preferences.set('best', 12)`, then `preferences.save()`. Give `haylen.json` an `identifier`, such as `com.example.frog`, so the saves stay when the folder moves.
+
+Input:
+- `local position = input.mousePosition()`. It returns two numbers, as `input.vector` does: `local x, y = input.mousePosition()`.
+- `input.keyPressed('1')`, `'return'`, `'shift'`. The names are `'digit1'`, `'enter'`, `'leftShift'`, and those of a gamepad go by place, such as `button:south`.
+- `input.pressed('jump')` in `fixedUpdate`, which misses presses. Read it in `update`, or call `input.consumePress('jump')` in `fixedUpdate`.
+- Reading fingers for a phone. Add `ui.touchStick{action = 'move', touchOnly = true}` and `ui.touchButton{action = 'jump', text = 'A', touchOnly = true}`, and bind `virtualStick:move` and `virtual:jump`. A list such as `left` of a vector takes `virtual:left` too.
+
+2D:
+- Drawing without a canvas. Call `graphics2d.beginScreen()` for things that stay on the screen or `graphics2d.beginWorld(camera)` for a world, then draw.
+- A larger `y` for up. In 2D `y` points down. A camera shows its `position` at the middle of the screen.
+- `drawText('Hi', x, y)`. The font comes first, and `nil` is the default one: `graphics2d.drawText(nil, 'Hi', x, y, {size = 32, anchor = {0.5, 0.5}})`.
+- `drawRect(x, y, w, h, color)`. A rectangle is one table from its top-left corner: `graphics2d.drawRect({x, y, width, height}, color)`.
+- `flipX`. A sprite has `flipHorizontal`.
+
+3D:
+- Keeping `"graphics3d": {"features": []}`, which `haylen app new` writes into `haylen.json`. Remove the key `graphics3d`, or no view of 3D draws.
+- A larger `z` for ahead. In 3D `y` points up, a camera looks along negative `z`, and one unit is one meter.
+- A world without light, which draws black. Give it `view.environment` and a light, as every 3D recipe does.
+- `material = paint`. An instance takes a list: `view:add({mesh = mesh, materials = {paint}, transform = m.compose({x, y, z})})`.
+- `primitives.cylinder({radius = 1})` and `primitives.cone`. A cylinder has `topRadius`, `bottomRadius` and `height`, and a cone has a `topRadius` of 0.
+
+Physics:
+- A world that never moves. Make it from the scene and step it: `self.world = physics2d.world(scene.world(self), {interpolate = true})`, and `self.world:step(step)` in `fixedUpdate`.
+- `body:renderTransform().rotation`. It returns two values: `local position, rotation = body:renderTransform()`.
+- Half sizes. `physics2d.newBox({80, 80})` and the `size` of a `body3d` are whole sizes.
+- A dynamic body as the hero. Use `world:addCharacter`, which walks slopes and steps.
+- Moving a platform by its position. Make its body `type = 'kinematic'` and call `body:moveTo(position, rotation, step)` in `fixedUpdate`, so it carries what stands on it.
+- `physics3d.body(component)` right after `addComponent`. It is `nil` until the next frame. For a thing with a speed, call `world:addBody({shape = shape, position = position, linearVelocity = velocity})`.
+
+UI:
+- Building the UI in every frame. Mount it once in `enter`: `self.gui = ui.mount(ui.column{...}, {owner = self})`. Change it with `self.gui:set('score', {text = '10'})`, and give new rows with `self.gui:replaceChildren('rows', rows)`.
+- `onChange = function(value)`. A handler takes one table: `event.value` of a field or a slider, `event.checked` of a check box, `event.item` of a list.
+- A color such as `'#FF0000'` for the `color` of a label. It names a role of the theme: `'text'`, `'textMuted'`, `'accentText'`, `'success'`, `'warning'` or `'danger'`.
+- An app of interface in design units, which is tiny on a phone. Call `ui.setScaleMode('physical')`, and mount the frame with `placement = 'screen'`, as recipes/tabs-and-sheets.md does.
+- A screen that only a mouse can use. Give a button the focus with `self.gui:command('play', 'focus')`.
+- Placing nodes by numbers. A `column` and a `row` place their children: `gap`, `padding`, `grow = 1`, and `align` and `justify` with `'start'`, `'center'`, `'end'`.
+
+## Recipes
+
+Each page is a whole `source/main.lua` that runs alone. Start from the nearest one and change it.
+
+- 2D: recipes/character-2d.md (run and jump), recipes/top-down-2d.md (walk and shoot), recipes/car-2d.md, recipes/camera-2d.md, recipes/physics-2d.md, recipes/particles-2d.md, recipes/animation-2d.md, recipes/light-2d.md
+- 3D: recipes/character-3d.md, recipes/car-3d.md, recipes/camera-3d.md, recipes/physics-3d.md, recipes/particles-3d.md, recipes/animation-3d.md, recipes/light-3d.md, recipes/sound-3d.md
+- Every app: recipes/menu.md (title, game and pause), recipes/settings.md, recipes/to-do-list.md (one screen), recipes/tabs-and-sheets.md (an app with tabs, a form in a sheet, an alert, dark and light), recipes/sound.md, recipes/gamepad-and-touch.md, recipes/save-game.md
+
+## Pages by subject
+
+The reference of a module `haylen.<name>` is `lua-api/<name>.md`, with every function, option and event. Such a page is long, so search it for the name. The guides explain.
+
+- Scenes and pause: core/lifecycle.md, lua-api/scene.md. Lua, modules and async: core/lua.md
+- 2D: 2d/coordinates.md, 2d/graphics.md, 2d/physics.md, 2d/animation.md, 2d/tiled.md, 2d/navigation.md
+- 3D: 3d/README.md, 3d/coordinates.md, 3d/models.md, 3d/materials.md, 3d/lighting.md, 3d/cameras.md, 3d/physics.md
+- UI: ui/ui.md, ui/navigation.md (screens, tabs, sheets and alerts), lua-api/ui.md
+- Input: input/input.md. Sound: audio/audio.md. Saves: core/storage.md. Files: content/loading.md
+- Vectors, colors, random numbers and noise: lua-api/math.md. Tweens: lua-api/tween.md. Timers: lua-api/timer.md
+- Network: network/networking.md. Native code and permissions: platform/plugins.md
+- Every key of `haylen.json`: reference/haylen-json.md. Every command: reference/commands.md. Stores and platforms: tools/distribution.md
+- The index of everything: README.md

@@ -1,6 +1,6 @@
 # 📚 Haylen documentation
 
-The documentation of Haylen has two parts. The guides explain how each block of the engine works, and the reference lists the whole Lua API, the manifests and the commands. Each block has its own index with its pages. New to Haylen? Start with the [quick start](../README.md#quick-start), then read the [Lua guide](core/lua.md) and the [lifecycle guide](core/lifecycle.md).
+The documentation of Haylen has two parts, the guides and the reference. The guides explain how each block of the engine works, and the reference lists the whole Lua API, the manifests and the commands. Each block has its own index with its pages. The recipes beside them are whole small apps to start from. An AI that writes an app reads the short guide [`llms.txt`](llms.txt) first. New to Haylen? Start with the [quick start](../README.md#quick-start), then read the [Lua guide](core/lua.md) and the [lifecycle guide](core/lifecycle.md).
 
 ## Guides
 
@@ -25,3 +25,9 @@ The documentation of Haylen has two parts. The guides explain how each block of 
 | --- | --- | --- |
 | 📖 Lua API | Every Lua module of Haylen, with its functions, types, options, events and errors. | [`lua-api/README.md`](lua-api/README.md) |
 | 📋 Manifests and commands | Every key of `haylen.json`, `plugin.json` and `haylen-sdk.json`, and every command of `haylen` with its options and its result. | [`reference/README.md`](reference/README.md) |
+
+## Recipes
+
+| Name | Description | Link |
+| --- | --- | --- |
+| 🍳 Recipes | Whole small apps in 2D and 3D to copy and change: a character, a car, a camera, a menu, sound, controls, physics, particles, saves, animation and light. | [`recipes/README.md`](recipes/README.md) |
