@@ -83,6 +83,7 @@ function OwnScreens:enter()
         }},
     })
     self:useOwn(true)
+    self.gui.sharedFocus = true
     self.stack = ui.newNavigationStack{gui = self.gui, id = 'middle', root = Place(1), owner = self}
     self:check()
 end

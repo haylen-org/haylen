@@ -68,6 +68,7 @@ function LayoutMotion:enter()
         focus = 'add',
         content = {self:columns()},
     }
+    self.gui.sharedFocus = true
     ui.newNavigationStack{gui = self.gui, id = 'photos', root = Grid(), owner = self}
     self:report('The list holds four items.')
 end
