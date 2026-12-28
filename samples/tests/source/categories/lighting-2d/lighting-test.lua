@@ -1,4 +1,4 @@
--- The base of the lighting tests: a lit canvas over the play area that fits a world of 1920 by 1080 around the origin, and for the tests that ask for it a cursor that starts in the middle and follows the mouse, a finger, the arrows, WASD, the directional pad and the sticks inside the play area. A click, a tap, Enter, Space, the south or west button or the right trigger place what a test places.
+-- The base of the lighting tests: a lit canvas over the play area that fits a world of 1920 by 1080 around the origin, and for the tests that ask for it a cursor that starts in the middle and follows the mouse, a finger, the arrows, WASD, the directional pad and the sticks inside the play area. A click, a tap, Enter, Space, the south button or the right trigger place what a test places.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 

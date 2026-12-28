@@ -1,4 +1,4 @@
--- The base of the shader tests: the painted art and the materials of the category, a layout of a fixed height fitted into the play area with 0, 0 at its top-left corner, which widens with a wide play area so its cards fill it, the grid of cards the tests show their materials in, each a little scene with a sky, the ground and a title, and a press that a click or a tap on the play area, Enter, Space or the south or west button makes.
+-- The base of the shader tests: the painted art and the materials of the category, a layout of a fixed height fitted into the play area with 0, 0 at its top-left corner, which widens with a wide play area so its cards fill it, the grid of cards the tests show their materials in, each a little scene with a sky, the ground and a title, and a press that a click or a tap on the play area, Enter, Space or the south button makes.
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
