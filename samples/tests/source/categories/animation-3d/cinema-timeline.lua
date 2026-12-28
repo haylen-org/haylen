@@ -71,7 +71,7 @@ function Cinema:enter()
 
     local world = self:nodesWorld()
     self.tree = nodes3d.tree(world)
-    self.set = self.tree:add({name = 'Set'})
+    self.stand = self.tree:add({name = 'Set'})
     self.meshes = NodeMeshes(self:renderWorld())
     self:buildPuppet()
     self:buildDoor()
@@ -79,7 +79,7 @@ function Cinema:enter()
     self:buildCameras()
 
     self.timeline = animation3d.newTimeline(Cinema.sequence)
-    self.player = animation3d.newTimelinePlayer(self.timeline, self.set)
+    self.player = animation3d.newTimelinePlayer(self.timeline, self.stand)
     self.player:on('event', function(event) self:passEvent(event) end, {owner = self})
     self.player:on('complete', function() self:complete() end, {owner = self})
     self.player:on('cameraCut', function(cut) self:markCut(cut.camera.name) end, {owner = self})
@@ -115,21 +115,21 @@ end
 -- The puppet with its animator of the clips of the sequence and the sound component of its footsteps, which the timeline starts and stops.
 function Cinema:buildPuppet()
     self.skeleton = Puppet.skeleton()
-    self.puppet = self.set:add({name = 'Puppet', position = m.vec3(Cinema.from[1], Cinema.from[2], Cinema.from[3])})
+    self.puppet = self.stand:add({name = 'Puppet', position = m.vec3(Cinema.from[1], Cinema.from[2], Cinema.from[3])})
     self.animator = animation3d.animator(self.puppet:addComponent('animator3d', {clip = 'march'}))
     self.animator.skeleton = self.skeleton
     for name, turns in pairs(Puppet.clips) do
         self.animator:addClip(Puppet.clipOf(name, turns))
     end
     self.footsteps = self.puppet:addComponent('sound3d', {sound = 'audio/effects/footstep-1.ogg', playing = false})
-    Puppet.dress(self.puppet, self.meshes, self.skeleton, {})
+    Puppet.dress(self.puppet, self.meshes, {})
 end
 
 -- The frame of the door with its leaf on a hinge node at its left post, which the timeline turns.
 function Cinema:buildDoor()
     local wood = parts.material('wood')
     local cream = parts.material('cream')
-    self.door = self.set:add({name = 'Door', position = m.vec3(0, 0, -1.6)})
+    self.door = self.stand:add({name = 'Door', position = m.vec3(0, 0, -1.6)})
     self.meshes:add(self.door, shapes.box(1), wood, m.compose({-0.5, 1.05, 0}, nil, {0.1, 2.1, 0.16}))
     self.meshes:add(self.door, shapes.box(1), wood, m.compose({0.5, 1.05, 0}, nil, {0.1, 2.1, 0.16}))
     self.meshes:add(self.door, shapes.box(1), wood, m.compose({0, 2.15, 0}, nil, {1.1, 0.12, 0.16}))
@@ -140,7 +140,7 @@ end
 
 -- The lamp over the set, a point light component that the timeline turns up, under a shade.
 function Cinema:buildLamp()
-    self.lamp = self.set:add({name = 'Lamp', position = m.vec3(0.9, 2.3, -0.6)})
+    self.lamp = self.stand:add({name = 'Lamp', position = m.vec3(0.9, 2.3, -0.6)})
     self.light = self.lamp:addComponent('light3d', {type = 'point', intensity = 0, range = 6, color = {r = 1, g = 0.86, b = 0.66, a = 1}})
     self.meshes:add(self.lamp, shapes.sphere(0.09), parts.material('cream'), m.compose({0, 0, 0}))
     self.meshes:add(self.lamp, parts.cone(), parts.material('coral', {doubleSided = true}), m.compose({0, -0.02, 0}, nil, {0.34, 0.2, 0.34}))
@@ -150,7 +150,7 @@ end
 function Cinema:buildCameras()
     local body = parts.material('ink')
     local lens = parts.material('sun')
-    local rig = self.set:add({name = 'Cameras'})
+    local rig = self.stand:add({name = 'Cameras'})
     self.cameraNodes = {}
     for _, camera in ipairs(Cinema.cameras) do
         local node = rig:add({name = camera.name, position = m.vec3(camera.at[1], camera.at[2], camera.at[3])})
