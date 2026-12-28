@@ -30,7 +30,7 @@ function Props:init()
         local source = harbor:source(name)
         self.kinds[name] = {texture = harbor.texture, source = {source.x, source.y, source.width, source.height}, foot = Props.harborFoot}
     end
-    self.options = {source = nil, width = 0, height = 0, pivotX = 0.5, pivotY = 1, layer = 0, sortOffset = 0, flipHorizontal = false, rotation = 0, color = nil}
+    self.options = {source = nil, width = 0, height = 0, pivotX = 0.5, pivotY = 1, layer = 0, flipHorizontal = false, rotation = 0, color = nil}
 end
 
 -- Returns the width of a prop that draws `height` tall.

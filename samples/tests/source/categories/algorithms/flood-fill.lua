@@ -10,6 +10,7 @@ local ui = require('haylen.ui')
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
 local Board = require('categories.algorithms.board')
+local Cover = require('categories.algorithms.cover')
 local picture = require('categories.algorithms.picture')
 
 local FloodFill = haylen.class('FloodFill', AlgorithmTest)
@@ -130,20 +131,11 @@ function FloodFill:traceCoasts()
     local coasts = m.marchingSquares.trace(values, kColumns, kRows, {threshold = 0.5, spacing = kCell, origin = origin})
     self.coasts, self.foam = {}, {}
     for index, coast in ipairs(coasts) do
-        self.coasts[index] = FloodFill.flat(coast)
+        self.coasts[index] = Cover.flat(coast)
     end
     for index, line in ipairs(m.polygon.offset(coasts, kCell * 0.5)) do
-        self.foam[index] = FloodFill.flat(line)
+        self.foam[index] = Cover.flat(line)
     end
-end
-
-function FloodFill.flat(points)
-    local flat = {}
-    for _, point in ipairs(points) do
-        flat[#flat + 1] = point.x
-        flat[#flat + 1] = point.y
-    end
-    return flat
 end
 
 -- Numbers the islands and starts a union-find with one set per island.

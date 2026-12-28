@@ -21,7 +21,6 @@ function Crawler:init(cave, x, y, height, speed, seed)
     self.dir = 1
     self.velocity = 0
     self.wanderTime = self.random:range(3, 7)
-    self.moved = 0
     self.travelled = 0
     self:land(x, y)
 end
@@ -151,7 +150,6 @@ function Crawler:update(dt)
     local step = self.velocity * dt
     local nx, ny = cave:normal(self.x, self.y)
     self.x, self.y = cave:project(self.x - ny * self.dir * step, self.y + nx * self.dir * step, self.height)
-    self.moved = step
     self.travelled = self.travelled + step
     nx, ny = cave:normal(self.x, self.y)
     -- The normal that bodies draw with turns smoothly, so a sharp inner corner never snaps them around.

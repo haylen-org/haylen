@@ -109,8 +109,9 @@ end
 -- The painted pictures of the valley and the gradients of its sky and its grass.
 function Panoramas:loadValley()
     local linear = {filter = 'linear', mipmaps = true}
-    for _, strip in ipairs(Panoramas.strips) do
-        strip.texture = assets.texture(strip.path, linear)
+    self.stripTextures = {}
+    for index, strip in ipairs(Panoramas.strips) do
+        self.stripTextures[index] = assets.texture(strip.path, linear)
     end
     self.cloudStrip = assets.texture('camera-2d/clouds.png', linear)
     self.sunDisc = assets.texture('effects/sun.png', linear)
@@ -257,12 +258,12 @@ function Panoramas:paint(top, shift)
         end
     end
 
-    for _, strip in ipairs(Panoramas.strips) do
-        local across = width / strip.turns
-        local source = {0, 0, strip.texture.width, strip.texture.height * strip.share}
+    for index, strip in ipairs(Panoramas.strips) do
+        local texture, across = self.stripTextures[index], width / strip.turns
+        local source = {0, 0, texture.width, texture.height * strip.share}
         local tall = across * source[4] / source[3]
         for turn = 0, strip.turns - 1 do
-            graphics2d.draw(strip.texture, turn * across, horizon - strip.top, {source = source, pivotX = 0, pivotY = 0, width = across + 0.5, height = tall})
+            graphics2d.draw(texture, turn * across, horizon - strip.top, {source = source, pivotX = 0, pivotY = 0, width = across + 0.5, height = tall})
         end
     end
 

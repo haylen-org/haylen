@@ -17,7 +17,7 @@ local kFormats = {
     {id = 'opus', text = 'Ogg Opus', path = 'audio/music/journey.opus'},
 }
 local kCode = [[
-local journey = assets.load('audio/music/journey.ogg', 'sound', {stream = true})
+local journey = assets.load('%s', 'sound', {stream = true})
 local track = audio.playMusic(journey, {loop = true})
 track.cursor = journey.duration - 8  -- Near the end.
 track.cursor = 2                     -- Back to the start at once.
@@ -39,7 +39,7 @@ function Seeking:enter()
     self.voice = audio.playMusic(self.track, {fade = 0.3, loop = true, startAt = self.track.duration - kStartBeforeEnd})
     timer.after(kFirstJump, function() self:jump(2) end, {owner = self})
     self:frame({
-        code = kCode,
+        code = kCode:format(self.format.path),
         hint = 'Jump to the end and back to the start, and watch how long the sound takes to play on.',
         focus = 'end',
         controls = {
@@ -66,6 +66,7 @@ end
 function Seeking:choose(id)
     local cursor = self.voice.active and self.voice.cursor or 0
     self.format = sounds.find(kFormats, id)
+    self:setCode(kCode:format(self.format.path))
     self.track = sounds.track(self.format.path)
     self.voice = audio.playMusic(self.track, {fade = 0.3, loop = true, startAt = math.min(cursor, self.track.duration - 0.5)})
     self.jumps = {}

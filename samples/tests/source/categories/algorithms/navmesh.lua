@@ -227,7 +227,7 @@ function NavMesh:draw(area)
         end
     end
     if self.path then
-        Art.trail(NavMesh.flat(self.path), 8, 4)
+        Art.trail(Cover.flat(self.path), 8, 4)
     end
     if self.goal then
         self.art:goal(self.goal.x, self.goal.y + 6, 72, 6)
@@ -244,15 +244,6 @@ function NavMesh:draw(area)
     end
     Art.shadow(agent.x, agent.y, 36, 8)
     self.art:runner(agent.x, agent.y + 4, 92, self.path and self.path[self.waypoint] and haylen.elapsed() or nil, 9, agent.facing < 0)
-end
-
-function NavMesh.flat(points)
-    local flat = {}
-    for _, point in ipairs(points) do
-        flat[#flat + 1] = point.x or point[1]
-        flat[#flat + 1] = point.y or point[2]
-    end
-    return flat
 end
 
 return NavMesh

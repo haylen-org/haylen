@@ -36,8 +36,9 @@ MovingEmitters.legend = {
 function MovingEmitters:init(entry)
     MovingEmitters.super.init(self, entry)
     self.festival = Festival()
-    for _, planet in ipairs(MovingEmitters.planets) do
-        planet.texture = assets.texture('physics-2d/planet-' .. planet.name .. '.png', {filter = 'linear', mipmaps = true})
+    self.planetTextures = {}
+    for index, planet in ipairs(MovingEmitters.planets) do
+        self.planetTextures[index] = assets.texture('physics-2d/planet-' .. planet.name .. '.png', {filter = 'linear', mipmaps = true})
     end
     self.inherit = 0.8
     self.scale = 1
@@ -124,8 +125,8 @@ end
 
 function MovingEmitters:draw(area)
     self.festival:sky()
-    for _, planet in ipairs(MovingEmitters.planets) do
-        graphics2d.draw(planet.texture, planet.x, planet.y, {width = planet.size, height = planet.size, rotation = self.festival.time * planet.spin, color = MovingEmitters.planetTint, layer = -8})
+    for index, planet in ipairs(MovingEmitters.planets) do
+        graphics2d.draw(self.planetTextures[index], planet.x, planet.y, {width = planet.size, height = planet.size, rotation = self.festival.time * planet.spin, color = MovingEmitters.planetTint, layer = -8})
     end
     ParticleTest.drawAll(self.emitters)
     ParticleTest.prop('ship', self.shipX, self.shipY, MovingEmitters.scale, {rotation = self.heading, flipVertical = math.cos(self.heading) < 0, layer = 4})

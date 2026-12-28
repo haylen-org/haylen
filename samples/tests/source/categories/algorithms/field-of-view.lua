@@ -213,7 +213,7 @@ function FieldOfView:renderPolygon()
         graphics2d.pushMask(self.light, {layer = 1})
         self.lawn:paint(kBounds[1], kBounds[2], kBounds[3], kBounds[4], 0, '#FFFFF2C8')
         graphics2d.popMask()
-        graphics2d.drawStroke(FieldOfView.flat(self.polygon), {width = 3, color = '#B0FFE9A0', closed = true, join = 'round', layer = 2})
+        graphics2d.drawStroke(Cover.flat(self.polygon), {width = 3, color = '#B0FFE9A0', closed = true, join = 'round', layer = 2})
     end
     self.hedges:draw(3, kHedgeLook)
     Art.frame(kBounds, 10)
@@ -221,15 +221,6 @@ function FieldOfView:renderPolygon()
         Art.shadow(self.eye[1], self.eye[2] + 12, 40, 7)
         self.art:character(self.eye[1], self.eye[2] + 14, 88, 'blue', 8)
     end
-end
-
-function FieldOfView.flat(points)
-    local flat = {}
-    for _, point in ipairs(points) do
-        flat[#flat + 1] = point.x
-        flat[#flat + 1] = point.y
-    end
-    return flat
 end
 
 function FieldOfView:draw(area)

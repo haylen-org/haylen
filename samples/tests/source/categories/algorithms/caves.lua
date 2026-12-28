@@ -73,7 +73,7 @@ end
 -- The walls are the rock of the mountain, and each cave takes a light of its own over its floor.
 function Caves:show(cave)
     local labels, count = spatial2d.components(cave, {background = 1})
-    self.count, self.cave = count, cave
+    self.count = count
     self.open = 0
     local function isOpen(column, row) return cave:get(column, row) == 0 end
     self.lights = picture.cells(kColumns, kRows, function(column, row)

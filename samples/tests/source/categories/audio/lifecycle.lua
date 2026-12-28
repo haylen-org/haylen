@@ -1,5 +1,4 @@
 -- Interruptions and lifecycle: a track plays while every audio event, app state change and interruption of the platform shows as it happens, with the state of the output and the lifecycle options that mute or halt the app when it is not active.
-local async = require('async')
 local audio = require('haylen.audio')
 local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
@@ -82,11 +81,11 @@ end
 -- Asks the system for the sound that an interruption took, as the play button of a music player does, and tells what the system answered.
 function Lifecycle:askForSound()
     local interrupted = audio.interrupted()
-    async.spawn(function()
+    haylen.spawn(function()
         local _, refusal = audio.endInterruptionAsync({owner = self}):await()
         local answer = refusal or interrupted and 'The system gave the sound back.' or 'Nothing holds the sound, so the app has it already.'
         self.log:add(self.clock, answer, Test.ink)
-    end)
+    end, {owner = self})
 end
 
 -- Adds a request to the audio session, under which the mixer lowers the whole mix as a guide that speaks over the music asks, or ends it.

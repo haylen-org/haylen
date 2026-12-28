@@ -16,7 +16,7 @@ local Runner = require('categories.algorithms.runner')
 local Dungeon = haylen.class('Dungeon', AlgorithmTest)
 
 Dungeon.code = [[
-local options = {method = '%s', width = 64, height = 34, minimumRoomSize = 5, maximumRoomSize = %d, seed = %d}
+local options = {method = '%s', width = 64, height = 34, minimumRoomSize = 5, maximumRoomSize = %d, minimumLeafSize = %d, maximumRooms = 18, seed = %d}
 local dungeon = procedural2d.dungeonAsync(options):await()
 local wall = dungeon.grid:get(10, 20) == 1  -- Floors are 0 and walls are 1.
 local room = dungeon.rooms[1]  -- A table of x, y, width and height.
@@ -58,7 +58,7 @@ end
 -- The code of the card with the options that the person picked.
 function Dungeon:describe()
     local options = self.options
-    return string.format(Dungeon.code, options.method, math.tointeger(options.size), options.seed)
+    return string.format(Dungeon.code, options.method, math.tointeger(options.size), math.tointeger(options.size) + 2, options.seed)
 end
 
 function Dungeon:generate()

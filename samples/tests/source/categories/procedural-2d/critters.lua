@@ -15,9 +15,9 @@ local Critters = haylen.class('Critters', AlgorithmTest)
 Critters.code = [[
 local random = m.random(seed)  -- The same seed makes the same bugs.
 local bug = {kind = kinds[random:integer(1, #kinds)], size = random:range(1.6, 2.3), heading = random:range(0, m.tau)}
-leg.restX, leg.restY = hipX + sideX * 26 * size + forwardX * reach, hipY + sideY * 26 * size + forwardY * reach
+leg.restX, leg.restY = hipX + sideX * 21 * size + forwardX * reach, hipY + sideY * 21 * size + forwardY * reach
 Leg.gait(bug.legs, 10 * size, velocityX * 0.08, velocityY * 0.08)  -- Two tripods of legs take turns.
-if m.vec2(bug.x, bug.y):distance(m.vec2(pointer.worldX, pointer.worldY)) < 220 then bug.speed = 260 end]]
+if m.vec2(bug.x, bug.y):distance(m.vec2(pointer.worldX, pointer.worldY)) < 220 then bug.fear = 1 end  -- A bug runs while it is afraid.]]
 
 -- The painted bodies, each with its width at size 1, where the middle of its picture lies along the body, where its legs and its antennae grow and how far its legs spread.
 Critters.kinds = {

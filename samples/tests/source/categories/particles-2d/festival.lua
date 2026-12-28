@@ -1,4 +1,4 @@
--- The night festival of the village where the particle tests show their effects: a starry sky with a moon, hills and houses with lit windows, strings of paper lanterns and pennants that sway, a square of cobbles, and the stalls, braziers, cauldrons and wooden boards that the effects belong to. The village keeps dim colors, so the particles stay the brightest thing in the view.
+-- The night festival of the village where the particle tests show their effects: a starry sky with a moon, hills and houses with lit windows, strings of paper lanterns that sway, a square of cobbles, and the stalls, braziers, cauldrons and wooden boards that the effects belong to. The village keeps dim colors, so the particles stay the brightest thing in the view.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
