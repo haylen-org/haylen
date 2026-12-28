@@ -21544,7 +21544,7 @@ O módulo de Wear OS do `watch-companion` compila, com o seu `verification-metad
 - **Priority:** critical
 - **Complexity:** 8
 - **Parent:** [KB-021](#kb-021)
-- **Progress:** Medido no Mac M4 com o compilador novo: uma linha comum recompila em 54 s, uma linha de recurso raro em 33 s e um comentário não recompila nada. A primeira compilação completa para Mac leva de 394 a 476 s, contra a meta de 300. O nosso compilador gasta 57 s, e o resto é o da Apple, com 5.382 etapas. O shader cresceu 75% desde 23 de dezembro por causa de neblina, sondas, luzes e sombras, mas uma superfície comum ficou mais leve. Próximo passo, no compilador seguinte: não compilar duas vezes as etapas com as mesmas instruções, cerca de um quinto na amostra. Passo possível depois: um programa separado para óculos e distâncias enormes, sem tirar nada do SDK.
+- **Progress:** Medido no Mac M4 com o compilador novo: uma linha comum recompila em 54 s, uma linha de recurso raro em 33 s e um comentário não recompila nada. A primeira compilação completa para Mac leva de 394 a 476 s, contra a meta de 300. O nosso compilador gasta 57 s, e o resto é o da Apple, com 5.382 etapas. O shader cresceu 75% desde 23 de dezembro por causa de neblina, sondas, luzes e sombras, mas uma superfície comum ficou mais leve. Só um décimo das etapas se repete, com 1,7% do código, então juntá-las não ajuda. Depois do lançamento, medir as bibliotecas do Metal sem otimização nas compilações de Debug, que pela amostra levariam de 270 a 320 s. Passo possível depois: um programa separado para óculos e distâncias enormes, sem tirar nada do SDK.
 
 #### Description
 
