@@ -1666,7 +1666,7 @@ Each wheel takes these keys:
 | `suspensionMinLength`, `suspensionMaxLength` | number | `0.3`, `0.5` | How far the suspension travels, in meters. |
 | `suspensionFrequency`, `suspensionDamping` | number | `1`, `0.5` | The spring of the suspension in hertz, above zero, and its damping ratio. |
 | `radius`, `width` | number | `0.3`, `0.1` | The size of the wheel in meters. |
-| `longitudinalFriction`, `lateralFriction` | number | `4`, `2` | How well the track grips the ground under the wheel along and across the direction of the vehicle. |
+| `longitudinalFriction`, `lateralFriction` | number | `4`, `1` | How well the track grips the ground under the wheel along and across the direction of the vehicle. The links of a track slide sideways, which is how a tracked vehicle turns, so a higher `lateralFriction` turns it slower. |
 
 Each track takes these keys:
 
@@ -1774,7 +1774,7 @@ The properties of the `vehicleWheel3d` component of a child of a vehicle node. T
 | `maxSteerAngle` | number | `0` | How far the wheel steers in radians, `0` for a wheel that does not steer. |
 | `maxBrakeTorque`, `maxHandBrakeTorque` | number | `1500`, `4000` | The torque of the brake and of the hand brake in newton meters. |
 | `longitudinalFriction`, `lateralFriction` | list | a road tire | The friction of a tire along and across the wheel, each a curve of `{slip, friction}` points, over the slip ratio along the wheel and the slip angle in radians across it, as the wheels of [`world:addWheeledVehicle`](#worldaddwheeledvehicleoptions) take. A point is a `Vec2` or a table of its two numbers, and `component:get` returns a list of `Vec2` values. |
-| `trackLongitudinalFriction`, `trackLateralFriction` | number | `4`, `2` | The friction of a wheel of a track along and across it, as the wheels of [`world:addTrackedVehicle`](#worldaddtrackedvehicleoptions) take. |
+| `trackLongitudinalFriction`, `trackLateralFriction` | number | `4`, `1` | The friction of a wheel of a track along and across it, as the wheels of [`world:addTrackedVehicle`](#worldaddtrackedvehicleoptions) take. |
 | `driven` | boolean | `false` | Whether the engine turns the wheel. A vehicle on tracks needs one driven wheel on each track. |
 | `track` | string | `'none'` | The track of the wheel of a vehicle on tracks, `'left'` or `'right'`. |
 

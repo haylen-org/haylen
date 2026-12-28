@@ -28,7 +28,7 @@ class TrackedVehicleMotion3D;
 // A vehicle of a 3D world that runs on two tracks, such as a tank or a bulldozer: a dynamic body, its chassis, held up by the wheels of its tracks on springs that cast down to the ground in every step, and driven by an engine through a gearbox into the driven wheel of each track, which moves every wheel of its track. It steers by running its tracks at different speeds, and turns on the spot when they run opposite ways. The vehicle drives every step of its world until it or its world is destroyed, and the object of the world must outlive it.
 class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicle3D> {
   public:
-    // A wheel of a track, attached at `position` of the chassis, where its suspension starts, and travelling along `suspensionDirection` between the two lengths in meters, as a spring of the frequency in hertz and the damping ratio. The friction of the track on the ground under the wheel holds it along and across the direction of the vehicle. Directions are in the space of the chassis.
+    // A wheel of a track, attached at `position` of the chassis, where its suspension starts, and travelling along `suspensionDirection` between the two lengths in meters, as a spring of the frequency in hertz and the damping ratio. The friction of the track on the ground under the wheel holds it along and across the direction of the vehicle. A track grips far more along than across, where its links slide so the vehicle can turn. Directions are in the space of the chassis.
     struct Wheel {
         math::Vec3 position{};
         math::Vec3 suspensionDirection{0.0F, -1.0F, 0.0F};
@@ -41,7 +41,7 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
         float radius = 0.3F;
         float width = 0.1F;
         float longitudinalFriction = 4.0F;
-        float lateralFriction = 2.0F;
+        float lateralFriction = 1.0F;
     };
 
     // A track over some of the wheels, by their indexes in the list of wheels, one of which, `drivenWheel`, the engine turns. The inertia of the track and its wheels in kilograms times square meters, how fast they slow by themselves, the most torque its brake gives in newton meters and the ratio between the gearbox and the driven wheel are as seen on the driven wheel.

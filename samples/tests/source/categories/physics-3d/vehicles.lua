@@ -37,7 +37,7 @@ end
 -- The rear tires of the car hold a little more across the wheel than the front ones, as the wider rear tires of a road car do, so the car slides wide at the limit instead of swinging its driven rear out.
 Vehicles.rearTire = {{0, 0}, {0.05, 1.4}, {0.35, 1.2}}
 
--- The vehicles of nodes: the model of the chassis and of its wheels in `content/physics-3d/vehicles.glb`, where the chassis starts, the properties of its `vehicle3d` component and its wheels, each at `x`, `z` under the chassis with whether it steers, is driven or runs in a track and the lateral friction of its tire. A car of 1.3 tonnes with its mass low and its rear wheels driven on tires that grip more, a motorcycle of 300 kilograms with its rider, whose mass lies at the bottom of its chassis, so its lean holds it upright while it stands, and a tank of 12 tonnes, whose tracks slide sideways as easily as steel does, so its engine turns it on the spot.
+-- The vehicles of nodes: the model of the chassis and of its wheels in `content/physics-3d/vehicles.glb`, where the chassis starts, the properties of its `vehicle3d` component and its wheels, each at `x`, `z` under the chassis with whether it steers, is driven or runs in a track and the lateral friction of its tire. A car of 1.3 tonnes with its mass low and its rear wheels driven on tires that grip more, a motorcycle of 300 kilograms with its rider, whose mass lies at the bottom of its chassis, so its lean holds it upright while it stands, and a tank of 12 tonnes.
 Vehicles.kinds = {
     car = {
         model = 'Car', wheelModel = 'CarWheel', start = {-10, 0.8, -8.5},
@@ -54,7 +54,7 @@ Vehicles.kinds = {
     tank = {
         model = 'Tank', wheelModel = 'TankWheel', start = {-9, 1.2, -3.2},
         vehicle = {size = m.vec3(3.4, 1, 6.4), mass = 12000, centerOfMass = m.vec3(0, -0.3, 0), maxTorque = 1500, drive = 'tracks'},
-        wheel = {height = -0.3, radius = 0.4, width = 0.42, suspensionMinLength = 0.2, suspensionMaxLength = 0.4, trackLateralFriction = 1},
+        wheel = {height = -0.3, radius = 0.4, width = 0.42, suspensionMinLength = 0.2, suspensionMaxLength = 0.4},
         wheels = Vehicles.trackWheels(),
     },
 }
@@ -184,7 +184,7 @@ function Vehicles:addRide(name)
         wheel:addComponent('vehicleWheel3d', {
             radius = kind.wheel.radius, width = kind.wheel.width,
             suspensionMinLength = kind.wheel.suspensionMinLength, suspensionMaxLength = kind.wheel.suspensionMaxLength,
-            maxSteerAngle = place.steer or 0, driven = place.driven or false, track = place.track or 'none', lateralFriction = place.lateralFriction, trackLateralFriction = kind.wheel.trackLateralFriction,
+            maxSteerAngle = place.steer or 0, driven = place.driven or false, track = place.track or 'none', lateralFriction = place.lateralFriction,
         })
         self:showNode(wheel:add({name = 'model'}), kind.wheelModel, looks.Wheel)
     end
@@ -452,7 +452,7 @@ function Vehicles:codeText()
     local kind = Vehicles.kinds[self.picked]
     local spec = kind.vehicle
     local first = kind.wheels[1]
-    local wheel = string.format("wheel:addComponent('vehicleWheel3d', {radius = %g, %s})", kind.wheel.radius, first.track and "track = 'left', trackLateralFriction = 1" or 'maxSteerAngle = ' .. first.steer)
+    local wheel = string.format("wheel:addComponent('vehicleWheel3d', {radius = %g, %s})", kind.wheel.radius, first.track and "track = 'left', driven = true" or 'maxSteerAngle = ' .. first.steer)
     if self.picked == 'car' then
         local points = {}
         for _, point in ipairs(Vehicles.rearTire) do

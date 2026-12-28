@@ -549,25 +549,38 @@ TEST_F(PhysicsVehicle3DTest, DrivesATrackedVehicleStraightAndShiftsUp) {
     EXPECT_GT(uprightness(vehicle), 0.98F);
 }
 
-// Running the left track forward and the right track backward turns the tank clockwise as seen from above, where it stands.
+// Running the left track forward and the right track backward turns the tank clockwise as seen from above, where it stands, also a heavy one that is long for the width between its tracks, from the ground of a street to one that grips as rubber does.
 TEST_F(PhysicsVehicle3DTest, TurnsATrackedVehicleOnTheSpotWhenItsTracksRunOppositeWays) {
-    PhysicsWorld3D world({}, backend);
-    addFloor(world);
-    TrackedVehicle3D vehicle(world, tank());
-    drive(world, vehicle, TrackedVehicle3D::Input{}, 60);
-    const math::Vec3 start = vehicle.getBody().getPosition();
-    float turned = 0.0F;
-    vehicle.setInput({.forward = 1.0F, .leftRatio = 1.0F, .rightRatio = -1.0F});
-    for (int step = 0; step < 240; ++step) {
-        world.step(kStep);
-        turned += vehicle.getBody().getAngularVelocity().y * kStep;
-    }
+    for (const float ground : {Body3D::kDefaultFriction, 1.0F}) {
+        SCOPED_TRACE(ground);
+        PhysicsWorld3D world({}, backend);
+        addFloor(world).setFriction(ground);
+        TrackedVehicle3D::Options options = tank();
+        options.mass = 12000.0F;
+        options.engine.maxTorque = 1500.0F;
+        for (TrackedVehicle3D::Wheel& wheel : options.wheels) {
+            wheel.position = {wheel.position.x * 0.85F, -0.3F, wheel.position.z};
+            wheel.radius = 0.4F;
+            wheel.suspensionMinLength = 0.2F;
+            wheel.suspensionMaxLength = 0.4F;
+        }
 
-    const math::Vec3 moved = vehicle.getBody().getPosition() - start;
-    const math::Vec3 sideways{moved.x, 0.0F, moved.z};
-    EXPECT_LT(turned, -1.0F);
-    EXPECT_LT(sideways.getLength(), 1.0F);
-    EXPECT_GT(uprightness(vehicle), 0.98F);
+        TrackedVehicle3D vehicle(world, options);
+        drive(world, vehicle, TrackedVehicle3D::Input{}, 60);
+        const math::Vec3 start = vehicle.getBody().getPosition();
+        float turned = 0.0F;
+        vehicle.setInput({.forward = 1.0F, .leftRatio = 1.0F, .rightRatio = -1.0F});
+        for (int step = 0; step < 240; ++step) {
+            world.step(kStep);
+            turned += vehicle.getBody().getAngularVelocity().y * kStep;
+        }
+
+        const math::Vec3 moved = vehicle.getBody().getPosition() - start;
+        const math::Vec3 sideways{moved.x, 0.0F, moved.z};
+        EXPECT_LT(turned, -4.0F);
+        EXPECT_LT(sideways.getLength(), 1.0F);
+        EXPECT_GT(uprightness(vehicle), 0.98F);
+    }
 }
 
 // A tank at its top speed that slows one track and then runs it backward turns hard on the friction of its tracks, sliding across the ground instead of rolling over.
