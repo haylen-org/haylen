@@ -21,6 +21,7 @@
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Color.hpp"
+#include "support/EngineFixture.hpp"
 
 namespace haylen::test {
 
@@ -39,8 +40,8 @@ class GpuFixture : public ::testing::TestWithParam<gpu::Api> {
     // How long a copy of a render target, or the first measure of the GPU, may take before a test gives up on it.
     static constexpr std::chrono::seconds kReadTimeout{10};
 
-    // How long a device whose API hands it over in a later turn of the event loop may take to arrive.
-    static constexpr std::chrono::seconds kPrepareTimeout{10};
+    // How long a device whose API hands it over in a later turn of the event loop may take to arrive. A processor that draws in place of a GPU hands it over only once it compiled what the device before it still had to compile.
+    static constexpr std::chrono::seconds kPrepareTimeout = EngineFixture::kCompileTimeout;
 
     // The APIs the tests run on, which `INSTANTIATE_TEST_SUITE_P` takes, and the name each run of a test takes after its API.
     [[nodiscard]] static std::vector<gpu::Api> getTestedApis();
