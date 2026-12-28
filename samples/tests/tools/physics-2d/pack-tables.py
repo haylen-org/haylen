@@ -37,7 +37,7 @@ class TablePacker:
         for sheet, (scale, names) in TablePacker.SHEETS.items():
             painted = Image.read(folder / f"{sheet}.png")
             boxes = PaintedSheet.parts(PaintedSheet.key(painted))
-            pieces |= {name: PaintedSheet.trimmed(PaintedSheet.cut(painted, box, scale), 1) for name, box in zip(names, boxes, strict=True)}
+            pieces |= {name: PaintedSheet.trimmed(PaintedSheet.cut(painted, box, scale, around=True), 1) for name, box in zip(names, boxes, strict=True)}
 
         atlas, regions = SkylineAtlas.pack(pieces, TablePacker.ATLAS_WIDTH, TablePacker.GAP)
         atlas.write(TablePacker.CONTENT / "tables.png")
@@ -46,7 +46,9 @@ class TablePacker:
         (TablePacker.CONTENT / "tables.json").write_text(json.dumps(document, indent=4) + "\n", encoding="utf-8")
 
         PaintedSheet.scaled(Image.read(folder / "pinball-field.png"), TablePacker.FIELD_SCALE).write(TablePacker.CONTENT / "pinball-field.png")
-        PaintedSheet.trimmed(PaintedSheet.key(Image.read(folder / "pool-table.png")), 0).write(TablePacker.CONTENT / "pool-table.png")
+        table = PaintedSheet.key(Image.read(folder / "pool-table.png"))
+        left, top, right, bottom = PaintedSheet.bounds(table)
+        table.crop(left, top, right - left + 1, bottom - top + 1).write(TablePacker.CONTENT / "pool-table.png")
 
 
 if __name__ == "__main__":

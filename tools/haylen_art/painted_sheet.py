@@ -115,11 +115,12 @@ class PaintedSheet:
         return min(xs), min(ys), max(xs), max(ys)
 
     @staticmethod
-    def cut(painted: Image, box: tuple[int, int, int, int], factor: float, margin: int = 6) -> Image:
-        """Cuts a part out of a painting with a margin of magenta, scales it while the magenta still surrounds it, so the scaling blends the edges into magenta the key then unmixes, and keys it."""
+    def cut(painted: Image, box: tuple[int, int, int, int], factor: float, margin: int = 6, around: bool = False) -> Image:
+        """Cuts a part out of a painting with a margin of magenta, scales it while the magenta still surrounds it, so the scaling blends the edges into magenta the key then unmixes, and keys it, with `around` only outside its outline, for a part that holds purples or pinks of its own."""
         left, top = max(0, box[0] - margin), max(0, box[1] - margin)
         right, bottom = min(painted.width, box[2] + margin), min(painted.height, box[3] + margin)
-        return PaintedSheet.key(PaintedSheet.scaled(painted.crop(left, top, right - left, bottom - top), factor))
+        part = PaintedSheet.scaled(painted.crop(left, top, right - left, bottom - top), factor)
+        return PaintedSheet.key_around(part) if around else PaintedSheet.key(part)
 
     @staticmethod
     def scaled(image: Image, factor: float) -> Image:

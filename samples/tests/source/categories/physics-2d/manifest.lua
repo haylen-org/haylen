@@ -48,5 +48,7 @@ return {
         {code = 'PHY-068', dimension = '2d', title = 'Contact rules', description = 'A ramp of ice and a brick wall where crates grip the ice and ghosts stop at the wall, next to the same scene whose contact rules let the ghosts through the wall and make the crates slide.', module = 'contact-rules'},
         {code = 'PHY-069', dimension = '2d', title = 'Four rooms', description = 'A trapdoor whose rope lets go and holds again, crates whose lamps light while they rest, a shelter that the wind never enters and a wall that muffles the music behind it.', module = 'rooms'},
         {code = 'PHY-070', dimension = '2d', title = 'Two characters', description = 'The same course for a kinematic character and a rigid one, with crates to push, a lift, slopes, a low passage to crouch through and a heavy ball that throws only the rigid one aside.', module = 'two-characters'},
+        {code = 'PHY-071', dimension = '2d', title = 'Pinball', description = 'A pinball table with flippers on hinges, bumpers that kick and light up, a plunger on a spring, chain walls and a one-way gate over a painted playfield.', module = 'pinball'},
+        {code = 'PHY-072', dimension = '2d', title = 'Pool', description = 'A pool table seen from above without gravity, a cue aimed with the pointer or a stick along a guide from a shape cast, and pockets that take the balls.', module = 'pool'},
     },
 }
