@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (10 tasks) | DOING (25 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (103 tasks) | DONE (578 tasks, 30 days) |
+| TODO (10 tasks) | DOING (24 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (104 tasks) | DONE (578 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-824 · O herói do Haylen Quest tem um sprite bem desenhado](#kb-824)**<br>🟡 medium · `bug` · 4/10 |
 | **[KB-021 · Estabilização do tooling, da CI e das ferramentas de desenvolvimento](#kb-021)**<br>🟠 high · `epic` · 9/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-519 · Contrato de plugins, bloco 3: os estágios do quadro](#kb-519)**<br>🔴 critical · `refactor` · 7/10 | **[KB-817 · O gráfico de energia do Haylen Home fica nítido e se entende](#kb-817)**<br>🟢 low · `bug` · 3/10 |
@@ -22,13 +22,13 @@
 | — | **[KB-811 · O tanque vira, e os modelos 3D dos testes ficam bons](#kb-811)**<br>🟡 medium · `bug` · 8/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 |
 | — | **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
 | — | **[KB-821 · Uma IA escreve um app Haylen que funciona lendo um guia curto](#kb-821)**<br>🟡 medium · `feature` · 6/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
-| — | **[KB-825 · Um jogo de aviões visto de cima, com muitos jogadores, prova o multijogador](#kb-825)**<br>🟡 medium · `feature` · 9/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
-| — | **[KB-826 · Um sample novo de realidade virtual toma o lugar da Haylen Gallery](#kb-826)**<br>🟡 medium · `feature` · 9/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
-| — | **[KB-828 · Uma classe de um tema muda também as cores e as medidas do nó](#kb-828)**<br>🟡 medium · `bug` · 5/10 | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
-| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
-| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
-| — | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
-| — | **[KB-822 · A engine toca Opus sem plugin](#kb-822)**<br>🟢 low · `feature` · 5/10 | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
+| — | **[KB-826 · Um sample novo de realidade virtual toma o lugar da Haylen Gallery](#kb-826)**<br>🟡 medium · `feature` · 9/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
+| — | **[KB-828 · Uma classe de um tema muda também as cores e as medidas do nó](#kb-828)**<br>🟡 medium · `bug` · 5/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
+| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
+| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
+| — | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
+| — | **[KB-822 · A engine toca Opus sem plugin](#kb-822)**<br>🟢 low · `feature` · 5/10 | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
+| — | — | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
 | — | — | — | — | **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
 | — | — | — | — | **[KB-777 · Um grafo de material iluminado compila só as variantes que o app desenha](#kb-777)**<br>🟠 high · `performance` · 5/10 | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 |
 | — | — | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 |
@@ -103,11 +103,11 @@
 | — | — | — | — | **[KB-776 · O playground do site usa o contrato do editor da versão atual, com a aba de depuração](#kb-776)**<br>🟡 medium · `feature` · 5/10 | **[KB-166 · Texturas de animação de vértices](#kb-166)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | **[KB-780 · Vidro perto da borda de um objeto mostra o fundo errado](#kb-780)**<br>🟡 medium · `bug` · 4/10 | **[KB-165 · Opções de animação na preparação de modelos](#kb-165)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | **[KB-799 · Um arquivo solto sobre a janela chega ao app em toda plataforma que tem esse gesto](#kb-799)**<br>🟡 medium · `feature` · 5/10 | **[KB-162 · IK e animação procedural como modificadores de esqueleto em pilha depois da animação](#kb-162)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-827 · Haylen Home tem componentes bem desenhados](#kb-827)**<br>🟡 medium · `feature` · 6/10 | **[KB-153 · Inspetor 3D no desenvolvimento](#kb-153)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | **[KB-150 · Grafos de comportamento do glTF (KHR_interactivity), lidos em haylen::gltf e executados em nodes3d](#kb-150)**<br>🟡 medium · `feature` · 8/10 |
-| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-147 · Integração com as cenas de hoje (core::Scene)](#kb-147)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-146 · Cenas e prefabs 3D](#kb-146)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | — | **[KB-132 · Arame e coordenadas baricêntricas](#kb-132)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | **[KB-825 · Um jogo de aviões visto de cima, com muitos jogadores, prova o multijogador](#kb-825)**<br>🟡 medium · `feature` · 9/10 | **[KB-153 · Inspetor 3D no desenvolvimento](#kb-153)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-827 · Haylen Home tem componentes bem desenhados](#kb-827)**<br>🟡 medium · `feature` · 6/10 | **[KB-150 · Grafos de comportamento do glTF (KHR_interactivity), lidos em haylen::gltf e executados em nodes3d](#kb-150)**<br>🟡 medium · `feature` · 8/10 |
+| — | — | — | — | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | **[KB-147 · Integração com as cenas de hoje (core::Scene)](#kb-147)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-775 · Grafos procedurais do glTF compilados para shaders de superfície na preparação de modelos](#kb-775)**<br>🟢 low · `feature` · 5/10 | **[KB-146 · Cenas e prefabs 3D](#kb-146)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 | **[KB-132 · Arame e coordenadas baricêntricas](#kb-132)**<br>🟡 medium · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-131 · Materiais e efeitos de material prontos, feitos pelo contrato de superfície e pelos grafos em…](#kb-131)**<br>🟡 medium · `feature` · 7/10 |
 | — | — | — | — | — | **[KB-130 · Efeitos por stencil nos materiais](#kb-130)**<br>🟡 medium · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-129 · Decalques](#kb-129)**<br>🟡 medium · `feature` · 5/10 |
@@ -16041,12 +16041,12 @@ A camada mede a latência, a perda e o tempo de volta de cada jogador, simula la
 
 #### Testes pendentes
 
-- [ ] **Desktop com navegador:** `haylen app run samples/games/raft-rumble --target web --open --with-server -- --mode arena --play enter`, com `HAYLEN_SERVER_TICK_RATE=60` no ambiente. Esperado: O servidor sobe primeiro, a página abre já na arena, as linhas do servidor aparecem com `[server]` e ele termina quando a tecla `q` fecha o jogo.
+- [ ] **Desktop com navegador:** `haylen app run samples/games/sky-arena --target web --open --with-server -- --mode arena --play enter`, com `HAYLEN_SERVER_TICK_RATE=60` no ambiente. Esperado: O servidor sobe primeiro, a página abre já na arena, as linhas do servidor aparecem com `[server]` e ele termina quando a tecla `q` fecha o jogo.
 - [ ] **O mesmo comando, com o jogo aberto:** Salvar `source/rules/world.lua` e depois encerrar o processo do servidor pela lista de programas da máquina. Esperado: O arquivo salvo recarrega no jogo e no servidor. Quando o servidor cai, o jogo fecha e o comando falha com as últimas linhas dele.
 - [ ] **Simulador do iPhone e emulador do Android:** `haylen app run <app> --target ios-simulator --with-server` e `haylen app run <app> --target android --with-server`, com um app que usa WebSocket e lê `--port` e `--server` como o guia do servidor dedicado mostra. Esperado: O app entra na partida em `127.0.0.1`, sem pedir permissão de rede.
 - [ ] **iPhone de verdade ligado ao Mac:** `haylen app run <app> --target ios --with-server`, com o servidor do app em `host = '::'`. Esperado: O app entra pelo endereço do túnel do aparelho, sem pedir permissão de rede local.
 - [ ] **Qualquer desktop:** `haylen app new lobbies --starter lobby-server` e `haylen app run lobbies --target server`. Esperado: O log diz as portas 7400 e 7401, e dois jogadores se encontram por um código.
-- [ ] **Windows:** `haylen app run samples/games/raft-rumble --with-server` e Ctrl+C no terminal. Esperado: O jogo e o servidor terminam juntos e nenhum programa fica aberto.
+- [ ] **Windows:** `haylen app run samples/games/sky-arena --with-server` e Ctrl+C no terminal. Esperado: O jogo e o servidor terminam juntos e nenhum programa fica aberto.
 - [ ] **Player sem janela feito da `main`:** Nas pastas `network-rollback`, `network-prediction` e `network-replication` do `haylen-plugins`: `haylen --json app build tests --target player` e o pacote com `haylen-headless <pacote> --frames 900`. Esperado: Passam 7 de 7, 11 de 11 e 19 de 19 testes.
 
 #### Attachments
@@ -16460,7 +16460,7 @@ Etapa: multijogador. O par de jogo `net::Peer` (KB-582), o encontro de jogadores
 - **Complexity:** 5
 - **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
-- **Progress:** A verificação de partidas entre máquinas está escrita e na `main`, em `samples/games/raft-rumble/tools/check-matches.py`, como `docs/tools/testing.md` descreve. As nove partidas entre duas máquinas de verdade passaram: o servidor dedicado e um jogador num Linux x86-64 da nuvem e o outro jogador num Mac M4, pela rede pública, com o duelo, o grupo e a arena nas redes `wifi`, `mobile` e `poor`. O duelo deu o mesmo hash em todos os estados comparados, o grupo viu os mesmos corpos e a predição da arena ficou a 0,052 unidade no pior caso, com limite de 0,071. Falta jogar com o simulador do iPhone, o emulador Android e o navegador, e o registro do lote no `CLOUD.md` quando a máquina Linux terminar.
+- **Progress:** A verificação de partidas entre máquinas está escrita e na `main`, em `samples/games/sky-arena/tools/check-matches.py`, como `docs/tools/testing.md` descreve. As nove partidas entre duas máquinas de verdade passaram: o servidor dedicado e um jogador num Linux x86-64 da nuvem e o outro jogador num Mac M4, pela rede pública, com o duelo, o grupo e a arena nas redes `wifi`, `mobile` e `poor`. O duelo deu o mesmo hash em todos os estados comparados, o grupo viu os mesmos corpos e a predição da arena ficou a 0,052 unidade no pior caso, com limite de 0,071. Falta jogar com o simulador do iPhone, o emulador Android e o navegador, e o registro do lote no `CLOUD.md` quando a máquina Linux terminar.
 
 #### Description
 
@@ -16473,7 +16473,7 @@ Etapa: multijogador. Além dos testes de CPU, cada modelo de rede roda entre má
 
 #### Testes pendentes
 
-- [ ] **Servidor dedicado no Linux com jogadores no simulador do iPhone, no emulador Android e numa página:** `samples/games/raft-rumble/tools/check-matches.py` com o servidor numa máquina e um jogador em cada um dos três, nas redes `wifi`, `mobile` e `poor`. Esperado: Os três modelos passam, com o mesmo hash no duelo, os mesmos corpos no grupo e a predição dentro do limite na arena.
+- [ ] **Servidor dedicado no Linux com jogadores no simulador do iPhone, no emulador Android e numa página:** `samples/games/sky-arena/tools/check-matches.py` com o servidor numa máquina e um jogador em cada um dos três, nas redes `wifi`, `mobile` e `poor`. Esperado: Os três modelos passam, com o mesmo hash no duelo, os mesmos corpos no grupo e a predição dentro do limite na arena.
 
 #### Attachments
 
@@ -16530,10 +16530,10 @@ Etapa: multijogador. Um jogo de exemplo em `samples/games/`, com a arte no estil
 
 #### Testes pendentes
 
-- [ ] **Mac de desenvolvimento ou outro desktop, com o motor atual:** Rodar `HAYLEN_SERVER_TICK_RATE=60 haylen app run samples/games/raft-rumble --target server` e, em outros terminais, `haylen app run samples/games/raft-rumble -- --mode duel --play host` e o mesmo com `--play join --code <código>`. Esperado: O código aparece, o duelo começa nos dois, segue sem travar e sem o aviso de que os lados diferem. O modo online nunca rodou no `haylen.net` de verdade, só contra uma imitação em Lua com atraso, variação e perda.
+- [ ] **Mac de desenvolvimento ou outro desktop, com o motor atual:** Rodar `HAYLEN_SERVER_TICK_RATE=60 haylen app run samples/games/sky-arena --target server` e, em outros terminais, `haylen app run samples/games/sky-arena -- --mode duel --play host` e o mesmo com `--play join --code <código>`. Esperado: O código aparece, o duelo começa nos dois, segue sem travar e sem o aviso de que os lados diferem. O modo online nunca rodou no `haylen.net` de verdade, só contra uma imitação em Lua com atraso, variação e perda.
 - [ ] **Desktop, simulador ou emulador de celular e página web, com o mesmo servidor:** Entrar com os três na festa das estrelas por convite e depois na arena, com `--mode arena --play enter`. Esperado: Os três jogam na mesma partida, com o mesmo placar. O próprio bicho responde na hora na arena, e quem sai dá lugar a um robô na festa. É o critério de aceite do card.
-- [ ] **Servidor em Linux:** `haylen app package samples/games/raft-rumble --target server --format container` e o `docker run` do README, com um cliente de cada tipo. Esperado: A imagem `raft-server:1.0.0` sobe, as quatro portas atendem e o servidor sai limpo com `SIGTERM`.
-- [ ] **Navegador com o motor atual, WebGPU e WebGL2:** Capturar menu, telas de início, ajustes, os três modos com `--play practice` e os controles de toque. Esperado: Iguais às capturas de `handoff/streams/platform-2-scratch/raft-580/captures`, que saíram do player web de 7 de dezembro com nomes traduzidos só na ferramenta de captura.
+- [ ] **Servidor em Linux:** `haylen app package samples/games/sky-arena --target server --format container` e o `docker run` do README, com um cliente de cada tipo. Esperado: A imagem `aces-server:1.0.0` sobe, as quatro portas atendem e o servidor sai limpo com `SIGTERM`.
+- [ ] **Navegador com o motor atual, WebGPU e WebGL2:** Capturar menu, telas de início, ajustes, os três modos com `--play practice` e os controles de toque. Esperado: Textos, botões e painéis dentro da tela, sem um cobrir o outro.
 - [ ] **Celular, Apple TV e gamepad:** Jogar um duelo contra robôs com toque, com o controle remoto e com gamepad. Esperado: Mover, investir, defender e sair funcionam em cada um. Só teclado e toque emulado na página foram vistos, e nenhum som foi ouvido.
 - [ ] **Desktop, com o motor atual:** Dois duelos seguidos no mesmo processo: jogar com `--mode duel --play practice`, sair e começar outro. Depois rodar o teste `MatchClockTest` dos testes do motor. Esperado: O segundo duelo começa sem erro de parte repetida em `haylen.snapshots`, e `MatchClockTest` passa com o passo grande demais recusado. Em Lua puro os dois duelos já passaram, e no motor nada rodou.
 
@@ -23093,7 +23093,7 @@ O dono jogou na Apple TV 4K de 2017 e tudo está muito lento, embora os jogos se
 - [ ] Uma medida na TV diz quanto custa cada passada e quanto custa a CPU, com o jogo como sai e com menos pixels.
 - [ ] A engine escolhe sozinha um tamanho de desenho que a GPU aguenta, e o app pode mudar essa escolha.
 - [ ] O que custa mais do que devia na engine é corrigido nela, e não escondido no sample.
-- [ ] Haylen Bolts, Haylen Lanterns e Haylen Raft ficam em 60 quadros por segundo na TV, ou o card diz com números o que impede.
+- [ ] Haylen Bolts, Haylen Lanterns e Haylen Aces ficam em 60 quadros por segundo na TV, ou o card diz com números o que impede.
 
 #### Testes pendentes
 
@@ -23271,25 +23271,25 @@ O dono aprovou o jogo e reprovou o personagem, cujo sprite está deformado. A fo
 ### KB-825
 
 - **Title:** Um jogo de aviões visto de cima, com muitos jogadores, prova o multijogador
-- **Status:** doing
+- **Status:** testing
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 9
-- **Progress:** Na `main`, como Haylen Aces, em `samples/games/sky-arena`, ao lado do Raft: a arena com servidor dedicado, predição e robôs, o duelo com rollback e o esquadrão por convite com estado replicado. As partidas com o servidor de verdade passaram nas redes móvel e ruim, e uma simulação com 40 jogadores usou cerca de 1 ms de cada passo de 16,7 ms. Os cinco tipos de controle pilotam e percorrem o menu com entradas simuladas. O dono recebeu a primeira imagem. Faltam o navegador de hoje, uma página contra o servidor, um celular e uma TV, ouvir os sons e a saída do Raft.
+- **Progress:** Na `main`, como Haylen Aces, em `samples/games/sky-arena`: a arena com servidor dedicado, predição e robôs, o duelo com rollback e o esquadrão por convite com estado replicado. As doze partidas com o servidor de verdade passaram, seis nativas e seis com páginas no WebGPU e no WebGL2, nas redes móvel e ruim. O menu, os ajustes e o voo respondem aos cinco tipos de controle. O dono recebeu as imagens. Faltam os testes de UI com o SDK de hoje, um celular, uma TV, a imagem do servidor em contêiner e alguém ouvir os sons e pilotar.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
 
-O dono quer um jogo melhor para provar a rede: uma arena aberta vista de cima, em que cada pessoa pilota um avião, atira, derruba os outros, recolhe o que cai e cresce no placar, entrando e saindo quando quer. O mapa é bonito e bem desenhado, com ilhas, mar, nuvens e bases. O Haylen Raft fica até este jogo cobrir o que ele cobre, e a saída dele é decisão do dono.
+O dono quer um jogo melhor para provar a rede: uma arena aberta vista de cima, em que cada pessoa pilota um avião, atira, derruba os outros, recolhe o que cai e cresce no placar, entrando e saindo quando quer. O mapa é bonito e bem desenhado, com ilhas, mar, nuvens e bases.
 
 #### Acceptance criteria
 
-- [ ] Uma pessoa abre o jogo e está voando em poucos segundos, contra outras pessoas e contra bots que preenchem a arena.
+- [x] Uma pessoa abre o jogo e está voando em poucos segundos, contra outras pessoas e contra bots que preenchem a arena.
 - [ ] Voar, mirar e atirar respondem na hora com toque, teclado, mouse, controle e controle remoto, mesmo com 150 ms de atraso e 5% de perda.
-- [ ] A arena roda no servidor dedicado com predição e aguenta pelo menos 32 aviões, e só chega a cada jogador o que está perto dele.
-- [ ] Um duelo de dois usa rollback, e uma partida com amigos por convite usa o estado replicado, então os três modelos de rede aparecem no jogo.
+- [x] A arena roda no servidor dedicado com predição e aguenta pelo menos 32 aviões, e só chega a cada jogador o que está perto dele.
+- [x] Um duelo de dois usa rollback, e uma partida com amigos por convite usa o estado replicado, então os três modelos de rede aparecem no jogo.
 - [ ] O mapa, os aviões, os tiros, as explosões e os sons seguem o guia de arte, e o dono recebe uma imagem do mapa com um avião assim que ela fica pronta, e o que ele pedir muda no jogo.
-- [ ] O jogo usa só a API pública, e o que faltar entra na engine.
+- [x] O jogo usa só a API pública, e o que faltar entra na engine.
 
 #### Attachments
 
