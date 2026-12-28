@@ -1,4 +1,4 @@
--- A cave made from a seed as a distance field: a room inside rounded walls, rocks that grow from its walls, floor and ceiling, and rocks that float in it. The distance of a point to the nearest rock is what climbing creatures read: `normal` points away from the rock, `project` puts a point at a height over it, `walk` moves a point along the surface, `clear` tells whether a straight leap fits, and the rocks draw as meshes of a painted stone texture over the creatures, so a foot that reaches into the stone hides in it.
+-- A cave made from a seed as a distance field: a room inside rounded walls, rocks that grow from its walls, floor and ceiling, and rocks that float in it. The distance of a point to the nearest rock is what climbing creatures read: `normal` points away from the rock, `project` puts a point at a height over it, `walk` moves a point along the surface, `clear` tells whether a straight leap fits, and everything around the air of the room draws as one piece of painted stone over the creatures, so a foot that reaches into the stone hides in it.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -9,6 +9,7 @@ local Cave = haylen.class('Cave')
 Cave.wallRadius = 90
 Cave.blend = 14
 Cave.outlinePoints = 72
+Cave.cornerPoints = 24
 Cave.walkStep = 32
 Cave.colors = {edge = '#FF1E1B33', rim = '#FF6E5A86', air = '#FF121722', glow = '#FF262F45'}
 -- The world units one copy of the stone texture covers, and the layer the stone draws at, over the legs of the creatures and under their bodies.
@@ -50,6 +51,7 @@ function Cave:init(seed, width, height)
             self:addRock(random, x, y, radius)
         end
     end
+    self.air = self:traceAir()
 end
 
 -- Adds a rock whose radius waves around its center with a few slow waves, so its outline is smooth and its distance stays close to the true one.
@@ -58,24 +60,47 @@ function Cave:addRock(random, x, y, radius)
     for order = 2, 5 do
         waves[#waves + 1] = {order, random:range(0, 0.16) / order * 2, random:range(0, math.pi * 2)}
     end
-    local rock = {x = x, y = y, radius = radius, waves = waves}
-    -- The outline is a flat list for its stroke, and the fill a fan of triangles around the center, which every point of a rock sees.
-    rock.outline = {}
-    rock.vertices = {Cave.vertex(x, y)}
-    rock.indices = {}
+    self.rocks[#self.rocks + 1] = {x = x, y = y, radius = radius, waves = waves}
+end
+
+function Cave.rockOutline(rock)
+    local points = {}
     for index = 1, Cave.outlinePoints do
         local angle = (index - 1) / Cave.outlinePoints * math.pi * 2
-        local reach = Cave.rockRadius(rock, angle)
-        local px, py = x + math.cos(angle) * reach, y + math.sin(angle) * reach
-        rock.outline[#rock.outline + 1] = px
-        rock.outline[#rock.outline + 1] = py
-        rock.vertices[index + 1] = Cave.vertex(px, py)
-        local nextIndex = index % Cave.outlinePoints + 2
-        rock.indices[#rock.indices + 1] = 1
-        rock.indices[#rock.indices + 1] = index + 1
-        rock.indices[#rock.indices + 1] = nextIndex
+        points[index] = m.vec2(rock.x, rock.y) + m.vec2(math.cos(angle), math.sin(angle)) * Cave.rockRadius(rock, angle)
     end
-    self.rocks[#self.rocks + 1] = rock
+    return points
+end
+
+function Cave:roomOutline()
+    local points = {}
+    for corner = 0, 3 do
+        local side = m.vec2((corner == 0 or corner == 3) and 1 or -1, corner < 2 and 1 or -1)
+        local center = m.vec2(side.x * (self.halfWidth - Cave.wallRadius), side.y * (self.halfHeight - Cave.wallRadius))
+        for step = 0, Cave.cornerPoints do
+            local angle = (corner + step / Cave.cornerPoints) * math.pi / 2
+            points[#points + 1] = center + m.vec2(math.cos(angle), math.sin(angle)) * Cave.wallRadius
+        end
+    end
+    return points
+end
+
+-- Returns the air of the room as one path, whose outlines the walls and the rocks cut together, so no edge runs through the stone where they meet.
+function Cave:traceAir()
+    local outlines = {}
+    for _, rock in ipairs(self.rocks) do
+        outlines[#outlines + 1] = Cave.rockOutline(rock)
+    end
+
+    local path = graphics2d.newPath()
+    for _, outline in ipairs(m.polygon.subtract(self:roomOutline(), m.polygon.unite(outlines))) do
+        path:moveTo(outline[1].x, outline[1].y)
+        for index = 2, #outline do
+            path:lineTo(outline[index].x, outline[index].y)
+        end
+        path:close()
+    end
+    return path
 end
 
 -- A vertex of the stone, whose texture repeats every `textureSize` units of the world.
@@ -157,32 +182,20 @@ function Cave:clear(x1, y1, x2, y2, margin)
     return true
 end
 
--- Draws the air of the room under everything, and over the legs of the creatures, which hides a leg where it reaches into the rock, the stone of the walls around the room and of the rocks inside it. Every outline draws before every fill of stone, so outlines show only along the edge of the stone and never inside where rocks meet each other or a wall.
+-- Draws the air of the room under everything, and over the legs of the creatures the stone around it, which hides a leg where it reaches into the rock, with an outline along its edge.
 function Cave:draw()
     local width, height = self.halfWidth * 2, self.halfHeight * 2
-    local room = {-self.halfWidth, -self.halfHeight, width, height}
     local colors = Cave.colors
-    graphics2d.drawShape(room, {radius = Cave.wallRadius, color = colors.air, layer = -20})
+    graphics2d.drawShape({-self.halfWidth, -self.halfHeight, width, height}, {radius = Cave.wallRadius, color = colors.air, layer = -20})
     graphics2d.drawShape({-self.halfWidth + 60, -self.halfHeight + 60, width - 120, height - 120}, {radius = Cave.wallRadius, color = colors.glow, softness = 160, layer = -19})
 
     local bounds = graphics2d.canvasBounds()
     local left, top, right, bottom = bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height
+    self.air:stroke(0, 0, {width = 14, color = colors.edge, join = 'round', layer = Cave.layer})
     graphics2d.pushMask(function()
-        graphics2d.drawShape(room, {radius = Cave.wallRadius, color = '#FFFFFFFF'})
-    end, {mode = 'outside', layer = Cave.layer})
+        self.air:fill()
+    end, {mode = 'outside', layer = Cave.layer + 1})
     graphics2d.drawMesh(self.stone, {Cave.vertex(left, top), Cave.vertex(right, top), Cave.vertex(right, bottom), Cave.vertex(left, bottom)}, {1, 2, 3, 1, 3, 4})
-    graphics2d.popMask()
-
-    graphics2d.pushMask(function()
-        graphics2d.drawShape(room, {radius = Cave.wallRadius, color = '#FFFFFFFF'})
-    end, {layer = Cave.layer + 1})
-    graphics2d.drawShape(room, {radius = Cave.wallRadius, color = '#00000000', borderWidth = 7, borderColor = colors.edge})
-    for _, rock in ipairs(self.rocks) do
-        graphics2d.drawStroke(rock.outline, {width = 14, color = colors.edge, closed = true, join = 'round', layer = 1})
-    end
-    for _, rock in ipairs(self.rocks) do
-        graphics2d.drawMesh(self.stone, rock.vertices, rock.indices, {layer = 2})
-    end
     graphics2d.popMask()
 end
 
