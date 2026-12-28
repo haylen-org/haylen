@@ -52,7 +52,7 @@ function Visit:init(view, owner)
     self.captions = view.world:addCaptions(Visit.captions(owner))
     self.placement = Placement(view.world)
     self.turning, self.posture = 'snap', 'standing'
-    self.grips = {}
+    self.grips, self.idle = {}, {}
     self.sign = Sign(view.world, owner, {
         met = view.island.residents.met,
         setTurning = function(turning) self.turning, self.rig.turning = turning, turning end,
@@ -114,10 +114,10 @@ function Visit:sit(seated)
     self.rig:recenter(self.session, self.place, 0, self.posture)
 end
 
--- The hold of a source of input, with a marker of its own, which stays for the next press of the source.
+-- The hold of a source of input, with a marker of its own. A source that leaves gives its hold to the next one, since some devices make a new source for every pinch.
 function Visit:holdOf(id)
     if not self.grips[id] then
-        self.grips[id] = {grip = Grip(self.view.island, self.view.cloud, self.view.on), marker = Marker(self.view.world, self.view.block.heightField)}
+        self.grips[id] = table.remove(self.idle) or {grip = Grip(self.view.island, self.view.cloud, self.view.on), marker = Marker(self.view.world, self.view.block.heightField)}
     end
     return self.grips[id]
 end
@@ -209,6 +209,8 @@ function Visit:follow(dt)
         if not seen[id] then
             hold.grip:release()
             hold.marker:hide()
+            self.grips[id] = nil
+            self.idle[#self.idle + 1] = hold
         end
     end
 end
