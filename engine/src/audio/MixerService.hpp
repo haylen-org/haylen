@@ -177,13 +177,14 @@ class MixerService final : public MixerProvider {
 
     // Takes an effect that a call hands the mixer to keep, which lets go of the lent object of an effect of the engine at once, since the mixer keeps the effect itself.
     [[nodiscard]] std::shared_ptr<Effect> takeEffect(EffectClient effect);
+    [[nodiscard]] std::vector<std::shared_ptr<Effect>> takeEffects(std::span<const HaylenObject> effects);
 
     // Finds an effect that a call only names, such as one that it removes, without keeping its object, and throws `notFound` for an effect of a plugin that the mixer never took.
     [[nodiscard]] std::shared_ptr<Effect> findEffect(EffectClient effect) const;
 
     // Writes each effect into the sink, lending an effect of the engine for the write alone.
     static void writeEffects(const std::vector<std::shared_ptr<Effect>>& chain, HaylenSink sink);
-    [[nodiscard]] Mixer::PlayOptions toPlayOptions(const MixerClient::PlayOptions& options);
+    [[nodiscard]] Mixer::PlayOptions toPlayOptions(const MixerClient::PlayOptions& options, std::vector<std::shared_ptr<Effect>> effects) const;
 
     // Moves what the live stream of a plugin holds into the room of the stream of its voice.
     void pump(const PumpedStream& pumped);

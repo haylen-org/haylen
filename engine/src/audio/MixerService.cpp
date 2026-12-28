@@ -81,9 +81,11 @@ void MixerService::update(core::Engine& engine) {
     }
 }
 
+// The mixer takes the effects of a voice before anything of the call can fail, so a call that fails lets go of each one.
 HaylenHandle MixerService::play(SoundClient sound, const MixerClient::PlayOptions& options) {
+    std::vector<std::shared_ptr<Effect>> effects = takeEffects(options.effects);
     const Sound played = toSound(sound);
-    const Mixer::PlayOptions converted = toPlayOptions(options);
+    const Mixer::PlayOptions converted = toPlayOptions(options, std::move(effects));
     return refuseInvalid([&] { return getMixer().play(played, converted); });
 }
 
@@ -106,14 +108,15 @@ SoundClient MixerService::getMusic() {
 
 // A stream of the engine plays as it is, and a stream of a plugin plays through a stream of the engine that `update` fills from the next frame on, since the mixing thread reads only what waits in memory.
 HaylenHandle MixerService::playStream(SoundStreamClient stream, const MixerClient::PlayOptions& options) {
+    std::vector<std::shared_ptr<Effect>> effects = takeEffects(options.effects);
     if (std::shared_ptr<platform::AudioStream> found = LiveStream::find(stream)) {
         stream.release();
-        const Mixer::PlayOptions converted = toPlayOptions(options);
+        const Mixer::PlayOptions converted = toPlayOptions(options, std::move(effects));
         return refuseInvalid([&] { return getMixer().play(found, converted); });
     }
 
     auto source = std::make_shared<ContractSoundStream>(stream);
-    const Mixer::PlayOptions converted = toPlayOptions(options);
+    const Mixer::PlayOptions converted = toPlayOptions(options, std::move(effects));
     const std::size_t capacity = std::max<std::size_t>(source->getSampleRate() / 5, 1);
     auto ring = std::make_shared<platform::AudioStream>(source->getSampleRate(), source->getChannels(), platform::AudioStream::Format::Float32, capacity);
     const Mixer::VoiceId voice = refuseInvalid([&] { return getMixer().play(ring, converted); });
@@ -706,23 +709,28 @@ void MixerService::writeEffects(const std::vector<std::shared_ptr<Effect>>& chai
     }
 }
 
-Mixer::PlayOptions MixerService::toPlayOptions(const MixerClient::PlayOptions& options) {
+std::vector<std::shared_ptr<Effect>> MixerService::takeEffects(std::span<const HaylenObject> effects) {
+    std::vector<std::shared_ptr<Effect>> taken;
+    taken.reserve(effects.size());
+    for (const HaylenObject object : effects) {
+        taken.push_back(takeEffect(EffectClient(object)));
+    }
+
+    return taken;
+}
+
+Mixer::PlayOptions MixerService::toPlayOptions(const MixerClient::PlayOptions& options, std::vector<std::shared_ptr<Effect>> effects) const {
     if (options.priority > std::numeric_limits<std::uint8_t>::max()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The priority {} of a voice lies above 255.", options.priority));
     }
 
-    Mixer::PlayOptions converted{.bus = requireBus(options.bus), .volume = options.volume, .pitch = options.pitch, .pitchVariation = options.pitchVariation, .pan = options.pan, .lowFrequencySend = options.lowFrequencySend, .loop = options.loop, .fadeIn = options.fadeIn, .startAt = options.startAt, .processMode = options.processMode, .priority = static_cast<std::uint8_t>(options.priority), .loopStart = options.loopStart, .panningModel = options.panningModel};
+    Mixer::PlayOptions converted{.bus = requireBus(options.bus), .volume = options.volume, .pitch = options.pitch, .pitchVariation = options.pitchVariation, .pan = options.pan, .lowFrequencySend = options.lowFrequencySend, .loop = options.loop, .fadeIn = options.fadeIn, .startAt = options.startAt, .processMode = options.processMode, .effects = std::move(effects), .priority = static_cast<std::uint8_t>(options.priority), .loopStart = options.loopStart, .panningModel = options.panningModel};
     if (options.positional) {
         converted.emitter = MixerValues::toEmitter(options.emitter);
     }
 
     if (options.loopEnd > 0.0F) {
         converted.loopEnd = options.loopEnd;
-    }
-
-    converted.effects.reserve(options.effects.size());
-    for (const HaylenObject object : options.effects) {
-        converted.effects.push_back(takeEffect(EffectClient(object)));
     }
 
     return converted;

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -323,6 +324,14 @@ TEST_F(MixerServiceTest, HandsBackTheEffectsOfTheEngineThatItKeeps) {
     // An effect that left the chain does nothing when it leaves again.
     EXPECT_EQ(resultOf([&] { mixer.removeBusEffect(bus, removed.getClient()); }), HAYLEN_RESULT_OK);
     EXPECT_EQ(resultOf([&] { static_cast<void>(listBusEffects(0)); }), HAYLEN_RESULT_STALE);
+}
+
+TEST_F(MixerServiceTest, LetsGoOfTheEffectsOfAVoiceThatDoesNotPlay) {
+    const auto gain = std::make_shared<Gain>(Gain::Settings{});
+    EffectObject given(gain);
+    const std::array<HaylenObject, 1> effects{given.take().getObject()};
+    EXPECT_EQ(resultOf([&] { static_cast<void>(mixer.play(sound.getClient(), {.bus = 0, .volume = 1.0F, .pitch = 1.0F, .effects = effects})); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(gain.use_count(), 1);
 }
 
 TEST_F(MixerServiceTest, HandsBackTheHeadTheSpeakersTheBusesAndTheMusic) {
