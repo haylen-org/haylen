@@ -11,6 +11,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Log.hpp"
+#include "net/PeerBacklog.hpp"
 
 namespace haylen::net {
 
@@ -308,8 +309,13 @@ void DirectExchange::hear(const NetworkEndpoint& from, std::span<const std::byte
         hearData(found, from, *opened, time);
         return;
     default:
+        break;
+    }
+
+    if (found->second.connection) {
         leave(found->first);
-        return;
+    } else {
+        giveUp(found->first, Failure::Code::Failed, std::format("The player {} ended the connection before it opened here.", found->first));
     }
 }
 
@@ -458,19 +464,37 @@ void DirectExchange::update(double time, Output output) {
 }
 
 void DirectExchange::flush(double time, Output output) {
-    for (auto& [player, link] : links) {
-        if (link.connection) {
+    for (auto entry = links.begin(); entry != links.end();) {
+        const std::uint32_t player = entry->first;
+        Link& link = entry->second;
+        ++entry;
+        if (link.overfull) {
+            sendDisconnect(link, output);
+            leave(player);
+        } else if (link.connection) {
             write(link, time, output);
         }
     }
 }
 
 void DirectExchange::write(Link& link, double time, Output output) {
+    link.backlog.flush(*link.connection);
     link.connection->write(time, [&link, &output](std::span<const std::byte> packet) { output(link.endpoint, link.cipher->seal(packet)); });
 }
 
+// A server keeps what a client is slow to take, and one that takes too little leaves at the next write.
 void DirectExchange::send(std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data) {
-    getOpenLink(player).connection->send(channel, data);
+    static_cast<void>(getOpenLink(player));
+    Link& link = links.at(player);
+    if (!serving || channel == Peer::Channel::Unreliable) {
+        link.connection->send(channel, data);
+        return;
+    }
+
+    if (!link.overfull && !link.backlog.send(*link.connection, channel, data)) {
+        PeerBacklog::report(player);
+        link.overfull = true;
+    }
 }
 
 Peer::Stats DirectExchange::getStats(std::uint32_t player) const {
@@ -488,15 +512,18 @@ void DirectExchange::sendDisconnect(Link& link, Output output) {
     }
 }
 
-void DirectExchange::disconnect(std::uint32_t player, Output output) {
+// The messages that wait leave once before the end, and nothing sends again what the network loses of them.
+void DirectExchange::disconnect(std::uint32_t player, double time, Output output) {
     static_cast<void>(getOpenLink(player));
+    write(links.at(player), time, output);
     sendDisconnect(links.at(player), output);
     leave(player);
 }
 
-void DirectExchange::close(Output output) {
+void DirectExchange::close(double time, Output output) {
     for (auto& [player, link] : links) {
         if (link.connection) {
+            write(link, time, output);
             sendDisconnect(link, output);
         }
     }
@@ -544,8 +571,7 @@ const DirectExchange::Link& DirectExchange::getOpenLink(std::uint32_t player) co
 
 // Hands the visitor a copy of the notices, so those that it causes wait for the next reading.
 void DirectExchange::readNotices(Notify visitor) {
-    reading.clear();
-    std::swap(notices, reading);
+    const std::vector<Notice> reading = std::exchange(notices, {});
     for (const Notice& notice : reading) {
         visitor({.kind = notice.kind, .player = notice.player, .text = notice.text, .code = notice.code});
     }

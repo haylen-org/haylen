@@ -112,7 +112,7 @@ Peer DirectSession::addPeer(Peer::Role value, std::uint32_t player) {
     role = value;
     localPlayer = player;
     added = true;
-    exchange->setPlayer(player);
+    exchange->setPlayer(player, role == Peer::Role::Server);
     provider = std::make_unique<DirectPeer>(shared_from_this());
     findServers();
     for (std::size_t index = 0; index < ways.size(); ++index) {
@@ -321,12 +321,12 @@ Peer::Stats DirectSession::getStats(std::uint32_t player) const {
 }
 
 void DirectSession::disconnect(std::uint32_t player) {
-    exchange->disconnect(player, [this](const NetworkEndpoint& endpoint, std::span<const std::byte> packet) { sendPacket(endpoint, packet); });
+    exchange->disconnect(player, now, [this](const NetworkEndpoint& endpoint, std::span<const std::byte> packet) { sendPacket(endpoint, packet); });
 }
 
-// Every player that the peer reaches hears the end, the sockets close once those packets left, and destroying the provider ends the peer, which makes no call after that.
+// Every player that the peer reaches hears the messages that wait and the end, the sockets close once those packets left, and destroying the provider ends the peer, which makes no call after that.
 void DirectSession::remove() noexcept {
-    exchange->close([this](const NetworkEndpoint& endpoint, std::span<const std::byte> packet) { sendPacket(endpoint, packet); });
+    exchange->close(now, [this](const NetworkEndpoint& endpoint, std::span<const std::byte> packet) { sendPacket(endpoint, packet); });
     for (Way& way : ways) {
         if (way.socket) {
             way.socket->close();
@@ -339,7 +339,7 @@ void DirectSession::remove() noexcept {
 }
 
 void DirectSession::detach() noexcept {
-    exchange->close([](const NetworkEndpoint&, std::span<const std::byte>) {});
+    exchange->close(now, [](const NetworkEndpoint&, std::span<const std::byte>) {});
     for (Way& way : ways) {
         if (way.socket) {
             way.socket->detach();

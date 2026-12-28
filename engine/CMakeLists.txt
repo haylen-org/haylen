@@ -926,6 +926,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/StateSchema.cpp
   src/net/StateTimeline.cpp
   src/net/StunMessage.cpp
+  src/net/UdpBacklog.cpp
   src/net/UdpCipher.cpp
   src/net/UdpConnection.cpp
   src/net/UdpGate.cpp

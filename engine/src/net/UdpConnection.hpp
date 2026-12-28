@@ -28,10 +28,10 @@ class UdpConnection final {
     // The largest message, whose pieces fill half of the window, so two of them always fit.
     static constexpr std::uint64_t kMaxMessageSize = kPieceSize * (kWindow / 2);
 
-    // The largest unreliable message, whose pieces fit in the smallest congestion window, so the connection always finds room to send it.
+    // The largest unreliable message, whose pieces fill the smallest congestion window, so a message that starts with room left passes the window by less than one of its smallest sizes.
     static constexpr std::uint64_t kMaxUnreliableSize = kPieceSize * 4;
 
-    // A connection that sent nothing for this long sends a packet with its acknowledgements alone, which keeps the other side from timing out.
+    // A connection that sent nothing to acknowledge for this long asks for an acknowledgement alone.
     static constexpr double kKeepAlive = 0.25;
 
     UdpConnection(std::uint64_t id, std::uint64_t maxMessageSize, double now);
@@ -177,6 +177,9 @@ class UdpConnection final {
     static constexpr std::uint8_t kChannelMask = 0x03;
     static constexpr std::uint8_t kPiecesFlag = 0x04;
 
+    // The byte in the place of the flags of a piece that carries nothing and asks for an acknowledgement.
+    static constexpr std::uint8_t kAsk = 0x08;
+
     // The header of a piece at most: its flags, its ID and the varints of its index, its count and its size.
     static constexpr std::size_t kPieceHeaderSize = 18;
 
@@ -203,7 +206,7 @@ class UdpConnection final {
     void releaseAcknowledged(Outbox& outbox) noexcept;
     void visitPieces(const SentPacket& sent, core::FunctionRef<void(Piece&)> visitor);
 
-    [[nodiscard]] Incoming readPiece(core::ByteReader& reader) const;
+    [[nodiscard]] Incoming readPiece(std::uint8_t flags, core::ByteReader& reader) const;
     void arriveOrdered(const Incoming& piece, Deliver deliver);
     void arriveUnordered(const Incoming& piece, Deliver deliver);
     void arriveUnreliable(const Incoming& piece, double now, Deliver deliver);
@@ -236,7 +239,7 @@ class UdpConnection final {
     std::uint16_t unjudged = 0;
     std::size_t inFlight = 0;
     bool acknowledgementDue = false;
-    double lastSent = 0.0;
+    double lastAsked = 0.0;
 
     std::array<std::uint16_t, kSeenPackets> seenSequences{};
     std::array<bool, kSeenPackets> seen{};

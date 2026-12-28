@@ -20,6 +20,7 @@
 #include "net/PeerEvents.hpp"
 #include "net/RateLimit.hpp"
 #include "net/StunMessage.hpp"
+#include "net/UdpBacklog.hpp"
 #include "net/UdpCipher.hpp"
 #include "net/UdpConnection.hpp"
 #include "net/UdpHandshake.hpp"
@@ -51,9 +52,10 @@ class DirectExchange final {
 
     explicit DirectExchange(const Options& settings) noexcept : options(settings) {}
 
-    // Names the local player, whose ID the connections compare with the one of the other side.
-    void setPlayer(std::uint32_t value) noexcept {
+    // Names the local player, whose ID the connections compare with the one of the other side, and whether it serves the others, whose reliable messages then wait here for a player that is slow to take them.
+    void setPlayer(std::uint32_t value, bool serves) noexcept {
         localPlayer = value;
+        serving = serves;
     }
 
     // The STUN servers with their numeric addresses, which a player waits for a moment before it asks.
@@ -93,14 +95,14 @@ class DirectExchange final {
     void send(std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data);
     [[nodiscard]] Peer::Stats getStats(std::uint32_t player) const;
 
-    // Ends the connection to the player, who hears it at once, and this side hears the player leave.
-    void disconnect(std::uint32_t player, Output output);
+    // Ends the connection to the player, who hears it at once after the messages that wait, and this side hears the player leave.
+    void disconnect(std::uint32_t player, double time, Output output);
 
     // Ends every connection for the reason, without telling the other side.
     void fail(Failure::Code code, const std::string& reason);
 
     // Tells every player that this one ends, and forgets everything.
-    void close(Output output);
+    void close(double time, Output output);
 
     void readEvents(HaylenSink sink) {
         events.read(sink);
@@ -142,6 +144,8 @@ class DirectExchange final {
         std::vector<NetworkEndpoint> offered;
         std::vector<Path> paths;
         std::unique_ptr<UdpConnection> connection;
+        UdpBacklog backlog;
+        bool overfull = false;
         NetworkEndpoint endpoint;
     };
 
@@ -210,10 +214,10 @@ class DirectExchange final {
 
     Options options;
     std::uint32_t localPlayer = 0;
+    bool serving = false;
     Links links;
     PeerEvents events;
     std::vector<Notice> notices;
-    std::vector<Notice> reading;
     core::ByteWriter control;
 
     std::optional<std::vector<NetworkEndpoint>> servers;

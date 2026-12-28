@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <iterator>
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
@@ -10,12 +11,15 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/UdpSocket.hpp"
+#include "net/NetworkAddress.hpp"
 #include "net/PeerBacklog.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/RateLimit.hpp"
 #include "net/StunMessage.hpp"
+#include "net/UdpBacklog.hpp"
 #include "net/UdpCipher.hpp"
 #include "net/UdpConnection.hpp"
 #include "net/UdpGate.hpp"
@@ -23,6 +27,7 @@
 #include "net/UdpProtocol.hpp"
 #include "net/UdpSessionPeer.hpp"
 #include "varn/crypto/CryptoPrimitives.h"
+#include "varn/socket/SocketTransport.h"
 
 namespace haylen::net {
 
@@ -102,16 +107,19 @@ Peer UdpSession::addPeer() {
         throw std::logic_error("A UDP session holds one peer at a time, which it already has.");
     }
 
-    const bool server = options.role == Peer::Role::Server;
-    stage = server ? Stage::Open : Stage::Connecting;
+    const bool hosting = options.role == Peer::Role::Server;
+    stage = hosting ? Stage::Open : Stage::Connecting;
     nextPlayer = kServerPlayer + 1;
-    gate = server ? std::make_unique<UdpGate>(UdpGate::Options{.tokenKey = options.tokenKey, .serverName = options.serverName, .maxHandshakesPerSecond = options.maxHandshakesPerSecond}) : nullptr;
+    gate = hosting ? std::make_unique<UdpGate>(UdpGate::Options{.tokenKey = options.tokenKey, .serverName = options.serverName, .maxHandshakesPerSecond = options.maxHandshakesPerSecond}) : nullptr;
     resume = 0;
-    startHandshake();
-    localPlayer = server ? kServerPlayer : 0;
-    maxMessageSize = server ? options.maxMessageSize : 0;
+    localPlayer = hosting ? kServerPlayer : 0;
+    maxMessageSize = hosting ? options.maxMessageSize : 0;
     boundPort = options.port;
     open();
+    if (!hosting) {
+        startHandshake();
+    }
+
     provider = std::make_unique<UdpSessionPeer>(shared_from_this());
     return Peer(provider->getClient());
 }
@@ -122,8 +130,7 @@ int UdpSession::getPort() const noexcept {
 
 // Hands the visitor a copy of the events, so events that arrive while it runs wait for the next reading.
 void UdpSession::receive(core::FunctionRef<void(const Event&)> visitor) {
-    reading.clear();
-    std::swap(notices, reading);
+    const std::vector<Notice> reading = std::exchange(notices, {});
     for (const Notice& notice : reading) {
         visitor(Event{.kind = notice.kind, .text = notice.text, .code = notice.code});
     }
@@ -139,10 +146,11 @@ bool UdpSession::hasEvents() const noexcept {
 
 // A server binds the port it bound before, so its clients find it again, and a client binds a port that the system picks, on the family of the address of its server.
 void UdpSession::open() {
-    const bool server = options.role == Peer::Role::Server;
+    const bool hosting = options.role == Peer::Role::Server;
+    const std::string everywhere = overV6 ? "::" : "0.0.0.0";
     UdpSocket::Options settings;
-    settings.host = server ? (options.host.empty() ? "0.0.0.0" : options.host) : (options.host.find(':') != std::string::npos ? "::" : "0.0.0.0");
-    settings.port = server ? boundPort : 0;
+    settings.host = hosting && !options.host.empty() ? options.host : everywhere;
+    settings.port = hosting ? boundPort : 0;
     settings.failureHint = options.failureHint;
     socketOpened = false;
     socketEnded = false;
@@ -193,6 +201,7 @@ void UdpSession::flush(double time) {
 }
 
 void UdpSession::detach() noexcept {
+    lookup.end();
     if (socket) {
         socket->detach();
     }
@@ -380,6 +389,7 @@ void UdpSession::hearChallenge(std::span<const std::byte> packet) {
     }
 
     cookie = challenge->cookie;
+    requests = 0;
     sendHello();
 }
 
@@ -413,17 +423,18 @@ void UdpSession::hearAccept(std::span<const std::byte> packet) {
 
     localPlayer = welcome.player;
     maxMessageSize = welcome.maxMessageSize;
-    Remote& server = remotes[welcome.connection];
-    server.connection = std::make_unique<UdpConnection>(welcome.connection, maxMessageSize, now);
-    server.cipher = std::make_unique<UdpCipher>(keys.client, keys.server);
-    server.packets = std::make_unique<RateLimit>(options.maxPacketsPerSecond, now);
-    server.player = welcome.server;
-    server.resumeKey = keys.resume;
-    server.host = options.host;
-    server.port = options.port;
+    Remote& remote = remotes[welcome.connection];
+    remote.connection = std::make_unique<UdpConnection>(welcome.connection, maxMessageSize, now);
+    remote.backlog = std::make_unique<UdpBacklog>();
+    remote.cipher = std::make_unique<UdpCipher>(keys.client, keys.server);
+    remote.packets = std::make_unique<RateLimit>(options.maxPacketsPerSecond, now);
+    remote.player = welcome.server;
+    remote.resumeKey = keys.resume;
+    remote.host = servers[server];
+    remote.port = options.port;
     stage = Stage::Open;
     resume = 0;
-    events->add(Peer::EventKind::Joined, server.player, Peer::Channel::ReliableOrdered, {});
+    events->add(Peer::EventKind::Joined, remote.player, Peer::Channel::ReliableOrdered, {});
 }
 
 void UdpSession::hearRefuse(std::span<const std::byte> packet) {
@@ -432,34 +443,34 @@ void UdpSession::hearRefuse(std::span<const std::byte> packet) {
         return;
     }
 
-    const std::string server = describeServer();
+    const std::string described = describeServer();
     switch (refusal->reason) {
     case UdpProtocol::Refusal::Full:
-        fail(Failure::Code::ServerFull, std::format("The server at \"{}\" holds as many players as it takes.", server));
+        fail(Failure::Code::ServerFull, std::format("The server at \"{}\" holds as many players as it takes.", described));
         return;
     case UdpProtocol::Refusal::Version:
-        fail(Failure::Code::VersionMismatch, std::format("The server at \"{}\" speaks another version of the protocol of sessions, so the app and the server need the same version of Haylen.", server));
+        fail(Failure::Code::VersionMismatch, std::format("The server at \"{}\" speaks another version of the protocol of sessions, so the app and the server need the same version of Haylen.", described));
         return;
     case UdpProtocol::Refusal::Unknown:
-        fail(Failure::Code::SessionExpired, std::format("The server at \"{}\" no longer knows the player {}, whose time to join again ran out.", server, localPlayer));
+        fail(Failure::Code::SessionExpired, std::format("The server at \"{}\" no longer knows the player {}, whose time to join again ran out.", described, localPlayer));
         return;
     case UdpProtocol::Refusal::NoToken:
-        fail(Failure::Code::TokenRequired, std::format("The server at \"{}\" takes only players with a connect token of its backend. Hand the session the token in \"token\".", server));
+        fail(Failure::Code::TokenRequired, std::format("The server at \"{}\" takes only players with a connect token of its backend. Hand the session the token in \"token\".", described));
         return;
     case UdpProtocol::Refusal::BadToken:
-        fail(Failure::Code::TokenInvalid, std::format("The server at \"{}\" refused the connect token, which does not carry the signature of its backend.", server));
+        fail(Failure::Code::TokenInvalid, std::format("The server at \"{}\" refused the connect token, which does not carry the signature of its backend.", described));
         return;
     case UdpProtocol::Refusal::ExpiredToken:
-        fail(Failure::Code::TokenExpired, std::format("The server at \"{}\" refused the connect token, which expired. Ask the backend for a new one.", server));
+        fail(Failure::Code::TokenExpired, std::format("The server at \"{}\" refused the connect token, which expired. Ask the backend for a new one.", described));
         return;
     case UdpProtocol::Refusal::OtherServer:
-        fail(Failure::Code::TokenInvalid, std::format("The server at \"{}\" refused the connect token, which the backend issued for another server.", server));
+        fail(Failure::Code::TokenInvalid, std::format("The server at \"{}\" refused the connect token, which the backend issued for another server.", described));
         return;
     case UdpProtocol::Refusal::UsedToken:
-        fail(Failure::Code::TokenUsed, std::format("The server at \"{}\" refused the connect token, which a player joined with before. Ask the backend for a new one.", server));
+        fail(Failure::Code::TokenUsed, std::format("The server at \"{}\" refused the connect token, which a player joined with before. Ask the backend for a new one.", described));
         return;
     case UdpProtocol::Refusal::NoServerKey:
-        fail(Failure::Code::ServerMismatch, std::format("The server at \"{}\" has no static key, so the session cannot check it with the key in \"serverKey\".", server));
+        fail(Failure::Code::ServerMismatch, std::format("The server at \"{}\" has no static key, so the session cannot check it with the key in \"serverKey\".", described));
         return;
     }
 }
@@ -531,6 +542,7 @@ void UdpSession::join(const Key& ephemeral, bool staticKey, std::uint32_t player
     const std::uint64_t id = makeId();
     Remote& remote = remotes[id];
     remote.connection = std::make_unique<UdpConnection>(id, options.maxMessageSize, now);
+    remote.backlog = std::make_unique<UdpBacklog>();
     remote.cipher = std::make_unique<UdpCipher>(keys.server, keys.client);
     remote.packets = std::make_unique<RateLimit>(options.maxPacketsPerSecond, now);
     remote.player = player;
@@ -557,43 +569,102 @@ void UdpSession::answer(std::string_view host, int port) {
     sendPacket(host, port, control.getBytes());
 }
 
-// Every handshake of a client takes a new ephemeral key, which names the handshake in the answers of the server, so a new handshake starts without a cookie.
+// Every handshake of a client takes a new ephemeral key, which names the handshake in the answers of the server, so a new handshake starts without a cookie. It looks the server up again too, since a device that moved to another network may reach it at an address of another family.
 void UdpSession::startHandshake() {
     const KeyPair pair = makeKeyPair();
     ephemeralSecret = pair.secretKey;
     ephemeralPublic = pair.publicKey;
     cookie = {};
-    requested = false;
+    connectingSince.reset();
+    requests = 0;
     unopenedAccept = false;
+    lookUpServer();
 }
 
-// A client asks again until its server answers, and gives up once the timeout passed, or the window to resume when it asks for its player back.
-void UdpSession::requestConnection() {
-    if (stage != Stage::Connecting || !socketOpened) {
+// The name resolves once on the event loop of the engine, and every packet goes to the address, so none waits for a lookup. A lookup that started before this one answers nobody.
+void UdpSession::lookUpServer() {
+    lookup.end();
+    lookup.restart();
+    lastLookup = now;
+    servers.clear();
+    if (NetworkAddress::parse(options.host)) {
+        servers.push_back(options.host);
+        useServer(0);
         return;
     }
 
-    if (!requested) {
+    lookingUp = true;
+    // clang-format off
+    auto found = [this, alive = lookup.getLifetime()](bool, std::vector<std::string> addresses, const varn::socket::Error& error) {
+        if (alive.isEnded()) {
+            return;
+        }
+
+        lookingUp = false;
+        std::ranges::copy_if(addresses, std::back_inserter(servers), [](const std::string& text) { return NetworkAddress::parse(text).has_value(); });
+        if (servers.empty()) {
+            lookupFailure = error.message;
+            return;
+        }
+
+        useServer(0);
+    };
+    // clang-format on
+    varn::socket::SocketTransport::resolveAsync(jobs.getScheduler(), options.host, std::move(found));
+}
+
+// A socket reaches the addresses of its own family alone, so an address of the other one opens another socket.
+void UdpSession::useServer(std::size_t index) {
+    server = index;
+    requests = 0;
+    const bool v6 = NetworkAddress::parse(servers[index])->family == NetworkAddress::Family::V6;
+    if (std::exchange(overV6, v6) != v6) {
+        open();
+    }
+}
+
+// A client asks again until its server answers, at each of its addresses in turn, and gives up once the timeout passed, or the window to resume when it asks for its player back.
+void UdpSession::requestConnection() {
+    if (stage != Stage::Connecting) {
+        return;
+    }
+
+    if (!connectingSince) {
         connectingSince = now;
     }
 
+    const double waited = now - *connectingSince;
     const double limit = resume != 0 ? options.resumeWindow : options.timeout;
-    if (now - connectingSince > limit && unopenedAccept && options.serverKey) {
+    if (waited > limit && unopenedAccept && options.serverKey) {
         fail(Failure::Code::ServerMismatch, std::format("The server at \"{}\" answered with keys that do not open under the key in \"serverKey\", so it is not the server that the key names.", describeServer()));
         return;
     }
 
-    if (now - connectingSince > limit && resume != 0) {
+    if (waited > limit && resume != 0) {
         fail(Failure::Code::Timeout, std::format("The server at \"{}\" did not take the player {} back within {} seconds.", describeServer(), localPlayer, options.resumeWindow));
         return;
     }
 
-    if (now - connectingSince > limit) {
-        fail(Failure::Code::Timeout, std::format("No server of a session answered at \"{}\" within {} seconds.", describeServer(), options.timeout));
+    if (waited > limit) {
+        const std::string reason = servers.empty() && !lookupFailure.empty() ? std::format(" The name of the server was not found. {}", lookupFailure) : std::string();
+        fail(Failure::Code::Timeout, std::format("No server of a session answered at \"{}\" within {} seconds.{}", describeServer(), options.timeout, reason));
         return;
     }
 
-    if (requested && now - lastRequest < kConnectInterval) {
+    if (servers.empty()) {
+        if (!lookingUp && now - lastLookup >= kLookupInterval) {
+            lookUpServer();
+        }
+
+        return;
+    }
+
+    if (servers.size() > 1 && requests >= kRequestsPerAddress) {
+        cookie = {};
+        useServer((server + 1) % servers.size());
+    }
+
+    if (!socketOpened || (requests > 0 && now - lastRequest < kConnectInterval)) {
         return;
     }
 
@@ -611,8 +682,8 @@ void UdpSession::sendHello() {
 
     control.clear();
     UdpProtocol::writeHello(control, hello);
-    answer(options.host, options.port);
-    requested = true;
+    answer(servers[server], options.port);
+    ++requests;
     lastRequest = now;
 }
 
@@ -638,18 +709,21 @@ void UdpSession::expire() {
 
         resume = current->first;
         resumeKey = current->second.resumeKey;
-        startHandshake();
         stage = Stage::Connecting;
         leave(current->first, false);
+        startHandshake();
         return;
     }
 }
 
+void UdpSession::writeConnection(Remote& remote) {
+    remote.backlog->flush(*remote.connection);
+    remote.connection->write(now, [this, &remote](std::span<const std::byte> packet) { sendPacket(remote.host, remote.port, remote.cipher->seal(packet)); });
+}
+
 void UdpSession::writeConnections() {
     for (auto& [id, remote] : remotes) {
-        Remote& target = remote;
-        sendWaiting(remote);
-        remote.connection->write(now, [this, &target](std::span<const std::byte> packet) { sendPacket(target.host, target.port, target.cipher->seal(packet)); });
+        writeConnection(remote);
     }
 }
 
@@ -742,41 +816,16 @@ void UdpSession::send(std::uint32_t player, Peer::Channel channel, std::span<con
         throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
     }
 
-    if (options.role == Peer::Role::Server && channel != Peer::Channel::Unreliable) {
-        sendToClient(found->first, found->second, channel, data);
-        return;
-    }
-
-    found->second.connection->send(channel, data);
-}
-
-// A connection holds a window of messages that wait for their acknowledgement, and a server keeps the ones beyond it, so neither a burst for a new player nor a client that acknowledges nothing raises an error in its code.
-void UdpSession::sendToClient(std::uint64_t id, Remote& remote, Peer::Channel channel, std::span<const std::byte> data) {
-    Line& line = remote.lines[channel == Peer::Channel::ReliableOrdered ? 0 : 1];
-    if (line.empty() && remote.connection->canSend(channel, data.size())) {
+    Remote& remote = found->second;
+    if (options.role == Peer::Role::Client || channel == Peer::Channel::Unreliable) {
         remote.connection->send(channel, data);
         return;
     }
 
-    if (PeerBacklog::isFull(remote.waitingBytes)) {
-        PeerBacklog::report(remote.player);
-        sendDisconnect(id, remote);
-        leave(id, false);
-        return;
-    }
-
-    line.emplace_back(data.begin(), data.end());
-    remote.waitingBytes += data.size();
-}
-
-void UdpSession::sendWaiting(Remote& remote) {
-    for (const Peer::Channel channel : {Peer::Channel::ReliableOrdered, Peer::Channel::ReliableUnordered}) {
-        Line& line = remote.lines[channel == Peer::Channel::ReliableOrdered ? 0 : 1];
-        while (!line.empty() && remote.connection->canSend(channel, line.front().size())) {
-            remote.connection->send(channel, line.front());
-            remote.waitingBytes -= line.front().size();
-            line.pop_front();
-        }
+    if (!remote.backlog->send(*remote.connection, channel, data)) {
+        PeerBacklog::report(player);
+        sendDisconnect(found->first, remote);
+        leave(found->first, false);
     }
 }
 
@@ -788,9 +837,10 @@ Peer::Stats UdpSession::getStats(std::uint32_t player) {
     return getPlayer(player)->second.connection->getStats();
 }
 
-// The other side hears the end at once, and this side hears the player leave.
+// The messages that wait leave once before the end, such as the reason why a server ends a player, and nothing sends again what the network loses of them. The other side hears the end at once, and this side hears the player leave.
 void UdpSession::disconnect(std::uint32_t player) {
     const auto found = getPlayer(player);
+    writeConnection(found->second);
     sendDisconnect(found->first, found->second);
     leave(found->first, false);
     if (options.role == Peer::Role::Client) {
@@ -799,12 +849,16 @@ void UdpSession::disconnect(std::uint32_t player) {
     }
 }
 
-// Every other side hears the end, the socket closes once those packets left, and destroying the provider ends the peer, which makes no call after that.
+// Every other side hears the messages that wait and the end, the socket closes once those packets left, and destroying the provider ends the peer, which makes no call after that.
 void UdpSession::remove() noexcept {
     for (auto& [id, remote] : remotes) {
+        writeConnection(remote);
         sendDisconnect(id, remote);
     }
 
+    lookup.end();
+    lookup.restart();
+    lookingUp = false;
     if (socket) {
         socket->close();
     }

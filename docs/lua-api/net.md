@@ -390,7 +390,7 @@ print('Clients trust ' .. server.certificateHash .. '.')
 
 ### net.newUdpSession(options)
 
-Makes a session of players over UDP for native apps and dedicated servers, and returns a [`UdpSession`](#udpsession). The reliable channels send again what the network lost, the channel `'unreliable'` drops what arrives late, and a client keeps its connection when its address changes. Browsers open no UDP socket, so in the browser build the session reports `failed` with a sentence that says so. A session with a device on the same Wi-Fi [needs a permission](../network/networking.md#permission-to-reach-the-local-network) on Android and Apple platforms, for the server and the clients alike. The [network architecture guide](../network/architecture.md#udp-sessions) explains it.
+Makes a session of players over UDP for native apps and dedicated servers, and returns a [`UdpSession`](#udpsession). The reliable channels send again what the network lost, the channel `'unreliable'` sends nothing again and holds up nothing, and a client keeps its connection when its address changes. Browsers open no UDP socket, so in the browser build the session reports `failed` with a sentence that says so. A session with a device on the same Wi-Fi [needs a permission](../network/networking.md#permission-to-reach-the-local-network) on Android and Apple platforms, for the server and the clients alike. The [network architecture guide](../network/architecture.md#udp-sessions) explains it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

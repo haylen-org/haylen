@@ -3,7 +3,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <map>
 #include <memory>
 #include <optional>
@@ -15,6 +14,7 @@
 #include "haylen/core/ByteWriter.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FunctionRef.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/net/ConnectToken.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/Peer.hpp"
@@ -27,13 +27,14 @@ namespace haylen::net {
 
 class PeerEvents;
 class RateLimit;
+class UdpBacklog;
 class UdpCipher;
 class UdpConnection;
 class UdpGate;
 class UdpSessionPeer;
 class UdpSocket;
 
-// A session of players over UDP for native apps and dedicated servers, whose server holds the player with the ID 1 and whose clients join as the next IDs from 2 up. The reliable channels send again what the network lost, the ordered one delivers in order and the unreliable one drops what arrives late, and a message larger than a packet travels in pieces. Each connection measures its round trip and its loss and sends no more than its congestion window lets it. A client that changes its address, such as a phone that moves from Wi-Fi to mobile data, keeps its connection, since every packet names its connection by an ID that the server picked, and a client that fell silent for longer than the timeout, such as an app that was in the background, joins again as the same player within the window to resume. Every connection is encrypted and authenticated: the handshake agrees the keys of the connection with X25519, every packet after it is sealed with XChaCha20-Poly1305 under a counter that the other side takes once, a stateless cookie proves the address of a client before the server keeps anything of it, and a server may take only the players that bring a connect token of its backend. The packets travel through a `UdpSocket` on the event loop of the job system the session was given, the session reads them when it updates, and the peer keeps the session alive. Browsers open no UDP socket, so a session fails there with a sentence that says so.
+// A session of players over UDP for native apps and dedicated servers, whose server holds the player with the ID 1 and whose clients join as the next IDs from 2 up. The reliable channels send again what the network lost, the ordered one delivers in order and the unreliable one holds nothing back for a message that the network lost, and a message larger than a packet travels in pieces. Each connection measures its round trip and its loss and sends no more than its congestion window lets it. A client that changes its address, such as a phone that moves from Wi-Fi to mobile data, keeps its connection, since every packet names its connection by an ID that the server picked, and a client that fell silent for longer than the timeout, such as an app that was in the background, joins again as the same player within the window to resume. Every connection is encrypted and authenticated: the handshake agrees the keys of the connection with X25519, every packet after it is sealed with XChaCha20-Poly1305 under a counter that the other side takes once, a stateless cookie proves the address of a client before the server keeps anything of it, and a server may take only the players that bring a connect token of its backend. The packets travel through a `UdpSocket` on the event loop of the job system the session was given, the session reads them when it updates, and the peer keeps the session alive. Browsers open no UDP socket, so a session fails there with a sentence that says so.
 class UdpSession final : public std::enable_shared_from_this<UdpSession> {
   public:
     using Key = std::array<std::uint8_t, 32>;
@@ -126,12 +127,10 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
   private:
     friend class UdpSessionPeer;
 
-    // The messages of a reliable channel that a server keeps for a client whose connection takes no more yet, in their order.
-    using Line = std::deque<std::vector<std::byte>>;
-
     // The other side of a connection: a client for a server, or the server for a client. A server keeps the ephemeral key that the client joined with and the accept it answered, which it repeats when the hello comes again.
     struct Remote {
         std::unique_ptr<UdpConnection> connection;
+        std::unique_ptr<UdpBacklog> backlog;
         std::unique_ptr<UdpCipher> cipher;
         std::unique_ptr<RateLimit> packets;
         std::uint32_t player = 0;
@@ -141,8 +140,6 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
         std::vector<std::byte> tokenData;
         std::string host;
         int port = 0;
-        std::array<Line, 2> lines;
-        std::uint64_t waitingBytes = 0;
     };
 
     // A player whose connection fell silent, which may join again with the key to resume until its window ends.
@@ -168,6 +165,10 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
 
     // The seconds between the requests of a client that waits for its server, and the copies of the packet that ends a connection, since the network may lose one.
     static constexpr double kConnectInterval = 0.25;
+
+    // The requests that one address of a server gets without an answer before the client asks the next one, and the seconds between two lookups of a name that was not found.
+    static constexpr int kRequestsPerAddress = 4;
+    static constexpr double kLookupInterval = 1.0;
     static constexpr int kDisconnectCopies = 3;
 
     UdpSession(core::JobSystem& jobSystem, Options settings);
@@ -187,12 +188,13 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     void join(const Key& ephemeral, bool staticKey, std::uint32_t player, std::vector<std::byte> tokenData, std::string_view host, int port);
     void answer(std::string_view host, int port);
     void startHandshake();
+    void lookUpServer();
+    void useServer(std::size_t index);
     void requestConnection();
     void sendHello();
     void expire();
+    void writeConnection(Remote& remote);
     void writeConnections();
-    void sendToClient(std::uint64_t id, Remote& remote, Peer::Channel channel, std::span<const std::byte> data);
-    static void sendWaiting(Remote& remote);
     void sendPacket(std::string_view host, int port, std::span<const std::byte> packet);
     void sendDisconnect(std::uint64_t id, Remote& remote);
     void leave(std::uint64_t id, bool resumable);
@@ -216,7 +218,6 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     std::unique_ptr<UdpSocket> socket;
     std::unique_ptr<PeerEvents> events;
     std::vector<Notice> notices;
-    std::vector<Notice> reading;
     std::map<std::uint64_t, Remote> remotes;
     std::map<std::uint64_t, Parked> parked;
     core::ByteWriter control;
@@ -230,18 +231,27 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     // What a server keeps against abuse: the cookies, the handshakes of each address and the connect tokens that clients joined with.
     std::unique_ptr<UdpGate> gate;
 
-    // The handshake of a client: its ephemeral key, the cookie of its server, the connection it asks to resume with its key, when it started and when it last asked, whether an accept failed to open, and the ID and the largest message that its server named.
+    // The handshake of a client: its ephemeral key, the cookie of its server, the connection it asks to resume with its key, when it started and when it last asked, the requests that wait for a first answer, whether an accept failed to open, and the ID and the largest message that its server named.
     Key ephemeralSecret{};
     Key ephemeralPublic{};
     Key cookie{};
     std::uint64_t resume = 0;
     Key resumeKey{};
-    double connectingSince = 0.0;
+    std::optional<double> connectingSince;
     double lastRequest = 0.0;
-    bool requested = false;
+    int requests = 0;
     bool unopenedAccept = false;
     std::uint32_t localPlayer = 0;
     std::uint64_t maxMessageSize = 0;
+
+    // The addresses that the name of the server had as the handshake started, the one that the client asks now, whose family its socket has, and why the last lookup found none.
+    std::vector<std::string> servers;
+    std::size_t server = 0;
+    bool overV6 = false;
+    bool lookingUp = false;
+    double lastLookup = 0.0;
+    std::string lookupFailure;
+    core::LifetimeSource lookup;
 };
 
 } // namespace haylen::net

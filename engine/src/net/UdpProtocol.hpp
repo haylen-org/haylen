@@ -104,7 +104,7 @@ class UdpProtocol final {
 
     // The bytes that open every hello, `HYUP`, and the version of the protocol, which a server of another version refuses.
     static constexpr std::uint32_t kMagic = 0x50555948;
-    static constexpr std::uint8_t kVersion = 1;
+    static constexpr std::uint8_t kVersion = 2;
 
     // The largest packet that a session sends, which fits in the smallest path of the internet with room for the headers of IP and UDP, so no router splits it.
     static constexpr std::size_t kMaxPacketSize = 1200;

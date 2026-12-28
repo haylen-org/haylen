@@ -10,7 +10,7 @@
 
 namespace haylen::net {
 
-UdpConnection::UdpConnection(std::uint64_t value, std::uint64_t largest, double now) : id(value), maxMessageSize(largest), maxPieces(countPieces(largest)), sentPackets(kSentPackets), pieceRefs(kPieceRefs), lastSent(now), lastReceived(now) {
+UdpConnection::UdpConnection(std::uint64_t value, std::uint64_t largest, double now) : id(value), maxMessageSize(largest), maxPieces(countPieces(largest)), sentPackets(kSentPackets), pieceRefs(kPieceRefs), lastAsked(now), lastReceived(now) {
     for (Outbox& outbox : outboxes) {
         outbox.pieces.resize(kWindow);
         outbox.bytes.resize(kOutboxBytes);
@@ -83,7 +83,7 @@ void UdpConnection::send(Peer::Channel channel, std::span<const std::byte> data)
     }
 }
 
-// Unreliable messages go first, since they carry the latest state, and a message whose pieces the congestion window has no room for is dropped whole, while the pieces of the reliable channels wait for the next write.
+// Unreliable messages go first, since they carry the latest state, and a message that meets a full congestion window is dropped whole, while the pieces of the reliable channels wait for the next write. A connection without a message asks for an acknowledgement alone from time to time, which measures its round trip and keeps the other side from timing out.
 void UdpConnection::write(double now, Output output) {
     for (const Acknowledgement& passed : owed) {
         beginPacket(passed);
@@ -99,7 +99,7 @@ void UdpConnection::write(double now, Output output) {
     for (std::size_t index = 0; index < datagramCount; ++index) {
         const Datagram& datagram = datagrams[index];
         if (datagram.index == 0) {
-            dropping = static_cast<double>(inFlight + datagram.count) > congestionWindow;
+            dropping = static_cast<double>(inFlight) >= congestionWindow;
         }
 
         if (dropping) {
@@ -138,8 +138,12 @@ void UdpConnection::write(double now, Output output) {
         }
     }
 
+    if (now - lastAsked >= kKeepAlive && packet.size() == UdpProtocol::kDataHeaderSize) {
+        packet.writeInteger(kAsk);
+    }
+
     const bool wrote = sequence != firstSequence;
-    if (current->refCount > 0 || packet.size() > UdpProtocol::kDataHeaderSize || (!wrote && (acknowledgementDue || now - lastSent >= kKeepAlive))) {
+    if (packet.size() > UdpProtocol::kDataHeaderSize || (!wrote && acknowledgementDue)) {
         finishPacket(now, output);
     }
 
@@ -194,11 +198,11 @@ void UdpConnection::finishPacket(double now, Output output) {
     current->inFlight = packet.size() > UdpProtocol::kDataHeaderSize;
     if (current->inFlight) {
         ++inFlight;
+        lastAsked = now;
     }
 
     output(packet.getBytes());
     ++sequence;
-    lastSent = now;
     answered = carriedLatest;
 }
 
@@ -221,8 +225,13 @@ void UdpConnection::read(std::span<const std::byte> data, double now, Deliver de
     }
 
     while (reader.getRemaining() > 0) {
-        const Incoming piece = readPiece(reader);
         acknowledgementDue = true;
+        const auto flags = reader.readInteger<std::uint8_t>();
+        if (flags == kAsk) {
+            continue;
+        }
+
+        const Incoming piece = readPiece(flags, reader);
         switch (piece.channel) {
         case Peer::Channel::ReliableOrdered:
             arriveOrdered(piece, deliver);
@@ -237,8 +246,7 @@ void UdpConnection::read(std::span<const std::byte> data, double now, Deliver de
     }
 }
 
-UdpConnection::Incoming UdpConnection::readPiece(core::ByteReader& reader) const {
-    const auto flags = reader.readInteger<std::uint8_t>();
+UdpConnection::Incoming UdpConnection::readPiece(std::uint8_t flags, core::ByteReader& reader) const {
     const std::uint8_t channel = flags & kChannelMask;
     if (channel > 2 || (flags & ~(kChannelMask | kPiecesFlag)) != 0) {
         throw std::invalid_argument("The packet holds a piece of no channel.");
@@ -344,7 +352,7 @@ void UdpConnection::readAcknowledgements(std::uint16_t acknowledged, std::uint32
     judgeLosses(acknowledged, now);
 }
 
-// The newest acknowledged packet measures the round trip, while the acknowledgements of older ones arrive late by design.
+// The newest acknowledged packet measures the round trip, while the acknowledgements of older ones and of packets that carry acknowledgements alone arrive late by design.
 void UdpConnection::acknowledge(std::uint16_t packetSequence, double now, bool sample) {
     SentPacket& sent = sentPackets[packetSequence % kSentPackets];
     if (!sent.used || sent.sequence != packetSequence || sent.acknowledged) {
@@ -352,7 +360,7 @@ void UdpConnection::acknowledge(std::uint16_t packetSequence, double now, bool s
     }
 
     sent.acknowledged = true;
-    if (sample) {
+    if (sample && sent.inFlight) {
         sampleRoundTrip(now - sent.sentAt);
     }
 
@@ -451,7 +459,7 @@ void UdpConnection::judgeLosses(std::uint16_t acknowledged, double now) {
         const auto behind = static_cast<std::uint16_t>(acknowledged - candidate);
         if (sent.acknowledged) {
             judge(sent, false, now);
-        } else if (behind > kReorderPackets || now - sent.sentAt > reorderDelay) {
+        } else if (behind >= kReorderPackets || now - sent.sentAt > reorderDelay) {
             judge(sent, true, now);
         }
     }
