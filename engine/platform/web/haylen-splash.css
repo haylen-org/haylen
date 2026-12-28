@@ -76,11 +76,13 @@ textarea {
     background: var(--splash-background);
     color: var(--splash-text);
     font: var(--splash-font);
-    transition: opacity 0.3s ease;
+    transition: opacity 0.3s ease, visibility 0.3s;
 }
 
+/* The splash stays visible until it faded out, and then leaves the page for screen readers too. */
 #splash.hidden {
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
 }
 
