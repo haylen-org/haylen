@@ -50,8 +50,8 @@ int LobbyConnectionBinding::getState(lua_State* L) {
     return 1;
 }
 
-int LobbyConnectionBinding::getMessage(lua_State* L) {
-    lua::Stack::push(L, std::string_view(lua::Userdata::check<haylen::net::LobbyConnection>(L, 1).getMessage()));
+int LobbyConnectionBinding::getFailure(lua_State* L) {
+    Failures::push(L, lua::Userdata::check<haylen::net::LobbyConnection>(L, 1).getFailure());
     return 1;
 }
 
@@ -61,7 +61,7 @@ void LobbyConnectionBinding::addFunctions(lua_State* L) {
 }
 
 void LobbyConnectionBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::LobbyConnection>(L).function("close", &lua::Binding::native<&Failures::coded<&close>>).property("state", &lua::Binding::native<&Failures::coded<&getState>>).property("message", &lua::Binding::native<&Failures::coded<&getMessage>>).install();
+    lua::ClassBuilder<haylen::net::LobbyConnection>(L).function("close", &lua::Binding::native<&Failures::coded<&close>>).property("state", &lua::Binding::native<&Failures::coded<&getState>>).property("failure", &lua::Binding::native<&Failures::coded<&getFailure>>).install();
 }
 
 } // namespace haylen::lua::net

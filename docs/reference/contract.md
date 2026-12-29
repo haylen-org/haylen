@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 548 of the contract.
+The engine follows version 549 of the contract.
 
 ## The context ai
 
@@ -10973,13 +10973,15 @@ Why a call, a connection or a session of the network failed. The errors of the c
 | `busy` | The other side takes nothing more until it caught up. |
 | `badData` | The other side sent bytes that break the form of its protocol. |
 | `serverFull` | The server holds as many players as it takes. |
-| `versionMismatch` | The server speaks another version of the protocol of sessions. |
+| `versionMismatch` | The other side runs another version. |
 | `sessionExpired` | The time to join again as the same player ran out. |
 | `serverMismatch` | The server is not the one that the key of the session names. |
 | `tokenRequired` | The server takes only players with a connect token. |
 | `tokenInvalid` | The connect token carries another signature or names another server. |
 | `tokenExpired` | The connect token expired. |
 | `tokenUsed` | A player joined with the connect token before. |
+| `notFound` | No lobby has the ID or the invite code. |
+| `lobbyFull` | The lobby holds as many members as it takes. |
 
 #### The struct `KeyPair` of net
 
@@ -11322,12 +11324,13 @@ What happened to the lobby, with what it carries, which stays valid while the ca
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
 | `lobby` | `string` | The ID of the lobby, which `entered` carries. |
-| `code` | `string` | The code that invites a player to the lobby, which `entered` carries, or an empty text when the matchmaker has no codes. |
+| `inviteCode` | `string` | The code that invites a player to the lobby, which `entered` carries, or an empty text when the matchmaker has no codes. |
 | `member` | `string` | The ID of the member that joined, left, owns the lobby now or whose connection changed, and of the player of this lobby for `entered`. |
 | `name` | `string` | The name that the member shows, which `joined` carries. |
 | `maxMembers` | `u32` | The most members of the lobby, which `entered` carries. |
 | `data` | `variant` | The data of the lobby, a map of texts, numbers and booleans, which `entered` and `dataChanged` carry. |
-| `message` | `string` | The sentence of `failed` and the reason of `closed`. |
+| `code` | `enum<FailureCode>` | Why the kinds `failed` and `closed` happened, such as `lobbyFull`. |
+| `message` | `string` | The sentence of `failed` and `closed`. |
 | `connected` | `bool` | Whether the member is connected, which `connectionChanged` carries. A member that joins counts as connected. |
 
 ### `haylen.net.LobbyConnection`
@@ -11339,7 +11342,7 @@ In Lua: the module `haylen.net` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getState()` | `enum<State>` | `frame` | None | Returns where the connection is. |
-| `getMessage()` | `string` | `frame` | None | Returns the sentence that says why the connection closed. |
+| `getFailure()` | `struct<Failure>` | `frame` | None | Returns why the connection closed by itself. |
 | `release()` | Nothing | `frame` | None | Leaves every lobby, whose holders hear that it closed, ends the connection to the server and lets the object go. |
 
 #### The enum `LobbyConnection.State` of net
@@ -11352,6 +11355,15 @@ Where the connection is.
 | `open` | The server takes the requests of the lobbies. |
 | `closed` | The connection ended, and its name is free again. |
 | `reconnecting` | The connection to the server was lost, and the lobbies wait for it to come back. The players that the peers reach directly stay. |
+
+#### The struct `LobbyConnection.Failure` of net
+
+Why a connection closed.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `code` | `enum<FailureCode>` | The code that apps compare, such as `timeout`. |
+| `message` | `string` | The sentence, or an empty text while the connection lasts and once its holder closed it. |
 
 ### `haylen.net.LobbyServer`
 

@@ -1,14 +1,12 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `c2fc8b15bd1f969cc1cf1e2545beda1b69448abcddb4b077e0fffded04d79474`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `2b75b8afa7273d5a127f18a302450d57efe43c4f912a7a7f900911f184a64fc5`.
 #pragma once
 
 #include <cstdint>
 #include <span>
-#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
-#include "haylen/core/ContractValues.hpp"
 #include "haylen/net/LobbyConnectionClient.hpp"
 
 namespace haylen::net {
@@ -41,7 +39,7 @@ class LobbyConnectionProvider {
     }
 
     [[nodiscard]] virtual LobbyConnectionClient::State getState() noexcept = 0;
-    [[nodiscard]] virtual std::string_view getMessage() noexcept = 0;
+    [[nodiscard]] virtual LobbyConnectionClient::Failure getFailure() noexcept = 0;
     virtual void release() noexcept = 0;
 
   protected:
@@ -52,8 +50,8 @@ class LobbyConnectionProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, LobbyConnectionClient::kName, "getState", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<LobbyConnectionProvider*>(self)->getState()); });
     }
 
-    static HaylenString getMessageEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, LobbyConnectionClient::kName, "getMessage", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<LobbyConnectionProvider*>(self)->getMessage()); });
+    static void getFailureEntry(void* self, HaylenNetLobbyConnectionFailure* result) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, LobbyConnectionClient::kName, "getFailure", {}}, [&]() noexcept { *result = LobbyConnectionClient::Failure::toC(static_cast<LobbyConnectionProvider*>(self)->getFailure()); });
     }
 
     static void releaseEntry(void* self) noexcept {
@@ -61,7 +59,7 @@ class LobbyConnectionProvider {
     }
 
     [[nodiscard]] static const HaylenNetLobbyConnectionTable& getTable() noexcept {
-        static constexpr HaylenNetLobbyConnectionTable table{.getState = &LobbyConnectionProvider::getStateEntry, .getMessage = &LobbyConnectionProvider::getMessageEntry, .release = &LobbyConnectionProvider::releaseEntry};
+        static constexpr HaylenNetLobbyConnectionTable table{.getState = &LobbyConnectionProvider::getStateEntry, .getFailure = &LobbyConnectionProvider::getFailureEntry, .release = &LobbyConnectionProvider::releaseEntry};
         return table;
     }
 };

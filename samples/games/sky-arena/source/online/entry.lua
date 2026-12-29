@@ -66,7 +66,7 @@ end
 
 -- Returns the invite code of the lobby, or nothing in the arena and before the player is in.
 function Entry:code()
-    return self.lobby and self.lobby.state == 'entered' and self.lobby.code or nil
+    return self.lobby and self.lobby.state == 'entered' and self.lobby.inviteCode or nil
 end
 
 -- A match of a lobby goes on between its players without the server of the lobby, so only its own end counts once it began.
@@ -83,9 +83,9 @@ function Entry:update()
     elseif self.match then
         return
     elseif self.connection.state == 'closed' then
-        self:fail('server', self.connection.message)
+        self:fail('server', self.connection.failure.message)
     elseif self.lobby.state == 'failed' or self.lobby.state == 'closed' then
-        self:fail('code', self.lobby.message)
+        self:fail('code', self.lobby.failure.message)
     elseif self.lobby.state == 'entered' then
         self.match = self:open()
     end

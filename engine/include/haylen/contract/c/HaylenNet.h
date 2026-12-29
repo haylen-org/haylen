@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8482670a7d5497db3a3b804f5fbc39932d8e4df0aa109d264a72e3cc6588afcd`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `3c9a311c4e209076e0fedb38bdbce8d192d634ac79db276c93150adbb03037c1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -10,7 +10,7 @@ extern "C" {
 // The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets, the TCP connections and the UDP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.
 
 // Why a call, a connection or a session of the network failed. The errors of the calls of a peer carry the same names as their code.
-enum HaylenNetFailureCode { HAYLEN_NET_FAILURE_CODE_FAILED = 0, HAYLEN_NET_FAILURE_CODE_TIMEOUT = 1, HAYLEN_NET_FAILURE_CODE_NOT_OPEN = 2, HAYLEN_NET_FAILURE_CODE_TOO_LARGE = 3, HAYLEN_NET_FAILURE_CODE_BUSY = 4, HAYLEN_NET_FAILURE_CODE_BAD_DATA = 5, HAYLEN_NET_FAILURE_CODE_SERVER_FULL = 6, HAYLEN_NET_FAILURE_CODE_VERSION_MISMATCH = 7, HAYLEN_NET_FAILURE_CODE_SESSION_EXPIRED = 8, HAYLEN_NET_FAILURE_CODE_SERVER_MISMATCH = 9, HAYLEN_NET_FAILURE_CODE_TOKEN_REQUIRED = 10, HAYLEN_NET_FAILURE_CODE_TOKEN_INVALID = 11, HAYLEN_NET_FAILURE_CODE_TOKEN_EXPIRED = 12, HAYLEN_NET_FAILURE_CODE_TOKEN_USED = 13 };
+enum HaylenNetFailureCode { HAYLEN_NET_FAILURE_CODE_FAILED = 0, HAYLEN_NET_FAILURE_CODE_TIMEOUT = 1, HAYLEN_NET_FAILURE_CODE_NOT_OPEN = 2, HAYLEN_NET_FAILURE_CODE_TOO_LARGE = 3, HAYLEN_NET_FAILURE_CODE_BUSY = 4, HAYLEN_NET_FAILURE_CODE_BAD_DATA = 5, HAYLEN_NET_FAILURE_CODE_SERVER_FULL = 6, HAYLEN_NET_FAILURE_CODE_VERSION_MISMATCH = 7, HAYLEN_NET_FAILURE_CODE_SESSION_EXPIRED = 8, HAYLEN_NET_FAILURE_CODE_SERVER_MISMATCH = 9, HAYLEN_NET_FAILURE_CODE_TOKEN_REQUIRED = 10, HAYLEN_NET_FAILURE_CODE_TOKEN_INVALID = 11, HAYLEN_NET_FAILURE_CODE_TOKEN_EXPIRED = 12, HAYLEN_NET_FAILURE_CODE_TOKEN_USED = 13, HAYLEN_NET_FAILURE_CODE_NOT_FOUND = 14, HAYLEN_NET_FAILURE_CODE_LOBBY_FULL = 15 };
 
 // A secret key with its public key.
 typedef struct HaylenNetKeyPair {
@@ -150,11 +150,12 @@ typedef struct HaylenNetLobbyEvent {
     HaylenStruct header;
     uint32_t kind;
     HaylenString lobby;
-    HaylenString code;
+    HaylenString inviteCode;
     HaylenString member;
     HaylenString name;
     uint32_t maxMembers;
     HaylenVariant data;
+    uint32_t code;
     HaylenString message;
     bool connected;
 } HaylenNetLobbyEvent;
@@ -164,6 +165,16 @@ static const uint64_t HAYLEN_NET_LOBBY_EVENT_TYPE = 0x0FB8A3EB091AF069ULL;
 
 // Where the connection is.
 enum HaylenNetLobbyConnectionState { HAYLEN_NET_LOBBY_CONNECTION_STATE_CONNECTING = 0, HAYLEN_NET_LOBBY_CONNECTION_STATE_OPEN = 1, HAYLEN_NET_LOBBY_CONNECTION_STATE_CLOSED = 2, HAYLEN_NET_LOBBY_CONNECTION_STATE_RECONNECTING = 3 };
+
+// Why a connection closed.
+typedef struct HaylenNetLobbyConnectionFailure {
+    HaylenStruct header;
+    uint32_t code;
+    HaylenString message;
+} HaylenNetLobbyConnectionFailure;
+
+// The id of the type of `HaylenNetLobbyConnectionFailure`, the hash of `haylen.net.LobbyConnection.Failure`.
+static const uint64_t HAYLEN_NET_LOBBY_CONNECTION_FAILURE_TYPE = 0x2B6F0BC2EE38AE23ULL;
 
 // How busy the server is.
 typedef struct HaylenNetLobbyServerStats {
@@ -633,8 +644,8 @@ typedef struct HaylenNetLobbyTable {
 typedef struct HaylenNetLobbyConnectionTable {
     // Returns where the connection is.
     uint32_t (*getState)(void* self);
-    // Returns the sentence that says why the connection closed.
-    HaylenString (*getMessage)(void* self);
+    // Returns why the connection closed by itself.
+    void (*getFailure)(void* self, HaylenNetLobbyConnectionFailure* result);
     // Leaves every lobby, whose holders hear that it closed, ends the connection to the server and lets the object go.
     void (*release)(void* self);
 } HaylenNetLobbyConnectionTable;

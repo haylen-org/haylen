@@ -56,13 +56,13 @@ class LobbyBinding final {
     static int close(lua_State* L);
     static int getState(lua_State* L);
     static int getId(lua_State* L);
-    static int getCode(lua_State* L);
+    static int getInviteCode(lua_State* L);
     static int getOwner(lua_State* L);
     static int getLocalMember(lua_State* L);
     static int getMaxMembers(lua_State* L);
     static int getData(lua_State* L);
     static int getMembers(lua_State* L);
-    static int getMessage(lua_State* L);
+    static int getFailure(lua_State* L);
 };
 
 } // namespace haylen::lua::net

@@ -114,18 +114,18 @@ int LobbyBinding::receive(lua_State* L) {
     lua_createtable(L, static_cast<int>(events.size()), 0);
     for (std::size_t index = 0; index < events.size(); ++index) {
         const haylen::net::Lobby::Event& event = events[index];
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         lua::Stack::push(L, event.kind);
         lua_setfield(L, -2, "kind");
         lua::Stack::push(L, std::string_view(event.member));
         lua_setfield(L, -2, "member");
         lua::Stack::push(L, std::string_view(event.name));
         lua_setfield(L, -2, "name");
-        lua::Stack::push(L, std::string_view(event.message));
-        lua_setfield(L, -2, "message");
-        if (event.kind == haylen::net::Lobby::EventKind::Failed) {
-            lua::Stack::push(L, haylen::net::Failure::Code::Failed);
+        if (event.kind == haylen::net::Lobby::EventKind::Failed || event.kind == haylen::net::Lobby::EventKind::Closed) {
+            lua::Stack::push(L, event.code);
             lua_setfield(L, -2, "code");
+            lua::Stack::push(L, std::string_view(event.message));
+            lua_setfield(L, -2, "message");
         }
 
         if (event.kind == haylen::net::Lobby::EventKind::ConnectionChanged) {
@@ -160,8 +160,8 @@ int LobbyBinding::getId(lua_State* L) {
     return 1;
 }
 
-int LobbyBinding::getCode(lua_State* L) {
-    lua::Stack::push(L, std::string_view(lua::Userdata::check<haylen::net::Lobby>(L, 1).getCode()));
+int LobbyBinding::getInviteCode(lua_State* L) {
+    lua::Stack::push(L, std::string_view(lua::Userdata::check<haylen::net::Lobby>(L, 1).getInviteCode()));
     return 1;
 }
 
@@ -202,8 +202,8 @@ int LobbyBinding::getMembers(lua_State* L) {
     return 1;
 }
 
-int LobbyBinding::getMessage(lua_State* L) {
-    lua::Stack::push(L, std::string_view(lua::Userdata::check<haylen::net::Lobby>(L, 1).getMessage()));
+int LobbyBinding::getFailure(lua_State* L) {
+    Failures::push(L, lua::Userdata::check<haylen::net::Lobby>(L, 1).getFailure());
     return 1;
 }
 
@@ -218,7 +218,7 @@ void LobbyBinding::addFunctions(lua_State* L) {
 }
 
 void LobbyBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::Lobby>(L).function("receive", &lua::Binding::native<&Failures::coded<&receive>>).function("replaceData", &lua::Binding::native<&Failures::coded<&replaceData>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).property("state", &lua::Binding::native<&Failures::coded<&getState>>).property("id", &lua::Binding::native<&Failures::coded<&getId>>).property("code", &lua::Binding::native<&Failures::coded<&getCode>>).property("owner", &lua::Binding::native<&Failures::coded<&getOwner>>).property("localMember", &lua::Binding::native<&Failures::coded<&getLocalMember>>).property("maxMembers", &lua::Binding::native<&Failures::coded<&getMaxMembers>>).property("data", &lua::Binding::native<&Failures::coded<&getData>>).property("members", &lua::Binding::native<&Failures::coded<&getMembers>>).property("message", &lua::Binding::native<&Failures::coded<&getMessage>>).install();
+    lua::ClassBuilder<haylen::net::Lobby>(L).function("receive", &lua::Binding::native<&Failures::coded<&receive>>).function("replaceData", &lua::Binding::native<&Failures::coded<&replaceData>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).property("state", &lua::Binding::native<&Failures::coded<&getState>>).property("id", &lua::Binding::native<&Failures::coded<&getId>>).property("inviteCode", &lua::Binding::native<&Failures::coded<&getInviteCode>>).property("owner", &lua::Binding::native<&Failures::coded<&getOwner>>).property("localMember", &lua::Binding::native<&Failures::coded<&getLocalMember>>).property("maxMembers", &lua::Binding::native<&Failures::coded<&getMaxMembers>>).property("data", &lua::Binding::native<&Failures::coded<&getData>>).property("members", &lua::Binding::native<&Failures::coded<&getMembers>>).property("failure", &lua::Binding::native<&Failures::coded<&getFailure>>).install();
 }
 
 } // namespace haylen::lua::net

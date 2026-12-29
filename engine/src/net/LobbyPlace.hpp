@@ -29,13 +29,13 @@ class LobbyPlace final : public LobbyProvider {
     void hear(const LobbyProtocol::Message& message);
 
     // Reports that the player is in the lobby no more, or that it never entered, with the reason.
-    void end(std::string_view reason);
+    void end(const Failure& failure);
 
     // The connection to the server ended, which ends a place that the player has not entered yet and keeps the others until the server tells of them again.
-    void loseServer(std::string_view reason);
+    void loseServer(const Failure& failure);
 
     // Ends a place whose server is gone for good, whose peer keeps the players that it reaches directly.
-    void detach(std::string_view reason);
+    void detach(const Failure& failure);
 
     // Whether the place waits for the server to tell of it again.
     [[nodiscard]] bool isLost() const noexcept {
@@ -86,7 +86,7 @@ class LobbyPlace final : public LobbyProvider {
     // Reports what changed while the player was away, once the server told all that it knows of the place.
     void settle();
 
-    void finish(std::string_view reason);
+    void finish(const Failure& failure);
     void report(const LobbyClient::Event& event) const;
 
     std::shared_ptr<LobbyConnection> connection;

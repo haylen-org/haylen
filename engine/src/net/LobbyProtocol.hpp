@@ -10,6 +10,7 @@
 #include "haylen/core/ByteReader.hpp"
 #include "haylen/core/ByteWriter.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/MatchmakerClient.hpp"
 #include "haylen/net/Peer.hpp"
 #include "net/LobbyRefusal.hpp"
@@ -131,8 +132,8 @@ class LobbyProtocol final {
     // Whether the data holds every value of the filter, where an integer equals the same number.
     [[nodiscard]] static bool matches(const core::Variant& data, const core::Variant& filter);
 
-    // The sentence that tells a player why the server refused it.
-    [[nodiscard]] static std::string_view describe(LobbyRefusal refusal) noexcept;
+    // What tells a player why the server refused it.
+    [[nodiscard]] static Failure describe(LobbyRefusal refusal) noexcept;
 
   private:
     class Writing;

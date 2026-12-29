@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <span>
@@ -16,9 +17,11 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ByteWriter.hpp"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/Lobby.hpp"
 #include "haylen/net/LobbyConnection.hpp"
 #include "haylen/net/LobbyServer.hpp"
@@ -223,7 +226,7 @@ class LobbyConnectionTest : public ::testing::Test {
 
         // Steps until the player entered the lobby.
         [[nodiscard]] std::shared_ptr<Lobby> enter(std::shared_ptr<Lobby> lobby) {
-            EXPECT_TRUE(waitUntil([&lobby] { return lobby->getState() == Lobby::State::Entered; })) << lobby->getMessage();
+            EXPECT_TRUE(waitUntil([&lobby] { return lobby->getState() == Lobby::State::Entered; })) << failureOf(*lobby);
             return lobby;
         }
 
@@ -310,6 +313,12 @@ class LobbyConnectionTest : public ::testing::Test {
     }
 
   protected:
+    // The code and the sentence of the failure of a lobby or a connection.
+    template <typename Ended> [[nodiscard]] static std::string failureOf(const Ended& ended) {
+        const std::optional<Failure> failure = ended.getFailure();
+        return failure ? std::format("{}: {}", core::EnumNames<Failure::Code>::name(failure->code), failure->message) : std::string();
+    }
+
     [[nodiscard]] static core::Variant modeOf(const std::string& mode, core::Variant level) {
         return core::Variant::fromMap({{"mode", core::Variant::fromString(mode)}, {"level", std::move(level)}});
     }
@@ -468,9 +477,9 @@ TEST_F(LobbyConnectionTest, PlayersOfDifferentTransportsMeetByTheCodeThatOneType
     LobbyConnection& first = *venue.connect("Ana", false, 0);
     LobbyConnection& second = *venue.connect("Bruno", false, 1);
     const std::shared_ptr<Lobby> host = venue.host(first, {.maxMembers = 2, .visibility = Lobby::Visibility::Private, .data = modeOf("race", core::Variant::fromInteger(3))});
-    ASSERT_EQ(host->getCode().size(), 6U);
+    ASSERT_EQ(host->getInviteCode().size(), 6U);
 
-    std::string typed = host->getCode().substr(0, 3) + "-" + host->getCode().substr(3);
+    std::string typed = host->getInviteCode().substr(0, 3) + "-" + host->getInviteCode().substr(3);
     for (char& letter : typed) {
         letter = letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
     }
@@ -490,7 +499,7 @@ TEST_F(LobbyConnectionTest, PlayersOfDifferentTransportsMeetByTheCodeThatOneType
 
     const std::shared_ptr<Lobby> late = Lobby::join(second.getMatchmaker(), "NOCODE");
     EXPECT_TRUE(venue.waitUntil([&] { return late->getState() == Lobby::State::Failed; }));
-    EXPECT_EQ(late->getMessage(), "No lobby has this ID or invite code.");
+    EXPECT_EQ(failureOf(*late), "notFound: No lobby has this ID or invite code.");
 
     host->close();
     EXPECT_TRUE(venue.waitUntil([&] { return guest->getOwner() == guest->getLocalMember(); }));
@@ -706,7 +715,7 @@ TEST_F(LobbyConnectionTest, EndsThePlaceOfAPlayerThatSendsMoreThanTheServerCarri
 
     flood(*host);
     EXPECT_TRUE(venue.waitUntil([&host] { return host->getState() == Lobby::State::Closed; }));
-    EXPECT_EQ(host->getMessage(), "The player sent more bytes than the lobby server carries for one player, so it left the lobby.");
+    EXPECT_EQ(failureOf(*host), "failed: The player sent more bytes than the lobby server carries for one player, so it left the lobby.");
     EXPECT_TRUE(venue.waitUntil([&guest] { return guest->getMembers().size() == 1; }));
     EXPECT_EQ(connection.getState(), LobbyConnection::State::Open);
 }
@@ -741,17 +750,17 @@ TEST_F(LobbyConnectionTest, RefusesTheJoinsOfAPlayerAndOfAnAddressThatGuessCodes
 
             const std::shared_ptr<Lobby> guess = Lobby::join(players.back()->getMatchmaker(), wrongCode);
             EXPECT_TRUE(venue.waitUntil([&guess] { return guess->getState() == Lobby::State::Failed; }));
-            EXPECT_EQ(guess->getMessage(), "No lobby has this ID or invite code.");
+            EXPECT_EQ(failureOf(*guess), "notFound: No lobby has this ID or invite code.");
         }
 
         LobbyConnection& last = guessing.address.empty() ? *players.back() : *venue.connect("Caio", false);
-        const std::shared_ptr<Lobby> refused = Lobby::join(last.getMatchmaker(), hidden->getCode());
+        const std::shared_ptr<Lobby> refused = Lobby::join(last.getMatchmaker(), hidden->getInviteCode());
         EXPECT_TRUE(venue.waitUntil([&refused] { return refused->getState() == Lobby::State::Failed; }));
-        EXPECT_EQ(refused->getMessage(), "Too many joins named no lobby. Wait a moment, check the invite code and join again.");
+        EXPECT_EQ(failureOf(*refused), "busy: Too many joins named no lobby. Wait a moment, check the invite code and join again.");
 
         // Three joins in a minute leave room for one more after 20 seconds.
         venue.run(2100);
-        EXPECT_EQ(venue.join(last, hidden->getCode())->getId(), hidden->getId());
+        EXPECT_EQ(venue.join(last, hidden->getInviteCode())->getId(), hidden->getId());
     }
 }
 
@@ -799,7 +808,7 @@ TEST_F(LobbyConnectionTest, ClosesWhenNoServerAnswersInTime) {
     static_cast<void>(connection->update(102.0));
     EXPECT_EQ(connection->getState(), LobbyConnection::State::Closed);
     EXPECT_EQ(lobby->getState(), Lobby::State::Failed);
-    EXPECT_EQ(lobby->getMessage(), "The lobby server did not answer.");
+    EXPECT_EQ(failureOf(*lobby), "timeout: The lobby server did not answer.");
 }
 
 // The time of the connection stands still, so only the refusal of the socket closes it.
@@ -815,7 +824,7 @@ TEST_F(LobbyConnectionTest, ClosesAsSoonAsItsTransportFails) {
     }
 
     EXPECT_EQ(connection->getState(), LobbyConnection::State::Closed);
-    EXPECT_EQ(connection->getMessage(), "The lobby server did not answer.");
+    EXPECT_EQ(failureOf(*connection), "failed: The lobby server did not answer.");
 }
 
 TEST_F(LobbyConnectionTest, TellsAClientOfALobbyThatItsServerNeverCame) {
@@ -892,7 +901,7 @@ TEST_F(LobbyConnectionTest, ADirectMatchOutlivesAServerThatStaysAway) {
 
     exchange(venue, match, 200, sent);
     EXPECT_EQ(match.first.getState(), LobbyConnection::State::Closed);
-    EXPECT_EQ(match.first.getMessage(), "The connection to the lobby server ended.");
+    EXPECT_EQ(failureOf(match.first), "failed: The connection to the lobby server ended.");
     EXPECT_EQ(match.host->getState(), Lobby::State::Closed);
     venue.run(10);
     std::vector<std::string> ordered;
@@ -1074,10 +1083,10 @@ TEST_F(LobbyConnectionTest, EndsEverythingOfTheConnectionWhenTheServerCloses) {
     venue.getServer().close();
     first.getMatchmaker().findLobbies({}, core::ContractCallback::make<MatchmakerClient::Found>([&failure](const MatchmakerClient::Found& answer) { failure = answer.message; }));
     EXPECT_TRUE(venue.waitUntil([&first] { return first.getState() == LobbyConnection::State::Closed; }));
-    EXPECT_EQ(first.getMessage(), "The connection to the lobby server ended.");
-    EXPECT_EQ(failure, first.getMessage());
+    EXPECT_EQ(failureOf(first), "failed: The connection to the lobby server ended.");
+    EXPECT_EQ("failed: " + failure, failureOf(first));
     EXPECT_EQ(host->getState(), Lobby::State::Closed);
-    EXPECT_EQ(host->getMessage(), first.getMessage());
+    EXPECT_EQ(failureOf(*host), failureOf(first));
 
     std::vector<PeerHarness::Received> events;
     PeerHarness::take(server, events);

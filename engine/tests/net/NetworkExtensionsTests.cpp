@@ -24,6 +24,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/net/AuthenticatorClient.hpp"
 #include "haylen/net/AuthenticatorsClient.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/Lobby.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/MatchmakerClient.hpp"
@@ -65,6 +66,12 @@ class NetworkExtensionsTest : public ::testing::Test {
     }
 
     // The kinds of the events that the lobby reports, each with its member after a colon when it names one.
+    // The code and the sentence of the failure of a lobby.
+    [[nodiscard]] static std::string describeFailure(const Lobby& lobby) {
+        const std::optional<Failure> failure = lobby.getFailure();
+        return failure ? std::format("{}: {}", core::EnumNames<Failure::Code>::name(failure->code), failure->message) : std::string();
+    }
+
     [[nodiscard]] static std::vector<std::string> describe(Lobby& lobby) {
         std::vector<std::string> kinds;
         // clang-format off
@@ -227,7 +234,7 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
     const std::shared_ptr<Lobby> host = getNet().hostLobby("test.Lobbies", {.maxMembers = 2, .visibility = Lobby::Visibility::Public, .data = data});
     EXPECT_EQ(host->getState(), Lobby::State::Entered);
     EXPECT_EQ(host->getId(), "room-1");
-    EXPECT_EQ(host->getCode(), "CODE1");
+    EXPECT_EQ(host->getInviteCode(), "CODE1");
     EXPECT_EQ(host->getOwner(), "player-1");
     EXPECT_EQ(host->getLocalMember(), "player-1");
     EXPECT_EQ(host->getMaxMembers(), 2U);
@@ -255,7 +262,7 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
 
     const std::shared_ptr<Lobby> late = getNet().joinLobby("test.Lobbies", "room-1");
     EXPECT_EQ(late->getState(), Lobby::State::Failed);
-    EXPECT_EQ(late->getMessage(), "The lobby is full.");
+    EXPECT_EQ(describeFailure(*late), "lobbyFull: The lobby is full.");
     EXPECT_EQ(describe(*late), std::vector<std::string>{"failed"});
 
     const core::Variant started = core::Variant::fromMap({{"mode", core::Variant::fromString("race")}, {"started", core::Variant::fromBool(true)}});
@@ -282,7 +289,7 @@ TEST_F(NetworkExtensionsTest, ClosesTheLobbiesOfAMatchmakerThatLeaves) {
     matchmakers.remove(added);
     EXPECT_EQ(host->getState(), Lobby::State::Closed);
     EXPECT_EQ(guest->getState(), Lobby::State::Closed);
-    EXPECT_EQ(guest->getMessage(), "The matchmaker of the lobby left the app.");
+    EXPECT_EQ(describeFailure(*guest), "notOpen: The matchmaker of the lobby left the app.");
     EXPECT_EQ(describe(*guest).back(), "closed");
     EXPECT_EQ(matchmaker.getPlaceCount(), 0U);
 }
@@ -303,7 +310,7 @@ TEST_F(NetworkExtensionsTest, LeavesTheLobbyOnceItsHolderLetsItGo) {
     fixture.engine().getClient<MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), test::Owners::make(fixture.engine()));
     std::shared_ptr<Lobby> lobby = getNet().joinLobby("test.Lobbies", "CODE9");
     EXPECT_EQ(lobby->getState(), Lobby::State::Failed);
-    EXPECT_EQ(lobby->getMessage(), "No lobby has this ID or invite code.");
+    EXPECT_EQ(describeFailure(*lobby), "notFound: No lobby has this ID or invite code.");
     EXPECT_EQ(matchmaker.getPlaceCount(), 1U);
 
     lobby.reset();

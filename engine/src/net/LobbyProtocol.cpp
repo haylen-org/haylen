@@ -390,29 +390,29 @@ double LobbyProtocol::toNumber(const core::Variant& value) {
     return value.getKind() == core::Variant::Kind::Integer ? static_cast<double>(value.getInteger()) : value.getNumber();
 }
 
-std::string_view LobbyProtocol::describe(LobbyRefusal refusal) noexcept {
+Failure LobbyProtocol::describe(LobbyRefusal refusal) noexcept {
     switch (refusal) {
     case LobbyRefusal::Version:
-        return "The lobby server runs another version of Haylen. Build the server and the app with the same one.";
+        return {.code = Failure::Code::VersionMismatch, .message = "The lobby server runs another version of Haylen. Build the server and the app with the same one."};
     case LobbyRefusal::NotFound:
-        return "No lobby has this ID or invite code.";
+        return {.code = Failure::Code::NotFound, .message = "No lobby has this ID or invite code."};
     case LobbyRefusal::Full:
-        return "The lobby is full.";
+        return {.code = Failure::Code::LobbyFull, .message = "The lobby is full."};
     case LobbyRefusal::Entered:
-        return "The player is in this lobby already.";
+        return {.code = Failure::Code::Failed, .message = "The player is in this lobby already."};
     case LobbyRefusal::TooManyMembers:
-        return "The lobby asks for more members than its server takes.";
+        return {.code = Failure::Code::Failed, .message = "The lobby asks for more members than its server takes."};
     case LobbyRefusal::TooManyLobbies:
-        return "The player is in as many lobbies as the server lets one player join.";
+        return {.code = Failure::Code::Failed, .message = "The player is in as many lobbies as the server lets one player join."};
     case LobbyRefusal::ServerFull:
-        return "The server holds as many lobbies as it takes.";
+        return {.code = Failure::Code::ServerFull, .message = "The server holds as many lobbies as it takes."};
     case LobbyRefusal::TooMuchTraffic:
-        return "The player sent more bytes than the lobby server carries for one player, so it left the lobby.";
+        return {.code = Failure::Code::Failed, .message = "The player sent more bytes than the lobby server carries for one player, so it left the lobby."};
     case LobbyRefusal::TooManyFailedJoins:
-        return "Too many joins named no lobby. Wait a moment, check the invite code and join again.";
+        return {.code = Failure::Code::Busy, .message = "Too many joins named no lobby. Wait a moment, check the invite code and join again."};
     }
 
-    return "The lobby server refused the player.";
+    return {.message = "The lobby server refused the player."};
 }
 
 } // namespace haylen::net

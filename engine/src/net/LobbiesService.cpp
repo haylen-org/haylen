@@ -1,9 +1,11 @@
 #include "net/LobbiesService.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/LobbyConnection.hpp"
 #include "haylen/net/LobbyConnectionProvider.hpp"
 #include "haylen/net/LobbyServer.hpp"
@@ -21,8 +23,9 @@ class LobbiesService::HeldConnection final : public LobbyConnectionProvider {
     [[nodiscard]] LobbyConnectionClient::State getState() noexcept override {
         return ContractArguments::toEnum<LobbyConnectionClient::State>(connection->getState());
     }
-    [[nodiscard]] std::string_view getMessage() noexcept override {
-        return connection->getMessage();
+    [[nodiscard]] LobbyConnectionClient::Failure getFailure() noexcept override {
+        const std::optional<Failure>& failure = connection->getFailure();
+        return failure ? LobbyConnectionClient::Failure{.code = failure->code, .message = failure->message} : LobbyConnectionClient::Failure{};
     }
 
     // Releasing the object destroys it.

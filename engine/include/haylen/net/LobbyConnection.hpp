@@ -21,6 +21,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/net/DirectSession.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/LobbyClient.hpp"
 #include "haylen/net/MatchmakerClient.hpp"
 #include "haylen/net/Peer.hpp"
@@ -77,9 +78,9 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
         return state;
     }
 
-    // The sentence that says why the connection closed, and an empty text before.
-    [[nodiscard]] const std::string& getMessage() const noexcept {
-        return message;
+    // Why the connection closed by itself, and nothing while it lasts and once the app closed it.
+    [[nodiscard]] const std::optional<Failure>& getFailure() const noexcept {
+        return failure;
     }
 
     // Ends once the connection closed, for whoever registered its matchmaker and its transport.
@@ -107,7 +108,9 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     friend class LobbyPlace;
     friend class LobbyTransport;
 
-    static constexpr std::string_view kEnded = "The connection to the lobby server ended.";
+    // Every sentence of a failure lives as long as the program.
+    static constexpr Failure kEnded{.code = Failure::Code::Failed, .message = "The connection to the lobby server ended."};
+    static constexpr Failure kForgotten{.code = Failure::Code::SessionExpired, .message = "The lobby server no longer knows the player, so its lobbies ended."};
     static constexpr double kMillisecondsPerSecond = 1000.0;
 
     LobbyConnection(Peer value, const Options& settings);
@@ -135,8 +138,8 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     void loseServer();
     [[nodiscard]] std::vector<std::uint32_t> getPlaceNumbers() const;
     void read(std::span<const std::byte> data, Peer::Channel channel);
-    void answerSearch(std::uint32_t request, std::span<const HaylenNetMatchmakerLobbyInfo> lobbies, std::string_view failure);
-    void finish(std::string reason);
+    void answerSearch(std::uint32_t request, std::span<const HaylenNetMatchmakerLobbyInfo> lobbies, const std::optional<Failure>& refused);
+    void finish(const Failure& reason);
     void requireOpen() const;
 
     // Tells whoever holds a place or waits for an answer. A listener that fails keeps neither the rest of the message nor the ones after it from being read, and the update throws its failure once it read them all.
@@ -155,7 +158,7 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
 
     Options options;
     State state = State::Connecting;
-    std::string message;
+    std::optional<Failure> failure;
     std::unique_ptr<LobbyMatchmaker> matchmaker;
     std::unique_ptr<LobbyTransport> transport;
     std::optional<Peer> peer;
@@ -179,7 +182,7 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
 
     // Whether the app itself closes the connection, which also ends the players that its peers reach directly.
     bool closing = false;
-    std::optional<std::string> ending;
+    std::optional<Failure> ending;
     std::vector<std::unique_ptr<LobbyPlace>> removedPlaces;
     std::vector<std::unique_ptr<LobbyPeer>> removedPeers;
     std::vector<std::exception_ptr> failures;

@@ -2087,7 +2087,7 @@ function Lobbies.enter(lobby, events)
     local place = setmetatable({lobby = lobby, member = 'seat-' .. Lobbies.seats, events = events}, Place)
     lobby.owner = lobby.owner or place.member
 
-    events({kind = 'entered', lobby = lobby.id, code = lobby.id, member = place.member, maxMembers = lobby.maxMembers, data = lobby.data})
+    events({kind = 'entered', lobby = lobby.id, inviteCode = lobby.id, member = place.member, maxMembers = lobby.maxMembers, data = lobby.data})
     events({kind = 'ownerChanged', member = lobby.owner})
     for _, other in ipairs(lobby.places) do
         events({kind = 'joined', member = other.member, name = other.member})
@@ -2146,7 +2146,7 @@ function TableTop:joinLobby(id, events)
         return Lobbies.enter(lobby, events)
     end
 
-    events({kind = 'failed', message = lobby and 'The lobby is full.' or 'No lobby has this ID.'})
+    events({kind = 'failed', code = lobby and 'lobbyFull' or 'notFound', message = lobby and 'The lobby is full.' or 'No lobby has this ID.'})
     return setmetatable({}, Place)
 end
 

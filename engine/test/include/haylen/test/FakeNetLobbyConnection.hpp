@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e1cfbc6dd0cc5def23ccbc1f27eca70ab81307cabaca31591b3a0395f8ef4f1f`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `45a6ce0454fee19caf2bf3388c2bd6676defe0284ddef391e02dc06b5ba2ccb8`.
 #pragma once
 
 #include <functional>
@@ -14,7 +14,7 @@ class FakeNetLobbyConnection final : public haylen::net::LobbyConnectionProvider
   public:
     struct Answers {
         std::function<haylen::net::LobbyConnectionClient::State()> getState;
-        std::function<std::string_view()> getMessage;
+        std::function<haylen::net::LobbyConnectionClient::Failure()> getFailure;
         std::function<void()> release;
     };
 
@@ -29,10 +29,10 @@ class FakeNetLobbyConnection final : public haylen::net::LobbyConnectionProvider
         return {};
     }
 
-    [[nodiscard]] std::string_view getMessage() noexcept override {
-        calls.emplace_back("getMessage");
-        if (answers.getMessage) {
-            return answers.getMessage();
+    [[nodiscard]] haylen::net::LobbyConnectionClient::Failure getFailure() noexcept override {
+        calls.emplace_back("getFailure");
+        if (answers.getFailure) {
+            return answers.getFailure();
         }
         return {};
     }

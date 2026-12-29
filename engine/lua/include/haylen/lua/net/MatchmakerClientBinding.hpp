@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9f860f02b780d5328f2ace5268cd2d2bc4776bae9b2f3ead1e7fb8b275e59cf9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2178631f829c324dd4eac0b67234a68a34b68283be2ea1b8582a642d7fe0755e`.
 #pragma once
 
 #include <array>
@@ -87,13 +87,13 @@ class MatchmakerClientBinding final {
     }
 
     static void pushNetLobbyEvent(lua_State* L, const haylen::net::LobbyClient::Event& value) {
-        lua_createtable(L, 0, 9);
+        lua_createtable(L, 0, 10);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.lobby);
         lua_setfield(L, -2, "lobby");
-        haylen::lua::Stack::push(L, value.code);
-        lua_setfield(L, -2, "code");
+        haylen::lua::Stack::push(L, value.inviteCode);
+        lua_setfield(L, -2, "inviteCode");
         haylen::lua::Stack::push(L, value.member);
         lua_setfield(L, -2, "member");
         haylen::lua::Stack::push(L, value.name);
@@ -102,6 +102,8 @@ class MatchmakerClientBinding final {
         lua_setfield(L, -2, "maxMembers");
         haylen::lua::VariantConverter::push(L, value.data);
         lua_setfield(L, -2, "data");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
         haylen::lua::Stack::push(L, value.connected);

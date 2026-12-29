@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `899bdd56a878b79ef9e5ca1352c0fe40682b89635432bb7288b1ceff953126e6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3c73967eb994ccfa7c05fc827107462fdc5dfcb18a8dcd4db9baae84052afe56`.
 #pragma once
 
 #include <exception>
@@ -9,6 +9,7 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/net/FailureCode.hpp"
 #include "haylen/net/LobbyConnectionClient.hpp"
 #include "haylen/net/LobbyConnectionProvider.hpp"
 
@@ -26,7 +27,7 @@ class ScriptedLobbyConnectionProvider final : public haylen::net::LobbyConnectio
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"getState", "getMessage"});
+        return nameMissing(L, index, {"getState", "getFailure"});
     }
 
     [[nodiscard]] haylen::net::LobbyConnectionClient::State getState() noexcept override {
@@ -44,14 +45,14 @@ class ScriptedLobbyConnectionProvider final : public haylen::net::LobbyConnectio
         return result;
     }
 
-    [[nodiscard]] std::string_view getMessage() noexcept override {
+    [[nodiscard]] haylen::net::LobbyConnectionClient::Failure getFailure() noexcept override {
         results.clear();
-        std::string_view result{};
+        haylen::net::LobbyConnectionClient::Failure result{};
         try {
             // clang-format off
-            runMethod("getMessage", [&](lua_State* L) {
+            runMethod("getFailure", [&](lua_State* L) {
                 callMethod(L, 0, 1);
-                result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+                result = readNetLobbyConnectionFailure(L, -1, results);
             });
             // clang-format on
         } catch (const std::exception& failure) {
@@ -76,6 +77,15 @@ class ScriptedLobbyConnectionProvider final : public haylen::net::LobbyConnectio
     }
 
   private:
+    [[nodiscard]] static haylen::net::LobbyConnectionClient::Failure readNetLobbyConnectionFailure(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::net::LobbyConnectionClient::Failure result;
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = haylen::lua::Stack::read<haylen::net::FailureCode>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
     haylen::lua::ContractValues::Storage results;
 };
 

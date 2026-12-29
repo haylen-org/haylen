@@ -972,7 +972,7 @@ function MatchScene:ui()
     graphics2d.beginScreen()
     if not self.match then
         local ended = self.lobby.state == 'failed' or self.lobby.state == 'closed'
-        graphics2d.drawText(nil, ended and self.lobby.message or 'Invite code ' .. self.lobby.code, 40, 40, {size = 32})
+        graphics2d.drawText(nil, ended and self.lobby.failure.message or 'Invite code ' .. self.lobby.inviteCode, 40, 40, {size = 32})
         return
     end
 

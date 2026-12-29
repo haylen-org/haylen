@@ -34,7 +34,7 @@ class LobbyConnectionBinding final {
     static int connectLobbies(lua_State* L);
     static int close(lua_State* L);
     static int getState(lua_State* L);
-    static int getMessage(lua_State* L);
+    static int getFailure(lua_State* L);
 };
 
 } // namespace haylen::lua::net

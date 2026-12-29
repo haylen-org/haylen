@@ -16,13 +16,15 @@
         {"name": "busy", "documentation": "The other side takes nothing more until it caught up."},
         {"name": "badData", "documentation": "The other side sent bytes that break the form of its protocol."},
         {"name": "serverFull", "documentation": "The server holds as many players as it takes."},
-        {"name": "versionMismatch", "documentation": "The server speaks another version of the protocol of sessions."},
+        {"name": "versionMismatch", "documentation": "The other side runs another version."},
         {"name": "sessionExpired", "documentation": "The time to join again as the same player ran out."},
         {"name": "serverMismatch", "documentation": "The server is not the one that the key of the session names."},
         {"name": "tokenRequired", "documentation": "The server takes only players with a connect token."},
         {"name": "tokenInvalid", "documentation": "The connect token carries another signature or names another server."},
         {"name": "tokenExpired", "documentation": "The connect token expired."},
-        {"name": "tokenUsed", "documentation": "A player joined with the connect token before."}
+        {"name": "tokenUsed", "documentation": "A player joined with the connect token before."},
+        {"name": "notFound", "documentation": "No lobby has the ID or the invite code."},
+        {"name": "lobbyFull", "documentation": "The lobby holds as many members as it takes."}
       ]
     }
   ],
@@ -792,7 +794,7 @@
               "documentation": "The ID of the lobby, which `entered` carries."
             },
             {
-              "name": "code",
+              "name": "inviteCode",
               "type": "string",
               "documentation": "The code that invites a player to the lobby, which `entered` carries, or an empty text when the matchmaker has no codes."
             },
@@ -817,9 +819,14 @@
               "documentation": "The data of the lobby, a map of texts, numbers and booleans, which `entered` and `dataChanged` carry."
             },
             {
+              "name": "code",
+              "type": "enum<FailureCode>",
+              "documentation": "Why the kinds `failed` and `closed` happened, such as `lobbyFull`."
+            },
+            {
               "name": "message",
               "type": "string",
-              "documentation": "The sentence of `failed` and the reason of `closed`."
+              "documentation": "The sentence of `failed` and `closed`."
             },
             {
               "name": "connected",
@@ -871,6 +878,16 @@
           ]
         }
       ],
+      "structs": [
+        {
+          "name": "Failure",
+          "documentation": "Why a connection closed.",
+          "fields": [
+            {"name": "code", "type": "enum<FailureCode>", "documentation": "The code that apps compare, such as `timeout`."},
+            {"name": "message", "type": "string", "documentation": "The sentence, or an empty text while the connection lasts and once its holder closed it."}
+          ]
+        }
+      ],
       "functions": [
         {
           "name": "getState",
@@ -881,12 +898,12 @@
           "returns": {"type": "enum<State>", "documentation": "The state."}
         },
         {
-          "name": "getMessage",
-          "documentation": "Returns the sentence that says why the connection closed.",
+          "name": "getFailure",
+          "documentation": "Returns why the connection closed by itself.",
           "thread": "frame",
           "errors": [],
           "parameters": [],
-          "returns": {"type": "string", "documentation": "The sentence, which stays valid until the next call of the connection, or an empty text while it lasts."}
+          "returns": {"type": "struct<Failure>", "documentation": "The failure, which stays valid until the next call of the connection."}
         },
         {
           "name": "release",

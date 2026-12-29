@@ -42,7 +42,7 @@ void LobbyPlace::hear(const LobbyProtocol::Message& message) {
         member = message.member;
         data = message.data;
         const std::string name = std::to_string(member);
-        report({.kind = LobbyClient::EventKind::Entered, .lobby = message.text, .code = message.code, .member = name, .maxMembers = message.count, .data = message.data});
+        report({.kind = LobbyClient::EventKind::Entered, .lobby = message.text, .inviteCode = message.code, .member = name, .maxMembers = message.count, .data = message.data});
         return;
     }
     case LobbyProtocol::Kind::Refused:
@@ -190,14 +190,14 @@ void LobbyPlace::hearPeer(const LobbyProtocol::Message& message) {
     }
 }
 
-void LobbyPlace::finish(std::string_view reason) {
+void LobbyPlace::finish(const Failure& failure) {
     const LobbyClient::EventKind kind = state == State::Entered ? LobbyClient::EventKind::Closed : LobbyClient::EventKind::Failed;
     state = State::Ended;
     lost = false;
-    report({.kind = kind, .message = reason});
+    report({.kind = kind, .code = failure.code, .message = failure.message});
 }
 
-void LobbyPlace::end(std::string_view reason) {
+void LobbyPlace::end(const Failure& failure) {
     if (state == State::Ended) {
         return;
     }
@@ -206,10 +206,10 @@ void LobbyPlace::end(std::string_view reason) {
         held->end();
     }
 
-    finish(reason);
+    finish(failure);
 }
 
-void LobbyPlace::detach(std::string_view reason) {
+void LobbyPlace::detach(const Failure& failure) {
     if (state == State::Ended) {
         return;
     }
@@ -218,12 +218,12 @@ void LobbyPlace::detach(std::string_view reason) {
         held->detach();
     }
 
-    finish(reason);
+    finish(failure);
 }
 
-void LobbyPlace::loseServer(std::string_view reason) {
+void LobbyPlace::loseServer(const Failure& failure) {
     if (state != State::Entered) {
-        end(reason);
+        end(failure);
         return;
     }
 

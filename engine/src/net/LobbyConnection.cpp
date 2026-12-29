@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
-#include "haylen/core/Failure.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/net/Failure.hpp"
@@ -110,7 +109,7 @@ void LobbyConnection::endWait() {
 
     connectingSince = connectingSince.value_or(time);
     if (time - *connectingSince >= options.connectTimeout) {
-        ending = "The lobby server did not answer.";
+        ending = {.code = Failure::Code::Timeout, .message = "The lobby server did not answer."};
     }
 }
 
@@ -129,7 +128,7 @@ void LobbyConnection::close() {
     }
 
     closing = true;
-    finish("The app closed the connection to the lobby server.");
+    finish({.code = Failure::Code::NotOpen, .message = "The app closed the connection to the lobby server."});
 }
 
 void LobbyConnection::hear(const Peer::Event& event) {
@@ -143,7 +142,7 @@ void LobbyConnection::hear(const Peer::Event& event) {
         return;
     case Peer::EventKind::Left:
         if (state == State::Connecting) {
-            ending = "The lobby server did not answer.";
+            ending = {.code = Failure::Code::Failed, .message = "The lobby server did not answer."};
         } else if (resumeWindow <= 0.0) {
             ending = kEnded;
         } else {
@@ -179,7 +178,7 @@ void LobbyConnection::hearGreeting(std::uint32_t player, std::string value, doub
     state = State::Open;
     for (const std::uint32_t place : getPlaceNumbers()) {
         if (const auto found = places.find(place); found != places.end() && found->second->isLost()) {
-            found->second->detach(again ? kEnded : "The lobby server no longer knows the player, so its lobbies ended.");
+            found->second->detach(again ? kEnded : kForgotten);
         }
     }
 }
@@ -245,7 +244,7 @@ void LobbyConnection::read(std::span<const std::byte> data, Peer::Channel channe
                 lobbies.push_back(MatchmakerClient::LobbyInfo::toC({.id = lobby.lobby, .memberCount = lobby.members, .maxMembers = lobby.maxMembers, .data = lobby.data}));
             }
 
-            answerSearch(received.place, lobbies, {});
+            answerSearch(received.place, lobbies, std::nullopt);
             return;
         }
 
@@ -260,14 +259,15 @@ void LobbyConnection::read(std::span<const std::byte> data, Peer::Channel channe
             sendWritten();
         }
     } catch (const std::invalid_argument&) {
-        ending = "The lobby server sent a message that this version of Haylen does not understand.";
+        ending = {.code = Failure::Code::BadData, .message = "The lobby server sent a message that this version of Haylen does not understand."};
     }
 }
 
-void LobbyConnection::answerSearch(std::uint32_t request, std::span<const HaylenNetMatchmakerLobbyInfo> lobbies, std::string_view failure) {
+void LobbyConnection::answerSearch(std::uint32_t request, std::span<const HaylenNetMatchmakerLobbyInfo> lobbies, const std::optional<Failure>& refused) {
     auto search = searches.extract(request);
     if (!search.empty()) {
-        report(search.mapped(), MatchmakerClient::Found::toC({.lobbies = lobbies, .code = failure.empty() ? std::string_view() : core::Failure::kFailed, .message = failure}).header);
+        const std::string_view code = refused ? core::EnumNames<Failure::Code>::name(refused->code) : std::string_view();
+        report(search.mapped(), MatchmakerClient::Found::toC({.lobbies = lobbies, .code = code, .message = refused ? refused->message : std::string_view()}).header);
     }
 }
 
@@ -286,25 +286,28 @@ void LobbyConnection::raiseFailures() {
 }
 
 // Whoever waits for an answer or holds a place hears the reason. The peers see the members leave that the server carried, and all of them once the app itself closed the connection, whose server then hears that the player leaves.
-void LobbyConnection::finish(std::string reason) {
+void LobbyConnection::finish(const Failure& reason) {
     if (state == State::Closed) {
         return;
     }
 
     if (updating) {
-        ending = std::move(reason);
+        ending = reason;
         return;
     }
 
     const std::shared_ptr<LobbyConnection> held = shared_from_this();
     const bool lost = state == State::Reconnecting;
     state = State::Closed;
-    message = std::move(reason);
+    if (!closing) {
+        failure = reason;
+    }
+
     outbox->close();
     peer.reset();
     updating = true;
     while (!searches.empty()) {
-        answerSearch(searches.begin()->first, {}, message);
+        answerSearch(searches.begin()->first, {}, reason);
     }
 
     for (const std::uint32_t place : getPlaceNumbers()) {
@@ -314,9 +317,9 @@ void LobbyConnection::finish(std::string reason) {
         }
 
         if (lost && !closing) {
-            found->second->detach(message);
+            found->second->detach(reason);
         } else {
-            found->second->end(message);
+            found->second->end(reason);
         }
     }
 

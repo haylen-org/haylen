@@ -586,12 +586,12 @@ Hosts a new lobby on the matchmaker that a plugin added under the name `matchmak
 local net = require('haylen.net')
 
 local lobby = net.hostLobby('store-network.Lobbies', {maxMembers = 2, visibility = 'friends', data = {mode = 'duel'}})
-print(lobby.state, lobby.code)
+print(lobby.state, lobby.inviteCode)
 ```
 
 ### net.joinLobby(matchmaker, lobby, options)
 
-Joins the lobby with the ID or the invite code `lobby` on the matchmaker of the name `matchmaker` and returns the [`Lobby`](#lobby) of the player. It starts in the state `'entering'` and turns `'entered'` once the player is in, or `'failed'`, such as for a lobby that is full or gone, with the reason in [`lobby.message`](#lobbymessage). The table `options` is optional.
+Joins the lobby with the ID or the invite code `lobby` on the matchmaker of the name `matchmaker` and returns the [`Lobby`](#lobby) of the player. It starts in the state `'entering'` and turns `'entered'` once the player is in, or `'failed'`, such as for a lobby that is full or gone, with the reason in [`lobby.failure`](#lobbyfailure). The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -602,7 +602,7 @@ local net = require('haylen.net')
 
 local lobby = net.joinLobby('store-network.Lobbies', 'K7QX')
 if lobby.state == 'failed' then
-    print(lobby.message)
+    print(lobby.failure.message)
 end
 ```
 
@@ -2390,18 +2390,18 @@ A `Lobby`, named `haylen.Lobby` in messages, is the place of the player in a lob
 
 ### lobby:receive()
 
-Returns the list of the events that arrived since the last call, in the order they arrived. Each event is a table with `kind`, and with `member`, `name`, `message` and `connected` where the kind carries them. Once it entered, a lobby reports `ownerChanged` and then `joined` for every member, its own player among them, before anything else.
+Returns the list of the events that arrived since the last call, in the order they arrived. Each event is a table with `kind`, and with `member`, `name`, `connected`, `code` and `message` where the kind carries them. Once it entered, a lobby reports `ownerChanged` and then `joined` for every member, its own player among them, before anything else.
 
 | Kind | Meaning |
 | --- | --- |
 | `'entered'` | The player is in the lobby, and `member` is the ID of its member. |
-| `'failed'` | The matchmaker could not make or join the lobby. The field `message` says why, and `code` is `'failed'`. |
+| `'failed'` | The matchmaker could not make or join the lobby. The fields `code` and `message` say why. |
 | `'joined'` | The member `member` with the name `name` came in. |
 | `'left'` | The member `member` left. |
 | `'dataChanged'` | The owner replaced the data, which [`lobby.data`](#lobbydata) holds. |
 | `'ownerChanged'` | The member `member` owns the lobby. |
 | `'connectionChanged'` | The member `member` lost its connection to the matchmaker, with `connected` set to `false`, or came back, with `connected` set to `true`. |
-| `'closed'` | The matchmaker closed the lobby or left the app, and `message` says why. |
+| `'closed'` | The matchmaker closed the lobby or left the app, and `code` and `message` say why. |
 
 ```lua
 for _, event in ipairs(lobby:receive()) do
@@ -2411,21 +2411,21 @@ for _, event in ipairs(lobby:receive()) do
 end
 ```
 
-The lobbies of a [lobby server](#lobbyserver) fail or close with these sentences.
+The lobbies of a [lobby server](#lobbyserver) fail or close with these codes and sentences.
 
-| Sentence | Cause |
-| --- | --- |
-| `No lobby has this ID or invite code.` | The lobby ended, or the text was typed wrong. |
-| `The lobby is full.` | The lobby holds its `maxMembers`. |
-| `The player is in this lobby already.` | The player joined the lobby twice. |
-| `The lobby asks for more members than its server takes.` | The `maxMembers` of the lobby is above the one of the server. |
-| `The player is in as many lobbies as the server lets one player join.` | The player is in `maxLobbiesPerPlayer` lobbies. |
-| `The server holds as many lobbies as it takes.` | The server holds `maxLobbies` lobbies. |
-| `The player sent more bytes than the lobby server carries for one player, so it left the lobby.` | What the player sent passed `maxBytesPerSecond`. |
-| `Too many joins named no lobby. Wait a moment, check the invite code and join again.` | The failed joins of the player or of its address passed `maxFailedJoinsPerMinute` or `maxAddressFailedJoinsPerMinute`. |
-| `The connection to the lobby server ended.` | The server or the network went away and did not come back in time, or the player broke the limits of the server. |
-| `The lobby server no longer knows the player, so its lobbies ended.` | The player came back after the `resumeWindow` of the server, or the server started again. |
-| `The app closed the connection to the lobby server.` | The connection closed or its owner ended. |
+| Code | Sentence | Cause |
+| --- | --- | --- |
+| `notFound` | `No lobby has this ID or invite code.` | The lobby ended, or the text was typed wrong. |
+| `lobbyFull` | `The lobby is full.` | The lobby holds its `maxMembers`. |
+| `failed` | `The player is in this lobby already.` | The player joined the lobby twice. |
+| `failed` | `The lobby asks for more members than its server takes.` | The `maxMembers` of the lobby is above the one of the server. |
+| `failed` | `The player is in as many lobbies as the server lets one player join.` | The player is in `maxLobbiesPerPlayer` lobbies. |
+| `serverFull` | `The server holds as many lobbies as it takes.` | The server holds `maxLobbies` lobbies. |
+| `failed` | `The player sent more bytes than the lobby server carries for one player, so it left the lobby.` | What the player sent passed `maxBytesPerSecond`. |
+| `busy` | `Too many joins named no lobby. Wait a moment, check the invite code and join again.` | The failed joins of the player or of its address passed `maxFailedJoinsPerMinute` or `maxAddressFailedJoinsPerMinute`. |
+| `failed` | `The connection to the lobby server ended.` | The server or the network went away and did not come back in time, or the player broke the limits of the server. |
+| `sessionExpired` | `The lobby server no longer knows the player, so its lobbies ended.` | The player came back after the `resumeWindow` of the server, or the server started again. |
+| `notOpen` | `The app closed the connection to the lobby server.` | The connection closed or its owner ended. |
 
 ### lobby:replaceData(data)
 
@@ -2461,12 +2461,12 @@ Read-only string with the ID of the lobby, which searches report, or an empty st
 print(lobby.id)
 ```
 
-#### lobby.code
+#### lobby.inviteCode
 
 Read-only string with the invite code of the lobby that other players join by, or an empty string where the matchmaker has none.
 
 ```lua
-print('Join with ' .. lobby.code .. '.')
+print('Join with ' .. lobby.inviteCode .. '.')
 ```
 
 #### lobby.owner
@@ -2511,9 +2511,9 @@ for _, member in ipairs(lobby.members) do
 end
 ```
 
-#### lobby.message
+#### lobby.failure
 
-Read-only string with the reason of a lobby that failed or that closed by itself, or an empty string.
+Read-only table `{code, message}` that says why the lobby failed or closed by itself, or `nil`. The table of [`lobby:receive`](#lobbyreceive) lists the codes and the sentences of a lobby server.
 
 ```lua
 if lobby.state == 'failed' then
@@ -2574,19 +2574,19 @@ Read-only string: `'connecting'` until the server answers, `'open'`, `'reconnect
 print(connection.state) -- open
 ```
 
-#### connection.message
+#### connection.failure
 
-Read-only string with the reason of a connection that closed, or an empty string. Besides the last two sentences that [`lobby:receive`](#lobbyreceive) lists, it is one of these.
+Read-only table `{code, message}` that says why the connection closed by itself, or `nil` while it lasts and once the app closed it. Besides `The connection to the lobby server ended.`, it is one of these. A connection that the network refused at once has the code `failed`.
 
-| Sentence | Cause |
-| --- | --- |
-| `The lobby server did not answer.` | The connection of the peer failed, or it reached no server within `timeout`. |
-| `The lobby server runs another version of Haylen. Build the server and the app with the same one.` | The two speak different versions of the protocol of lobbies. |
-| `The lobby server sent a message that this version of Haylen does not understand.` | The server of the address is no lobby server. |
+| Code | Sentence | Cause |
+| --- | --- | --- |
+| `timeout` | `The lobby server did not answer.` | The connection of the peer failed, or it reached no server within `connectTimeout`. |
+| `versionMismatch` | `The lobby server runs another version of Haylen. Build the server and the app with the same one.` | The two speak different versions of the protocol of lobbies. |
+| `badData` | `The lobby server sent a message that this version of Haylen does not understand.` | The server of the address is no lobby server. |
 
 ```lua
 if connection.state == 'closed' then
-    print(connection.message)
+    print(connection.failure and connection.failure.message or 'The app left.')
 end
 ```
 
@@ -2654,11 +2654,12 @@ end
 | `cancelled` | The owner or the cancellation of a call ended first, or the player turned the sign-in down. |
 | `failed` | Any other failure, such as a refused connection, a host that does not resolve or a port that another program holds. |
 | `invalid` | The call got a value that it does not take, such as an unknown option, an address of another scheme or broken bytes of MessagePack, or it does not fit the state of its object, such as a second peer of a session that holds one. |
-| `notFound` | The peer does not reach the player, or no plugin added a transport, a matchmaker or an authenticator of the name. |
+| `lobbyFull` | The lobby holds as many members as it takes. |
+| `notFound` | The peer does not reach the player, no lobby has the ID or the invite code, or no plugin added a transport, a matchmaker or an authenticator of the name. |
 | `notOpen` | The socket, the session, the stream, the peer or the lobby is not open, since it still connects or since it ended. |
-| `serverFull` | The server of a UDP session holds as many players as it takes. |
+| `serverFull` | The server of a UDP session holds as many players as it takes, or a lobby server as many lobbies. |
 | `serverMismatch` | The server of a UDP session is not the one that the key in `serverKey` names, or has no static key. |
-| `sessionExpired` | The server of a UDP session no longer knows the session, since the time to join it again ran out. |
+| `sessionExpired` | The server of a UDP session or of a lobby no longer knows the player, since the time to come back ran out. |
 | `timeout` | The other side did not answer in time. |
 | `tokenExpired` | The connect token of a UDP session expired. |
 | `tokenInvalid` | The connect token carries another signature or names another server. |
@@ -2666,7 +2667,7 @@ end
 | `tokenUsed` | A player joined with the connect token before. |
 | `tooLarge` | The bytes are more than one message, one datagram, one ping or one close reason carries, or a message of the server passed `maxMessageSize`. |
 | `unsupported` | The platform lacks what the call needs, such as a WebTransport client, WebRTC connections or ping frames. |
-| `versionMismatch` | The server of a UDP session speaks another version of its protocol, or another version of Haylen made the recording of `net.newReplay`. |
+| `versionMismatch` | The server of a UDP session or of lobbies speaks another version of its protocol, or another version of Haylen made the recording of `net.newReplay`. |
 
 A plugin that provides a transport, a matchmaker or an authenticator may add codes of its own, which start with its id, such as `store-network.banned`. An argument of another type, such as a number where a table goes, is a mistake in the code and raises the plain error of Lua, `bad argument #<n> to '<function>'`.
 

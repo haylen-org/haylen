@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `58c9194e190696f69c6396de36b601541a36b9af08aab03547c32d38c6d01a5d`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `98411ba8ceff55a748838a4145065f63f6186558f8982dfd0a919ae982cd73ff`.
 #pragma once
 
 #include <array>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/net/FailureCode.hpp"
 
 namespace haylen::net {
 
@@ -36,11 +37,12 @@ class LobbyClient final {
 
         LobbyClient::EventKind kind{};
         std::string_view lobby{};
-        std::string_view code{};
+        std::string_view inviteCode{};
         std::string_view member{};
         std::string_view name{};
         std::uint32_t maxMembers{};
         haylen::core::Variant data{};
+        FailureCode code{};
         std::string_view message{};
         bool connected{};
         const HaylenStruct* next = nullptr;
@@ -51,11 +53,12 @@ class LobbyClient final {
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.lobby = haylen::core::ContractValues::toC(value.lobby);
-            result.code = haylen::core::ContractValues::toC(value.code);
+            result.inviteCode = haylen::core::ContractValues::toC(value.inviteCode);
             result.member = haylen::core::ContractValues::toC(value.member);
             result.name = haylen::core::ContractValues::toC(value.name);
             result.maxMembers = value.maxMembers;
             result.data = haylen::core::ContractValues::toC(value.data);
+            result.code = static_cast<std::uint32_t>(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             result.connected = value.connected;
             return result;
@@ -64,11 +67,12 @@ class LobbyClient final {
             Event result;
             result.kind = static_cast<LobbyClient::EventKind>(value.kind);
             result.lobby = haylen::core::ContractValues::fromC(value.lobby);
-            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.inviteCode = haylen::core::ContractValues::fromC(value.inviteCode);
             result.member = haylen::core::ContractValues::fromC(value.member);
             result.name = haylen::core::ContractValues::fromC(value.name);
             result.maxMembers = value.maxMembers;
             result.data = haylen::core::ContractValues::fromC(value.data);
+            result.code = static_cast<FailureCode>(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.connected = value.connected;
             result.next = value.header.next;

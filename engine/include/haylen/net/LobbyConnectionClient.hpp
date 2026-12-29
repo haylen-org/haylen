@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `0d68ffea3ba225b6a17d8bd2cf6d510a5aa11bedfd7bc6a69922a894ad39b11a`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `83072929112634a0dcde6907733728f7015a32d3bf389d8dff235acf8b5d769a`.
 #pragma once
 
 #include <array>
@@ -10,6 +10,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/net/FailureCode.hpp"
 
 namespace haylen::net {
 
@@ -22,6 +23,32 @@ class LobbyConnectionClient final {
         Open,
         Closed,
         Reconnecting,
+    };
+
+    // Why a connection closed.
+    struct Failure {
+        static constexpr std::uint64_t kType = HAYLEN_NET_LOBBY_CONNECTION_FAILURE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.LobbyConnection.Failure";
+
+        FailureCode code{};
+        std::string_view message{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetLobbyConnectionFailure toC(const Failure& value) noexcept {
+            HaylenNetLobbyConnectionFailure result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.code = static_cast<std::uint32_t>(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
+            return result;
+        }
+        [[nodiscard]] static Failure fromC(const HaylenNetLobbyConnectionFailure& value) noexcept {
+            Failure result;
+            result.code = static_cast<FailureCode>(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
+            result.next = value.header.next;
+            return result;
+        }
     };
 
     static constexpr std::string_view kName = "haylen.net.LobbyConnection";
@@ -41,8 +68,8 @@ class LobbyConnectionClient final {
         if (table->getState == nullptr) {
             return "the function \"getState\"";
         }
-        if (table->getMessage == nullptr) {
-            return "the function \"getMessage\"";
+        if (table->getFailure == nullptr) {
+            return "the function \"getFailure\"";
         }
         if (table->release == nullptr) {
             return "the function \"release\"";
@@ -54,8 +81,10 @@ class LobbyConnectionClient final {
         return static_cast<LobbyConnectionClient::State>(table->getState(self));
     }
 
-    [[nodiscard]] std::string_view getMessage() const noexcept {
-        return haylen::core::ContractValues::fromC(table->getMessage(self));
+    [[nodiscard]] LobbyConnectionClient::Failure getFailure() const noexcept {
+        HaylenNetLobbyConnectionFailure result{};
+        table->getFailure(self, &result);
+        return LobbyConnectionClient::Failure::fromC(result);
     }
 
     void release() const noexcept {

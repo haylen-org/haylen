@@ -54,9 +54,9 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
 
     EXPECT_EQ(fixture.lua("local joined = server:receive()[1] return joined.kind .. ' ' .. joined.player .. ' ' .. client.role"), "joined 2 client");
     EXPECT_EQ(fixture.lua("return #found .. ' ' .. found[1].id .. ' ' .. found[1].memberCount .. ' ' .. found[1].maxMembers .. ' ' .. found[1].data.mode"), "1 room-1 1 2 race");
-    EXPECT_EQ(fixture.lua("return host.state .. ' ' .. host.id .. ' ' .. host.code .. ' ' .. host.owner .. ' ' .. host.localMember .. ' ' .. host.maxMembers"), "entered room-1 CODE1 player-1 player-1 2");
+    EXPECT_EQ(fixture.lua("return host.state .. ' ' .. host.id .. ' ' .. host.inviteCode .. ' ' .. host.owner .. ' ' .. host.localMember .. ' ' .. host.maxMembers"), "entered room-1 CODE1 player-1 player-1 2");
 
-    fixture.runLua("guest = net.joinLobby('test.Lobbies', host.code) host:receive()");
+    fixture.runLua("guest = net.joinLobby('test.Lobbies', host.inviteCode) host:receive()");
     EXPECT_EQ(fixture.lua("local kinds = {} for _, event in ipairs(guest:receive()) do kinds[#kinds + 1] = event.kind .. ':' .. event.member end return table.concat(kinds, ' ')"), "entered:player-2 ownerChanged:player-1 joined:player-1 joined:player-2");
     EXPECT_EQ(fixture.lua("return #guest.members .. ' ' .. guest.members[2].name .. ' ' .. guest.data.mode"), "2 Player 2 race");
 
@@ -64,7 +64,7 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
     EXPECT_EQ(fixture.lua("local kinds = {} for _, event in ipairs(guest:receive()) do kinds[#kinds + 1] = event.kind end return table.concat(kinds, ' ') .. ' ' .. guest.data.round .. ' ' .. guest.owner .. ' ' .. host.state"), "dataChanged left ownerChanged 2 player-2 closed");
 
     fixture.runLua("late = net.joinLobby('test.Lobbies', 'CODE7')");
-    EXPECT_EQ(fixture.lua("return late.state .. ': ' .. late.message"), "failed: No lobby has this ID or invite code.");
+    EXPECT_EQ(fixture.lua("return late.state .. ': ' .. late.failure.code .. ' ' .. late.failure.message"), "failed: notFound No lobby has this ID or invite code.");
     EXPECT_NE(fixture.lua("local _, failure = pcall(net.newPeer, 'test.Missing', 'server') return failure.code .. ': ' .. failure.message").find(R"(notFound: No transport is named "test.Missing". Add the plugin that provides it to the app.)"), std::string::npos);
     EXPECT_NE(fixture.lua("net.newPeer('test.Local', 'server', 5)").find("table expected, got number"), std::string::npos);
     EXPECT_NE(fixture.lua("net.hostLobby('test.Lobbies', {seats = 2})").find(R"(Unknown option "seats".)"), std::string::npos);
@@ -84,7 +84,7 @@ TEST_F(NetworkExtensionsTest, LeavesALobbyAndClosesAPeerWithTheirOwner) {
         options = nil
         host = net.hostLobby('test.Lobbies', {owner = match})
         stays = net.hostLobby('test.Lobbies')
-        guest = net.joinLobby('test.Lobbies', stays.code, {owner = match})
+        guest = net.joinLobby('test.Lobbies', stays.inviteCode, {owner = match})
         match = nil
         collectgarbage()
     )");
@@ -138,7 +138,7 @@ TEST_F(NetworkExtensionsTest, MeetsAndPlaysThroughALobbyServerFromLua) {
     };
     // clang-format on
     ASSERT_TRUE(playUntil("host.state == 'entered'"));
-    fixture.runLua("guest = net.joinLobby('test.Second', host.code)");
+    fixture.runLua("guest = net.joinLobby('test.Second', host.inviteCode)");
     ASSERT_TRUE(playUntil("#host.members == 2 and #guest.members == 2"));
     EXPECT_EQ(fixture.lua("return host.members[1].name .. ' ' .. host.members[2].name .. ' ' .. guest.data.mode .. ' ' .. first.state"), "Ana Bruno race open");
     fixture.runLua("host:replaceData({})");
@@ -231,7 +231,7 @@ TEST_F(NetworkExtensionsTest, PlaysDirectlyWithTheMembersOfALobbyFromLua) {
         host = net.hostLobby('test.First', {maxMembers = 2})
     )");
     ASSERT_TRUE(playUntil("host.state == 'entered'"));
-    fixture.runLua("guest = net.joinLobby('test.Second', host.code)");
+    fixture.runLua("guest = net.joinLobby('test.Second', host.inviteCode)");
     ASSERT_TRUE(playUntil("#host.members == 2 and guest.state == 'entered'"));
     fixture.runLua(R"(
         server = net.newPeer('test.First', 'server', {lobby = host.id})

@@ -59,7 +59,7 @@ void Lobby::close() noexcept {
 void Lobby::follow(const core::Lifetime& lifetime, const core::Lifetime& holder) {
     // clang-format off
     ending = core::ScopedConnection(lifetime.onEnd([this] {
-        apply({.kind = EventKind::Closed, .message = "The matchmaker of the lobby left the app."});
+        apply({.kind = EventKind::Closed, .code = Failure::Code::NotOpen, .message = "The matchmaker of the lobby left the app."});
         close();
     }));
     // clang-format on
@@ -88,14 +88,13 @@ void Lobby::apply(const LobbyClient::Event& event) {
     case EventKind::Entered:
         state = State::Entered;
         id = event.lobby;
-        code = event.code;
+        inviteCode = event.inviteCode;
         localMember = event.member;
         maxMembers = event.maxMembers;
         data = event.data;
         break;
     case EventKind::Failed:
-        state = State::Failed;
-        message = event.message;
+        end(State::Failed, event);
         break;
     case EventKind::Joined:
         members.push_back({.id = std::string(event.member), .name = std::string(event.name)});
@@ -116,12 +115,18 @@ void Lobby::apply(const LobbyClient::Event& event) {
 
         break;
     case EventKind::Closed:
-        state = State::Closed;
-        message = event.message;
+        end(State::Closed, event);
         break;
     }
 
-    events.push_back({.kind = event.kind, .member = std::string(event.member), .name = std::string(event.name), .message = std::string(event.message), .connected = event.connected});
+    events.push_back({.kind = event.kind, .member = std::string(event.member), .name = std::string(event.name), .code = event.code, .message = std::string(event.message), .connected = event.connected});
+}
+
+void Lobby::end(State value, const LobbyClient::Event& event) {
+    state = value;
+    failed = true;
+    failureCode = event.code;
+    failureMessage = event.message;
 }
 
 } // namespace haylen::net

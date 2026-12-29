@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/LobbyClient.hpp"
 #include "haylen/net/MatchmakerClient.hpp"
 
@@ -45,11 +47,12 @@ class Lobby final {
         bool connected = true;
     };
 
-    // What happened to the lobby: the member that joined, left or owns the lobby now, the name of a member that joined, whether the member is connected now, and the sentence of a failure or the reason of a close.
+    // What happened to the lobby: the member that joined, left or owns the lobby now, the name of a member that joined, whether the member is connected now, and why the lobby failed or closed.
     struct Event {
         EventKind kind = EventKind::Entered;
         std::string member;
         std::string name;
+        Failure::Code code = Failure::Code::Failed;
         std::string message;
         bool connected = false;
     };
@@ -73,8 +76,8 @@ class Lobby final {
         return id;
     }
 
-    [[nodiscard]] const std::string& getCode() const noexcept {
-        return code;
+    [[nodiscard]] const std::string& getInviteCode() const noexcept {
+        return inviteCode;
     }
 
     [[nodiscard]] const std::string& getOwner() const noexcept {
@@ -97,9 +100,9 @@ class Lobby final {
         return members;
     }
 
-    // The sentence of the failure or the reason of the close, and an empty text before either.
-    [[nodiscard]] const std::string& getMessage() const noexcept {
-        return message;
+    // Why the player could not enter the lobby or why it closed by itself, whose sentence stays valid while the lobby lives, and nothing before either.
+    [[nodiscard]] std::optional<Failure> getFailure() const noexcept {
+        return failed ? std::optional(Failure{.code = failureCode, .message = failureMessage}) : std::nullopt;
     }
 
     [[nodiscard]] bool hasEvents() const noexcept {
@@ -124,17 +127,20 @@ class Lobby final {
     // Closes the lobby once the lifetime of its matchmaker ends, while the matchmaker still lives, or the one of its holder.
     void follow(const core::Lifetime& lifetime, const core::Lifetime& holder);
     void apply(const LobbyClient::Event& event);
+    void end(State value, const LobbyClient::Event& event);
 
     LobbyClient client;
     State state = State::Entering;
     std::string id;
-    std::string code;
+    std::string inviteCode;
     std::string owner;
     std::string localMember;
     std::uint32_t maxMembers = 0;
     core::Variant data;
     std::vector<Member> members;
-    std::string message;
+    bool failed = false;
+    Failure::Code failureCode = Failure::Code::Failed;
+    std::string failureMessage;
     std::vector<Event> events;
     std::vector<Event> reading;
     core::ScopedConnection ending;

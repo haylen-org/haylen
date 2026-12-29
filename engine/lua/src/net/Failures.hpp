@@ -4,6 +4,7 @@
 
 #include <exception>
 #include <new>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -39,6 +40,15 @@ class Failures final {
     // Pushes the failure that an event tells, the table `{code, message}`.
     static void push(lua_State* L, const haylen::net::Failure& failure) {
         lua::CodedError::push(L, haylen::core::EnumNames<haylen::net::Failure::Code>::name(failure.code), failure.message, {});
+    }
+
+    // Pushes the failure of something that ended, or nil for one that has none.
+    static void push(lua_State* L, const std::optional<haylen::net::Failure>& failure) {
+        if (failure) {
+            push(L, *failure);
+        } else {
+            lua_pushnil(L);
+        }
     }
 
   private:

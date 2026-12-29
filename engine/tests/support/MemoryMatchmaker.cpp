@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/net/Failure.hpp"
 
 namespace haylen::test {
 
@@ -30,8 +31,8 @@ net::LobbyClient MemoryMatchmaker::joinLobby(std::string_view lobby, HaylenCallb
     // A place that could not enter belongs to no lobby, so its release tells no member anything.
     Place& place = addPlace(open ? room->id : std::string(), core::ContractCallback(events));
     if (!open) {
-        const std::string_view reason = room == nullptr ? "No lobby has this ID or invite code." : "The lobby is full.";
-        place.report({.kind = net::LobbyClient::EventKind::Failed, .message = reason});
+        const net::Failure failure = room == nullptr ? net::Failure{.code = net::Failure::Code::NotFound, .message = "No lobby has this ID or invite code."} : net::Failure{.code = net::Failure::Code::LobbyFull, .message = "The lobby is full."};
+        place.report({.kind = net::LobbyClient::EventKind::Failed, .code = failure.code, .message = failure.message});
         return place.getClient();
     }
 
@@ -104,7 +105,7 @@ void MemoryMatchmaker::enter(Room& room, Place& place) {
         room.owner = place.getMember();
     }
 
-    place.report({.kind = net::LobbyClient::EventKind::Entered, .lobby = room.id, .code = room.code, .member = place.getMember(), .maxMembers = room.maxMembers, .data = room.data});
+    place.report({.kind = net::LobbyClient::EventKind::Entered, .lobby = room.id, .inviteCode = room.code, .member = place.getMember(), .maxMembers = room.maxMembers, .data = room.data});
     place.report({.kind = net::LobbyClient::EventKind::OwnerChanged, .member = room.owner});
     for (const Place* member : room.members) {
         place.report({.kind = net::LobbyClient::EventKind::Joined, .member = member->getMember(), .name = nameOf(member->getMember())});

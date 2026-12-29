@@ -19,7 +19,7 @@ client:send(server.localPlayer, 'ready')
 
 local lobby = net.hostLobby('native-demo.Lobbies', {maxMembers = 2, data = {mode = 'duel'}})
 local found = net.findLobbiesAsync('native-demo.Lobbies', {filter = {mode = 'duel'}, owner = self}):await()
-local guest = net.joinLobby('native-demo.Lobbies', lobby.code)]]
+local guest = net.joinLobby('native-demo.Lobbies', lobby.inviteCode)]]
 
 function NetworkExtensions:init(entry)
     NetworkExtensions.super.init(self, entry)
@@ -87,7 +87,7 @@ function NetworkExtensions:checkLobby()
 
     self:keep(lobby)
     local owned = lobby.state == 'entered' and lobby.owner == lobby.localMember
-    self:showRow('lobby', 'Lobby', string.format('%s with the invite code %s, %s', lobby.id, lobby.code, lobby.state))
+    self:showRow('lobby', 'Lobby', string.format('%s with the invite code %s, %s', lobby.id, lobby.inviteCode, lobby.state))
     self.results:set('host', owned and 'pass' or 'fail', name, string.format('The lobby "%s" is %s, and its owner is "%s".', lobby.id, lobby.state, lobby.owner))
     return lobby
 end
@@ -101,14 +101,14 @@ function NetworkExtensions:checkSearch(lobby)
     end
     self.results:set('find', listed and 'pass' or 'fail', 'A search finds the lobby by its data', listed and string.format('The search for the mode "duel" found "%s".', lobby.id) or tostring(message or 'The search did not find the lobby.'))
 
-    local guest = self:keep(net.joinLobby(NetworkExtensions.matchmaker, lobby.code))
+    local guest = self:keep(net.joinLobby(NetworkExtensions.matchmaker, lobby.inviteCode))
     local joined = guest.state == 'entered' and #guest.members == 2 and guest.owner == lobby.localMember
     self:showRow('guest', 'Guest', string.format('%s among %d members', guest.localMember, #guest.members))
     self.results:set('join', joined and 'pass' or 'fail', 'A second player joins by the invite code', string.format('The guest is %s in a lobby of %d members.', guest.state, #guest.members))
 
-    local late = self:keep(net.joinLobby(NetworkExtensions.matchmaker, lobby.code))
-    local refused = late.state == 'failed' and late.message == 'The lobby is full.'
-    self.results:set('full', refused and 'pass' or 'fail', 'A third player finds the lobby full', string.format('The third player is %s: %s', late.state, tostring(late.message)))
+    local late = self:keep(net.joinLobby(NetworkExtensions.matchmaker, lobby.inviteCode))
+    local refused = late.state == 'failed' and late.failure.code == 'lobbyFull'
+    self.results:set('full', refused and 'pass' or 'fail', 'A third player finds the lobby full', string.format('The third player is %s: %s', late.state, late.failure and late.failure.message or "without a reason"))
 
     lobby:replaceData({mode = 'duel', started = true})
     guest:receive()

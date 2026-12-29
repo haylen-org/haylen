@@ -14,6 +14,7 @@ namespace native_demo_plugin {
 using haylen::core::ContractCallback;
 using haylen::core::ContractError;
 using haylen::core::Variant;
+using haylen::net::FailureCode;
 using haylen::net::LobbyClient;
 using haylen::net::MatchmakerClient;
 using EventKind = LobbyClient::EventKind;
@@ -45,7 +46,8 @@ LobbyClient MemoryMatchmaker::joinLobby(std::string_view lobby, HaylenCallback e
     if (open) {
         enter(*room, place);
     } else {
-        place.report({.kind = EventKind::Failed, .message = room == nullptr ? "No lobby has this ID or invite code." : "The lobby is full."});
+        const bool missing = room == nullptr;
+        place.report({.kind = EventKind::Failed, .code = missing ? FailureCode::NotFound : FailureCode::LobbyFull, .message = missing ? "No lobby has this ID or invite code." : "The lobby is full."});
     }
 
     return place.getClient();
@@ -129,7 +131,7 @@ void MemoryMatchmaker::enter(Room& room, const MemoryLobby& place) {
         room.owner = place.getMember();
     }
 
-    place.report({.kind = EventKind::Entered, .lobby = room.id, .code = room.code, .member = place.getMember(), .maxMembers = room.maxMembers, .data = room.data});
+    place.report({.kind = EventKind::Entered, .lobby = room.id, .inviteCode = room.code, .member = place.getMember(), .maxMembers = room.maxMembers, .data = room.data});
     place.report({.kind = EventKind::OwnerChanged, .member = room.owner});
 
     const std::string arrivingName = nameOf(place.getMember());

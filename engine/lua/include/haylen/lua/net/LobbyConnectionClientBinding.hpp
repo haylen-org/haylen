@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b889a723102282df6da676d024aef44f0f5fe37edf1ab523b00931f9afbefc7a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64cc2be8659189c0be82269b7c27aa46076c55df160e694f646be95106ef6885`.
 #pragma once
 
 #include <array>
@@ -20,7 +20,7 @@ class LobbyConnectionClientBinding final {
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
         static constexpr std::array<luaL_Reg, 4> methods{{
             {"getState", &getState},
-            {"getMessage", &getMessage},
+            {"getFailure", &getFailure},
             {"release", &release},
             {nullptr, nullptr},
         }};
@@ -39,12 +39,12 @@ class LobbyConnectionClientBinding final {
         // clang-format on
     }
 
-    static int getMessage(lua_State* L) {
+    static int getFailure(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::LobbyConnectionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto result = client.getMessage();
-            haylen::lua::Stack::push(L, result);
+            const auto result = client.getFailure();
+            pushNetLobbyConnectionFailure(L, result);
             return 1;
         });
         // clang-format on
@@ -59,6 +59,14 @@ class LobbyConnectionClientBinding final {
             return 0;
         });
         // clang-format on
+    }
+
+    static void pushNetLobbyConnectionFailure(lua_State* L, const haylen::net::LobbyConnectionClient::Failure& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
     }
 };
 
