@@ -1049,6 +1049,24 @@ TEST_P(GpuRenderer2DTest, DrawsTheSamePixelsOutsideAFadeAsInsideOneThatCoversThe
     EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
 }
 
+// A composite that nothing grades takes a program without the grading, and gives the same pixels as the program with it, which the smallest step of the saturation from 1 brings.
+TEST_P(GpuRenderer2DTest, CompositesTheSameWithoutGrading) {
+    std::array<std::optional<graphics::Image>, 2> images;
+    for (std::size_t index = 0; index < images.size(); ++index) {
+        const float saturation = index == 0 ? 1.0F : std::nextafter(1.0F, 2.0F);
+        // clang-format off
+        readScene("plain composite", [saturation](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            renderer.beginTarget(into, topLeft(), {.ambientLight = math::Color{0.9F, 0.7F, 1.2F, 1.0F}, .postProcess = graphics2d::PostProcess2D{.tint = math::Color::fromHex(0xFFF0D8FFU), .saturation = saturation, .vignetteStrength = 0.6F, .fade = {0.1F, 0.2F, 0.3F, 0.25F}}, .clear = math::Color{0.2F, 0.1F, 0.0F, 0.5F}});
+            renderer.drawCircle({64.0F, 64.0F}, 50.0F, math::Color::fromHex(0x3A86FFD0U));
+            renderer.drawRect({0.0F, 90.0F, 128.0F, 38.0F}, math::Color::fromHex(0xF5D547FFU));
+        }, images[index]);
+        // clang-format on
+        ASSERT_TRUE(images[index].has_value());
+    }
+
+    EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
+}
+
 // The image of a group and the content of a clip with rounded corners, which composite premultiplied colors, fade toward the edge of a fade as a plain draw does, instead of keeping their colors while their alpha drops, which would add them up toward white.
 TEST_P(GpuRenderer2DTest, FadesGroupsAndRoundedClipsAsPlainDraws) {
     const math::Color grey{0.5F, 0.5F, 0.5F, 1.0F};

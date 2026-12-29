@@ -1,6 +1,7 @@
-// Composites the image of a canvas with lighting or post-processing into its destination. The program compiles three times, since a modest GPU reads the textures that a branch guards even where the branch does not run: `composite_lighting_effects` with every step, `composite_lighting` with the light map and the emission alone and `composite` with neither, which a canvas takes when it needs no more.
+// Composites the image of a canvas with lighting or post-processing into its destination. The program compiles once for each set of steps that a canvas needs, since a modest GPU pays for the steps that a branch guards even where the branch does not run: `composite_lighting_effects` with every step, `composite_lighting` with the light map and the emission alone and `composite` with neither. The feature `plain` leaves out what grades the image, its tones, the grain and the pixelation, so `composite_lighting_plain` and `composite_plain` only light, tint, shade the corners and fade.
 @feature lighting HAYLEN_COMPOSITE_LIGHTING
 @feature effects HAYLEN_COMPOSITE_EFFECTS
+@feature plain HAYLEN_COMPOSITE_PLAIN
 @include haylen/screen.glsl
 @include haylen/tone.glsl
 
@@ -33,18 +34,31 @@ in vec2 uv;
 out vec4 frag_color;
 
 // The scene holds colors premultiplied by its coverage, which stays below 1 where a transparent window lets the desktop through, and emitted light also covers what lies behind a transparent window, the way an additive draw does.
-vec4 lit_scene(vec2 at) {
-    vec4 scene = texture(sampler2D(scene_texture, composite_sampler), at);
+mediump vec4 lit_scene(vec2 at) {
+    mediump vec4 scene = texture(sampler2D(scene_texture, composite_sampler), at);
 #ifdef HAYLEN_COMPOSITE_LIGHTING
     if (flags.x > 0.5) {
-        vec3 emission = texture(sampler2D(emission_texture, composite_sampler), at).rgb;
-        scene.rgb = scene.rgb * texture(sampler2D(light_texture, composite_sampler), at).rgb + emission;
+        mediump vec3 emission = texture(sampler2D(emission_texture, composite_sampler), at).rgb;
+        mediump vec3 light = texture(sampler2D(light_texture, composite_sampler), at).rgb;
+        scene.rgb = scene.rgb * light + emission;
         scene.a = max(scene.a, max(emission.r, max(emission.g, emission.b)));
     }
 #endif
     return scene;
 }
 
+#ifdef HAYLEN_COMPOSITE_PLAIN
+// The colors take the medium precision that a modest GPU computes twice as fast, while the way to the corners keeps the full one.
+void main() {
+    mediump vec4 image = lit_scene(uv);
+    mediump vec3 color = image.rgb * tint.rgb;
+    mediump float shade = smoothstep(vignette.y, vignette.y + vignette.z, length(uv - 0.5) * 1.41421356);
+    color *= 1.0 - shade * vignette.x;
+
+    mediump float alpha = min(mix(image.a, 1.0, fade.a), 1.0);
+    frag_color = vec4(clamp(mix(color, fade.rgb, fade.a), vec3(0.0), vec3(alpha)), alpha);
+}
+#else
 // The image before bloom and blur: pixelated into blocks of `shape.x` units, moved down the slope of the blurred coverage of the distortion draws by up to `view.z` units, and split into its colors by `view.w` units toward the corners.
 vec4 first_stage() {
     vec2 point = uv;
@@ -193,8 +207,10 @@ void main() {
 
     frag_color = finished(color, alpha);
 }
+#endif
 @end
 
 
 @program composite screen_vs composite_fs
 @variants composite [lighting|lighting effects]
+@variants composite [lighting] (plain)

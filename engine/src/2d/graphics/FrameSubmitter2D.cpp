@@ -906,7 +906,6 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
     // A canvas without distortion, chromatic aberration, bloom, blur or a lookup texture takes the program without those steps, and one without lighting also the program without the light map.
     const bool effects = distorts || blooms || grades || (stage != Stage::Whole && stage != Stage::Tones) || post.chromaticAberration > 0.0F;
     const Program2D program = effects ? Program2D::Composite : (lit ? Program2D::LitComposite : Program2D::PlainComposite);
-    state.getGpu().applyPipeline(state.getPipeline(program, static_cast<std::uint8_t>(graphics::BlendMode::Type::Premultiplied), pass, passLayout));
     gpu::Device::Bindings bindings;
     bindings.textures[RendererState2D::kCompositeScene] = viewOf(images.image);
     bindings.textures[RendererState2D::kCompositeLight] = viewOf(images.light);
@@ -915,7 +914,6 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
     bindings.textures[RendererState2D::kCompositeBloom] = viewOf(images.bloom);
     bindings.textures[RendererState2D::kCompositeLut] = grades ? post.colorLut.getResource()->getImage() : viewOf(images.image);
     bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Linear});
-    state.getGpu().applyBindings(bindings);
 
     const float stageFlag = stage == Stage::First ? 1.0F : (stage == Stage::Finish ? 2.0F : 0.0F);
     // The pass that writes the destination maps the tones and adds the grain, and a composite that materials read keeps the light above 1 of a canvas of high dynamic range.
@@ -924,6 +922,14 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
     const bool keepsRange = canvas.options.highDynamicRange && stage != Stage::Tones && canvas.hasPostMaterials();
     const Renderer2D::CanvasOptions& options = canvas.options;
     const graphics::ColorVision::Matrix vision = graphics::ColorVision::getMatrix(post.colorVision, post.correctColorVision);
+
+    // An image that nothing grades and whose tones, grain and pixels stay as they are takes the program without those steps.
+    const bool graded = post.saturation != 1.0F || post.brightness != 1.0F || post.contrast != 1.0F || post.colorVision != graphics::ColorVision::Kind::Normal;
+    const bool finishes = graded || post.pixelate > 0.0F || (grains && (post.grain > 0.0F || post.dither)) || (tones && options.mapsTones()) || keepsRange || stage == Stage::Tones;
+    const std::uint8_t features = effects || finishes ? 0U : RendererState2D::kPlainFeature;
+    state.getGpu().applyPipeline(state.getPipeline(program, static_cast<std::uint8_t>(graphics::BlendMode::Type::Premultiplied), pass, passLayout, features));
+    state.getGpu().applyBindings(bindings);
+
     const CompositeParams params{
         .tint = {post.tint.r, post.tint.g, post.tint.b, post.tint.a},
         .fade = {post.fade.r, post.fade.g, post.fade.b, post.fade.a},
