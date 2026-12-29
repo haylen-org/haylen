@@ -114,15 +114,15 @@ int GpuAlgorithmsBinding::compactBuffer(lua_State* L) {
     return 0;
 }
 
-// Counts the numbers of each bin with `histogramBuffer(numbers, target, {minimum, maximum, bins, count, type})`.
+// Counts the numbers of each bin with `histogramBuffer(numbers, target, {min, max, bins, count, type})`.
 int GpuAlgorithmsBinding::histogramBuffer(lua_State* L) {
     const Buffer numbers = lua::Stack::read<Buffer>(L, 1);
     const Buffer target = lua::Stack::read<Buffer>(L, 2);
     GpuAlgorithms::HistogramOptions options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kHistogramFields})) {
         fields->read("type", options.type);
-        fields->read("minimum", options.minimum);
-        fields->read("maximum", options.maximum);
+        fields->read("min", options.min);
+        fields->read("max", options.max);
         readSize(*fields, "count", options.count);
         readSize(*fields, "bins", options.bins);
     }

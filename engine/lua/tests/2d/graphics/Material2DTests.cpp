@@ -52,7 +52,7 @@ TEST(Material2DTest, LoadsShadersAndDrawsWithMaterials) {
     EXPECT_EQ(fixture.lua("return tostring(assets.load('shaders/tint.shader') == shader) .. ' ' .. tostring(tint.shader == shader)"), "true true");
     EXPECT_EQ(fixture.lua("local read = {} for _, name in ipairs(shader.readUniforms) do read[name] = true end return tostring(read.tint and read.palette and read.weights and read.steps)"), "true");
     EXPECT_EQ(fixture.lua("local p = shader.properties return #p .. ' ' .. p[1].name .. ' ' .. tostring(p[1].color) .. ' ' .. p[1].group .. ' ' .. tostring(p[1].range)"), "4 tint true Tint look nil");
-    EXPECT_EQ(fixture.lua("local p = shader.properties[2] return p.name .. ' ' .. p.range.minimum .. ' ' .. p.range.maximum .. ' ' .. p.unit .. ' ' .. tostring(p.color)"), "strength 0.0 2.5 x false");
+    EXPECT_EQ(fixture.lua("local p = shader.properties[2] return p.name .. ' ' .. p.range.min .. ' ' .. p.range.max .. ' ' .. p.unit .. ' ' .. tostring(p.color)"), "strength 0.0 2.5 x false");
     EXPECT_EQ(fixture.lua("local p = shader.properties return table.concat(p[3].options, ',') .. ' ' .. tostring(p[3].group) .. ' ' .. p[4].name .. ' ' .. p[4].group"), "one,two,three nil mask_texture Masks");
     EXPECT_EQ(fixture.lua("return tint:get('strength') .. ' ' .. tint:get('offset').y .. ' ' .. tint:get('steps') .. ' ' .. string.format('%.2f', tint:get('tint').g) .. ' ' .. tint:get('glow').y .. ' ' .. #tint:get('palette') .. ' ' .. tint:get('mask_texture').width"), "0.5 2.0 1 0.25 0.5 12 1");
     EXPECT_EQ(fixture.lua("tint:set('offset', m.vec2(5, 6)) tint:set('tint', {1, 1, 1, 0.5}) tint:set('mask_texture', nil) return tint:get('offset').x .. ' ' .. tint:get('tint').a .. ' ' .. tostring(tint:get('mask_texture'))"), "5.0 0.5 nil");

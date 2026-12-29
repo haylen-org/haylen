@@ -904,7 +904,7 @@ int GraphicsBinding::shaderTextures(lua_State* L) {
     return 1;
 }
 
-// Lists the properties that the source describes its uniforms and textures with for inspectors, each as `{name = 'tint', color = true, range = {minimum = 0, maximum = 2}, options = {'off', 'on'}, unit = 'm', group = 'Look'}`, without the keys that its tag leaves out.
+// Lists the properties that the source describes its uniforms and textures with for inspectors, each as `{name = 'tint', color = true, range = {min = 0, max = 2}, options = {'off', 'on'}, unit = 'm', group = 'Look'}`, without the keys that its tag leaves out.
 int GraphicsBinding::shaderProperties(lua_State* L) {
     const std::vector<haylen::graphics::Shader::Property>& properties = lua::Userdata::check<haylen::graphics::Shader>(L, 1).getProperties();
     lua_createtable(L, static_cast<int>(properties.size()), 0);
@@ -917,10 +917,10 @@ int GraphicsBinding::shaderProperties(lua_State* L) {
         lua_setfield(L, -2, "color");
         if (property.range) {
             lua_createtable(L, 0, 2);
-            lua::Stack::push(L, property.range->minimum);
-            lua_setfield(L, -2, "minimum");
-            lua::Stack::push(L, property.range->maximum);
-            lua_setfield(L, -2, "maximum");
+            lua::Stack::push(L, property.range->min);
+            lua_setfield(L, -2, "min");
+            lua::Stack::push(L, property.range->max);
+            lua_setfield(L, -2, "max");
             lua_setfield(L, -2, "range");
         }
 

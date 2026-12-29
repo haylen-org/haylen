@@ -972,7 +972,7 @@ local assets = require('haylen.assets')
 
 local shader = assets.shader('shaders/glow.shader')
 for _, property in ipairs(shader.properties) do
-    print(property.name, property.color, property.range and property.range.maximum, property.unit, property.group)
+    print(property.name, property.color, property.range and property.range.max, property.unit, property.group)
 end
 ```
 

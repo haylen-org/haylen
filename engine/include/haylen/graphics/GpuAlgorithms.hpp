@@ -35,8 +35,8 @@ class GpuAlgorithms final {
 
     enum class Operation : std::uint8_t {
         Sum,
-        Minimum,
-        Maximum,
+        Min,
+        Max,
     };
 
     // How a sort works. `Radix` keeps equal keys in their order and takes the same time for any keys. `Bitonic` compares the keys in place, without buffers of its own for the keys, and leaves equal keys in any order. `Counting` sorts small integers, such as the cells of a grid, in one pass, leaves equal keys in any order and tells where the keys of each number start.
@@ -90,8 +90,8 @@ class GpuAlgorithms final {
     struct HistogramOptions {
         std::optional<std::size_t> count{};
         Type type = Type::Float;
-        float minimum = 0.0F;
-        float maximum = 1.0F;
+        float min = 0.0F;
+        float max = 1.0F;
         std::optional<std::size_t> bins{};
     };
 
@@ -229,7 +229,7 @@ template <> struct EnumNames<haylen::graphics::GpuAlgorithms::Type> : EnumTable<
 };
 
 template <> struct EnumNames<haylen::graphics::GpuAlgorithms::Operation> : EnumTable<haylen::graphics::GpuAlgorithms::Operation> {
-    static constexpr std::array<Entry, 3> kNames{{{"sum", Value::Sum}, {"minimum", Value::Minimum}, {"maximum", Value::Maximum}}};
+    static constexpr std::array<Entry, 3> kNames{{{"sum", Value::Sum}, {"min", Value::Min}, {"max", Value::Max}}};
 };
 
 template <> struct EnumNames<haylen::graphics::GpuAlgorithms::SortMethod> : EnumTable<haylen::graphics::GpuAlgorithms::SortMethod> {

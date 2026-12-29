@@ -593,7 +593,7 @@ std::shared_ptr<ShaderResource::Reflections> ShaderResource::readReflections(con
 void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
     name = read->getName();
     for (const ShaderPackage::Property& property : read->getProperties()) {
-        const std::optional<Shader::Property::Range> range = property.ranged ? std::optional(Shader::Property::Range{.minimum = property.minimum, .maximum = property.maximum}) : std::nullopt;
+        const std::optional<Shader::Property::Range> range = property.ranged ? std::optional(Shader::Property::Range{.min = property.minimum, .max = property.maximum}) : std::nullopt;
         properties.push_back({.name = std::string(property.name), .color = property.color, .range = range, .options = {property.options.begin(), property.options.end()}, .unit = std::string(property.unit), .group = std::string(property.group)});
     }
 

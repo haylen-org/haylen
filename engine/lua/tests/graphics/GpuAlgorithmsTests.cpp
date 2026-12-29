@@ -32,9 +32,9 @@ TEST_F(GpuAlgorithmsTest, RunsEveryAlgorithmWithItsOptionsInTheFrame) {
         graphics.sortBuffer(keys, {method = 'bitonic', type = 'int'})
         graphics.sortBuffer(keys, {method = 'counting', keyCount = 64, starts = results})
         graphics.scanBuffer(keys, {target = values, inclusive = true})
-        graphics.reduceBuffer(keys, results, {operation = 'maximum', offset = 8})
+        graphics.reduceBuffer(keys, results, {operation = 'max', offset = 8})
         graphics.compactBuffer(keys, values, {counter = results, counterOffset = 4})
-        graphics.histogramBuffer(keys, results, {minimum = -1, maximum = 1, bins = 16})
+        graphics.histogramBuffer(keys, results, {min = -1, max = 1, bins = 16})
     )");
     // clang-format on
     fixture.frames(1);

@@ -63,8 +63,8 @@ class Shader final {
     // What the source says about one of its uniforms or textures for the inspectors and editors of materials through its `@property` tag: whether a vector is a color, the smallest and largest value of its numbers, the names of the values of an integer, the unit of its numbers and the group it shows in, each empty where the tag leaves it out.
     struct Property {
         struct Range {
-            float minimum = 0.0F;
-            float maximum = 0.0F;
+            float min = 0.0F;
+            float max = 0.0F;
         };
 
         std::string name;

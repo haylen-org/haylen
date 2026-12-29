@@ -160,13 +160,13 @@ void GpuAlgorithms::histogram(const Buffer& numbers, const Buffer& target, const
     const std::size_t bins = readCount(target, "target", options.bins);
     checkBuffer(target, "target", bins, true);
     checkApart(std::array{numbers, target});
-    if (bins == 0 || !std::isfinite(options.minimum) || !std::isfinite(options.maximum) || options.maximum <= options.minimum) {
-        throw std::invalid_argument("A histogram takes at least one bin and a \"maximum\" above its \"minimum\".");
+    if (bins == 0 || !std::isfinite(options.min) || !std::isfinite(options.max) || options.max <= options.min) {
+        throw std::invalid_argument("A histogram takes at least one bin and a \"max\" above its \"min\".");
     }
 
     fill(target, bins, 0);
-    const float scale = static_cast<float>(bins) / (options.maximum - options.minimum);
-    const Run block{.counts = {static_cast<std::int32_t>(count), 0, static_cast<std::int32_t>(bins)}, .modes = {static_cast<std::uint32_t>(options.type)}, .range = {options.minimum, options.maximum, scale}};
+    const float scale = static_cast<float>(bins) / (options.max - options.min);
+    const Run block{.counts = {static_cast<std::int32_t>(count), 0, static_cast<std::int32_t>(bins)}, .modes = {static_cast<std::uint32_t>(options.type)}, .range = {options.min, options.max, scale}};
     run(getPrograms().histogram, {.source = numbers, .target = target}, block, divide(count, kBlock));
 }
 
@@ -192,7 +192,7 @@ std::uint32_t GpuAlgorithms::getIdentity(Operation operation, Type type) noexcep
         return 0;
     }
 
-    const bool minimum = operation == Operation::Minimum;
+    const bool minimum = operation == Operation::Min;
     if (type == Type::Float) {
         return minimum ? 0x7F800000U : 0xFF800000U;
     }

@@ -32,7 +32,7 @@ class GpuAlgorithmsBinding final {
     static constexpr std::array<std::string_view, 4> kScanFields{"target", "count", "type", "inclusive"};
     static constexpr std::array<std::string_view, 4> kReduceFields{"count", "type", "operation", "offset"};
     static constexpr std::array<std::string_view, 4> kCompactFields{"source", "count", "counter", "counterOffset"};
-    static constexpr std::array<std::string_view, 5> kHistogramFields{"count", "type", "minimum", "maximum", "bins"};
+    static constexpr std::array<std::string_view, 5> kHistogramFields{"count", "type", "min", "max", "bins"};
 
     [[nodiscard]] static haylen::graphics::GpuAlgorithms& getAlgorithms(lua_State* L);
 

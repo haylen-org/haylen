@@ -931,14 +931,14 @@ Writes the sum, the lowest or the highest of the numbers into the `Buffer` `targ
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `operation` | string | `'sum'` | `'sum'`, `'minimum'` or `'maximum'`. |
+| `operation` | string | `'sum'` | `'sum'`, `'min'` or `'max'`. |
 | `offset` | integer | `0` | The place of the result in the target, a multiple of 4 bytes. |
 | `count` | integer | every number | How many of the first numbers to reduce. |
 | `type` | string | `'uint'` | `'uint'`, `'int'` or `'float'`. |
 
 ```lua
-graphics.reduceBuffer(heights, range, {type = 'float', operation = 'minimum'})
-graphics.reduceBuffer(heights, range, {type = 'float', operation = 'maximum', offset = 4})
+graphics.reduceBuffer(heights, range, {type = 'float', operation = 'min'})
+graphics.reduceBuffer(heights, range, {type = 'float', operation = 'max', offset = 4})
 ```
 
 ### graphics.compactBuffer(flags, target, options)
@@ -958,17 +958,17 @@ graphics.compactBuffer(visible, instances, {counter = arguments, counterOffset =
 
 ### graphics.histogramBuffer(numbers, target, options)
 
-Writes into each number of the `Buffer` `target` how many numbers fall into its bin of the range. The last bin also holds the numbers equal to `maximum`, and numbers beyond the range fall into none.
+Writes into each number of the `Buffer` `target` how many numbers fall into its bin of the range. The last bin also holds the numbers equal to `max`, and numbers beyond the range fall into none.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `minimum`, `maximum` | number | `0`, `1` | The range that the bins share in equal parts. |
+| `min`, `max` | number | `0`, `1` | The range that the bins share in equal parts. |
 | `bins` | integer | every number of `target` | How many bins the range has. |
 | `count` | integer | every number | How many of the first numbers to count. |
 | `type` | string | `'float'` | `'uint'`, `'int'` or `'float'`. |
 
 ```lua
-graphics.histogramBuffer(luminances, bins, {minimum = -10, maximum = 4})
+graphics.histogramBuffer(luminances, bins, {min = -10, max = 4})
 ```
 
 ### graphics.bufferAlgorithmsReady()
@@ -2256,7 +2256,7 @@ A `Shader` is a custom shader that the tooling compiled from the Haylen shader l
 | `textures` | table | read | The names of the own textures of the shader that materials set. |
 | `storageBuffers` | table | read | The names of the own [storage buffers](../graphics/rhi.md#storage-buffers) that the programs of the shader read, which a renderer of a plugin binds through the graphics device. A material takes no shader that reads one and raises `The shader "<name>" reads the storage buffer "<buffer>", which no material binds.`, followed by how a renderer of a plugin draws it. |
 | `readUniforms` | table | read | The names of the uniforms that a program of the shader reads, those of its own blocks and those of the shader library such as `haylen_view_time`, in the order of their names. The compiler leaves out a uniform whose value changes no output of a program, so a renderer knows which values a shader depends on, as the 3D renderer keeps a view still while the time goes on when no shader of it reads the time. |
-| `properties` | table | read | What the `@property` tags of the source say about its uniforms and textures for inspectors and editors, in order, each as `{name = 'tint', color = true, range = {minimum = 0, maximum = 2}, options = {'off', 'on'}, unit = 'm', group = 'Look'}`, where `color` is always there and every other key only when the tag gives it. The [shader guide](../graphics/shaders.md#properties-for-inspectors) explains the tags. |
+| `properties` | table | read | What the `@property` tags of the source say about its uniforms and textures for inspectors and editors, in order, each as `{name = 'tint', color = true, range = {min = 0, max = 2}, options = {'off', 'on'}, unit = 'm', group = 'Look'}`, where `color` is always there and every other key only when the tag gives it. The [shader guide](../graphics/shaders.md#properties-for-inspectors) explains the tags. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -2269,7 +2269,7 @@ end
 print(table.concat(shader.textures, ', '))
 for _, property in ipairs(shader.properties) do
     if property.range then
-        print(property.name, property.range.minimum, property.range.maximum, property.unit)
+        print(property.name, property.range.min, property.range.max, property.unit)
     end
 end
 ```
@@ -2654,7 +2654,7 @@ These messages come from the functions and methods of the module.
 | `The "bits" of a sort are from 1 to 32, and fewer than 32 only for a radix sort of keys of the type "uint".` | The `bits` of `graphics.sortBuffer` do not fit its other options. |
 | `A counting sort takes keys of the type "uint" from 0 up to a "keyCount" and sorts the lowest first.` | A counting sort has another type, no `keyCount` or `descending`. |
 | `Only a counting sort takes a "keyCount" and "starts".` | Another method has one of them. |
-| `A histogram takes at least one bin and a "maximum" above its "minimum".` | The range or the bins of `graphics.histogramBuffer` are empty. |
+| `A histogram takes at least one bin and a "max" above its "min".` | The range or the bins of `graphics.histogramBuffer` are empty. |
 | `The frame renders, so it takes no more dispatches. ...` | A dispatch came while the frame renders, such as from a callback of a renderer. |
 | `A bitmap font needs one texture for each of its <count> pages.` | The pages of `graphics.newBitmapFont` have another count. |
 | `A bitmap font page needs a texture.` | A page of `graphics.newBitmapFont` is not a texture. |

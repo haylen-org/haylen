@@ -255,7 +255,7 @@ void MeshInspector3D::listUniforms(const Material3D& shown, debug::Inspector::Wr
             entry.metadata.unit = property->unit;
             entry.metadata.options = property->options;
             if (property->range) {
-                entry.metadata.range = core::TypeDescriptor::Range{.min = property->range->minimum, .max = property->range->maximum};
+                entry.metadata.range = core::TypeDescriptor::Range{.min = property->range->min, .max = property->range->max};
             }
         }
 

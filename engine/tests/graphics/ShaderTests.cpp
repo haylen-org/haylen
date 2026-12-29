@@ -342,8 +342,8 @@ TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
     EXPECT_EQ(tint->group, "Tint look");
     EXPECT_FALSE(tint->range.has_value());
     ASSERT_TRUE(strength->range.has_value());
-    EXPECT_FLOAT_EQ(strength->range->minimum, 0.0F);
-    EXPECT_FLOAT_EQ(strength->range->maximum, 2.5F);
+    EXPECT_FLOAT_EQ(strength->range->min, 0.0F);
+    EXPECT_FLOAT_EQ(strength->range->max, 2.5F);
     EXPECT_EQ(strength->unit, "x");
     EXPECT_FALSE(strength->color);
     EXPECT_EQ(stepsProperty->options, (std::vector<std::string>{"one", "two", "three"}));
@@ -732,8 +732,8 @@ TEST_F(ShaderTest, ReadsThePropertiesOfAPackageAndRefusesDamagedOnes) {
     EXPECT_EQ(tint.name, "tint");
     EXPECT_TRUE(tint.color);
     ASSERT_TRUE(tint.range.has_value());
-    EXPECT_FLOAT_EQ(tint.range->minimum, -1.0F);
-    EXPECT_FLOAT_EQ(tint.range->maximum, 4.0F);
+    EXPECT_FLOAT_EQ(tint.range->min, -1.0F);
+    EXPECT_FLOAT_EQ(tint.range->max, 4.0F);
     EXPECT_EQ(tint.unit, "nits");
     EXPECT_EQ(tint.group, "Look");
     EXPECT_EQ(shader.getProperties()[1].options, (std::vector<std::string>{"off", "on"}));

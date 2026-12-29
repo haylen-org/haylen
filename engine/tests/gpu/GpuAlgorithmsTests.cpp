@@ -166,7 +166,7 @@ TEST_P(GpuAlgorithmsTest, SumsReducesAndCompactsAsTheCpuDoes) {
         const Buffer highest = makeBuffer(Words(2));
         algorithms().scan(source, {.target = before, .count = count});
         algorithms().scan(upTo, {.count = count, .inclusive = true});
-        algorithms().reduce(upTo, highest, {.count = count, .operation = GpuAlgorithms::Operation::Maximum, .offset = 4});
+        algorithms().reduce(upTo, highest, {.count = count, .operation = GpuAlgorithms::Operation::Max, .offset = 4});
 
         Words sums(count);
         std::exclusive_scan(numbers.begin(), numbers.end(), sums.begin(), 0U);
@@ -205,7 +205,7 @@ TEST_P(GpuAlgorithmsTest, CountsTheNumbersOfEachBin) {
         // Whole numbers from -8 to 24 over bins of a width of 2 from 0 to 16, so every border has numbers of its own.
         const Words numbers = makeNumbers(count, [](std::uint32_t word) { return std::bit_cast<std::uint32_t>(static_cast<float>(word % 33) - 8.0F); });
         const Buffer bins = makeBuffer(Words(8));
-        algorithms().histogram(makeBuffer(numbers), bins, {.count = count, .maximum = 16.0F, .bins = 8});
+        algorithms().histogram(makeBuffer(numbers), bins, {.count = count, .max = 16.0F, .bins = 8});
         Words expected(8);
         for (const std::uint32_t word : numbers) {
             const float number = std::bit_cast<float>(word);
