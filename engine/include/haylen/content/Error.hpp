@@ -52,7 +52,7 @@ class Error final : public std::runtime_error, public core::FailureSource {
         StoreAssetUnavailable,
     };
 
-    // What else is known about a failure. Every field is empty when it does not apply. The path is the path of the file in the package that the app reads, the IDs are the hexadecimal IDs of the manifest, the pack, the plain content, the stored record and the content key involved, and the platform is the content profile of the app.
+    // What else is known about a failure. Every field is empty when it does not apply. The path is the path of the file in the package that the app reads, the IDs are the hexadecimal IDs of the manifest, the pack, the plain content, the stored record and the content key involved, the platform is the content profile of the app, and the source code is the code that a source of packs gave its failure, such as `notOwned`.
     struct Details {
         std::optional<int> httpStatus{};
         std::optional<std::uint64_t> requiredBytes{};
@@ -65,6 +65,7 @@ class Error final : public std::runtime_error, public core::FailureSource {
         std::string storedId{};
         std::string keyId{};
         std::string platform{};
+        std::string sourceCode{};
 
         // Whether the share of storage that the system or the browser gives the app ran out instead of the room of the device.
         bool overQuota = false;

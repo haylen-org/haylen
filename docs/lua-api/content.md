@@ -99,6 +99,7 @@ The table `data` always holds `retryable`, and every other field only when the f
 | `path` | The file of the package that the app read, such as `content/levels/forest.json`, when a read failed. |
 | `manifestId`, `packId`, `contentId`, `storedId`, `keyId` | The hexadecimal IDs of the manifest, the pack, the plain content, the stored record and the content key involved, when the failure knows them, such as the key of an update that no key provider of the app gives. |
 | `platform` | The content profile of the app, when a manifest was made for another one. |
+| `sourceCode` | The code that a source of packs of a plugin gave its failure, such as `notOwned`. |
 | `platformMessage` | What the system or the browser said, such as the reason of a refused write. |
 
 The promises of `content.prefetchAsync`, `content.checkAsync` and `content.downloadAsync` reject with the same table. Their `:await()` gives `nil`, the message and the table. The second argument of a `catch` handler is the table. Such a rejection never stops the app when nothing awaits it.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `3631953896d38008428fbffa041046771c48f038653cd06faf90cb31b78f9ec2`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `7476ca29f901e3ca441cec78a25d69eee8fa95fc914b342f41f773a31d702fbe`.
 #pragma once
 
 #include <array>
@@ -33,6 +33,7 @@ class PackSourceClient final {
         std::uint64_t receivedBytes{};
         std::uint64_t totalBytes{};
         std::string_view folder{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -44,6 +45,7 @@ class PackSourceClient final {
             result.receivedBytes = value.receivedBytes;
             result.totalBytes = value.totalBytes;
             result.folder = haylen::core::ContractValues::toC(value.folder);
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
@@ -53,6 +55,7 @@ class PackSourceClient final {
             result.receivedBytes = value.receivedBytes;
             result.totalBytes = value.totalBytes;
             result.folder = haylen::core::ContractValues::fromC(value.folder);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;

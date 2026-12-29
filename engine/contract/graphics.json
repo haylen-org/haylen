@@ -705,10 +705,11 @@
         {
           "name": "Decoded",
           "documentation": "How a decode ended.",
-          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "failure": {"state": "outcome", "states": ["failed"], "code": "code", "message": "message"},
           "fields": [
             {"name": "outcome", "type": "enum<Outcome>", "documentation": "How it ended."},
             {"name": "texture", "type": "handle<Texture>", "documentation": "The texture with the image, the one of `into` when the options named it, or 0 for a decode that did not complete."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `unsupported` or `failed`, or an empty text."},
             {"name": "message", "type": "string", "documentation": "The sentence of a decode that did not complete, or an empty text."}
           ]
         },
@@ -930,13 +931,14 @@
         {
           "name": "Pixels",
           "documentation": "How a read ended, with the pixels that it brought.",
-          "failure": {"state": "outcome", "states": ["failed"], "message": "message"},
+          "failure": {"state": "outcome", "states": ["failed"], "code": "code", "message": "message"},
           "fields": [
             {"name": "outcome", "type": "enum<Outcome>", "documentation": "How it ended."},
             {"name": "width", "type": "u32", "documentation": "The width in pixels."},
             {"name": "height", "type": "u32", "documentation": "The height in pixels."},
             {"name": "layout", "type": "enum<gpu.PixelLayout>", "documentation": "The layout of the pixels."},
             {"name": "pixels", "type": "bytes", "documentation": "The pixels, the rows from the top without a gap between them, which stay valid while the callback runs."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `unsupported` or `failed`, or an empty text."},
             {"name": "message", "type": "string", "documentation": "The sentence of a read that did not complete, or an empty text."}
           ]
         }

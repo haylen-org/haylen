@@ -200,7 +200,8 @@ void TexturesService::finish(HaylenHandle callback, const Decode& decode, const 
     }
 
     const core::Result<HaylenHandle> texture = image.isOk() ? core::Result<HaylenHandle>::attempt([&] { return take(decode, image.getValue()); }) : core::Result<HaylenHandle>(image.getFailure());
-    TexturesClient::Decoded result{.outcome = TexturesClient::Outcome::Failed, .message = core::ContractFailure::of(texture).message};
+    const core::ContractFailure failure = core::ContractFailure::of(texture);
+    TexturesClient::Decoded result{.outcome = TexturesClient::Outcome::Failed, .code = failure.code, .message = failure.message};
     if (texture.isOk()) {
         result.outcome = TexturesClient::Outcome::Completed;
         result.texture = texture.getValue();

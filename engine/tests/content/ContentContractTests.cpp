@@ -348,11 +348,12 @@ TEST_F(ContentContractTest, ASourceOfAPluginDeliversAPackOrSaysWhyNot) {
         ASSERT_TRUE(folder && folder->isOk());
         EXPECT_EQ(folder->getValue(), std::optional(std::filesystem::path("/packs/forest")));
 
-        provider.answers = {{.kind = PackSourceClient::EventKind::Failed, .message = "The store is offline."}};
+        provider.answers = {{.kind = PackSourceClient::EventKind::Failed, .code = "offline", .message = "The store is offline."}};
         source.acquire("desert", [](const PackSource::Progress&) {}, deliver);
         ASSERT_FALSE(folder->isOk());
         EXPECT_EQ(folder->getFailure().getCode(), Error::Code::StoreAssetUnavailable);
         EXPECT_NE(std::string_view(folder->getFailure().what()).find("desert"), std::string_view::npos);
+        EXPECT_EQ(folder->getFailure().getFailure().data.at("sourceCode"), "offline");
 
         // A source that lets its callback go without an answer fails the delivery in a later frame, so no load waits for it.
         folder.reset();

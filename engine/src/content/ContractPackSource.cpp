@@ -3,11 +3,13 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
-#include <string_view>
+#include <string>
 #include <utility>
 
 #include "core/ContractAnswer.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/core/ContractFailure.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Result.hpp"
 
 namespace haylen::content {
@@ -29,8 +31,8 @@ void ContractPackSource::acquire(const std::string& pack, std::function<void(con
     core::ContractAnswer<PackSourceClient::Event>::ask(jobs, {.name = "The source"}, owner, [pack, done = std::move(done)](const core::Result<const PackSourceClient::Event*>& answer) {
         const PackSourceClient::Event* const event = answer.isOk() ? answer.getValue() : nullptr;
         if (event == nullptr || event->kind == PackSourceClient::EventKind::Failed) {
-            const std::string reason(event != nullptr ? event->message : std::string_view(answer.getFailure().message));
-            done(Error(Error::Code::StoreAssetUnavailable, "The source of packs failed to deliver the pack \"" + pack + "\". " + reason));
+            const core::Failure failure = event != nullptr ? core::ContractFailure::read(event->code, std::string(event->message)) : answer.getFailure();
+            done(Error(Error::Code::StoreAssetUnavailable, "The source of packs failed to deliver the pack \"" + pack + "\". " + failure.message, {.sourceCode = failure.code}));
             return;
         }
 

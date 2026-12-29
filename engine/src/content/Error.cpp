@@ -49,7 +49,7 @@ core::Failure Error::getFailure() const {
         data["overQuota"] = true;
     }
 
-    for (const auto& [name, value] : {std::pair{"path", &details.path}, {"manifestId", &details.manifestId}, {"packId", &details.packId}, {"contentId", &details.contentId}, {"storedId", &details.storedId}, {"keyId", &details.keyId}, {"platform", &details.platform}, {"platformMessage", &details.platformMessage}}) {
+    for (const auto& [name, value] : {std::pair{"path", &details.path}, {"manifestId", &details.manifestId}, {"packId", &details.packId}, {"contentId", &details.contentId}, {"storedId", &details.storedId}, {"keyId", &details.keyId}, {"platform", &details.platform}, {"platformMessage", &details.platformMessage}, {"sourceCode", &details.sourceCode}}) {
         if (!value->empty()) {
             data[name] = *value;
         }

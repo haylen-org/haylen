@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `261dbdc837796166298d44cb47359c36cf5bab28869bba84635f792fd33c3f89`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `3e1db046c345755e88ab05fa55d176a133e2ba4b22a1b9d3acbc70dd7043a94e`.
 #pragma once
 
 #include <array>
@@ -64,6 +64,7 @@ class ReadbacksClient final {
         std::uint32_t height{};
         haylen::gpu::PixelLayout layout{};
         std::span<const std::byte> pixels{};
+        std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
 
@@ -76,6 +77,7 @@ class ReadbacksClient final {
             result.height = value.height;
             result.layout = static_cast<std::uint32_t>(value.layout);
             result.pixels = haylen::core::ContractValues::toC(value.pixels);
+            result.code = haylen::core::ContractValues::toC(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
@@ -86,6 +88,7 @@ class ReadbacksClient final {
             result.height = value.height;
             result.layout = static_cast<haylen::gpu::PixelLayout>(value.layout);
             result.pixels = haylen::core::ContractValues::fromC(value.pixels);
+            result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;

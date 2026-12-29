@@ -157,6 +157,11 @@
               "documentation": "The folder of the device that holds the shards of the pack, for `delivered`."
             },
             {
+              "name": "code",
+              "type": "string",
+              "documentation": "The code of the failure that apps compare, for `failed`, such as `notOwned`, or an empty text for a failure that only its sentence tells."
+            },
+            {
               "name": "message",
               "type": "string",
               "documentation": "The sentence that says why the pack did not arrive, for `failed`."

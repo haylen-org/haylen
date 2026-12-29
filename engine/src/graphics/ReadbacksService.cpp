@@ -62,7 +62,8 @@ void ReadbacksService::readTarget(HaylenHandle target, gpu::PixelLayout layout, 
 Device::ReadCallback ReadbacksService::receiveBytes(HaylenHandle callback) {
     // clang-format off
     return [this, callback](const core::Result<Image>& image) {
-        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .layout = gpu::PixelLayout::Rgba8, .message = core::ContractFailure::of(image).message};
+        const core::ContractFailure failure = core::ContractFailure::of(image);
+        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .layout = gpu::PixelLayout::Rgba8, .code = failure.code, .message = failure.message};
         if (image.isOk()) {
             pixels.outcome = ReadbacksClient::Outcome::Completed;
             pixels.width = static_cast<std::uint32_t>(image.getValue().getWidth());
@@ -78,7 +79,8 @@ Device::ReadCallback ReadbacksService::receiveBytes(HaylenHandle callback) {
 Device::LightReadCallback ReadbacksService::receiveLight(HaylenHandle callback) {
     // clang-format off
     return [this, callback](const core::Result<Device::TargetLight>& light) {
-        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .layout = gpu::PixelLayout::RgbaFloat, .message = core::ContractFailure::of(light).message};
+        const core::ContractFailure failure = core::ContractFailure::of(light);
+        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .layout = gpu::PixelLayout::RgbaFloat, .code = failure.code, .message = failure.message};
         if (light.isOk()) {
             pixels.outcome = ReadbacksClient::Outcome::Completed;
             pixels.width = static_cast<std::uint32_t>(light.getValue().width);

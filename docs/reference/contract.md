@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 565 of the contract.
+The engine follows version 566 of the contract.
 
 ## The context ai
 
@@ -2481,6 +2481,7 @@ What a source reports about the pack it delivers.
 | `receivedBytes` | `u64` | The bytes of the pack that arrived, for `progress`. |
 | `totalBytes` | `u64` | The bytes of the whole pack, for `progress`. |
 | `folder` | `string` | The folder of the device that holds the shards of the pack, for `delivered`. |
+| `code` | `string` | The code of the failure that apps compare, for `failed`, such as `notOwned`, or an empty text for a failure that only its sentence tells. |
 | `message` | `string` | The sentence that says why the pack did not arrive, for `failed`. |
 
 ### `haylen.content.Store`
@@ -6184,6 +6185,7 @@ How a decode ended.
 | --- | --- | --- |
 | `outcome` | `enum<Outcome>` | How it ended. |
 | `texture` | `handle<Texture>` | The texture with the image, the one of `into` when the options named it, or 0 for a decode that did not complete. |
+| `code` | `string` | The code of the failure that apps compare, such as `unsupported` or `failed`, or an empty text. |
 | `message` | `string` | The sentence of a decode that did not complete, or an empty text. |
 
 #### The struct `Textures.ViewOptions` of graphics
@@ -6291,6 +6293,7 @@ How a read ended, with the pixels that it brought.
 | `height` | `u32` | The height in pixels. |
 | `layout` | `enum<gpu.PixelLayout>` | The layout of the pixels. |
 | `pixels` | `bytes` | The pixels, the rows from the top without a gap between them, which stay valid while the callback runs. |
+| `code` | `string` | The code of the failure that apps compare, such as `unsupported` or `failed`, or an empty text. |
 | `message` | `string` | The sentence of a read that did not complete, or an empty text. |
 
 ### `haylen.graphics.RenderTargets`

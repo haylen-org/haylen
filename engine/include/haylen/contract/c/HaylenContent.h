@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `a94a4c11b78c9b2c22bccdf205735294a9753515b7d232a9460f8e0915d555fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `aeeb0a8fd74ee7e17a055a240e93ac9c45787eaff78a453d1eec63f838d32683`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -37,6 +37,7 @@ typedef struct HaylenContentPackSourceEvent {
     uint64_t receivedBytes;
     uint64_t totalBytes;
     HaylenString folder;
+    HaylenString code;
     HaylenString message;
 } HaylenContentPackSourceEvent;
 
