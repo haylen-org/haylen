@@ -162,10 +162,11 @@ VkExtent2D Swapchain::turnExtent(VkExtent2D size, int quarterTurns) noexcept {
     return (quarterTurns & 1) != 0 ? VkExtent2D{size.height, size.width} : size;
 }
 
-// A surface that leaves the size to the swapchain takes the size of the window. A surface of a turned display reports the size of the window as it shows, so the images take it turned.
+// A surface that leaves the size to the swapchain, or that takes images of several sizes, takes the size of the window that the platform told. The surface of Android reports the size of the window as it was when the swapchain before it handed over its last image, so a swapchain made right after the window turned would keep the old size for good, since a present tells only of a turn that changed. A surface of a turned display reports the size of the window as it shows, so the images take it turned.
 VkExtent2D Swapchain::chooseExtent(const VkSurfaceCapabilitiesKHR& capabilities, const Settings& settings, int quarterTurns) noexcept {
     VkExtent2D chosen = capabilities.currentExtent;
-    if (chosen.width == 0xFFFFFFFFU) {
+    const bool free = capabilities.minImageExtent.width != capabilities.maxImageExtent.width || capabilities.minImageExtent.height != capabilities.maxImageExtent.height;
+    if (chosen.width == 0xFFFFFFFFU || free) {
         chosen = {static_cast<std::uint32_t>(std::max(settings.size.windowWidth, 0)), static_cast<std::uint32_t>(std::max(settings.size.windowHeight, 0))};
     }
 

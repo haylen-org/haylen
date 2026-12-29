@@ -473,6 +473,42 @@ TEST(VulkanSwapchainTest, TakesAnImageForEachFrameBesideTheOnesThatTheWindowSyst
     EXPECT_EQ(Swapchain::chooseImageCount(surface, 2, true), 5U);
 }
 
+// The surface of Android still reports the size that the window had before it turned, and takes images of any size, so the images take the size that the platform told. The surfaces of Windows and X11 take images of their own size alone, and that of Wayland leaves the size to the swapchain. A window that told no size yet gets no images until it tells one.
+TEST(VulkanSwapchainTest, SizesTheImagesByTheWindowWhereTheSurfaceTakesAnySize) {
+    struct Case {
+        const char* name;
+        VkExtent2D window;
+        VkExtent2D current;
+        VkExtent2D minimum;
+        VkExtent2D maximum;
+        int quarterTurns;
+        VkExtent2D expected;
+    };
+
+    constexpr VkExtent2D kUndefined{0xFFFFFFFFU, 0xFFFFFFFFU};
+    constexpr VkExtent2D kWindow{2424, 1080};
+    constexpr std::array<Case, 7> kCases{{
+        {"the old size of Android", kWindow, {1080, 2424}, {1, 1}, {4096, 4096}, 0, {2424, 1080}},
+        {"the old size of a turned Android display", kWindow, {1080, 2424}, {1, 1}, {4096, 4096}, 1, {1080, 2424}},
+        {"the size of Android", kWindow, {2424, 1080}, {1, 1}, {4096, 4096}, 3, {1080, 2424}},
+        {"a window past the largest image", kWindow, {2424, 1080}, {1, 1}, {2048, 2048}, 0, {2048, 1080}},
+        {"a surface of one size", kWindow, {800, 600}, {800, 600}, {800, 600}, 0, {800, 600}},
+        {"a surface without a size", kWindow, kUndefined, {1, 1}, {4096, 4096}, 0, {2424, 1080}},
+        {"a window that told no size yet", {0, 0}, {1080, 2424}, {1, 1}, {4096, 4096}, 0, {0, 0}},
+    }};
+    for (const Case& entry : kCases) {
+        VkSurfaceCapabilitiesKHR capabilities{};
+        capabilities.currentExtent = entry.current;
+        capabilities.minImageExtent = entry.minimum;
+        capabilities.maxImageExtent = entry.maximum;
+        const int width = static_cast<int>(entry.window.width);
+        const int height = static_cast<int>(entry.window.height);
+        const VkExtent2D found = Swapchain::chooseExtent(capabilities, {.size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}}, entry.quarterTurns);
+        EXPECT_EQ(found.width, entry.expected.width) << entry.name;
+        EXPECT_EQ(found.height, entry.expected.height) << entry.name;
+    }
+}
+
 // A device meets the extensions and the features that the requests of its owners ask for, starts without an optional request that asks for what the GPU lacks and tells its owner why, and does not start with such a required request, so the platform tries the next graphics API.
 TEST_F(VulkanDeviceTest, MeetsTheRequestsOfItsOwnersAndRefusesWhatTheGpuLacks) {
     auto* const physicalDevice = reinterpret_cast<VkPhysicalDevice>(device->getNativeHandles().physicalDevice);

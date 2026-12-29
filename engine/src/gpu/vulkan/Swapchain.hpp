@@ -84,6 +84,9 @@ class Swapchain final {
     // How many images the swapchain asks for, within the most that the surface takes: one more than its least, and beside the two that a window system holds at least one for each frame in flight, so no frame waits for an image while the GPU has nothing to draw.
     [[nodiscard]] static std::uint32_t chooseImageCount(const VkSurfaceCapabilitiesKHR& capabilities, std::size_t frames, bool holdsImages) noexcept;
 
+    // The size of the images for a window of the settings, whose images hold it turned by so many quarters.
+    [[nodiscard]] static VkExtent2D chooseExtent(const VkSurfaceCapabilitiesKHR& capabilities, const Settings& settings, int quarterTurns) noexcept;
+
     // The present mode that the swapchain presents with since it was last configured.
     [[nodiscard]] VkPresentModeKHR getPresentMode() const noexcept {
         return presentMode;
@@ -183,7 +186,6 @@ class Swapchain final {
     [[nodiscard]] static VkSurfaceTransformFlagBitsKHR chooseTransform(const VkSurfaceCapabilitiesKHR& capabilities) noexcept;
     [[nodiscard]] static int toTurns(VkSurfaceTransformFlagBitsKHR transform) noexcept;
     [[nodiscard]] static VkExtent2D turnExtent(VkExtent2D size, int quarterTurns) noexcept;
-    [[nodiscard]] static VkExtent2D chooseExtent(const VkSurfaceCapabilitiesKHR& capabilities, const Settings& settings, int quarterTurns) noexcept;
     [[nodiscard]] bool canScale(const VkSurfaceCapabilitiesKHR& capabilities) const;
     [[nodiscard]] VkImageView makeView(VkImage image, VkFormat viewFormat) const;
     [[nodiscard]] Attachment makeAttachment(VkFormat attachmentFormat, VkImageUsageFlags usage) const;
