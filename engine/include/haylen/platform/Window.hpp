@@ -202,7 +202,7 @@ class Window {
     void setNavigationBarVisible(bool value);
     core::Connection addNavigationBar(bool visible, const core::Lifetime& owner);
 
-    // Lets the system gestures at the edges of the screen act at once or defers them to a second swipe, and hides the home indicator until a touch, where the platform has such gestures, which iPhones, iPads and Android do, and keeps reporting the value that was set elsewhere.
+    // Lets the system gestures at the edges of the screen act at once or defers them to a second swipe, and hides the home indicator until a touch, where the platform has such gestures, which iPhones, iPads and Android do, and keeps reporting the value that was set elsewhere. On iPhones, iPads, Mac Catalyst, the Apple TV and Apple Vision Pro, deferring them also asks the system to leave the buttons of gamepads that it uses for gestures of its own to the app.
     [[nodiscard]] virtual SystemGestures getSystemGestures() const noexcept = 0;
     virtual void setSystemGestures(SystemGestures value) = 0;
 

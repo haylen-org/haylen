@@ -45,6 +45,7 @@
 #include "runtime/CrashReportsService.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
+#include "runtime/Process.hpp"
 #include "runtime/SharedContainerService.hpp"
 #include "runtime/SystemFontsService.hpp"
 #include "runtime/UserDataService.hpp"
@@ -217,9 +218,7 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(window));
     // UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
     const auto gamepads = std::make_shared<Gamepads>();
-#if TARGET_OS_TV
     runtime.addCapability(gamepads);
-#endif
     // clang-format off
     runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{
         .poll = [gamepads](std::span<input::GamepadState> states) { gamepads->poll(states); },
@@ -408,6 +407,13 @@ math::Rect2D Services::getWindowFrame() {
 }
 #endif
 
+#if !TARGET_OS_OSX
+// An app that keeps the first swipe at the edges of the screen for its controls keeps the buttons of its gamepads too.
+void Services::setButtonGestures(Window::SystemGestures value) {
+    Process::getCurrent().getCapabilities().get<Gamepads>().setSystemGestures(value != Window::SystemGestures::Deferred);
+}
+#endif
+
 // Only iPhones and iPads turn their screen, show a status bar, take swipes at the edges of the screen and have a fold and cutouts, while the windows of Macs, Mac Catalyst apps, TVs and headsets count as landscape and do not turn. A Mac reports the housing of its camera, and every other Apple device has neither fold nor cutouts. No screen that the engine runs on among Apple devices is round or has an ambient mode that reaches apps.
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 DeviceScreenService::Functions Services::describeScreen(RuntimePlugin& runtime) {
@@ -429,7 +435,10 @@ DeviceScreenService::Functions Services::describeScreen(RuntimePlugin& runtime) 
         .statusBar = [statusBar](Window::StatusBar value) { statusBar->set(value); },
         .statusBarHeight = &StatusBar::getHeight,
         .navigationBar = [](bool) {},
-        .systemGestures = [gestures](Window::SystemGestures value) { gestures->set(value); },
+        .systemGestures = [gestures](Window::SystemGestures value) {
+            gestures->set(value);
+            Services::setButtonGestures(value);
+        },
         .fold = [fold] { return fold->get(); },
         .cutouts = [cutouts](std::vector<math::Rect2D>& value) { cutouts->get(value); },
         .round = [] { return false; },
@@ -446,7 +455,11 @@ DeviceScreenService::Functions Services::describeScreen(RuntimePlugin&) {
         .statusBar = [](Window::StatusBar) {},
         .statusBarHeight = [] { return 0.0F; },
         .navigationBar = [](bool) {},
+#if TARGET_OS_OSX
         .systemGestures = [](Window::SystemGestures) {},
+#else
+        .systemGestures = &Services::setButtonGestures,
+#endif
         .fold = [] { return std::optional<platform::Fold>(); },
 #if TARGET_OS_OSX
         .cutouts = &Services::getCutouts,

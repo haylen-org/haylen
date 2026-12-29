@@ -54,6 +54,7 @@ class Services final {
 #endif
 #if !TARGET_OS_OSX
     [[nodiscard]] static std::optional<std::string> refuseMouseMode(Window::MouseMode value);
+    static void setButtonGestures(Window::SystemGestures value);
 #endif
 #if TARGET_OS_OSX
     static constexpr std::string_view kName = "macos";

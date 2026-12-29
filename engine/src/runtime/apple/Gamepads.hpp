@@ -38,6 +38,9 @@ class Gamepads final {
     // Runs the motion sensors of the controllers that have them while the set holds any, which also reaches the controllers that connect later.
     void setMotion(input::GamepadMotion::Sensors sensors);
 
+    // Asks the system to leave its own gestures of the buttons, such as the screenshot of a long press of Options, or to run them before the app hears the button, which it does by default. The Menu button of the Apple TV always keeps them, since it leaves the app from its root screen.
+    void setSystemGestures(bool value);
+
 #if TARGET_OS_TV
     // Keeps every button and stick from the app while the keyboard of the system types with them.
     void setMuted(bool value);
@@ -72,6 +75,7 @@ class Gamepads final {
 
     // Begins to follow the buttons and the triggers of a controller that connected.
     [[nodiscard]] static std::shared_ptr<Held> watch(GCController* controller);
+    void applySystemGestures(GCController* controller) const;
 
     // Takes each change of a button as the system reports it. A gamepad without the button has no element for it, whose messages do nothing.
     static void follow(GCControllerButtonInput* element, input::GamepadButton button, const std::shared_ptr<Held>& held);
@@ -87,6 +91,7 @@ class Gamepads final {
     input::GamepadMotion::Sensors motion;
     bool changed = true;
     bool muted = false;
+    bool systemGestures = true;
 
     // The keys of the objects that a controller keeps for its rumble: its haptics engine and the player of the last rumble.
     static constexpr char kEngineKey = 0;

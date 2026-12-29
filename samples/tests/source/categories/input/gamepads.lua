@@ -5,6 +5,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local ui = require('haylen.ui')
+local window = require('haylen.window')
 
 local Journal = require('harness.journal')
 local Test = require('harness.test')
@@ -37,6 +38,10 @@ local kRumbles = {{id = 'low', text = 'Low motor', low = 1, high = 0}, {id = 'hi
 
 function Gamepads:enter()
     self.defaultDeadzone = input.gamepadDeadzone()
+
+    -- The gestures of the system would delay or keep a press of a button such as Options, and the test shows every press.
+    self.defaultGestures = window.systemGestures()
+    window.setSystemGestures('deferred')
     self.flashes = {}
     for index = 1, kPads do
         self.flashes[index] = {}
@@ -104,6 +109,7 @@ end
 function Gamepads:exit()
     Gamepads.super.exit(self)
     input.setGamepadDeadzone(self.defaultDeadzone)
+    window.setSystemGestures(self.defaultGestures)
 end
 
 -- The east button is the cancel of the UI, so a tap on it shows on the card and holding it for a second goes back.

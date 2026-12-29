@@ -72,6 +72,7 @@ void Gamepads::refresh() {
         NSString* vendor = device.vendorName;
         Controller& controller = controllers.emplace_back(Controller{.device = device, .held = watch(device), .name = vendor != nil ? vendor.UTF8String : "Controller"});
         controller.held->buttons.setMuted(muted);
+        applySystemGestures(device);
     }
 
     connected.clear();
@@ -111,6 +112,32 @@ void Gamepads::poll(std::span<input::GamepadState> states) {
 
         if (muted) {
             state.axes = {};
+        }
+    }
+}
+
+// A controller that connects after this takes the state too.
+void Gamepads::setSystemGestures(bool value) {
+    systemGestures = value;
+    for (const Controller& controller : controllers) {
+        applySystemGestures(controller.device);
+    }
+}
+
+void Gamepads::applySystemGestures(GCController* controller) const {
+    if (controller.extendedGamepad == nil) {
+        return;
+    }
+
+    for (GCControllerButtonInput* button in controller.physicalInputProfile.buttons.allValues) {
+#if TARGET_OS_TV
+        if (button == controller.extendedGamepad.buttonMenu) {
+            continue;
+        }
+#endif
+
+        if (button.boundToSystemGesture) {
+            button.preferredSystemGestureState = systemGestures ? GCSystemGestureStateEnabled : GCSystemGestureStateDisabled;
         }
     }
 }

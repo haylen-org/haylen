@@ -463,7 +463,7 @@ window.setNavigationBarVisible(false)
 
 ### System gestures
 
-Phones and tablets take some swipes that start at an edge of the screen for the system. A swipe up from the bottom edge goes to the home screen, and on Android a swipe in from a side edge goes back. A game with controls near the edges loses the game when a thumb slides off a control. The [input guide](../input/input.md#system-gestures-at-the-edges) explains when to use each choice.
+Phones and tablets take some swipes that start at an edge of the screen for the system. A swipe up from the bottom edge goes to the home screen, and on Android a swipe in from a side edge goes back. A game with controls near the edges loses the game when a thumb slides off a control. On iPhones, iPads, Mac Catalyst, the Apple TV and Apple Vision Pro, the system also keeps gestures on some buttons of a gamepad. The [input guide](../input/input.md#system-gestures-at-the-edges) explains when to use each choice.
 
 #### window.systemGestures()
 
@@ -482,14 +482,15 @@ Decides how the system gestures at the edges of the screen answer a swipe. An un
 | Value | What it does |
 | --- | --- |
 | `'system'` | The gestures act on the first swipe, as the system does for every app, and the home indicator shows. It suits apps such as a shop or a reader. |
-| `'deferred'` | The first swipe from an edge reaches the app, and the system acts only on a second swipe. It protects a game with controls at the edges. |
+| `'deferred'` | The first swipe from an edge reaches the app, and the system acts only on a second swipe. The buttons of a gamepad reach the app without waiting for the gestures of the system. It protects a game with controls at the edges or on a gamepad. |
 | `'autoHideIndicator'` | The gestures act on the first swipe, and the home indicator hides until the person touches the screen. It suits videos and cutscenes. |
 
 Each platform does this.
 
 - iPhones and iPads answer through the view controller of the window. With `'deferred'`, every edge defers its gesture, so the first swipe up from the bottom only wakes the home indicator, and the first swipe down from the top only shows a tab for the notification and control centers. With `'autoHideIndicator'`, the home indicator fades out a few seconds after the last touch. A native screen of a plugin that covers the app decides for itself while it shows.
 - Android keeps the back gesture off the lowest 200 dp of each side edge with `'deferred'`, which is the most that Android lets an app keep, so every swipe there reaches the app, while a swipe higher on the edge still goes back. The other two values leave the edges to the system. Whether a gesture acts on the first swipe depends on the navigation bar: while [`window.navigationBarVisible()`](#windownavigationbarvisible) is `true`, home and back act at once, and while the bar is hidden, the first swipe only shows it for a moment. No value shows or hides the bar.
-- Desktops, Mac Catalyst, TVs, Apple Vision Pro and browsers ignore it. Desktops and TVs have no such gestures. Windows only lets a fullscreen window turn the swipes of a touch screen off for good, which none of the values asks for. A page has no say over the gestures of the system and the browser.
+- iPhones, iPads, Mac Catalyst, the Apple TV and Apple Vision Pro also apply it to the buttons of gamepads that the system uses for itself, such as Options, whose long press takes a screenshot. With `'deferred'`, the engine asks the system to leave those buttons to the app. With the other two values, the system looks for its gesture first, so a short press reaches the app late and a long press never does. The system may still keep a button, and the Menu button of a gamepad on the Apple TV always keeps the gestures of the system, since it leaves the app from its root screen.
+- Desktops and browsers ignore it, and so does the screen of Mac Catalyst, of TVs and of Apple Vision Pro. Desktops and TVs have no gestures at the edges. Windows only lets a fullscreen window turn the swipes of a touch screen off for good, which none of the values asks for. A page has no say over the gestures of the system and the browser.
 
 ```lua
 local window = require('haylen.window')
