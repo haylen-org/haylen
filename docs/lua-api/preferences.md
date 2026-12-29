@@ -12,7 +12,7 @@ local preferences = require('haylen.preferences')
 
 The preferences are one table of values, which the engine keeps as the JSON file `preferences.json` in the [storage folder](storage.md#the-storage-folder) of the app. You read and change them in memory, and they reach the disk when you save them.
 
-- A key is a dotted path into nested tables. So `preferences.set('audio.volume.music', 0.5)` stores `{audio = {volume = {music = 0.5}}}`, and `preferences.get('audio.volume')` returns the table `{music = 0.5}`.
+- A key is a dotted path into nested tables. So `preferences.set('game.records.easy', 120)` stores `{game = {records = {easy = 120}}}`, and `preferences.get('game.records')` returns the table `{easy = 120}`.
 - A key with an empty part, such as `'audio..music'` or `'.audio'`, raises `The preference key "<key>" must be a dotted path without empty parts.`.
 - The values follow the rules of the [JSON values](storage.md#json-values) of `haylen.storage`. A value that JSON cannot hold raises at once, so the preferences never hold a value that could not be saved.
 
@@ -28,7 +28,7 @@ Returns the value stored under `key`, or `default` when nothing is stored there.
 local preferences = require('haylen.preferences')
 
 local difficulty = preferences.get('game.difficulty', 'normal')
-local volumes = preferences.get('audio.volume', {})
+local volumes = preferences.get('haylen.audio.volume', {})
 print('The difficulty is ' .. difficulty .. '.')
 print(volumes.music)
 ```
