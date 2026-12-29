@@ -13,7 +13,7 @@
 
 namespace haylen::ui {
 
-// The resolved styles of one node by the states and conditions they were resolved for, in storage that keeps its capacity, so a node that goes back to a set of states it had, such as a button that the pointer leaves, finds its style again without resolving or allocating. It also keeps the defaults of the kind of the node, the states and conditions that its style names and the theme roles that its layers set, for the paint revision of the context they were made in.
+// The resolved styles of one node by the states and conditions they were resolved for, each in storage that comes with the first style it holds and then stays, so a node that never changes its state holds one style, and a node that goes back to a set of states it had, such as a button that the pointer leaves, finds its style again without resolving or allocating. It also keeps the defaults of the kind of the node, the states and conditions that its style names and the theme roles that its layers set, for the paint revision of the context they were made in.
 class StyleCache final {
   public:
     static constexpr std::size_t kCapacity = 8;
@@ -22,7 +22,7 @@ class StyleCache final {
     [[nodiscard]] const ResolvedStyle* find(StyleKey key, std::uint64_t revision) noexcept;
 
     // Returns the place for the style of a key at the revision, the entry used longest ago, which the caller resolves into.
-    [[nodiscard]] ResolvedStyle& store(StyleKey key, std::uint64_t revision) noexcept;
+    [[nodiscard]] ResolvedStyle& store(StyleKey key, std::uint64_t revision);
 
     // Forgets every style and the defaults, and keeps their storage.
     void clearStyles() noexcept;
@@ -64,7 +64,7 @@ class StyleCache final {
         std::uint64_t revision = 0;
         std::uint64_t used = 0;
         bool valid = false;
-        ResolvedStyle style;
+        std::unique_ptr<ResolvedStyle> style;
     };
 
     std::array<Entry, kCapacity> entries{};

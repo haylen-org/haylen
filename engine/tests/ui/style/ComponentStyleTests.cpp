@@ -183,6 +183,20 @@ TEST_F(ComponentStyleTest, PassesTextValuesToTheNodesInside) {
     EXPECT_EQ(findDrawnText(getUi(), "Own").style.color.toRgba8(), kTheme.toRgba8());
 }
 
+// A node that never changes its state holds the one style it shows, so a screen of many plain nodes stays small.
+TEST_F(ComponentStyleTest, HoldsOneStyleForANodeThatNeverChangesItsState) {
+    constexpr std::size_t kNodes = 200;
+    std::string children;
+    for (std::size_t index = 0; index < kNodes; ++index) {
+        children += (index == 0 ? "" : ", ") + std::string(R"({"kind": "column"})");
+    }
+
+    const auto gui = mount(R"({"kind": "column", "children": [)" + children + "]}");
+    const test::AllocationTracker tracker;
+    frames(1);
+    EXPECT_LT(tracker.getTotal() / kNodes, 4 * sizeof(ResolvedStyle::Part));
+}
+
 // Every state the node shows keeps its resolved style in the cache of the node, so a hover that comes back resolves nothing and allocates nothing more than frames without one.
 TEST_F(ComponentStyleTest, HoversToACachedStyleWithoutAllocating) {
     auto gui = mount(R"({"kind": "column", "padding": 100, "children": [{"kind": "button", "id": "cached", "text": "Cached", "style": {"hovered": {"background": "#FF00C800", "radius": 12}}}]})");
