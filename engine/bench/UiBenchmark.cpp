@@ -44,7 +44,7 @@
 
 namespace haylen::bench {
 
-// Opens and scrolls a settings screen, flings collections of a hundred thousand items of three types, in a list, in a grid and in a list whose rows show native views, and opens, scrolls and types in an editor, on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, and prints the CPU time of a frame, the time to the first complete frame, the GPU time, how many items the cells bound and how many cells each phase created. It ends with the heap bytes that a plain node and a resolved style take.
+// Opens and scrolls a settings screen, flings collections of a hundred thousand items of three types, in a list, in a grid and in a list whose rows show native views, scrolls a table and a tree of twenty and of ten thousand rows, and opens, scrolls and types in an editor, on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, and prints the CPU time of a frame, the time to the first complete frame, the GPU time, how many items the cells bound and how many cells each phase created. It ends with the heap bytes that a plain node and a resolved style take.
 class UiBenchmark final {
   public:
     // Follows the blocks that the frame thread allocates while it measures, which the replaced global allocation functions report, so what a measurement frees again never counts.
@@ -109,6 +109,7 @@ class UiBenchmark final {
         measure(engine, gpu, "native views", kNativeList, [](std::size_t) { return "view"; }, "view");
         BenchmarkTable::printValue("  Native views made", std::to_string(nativeViews.made));
         BenchmarkTable::printValue("  Frames of native views that the platform placed", std::to_string(nativeViews.placed));
+        measureRows(engine, gpu);
         measureEditor(engine, gpu);
         measureMemory(engine);
         const bool failed = engine.getError() != nullptr;
@@ -426,6 +427,58 @@ class UiBenchmark final {
         report(engine, gpu, name, "rest", kRestFrames, *source, binderCalls, [](int) {});
         plugin.unmount(*gui);
         engine.frame(kFrameSeconds);
+    }
+
+    // Flings a table and a tree inside a scroll and lets them rest, with the few rows that a view shows and with many more, which should cost the same.
+    static void measureRows(core::Engine& engine, BenchmarkGpu& gpu) {
+        auto& plugin = engine.getService<ui::Ui>();
+        BenchmarkTable::printTitles("Tables and trees", std::array{kColumns[0]});
+        for (const char* kind : {"table", "tree"}) {
+            for (const std::size_t count : {std::size_t{20}, std::size_t{10000}}) {
+                const std::shared_ptr<ui::Gui> gui = open(engine, gpu, makeRows(kind, count));
+                for (int frame = 0; frame < kWarmupFrames; ++frame) {
+                    engine.frame(kFrameSeconds);
+                }
+
+                const ui::Component* shown = gui->find("view");
+                const math::Rect2D area = shown != nullptr ? shown->getBounds() : math::Rect2D{};
+                gpu.resetFrames();
+                for (int frame = 0; frame < kFlingFrames; ++frame) {
+                    fling(engine, area, frame % kFlingEvery, frame / kFlingEvery % 2 == 1);
+                    timeFrame(engine, gpu);
+                }
+
+                BenchmarkTable::addRow(std::format("{} of {} rows, scroll", kind, count), gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+                for (int frame = 0; frame < kSettleFrames; ++frame) {
+                    engine.frame(kFrameSeconds);
+                }
+
+                gpu.resetFrames();
+                for (int frame = 0; frame < kRestFrames; ++frame) {
+                    timeFrame(engine, gpu);
+                }
+
+                BenchmarkTable::addRow(std::format("{} of {} rows, rest", kind, count), gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+                plugin.unmount(*gui);
+                engine.frame(kFrameSeconds);
+            }
+        }
+    }
+
+    [[nodiscard]] static core::Json makeRows(std::string_view kind, std::size_t count) {
+        core::Json rows = core::Json::array();
+        for (std::size_t index = 0; index < count; ++index) {
+            const std::string id = std::format("row{}", index);
+            rows.push_back(kind == "table" ? core::Json{{"id", id}, {"cells", {std::format("Player {}", index), index * 7 % 1000, "Harbor"}}} : core::Json{{"id", id}, {"text", std::format("Folder {}", index)}});
+        }
+
+        core::Json node{{"kind", kind}, {"id", "rows"}, {kind == "table" ? "rows" : "items", std::move(rows)}};
+        if (kind == "table") {
+            node["columns"] = core::Json::array({{{"text", "Name"}}, {{"text", "Score"}, {"width", 120}}, {{"text", "Place"}}});
+        }
+
+        const core::Json view{{"kind", "scroll"}, {"id", "view"}, {"grow", 1}, {"children", core::Json::array({node})}};
+        return {{"kind", "column"}, {"children", core::Json::array({view})}};
     }
 
     // Opens the editor again for every run, flings its lines as a finger does and types a character in every frame, timing the frame of each step.
