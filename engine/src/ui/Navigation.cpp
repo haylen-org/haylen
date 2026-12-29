@@ -596,6 +596,7 @@ Transform Navigation::Look::pose(float width, float below, bool rightToLeft) con
 
 void Navigation::update(float deltaSeconds) {
     followLaunchLink();
+    followWaitingLinks();
 
     walkedStacks.assign(stacks.begin(), stacks.end());
     for (const std::shared_ptr<NavigationStack>& stack : walkedStacks) {
@@ -634,6 +635,34 @@ void Navigation::followLaunchLink() {
 
     const std::shared_ptr<Router> router = *found;
     router->follow(link);
+}
+
+// Opening a link runs the code of the app, which may create and close routers, so each search starts again.
+void Navigation::followWaitingLinks() {
+    while (true) {
+        const auto ready = std::ranges::find_if(routers, [](const std::shared_ptr<Router>& router) { return router->isLinkReady(); });
+        if (ready == routers.end()) {
+            return;
+        }
+
+        const std::shared_ptr<Router> router = *ready;
+        router->followWaitingLink();
+    }
+}
+
+void Navigation::collectLeaving(const std::shared_ptr<Screen>& screen, std::vector<std::shared_ptr<Screen>>& found) const {
+    for (auto stack = stacks.rbegin(); screen->getGui() && stack != stacks.rend(); ++stack) {
+        if ((*stack)->getRegion().gui != screen->getGui()) {
+            continue;
+        }
+
+        const std::vector<std::shared_ptr<Screen>>& screens = (*stack)->getScreens();
+        for (auto inner = screens.rbegin(); inner != screens.rend(); ++inner) {
+            collectLeaving(*inner, found);
+        }
+    }
+
+    found.push_back(screen);
 }
 
 bool Navigation::isAnimating() const {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7523c4d7be074c1c292c3776b1773660c5ebf45d9aee1d3d9b5757b316d989a3`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c2cfde02c6cce612f97c73a9c81ddb3a8369d54ed35c45f4ffa5e7b4e82d2db4`.
 #pragma once
 
 #include <functional>
@@ -20,6 +20,8 @@ class FakeUiRouters final : public haylen::ui::RoutersProvider {
         std::function<std::string_view(HaylenHandle router, haylen::ui::ScreenClient screen)> getLocation;
         std::function<haylen::core::Variant(HaylenHandle router)> save;
         std::function<void(HaylenHandle router, const haylen::core::Variant& state)> restore;
+        std::function<std::string_view(HaylenHandle router)> getWaitingLink;
+        std::function<void(HaylenHandle router)> dropWaitingLink;
         std::function<void(HaylenHandle router)> release;
     };
 
@@ -74,6 +76,21 @@ class FakeUiRouters final : public haylen::ui::RoutersProvider {
         calls.emplace_back("restore");
         if (answers.restore) {
             answers.restore(router, state);
+        }
+    }
+
+    [[nodiscard]] std::string_view getWaitingLink(HaylenHandle router) override {
+        calls.emplace_back("getWaitingLink");
+        if (answers.getWaitingLink) {
+            return answers.getWaitingLink(router);
+        }
+        return {};
+    }
+
+    void dropWaitingLink(HaylenHandle router) override {
+        calls.emplace_back("dropWaitingLink");
+        if (answers.dropWaitingLink) {
+            answers.dropWaitingLink(router);
         }
     }
 

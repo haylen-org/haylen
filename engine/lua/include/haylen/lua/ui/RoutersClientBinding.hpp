@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8e089a72295070b92c5069d90eeb451bd37a05ae9f9319f3bd18a376db9e86a2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4436bc2544d873130b6564478f1d7e39514b99cac345c14bc18b553dc2908f43`.
 #pragma once
 
 #include <array>
@@ -32,7 +32,7 @@ class RoutersClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 9> methods{{
+        static constexpr std::array<luaL_Reg, 11> methods{{
             {"create", &create},
             {"open", &open},
             {"push", &push},
@@ -40,6 +40,8 @@ class RoutersClientBinding final {
             {"getLocation", &getLocation},
             {"save", &save},
             {"restore", &restore},
+            {"getWaitingLink", &getWaitingLink},
+            {"dropWaitingLink", &dropWaitingLink},
             {"release", &release},
             {nullptr, nullptr},
         }};
@@ -138,6 +140,29 @@ class RoutersClientBinding final {
             const auto router = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto state = haylen::lua::VariantConverter::read(L, 3);
             client.restore(router, state);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int getWaitingLink(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::RoutersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto router = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto result = client.getWaitingLink(router);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int dropWaitingLink(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::RoutersClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto router = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.dropWaitingLink(router);
             return 0;
         });
         // clang-format on

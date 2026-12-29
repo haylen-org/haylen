@@ -41,6 +41,8 @@ class RoutersService final : public RoutersProvider {
     [[nodiscard]] std::string_view getLocation(HaylenHandle router, ScreenClient screen) override;
     [[nodiscard]] const core::Variant& save(HaylenHandle router) override;
     void restore(HaylenHandle router, const core::Variant& state) override;
+    [[nodiscard]] std::string_view getWaitingLink(HaylenHandle router) override;
+    void dropWaitingLink(HaylenHandle router) override;
     void release(HaylenHandle router) override;
 
   private:

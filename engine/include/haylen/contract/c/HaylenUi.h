@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2ac3eb5b5b2749a96eb9cfd7e09c872cfa8d933cd33dff50306a7a5ff7f0a8e9`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6c74afd9479a47794f17f9608b640c5c7fd187fab7dc6968fb307cdf2b3224b9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1112,6 +1112,10 @@ typedef struct HaylenUiRoutersTable {
     HaylenResult (*save)(void* self, HaylenHandle router, HaylenVariant* result, HaylenError* error);
     // Builds a state of `save` again and leaves out the locations that no route matches anymore.
     HaylenResult (*restore)(void* self, HaylenHandle router, HaylenVariant state, HaylenError* error);
+    // Returns the link that waits for a screen that kept its place in its `back` hook, which the router opens once that screen left, or an empty text when none waits. The text stays valid until the next call.
+    HaylenResult (*getWaitingLink)(void* self, HaylenHandle router, HaylenString* result, HaylenError* error);
+    // Drops the link that waits, so the navigation stays as it is, such as once the person chose to go on with a draft.
+    HaylenResult (*dropWaitingLink)(void* self, HaylenHandle router, HaylenError* error);
     // Closes a router, which opens no more links and keeps no more state. The screens that it showed stay.
     HaylenResult (*release)(void* self, HaylenHandle router, HaylenError* error);
 } HaylenUiRoutersTable;

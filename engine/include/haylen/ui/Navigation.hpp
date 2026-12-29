@@ -183,6 +183,12 @@ class Navigation final {
     void updateMessages();
     void followLaunchLink();
 
+    // Opens the links that waited for a screen that left.
+    void followWaitingLinks();
+
+    // Adds a screen that leaves and, before it, the screens of the stacks in its GUI, which leave with it, from the top down.
+    void collectLeaving(const std::shared_ptr<Screen>& screen, std::vector<std::shared_ptr<Screen>>& found) const;
+
     // Builds again the state of the navigation that the run before kept, through a router that keeps it.
     void restoreState(Router& router);
     void replaceMessages();

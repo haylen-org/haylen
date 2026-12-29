@@ -80,6 +80,14 @@ void RoutersService::restore(HaylenHandle router, const core::Variant& state) {
     core::ContractError::asInvalidResult([&] { get(router).getRouter().restore(core::VariantJson::toJson(state)); });
 }
 
+std::string_view RoutersService::getWaitingLink(HaylenHandle router) {
+    return get(router).getWaitingLink();
+}
+
+void RoutersService::dropWaitingLink(HaylenHandle router) {
+    get(router).getRouter().dropWaitingLink();
+}
+
 void RoutersService::release(HaylenHandle router) {
     routers.remove(router, std::format("The router {}", router));
 }

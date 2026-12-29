@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2a12377df0886759daf5a257e6d16f1cdfa62498a3c1ba8a728461e6e78ec3f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a768558007eeaa6a4fb41e4dbd867d60922a36742194cca1b8208fa5891bc9d2`.
 #pragma once
 
 #include <cstdint>
@@ -53,6 +53,8 @@ class RoutersProvider {
     [[nodiscard]] virtual std::string_view getLocation(HaylenHandle router, ScreenClient screen) = 0;
     [[nodiscard]] virtual const haylen::core::Variant& save(HaylenHandle router) = 0;
     virtual void restore(HaylenHandle router, const haylen::core::Variant& state) = 0;
+    [[nodiscard]] virtual std::string_view getWaitingLink(HaylenHandle router) = 0;
+    virtual void dropWaitingLink(HaylenHandle router) = 0;
     virtual void release(HaylenHandle router) = 0;
 
   protected:
@@ -108,12 +110,20 @@ class RoutersProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RoutersClient::kName, "restore", {}}, [&] { static_cast<RoutersProvider*>(self)->restore(router, haylen::core::ContractValues::fromC(state)); });
     }
 
+    static HaylenResult getWaitingLinkEntry(void* self, HaylenHandle router, HaylenString* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RoutersClient::kName, "getWaitingLink", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<RoutersProvider*>(self)->getWaitingLink(router)); });
+    }
+
+    static HaylenResult dropWaitingLinkEntry(void* self, HaylenHandle router, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RoutersClient::kName, "dropWaitingLink", {}}, [&] { static_cast<RoutersProvider*>(self)->dropWaitingLink(router); });
+    }
+
     static HaylenResult releaseEntry(void* self, HaylenHandle router, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RoutersClient::kName, "release", {}}, [&] { static_cast<RoutersProvider*>(self)->release(router); });
     }
 
     [[nodiscard]] static const HaylenUiRoutersTable& getTable() noexcept {
-        static constexpr HaylenUiRoutersTable table{.create = &RoutersProvider::createEntry, .open = &RoutersProvider::openEntry, .push = &RoutersProvider::pushEntry, .match = &RoutersProvider::matchEntry, .getLocation = &RoutersProvider::getLocationEntry, .save = &RoutersProvider::saveEntry, .restore = &RoutersProvider::restoreEntry, .release = &RoutersProvider::releaseEntry};
+        static constexpr HaylenUiRoutersTable table{.create = &RoutersProvider::createEntry, .open = &RoutersProvider::openEntry, .push = &RoutersProvider::pushEntry, .match = &RoutersProvider::matchEntry, .getLocation = &RoutersProvider::getLocationEntry, .save = &RoutersProvider::saveEntry, .restore = &RoutersProvider::restoreEntry, .getWaitingLink = &RoutersProvider::getWaitingLinkEntry, .dropWaitingLink = &RoutersProvider::dropWaitingLinkEntry, .release = &RoutersProvider::releaseEntry};
         return table;
     }
 };

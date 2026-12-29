@@ -944,6 +944,22 @@ int NavigationBinding::routerClosed(lua_State* L) {
     return 1;
 }
 
+int NavigationBinding::routerWaitingLink(lua_State* L) {
+    const std::optional<std::string> link = lua::Userdata::check<haylen::ui::Router>(L, 1).getWaitingLink();
+    if (!link) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Stack::push(L, *link);
+    return 1;
+}
+
+int NavigationBinding::routerDropWaitingLink(lua_State* L) {
+    lua::Userdata::check<haylen::ui::Router>(L, 1).dropWaitingLink();
+    return 0;
+}
+
 // Keeps the messages inside the area of a node with `ui.setMessageArea{gui = frame, id = 'middle'}`, or in the safe area again with `ui.setMessageArea(nil)`.
 int NavigationBinding::setMessageArea(lua_State* L) {
     if (lua_isnoneornil(L, 1)) {
@@ -1379,8 +1395,10 @@ void NavigationBinding::install(lua_State* L) {
         .function("location", &lua::Binding::native<&routerLocation>)
         .function("save", &lua::Binding::native<&routerSave>)
         .function("restore", &lua::Binding::native<&routerRestore>)
+        .function("dropWaitingLink", &lua::Binding::native<&routerDropWaitingLink>)
         .function("close", &lua::Binding::native<&routerClose>)
         .property("closed", &lua::Binding::native<&routerClosed>)
+        .property("waitingLink", &lua::Binding::native<&routerWaitingLink>)
         .install();
     // clang-format on
 }

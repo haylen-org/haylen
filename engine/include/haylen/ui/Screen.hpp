@@ -52,7 +52,7 @@ class Screen {
     // Draws what the screen shows besides its GUI, every frame in which the screen draws and before the UI draws, such as the images that its GUI shows.
     virtual void render(core::Engine& engine);
 
-    // Hears that the system back is about to take the screen away, and returns true to keep it, such as to ask first whether to drop a draft.
+    // Hears that the system back, a tap or a drag of the person or a link that opens elsewhere is about to take the screen away, and returns true to keep it, such as to ask first whether to drop a draft.
     [[nodiscard]] virtual bool back(core::Engine& engine);
 
     // The screen left its stack or its presentation for good, and its GUI unmounts right after.

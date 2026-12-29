@@ -4875,6 +4875,40 @@
           ]
         },
         {
+          "name": "getWaitingLink",
+          "documentation": "Returns the link that waits for a screen that kept its place in its `back` hook, which the router opens once that screen left, or an empty text when none waits. The text stays valid until the next call.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "router",
+              "type": "handle<Router>",
+              "documentation": "The router."
+            }
+          ],
+          "returns": {
+            "type": "string",
+            "documentation": "The link."
+          }
+        },
+        {
+          "name": "dropWaitingLink",
+          "documentation": "Drops the link that waits, so the navigation stays as it is, such as once the person chose to go on with a draft.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "router",
+              "type": "handle<Router>",
+              "documentation": "The router."
+            }
+          ]
+        },
+        {
           "name": "release",
           "documentation": "Closes a router, which opens no more links and keeps no more state. The screens that it showed stay.",
           "thread": "frame",

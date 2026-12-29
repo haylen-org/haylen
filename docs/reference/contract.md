@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 532 of the contract.
+The engine follows version 533 of the contract.
 
 ## The context ai
 
@@ -22882,6 +22882,8 @@ In Lua: the module `haylen.ui` reaches it.
 | `getLocation(router: handle<Router>, screen: object<Screen>)` | `string` | `frame` | `invalid`, `stale` | Returns the location that the router showed a screen for, such as for a link that the person shares, or an empty text for a screen that it did not show. The text stays valid until the next call. |
 | `save(router: handle<Router>)` | `variant` | `frame` | `stale` | Returns the state of the navigation, the selected tab with the locations of the screens of every stack, of the details and of the presentations, which stays valid until the next call. |
 | `restore(router: handle<Router>, state: variant)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Builds a state of `save` again and leaves out the locations that no route matches anymore. |
+| `getWaitingLink(router: handle<Router>)` | `string` | `frame` | `stale` | Returns the link that waits for a screen that kept its place in its `back` hook, which the router opens once that screen left, or an empty text when none waits. The text stays valid until the next call. |
+| `dropWaitingLink(router: handle<Router>)` | Nothing | `frame` | `stale` | Drops the link that waits, so the navigation stays as it is, such as once the person chose to go on with a draft. |
 | `release(router: handle<Router>)` | Nothing | `frame` | `stale` | Closes a router, which opens no more links and keeps no more state. The screens that it showed stay. |
 
 #### The enum `Routers.ParameterType` of ui

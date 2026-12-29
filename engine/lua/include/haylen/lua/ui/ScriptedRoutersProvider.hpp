@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `297feb6d696eabedd20e6c117da505cd07fecbb16a1743de3a3194da0a1b1efa`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `70573e94c75068e8d360814e86f7d139ae138aab59ad51997a0757bed9fd6288`.
 #pragma once
 
 #include <cstddef>
@@ -34,7 +34,7 @@ class ScriptedRoutersProvider final : public haylen::ui::RoutersProvider, public
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"create", "open", "push", "match", "getLocation", "save", "restore", "release"});
+        return nameMissing(L, index, {"create", "open", "push", "match", "getLocation", "save", "restore", "getWaitingLink", "dropWaitingLink", "release"});
     }
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, haylen::ui::RouteScreensClient screens, const haylen::ui::RoutersClient::Options& options) override {
@@ -120,6 +120,28 @@ class ScriptedRoutersProvider final : public haylen::ui::RoutersProvider, public
             haylen::lua::Stack::push(L, router);
             haylen::lua::VariantConverter::push(L, state);
             callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] std::string_view getWaitingLink(HaylenHandle router) override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("getWaitingLink", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, router);
+            callMethod(L, 1, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+    void dropWaitingLink(HaylenHandle router) override {
+        // clang-format off
+        runMethod("dropWaitingLink", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, router);
+            callMethod(L, 1, 0);
         });
         // clang-format on
     }

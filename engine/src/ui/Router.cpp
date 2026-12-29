@@ -115,7 +115,85 @@ void Router::follow(const std::string& url) {
         return;
     }
 
-    engine.runReporting([this, &url] { open(url); });
+    const std::shared_ptr<Router> kept = shared_from_this();
+    if (const std::shared_ptr<Screen> keeper = findKeeper(*found->route)) {
+        waitingLink = WaitingLink{.url = url, .keeper = keeper};
+        return;
+    }
+
+    waitingLink.reset();
+    if (!closed) {
+        engine.runReporting([this, &url] { open(url); });
+    }
+}
+
+bool Router::isLinkReady() const {
+    if (!waitingLink) {
+        return false;
+    }
+
+    const std::shared_ptr<Screen> keeper = waitingLink->keeper.lock();
+    return !keeper || keeper->getState() == Screen::State::Removed;
+}
+
+void Router::followWaitingLink() {
+    const std::optional<WaitingLink> ready = std::exchange(waitingLink, std::nullopt);
+    if (ready) {
+        follow(ready->url);
+    }
+}
+
+std::optional<std::string> Router::getWaitingLink() const {
+    return waitingLink ? std::optional(waitingLink->url) : std::nullopt;
+}
+
+void Router::dropWaitingLink() noexcept {
+    waitingLink.reset();
+}
+
+// The modal presentations leave, then the screens over the root of the stack of the route, and a route that shows a detail over the root takes the detail that shows there away.
+std::vector<std::shared_ptr<Screen>> Router::collectClosing(const Route& route) const {
+    std::vector<std::shared_ptr<Screen>> closing;
+    const std::vector<std::shared_ptr<Presentation>>& presented = navigation.getPresentations();
+    for (auto presentation = presented.rbegin(); presentation != presented.rend(); ++presentation) {
+        if ((*presentation)->isModal() && !(*presentation)->isDismissed()) {
+            navigation.collectLeaving((*presentation)->getScreen(), closing);
+        }
+    }
+
+    const std::string& tab = getTab(route);
+    const std::shared_ptr<NavigationStack> stack = options.tabs ? options.tabs->findStack(tab.empty() ? options.tabs->getSelected() : tab) : options.stack;
+    if (!stack || stack->empty()) {
+        return closing;
+    }
+
+    const std::vector<std::shared_ptr<Screen>>& screens = stack->getScreens();
+    for (std::size_t index = screens.size() - 1; index > 0; --index) {
+        navigation.collectLeaving(screens[index], closing);
+    }
+
+    const std::shared_ptr<NavigationSplit> split = route.detail ? navigation.findSplit(*screens.front()) : nullptr;
+    if (split) {
+        const std::vector<std::shared_ptr<Screen>> details = split->getDetailScreens();
+        for (auto detail = details.rbegin(); detail != details.rend(); ++detail) {
+            navigation.collectLeaving(*detail, closing);
+        }
+    }
+
+    return closing;
+}
+
+// A hook may close other screens itself, which then have nothing left to keep.
+std::shared_ptr<Screen> Router::findKeeper(const Route& route) const {
+    const std::vector<std::shared_ptr<Screen>> closing = collectClosing(route);
+    for (const std::shared_ptr<Screen>& screen : closing) {
+        const bool built = screen->getState() != Screen::State::Created && screen->getState() != Screen::State::Removed;
+        if (built && navigation.askBack(*screen)) {
+            return screen;
+        }
+    }
+
+    return nullptr;
 }
 
 // A segment in braces is a parameter, `{name}` or `{name:type}`, and any other segment is a literal.
@@ -752,6 +830,7 @@ void Router::close() {
 
     closed = true;
     waitingDetails.clear();
+    waitingLink.reset();
     linkConnection = {};
     backgroundConnection = {};
     stoppingConnection = {};

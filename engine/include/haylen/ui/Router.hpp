@@ -79,7 +79,7 @@ class Router final : public std::enable_shared_from_this<Router> {
         std::vector<std::string> schemes{};
         std::vector<std::string> hosts{};
 
-        // Whether the router opens the links that open the app or arrive while it runs, which `linkOpened` reports.
+        // Whether the router opens the links that open the app or arrive while it runs, which `linkOpened` reports. Every screen that such a link closes hears its `back` hook first, and a screen that keeps its place makes the link wait until it leaves.
         bool links = true;
 
         // Whether the router keeps the state of the navigation and builds it again when the app starts after a restart or after the system ended it in the background.
@@ -114,6 +114,10 @@ class Router final : public std::enable_shared_from_this<Router> {
     // Returns the state of the navigation, the selected tab with the locations of the screens of every stack, of the details and of the presentations, which `restore` builds again. Locations that no route matches anymore are left out.
     [[nodiscard]] core::Json save() const;
     void restore(const core::Json& state);
+
+    // The link that waits for a screen that kept its place in its `back` hook, or nothing. The router opens it once that screen left, and a newer link takes its place. Dropping it leaves the state as it is, such as once the person chose to go on with a draft.
+    [[nodiscard]] std::optional<std::string> getWaitingLink() const;
+    void dropWaitingLink() noexcept;
 
     // Stops opening links and keeping the state.
     void close();
@@ -151,6 +155,12 @@ class Router final : public std::enable_shared_from_this<Router> {
         std::string location;
     };
 
+    // A link that waits and the screen that kept its place.
+    struct WaitingLink {
+        std::string url;
+        std::weak_ptr<Screen> keeper;
+    };
+
     [[nodiscard]] static std::vector<Segment> compile(const Route& route);
     [[nodiscard]] static std::string decode(std::string_view text, bool query);
     [[nodiscard]] static std::string encode(std::string_view text);
@@ -185,8 +195,16 @@ class Router final : public std::enable_shared_from_this<Router> {
     // Keeps the state of the navigation for the next start, as the app goes to the background or stops.
     void persist() const;
 
-    // Opens a link that opened the app, or logs and tells that no route matches it.
+    // Opens a link that opened the app once every screen that it closes agreed, or logs and tells that no route matches it.
     void follow(const std::string& url);
+
+    // Whether the screen that the waiting link waits for left.
+    [[nodiscard]] bool isLinkReady() const;
+    void followWaitingLink();
+
+    // The screens that a link of the route closes, from the one that the person sees first down, as the system back reaches them, and the first of them that keeps its place, or null.
+    [[nodiscard]] std::vector<std::shared_ptr<Screen>> collectClosing(const Route& route) const;
+    [[nodiscard]] std::shared_ptr<Screen> findKeeper(const Route& route) const;
 
     Navigation& navigation;
     core::Engine& engine;
@@ -194,6 +212,7 @@ class Router final : public std::enable_shared_from_this<Router> {
     std::vector<std::vector<Segment>> patterns;
     std::vector<Shown> shown;
     std::vector<WaitingDetail> waitingDetails;
+    std::optional<WaitingLink> waitingLink;
     core::ScopedConnection linkConnection;
     core::ScopedConnection backgroundConnection;
     core::ScopedConnection stoppingConnection;

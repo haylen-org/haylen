@@ -171,6 +171,47 @@ TEST_F(RouterTest, OpensTheLinkThatLaunchedTheAppOnceTheRouterStarts) {
     EXPECT_EQ(tabs->getSelected(), "home");
 }
 
+// A link that would close a screen with unsaved work asks it as the system back does, leaves everything in place while the screen keeps it, and opens once that screen left.
+TEST_F(RouterTest, WaitsWithALinkForTheScreenThatKeepsItsPlace) {
+    const std::shared_ptr<NavigationTabs> tabs = createTabs();
+    const std::shared_ptr<Router> router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .schemes = {"music"}});
+    router->open("artist/9");
+    const std::shared_ptr<test::RecordingScreen> artist = std::static_pointer_cast<test::RecordingScreen>(tabs->getCurrent()->getTop());
+    const auto draft = make("draft");
+    draft->keeping = true;
+    const std::shared_ptr<Presentation> sheet = getNavigation().present(draft, {});
+    frames(30);
+
+    log.clear();
+    getEngine().getEvents().emit(core::Engine::LinkOpened{.url = "music://artist/42"});
+    frames(30);
+    EXPECT_EQ(log, std::vector<std::string>{"draft:back"});
+    EXPECT_FALSE(sheet->isDismissed());
+    EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"9\"");
+    EXPECT_EQ(router->getWaitingLink(), "music://artist/42");
+
+    // The screen under the sheet is asked too once the sheet left, and the link goes on waiting for it.
+    artist->keeping = true;
+    sheet->dismiss();
+    frames(30);
+    EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"9\"");
+    EXPECT_EQ(router->getWaitingLink(), "music://artist/42");
+
+    tabs->getCurrent()->pop();
+    frames(30);
+    EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"42\"");
+    EXPECT_EQ(router->getWaitingLink(), std::nullopt);
+
+    const std::shared_ptr<Presentation> second = getNavigation().present(draft, {});
+    frames(30);
+    getEngine().getEvents().emit(core::Engine::LinkOpened{.url = "music://artist/7"});
+    frames(2);
+    router->dropWaitingLink();
+    second->dismiss();
+    frames(30);
+    EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"42\"");
+}
+
 // A route with a detail shows its screen as the detail of the split that the screen under it holds.
 TEST_F(RouterTest, ShowsADetailInTheSplitOfTheScreenUnderIt) {
     const auto inbox = make("inbox");

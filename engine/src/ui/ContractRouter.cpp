@@ -38,6 +38,11 @@ const std::string& ContractRouter::getLocation(ScreenClient screen) {
     return location;
 }
 
+const std::string& ContractRouter::getWaitingLink() {
+    waitingLink = router->getWaitingLink().value_or(std::string());
+    return waitingLink;
+}
+
 const core::Variant& ContractRouter::keep(const core::Json& value) {
     answer = core::VariantJson::fromJson(value);
     return answer;

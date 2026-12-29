@@ -5525,7 +5525,7 @@ The base class of screens, for [`haylen.class`](haylen.md). A screen is a table 
 | `disappeared(self)` | The screen no longer shows. |
 | `update(self, dt)` | Every frame while the screen draws, with the real time of the frame in seconds. |
 | `render(self)` | Every frame while the screen draws, before the UI draws. |
-| `back(self)` | The person is about to take the screen away: the system back, or for a presented screen a tap on the backdrop or a drag that dismisses it. Returning `true` keeps it, such as to ask first whether to drop unsaved work. |
+| `back(self)` | The person is about to take the screen away: the system back, or for a presented screen a tap on the backdrop or a drag that dismisses it, or a [link](../ui/navigation.md#unsaved-work) that opens elsewhere. Returning `true` keeps it, such as to ask first whether to drop unsaved work. |
 | `remove(self)` | The screen left its stack or its presentation for good. Everything it owns ends right after, and its GUI unmounts. |
 
 The engine sets these fields on the table:
@@ -6834,6 +6834,14 @@ Builds again the state that `save` returned. A location that no route matches or
 router:restore(state)
 ```
 
+### router:dropWaitingLink()
+
+Drops the link that [waits for a screen with unsaved work](../ui/navigation.md#unsaved-work), so the navigation stays as it is. Without a waiting link it does nothing.
+
+```lua
+router:dropWaitingLink()
+```
+
 ### router:close()
 
 Stops opening links and keeping the state. A change of a closed router raises `The router is closed.`. A router whose tabs or stack closed opens no more links either, and leaves them to the routers that still show.
@@ -6847,6 +6855,7 @@ router:close()
 | Property | Type | Meaning |
 | --- | --- | --- |
 | `closed` | boolean | Whether the router closed. Read only. |
+| `waitingLink` | string or `nil` | The link that waits for a screen that kept its place in its `back` hook, which opens once that screen left. Read only. |
 
 ```lua
 if not router.closed then

@@ -82,6 +82,15 @@ TEST_F(RouterTest, RoutesLinksFromLuaAndKeepsTheStateAcrossARestart) {
     EXPECT_NE(getFixture().lua("router:match('artist/a/album/7?track=one')").find("The query parameter \"track\" of the link \"artist/a/album/7?track=one\" must be of the type \"integer\"."), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.newRouter{tabs = tabs, routes = {{name = 'a', path = 'a', speed = 2}}}").find("Unknown option \"speed\""), std::string::npos);
 
+    // A screen that keeps its place holds a link back until it leaves or the app drops the link.
+    getFixture().runLua("draft = Page('draft') function draft:back() return true end sheet = ui.present(draft)");
+    getEngine().getEvents().emit(haylen::core::Engine::LinkOpened{.url = "music://home"});
+    frames(30);
+    EXPECT_EQ(getFixture().lua("return router.waitingLink"), "music://home");
+    getFixture().runLua("router:dropWaitingLink() sheet:dismiss()");
+    frames(30);
+    EXPECT_EQ(getFixture().lua("return tostring(router.waitingLink) .. ' ' .. tabs.selected"), "nil search");
+
     // A restart, such as after a change of the code in development, builds the same state again from the locations the router kept.
     getFixture().runLua("router:push('player')");
     frames(30);

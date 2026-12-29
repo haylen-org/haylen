@@ -107,6 +107,16 @@ bool NavigationSplit::hasDetail() const noexcept {
     return !detail->empty() && detail->getTop() != placeholderScreen;
 }
 
+std::vector<std::shared_ptr<Screen>> NavigationSplit::getDetailScreens() const {
+    if (!hasDetail()) {
+        return {};
+    }
+
+    const std::vector<std::shared_ptr<Screen>>& screens = (collapsed ? primary : detail)->getScreens();
+    const auto first = static_cast<std::ptrdiff_t>(std::min(detailStart.value_or(0), screens.size()));
+    return {std::next(screens.begin(), first), screens.end()};
+}
+
 // Collapsing moves the detail screens on top of the list, and expanding moves them back, with their GUIs and their state. The placeholder only shows in the detail area.
 void NavigationSplit::setCollapsed(bool value) {
     checkOpen();

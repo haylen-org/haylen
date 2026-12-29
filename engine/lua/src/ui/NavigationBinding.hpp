@@ -193,6 +193,8 @@ class NavigationBinding final {
     static int routerRestore(lua_State* L);
     static int routerClose(lua_State* L);
     static int routerClosed(lua_State* L);
+    static int routerWaitingLink(lua_State* L);
+    static int routerDropWaitingLink(lua_State* L);
 };
 
 } // namespace haylen::lua::ui

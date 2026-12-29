@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d263cd65c697c92e10d232a34919ffece935a4301ce9fabd4a2c77ad6bf6c830`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `69572d5c41272ea579951cb88a473e3168a8f03142e859075d37c69106c3bd60`.
 #pragma once
 
 #include <array>
@@ -239,6 +239,20 @@ class RoutersClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->restore(self, router, haylen::core::ContractValues::toC(state), failure.getError());
         failure.check(code, kName, "restore");
+    }
+
+    [[nodiscard]] std::string_view getWaitingLink(HaylenHandle router) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getWaitingLink(self, router, &result, failure.getError());
+        failure.check(code, kName, "getWaitingLink");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    void dropWaitingLink(HaylenHandle router) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->dropWaitingLink(self, router, failure.getError());
+        failure.check(code, kName, "dropWaitingLink");
     }
 
     void release(HaylenHandle router) const {

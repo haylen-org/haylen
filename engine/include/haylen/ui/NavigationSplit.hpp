@@ -56,6 +56,10 @@ class NavigationSplit final : public std::enable_shared_from_this<NavigationSpli
 
   private:
     friend class Navigation;
+    friend class Router;
+
+    // The detail screens from the bottom up, wherever they show, without the placeholder.
+    [[nodiscard]] std::vector<std::shared_ptr<Screen>> getDetailScreens() const;
 
     void checkOpen() const;
     void showPlaceholder();
