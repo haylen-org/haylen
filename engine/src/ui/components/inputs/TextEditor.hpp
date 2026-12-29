@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -22,6 +23,7 @@
 #include "haylen/text/ChangeSet.hpp"
 #include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Search.hpp"
+#include "haylen/text/Selection.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/ItemStack.hpp"
@@ -459,6 +461,13 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     void takeNative(Context& context, const text::Editing::Result& taken);
     // Runs the moves by rows, the undo and the redo that the person asked of the native field.
     void runNativeCommands(Context& context, TextSession& session, ItemStack::Id editorId);
+
+    // Tells a screen reader the lines that show with the selection, and that they scroll.
+    void describeText(Context& context, ItemStack::Id editorId);
+
+    // Returns the selection that a screen reader asked of the editor among the characters that it read, once, and puts a text in the place of those characters.
+    [[nodiscard]] std::optional<text::Selection> takeReaderSelection(TextSession& session, ItemStack::Id editorId) const;
+    void replaceForReader(Context& context, std::pair<std::uint32_t, std::uint32_t> characters, std::string_view text);
 
     // Adds a caret on the line above the first caret or below the last one.
     [[nodiscard]] text::Editing::Result addCaret(bool down);

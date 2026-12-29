@@ -11,6 +11,7 @@
 
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/text/ChangeSet.hpp"
 #include "haylen/text/Document.hpp"
 #include "haylen/text/Layout.hpp"
@@ -127,6 +128,12 @@ class TextEditorView final : public text::ShownText {
     [[nodiscard]] text::CaretPlace moveAcross(text::CaretPlace place, bool right) const override;
     [[nodiscard]] text::CaretPlace moveAlong(text::CaretPlace place, bool down, float x) const override;
     [[nodiscard]] text::CaretPlace getRowEdge(text::CaretPlace place, bool end) const override;
+
+    // Writes the lines that the view laid out as screen readers move through them, one under the other, into a text and runs whose storage the caller reuses, with the selection from the position `selectionStart` to `selectionEnd`, whose ends stand at the first or the last character of the lines where they lie outside them.
+    void describe(std::size_t selectionStart, std::size_t selectionEnd, std::string& value, platform::AccessibilityElement::TextRuns& runs) const;
+
+    // Returns the position where the character at `character` of the lines that `describe` writes starts, or the end of the last line past the last one.
+    [[nodiscard]] std::size_t findCharacter(std::size_t character) const;
 
     // Appends the boxes that a selection covers on the lines that the view laid out to storage that the caller reuses.
     void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;

@@ -17,6 +17,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
@@ -843,12 +844,14 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         end(context);
     }
 
+    // The places that a screen reader names count the characters of the lines that it read, which are the ones that show until the document lays out again.
+    const std::optional<text::Selection> selectedByReader = enabled ? takeReaderSelection(session, editorId) : std::nullopt;
     const std::optional<EditableText::EditingPress> pressed = editingNow ? EditableText::findFingerPress(context, editorId, wordPress) : EditableText::findEditingPress(context, editorId);
     if (!editingNow && enabled) {
         const bool activated = context.getFocus().takeActivation(editorId, true).pressed;
         if (pressed || menuPoint) {
             begin(context, editorId, bounds, true);
-        } else if (session.takeFocus(editorId) || takeFocusRequest() || activated) {
+        } else if (session.takeFocus(editorId) || takeFocusRequest() || activated || selectedByReader) {
             begin(context, editorId, bounds, false);
         }
     }
@@ -891,6 +894,14 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     // The lines that show may all be narrower than the ones that the person scrolled across, and the scroll stays where it is until it moves back.
     const double reachAcross = wrap ? 0.0 : std::max(getReachAcross(context), across.getOffset());
     scrollX = across.update(context, context.getId("##across"), bounds, reachAcross, area.width, pointerInside, scrolling.physics, true);
+
+    if (selectedByReader) {
+        note(context, editing.select(*selectedByReader));
+    }
+
+    if (const std::optional<TextSession::Replacement> replacement = session.takeReplacement(editorId); replacement && enabled && !readOnly) {
+        replaceForReader(context, {replacement->start, replacement->end}, replacement->text);
+    }
 
     // The presses apply before the keys, and the native field and the edit menu after both, as the platform answers the field that the UI published.
     if (editingNow) {
@@ -1002,6 +1013,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         session.placeEditMenu(caret);
     }
 
+    describeText(context, editorId);
     context.getFocus().addTextTarget(editorId, bounds);
     Widgets::showFocusRing(context, bounds, editorId, context.getMetric(Theme::Metric::ControlRadius));
     renderPopups(context);
@@ -1630,20 +1642,41 @@ GestureInterest TextEditor::getGestureInterest(const PointerEvent& down) const {
     return {.tap = true, .longPress = down.isOnScreen(), .penScrolls = penScrolls};
 }
 
-// A screen reader reads the lines that show, since a long document read whole would be far more than a person listens to at once.
 bool TextEditor::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
-    element.role = platform::AccessibilityElement::Role::TextField;
-    element.value.clear();
-    for (const TextEditorView::Line& line : view.getLines()) {
-        if (!element.value.empty()) {
-            element.value.push_back('\n');
-        }
+    using Element = platform::AccessibilityElement;
+    element.role = Element::Role::TextField;
+    element.actions = Element::Activate | Element::SetSelection | (readOnly ? 0 : Element::ReplaceText);
+    return true;
+}
 
-        element.value.append(line.text);
+// A screen reader reads the lines that show and a page around them, since a long document read whole would be far more than a person listens to at once, and the lines follow the caret as the reader moves it. The element takes them once the frame edited and scrolled them.
+void TextEditor::describeText(Context& context, ItemStack::Id editorId) {
+    AccessibilityTree& accessibility = context.getAccessibility();
+    if (platform::AccessibilityElement* element = accessibility.findDrawnElement()) {
+        const text::Selection::Range& range = editing.getSelection().getMain();
+        view.describe(toView(range.getFrom()), toView(range.getTo()), element->value, element->text);
+        accessibility.offerScroll(editorId, false, scrollY > 0.0, scrollY < getReach(context));
+    }
+}
+
+std::optional<text::Selection> TextEditor::takeReaderSelection(TextSession& session, ItemStack::Id editorId) const {
+    const std::optional<std::pair<std::uint32_t, std::uint32_t>> characters = session.takeSelection(editorId);
+    if (!characters || viewStale) {
+        return std::nullopt;
     }
 
-    element.actions = platform::AccessibilityElement::Activate;
-    return true;
+    return text::Selection({{.anchor = toDocument(view.findCharacter(characters->first)), .head = toDocument(view.findCharacter(characters->second))}});
+}
+
+// The new text takes the place of what the reader read, which is one step of undo, and the caret stands after it.
+void TextEditor::replaceForReader(Context& context, std::pair<std::uint32_t, std::uint32_t> characters, std::string_view text) {
+    if (viewStale) {
+        refresh(context);
+    }
+
+    const std::size_t from = toDocument(view.findCharacter(characters.first));
+    const std::size_t to = toDocument(view.findCharacter(characters.second));
+    note(context, editing.replace(from, to, text, text::Selection::cursor(from + text.size()), text::Transaction::Kind::Command, now));
 }
 
 } // namespace haylen::ui

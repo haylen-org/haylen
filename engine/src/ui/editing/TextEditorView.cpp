@@ -9,6 +9,7 @@
 #include "haylen/core/Utf8.hpp"
 #include "haylen/text/Layout.hpp"
 #include "ui/Typography.hpp"
+#include "ui/editing/ReaderText.hpp"
 
 namespace haylen::ui {
 
@@ -337,6 +338,42 @@ text::CaretPlace TextEditorView::findOnLine(std::size_t line, float x, bool from
     }
 
     return {.position = getLineStart(line)};
+}
+
+void TextEditorView::describe(std::size_t selectionStart, std::size_t selectionEnd, std::string& value, platform::AccessibilityElement::TextRuns& runs) const {
+    value.clear();
+    ReaderText reader(runs, selectionStart, selectionEnd);
+    for (const Line& line : getLines()) {
+        if (&line != lines.data()) {
+            value.push_back('\n');
+            reader.addBreak(line.first - 1);
+        }
+
+        value.append(line.text);
+        reader.addParagraph(line.layout->getLayout(), line.text, line.first);
+    }
+
+    reader.finish();
+}
+
+// A screen reader asks for a place seldom, so the characters count again instead of staying from the frame that the reader saw.
+std::size_t TextEditorView::findCharacter(std::size_t character) const {
+    std::string value;
+    platform::AccessibilityElement::TextRuns runs;
+    describe(0, 0, value, runs);
+
+    std::size_t bytes = ReaderText::countBytes(runs, character);
+    std::size_t position = 0;
+    for (const Line& line : getLines()) {
+        position = line.first + core::Utf8::countCodePoints(std::string_view(line.text).substr(0, std::min(bytes, line.text.size())));
+        if (bytes <= line.text.size()) {
+            break;
+        }
+
+        bytes -= line.text.size() + 1;
+    }
+
+    return position;
 }
 
 void TextEditorView::getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const {

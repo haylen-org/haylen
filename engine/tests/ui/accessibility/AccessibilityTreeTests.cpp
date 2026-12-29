@@ -445,6 +445,60 @@ TEST_F(AccessibilityTreeTest, ReadsTheFocusOfAnAreaWithoutControls) {
     EXPECT_NE(get("Terms").states & Element::Focused, 0);
 }
 
+// An editor tells the caret, the selection, the words and the lines of the text that shows, and takes the selection and the text of a screen reader, as a field does, also in the kinds over it.
+TEST_F(AccessibilityTreeTest, ReadsAndMovesTheCaretOfAnEditor) {
+    const std::string text = "one two\n\nmar\xC3\xA9";
+    for (const std::string kind : {"textEditor", "codeEditor", "richTextEditor"}) {
+        const core::Json editor{{"kind", kind}, {"id", "editor"}, {"accessibilityLabel", kind}, {"width", 600}, {"height", 300}, {"value", text}};
+        auto gui = mount(core::Json{{"kind", "column"}, {"children", core::Json::array({editor})}}.dump());
+        frames(3);
+        const Element& read = get(kind);
+        EXPECT_EQ(read.value, text) << kind;
+        EXPECT_EQ(read.text.graphemes.size(), 13U) << kind;
+        EXPECT_EQ(read.text.wordStarts, (std::vector<std::uint32_t>{0, 4, 9})) << kind;
+        EXPECT_EQ(read.text.lineStarts, (std::vector<std::uint32_t>{0, 8, 9})) << kind;
+        ASSERT_TRUE(read.can(Element::SetSelection)) << kind;
+
+        // The end of the last word lies past a character of two bytes.
+        platform::SystemStateService& system = platform::Process::getCurrent().getSystemState();
+        system.reportAccessibilityAction({.element = read.id, .action = Element::SetSelection, .selectionStart = 9, .selectionEnd = 13});
+        frames(3);
+        EXPECT_EQ(get(kind).text.selectionStart, 9U) << kind;
+        EXPECT_EQ(get(kind).text.selectionEnd, 13U) << kind;
+
+        system.reportAccessibilityAction({.element = get(kind).id, .action = Element::ReplaceText, .selectionStart = 9, .selectionEnd = 13, .text = "four"});
+        frames(3);
+        EXPECT_EQ(get(kind).value, "one two\n\nfour") << kind;
+        EXPECT_EQ(get(kind).text.selectionEnd, 13U) << kind;
+        gui->setVisible(false);
+        frames(2);
+    }
+}
+
+// A long document reads the lines around the ones that show, so the characters count from the first of those lines, and the caret that a reader puts there lands in the document.
+TEST_F(AccessibilityTreeTest, ReadsTheLinesOfALongDocumentWhereTheyShow) {
+    std::string text;
+    for (int line = 1; line <= 2000; ++line) {
+        text += (line > 1 ? "\n" : "") + std::string("Line ") + std::to_string(line);
+    }
+
+    const core::Json editor{{"kind", "textEditor"}, {"id", "editor"}, {"accessibilityLabel", "Notes"}, {"width", 600}, {"height", 300}, {"value", text}};
+    auto gui = mount(core::Json{{"kind", "column"}, {"children", core::Json::array({editor})}}.dump());
+    frames(3);
+    EXPECT_TRUE(get("Notes").can(Element::ScrollForward));
+    EXPECT_LT(get("Notes").value.size(), text.size() / 4);
+
+    gui->command(getUi().getContext(), "editor", "goToLine", {{"line", 1000}});
+    frames(4);
+    const std::size_t line = get("Notes").value.find("Line 1002");
+    ASSERT_NE(line, std::string::npos);
+    const auto start = static_cast<std::uint32_t>(line);
+    platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = get("Notes").id, .action = Element::SetSelection, .selectionStart = start, .selectionEnd = start + 9});
+    frames(3);
+    const Element& read = get("Notes");
+    EXPECT_EQ(read.value.substr(read.text.selectionStart, read.text.selectionEnd - read.text.selectionStart), "Line 1002");
+}
+
 // A cell that takes the focus whole is one element, whose name joins its pictures and its texts in the order they draw, each once, unless the cell names itself, and a control inside it stays an element of its own.
 TEST_F(AccessibilityTreeTest, NamesACellByItsPicturesAndItsTexts) {
     // clang-format off

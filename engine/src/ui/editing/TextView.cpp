@@ -2,15 +2,14 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <limits>
 #include <memory>
 #include <string_view>
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/text/Layout.hpp"
-#include "haylen/text/Segmenter.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "ui/Typography.hpp"
+#include "ui/editing/ReaderText.hpp"
 
 namespace haylen::ui {
 
@@ -51,75 +50,20 @@ void TextView::update(Context& context, const text::Document& document, const te
 
 // A character of the runs starts where a character of the layout of its paragraph starts, a code point that starts none joins the character before it, and the line feed between two paragraphs is a character of its own. A word starts at a character that is no space after a space or at the start of the text, and a line starts at the character where a line of a layout starts, or after a line feed that an empty paragraph follows.
 void TextView::describeRuns(std::size_t selectionStart, std::size_t selectionEnd, platform::AccessibilityElement::TextRuns& runs) const {
-    constexpr std::uint32_t kUnset = std::numeric_limits<std::uint32_t>::max();
-    runs.graphemes.clear();
-    runs.wordStarts.clear();
-    runs.lineStarts.clear();
-    runs.selectionStart = kUnset;
-    runs.selectionEnd = kUnset;
-
-    std::uint32_t character = 0;
-    bool afterSpace = true;
+    ReaderText reader(runs, selectionStart, selectionEnd);
     for (const Paragraph& paragraph : paragraphs) {
         if (paragraph.begin > 0) {
-            runs.selectionStart = paragraph.begin - 1 == selectionStart ? character : runs.selectionStart;
-            runs.selectionEnd = paragraph.begin - 1 == selectionEnd ? character : runs.selectionEnd;
-            runs.graphemes.push_back(1);
-            ++character;
-            afterSpace = true;
-            if (paragraph.begin == paragraph.end) {
-                runs.lineStarts.push_back(character);
-            }
+            reader.addBreak(paragraph.begin - 1);
         }
 
-        // The characters and the lines of a layout stand in reading order, so each search goes on from where the one before it stopped.
-        const text::Layout& layout = paragraph.layout.getLayout();
-        auto shape = layout.characters.begin();
-        auto line = layout.lines.begin();
-        std::size_t offset = paragraph.byteBegin;
-        for (std::size_t index = paragraph.begin; index < paragraph.end; ++index) {
-            const std::size_t local = index - paragraph.begin;
-            const std::size_t before = offset;
-            const char32_t codePoint = core::Utf8::decode(shown, offset);
-            const auto bytes = static_cast<std::uint32_t>(offset - before);
-            shape = std::ranges::find_if(shape, layout.characters.end(), [local](const text::Layout::Character& laid) { return laid.begin >= local; });
-            line = std::ranges::find_if(line, layout.lines.end(), [local](const text::Layout::Line& laid) { return laid.begin >= local; });
-            const bool starts = local == 0 || (shape != layout.characters.end() && shape->begin == local);
-            const std::uint32_t current = starts ? character : character - 1;
-            runs.selectionStart = index == selectionStart ? current : runs.selectionStart;
-            runs.selectionEnd = index == selectionEnd ? current : runs.selectionEnd;
-            if (!starts) {
-                runs.graphemes.back() += bytes;
-                continue;
-            }
-
-            if (line != layout.lines.end() && line->begin == local) {
-                runs.lineStarts.push_back(character);
-            }
-
-            const bool space = text::Segmenter::isSpace(codePoint);
-            if (!space && afterSpace) {
-                runs.wordStarts.push_back(character);
-            }
-
-            afterSpace = space;
-            runs.graphemes.push_back(bytes);
-            ++character;
-        }
+        reader.addParagraph(paragraph.layout.getLayout(), std::string_view(shown).substr(paragraph.byteBegin, paragraph.byteEnd - paragraph.byteBegin), paragraph.begin);
     }
 
-    // A position at the end of the text stands after its last character.
-    runs.selectionStart = runs.selectionStart == kUnset ? character : runs.selectionStart;
-    runs.selectionEnd = runs.selectionEnd == kUnset ? character : runs.selectionEnd;
+    reader.finish();
 }
 
 std::size_t TextView::findCharacter(const platform::AccessibilityElement::TextRuns& runs, std::size_t character) const {
-    std::size_t bytes = 0;
-    for (std::size_t index = 0; index < std::min(character, runs.graphemes.size()); ++index) {
-        bytes += runs.graphemes[index];
-    }
-
-    return core::Utf8::countCodePoints(std::string_view(shown).substr(0, std::min(bytes, shown.size())));
+    return core::Utf8::countCodePoints(std::string_view(shown).substr(0, std::min(ReaderText::countBytes(runs, character), shown.size())));
 }
 
 void TextView::getBlocks(std::vector<Block>& blocks) const {
