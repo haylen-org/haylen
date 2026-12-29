@@ -1803,7 +1803,7 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
 | `samples` | integer | The samples of every camera that names none, or 0 for the count that suits the device. |
 | `resolutionScale` | number | The resolution scale that a new camera starts with. |
-| `adaptive` | table or boolean | The options of the [adaptive quality](../3d/rendering.md#adaptive-quality), `budget` in seconds or `nil`, `minimumScale` from 0.25 to 1 and the booleans `resolution`, `clouds`, `shadows`, `probes`, `thermal` and `powerSaving`, or `false` while it is off. An app starts with it on. |
+| `adaptive` | table or boolean | The options of the [adaptive quality](../3d/rendering.md#adaptive-quality), `budget` in seconds or `nil`, `minScale` from 0.25 to 1 and the booleans `resolution`, `clouds`, `shadows`, `probes`, `thermal` and `powerSaving`, or `false` while it is off. An app starts with it on. |
 
 ```lua
 local quality = graphics3d.quality()
@@ -1818,7 +1818,7 @@ Returns what the renderer takes away from the quality at the moment to keep the 
 | --- | --- | --- |
 | `step` | string | The last step that the renderer took: `'none'`, `'resolution'`, `'clouds'`, `'reflectionProbes'`, `'localShadows'` or `'sunShadows'`. |
 | `reason` | string | Why it took it: `'none'`, `'gpuTime'`, `'thermal'`, `'powerSaving'`, or `'pace'` on a device that does not measure the time of the GPU, whose frames came late or have not yet shown that larger views fit. |
-| `resolutionScale` | number | What multiplies the `resolutionScale` of the cameras, from `minimumScale` to 1. |
+| `resolutionScale` | number | What multiplies the `resolutionScale` of the cameras, from `minScale` to 1. |
 | `localShadowScale` | number | What multiplies the texels on a side of the shadows of spot and point lights, 0.5 or 1. |
 | `sunShadowScale` | number | What multiplies the texels on a side of the shadows of directional lights, 0.5 or 1. |
 | `cloudStepScale` | number | What multiplies the steps through the clouds with a body, 0.5 or 1. |

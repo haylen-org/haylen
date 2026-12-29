@@ -271,12 +271,12 @@ TEST_F(Renderer3DViewsTest, ChangesTheQualityWhileTheAppRuns) {
 
 // The quality of an app adapts from the start. An adaptive quality reads back as it was given, a preset leaves it on, and the adaptation tells the step that the heat of a device without the time of the GPU takes.
 TEST_F(Renderer3DViewsTest, AdaptsTheQualityToTheDevice) {
-    EXPECT_EQ(lua("return string.format('%.1f %s', graphics3d.quality().adaptive.minimumScale, graphics3d.qualityAdaptation().step)"), "0.5 none");
-    fixture.runLua("graphics3d.setQualityAsync({reflectionProbes = {facesPerFrame = 2}, adaptive = {budget = 0.25, minimumScale = 0.6, shadows = false}})");
+    EXPECT_EQ(lua("return string.format('%.1f %s', graphics3d.quality().adaptive.minScale, graphics3d.qualityAdaptation().step)"), "0.5 none");
+    fixture.runLua("graphics3d.setQualityAsync({reflectionProbes = {facesPerFrame = 2}, adaptive = {budget = 0.25, minScale = 0.6, shadows = false}})");
     fixture.frames(1);
     fixture.runLua("graphics3d.setQualityAsync(graphics3d.quality())");
     fixture.frames(1);
-    EXPECT_EQ(lua("local a = graphics3d.quality().adaptive return string.format('%.2f %.1f %s %s', a.budget, a.minimumScale, a.shadows, a.thermal)"), "0.25 0.6 false true");
+    EXPECT_EQ(lua("local a = graphics3d.quality().adaptive return string.format('%.2f %.1f %s %s', a.budget, a.minScale, a.shadows, a.thermal)"), "0.25 0.6 false true");
     const std::string adaptation = "local a = graphics3d.qualityAdaptation() return string.format('%s %s %.2f %.1f %d %s', a.step, a.reason, a.resolutionScale, a.sunShadowScale, a.facesPerFrame, a.measured)";
     EXPECT_EQ(lua(adaptation), "none none 1.00 1.0 2 false");
     fixture.device().setThermalState(haylen::platform::ThermalState::Serious);
@@ -285,7 +285,7 @@ TEST_F(Renderer3DViewsTest, AdaptsTheQualityToTheDevice) {
 
     fixture.runLua("graphics3d.setQualityAsync('low')");
     fixture.frames(1);
-    EXPECT_EQ(lua("return string.format('%.1f', graphics3d.quality().adaptive.minimumScale)"), "0.6");
+    EXPECT_EQ(lua("return string.format('%.1f', graphics3d.quality().adaptive.minScale)"), "0.6");
     fixture.runLua("graphics3d.setQualityAsync({adaptive = false})");
     fixture.frames(1);
     EXPECT_EQ(lua("return graphics3d.qualityAdaptation()"), "nil");

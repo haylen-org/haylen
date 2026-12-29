@@ -341,8 +341,8 @@ void Graphics3DBinding::pushAdaptive(lua_State* L, const std::optional<haylen::g
     lua_createtable(L, 0, 8);
     lua::Stack::push(L, value->budget);
     lua_setfield(L, -2, "budget");
-    lua::Stack::push(L, value->minimumScale);
-    lua_setfield(L, -2, "minimumScale");
+    lua::Stack::push(L, value->minScale);
+    lua_setfield(L, -2, "minScale");
     lua::Stack::push(L, value->resolution);
     lua_setfield(L, -2, "resolution");
     lua::Stack::push(L, value->clouds);

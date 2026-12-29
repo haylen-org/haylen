@@ -128,7 +128,7 @@ class QualityController3DTest : public ::testing::Test {
 };
 
 TEST_F(QualityController3DTest, SettlesUnderItsBudgetAndComesBackOnceTheLoadLeaves) {
-    controller.start(Quality3D::Adaptive{.budget = 0.010F, .minimumScale = 0.4F});
+    controller.start(Quality3D::Adaptive{.budget = 0.010F, .minScale = 0.4F});
     Gpu gpu{.fixed = 0.002, .pixels = 0.014};
     gpu.draw(controller, 100, {});
     EXPECT_LE(gpu.getTime(controller), 0.010);
@@ -147,7 +147,7 @@ TEST_F(QualityController3DTest, SettlesUnderItsBudgetAndComesBackOnceTheLoadLeav
 }
 
 TEST_F(QualityController3DTest, KeepsTheQualityThroughASpikeAndStopsAtItsSmallestScale) {
-    controller.start(Quality3D::Adaptive{.minimumScale = 0.4F});
+    controller.start(Quality3D::Adaptive{.minScale = 0.4F});
     for (std::uint64_t frame = 1; frame <= 60; ++frame) {
         controller.addFrame({.seconds = frame % 3 == 0 ? 0.010 : 0.060, .frame = frame}, kInterval, kInterval, {});
     }
@@ -274,7 +274,7 @@ TEST_F(QualityController3DTest, TakesItsStepsInOrderAndPassesOverThoseThatChange
     };
 
     const std::vector<Case> cases{
-        {{}, kEverything, {"resolution 80", "reflectionProbes 80", "localShadows 80", "sunShadows 80", "resolution 50"}}, {{}, {.sunShadows = true}, {"resolution 80", "sunShadows 80", "resolution 50"}}, {{}, {.clouds = true, .sunShadows = true}, {"resolution 80", "clouds 80", "sunShadows 80", "resolution 50"}}, {{.shadows = false, .probes = false}, kEverything, {"resolution 50"}}, {{}, {}, {"resolution 50"}}, {{.minimumScale = 0.9F}, kEverything, {"resolution 90", "reflectionProbes 90", "localShadows 90", "sunShadows 90"}}, {{.resolution = false}, kEverything, {"reflectionProbes 100", "localShadows 100", "sunShadows 100"}},
+        {{}, kEverything, {"resolution 80", "reflectionProbes 80", "localShadows 80", "sunShadows 80", "resolution 50"}}, {{}, {.sunShadows = true}, {"resolution 80", "sunShadows 80", "resolution 50"}}, {{}, {.clouds = true, .sunShadows = true}, {"resolution 80", "clouds 80", "sunShadows 80", "resolution 50"}}, {{.shadows = false, .probes = false}, kEverything, {"resolution 50"}}, {{}, {}, {"resolution 50"}}, {{.minScale = 0.9F}, kEverything, {"resolution 90", "reflectionProbes 90", "localShadows 90", "sunShadows 90"}}, {{.resolution = false}, kEverything, {"reflectionProbes 100", "localShadows 100", "sunShadows 100"}},
     };
     for (const Case& given : cases) {
         QualityController3D fresh;

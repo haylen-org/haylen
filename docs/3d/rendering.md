@@ -691,7 +691,7 @@ The value `true` takes the defaults, `false` turns it off, and an object names t
 local graphics3d = require('haylen.graphics3d')
 
 -- The GPU may take 14 milliseconds for a frame, and no view falls below 60 percent of its size on each side.
-graphics3d.setQualityAsync({adaptive = {budget = 0.014, minimumScale = 0.6}})
+graphics3d.setQualityAsync({adaptive = {budget = 0.014, minScale = 0.6}})
 
 -- The antialiasing gathers the smaller views at the size of the screen, so a change of their size hardly shows.
 camera.antialiasing = 'temporal'
@@ -701,7 +701,7 @@ camera.upscaling = 'temporal'
 | Option | Default | What it does |
 | --- | --- | --- |
 | `budget` | none | The seconds of the GPU that a frame may take. Without it the frames should fit in the time between two frames at the [`window.frameRate`](../lua-api/window.md#windowframerate) that the app asks for, or at 60 frames in a second for an app that asks for none, and never less than the refresh of the display leaves. In a session of [XR](../xr/xr.md) the time comes from the rate that its runtime tells. |
-| `minimumScale` | `0.5` | The smallest scale of the views, from 0.25 to 1. |
+| `minScale` | `0.5` | The smallest scale of the views, from 0.25 to 1. |
 | `resolution` | `true` | Whether the views may draw fewer pixels. |
 | `clouds` | `true` | Whether the views may march through the [clouds with a body](environment.md#clouds-with-a-body) in fewer steps. |
 | `shadows` | `true` | Whether the shadows may take fewer texels. |
@@ -716,7 +716,7 @@ The renderer takes its steps in this order, so a person sees the first ones leas
 3. The reflection probes draw one face in a frame.
 4. The shadows of spot and point lights take half their texels on a side.
 5. The shadows of directional lights take half their texels on a side.
-6. The views draw fewer pixels again, down to `minimumScale`.
+6. The views draw fewer pixels again, down to `minScale`.
 
 - A step comes once three frames in a row pass the budget, so one slow frame changes nothing. The size of the views falls straight to the one that fits, and the other steps come one at a time.
 - Without a `budget` of the app the pace of the frames decides. A step comes once the time of the GPU, smoothed over about half a second, fills the time between two frames, and two frames come late against the pace that the app asks for. A GPU with room to spare lowers its clock to save power, and then every frame takes most of that time, whatever it draws. Such a frame still comes in time, so it costs no pixel. Frames that come late since the processor holds them back cost none either.
@@ -750,7 +750,7 @@ The function [`graphics3d.qualityAdaptation`](../lua-api/graphics3d.md#graphics3
 
 ```cpp
 haylen::graphics3d::Quality3D quality = renderer.getQuality();
-quality.adaptive = haylen::graphics3d::Quality3D::Adaptive{.budget = 0.014F, .minimumScale = 0.6F};
+quality.adaptive = haylen::graphics3d::Quality3D::Adaptive{.budget = 0.014F, .minScale = 0.6F};
 renderer.setQuality(quality);
 ```
 

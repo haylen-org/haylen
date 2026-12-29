@@ -971,7 +971,7 @@ TEST_F(Renderer3DTest, DrawsTheViewsOfTheScreenAtTheScaleOfTheAdaptiveQuality) {
     const std::pair<int, int> area = lens->size;
 
     getGpu().measureFrames(0.1);
-    getRenderer().setQuality({.adaptive = Quality3D::Adaptive{.budget = 0.010F, .minimumScale = 0.5F, .shadows = false, .probes = false}});
+    getRenderer().setQuality({.adaptive = Quality3D::Adaptive{.budget = 0.010F, .minScale = 0.5F, .shadows = false, .probes = false}});
     fixture.frames(5);
     EXPECT_NEAR(lens->size.first, area.first / 2, 1);
 

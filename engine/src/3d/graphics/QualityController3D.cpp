@@ -19,7 +19,7 @@ void QualityController3D::start(const std::optional<Quality3D::Adaptive>& value,
     options = value;
     ladder.clear();
     if (options) {
-        const float first = std::max(kFirstScale, options->minimumScale);
+        const float first = std::max(kFirstScale, options->minScale);
         addScales(1.0F, first);
         if (options->clouds) {
             ladder.push_back({.step = QualityAdaptation3D::Step::Clouds});
@@ -34,7 +34,7 @@ void QualityController3D::start(const std::optional<Quality3D::Adaptive>& value,
             ladder.push_back({.step = QualityAdaptation3D::Step::SunShadows});
         }
 
-        addScales(first, options->minimumScale);
+        addScales(first, options->minScale);
     }
 
     waitFrames = kFastFrames;

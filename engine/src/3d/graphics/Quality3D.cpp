@@ -172,8 +172,8 @@ void Quality3D::readAdaptive(const core::JsonReader& reader) {
         }
     }
 
-    if (const std::optional<core::JsonReader> scale = reader.find("minimumScale")) {
-        options.minimumScale = scale->readFloat(kMinAdaptiveScale, 1.0F);
+    if (const std::optional<core::JsonReader> scale = reader.find("minScale")) {
+        options.minScale = scale->readFloat(kMinAdaptiveScale, 1.0F);
     }
 
     for (const auto& [key, field] : {std::pair{"resolution", &Adaptive::resolution}, {"clouds", &Adaptive::clouds}, {"shadows", &Adaptive::shadows}, {"probes", &Adaptive::probes}, {"thermal", &Adaptive::thermal}, {"powerSaving", &Adaptive::powerSaving}}) {
@@ -357,7 +357,7 @@ void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
         throw std::invalid_argument("The budget of an adaptive quality of 3D must be a finite number of seconds above 0, such as 0.014.");
     }
 
-    if (adaptive && !(adaptive->minimumScale >= kMinAdaptiveScale && adaptive->minimumScale <= 1.0F)) {
+    if (adaptive && !(adaptive->minScale >= kMinAdaptiveScale && adaptive->minScale <= 1.0F)) {
         throw std::invalid_argument(std::format("The smallest scale of an adaptive quality of 3D must be a number from {} to 1.", kMinAdaptiveScale));
     }
 

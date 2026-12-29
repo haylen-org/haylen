@@ -339,7 +339,7 @@
                                             "additionalProperties": false,
                                             "properties": {
                                                 "budget": {"type": "number", "exclusiveMinimum": 0, "description": "The seconds of the GPU that a frame may take. Without it the frames should fit in the time between two frames at the frame rate that the app asks for, or at 60 in a second."},
-                                                "minimumScale": {"type": "number", "minimum": 0.25, "maximum": 1, "default": 0.5, "description": "The smallest scale of the views, which multiplies the resolution scale of the cameras."},
+                                                "minScale": {"type": "number", "minimum": 0.25, "maximum": 1, "default": 0.5, "description": "The smallest scale of the views, which multiplies the resolution scale of the cameras."},
                                                 "resolution": {"type": "boolean", "default": true, "description": "Whether the views may draw fewer pixels."},
                                                 "clouds": {"type": "boolean", "default": true, "description": "Whether the views may march through the clouds in fewer steps."},
                                                 "shadows": {"type": "boolean", "default": true, "description": "Whether the shadows may take fewer texels."},

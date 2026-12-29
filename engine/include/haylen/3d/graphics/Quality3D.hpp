@@ -123,13 +123,13 @@ struct Quality3D {
 
     // How the renderer lowers the quality while the GPU takes longer for the frames than their budget, and gives it back once there is room. It takes a few steps in the order in which a person sees them least: views down to four fifths of their size on each side, half the steps through the clouds with a body, one face of the reflection probes in a frame, half the texels on a side of the shadows of spot and point lights and then of the directional light, and at last views down to the smallest scale. It never changes a value that a light or a probe sets itself, nor the filter of the shadows, and captures always draw the whole quality.
     struct Adaptive {
-        static constexpr std::array<std::string_view, 8> kKeys{"budget", "minimumScale", "resolution", "clouds", "shadows", "probes", "thermal", "powerSaving"};
+        static constexpr std::array<std::string_view, 8> kKeys{"budget", "minScale", "resolution", "clouds", "shadows", "probes", "thermal", "powerSaving"};
 
         // The seconds of the GPU that a frame may take, or none for nine tenths of the time between two frames, those of 60 in a second at the shortest unless the app asks the window for more.
         std::optional<float> budget{};
 
         // The smallest scale of the views, from 0.25 to 1, which multiplies the resolution scale of the cameras.
-        float minimumScale = 0.5F;
+        float minScale = 0.5F;
 
         // Whether the steps of the size of the views, of the clouds, of the shadows and of the reflection probes are taken.
         bool resolution = true;
