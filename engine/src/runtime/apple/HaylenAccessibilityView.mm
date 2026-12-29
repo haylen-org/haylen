@@ -1,15 +1,19 @@
 #import "runtime/apple/HaylenAccessibilityView.h"
 
+#include <algorithm>
 #include <optional>
 #include <vector>
 
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
+#include "platform/SystemStateService.hpp"
 #include "runtime/NativeWindow.hpp"
+#include "runtime/Process.hpp"
 #import "runtime/apple/HaylenAccessibilityElement.h"
 #import "runtime/apple/HaylenNativeViewHost.h"
 #import "runtime/apple/HaylenNativeViewsLayer.h"
 
+using haylen::platform::AccessibilityElement;
 using haylen::platform::AccessibilityElements;
 using haylen::platform::BoundaryGuard;
 
@@ -19,6 +23,10 @@ using haylen::platform::BoundaryGuard;
     NSArray* shown;
     __weak HaylenNativeViewsLayer* nativeViews;
     std::uint64_t focusedId;
+#if !TARGET_OS_OSX
+    // The area that scrolls by the page that the screen reader asked for, or 0.
+    std::uint64_t paging;
+#endif
     BOOL asked;
 }
 
@@ -102,6 +110,12 @@ using haylen::platform::BoundaryGuard;
 #else
     if (reordered || moved || (refocused && target != nil)) {
         UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, refocused ? target : nil);
+    }
+
+    // VoiceOver reads the screen again once the page shows, and stays silent until it hears so.
+    if (paging != 0 && std::ranges::find(changes.changed, paging) != changes.changed.end()) {
+        paging = 0;
+        UIAccessibilityPostNotification(UIAccessibilityPageScrolledNotification, nil);
     }
 
     [self pin:target != nil && target.nativeView == 0 ? target : nil];
@@ -344,6 +358,48 @@ using haylen::platform::BoundaryGuard;
 - (NSArray*)accessibilityElements {
     asked = YES;
     return shown;
+}
+
+- (BOOL)scrollElement:(std::uint64_t)identifier direction:(UIAccessibilityScrollDirection)direction {
+    if (elements == nullptr) {
+        return NO;
+    }
+
+    // The content of an area starts at the side where the language starts, so a page to the right goes on in a language that reads from left to right and back in one that reads from right to left.
+    const bool rightToLeft = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    std::optional<bool> sideways;
+    bool forward = false;
+    switch (direction) {
+    case UIAccessibilityScrollDirectionRight:
+        sideways = true;
+        forward = !rightToLeft;
+        break;
+    case UIAccessibilityScrollDirectionLeft:
+        sideways = true;
+        forward = rightToLeft;
+        break;
+    case UIAccessibilityScrollDirectionDown:
+        sideways = false;
+        forward = true;
+        break;
+    case UIAccessibilityScrollDirectionUp:
+        sideways = false;
+        break;
+    case UIAccessibilityScrollDirectionNext:
+        forward = true;
+        break;
+    case UIAccessibilityScrollDirectionPrevious:
+        break;
+    }
+
+    const AccessibilityElement::Action page = forward ? AccessibilityElement::ScrollForward : AccessibilityElement::ScrollBackward;
+    paging = elements->findScrolling(identifier, page, sideways);
+    if (paging == 0) {
+        return NO;
+    }
+
+    haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = paging, .action = page});
+    return YES;
 }
 
 // The element that a finger finds as it explores the screen, which UIKit asks for from iOS, iPadOS, Mac Catalyst and tvOS 18 and visionOS 2 on.

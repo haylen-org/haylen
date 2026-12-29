@@ -1656,7 +1656,8 @@ class HaylenAccessibilityRecords {
     }
 
     number(size) {
-        const value = size === 1 ? this.view.getUint8(this.offset) : this.view.getUint32(this.offset, true);
+        const readers = { 1: () => this.view.getUint8(this.offset), 2: () => this.view.getUint16(this.offset, true), 4: () => this.view.getUint32(this.offset, true) };
+        const value = readers[size]();
         this.offset += size;
         return value;
     }
@@ -1711,10 +1712,10 @@ class HaylenAccessibilityRecords {
         const bounds = [this.decimal(), this.decimal(), this.decimal(), this.decimal()];
         const offset = [this.decimal(), this.decimal()];
         const role = HaylenAccessibilityMirror.kRoleNames[this.number(1)];
-        const states = this.number(1);
-        const actions = this.number(1);
         const live = HaylenAccessibilityMirror.kLive[this.number(1)];
         const clipsChildren = this.number(1) !== 0;
+        const states = this.number(2);
+        const actions = this.number(2);
         const nativeView = this.id();
         const roleDescription = this.text();
         const label = this.text();

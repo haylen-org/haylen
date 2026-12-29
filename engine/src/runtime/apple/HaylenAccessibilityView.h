@@ -45,6 +45,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (CGRect)frameOfElement:(std::uint64_t)identifier;
 
 #if !TARGET_OS_OSX
+// Asks the nearest area around an element that scrolls along the direction for a page, whose end the screen reader hears once the page shows, and answers whether an area takes it.
+- (BOOL)scrollElement:(std::uint64_t)identifier direction:(UIAccessibilityScrollDirection)direction;
+#endif
+
+#if !TARGET_OS_OSX
 // The element that holds the focus of the GUI and takes the focus of UIKit, or nil while the focus of the GUI is on no element or on a native view, whose host takes the focus of UIKit instead.
 @property(nonatomic, readonly, nullable) HaylenAccessibilityElement* pinned;
 #endif

@@ -93,6 +93,18 @@ std::uint64_t AccessibilityElements::findAt(math::Vec2 point) const {
     return findAtLocked(0, point);
 }
 
+std::uint64_t AccessibilityElements::findScrolling(std::uint64_t id, AccessibilityElement::Action page, std::optional<bool> sideways) const {
+    const std::scoped_lock lock(mutex);
+    for (auto node = nodes.find(id); node != nodes.end(); node = nodes.find(node->second.entry.element.parent)) {
+        const AccessibilityElement& element = node->second.entry.element;
+        if (element.can(page) && (!sideways || element.has(AccessibilityElement::Sideways) == *sideways)) {
+            return element.id;
+        }
+    }
+
+    return 0;
+}
+
 std::vector<std::byte> AccessibilityElements::write(const Changes& changes) const {
     const std::scoped_lock lock(mutex);
     std::vector<std::byte> bytes;
@@ -114,10 +126,12 @@ std::vector<std::byte> AccessibilityElements::write(const Changes& changes) cons
             writeFloat(bytes, number);
         }
 
-        for (const std::uint64_t small : {static_cast<std::uint64_t>(element.role), std::uint64_t{element.states}, std::uint64_t{element.actions}, static_cast<std::uint64_t>(element.live), std::uint64_t{entry.clipsChildren ? 1U : 0U}}) {
+        for (const std::uint64_t small : {static_cast<std::uint64_t>(element.role), static_cast<std::uint64_t>(element.live), std::uint64_t{entry.clipsChildren ? 1U : 0U}}) {
             writeNumber(bytes, small, 1);
         }
 
+        writeNumber(bytes, element.states, 2);
+        writeNumber(bytes, element.actions, 2);
         writeNumber(bytes, element.nativeView, 8);
         writeText(bytes, element.roleDescription);
         writeText(bytes, element.label);
@@ -179,7 +193,7 @@ void AccessibilityElements::check(const AccessibilityClient::Element& element) {
     }
 
     if ((element.actions & ~kActions) != 0U) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The screen reader of this platform takes no action that scrolls or dismisses an element.");
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The screen reader of this platform takes no action that dismisses an element.");
     }
 
     if (static_cast<std::size_t>(element.live) >= core::EnumNames<AccessibilityElement::Live>::kNames.size()) {
@@ -317,8 +331,8 @@ void AccessibilityElements::store(const AccessibilityClient::Element& element) {
     entry.element.value.assign(element.value);
     entry.element.hint.assign(element.hint);
     entry.element.longPressName.assign(element.longPressName);
-    entry.element.states = static_cast<std::uint8_t>(element.states & kStates);
-    entry.element.actions = static_cast<std::uint8_t>(element.actions);
+    entry.element.states = static_cast<std::uint16_t>(element.states & kStates);
+    entry.element.actions = static_cast<std::uint16_t>(element.actions);
     entry.element.live = static_cast<AccessibilityElement::Live>(element.live);
     entry.element.nativeView = element.nativeView;
     AccessibilityElement::TextRuns& text = entry.element.text;

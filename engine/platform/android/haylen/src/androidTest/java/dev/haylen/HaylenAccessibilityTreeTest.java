@@ -125,6 +125,23 @@ public class HaylenAccessibilityTreeTest {
         assertEquals(ExploreByTouchHelper.INVALID_ID, virtualViewAt(100, 110));
     }
 
+    // A service that looks for what scrolls a row goes up from its node, so a row belongs to the node of its list and not to the surface, which a list without a name is part of too, and the list offers the page that its content goes on to.
+    @Test
+    public void holdsTheRowsOfAnAreaThatScrollsInsideItsNode() {
+        Given list = element(1, 0, 0, "scrollArea", "", 0, 100, 200, 100, 0, true).actions(1 << 8);
+        Given row = element(2, 1, 0, "text", "First", 0, 0, 200, 40, 0, false).actions(1 << 7);
+        replace(list, row, button(3, 1, "Send", 0, 0));
+
+        AccessibilityNodeInfoCompat around = node(findVirtualView("No node of the tree scrolls.", AccessibilityNodeInfoCompat::isScrollable));
+        assertEquals(1, around.getChildCount());
+        assertTrue(around.getActionList().contains(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_FORWARD));
+        assertFalse(around.getActionList().contains(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_BACKWARD));
+
+        AccessibilityNodeInfoCompat first = node(virtualViewOf("First"));
+        assertTrue(first.getActionList().contains(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN));
+        assertEquals(2, node(ExploreByTouchHelper.HOST_ID).getChildCount());
+    }
+
     // A live element is a live region of Android, which services say when its text changes.
     @Test
     public void describesALiveElementAsALiveRegion() {
@@ -338,9 +355,12 @@ public class HaylenAccessibilityTreeTest {
                 write(records, 4, Float.floatToIntBits(number));
             }
 
-            for (int small : new int[] {element.roleIndex(), element.states, element.actions, element.live, element.clipsChildren ? 1 : 0}) {
+            for (int small : new int[] {element.roleIndex(), element.live, element.clipsChildren ? 1 : 0}) {
                 write(records, 1, small);
             }
+
+            write(records, 2, element.states);
+            write(records, 2, element.actions);
 
             write(records, 8, 0);
             for (String text : new String[] {"", element.label, element.value, ""}) {

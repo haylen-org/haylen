@@ -335,13 +335,31 @@ TEST_F(AccessibilityServiceTest, AnUpdateThatOnlyMovesElementsAllocatesNothing) 
     EXPECT_FALSE(changes.structureChanged);
 }
 
+// A screen reader that asks the element it reads to scroll reaches the nearest area around it whose content goes on that way, so a row of a shelf at its end pages the list around the shelf, and a page along one axis passes the areas of the other.
+TEST_F(AccessibilityServiceTest, FindsTheAreaAroundAnElementThatTakesAPage) {
+    constexpr std::uint32_t kForward = AccessibilityElement::ScrollForward;
+    constexpr std::uint32_t kSideways = 1U << static_cast<std::uint32_t>(AccessibilityClient::State::Sideways);
+    const std::vector<AccessibilityClient::Element> tree{
+        {.id = 1, .role = AccessibilityClient::Role::ScrollArea, .actions = kForward | AccessibilityElement::ScrollBackward},
+        {.id = 2, .parent = 1, .role = AccessibilityClient::Role::ScrollArea, .states = kSideways, .actions = kForward},
+        {.id = 3, .parent = 2, .role = AccessibilityClient::Role::Text, .label = "Song"},
+    };
+    update(tree, {}, true);
+    ASSERT_NE(shownElements, nullptr);
+
+    EXPECT_EQ(shownElements->findScrolling(3, AccessibilityElement::ScrollForward), 2U);
+    EXPECT_EQ(shownElements->findScrolling(3, AccessibilityElement::ScrollBackward), 1U);
+    EXPECT_EQ(shownElements->findScrolling(3, AccessibilityElement::ScrollForward, false), 1U);
+    EXPECT_EQ(shownElements->findScrolling(3, AccessibilityElement::ScrollBackward, true), 0U);
+}
+
 // The records of Android and the web carry each element with its place, the number of the native view that it shows, the description of its role before its other texts, each as UTF-8, where bytes that are no UTF-8 become replacement characters instead of stopping the changes, and the characters of its value at their starts in UTF-16 units, as those platforms count them.
 TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb) {
     const std::vector<std::uint32_t> graphemes{1, 2, 4, 1};
     const std::vector<std::uint32_t> wordStarts{0, 3};
     const std::vector<std::uint32_t> lineStarts{0};
     const std::string value = "H\xC3\xA9\xF0\x9F\x98\x80!";
-    const std::uint32_t actions = 1U << static_cast<std::uint32_t>(AccessibilityClient::Action::SetSelection);
+    const std::uint32_t actions = 1U << static_cast<std::uint32_t>(AccessibilityClient::Action::SetSelection) | 1U << static_cast<std::uint32_t>(AccessibilityClient::Action::ScrollForward);
     const std::vector<AccessibilityClient::Element> tree{{.id = 1, .offset = {0.0F, 12.0F}, .role = AccessibilityClient::Role::Button, .roleDescription = "Drink", .label = "Caf\xE9", .nativeView = 9}, {.id = 2, .parent = 1, .order = 3, .bounds = {4.0F, 5.0F, 60.0F, 20.0F}, .role = AccessibilityClient::Role::TextField, .value = value, .actions = actions, .live = AccessibilityClient::Live::Polite, .graphemes = graphemes, .wordStarts = wordStarts, .lineStarts = lineStarts, .selectionStart = 1, .selectionEnd = 3}};
     update(tree, {}, true, 2);
     ASSERT_NE(shownElements, nullptr);
@@ -362,7 +380,7 @@ TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb)
     const std::vector<float> place{records.decimal(), records.decimal(), records.decimal(), records.decimal(), records.decimal(), records.decimal()};
     EXPECT_EQ(place, (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 12.0F}));
     EXPECT_EQ(records.number(1), static_cast<std::uint64_t>(AccessibilityElement::Role::Button));
-    records.offset += 4;
+    records.offset += 6;
     EXPECT_EQ(records.number(8), 9U);
     EXPECT_EQ(records.text(), "Drink");
     EXPECT_EQ(records.text(), "Caf\xEF\xBF\xBD");
@@ -380,10 +398,10 @@ TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb)
     EXPECT_EQ(bounds, (std::vector<float>{4.0F, 5.0F, 60.0F, 20.0F}));
     records.offset += 8;
     EXPECT_EQ(records.number(1), static_cast<std::uint64_t>(AccessibilityElement::Role::TextField));
-    EXPECT_EQ(records.number(1), 0U);
-    EXPECT_EQ(records.number(1), actions);
     EXPECT_EQ(records.number(1), static_cast<std::uint64_t>(AccessibilityElement::Live::Polite));
     EXPECT_EQ(records.number(1), 0U);
+    EXPECT_EQ(records.number(2), 0U);
+    EXPECT_EQ(records.number(2), actions);
     EXPECT_EQ(records.number(8), 0U);
     EXPECT_EQ(records.text(), "");
     EXPECT_EQ(records.text(), "");

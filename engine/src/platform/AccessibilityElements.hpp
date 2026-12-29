@@ -62,7 +62,10 @@ class AccessibilityElements final {
     // The deepest element whose part on the screen holds the point, where later siblings lie above earlier ones, or 0 for none.
     [[nodiscard]] std::uint64_t findAt(math::Vec2 point) const;
 
-    // The changes as the records that the screen readers of Android and the web take, in little-endian order: whether they replace the tree as a byte, the focus as a u64, the count of removed ids as a u32 and the ids as u64, the count of changed elements as a u32, and each element as its id and parent as u64, its order as a u32, its bounds in the content of its parent and its offset as six f32, its role, states, actions, live setting and whether it clips its children as five bytes, the number of the native view that it shows as a u64, its label, value and hint as a u32 length with their UTF-8 bytes, the count of its characters as a u32 with the start of each one in UTF-16 units of the value as a u32, its word starts and line starts each as a u32 count with u32 places, and its selection as two u32 places.
+    // The nearest area that offers to scroll by the page, `ScrollForward` or `ScrollBackward`, from the element up through its ancestors, along the axis when one is given, or 0 for none, for a platform whose screen reader asks the element that it reads to scroll.
+    [[nodiscard]] std::uint64_t findScrolling(std::uint64_t id, AccessibilityElement::Action page, std::optional<bool> sideways = std::nullopt) const;
+
+    // The changes as the records that the screen readers of Android and the web take, in little-endian order: whether they replace the tree as a byte, the focus as a u64, the count of removed ids as a u32 and the ids as u64, the count of changed elements as a u32, and each element as its id and parent as u64, its order as a u32, its bounds in the content of its parent and its offset as six f32, its role, live setting and whether it clips its children as three bytes, its states and actions as two u16, the number of the native view that it shows as a u64, its label, value and hint as a u32 length with their UTF-8 bytes, the count of its characters as a u32 with the start of each one in UTF-16 units of the value as a u32, its word starts and line starts each as a u32 count with u32 places, and its selection as two u32 places.
     [[nodiscard]] std::vector<std::byte> write(const Changes& changes) const;
 
     // The role of the contract for the role of an element that the interface of the engine describes.
@@ -82,9 +85,9 @@ class AccessibilityElements final {
         std::optional<math::Rect2D> clip;
     };
 
-    static constexpr std::uint32_t kStates = AccessibilityElement::Disabled | AccessibilityElement::Checked | AccessibilityElement::Selected | AccessibilityElement::Focused | AccessibilityElement::Expanded | AccessibilityElement::Busy;
+    static constexpr std::uint32_t kStates = AccessibilityElement::Disabled | AccessibilityElement::Checked | AccessibilityElement::Selected | AccessibilityElement::Focused | AccessibilityElement::Expanded | AccessibilityElement::Busy | AccessibilityElement::Sideways;
     static constexpr std::uint32_t kClipsChildren = 1U << static_cast<std::uint32_t>(AccessibilityClient::State::ClipsChildren);
-    static constexpr std::uint32_t kActions = AccessibilityElement::Focus | AccessibilityElement::Activate | AccessibilityElement::Increment | AccessibilityElement::Decrement | AccessibilityElement::SetSelection | AccessibilityElement::ReplaceText | AccessibilityElement::LongPress;
+    static constexpr std::uint32_t kActions = AccessibilityElement::Focus | AccessibilityElement::Activate | AccessibilityElement::Increment | AccessibilityElement::Decrement | AccessibilityElement::SetSelection | AccessibilityElement::ReplaceText | AccessibilityElement::LongPress | AccessibilityElement::ScrollIntoView | AccessibilityElement::ScrollForward | AccessibilityElement::ScrollBackward;
 
     static void check(const AccessibilityClient::Element& element);
     static void checkText(const AccessibilityClient::Element& element);

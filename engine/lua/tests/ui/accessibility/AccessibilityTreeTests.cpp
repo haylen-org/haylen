@@ -335,7 +335,7 @@ TEST_F(AccessibilityTreeTest, CoversOnlyWhatTheScrollAreaShows) {
     EXPECT_FLOAT_EQ(last.height, 0.0F);
     EXPECT_FLOAT_EQ(last.y, fourth.getBottom());
     EXPECT_TRUE(search.intersection(first).isEmpty());
-    EXPECT_EQ(get("Row 1").actions, Element::Focus | Element::Activate);
+    EXPECT_EQ(get("Row 1").actions, Element::Focus | Element::Activate | Element::ScrollIntoView);
 
     // A screen reader that moves to the first row focuses it, and the focus scrolls it into view.
     haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = get("Row 1").id, .action = Element::Focus});
@@ -398,7 +398,7 @@ TEST_F(AccessibilityTreeTest, ReadsEachInteractiveCellAsOneElement) {
 
     const Element& tools = get("Tools, 4.50");
     EXPECT_EQ(tools.role, Element::Role::Button);
-    EXPECT_EQ(tools.actions, Element::Focus | Element::Activate);
+    EXPECT_EQ(tools.actions, Element::Focus | Element::Activate | Element::ScrollIntoView);
     EXPECT_EQ(tools.parent, get("Results").id);
     EXPECT_FALSE(tools.has(Element::Selected));
     EXPECT_EQ(find("Tools"), nullptr);

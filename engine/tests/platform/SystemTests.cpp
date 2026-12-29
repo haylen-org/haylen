@@ -279,7 +279,7 @@ TEST_F(SystemTest, CarriesTheAccessibilitySettingsThroughTheContract) {
 TEST_F(SystemTest, RefusesTheActionsOfAScreenReaderThatTheInterfaceDoesNotTake) {
     SystemStateService state;
     const SystemStateClient reports = state.getClient();
-    EXPECT_THROW(reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::ScrollForward}), core::ContractError);
+    EXPECT_THROW(reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::Dismiss}), core::ContractError);
     EXPECT_THROW(reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::SetSelection, .selectionStart = 3, .selectionEnd = 1}), core::ContractError);
 }
 

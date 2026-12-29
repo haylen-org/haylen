@@ -1,5 +1,6 @@
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -7,6 +8,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -17,6 +19,7 @@
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/accessibility/AccessibilityProvider.hpp"
+#include "ui/Scroller.hpp"
 
 namespace haylen::ui {
 
@@ -139,7 +142,7 @@ void AccessibilityTree::offerLongPress(Element& element) const {
     element.longPressName.assign(longPressName);
 }
 
-// The first focus target the element registered is the one its actions reach, and an element without one, such as a disabled control, offers no action.
+// The first focus target the element registered is the one its actions reach, and an element without one, such as a disabled control, offers only to scroll.
 void AccessibilityTree::leave(const FocusNavigator& focus) {
     const Level level = levels.back();
     levels.pop_back();
@@ -149,16 +152,16 @@ void AccessibilityTree::leave(const FocusNavigator& focus) {
     }
 
     Element& element = elements[*level.element];
-    if (element.actions == 0) {
+    if ((element.actions & ~kScrollActions) == 0) {
         return;
     }
 
-    if (targets[*level.element] == 0 && focus.getTargetCount() > level.firstTarget) {
-        targets[*level.element] = focus.getTargetId(level.firstTarget);
+    if (links[*level.element].target == 0 && focus.getTargetCount() > level.firstTarget) {
+        links[*level.element].target = focus.getTargetId(level.firstTarget);
     }
 
-    if (targets[*level.element] == 0) {
-        element.actions = 0;
+    if (links[*level.element].target == 0) {
+        element.actions &= kScrollActions;
         return;
     }
 
@@ -168,7 +171,7 @@ void AccessibilityTree::leave(const FocusNavigator& focus) {
 void AccessibilityTree::aim(ItemStack::Id target) noexcept {
     if (Element* element = findDrawnElement()) {
         element->actions |= Element::Focus;
-        targets[*levels.back().element] = target;
+        links[*levels.back().element].target = target;
     }
 }
 
@@ -258,9 +261,7 @@ void AccessibilityTree::endMerged(std::string_view ownLabel) {
         if (!isMergedInto(inner)) {
             if (kept != index) {
                 std::swap(elements[kept], inner);
-                std::swap(targets[kept], targets[index]);
-                std::swap(buttons[kept], buttons[index]);
-                std::swap(provided[kept], provided[index]);
+                std::swap(links[kept], links[index]);
             }
 
             ++kept;
@@ -293,14 +294,14 @@ void AccessibilityTree::addPart(const Context& context, ItemStack::Id target, co
     element.states = states;
     if (target != 0 && (states & Element::Disabled) == 0) {
         element.actions = Element::Focus | Element::Activate;
-        targets[count - 1] = target;
+        links[count - 1].target = target;
         if (context.getFocus().offersLongPress()) {
             offerLongPress(element);
         }
     }
 }
 
-void AccessibilityTree::addValuePart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::string_view value, std::uint8_t actions) {
+void AccessibilityTree::addValuePart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::string_view value, std::uint16_t actions) {
     const std::size_t before = count;
     addPart(context, target, bounds, role, label, 0);
     if (count == before) {
@@ -309,7 +310,7 @@ void AccessibilityTree::addValuePart(const Context& context, ItemStack::Id targe
 
     Element& element = elements[count - 1];
     element.value.assign(value);
-    element.actions = static_cast<std::uint8_t>(Element::Focus | actions | (element.actions & Element::LongPress));
+    element.actions = static_cast<std::uint16_t>(Element::Focus | actions | (element.actions & Element::LongPress));
 }
 
 void AccessibilityTree::addButton(const Context& context, ItemStack::Id item, const math::Rect2D& bounds, std::string_view label) {
@@ -320,7 +321,7 @@ void AccessibilityTree::addButton(const Context& context, ItemStack::Id item, co
     }
 
     elements[count - 1].actions = Element::Activate;
-    buttons[count - 1] = item;
+    links[count - 1].button = item;
 }
 
 void AccessibilityTree::addOption(const Context& context, ItemStack::Id item, ItemStack::Id focusTarget, const math::Rect2D& bounds, Element::Role role, std::string_view label, std::uint8_t states) {
@@ -337,17 +338,17 @@ void AccessibilityTree::addOption(const Context& context, ItemStack::Id item, It
     }
 
     element.actions = Element::Activate;
-    buttons[count - 1] = item;
+    links[count - 1].button = item;
     if (focusTarget != 0) {
         element.actions |= Element::Focus;
-        targets[count - 1] = focusTarget;
+        links[count - 1].target = focusTarget;
     }
 }
 
 bool AccessibilityTree::press(std::uint64_t element) noexcept {
     for (std::size_t index = 0; index < count; ++index) {
-        if (elements[index].id == element && buttons[index] != 0) {
-            pressed = buttons[index];
+        if (elements[index].id == element && links[index].button != 0) {
+            pressed = links[index].button;
             return true;
         }
     }
@@ -378,6 +379,70 @@ void AccessibilityTree::clipChildren(const Context& context, math::Vec2 offset) 
     element.states |= Element::ClipsChildren;
     element.offset = offset;
     level.contentClip = context.getClip();
+}
+
+void AccessibilityTree::offerScroll(ItemStack::Id area, bool horizontal, bool backward, bool forward) noexcept {
+    Element* element = findDrawnElement();
+    if (element == nullptr) {
+        return;
+    }
+
+    element->states |= horizontal ? Element::Sideways : 0;
+    element->actions |= (backward ? Element::ScrollBackward : 0) | (forward ? Element::ScrollForward : 0);
+    links[*levels.back().element].area = area;
+}
+
+bool AccessibilityTree::scroll(std::uint64_t element, int page) noexcept {
+    const Element::Action action = page > 0 ? Element::ScrollForward : Element::ScrollBackward;
+    for (std::size_t index = 0; index < count; ++index) {
+        if (elements[index].id == element && links[index].area != 0 && elements[index].can(action)) {
+            paged = {links[index].area, page};
+            return true;
+        }
+    }
+
+    return false;
+}
+
+std::optional<int> AccessibilityTree::takeScroll(ItemStack::Id area) noexcept {
+    if (!paged || paged->first != area) {
+        return std::nullopt;
+    }
+
+    return std::exchange(paged, std::nullopt)->second;
+}
+
+bool AccessibilityTree::reveal(std::uint64_t element) noexcept {
+    for (std::size_t index = 0; index < count; ++index) {
+        if (elements[index].id == element && links[index].scrolled) {
+            revealing = Reveal{.element = element};
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The elements inside the component being drawn come after its own element.
+std::optional<double> AccessibilityTree::takeReveal(const math::Rect2D& view, bool horizontal) noexcept {
+    if (!revealing || !revealing->box || levels.empty() || !levels.back().element) {
+        return std::nullopt;
+    }
+
+    const auto inside = std::span(elements).subspan(*levels.back().element + 1, count - *levels.back().element - 1);
+    if (std::ranges::find(inside, revealing->element, &Element::id) == inside.end()) {
+        return std::nullopt;
+    }
+
+    const math::Rect2D& box = *revealing->box;
+    const double position = horizontal ? box.x - view.x : box.y - view.y;
+    return Scroller::getNearestShift(position, horizontal ? box.width : box.height, horizontal ? view.width : view.height);
+}
+
+void AccessibilityTree::followReveal(math::Vec2 moved) noexcept {
+    if (revealing && revealing->box) {
+        revealing->box = revealing->box->translated(moved);
+    }
 }
 
 // The graft point is an element of its own under the element around it, and the elements of the provider lie under it by the ids the provider gives them.
@@ -435,17 +500,17 @@ void AccessibilityTree::addProvided(const Context& context, const Element& descr
         element.longPressName.assign(longPressName);
     }
 
-    provided[count - 1] = Provided{.graft = *grafting, .id = described.id};
+    links[count - 1].provided = Provided{.graft = *grafting, .id = described.id};
 }
 
 bool AccessibilityTree::performProvided(std::uint64_t element, Element::Action action) {
     for (std::size_t index = 0; index < count; ++index) {
-        if (elements[index].id != element || !provided[index]) {
+        if (elements[index].id != element || !links[index].provided) {
             continue;
         }
 
-        const std::shared_ptr<AccessibilityProvider> provider = grafts[provided[index]->graft].provider.lock();
-        return provider != nullptr && provider->perform(provided[index]->id, action);
+        const std::shared_ptr<AccessibilityProvider> provider = grafts[links[index].provided->graft].provider.lock();
+        return provider != nullptr && provider->perform(links[index].provided->id, action);
     }
 
     return false;
@@ -492,12 +557,20 @@ void AccessibilityTree::adopt(const Element& element, const math::Rect2D& box, c
 
 void AccessibilityTree::endFrame(ItemStack::Id focusedItem) {
     pressed = 0;
+    paged.reset();
+    revealing.reset();
+    for (std::size_t index = 0; index < count; ++index) {
+        if (links[index].scrolled) {
+            elements[index].actions |= Element::ScrollIntoView;
+        }
+    }
+
     if (focusedItem == 0) {
         return;
     }
 
     for (std::size_t index = 0; index < count; ++index) {
-        if (targets[index] == focusedItem) {
+        if (links[index].target == focusedItem) {
             elements[index].states |= Element::Focused;
             focused = elements[index].id;
             return;
@@ -522,8 +595,8 @@ void AccessibilityTree::appendParts(std::string& text, std::initializer_list<std
 
 std::optional<ItemStack::Id> AccessibilityTree::findTarget(std::uint64_t element) const noexcept {
     for (std::size_t index = 0; index < count; ++index) {
-        if (elements[index].id == element && targets[index] != 0) {
-            return targets[index];
+        if (elements[index].id == element && links[index].target != 0) {
+            return links[index].target;
         }
     }
 
@@ -553,6 +626,11 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
     element.id = id;
     element.parent = getParent();
     locate(context, element, bounds);
+    links[count - 1].scrolled = findClipping() != nullptr;
+    if (revealing && revealing->element == id) {
+        revealing->box = bounds;
+    }
+
     element.offset = {};
     element.role = Element::Role::Group;
     element.roleDescription.clear();
@@ -575,14 +653,10 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
 Element& AccessibilityTree::next() {
     if (count == elements.size()) {
         elements.emplace_back();
-        targets.push_back(0);
-        buttons.push_back(0);
-        provided.emplace_back();
+        links.emplace_back();
     }
 
-    targets[count] = 0;
-    buttons[count] = 0;
-    provided[count].reset();
+    links[count] = {};
     return elements[count++];
 }
 

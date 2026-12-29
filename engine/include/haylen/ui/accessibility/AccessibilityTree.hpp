@@ -68,6 +68,24 @@ class AccessibilityTree final {
     // Marks the element of the component being drawn as one that clips its children to its bounds, with how far its content scrolled in UI units, once the component pushed the clip of its content, while the tree is enabled. The children that draw inside that clip keep their whole boxes, which the screen reader cuts to the element.
     void clipChildren(const Context& context, math::Vec2 offset);
 
+    // Offers the reader to scroll the element of the component being drawn by a page, for an area that scrolls and whose content goes on toward its start or its end, while the tree is enabled. The code that moves the area hears the page from `takeScroll` in the next frame by the same id.
+    void offerScroll(ItemStack::Id area, bool horizontal, bool backward, bool forward) noexcept;
+
+    // Asks the area that an element of the last frame is to scroll by a page, 1 toward its end and -1 toward its start, and returns whether the element is one that offers it.
+    bool scroll(std::uint64_t element, int page) noexcept;
+
+    // Returns the page that a screen reader asked of the area since the last frame, once.
+    [[nodiscard]] std::optional<int> takeScroll(ItemStack::Id area) noexcept;
+
+    // Asks the areas around an element of the last frame to scroll until it shows, and returns whether an area holds it.
+    bool reveal(std::uint64_t element) noexcept;
+
+    // Returns how far the area of the component being drawn, whose content shows through `view`, moves its content along its axis so the element that `reveal` named shows, once that element drew inside it, and nothing otherwise. An area around it then measures the element from where this one leaves it.
+    [[nodiscard]] std::optional<double> takeReveal(const math::Rect2D& view, bool horizontal) noexcept;
+
+    // Moves the element that `reveal` named by how far an area that holds it moves its content before the next frame.
+    void followReveal(math::Vec2 moved) noexcept;
+
     // Adds the elements of a provider under an element of their own, the graft point, such as the elements of a layer that draws without nodes, while the tree is enabled. The actions of screen readers on those elements reach the provider through `perform` while it lives.
     void graft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, std::uint64_t id, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label);
 
@@ -92,7 +110,7 @@ class AccessibilityTree final {
     void addPart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::uint8_t states);
 
     // Adds a part of the component being drawn that holds a value, such as a bar or the field of a picker, with the value as people read it and the actions that its focus target takes besides the focus, while the tree is enabled.
-    void addValuePart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value, std::uint8_t actions);
+    void addValuePart(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value, std::uint16_t actions);
 
     // Adds a button of the component being drawn that takes no focus, such as the grabber of a sheet or the action of a message, while the tree is enabled. A screen reader presses it through `press`, and the code that draws it hears the press from `takePress` in the next frame.
     void addButton(const Context& context, ItemStack::Id item, const math::Rect2D& bounds, std::string_view label);
@@ -158,6 +176,24 @@ class AccessibilityTree final {
         std::uint64_t id = 0;
     };
 
+    // What the actions of an element reach: the focus target, the button that hears its press, the area that hears its pages and the element of a provider, with whether an area that clips its children holds it.
+    struct Link {
+        ItemStack::Id target = 0;
+        ItemStack::Id button = 0;
+        ItemStack::Id area = 0;
+        std::optional<Provided> provided{};
+        bool scrolled = false;
+    };
+
+    // The element that a screen reader brings into view, with its box once it drew.
+    struct Reveal {
+        std::uint64_t element = 0;
+        std::optional<math::Rect2D> box{};
+    };
+
+    // The actions that reach an area of the element or around it, and never a focus target.
+    static constexpr std::uint16_t kScrollActions = platform::AccessibilityElement::ScrollIntoView | platform::AccessibilityElement::ScrollForward | platform::AccessibilityElement::ScrollBackward;
+
     void describeGraft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, Graft graft);
 
     // Gives an element the action of the long press with its name.
@@ -169,7 +205,7 @@ class AccessibilityTree final {
     // Cuts the bounds of an element to the clip it draws inside, and keeps its whole box where an area around it clips its children.
     void locate(const Context& context, platform::AccessibilityElement& element, const math::Rect2D& bounds) const noexcept;
 
-    // Takes the next element of the frame without a target, a button or a provider, growing the storage only past the elements of earlier frames.
+    // Takes the next element of the frame without a link, growing the storage only past the elements of earlier frames.
     platform::AccessibilityElement& next();
     [[nodiscard]] std::uint64_t getParent() const noexcept;
     [[nodiscard]] std::uint64_t findPopupParent() const noexcept;
@@ -184,14 +220,14 @@ class AccessibilityTree final {
     static constexpr float kClipTolerance = 0.5F;
 
     std::vector<platform::AccessibilityElement> elements;
-    std::vector<ItemStack::Id> targets;
-    std::vector<ItemStack::Id> buttons;
-    std::vector<std::optional<Provided>> provided;
+    std::vector<Link> links;
     std::vector<Graft> grafts;
     std::size_t graftCount = 0;
     std::optional<std::size_t> grafting;
     std::vector<Level> levels;
     ItemStack::Id pressed = 0;
+    std::optional<std::pair<ItemStack::Id, int>> paged;
+    std::optional<Reveal> revealing;
     // Whether an element inside a merged one is read as a part of it, and the join of a name to a label that does not hold it yet.
     [[nodiscard]] static bool isMergedInto(const platform::AccessibilityElement& inner) noexcept;
     static void joinPart(std::string& label, std::string_view part);

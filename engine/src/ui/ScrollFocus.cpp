@@ -11,12 +11,36 @@
 namespace haylen::ui {
 
 bool ScrollFocus::follow(Context& context, Scroller& scroller, ItemStack::Id area, bool mirrored) {
+    // A page of a screen reader goes toward the start or the end of the content, whichever side the area starts at.
+    if (const std::optional<int> page = context.getAccessibility().takeScroll(area)) {
+        scroller.turnPage(*page);
+        return true;
+    }
+
     const std::optional<int> step = context.getFocus().takeStep(area);
     if (!step) {
         return false;
     }
 
     scroller.step(mirrored ? -*step : *step);
+    return true;
+}
+
+bool ScrollFocus::reveal(Context& context, Scroller& scroller, const Area& area) {
+    AccessibilityTree& accessibility = context.getAccessibility();
+    const std::optional<double> shift = accessibility.takeReveal(area.view, area.horizontal);
+    if (!shift || *shift == 0.0) {
+        return false;
+    }
+
+    // The offset of a mirrored area counts from its right end, so its content moves the other way.
+    const double before = scroller.getOffset();
+    const double direction = area.mirrored ? -1.0 : 1.0;
+    scroller.jumpTo(before + *shift * direction);
+
+    const auto moved = static_cast<float>((scroller.getOffset() - before) * direction);
+    accessibility.followReveal(area.horizontal ? math::Vec2{-moved, 0.0F} : math::Vec2{0.0F, -moved});
+    context.requestFrame();
     return true;
 }
 
@@ -32,6 +56,9 @@ void ScrollFocus::add(Context& context, const Scroller& scroller, const Area& ar
         context.getAccessibility().aim(stop);
         Widgets::showFocusRing(context, area.view, stop, context.getMetric(Theme::Metric::ControlRadius));
     }
+
+    // A screen reader pages from where the content shows, and an area at an end offers no page past it.
+    context.getAccessibility().offerScroll(area.id, area.horizontal, scroller.getDestination() > 0.0, scroller.getDestination() < scroller.getMaximum());
 
     // The navigator counts from the left or the top, and from where the motion under way ends, so a held direction never runs past a control.
     const double destination = scroller.getDestination();

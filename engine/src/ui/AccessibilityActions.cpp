@@ -19,12 +19,21 @@ bool AccessibilityActions::isPress(platform::AccessibilityElement::Action action
 
 bool AccessibilityActions::perform(const platform::Accessibility::Request& request, const Place& place) {
     using Element = platform::AccessibilityElement;
+    // The areas around an element bring it into view, whoever describes the element.
+    if (request.action == Element::ScrollIntoView) {
+        return place.tree.reveal(request.element);
+    }
+
     if (place.tree.performProvided(request.element, request.action)) {
         return true;
     }
 
     if (request.action == Element::Activate && place.tree.press(request.element)) {
         return true;
+    }
+
+    if (request.action == Element::ScrollForward || request.action == Element::ScrollBackward) {
+        return place.tree.scroll(request.element, request.action == Element::ScrollForward ? 1 : -1);
     }
 
     const std::optional<ItemStack::Id> target = place.tree.findTarget(request.element);

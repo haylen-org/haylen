@@ -34,6 +34,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     private static final int CHECKED = 1 << 1;
     private static final int SELECTED = 1 << 2;
     private static final int EXPANDED = 1 << 4;
+    private static final int SIDEWAYS = 1 << 8;
     private static final int ACTION_FOCUS = 1;
     private static final int ACTION_ACTIVATE = 1 << 1;
     private static final int ACTION_INCREMENT = 1 << 2;
@@ -41,6 +42,10 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     private static final int ACTION_SET_SELECTION = 1 << 4;
     private static final int ACTION_REPLACE_TEXT = 1 << 5;
     private static final int ACTION_LONG_PRESS = 1 << 6;
+    private static final int ACTION_SCROLL_INTO_VIEW = 1 << 7;
+    private static final int ACTION_SCROLL_FORWARD = 1 << 8;
+    private static final int ACTION_SCROLL_BACKWARD = 1 << 9;
+    private static final int PAGES = ACTION_SCROLL_FORWARD | ACTION_SCROLL_BACKWARD;
     private static final int LIVE_POLITE = 1;
     private static final int LIVE_ASSERTIVE = 2;
     // The roles of the engine by their place in its list of roles.
@@ -71,10 +76,10 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             float offsetX = records.getFloat();
             float offsetY = records.getFloat();
             String role = ROLES[records.get()];
-            int states = Byte.toUnsignedInt(records.get());
-            int actions = Byte.toUnsignedInt(records.get());
             int live = records.get();
             boolean clipsChildren = records.get() != 0;
+            int states = Short.toUnsignedInt(records.getShort());
+            int actions = Short.toUnsignedInt(records.getShort());
             long nativeView = records.getLong();
             String roleDescription = readText(records);
             String label = readText(records);
@@ -119,13 +124,21 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             return live != 0 && (previous == null || !label.equals(previous.label) || !value.equals(previous.value));
         }
 
-        // A service lists the elements that do something or say something and those whose node shows a native view, which it reads as their child, and a touch finds those that do something or have a label.
+        boolean isScrolledLike(Element other) {
+            return offsetX == other.offsetX && offsetY == other.offsetY;
+        }
+
+        boolean canPage() {
+            return (actions & PAGES) != 0;
+        }
+
+        // A service lists the elements that do something or say something, the areas that scroll, which it finds around their rows, and those whose node shows a native view, which it reads as their child, and a touch finds those that a person presses or that have a label.
         boolean isListed() {
-            return actions != 0 || !label.isEmpty() || !value.isEmpty() || nativeView != 0;
+            return (actions & ~ACTION_SCROLL_INTO_VIEW) != 0 || !label.isEmpty() || !value.isEmpty() || nativeView != 0;
         }
 
         boolean isTouchable() {
-            return actions != 0 || !label.isEmpty();
+            return (actions & ~(ACTION_SCROLL_INTO_VIEW | PAGES)) != 0 || !label.isEmpty();
         }
 
         boolean hasCharacters() {
@@ -216,8 +229,8 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         }
     }
 
-    // What applying an update did: whether elements came, went or moved among their siblings, whether an element that kept its place moved its children on the surface, the elements that kept their place and changed, and the live elements that tell what they say.
-    private record Applied(boolean structureChanged, boolean childrenMoved, List<Long> updated, List<Long> told) {}
+    // What applying an update did: whether elements came, went or moved among their siblings, whether an element that kept its place moved its children on the surface, the elements that kept their place and changed, the live elements that tell what they say, and the areas whose content scrolled.
+    private record Applied(boolean structureChanged, boolean childrenMoved, List<Long> updated, List<Long> told, List<Long> scrolled) {}
 
     // The elements by their ids with the ids of their virtual views, and the children of each element sorted by their order and then their ids, with the elements at the root under 0. Only the main thread reaches them.
     private static final class Elements {
@@ -245,11 +258,16 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             List<Element> joining = new ArrayList<>();
             List<Long> updated = new ArrayList<>();
             List<Long> told = new ArrayList<>();
+            List<Long> scrolled = new ArrayList<>();
             boolean childrenMoved = false;
             for (Element element : changes.elements) {
                 Element previous = byId.put(element.id, element);
                 if (element.tells(previous)) {
                     told.add(element.id);
+                }
+
+                if (previous != null && !previous.isScrolledLike(element)) {
+                    scrolled.add(element.id);
                 }
 
                 if (previous == null) {
@@ -275,7 +293,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             }
 
             focused = changes.focused;
-            return new Applied(structureChanged || !joining.isEmpty(), childrenMoved, updated, told);
+            return new Applied(structureChanged || !joining.isEmpty(), childrenMoved, updated, told, scrolled);
         }
 
         @Nullable
@@ -316,6 +334,27 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         List<Long> getChildren(long parent) {
             List<Long> list = children.get(parent);
             return list != null ? list : List.of();
+        }
+
+        // The nearest element around this one that a service lists, or 0 for the surface.
+        long getListedParent(Element element) {
+            long parent = element.parent;
+            while (parent != 0 && !byId.get(parent).isListed()) {
+                parent = byId.get(parent).parent;
+            }
+
+            return parent;
+        }
+
+        // The nearest elements inside this one that a service lists, in the order of a reader.
+        void listChildren(long parent, List<Integer> virtualViewIds) {
+            for (long id : getChildren(parent)) {
+                if (byId.get(id).isListed()) {
+                    virtualViewIds.add(virtualIds.get(id));
+                } else {
+                    listChildren(id, virtualViewIds);
+                }
+            }
         }
 
         // The part of an element that shows on the surface, which its parents place.
@@ -535,7 +574,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         });
     }
 
-    // Elements that come, go or move among their siblings, or an element that moves its children on the surface, change the views below the surface, and otherwise only the elements that changed tell the services so. A live element that tells what it says changes its text, which the services say as the change of a live region.
+    // Elements that come, go or move among their siblings, or an element that moves its children on the surface, change the views below the surface, and otherwise only the elements that changed tell the services so. A live element that tells what it says changes its text, which the services say as the change of a live region, and an area that scrolled tells so, which a service that asked for a page waits for before it moves to the next row.
     private void show(Applied applied, long focusedId) {
         if (applied.structureChanged || applied.childrenMoved) {
             invalidateRoot();
@@ -551,6 +590,10 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
         for (long id : applied.told) {
             invalidateVirtualView(latest.getVirtualId(id), AccessibilityEventCompat.CONTENT_CHANGE_TYPE_TEXT);
+        }
+
+        for (long id : applied.scrolled) {
+            sendEventForVirtualView(latest.getVirtualId(id), AccessibilityEvent.TYPE_VIEW_SCROLLED);
         }
 
         moveFocus(focusedId);
@@ -645,7 +688,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         return provider;
     }
 
-    // The provider of the helper, which answers no node for a virtual view that the tree no longer holds, so a service that asks for a node it kept learns that its element is gone.
+    // The provider of the helper, which answers no node for a virtual view that the tree no longer holds, so a service that asks for a node it kept learns that its element is gone. The helper gives every virtual view to the surface, while a view belongs to the one around it, so a service that looks for what scrolls a row finds its list.
     private final class NodeProvider extends AccessibilityNodeProviderCompat {
         private final AccessibilityNodeProviderCompat helper;
 
@@ -660,7 +703,12 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
                 return null;
             }
 
-            return helper.createAccessibilityNodeInfo(virtualViewId);
+            AccessibilityNodeInfoCompat node = helper.createAccessibilityNodeInfo(virtualViewId);
+            if (virtualViewId == HOST_ID && node != null) {
+                keepOwnChildren(node);
+            }
+
+            return node;
         }
 
         @Override
@@ -672,6 +720,16 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         @Override
         public AccessibilityNodeInfoCompat findFocus(int focus) {
             return helper.findFocus(focus);
+        }
+    }
+
+    private void keepOwnChildren(AccessibilityNodeInfoCompat surface) {
+        List<Integer> listed = new ArrayList<>();
+        listVirtualViews(0, listed);
+        for (int virtualViewId : listed) {
+            if (latest.getListedParent(latest.findByVirtualId(virtualViewId)) != 0) {
+                surface.removeChild(view, virtualViewId);
+            }
         }
     }
 
@@ -762,7 +820,18 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             return;
         }
 
-        node.setClassName(classOf(element.role));
+        long parent = latest.getListedParent(element);
+        if (parent != 0) {
+            node.setParent(view, latest.getVirtualId(parent));
+        }
+
+        List<Integer> children = new ArrayList<>();
+        latest.listChildren(element.id, children);
+        for (int child : children) {
+            node.addChild(view, child);
+        }
+
+        node.setClassName(classOf(element));
         node.setRoleDescription(element.roleDescription.isEmpty() ? null : element.roleDescription);
         setBounds(node, latest.show(element).toRect());
         if (element.role.equals("textField") || element.hasCharacters()) {
@@ -804,11 +873,16 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK);
         }
 
-        if ((element.actions & ACTION_INCREMENT) != 0) {
+        node.setScrollable(element.canPage());
+        if ((element.actions & ACTION_SCROLL_INTO_VIEW) != 0) {
+            node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN);
+        }
+
+        if ((element.actions & (ACTION_INCREMENT | ACTION_SCROLL_FORWARD)) != 0) {
             node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_FORWARD);
         }
 
-        if ((element.actions & ACTION_DECREMENT) != 0) {
+        if ((element.actions & (ACTION_DECREMENT | ACTION_SCROLL_BACKWARD)) != 0) {
             node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_BACKWARD);
         }
 
@@ -864,9 +938,9 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         int engineAction = switch (action) {
             case AccessibilityNodeInfoCompat.ACTION_CLICK -> ACTION_ACTIVATE;
             case AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> ACTION_LONG_PRESS;
-            case AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD -> ACTION_INCREMENT;
-            case AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD -> ACTION_DECREMENT;
-            default -> 0;
+            case AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD -> element.canPage() ? ACTION_SCROLL_FORWARD : ACTION_INCREMENT;
+            case AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD -> element.canPage() ? ACTION_SCROLL_BACKWARD : ACTION_DECREMENT;
+            default -> action == AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN.getId() ? ACTION_SCROLL_INTO_VIEW : 0;
         };
         if ((element.actions & engineAction) == 0) {
             return false;
@@ -993,6 +1067,13 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         }
 
         event.setContentDescription(element.label);
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            event.setScrollable(element.canPage());
+            event.setScrollX(Math.round(element.offsetX));
+            event.setScrollY(Math.round(element.offsetY));
+            return;
+        }
+
         if (traversal != null && traversal.virtualViewId == virtualViewId && event.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY) {
             event.getText().add(element.value);
             event.setAction(traversal.action);
@@ -1014,8 +1095,8 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         node.setBoundsInScreen(bounds);
     }
 
-    private static String classOf(String role) {
-        return switch (role) {
+    private static String classOf(Element element) {
+        return switch (element.role) {
             case "button", "tab", "menuItem" -> "android.widget.Button";
             case "checkBox" -> "android.widget.CheckBox";
             case "switch" -> "android.widget.Switch";
@@ -1027,7 +1108,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             case "progressBar" -> "android.widget.ProgressBar";
             case "image" -> "android.widget.ImageView";
             case "list", "menu" -> "android.widget.ListView";
-            case "scrollArea" -> "android.widget.ScrollView";
+            case "scrollArea" -> (element.states & SIDEWAYS) != 0 ? "android.widget.HorizontalScrollView" : "android.widget.ScrollView";
             case "tabList" -> "android.widget.TabWidget";
             case "text", "heading", "alert", "link" -> "android.widget.TextView";
             default -> "android.view.ViewGroup";

@@ -1042,7 +1042,8 @@
             {"name": "expanded", "documentation": "The element shows what it holds, such as an open combo box."},
             {"name": "busy", "documentation": "The element is still changing, so the reader waits before it reads it."},
             {"name": "modal", "documentation": "The element is a presentation that hides what lies under it from the reader, such as a dialog or a sheet."},
-            {"name": "clipsChildren", "documentation": "The element shows only the part of each element under it that lies inside its bounds, such as a scroll area, the body of a dialog or a popup."}
+            {"name": "clipsChildren", "documentation": "The element shows only the part of each element under it that lies inside its bounds, such as a scroll area, the body of a dialog or a popup."},
+            {"name": "sideways", "documentation": "The content of the area scrolls from side to side, and not up and down."}
           ]
         },
         {
@@ -1057,8 +1058,8 @@
             {"name": "replaceText", "documentation": "Replaces the text of a field."},
             {"name": "longPress", "documentation": "Presses the element long, as a finger that rests on it does, such as to open its menu."},
             {"name": "scrollIntoView", "documentation": "Scrolls the areas around the element until it shows."},
-            {"name": "scrollForward", "documentation": "Scrolls the content of an area one page forward."},
-            {"name": "scrollBackward", "documentation": "Scrolls the content of an area one page back."},
+            {"name": "scrollForward", "documentation": "Scrolls the content of an area one page toward its end."},
+            {"name": "scrollBackward", "documentation": "Scrolls the content of an area one page toward its start."},
             {"name": "dismiss", "documentation": "Closes the element the way the back of the system does, such as a dialog, a sheet or a message."}
           ]
         },

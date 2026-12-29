@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 540 of the contract.
+The engine follows version 541 of the contract.
 
 ## The context ai
 
@@ -16714,6 +16714,7 @@ A state of an element, which is the bit `1 << value` of the field `states` of th
 | `busy` | The element is still changing, so the reader waits before it reads it. |
 | `modal` | The element is a presentation that hides what lies under it from the reader, such as a dialog or a sheet. |
 | `clipsChildren` | The element shows only the part of each element under it that lies inside its bounds, such as a scroll area, the body of a dialog or a popup. |
+| `sideways` | The content of the area scrolls from side to side, and not up and down. |
 
 #### The enum `Accessibility.Action` of platform
 
@@ -16729,8 +16730,8 @@ An action that a screen reader can take on an element, which is the bit `1 << va
 | `replaceText` | Replaces the text of a field. |
 | `longPress` | Presses the element long, as a finger that rests on it does, such as to open its menu. |
 | `scrollIntoView` | Scrolls the areas around the element until it shows. |
-| `scrollForward` | Scrolls the content of an area one page forward. |
-| `scrollBackward` | Scrolls the content of an area one page back. |
+| `scrollForward` | Scrolls the content of an area one page toward its end. |
+| `scrollBackward` | Scrolls the content of an area one page toward its start. |
 | `dismiss` | Closes the element the way the back of the system does, such as a dialog, a sheet or a message. |
 
 #### The enum `Accessibility.Live` of platform

@@ -157,7 +157,7 @@ void SystemStateService::receiveFileDrop(const SystemStateClient::FileDrop& drop
     reportFileDrop({.paths = std::move(paths), .position = drop.position});
 }
 
-// The interface of the engine takes the actions that focus, activate, press long, increment and decrement an element and that select or replace the text of a field, as the screen readers of the engine hand over.
+// The interface of the engine takes the actions that focus, activate, press long, increment, decrement and scroll an element and that select or replace the text of a field, as the screen readers of the engine hand over.
 void SystemStateService::performAccessibility(const SystemStateClient::AccessibilityAction& action) {
     using Action = AccessibilityClient::Action;
     AccessibilityElement::Action taken = AccessibilityElement::Activate;
@@ -183,8 +183,17 @@ void SystemStateService::performAccessibility(const SystemStateClient::Accessibi
     case Action::LongPress:
         taken = AccessibilityElement::LongPress;
         break;
+    case Action::ScrollIntoView:
+        taken = AccessibilityElement::ScrollIntoView;
+        break;
+    case Action::ScrollForward:
+        taken = AccessibilityElement::ScrollForward;
+        break;
+    case Action::ScrollBackward:
+        taken = AccessibilityElement::ScrollBackward;
+        break;
     default:
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The interface of the engine takes no action of a screen reader that scrolls or dismisses an element.");
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The interface of the engine takes no action of a screen reader that dismisses an element.");
     }
 
     if (action.selectionStart > action.selectionEnd) {

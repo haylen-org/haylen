@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0ddbed0abc386292a2bf0ff441cd3bd35014b8ac2b708233a4a8325d0326db30`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2a77ad70798e9bf7884c39b4b7433251b9f7f70750257cef8c12310ea2437fd3`.
 #pragma once
 
 #include <array>
@@ -58,6 +58,7 @@ class AccessibilityClient final {
         Busy,
         Modal,
         ClipsChildren,
+        Sideways,
     };
 
     // An action that a screen reader can take on an element, which is the bit `1 << value` of the field `actions` of the element.
@@ -289,7 +290,7 @@ template <> struct EnumNames<haylen::platform::AccessibilityClient::Role> : Enum
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityClient::State> : EnumTable<haylen::platform::AccessibilityClient::State> {
-    static constexpr std::array<Entry, 8> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}, {"modal", Value::Modal}, {"clipsChildren", Value::ClipsChildren}}};
+    static constexpr std::array<Entry, 9> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}, {"modal", Value::Modal}, {"clipsChildren", Value::ClipsChildren}, {"sideways", Value::Sideways}}};
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityClient::Action> : EnumTable<haylen::platform::AccessibilityClient::Action> {

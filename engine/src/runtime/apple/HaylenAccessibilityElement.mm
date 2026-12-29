@@ -24,7 +24,7 @@ using haylen::platform::BoundaryGuard;
 
 @implementation HaylenAccessibilityElement {
     __weak HaylenAccessibilityView* view;
-    std::uint8_t actions;
+    std::uint16_t actions;
     haylen::math::Rect2D bounds;
     haylen::math::Vec2 offset;
     bool clipsChildren;
@@ -484,11 +484,19 @@ using haylen::platform::BoundaryGuard;
     [self perform:AccessibilityElement::Decrement];
 }
 
-// VoiceOver focuses an element as it moves to it, which moves the focus of the UI there.
+// VoiceOver focuses an element as it moves to it, which moves the focus of the UI there. An element that takes no focus, such as a text, comes into view instead, so the elements after it are there for the next move.
 - (void)accessibilityElementDidBecomeFocused {
     if ((actions & AccessibilityElement::Focus) != 0) {
         [self perform:AccessibilityElement::Focus];
+    } else if ((actions & AccessibilityElement::ScrollIntoView) != 0) {
+        [self perform:AccessibilityElement::ScrollIntoView];
     }
+}
+
+// VoiceOver asks the element that it reads to scroll when three fingers swipe, and the area around it answers.
+- (BOOL)accessibilityScroll:(UIAccessibilityScrollDirection)direction {
+    HaylenAccessibilityView* container = view;
+    return container != nil && BoundaryGuard::run(__func__, NO, [&]() -> BOOL { return [container scrollElement:_identifier direction:direction]; });
 }
 
 // Only the element that holds the focus of the GUI takes the focus of UIKit, which its view moves there, so the focus system, XCUITest and the search of the Apple TV read where the focus of the GUI is.

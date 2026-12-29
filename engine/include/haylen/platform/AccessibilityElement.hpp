@@ -44,7 +44,7 @@ struct AccessibilityElement {
     };
 
     // The states and the actions are bits that combine.
-    enum State : std::uint8_t {
+    enum State : std::uint16_t {
         Disabled = 1U << 0U,
         Checked = 1U << 1U,
         Selected = 1U << 2U,
@@ -52,10 +52,11 @@ struct AccessibilityElement {
         Expanded = 1U << 4U,
         Busy = 1U << 5U,
         ClipsChildren = 1U << 7U,
+        Sideways = 1U << 8U,
     };
 
-    // Selecting a part of the text of a field, or moving its caret, and replacing its text take the selection and the text of `Accessibility::Request`.
-    enum Action : std::uint8_t {
+    // Selecting a part of the text of a field, or moving its caret, and replacing its text take the selection and the text of `Accessibility::Request`. An area scrolls by a page, and scrolling into view moves every area around the element until the element shows.
+    enum Action : std::uint16_t {
         Focus = 1U << 0U,
         Activate = 1U << 1U,
         Increment = 1U << 2U,
@@ -63,6 +64,9 @@ struct AccessibilityElement {
         SetSelection = 1U << 4U,
         ReplaceText = 1U << 5U,
         LongPress = 1U << 6U,
+        ScrollIntoView = 1U << 7U,
+        ScrollForward = 1U << 8U,
+        ScrollBackward = 1U << 9U,
     };
 
     // How the reader tells the person a change of the label or the value of the element: not until the person reaches it, after what it says now, or at once.
@@ -100,8 +104,8 @@ struct AccessibilityElement {
     std::string label;
     std::string value{};
     std::string hint{};
-    std::uint8_t states = 0;
-    std::uint8_t actions = 0;
+    std::uint16_t states = 0;
+    std::uint16_t actions = 0;
 
     // The name of the long press in the language of the app, which a reader whose platform names no long press itself says for the action, or empty for an element without it.
     std::string longPressName{};
@@ -126,11 +130,11 @@ struct AccessibilityElement {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::State> : EnumTable<haylen::platform::AccessibilityElement::State> {
-    static constexpr std::array<Entry, 7> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}, {"clipsChildren", Value::ClipsChildren}}};
+    static constexpr std::array<Entry, 8> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}, {"clipsChildren", Value::ClipsChildren}, {"sideways", Value::Sideways}}};
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::Action> : EnumTable<haylen::platform::AccessibilityElement::Action> {
-    static constexpr std::array<Entry, 7> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}, {"setSelection", Value::SetSelection}, {"replaceText", Value::ReplaceText}, {"longPress", Value::LongPress}}};
+    static constexpr std::array<Entry, 10> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}, {"setSelection", Value::SetSelection}, {"replaceText", Value::ReplaceText}, {"longPress", Value::LongPress}, {"scrollIntoView", Value::ScrollIntoView}, {"scrollForward", Value::ScrollForward}, {"scrollBackward", Value::ScrollBackward}}};
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::Live> : EnumTable<haylen::platform::AccessibilityElement::Live> {

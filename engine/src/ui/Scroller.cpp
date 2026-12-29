@@ -379,6 +379,10 @@ void Scroller::step(int direction) noexcept {
     animateTo(getDestination() + static_cast<double>(direction) * view * kStepShare);
 }
 
+void Scroller::turnPage(int direction) noexcept {
+    jumpTo(getDestination() + static_cast<double>(direction) * view);
+}
+
 void Scroller::stop() noexcept {
     velocity = 0.0;
     target = clamp(offset);

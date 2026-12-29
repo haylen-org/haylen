@@ -1476,7 +1476,13 @@ void Collection::drawContent(Context& context, const math::Rect2D& bounds) {
     }
 
     context.popClip();
-    ScrollFocus::add(context, *scroller, {.id = scrollId, .view = cellArea, .firstTarget = firstTarget, .horizontal = !isVertical(), .mirrored = mirrored});
+    const ScrollFocus::Area area{.id = scrollId, .view = cellArea, .firstTarget = firstTarget, .horizontal = !isVertical(), .mirrored = mirrored};
+    if (ScrollFocus::reveal(context, *scroller, area)) {
+        pendingScroll.reset();
+        idle = 0.0F;
+    }
+
+    ScrollFocus::add(context, *scroller, area);
 
     if (dragged) {
         scroller->jumpTo(*dragged);

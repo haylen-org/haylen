@@ -121,6 +121,9 @@ class Scroller final {
 
     // Scrolls smoothly by half of the view, back below zero and on above it, from the place where the step before it ends.
     void step(int direction) noexcept;
+
+    // Jumps by the whole view, back below zero and on above it, for a screen reader, which reads the content at once and would find it still moving after a glide.
+    void turnPage(int direction) noexcept;
     void stop() noexcept;
 
     // Advances the motion and returns whether the offset moved.

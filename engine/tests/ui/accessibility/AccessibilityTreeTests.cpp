@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -90,6 +91,34 @@ class AccessibilityTreeTest : public ::testing::Test, public test::UiFixture {
         return *found;
     }
 
+    // Asks an element for an action as the screen reader of the platform does, and waits until what it moves rests.
+    void perform(std::string_view label, Element::Action action) {
+        platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = get(label).id, .action = action});
+        frames(kSettleFrames);
+    }
+
+    // A list whose view ends exactly where one of its rows ends.
+    void mountRows() {
+        auto gui = mount(R"({"kind": "column", "children": [{"kind": "collection", "id": "rows", "accessibilityLabel": "Rows", "height": 600, "gap": 0, "cacheAhead": 0, "cacheBehind": 0, "types": {"row": {"template": {"kind": "label", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}}]})");
+        std::vector<CollectionItems::Item> items(kRowCount);
+        for (int row = 0; row < kRowCount; ++row) {
+            const std::string number = std::to_string(row + 1);
+            items[static_cast<std::size_t>(row)] = {.id = number, .fields = {{"title", "Row " + number}}};
+        }
+
+        const auto source = std::make_shared<CollectionItems>();
+        source->assign(std::move(items));
+        gui->getCollection("rows").setSource(source);
+        frames(4);
+        rows = gui;
+    }
+
+    static constexpr int kRowCount = 200;
+    static constexpr int kRowsInView = 10;
+    // The frames that a page takes to rest, a second of them.
+    static constexpr int kSettleFrames = 60;
+
+    std::shared_ptr<Gui> rows;
     core::LifetimeSource owner;
 };
 
@@ -135,6 +164,91 @@ TEST_F(AccessibilityTreeTest, ScrollsTheContentOfAnAreaByItsOffset) {
     EXPECT_GT(moved.offset.y, 0.0F);
     EXPECT_FLOAT_EQ(get("Row 3").box.y, third.y - moved.offset.y);
     EXPECT_FLOAT_EQ(get("Row 1").bounds.height, 0.0F);
+}
+
+// An area offers a page toward each end that its content goes on to, and moves by its whole view as the lists of the systems do, also an area of texts that holds nothing to press.
+TEST_F(AccessibilityTreeTest, PagesAnAreaForAScreenReader) {
+    std::string lines;
+    for (int line = 1; line <= 10; ++line) {
+        lines += std::string(line > 1 ? ", " : "") + R"({"kind": "label", "text": "Line )" + std::to_string(line) + R"(", "height": 40})";
+    }
+
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "terms", "height": 100, "accessibilityLabel": "Terms", "children": [{"kind": "column", "gap": 0, "children": [)" + lines + "]}]}]}");
+    frames(2);
+    EXPECT_TRUE(get("Terms").can(Element::ScrollForward));
+    EXPECT_FALSE(get("Terms").can(Element::ScrollBackward));
+
+    const float page = get("Terms").box.height;
+    perform("Terms", Element::ScrollForward);
+    EXPECT_FLOAT_EQ(get("Terms").offset.y, page);
+    EXPECT_TRUE(get("Terms").can(Element::ScrollBackward));
+
+    for (int step = 0; step < 10 && get("Terms").can(Element::ScrollForward); ++step) {
+        perform("Terms", Element::ScrollForward);
+    }
+
+    EXPECT_FALSE(get("Terms").can(Element::ScrollForward));
+    EXPECT_GT(get("Line 10").bounds.height, 0.0F);
+    perform("Terms", Element::ScrollBackward);
+    EXPECT_TRUE(get("Terms").can(Element::ScrollForward));
+}
+
+// An element out of view comes into view through every area around it, so a reader that moves to a text inside a list on a page shows it on the screen.
+TEST_F(AccessibilityTreeTest, BringsAnElementIntoViewThroughEveryAreaAroundIt) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "height": 200, "accessibilityLabel": "Page", "children": [{"kind": "column", "gap": 0, "children": [
+        {"kind": "spacer", "height": 500},
+        {"kind": "scroll", "height": 100, "accessibilityLabel": "List", "children": [{"kind": "column", "gap": 0, "children": [
+            {"kind": "spacer", "height": 400},
+            {"kind": "label", "text": "Below", "height": 40}
+        ]}]}
+    ]}]}]})");
+    // clang-format on
+    frames(2);
+    EXPECT_TRUE(get("Below").can(Element::ScrollIntoView));
+    EXPECT_FALSE(get("Page").can(Element::ScrollIntoView));
+    EXPECT_FLOAT_EQ(get("Below").bounds.height, 0.0F);
+
+    perform("Below", Element::ScrollIntoView);
+    EXPECT_FLOAT_EQ(get("Below").bounds.height, get("Below").box.height);
+}
+
+// A list holds only the rows around its view, so the row after the last one that shows is there before the reader moves to it, and each move brings the next one, up to the last of the list. A list whose rows end exactly at its edge shows no part of the next row, which is where a reader would otherwise leave the list.
+TEST_F(AccessibilityTreeTest, WalksAListOfRowsThatItDoesNotHoldYet) {
+    mountRows();
+    EXPECT_THROW(static_cast<void>(get("Row 20")), std::runtime_error);
+
+    for (int row = 1; row <= kRowCount; ++row) {
+        const std::string label = "Row " + std::to_string(row);
+        ASSERT_NO_THROW(static_cast<void>(get(label))) << label;
+        perform(label, Element::ScrollIntoView);
+        ASSERT_FLOAT_EQ(get(label).bounds.height, get(label).box.height) << label;
+    }
+
+    EXPECT_FALSE(get("Rows").can(Element::ScrollForward));
+}
+
+TEST_F(AccessibilityTreeTest, PagesThroughEveryRowOfAList) {
+    mountRows();
+    std::set<std::string> seen;
+    int pages = 0;
+    for (;; ++pages) {
+        ASSERT_LE(pages, kRowCount);
+        for (const Element& element : getLastElements()) {
+            if (element.role != Element::Role::ScrollArea && element.bounds.height > 0.0F) {
+                seen.insert(element.label);
+            }
+        }
+
+        if (!get("Rows").can(Element::ScrollForward)) {
+            break;
+        }
+
+        perform("Rows", Element::ScrollForward);
+    }
+
+    EXPECT_EQ(seen.size(), static_cast<std::size_t>(kRowCount));
+    EXPECT_EQ(pages, kRowCount / kRowsInView - 1);
 }
 
 // The list of a control hangs out of the area that scrolls the control, whose clip cuts nothing of it, so the options lie under no element that clips its children and keep the bounds that a person sees.
@@ -267,7 +381,7 @@ TEST_F(AccessibilityTreeTest, NamesTheEditorsOfAnInspectorByTheirProperty) {
     frames(3);
     std::vector<std::pair<std::string, Element::Role>> controls;
     for (const Element& element : getLastElements()) {
-        if (element.actions != 0) {
+        if (element.can(Element::Focus)) {
             controls.emplace_back(element.label, element.role);
         }
     }

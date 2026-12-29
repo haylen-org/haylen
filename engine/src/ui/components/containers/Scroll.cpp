@@ -264,7 +264,12 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         request.reset();
     }
 
-    ScrollFocus::add(context, scroller, {.id = area, .view = box, .firstTarget = firstTarget, .horizontal = isHorizontal(), .mirrored = mirrored});
+    const ScrollFocus::Area shownArea{.id = area, .view = box, .firstTarget = firstTarget, .horizontal = isHorizontal(), .mirrored = mirrored};
+    if (ScrollFocus::reveal(context, scroller, shownArea)) {
+        request.reset();
+    }
+
+    ScrollFocus::add(context, scroller, shownArea);
 
     // A scroll without motion jumps to its node until the node stays where it shows. The way that its content still goes tells the scrolls around it where the node ends.
     ahead = {};

@@ -26,8 +26,8 @@ class DrawnElements final : public AccessibilityProvider {
         std::string label{};
         std::string value{};
         std::string hint{};
-        std::uint8_t states = 0;
-        std::uint8_t actions = 0;
+        std::uint16_t states = 0;
+        std::uint16_t actions = 0;
 
         [[nodiscard]] bool operator==(const Element&) const = default;
     };
@@ -39,10 +39,10 @@ class DrawnElements final : public AccessibilityProvider {
     };
 
     // The actions that an element offers, which need nothing besides the element.
-    static constexpr std::uint8_t kActions = platform::AccessibilityElement::Focus | platform::AccessibilityElement::Activate | platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement | platform::AccessibilityElement::LongPress;
+    static constexpr std::uint16_t kActions = platform::AccessibilityElement::Focus | platform::AccessibilityElement::Activate | platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement | platform::AccessibilityElement::LongPress;
 
     // The states that an element shows, while the focus and the clip of an element belong to the UI.
-    static constexpr std::uint8_t kStates = platform::AccessibilityElement::Disabled | platform::AccessibilityElement::Checked | platform::AccessibilityElement::Selected | platform::AccessibilityElement::Expanded | platform::AccessibilityElement::Busy;
+    static constexpr std::uint16_t kStates = platform::AccessibilityElement::Disabled | platform::AccessibilityElement::Checked | platform::AccessibilityElement::Selected | platform::AccessibilityElement::Expanded | platform::AccessibilityElement::Busy;
 
     // Takes the elements and returns whether they differ from the elements it held, so an app that describes the same elements every frame changes nothing. Throws `std::invalid_argument` for an element without an id, two elements of one id, a parent that no element before it is, or a state or an action that an element cannot take.
     bool set(std::vector<Element> value);
