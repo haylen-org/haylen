@@ -474,7 +474,7 @@
             {
               "name": "duration",
               "type": "f32",
-              "documentation": "The seconds since the frame in which the finger touched the screen, and the seconds that it stayed down once it lifted."
+              "documentation": "The seconds since the finger touched the screen, as the system measured it, and the seconds that it stayed down once it lifted."
             },
             {
               "name": "travel",

@@ -52,7 +52,7 @@ class GestureTest : public ::testing::Test {
     // Runs one frame and returns the names of what was recognized.
     std::vector<std::string> frame(float seconds = 0.05F, float systemInterval = PressSeries::kMouse.interval) {
         pass(seconds);
-        input.advance(seconds);
+        input.advance(seconds, clock);
         gestures.update(input, systemInterval);
         std::vector<std::string> names;
         for (const Gesture& gesture : gestures.getGestures()) {
@@ -106,9 +106,11 @@ TEST_F(GestureTest, RecognizesTapsAndDoubleTaps) {
 // A frame that takes long changes no gesture: the taps count by the times of the system, and what a finger or the mouse does between two frames counts from where it went down.
 TEST_F(GestureTest, ReadsTheGesturesOfSlowFramesByTheTimesOfTheSystem) {
     using Type = haylen::platform::Event::Type;
+    pass(0.95);
     touch(Type::TouchBegan, {{1, {100.0F, 100.0F}}});
+    pass(-0.95);
     EXPECT_EQ(frame(1.0F), Names{}) << "A finger that just landed is no long press.";
-    pass(-0.9);
+    pass(0.05);
     touch(Type::TouchEnded, {{1, {100.0F, 100.0F}}});
     EXPECT_EQ(frame(1.0F), Names{"tap"});
 

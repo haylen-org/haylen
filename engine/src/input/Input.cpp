@@ -297,10 +297,18 @@ bool Input::hasGamepadPress(std::size_t index) const noexcept {
     return false;
 }
 
-// The frame that a finger lands in may have begun long before it, so its time starts to count in the next one.
-void Input::advance(float seconds) noexcept {
+// A finger lands somewhere between two frames, so its first frame counts only the time since the system felt it, and every other frame its own.
+void Input::advance(float seconds, std::uint64_t now) noexcept {
     frameSeconds = seconds;
-    const auto count = [seconds](Touch& touch) { touch.duration += touch.isActive() && touch.phase != TouchPhase::Began ? seconds : 0.0F; };
+    // clang-format off
+    const auto count = [seconds, now](Touch& touch) {
+        if (touch.phase == TouchPhase::Began) {
+            touch.duration = static_cast<float>(platform::InputClock::toSeconds(std::max(now, touch.startTime) - touch.startTime));
+        } else if (touch.isActive()) {
+            touch.duration += seconds;
+        }
+    };
+    // clang-format on
     std::ranges::for_each(touches, count);
     std::ranges::for_each(controlTouches, count);
     if (mousePress) {

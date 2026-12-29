@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 536 of the contract.
+The engine follows version 537 of the contract.
 
 ## The context ai
 
@@ -8922,7 +8922,7 @@ A finger on the screen.
 | `position` | `vec2` | Where the finger is, in the units of the design of the app. |
 | `start` | `vec2` | Where the finger touched the screen, in the units of the design of the app. |
 | `phase` | `enum<TouchPhase>` | Where the finger is in its touch. |
-| `duration` | `f32` | The seconds since the frame in which the finger touched the screen, and the seconds that it stayed down once it lifted. |
+| `duration` | `f32` | The seconds since the finger touched the screen, as the system measured it, and the seconds that it stayed down once it lifted. |
 | `travel` | `f32` | The farthest that the finger was from where it touched the screen, also between two frames, in the units of the design of the app. |
 
 #### The struct `Recognizer.Frame` of input

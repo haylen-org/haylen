@@ -147,7 +147,7 @@ TEST_F(InputTest, TracksTouches) {
     EXPECT_EQ(lua("local t = input.touches()[1] return t.id .. ' ' .. t.x .. ' ' .. t.phase"), "7 100.0 began");
     EXPECT_EQ(lua("return input.lastDevice()"), "touch");
 
-    fixture.frames(2);
+    fixture.frames(1);
     engine.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchMoved, {130.0F, 200.0F}));
     EXPECT_EQ(lua("local t = input.touches()[1] return t.dx .. ' ' .. t.startX .. ' ' .. t.phase .. ' ' .. tostring(t.duration > 0)"), "30.0 100.0 moved true");
 

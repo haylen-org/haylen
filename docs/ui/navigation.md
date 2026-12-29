@@ -353,7 +353,7 @@ On iPhones and iPads, the screens of the system go back as a finger drags them f
 
 The edge takes only that drag. A tap still presses the button under it, and a drag up or down still scrolls. The screen hears `back` before anything moves, so a screen with [unsaved work](#unsaved-work) keeps its place. A screen that returns hears `disappear` and then `appear` and `appeared`, and the screen under it hears `appear` and then `disappear` and `disappeared`, so every hook has its pair.
 
-Set `edgeBack = false` for a stack that keeps its edge for itself, such as one with a drawing, or `edgeBack = true` to go back this way on every platform with a touch screen. `ui.setEdgeBack(value)` chooses for every stack that sets nothing, such as the stacks of tabs. A finger on a [play area](../lua-api/ui.md#uiplayareaproperties) belongs to the game, so the edge leaves it alone unless the app sets `true`. Android goes back with a gesture of its own.
+Set `edgeBack = false` for a stack that keeps its edge for itself, such as one with a drawing, or `edgeBack = true` to go back this way on every platform with a touch screen. `ui.setEdgeBack(value)` chooses for every stack that sets nothing, such as the stacks of tabs. Both count from the next frame that the interface draws, so a finger that lands in the same frame as the change still follows the choice before it. A finger on a [play area](../lua-api/ui.md#uiplayareaproperties) belongs to the game, so the edge leaves it alone unless the app sets `true`. Android goes back with a gesture of its own.
 
 ```lua
 local stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home(), edgeBack = false}

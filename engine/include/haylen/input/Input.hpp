@@ -36,6 +36,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/InputClock.hpp"
 
 namespace haylen::graphics {
 class Viewport;
@@ -77,8 +78,8 @@ class Input final {
 
     // Hides the buttons of the gamepads that are down until they are let go or pressed again, which the engine does in its first frame, so a press that began before the app, such as the buttons of the hold that left an app that another app launched, never reaches it.
     void hideHeldButtons() noexcept;
-    // Moves the time of the input on by the seconds of a frame, which ages the touches and which the triggers of the action maps measure their holds and taps by, so the engine does it before the action maps update.
-    void advance(float seconds) noexcept;
+    // Moves the time of the input on by the seconds of a frame, which ages the touches and which the triggers of the action maps measure their holds and taps by, so the engine does it before the action maps update. The moment of the frame, in nanoseconds of `platform::InputClock`, tells how long ago a finger landed since the frame before.
+    void advance(float seconds, std::uint64_t now = platform::InputClock::now()) noexcept;
     [[nodiscard]] float getFrameSeconds() const noexcept {
         return frameSeconds;
     }

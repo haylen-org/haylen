@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -174,6 +175,39 @@ TEST_F(InputTest, RawMovementOfALockedMouseKeepsTheCountsOfTheDevice) {
     EXPECT_EQ(input.getMouseRawDelta(), haylen::math::Vec2{});
 }
 
+// A finger lands between two frames, so an app of twenty frames a second reads in the first one how long ago it landed, neither nothing nor the whole frame.
+TEST_F(InputTest, CountsTheTimeOfATouchFromTheMomentThatTheSystemFeltIt) {
+    using Type = haylen::platform::Event::Type;
+    Input input;
+    const haylen::graphics::Viewport viewport = makeIdentityViewport();
+    constexpr std::uint64_t kFrame = 1'000'000'000;
+    constexpr std::uint64_t kMillisecond = 1'000'000;
+    haylen::platform::Event landed = makeTouchEvent(Type::TouchBegan, 1, {10.0F, 10.0F});
+    landed.time = kFrame - 10 * kMillisecond;
+    input.handleEvent(landed, viewport);
+    input.advance(0.05F, kFrame);
+    EXPECT_FLOAT_EQ(touchOf(input, 1).duration, 0.01F);
+    input.endFrame();
+    input.advance(0.05F, kFrame + 50 * kMillisecond);
+    EXPECT_FLOAT_EQ(touchOf(input, 1).duration, 0.06F);
+
+    haylen::platform::Event lifted = makeTouchEvent(Type::TouchEnded, 1, {10.0F, 10.0F});
+    lifted.time = kFrame + 58 * kMillisecond;
+    input.handleEvent(lifted, viewport);
+    input.advance(0.05F, kFrame + 100 * kMillisecond);
+    EXPECT_FLOAT_EQ(touchOf(input, 1).duration, 0.068F);
+    input.endFrame();
+
+    haylen::platform::Event quick = makeTouchEvent(Type::TouchBegan, 2, {10.0F, 10.0F});
+    quick.time = kFrame + 110 * kMillisecond;
+    input.handleEvent(quick, viewport);
+    quick = makeTouchEvent(Type::TouchEnded, 2, {10.0F, 10.0F});
+    quick.time = kFrame + 118 * kMillisecond;
+    input.handleEvent(quick, viewport);
+    input.advance(0.05F, kFrame + 150 * kMillisecond);
+    EXPECT_FLOAT_EQ(touchOf(input, 2).duration, 0.008F);
+}
+
 TEST_F(InputTest, TouchesMoveThroughPhases) {
     Input input;
     const haylen::graphics::Viewport viewport = makeIdentityViewport();
@@ -189,9 +223,6 @@ TEST_F(InputTest, TouchesMoveThroughPhases) {
     input.advance(0.5F);
     input.endFrame();
     EXPECT_EQ(touchOf(input, 1).phase, TouchPhase::Stationary);
-    EXPECT_FLOAT_EQ(touchOf(input, 1).duration, 0.0F);
-    input.advance(0.25F);
-    EXPECT_FLOAT_EQ(touchOf(input, 1).duration, 0.25F);
 
     input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchMoved, 1, haylen::math::Vec2(30.0F, 10.0F)), viewport);
     EXPECT_EQ(touchOf(input, 1).phase, TouchPhase::Moved);
