@@ -137,7 +137,7 @@ void CameraRig2D::align(const math::Rect2D& screen) noexcept {
     goal = camera->anchor == Camera2D::Anchor::TopLeft ? lastTarget + lead : getRestingPoint(lastTarget + lead, camera->getWorldViewSize(screen));
 }
 
-void CameraRig2D::drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder2D& order) const {
+void CameraRig2D::debugDraw(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder2D& order) const {
     if (camera->anchor == Camera2D::Anchor::TopLeft) {
         return;
     }

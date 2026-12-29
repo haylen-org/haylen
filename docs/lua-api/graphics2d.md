@@ -2586,9 +2586,9 @@ scene.push({
 })
 ```
 
-### camera:drawDebug(order)
+### camera:debugDraw(order)
 
-Draws the view as the screen shows it and the limits. It draws in world coordinates, so it belongs in a world canvas, usually one of a camera that is zoomed out or of the camera itself, and [`rig:drawDebug`](#rigdrawdebugorder) adds what a rig follows. The table `order` is an optional [draw order](#draw-order).
+Draws the view as the screen shows it and the limits. It draws in world coordinates, so it belongs in a world canvas, usually one of a camera that is zoomed out or of the camera itself, and [`rig:debugDraw`](#rigdebugdraworder) adds what a rig follows. The table `order` is an optional [draw order](#draw-order).
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2612,7 +2612,7 @@ scene.push({
         graphics2d.drawRect({-600, -400, 1200, 800}, '#FF3A7D44')
         graphics2d.beginWorld(overview, {order = 1})
         graphics2d.drawRect({-600, -400, 1200, 800}, '#FF3A7D44')
-        camera:drawDebug()
+        camera:debugDraw()
     end,
 })
 ```
@@ -2714,7 +2714,7 @@ scene.push({
     render = function(self)
         graphics2d.beginWorld(camera)
         graphics2d.drawCircle(player.x, player.y, 24, '#FFFFFFFF')
-        rig:drawDebug({layer = 10})
+        rig:debugDraw({layer = 10})
     end,
 })
 ```
@@ -2860,9 +2860,9 @@ rig:update(300, 0, 0.016)
 rig:align()
 ```
 
-### rig:drawDebug(order)
+### rig:debugDraw(order)
 
-Draws the box where the target moves without moving the view, with a cross on the last target. It draws in world coordinates, so it belongs in a world canvas, next to [`camera:drawDebug`](#cameradrawdebugorder), and draws nothing for a camera anchored at its top-left corner. The table `order` is an optional [draw order](#draw-order).
+Draws the box where the target moves without moving the view, with a cross on the last target. It draws in world coordinates, so it belongs in a world canvas, next to [`camera:debugDraw`](#cameradebugdraworder), and draws nothing for a camera anchored at its top-left corner. The table `order` is an optional [draw order](#draw-order).
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2886,8 +2886,8 @@ scene.push({
         graphics2d.drawRect({-600, -400, 1200, 800}, '#FF3A7D44')
         graphics2d.beginWorld(overview, {order = 1})
         graphics2d.drawRect({-600, -400, 1200, 800}, '#FF3A7D44')
-        camera:drawDebug()
-        rig:drawDebug()
+        camera:debugDraw()
+        rig:debugDraw()
     end,
 })
 ```

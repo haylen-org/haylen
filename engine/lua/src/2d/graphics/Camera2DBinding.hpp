@@ -34,7 +34,7 @@ class Camera2DBinding final {
     static int worldToScreen(lua_State* L);
     static int screenToWorld(lua_State* L);
     static int screenRay(lua_State* L);
-    static int drawDebug(lua_State* L);
+    static int debugDraw(lua_State* L);
     static int getX(lua_State* L);
     static int setX(lua_State* L);
     static int getY(lua_State* L);

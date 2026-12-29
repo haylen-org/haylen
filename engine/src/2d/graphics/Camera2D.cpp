@@ -221,7 +221,7 @@ math::Ray2D Camera2D::screenRay(math::Vec2 point, const math::Rect2D& screen) co
     return math::Ray2D::between(screenToWorld(getViewRect(screen).getCenter(), screen), screenToWorld(point, screen));
 }
 
-void Camera2D::drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder2D& order) const {
+void Camera2D::debugDraw(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder2D& order) const {
     const float thickness = kDebugThickness * renderer.getCanvasUnitSize();
     const std::array<math::Vec2, 4> corners = getViewCorners(screen);
     renderer.drawPolyline(corners, thickness, math::Color::fromHex(0xC0FFFFFFU), true, order);

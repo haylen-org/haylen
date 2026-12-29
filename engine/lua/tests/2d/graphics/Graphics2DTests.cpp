@@ -315,7 +315,7 @@ TEST_F(Graphics2DTest, ControlsCameras) {
     EXPECT_EQ(lua("return tostring(camera:renderRotation() == camera:renderRotation())"), "true");
 
     EXPECT_EQ(lua("local a, b = graphics2d.newCamera(), graphics2d.newCamera() b.position = {100, 0} b.zoom = {4, 4} local c = graphics2d.blendCameras(a, b, 0.5) return c.x .. ' ' .. c.zoom.x"), "50.0 2.0");
-    EXPECT_EQ(render("graphics2d.beginWorld(camera) camera:drawDebug({layer = 5})"), "nil");
+    EXPECT_EQ(render("graphics2d.beginWorld(camera) camera:debugDraw({layer = 5})"), "nil");
     EXPECT_GT(std::stoi(lua("return graphics2d.stats().vertices")), 0);
 }
 
@@ -892,8 +892,8 @@ TEST_F(Graphics2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         graphics2d.drawOccluder({points = {40, 0, 40, 40, 50, 40}})
         tiles:draw()
         parallax:draw(camera)
-        camera:drawDebug()
-        rig:drawDebug()
+        camera:debugDraw()
+        rig:debugDraw()
         graphics2d.beginScreen()
         graphics2d.draw(hero, 10, 10, {width = 20, height = 20, rotation = 0.5, color = '#FF0000FF', layer = 1, effect = {outlineWidth = 1, outlineColor = '#FF0000FF'}})
         graphics2d.drawVector(icon, 10, 10, {width = 32, height = 32})

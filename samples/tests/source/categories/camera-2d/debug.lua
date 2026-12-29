@@ -1,4 +1,4 @@
--- Debug drawing: `camera:drawDebug` draws the view as the screen shows it and the limits, and `rig:drawDebug` the box where the target moves freely and a cross on the target, here from a zoomed-out overview in the panel beside the view, so it never covers what the camera follows.
+-- Debug drawing: `camera:debugDraw` draws the view as the screen shows it and the limits, and `rig:debugDraw` the box where the target moves freely and a cross on the target, here from a zoomed-out overview in the panel beside the view, so it never covers what the camera follows.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -17,8 +17,8 @@ local overview = graphics2d.newCamera()
 overview.zoom, overview.position = {0.1, 0.1}, {0, 0}
 graphics2d.beginTarget(map, overview, {clear = '#FF2AA6BC', visibilityMask = 4})
 graphics2d.addCanvasOverlay(function(kind) drawAxes(kind) end)  -- Over every canvas as it closes.
-camera:drawDebug({layer = 10, visibility = 4})  -- The view and the limits of the main camera.
-rig:drawDebug({layer = 10, visibility = 4})  -- The free box and the target of its rig.
+camera:debugDraw({layer = 10, visibility = 4})  -- The view and the limits of the main camera.
+rig:debugDraw({layer = 10, visibility = 4})  -- The free box and the target of its rig.
 ui.setImage('@overview', map)  -- The panel shows the target of the overview.]]
 
 -- The overview renders the island at a tenth of its size into a target that the panel shows.
@@ -26,7 +26,7 @@ Debug.zoom = 0.1
 Debug.image = '@overview'
 -- The height that gives the overview the shape of the island across the panel.
 Debug.imageHeight = 236
--- The colors `camera:drawDebug` and `rig:drawDebug` draw with, which the legend names.
+-- The colors `camera:debugDraw` and `rig:debugDraw` draw with, which the legend names.
 Debug.legend = {{'View', '#FFFFFFFF'}, {'Limits', '#FFFF5A4A'}, {'Free box', '#FFFFD84A'}, {'Target', '#FF4AD8FF'}}
 Debug.limits = m.rect2d(-1800, -1000, 3600, 2000)
 Debug.route = {{-400, 230, 0.6}, {800, 640}, {1500, 560, 0.6}, {800, 640}, {-1000, 60, 0.6}, {-1700, 330, 0.6}}
@@ -106,8 +106,8 @@ function Debug:draw(area)
     self.world:draw()
     self.walker:draw()
     if self.onMain then
-        self.camera:drawDebug({layer = 10})
-        self.rig:drawDebug({layer = 10})
+        self.camera:debugDraw({layer = 10})
+        self.rig:debugDraw({layer = 10})
     end
 end
 
@@ -128,8 +128,8 @@ function Debug:render()
     graphics2d.drawRect({limits:right(), limits.y, outside:right() - limits:right(), limits.height}, shade, order)
     graphics2d.drawCircle(self.walker.x, self.walker.y, 7 * unit, '#FFFFD040', {layer = 31, visibility = World.map})
     graphics2d.drawRing(self.walker.x, self.walker.y, 7 * unit, 2 * unit, '#FF1E1B33', {layer = 31, visibility = World.map})
-    self.camera:drawDebug({layer = 10, visibility = World.map})
-    self.rig:drawDebug({layer = 10, visibility = World.map})
+    self.camera:debugDraw({layer = 10, visibility = World.map})
+    self.rig:debugDraw({layer = 10, visibility = World.map})
 end
 
 return Debug

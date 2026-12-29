@@ -106,7 +106,7 @@ class CameraRig2D final {
     void align(const math::Rect2D& screen) noexcept;
 
     // Draws the area where the target moves without moving the view and a cross on the target, in world coordinates with lines two units of the destination thick, so a world canvas of any camera shows them.
-    void drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder2D& order = {}) const;
+    void debugDraw(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder2D& order = {}) const;
 
     // Adds a zone to a zones rig, in place of the zone of the same name. Throws `std::invalid_argument` for a zone without a name or an area and `std::logic_error` on a rig that is not a zones rig.
     void addZone(Zone zone);

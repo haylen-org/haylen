@@ -135,7 +135,7 @@ class Camera2D final {
     [[nodiscard]] math::Ray2D screenRay(math::Vec2 point, const math::Rect2D& screen) const noexcept;
 
     // Draws the view and the limits, in world coordinates with lines two units of the destination thick, so a world canvas of any camera shows them.
-    void drawDebug(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder2D& order = {}) const;
+    void debugDraw(Renderer2D& renderer, const math::Rect2D& screen, const DrawOrder2D& order = {}) const;
 
   private:
     static constexpr float kDebugThickness = 2.0F;

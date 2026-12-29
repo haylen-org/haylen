@@ -223,7 +223,7 @@ TEST_F(CameraRig2DTest, DrawsTheBoxAndTheTargetItFollows) {
     const auto vertices = [&] {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
             engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
-            rig.drawDebug(engine.getService<haylen::graphics2d::Renderer2D>(), screen);
+            rig.debugDraw(engine.getService<haylen::graphics2d::Renderer2D>(), screen);
         }).vertices;
     };
     // clang-format on

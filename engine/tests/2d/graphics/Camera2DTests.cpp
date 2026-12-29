@@ -287,7 +287,7 @@ TEST_F(Camera2DTest, DrawsItsDebugShapes) {
     const auto vertices = [&] {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
             engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
-            camera.drawDebug(engine.getService<haylen::graphics2d::Renderer2D>(), screen);
+            camera.debugDraw(engine.getService<haylen::graphics2d::Renderer2D>(), screen);
         }).vertices;
     };
     // clang-format on

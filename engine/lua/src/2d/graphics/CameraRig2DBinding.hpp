@@ -62,7 +62,7 @@ class CameraRig2DBinding final {
     static int snapTo(lua_State* L);
     static int resetSmoothing(lua_State* L);
     static int align(lua_State* L);
-    static int drawDebug(lua_State* L);
+    static int debugDraw(lua_State* L);
     static int addZone(lua_State* L);
     static int removeZone(lua_State* L);
     static int clearZones(lua_State* L);

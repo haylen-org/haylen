@@ -124,8 +124,8 @@ TEST_F(CameraRig2DTest, DrawsItsDebugShapes) {
         rig:update(10, 10, 0.1)
         require('haylen.scene').push({render = function()
             graphics2d.beginWorld(camera)
-            camera:drawDebug({layer = 5})
-            rig:drawDebug({layer = 5})
+            camera:debugDraw({layer = 5})
+            rig:debugDraw({layer = 5})
         end})
     )");
     // clang-format on

@@ -249,7 +249,7 @@ The zoom has two axes and limits. These methods help with common needs:
 - The method `zoomAt` zooms around a point of the screen, for pinch and wheel input.
 - The method `frame` of a rig of the kind `follow` keeps several targets in view.
 - The function `Camera2D::blend` returns a view between two cameras, for smooth cuts.
-- The method `drawDebug` draws the view and the limits, and the method `drawDebug` of a rig draws its drag box and its target.
+- The method `debugDraw` draws the view and the limits, and the method `debugDraw` of a rig draws its drag box and its target.
 - The method `screenRay` returns the world ray from the middle of the view to the point under a screen point, which the ray casts of the spatial structures and the physics take.
 
 A camera with a `viewport` draws into that rectangle of the screen, and every canvas of the viewport clips to it. This is how one frame draws split screens and minimaps with several cameras.
