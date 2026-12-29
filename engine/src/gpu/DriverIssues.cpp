@@ -144,6 +144,12 @@ std::span<const DriverIssues::Entry> DriverIssues::getEntries() noexcept {
             .version = "Chromium",
             .reason = "The WebGL2 of Chrome reports \"INVALID_OPERATION\" once a fence passes a copy into a buffer of indices whose usage says that the page reads it, although the bytes arrive right, since it binds that buffer to a target that takes no indices, which Chrome 159 on macOS showed, so the device reads indices back through a buffer whose usage names a copy.",
         },
+        {
+            .api = Api::WebGl2,
+            .issue = Issue::AsksDeletedPrograms,
+            .version = "Chromium",
+            .reason = "The WebGL2 of Chrome reports \"INVALID_VALUE\" for a program that the page deletes while the driver still links it, since the browser reads the result of the link from the program that is gone, which Chrome 159 on macOS showed, so the device deletes such a program once the driver is done with it.",
+        },
     });
     return kEntries;
 }

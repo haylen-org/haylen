@@ -54,6 +54,8 @@ class DriverIssues final {
         LosesFirstViewOfLaterLayers,
         // The context reports an error once a fence passes a copy of indices into a buffer that the page reads, so a readback of indices copies them into a buffer whose use names a copy.
         RefusesIndexReads,
+        // The context reports an error for a program that is deleted while its driver still links it, so such a program is deleted once the driver is done.
+        AsksDeletedPrograms,
     };
 
     // A driver as its graphics API describes it: the name of its GPU, its version text and its version number, which is 0 where the API gives none.

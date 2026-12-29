@@ -32,6 +32,7 @@ ShaderProgram::ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bo
         frames.push_back(static_cast<std::size_t>(frame.texture));
     }
 
+    context.deletions.expect();
     if (restore()) {
         return;
     }
@@ -46,7 +47,7 @@ ShaderProgram::~ShaderProgram() {
     }
 
     releaseStages();
-    gl.deleteProgram(name);
+    context.deletions.remove(name, progress != Progress::Compiling);
     state.forgetProgram(name);
 }
 

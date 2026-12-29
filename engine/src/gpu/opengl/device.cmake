@@ -10,6 +10,7 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/FramebufferCache.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Gl.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/GpuTimer.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/ProgramDeletions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/ScaledDrawable.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/ShaderProgram.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"

@@ -78,6 +78,7 @@ class DriverIssuesTest : public ::testing::Test {
             {.name = "LosesReadFramebuffer", .issue = Issue::LosesReadFramebuffer, .having = {chrome}, .lacking = {safari, translatorOfAngle, adreno}},
             {.name = "InvalidatesEveryLayer", .issue = Issue::InvalidatesEveryLayer, .having = {chrome, safari}, .lacking = {translatorOfAngle, swiftShader, adreno}},
             {.name = "RefusesIndexReads", .issue = Issue::RefusesIndexReads, .having = {chrome}, .lacking = {safari, translatorOfAngle, adreno}},
+            {.name = "AsksDeletedPrograms", .issue = Issue::AsksDeletedPrograms, .having = {chrome}, .lacking = {safari, translatorOfAngle, adreno}},
         };
         // clang-format on
     }

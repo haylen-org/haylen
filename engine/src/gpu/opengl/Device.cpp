@@ -179,8 +179,9 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> layerInvalidates = DriverIssues::find(driver, DriverIssues::Issue::InvalidatesEveryLayer);
     const std::optional<std::string_view> lostFirstViews = DriverIssues::find(driver, DriverIssues::Issue::LosesFirstViewOfLaterLayers);
     const std::optional<std::string_view> indexReads = DriverIssues::find(driver, DriverIssues::Issue::RefusesIndexReads);
+    const std::optional<std::string_view> deletedPrograms = DriverIssues::find(driver, DriverIssues::Issue::AsksDeletedPrograms);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -200,6 +201,7 @@ void Device::applyDriverIssues() {
     largeComputePrograms = !endlessPrograms.has_value();
     indexReadUsage = indexReads ? Gl::kStreamCopy : Gl::kStreamRead;
     state.setReadFramebufferLost(lostReads.has_value());
+    context->deletions.setWaitsForLink(deletedPrograms.has_value() && gl.getFeatures().completionStatus);
 
     if (noGpuDisjoint) {
         timer.setReadsDisjoint(false);
@@ -2431,6 +2433,7 @@ void Device::commit() try {
 
     rules.commit();
     landPipelines();
+    context->deletions.collect();
 
     beginFrame();
     timer.endFrame();

@@ -4,6 +4,7 @@
 
 #include "gpu/CodeCache.hpp"
 #include "gpu/opengl/Gl.hpp"
+#include "gpu/opengl/ProgramDeletions.hpp"
 #include "gpu/opengl/StateCache.hpp"
 #include "haylen/gpu/GlContext.hpp"
 
@@ -22,6 +23,7 @@ struct Context {
 
     Gl gl;
     StateCache state{gl};
+    ProgramDeletions deletions{gl};
     // Whether the device found the context lost, which it keeps from then on, since a reset of the GPU reports itself once.
     bool lost = false;
     // The context of the window while the device lives, and the losses that it counted when the device made its objects.

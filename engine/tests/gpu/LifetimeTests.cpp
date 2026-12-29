@@ -454,6 +454,18 @@ TEST_P(GpuLifetimeTest, MakesProgramsThatItPreparedAhead) {
     prepared.getResource()->compiled.clear();
 }
 
+// A program that nothing drew with yet, such as one of a scene that the person left while it loaded, goes while the driver still compiles it, and the frames after it draw without an error.
+TEST_P(GpuLifetimeTest, DestroysProgramsThatTheDriverStillCompiles) {
+    core::JobSystem ownJobs([](const std::string& error) { ADD_FAILURE() << error; });
+    core::SerialQueue ownPreparations(ownJobs, core::JobSystem::Pool::Task);
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());
+    for (int round = 0; round < 8; ++round) {
+        device().destroy(shader.getResource()->getProgram(device(), ownPreparations, "plane").program.get());
+        shader.getResource()->compiled.clear();
+        EXPECT_TRUE(isNear(clearAndRead({0.0F, 0.0F, 1.0F, 1.0F}, kSize, kSize).at(4, 4), {0.0F, 0.0F, 1.0F, 1.0F}));
+    }
+}
+
 // A pipeline needs its program no longer than its make, so it draws after the program was destroyed.
 TEST_P(GpuLifetimeTest, DrawsWithAPipelineWhoseProgramWasDestroyed) {
     core::JobSystem ownJobs([](const std::string& error) { ADD_FAILURE() << error; });
