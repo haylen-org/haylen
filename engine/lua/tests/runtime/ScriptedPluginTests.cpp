@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -98,7 +99,7 @@ class ScriptedPluginTest : public ::testing::Test {
     // Whether the easing registry still holds the curve that the plugin `curves` contributes.
     [[nodiscard]] static std::string findCurve(core::Engine& engine) {
         const core::EasingRegistry* curves = engine.findService<core::EasingRegistry>();
-        return curves != nullptr && curves->find("curves.half") != nullptr ? "present" : "absent";
+        return curves != nullptr && curves->find("curves.half").has_value() ? "present" : "absent";
     }
 
     static constexpr const char* kManifest = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"atlas": {}, "maps": {}}})";
@@ -533,8 +534,8 @@ TEST_F(ScriptedPluginTest, ContributesToARegistryOfTheContractUntilItStops) {
 
         const core::EasingRegistry* curves = fixture.engine().findService<core::EasingRegistry>();
         ASSERT_NE(curves, nullptr);
-        const math::EasingCurve* half = curves->find("curves.half");
-        ASSERT_NE(half, nullptr);
+        const std::optional<math::EasingCurve> half = curves->find("curves.half");
+        ASSERT_TRUE(half.has_value());
         EXPECT_FLOAT_EQ(half->apply(0.5f), 0.25f);
     }
 
