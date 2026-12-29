@@ -7,10 +7,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Instrumentation;
+import android.content.Context;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
@@ -48,7 +50,7 @@ public class HaylenAccessibilityTreeTest {
     @Before
     public void attach() {
         instrumentation.runOnMainSync(() -> {
-            view = new View(instrumentation.getTargetContext());
+            view = new SurfaceStandIn(instrumentation.getTargetContext());
             tree = HaylenAccessibilityTree.attach(view);
         });
     }
@@ -172,6 +174,19 @@ public class HaylenAccessibilityTreeTest {
         focused = 8;
         change(new long[0]);
         assertEquals(List.of("TYPE_WINDOW_CONTENT_CHANGED Play", "TYPE_VIEW_FOCUSED Options"), told);
+    }
+
+    // A view that tells its node whether it takes the focus, as every view does once a window holds it, which no test here has.
+    private static final class SurfaceStandIn extends View {
+        SurfaceStandIn(Context context) {
+            super(context);
+        }
+
+        @Override
+        public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo node) {
+            super.onInitializeAccessibilityNodeInfo(node);
+            node.setFocusable(isFocusable());
+        }
     }
 
     // Puts the view under a parent that keeps the events of its elements, and gives it the input focus, as the surface of the app has it.
