@@ -5240,7 +5240,7 @@ TEST_F(Renderer3DTest, HandsTheLightsWithContactShadowsToTheEffectsThatWriteThem
     EXPECT_EQ(occlusion->contactLights, 0U);
 }
 
-// The lights that cast their shadows as volumes or onto a plane take no tile of the atlas: the view fills their channels of the occlusion image, copies the depth of its G-buffer for the volumes, and marks and lowers the shadows of each light in two passes, in a frame that repeats them without allocating more than an empty frame.
+// The lights that cast their shadows as volumes or onto a plane take no tile of the atlas: the view starts the occlusion image at full light, copies the depth of its G-buffer for the volumes, and marks and lowers the shadows of each light in two passes, in a frame that repeats them without allocating more than an empty frame.
 TEST_F(Renderer3DTest, CastsVolumesAndPlanarShadowsThroughTheStencilOfTheViewWithoutAllocating) {
     const Mesh3D box = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}), {.shadowVolume = true});
     static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}, .transform = placedAt({0.0F, 0.0F, 0.0F})}));

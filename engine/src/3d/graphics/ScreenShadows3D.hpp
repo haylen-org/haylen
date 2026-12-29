@@ -75,8 +75,8 @@ class ScreenShadows3D final {
     // Lets go of the image, once the view casts no such shadows.
     void release() noexcept;
 
-    // Writes 1 into the channels of the occlusion image, which the shadows then lower.
-    void fill(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, const Target& target, gpu::Device::ColorMask channels) const;
+    // Starts every channel of the occlusion image at full light, which the shadows then lower.
+    void clear(graphics::FrameComposer& composer, const Target& target) const;
 
     // Copies the depth of the G-buffer into the image, which the volumes then test against.
     void copyDepth(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, const Target& target) const;
@@ -113,7 +113,6 @@ class ScreenShadows3D final {
 
     // The pipelines live with the shader under the kind of their program, the channels they write and the format of the image.
     enum class Kind : std::uint8_t {
-        Fill,
         Depth,
         Apply,
         Volume,
@@ -133,7 +132,7 @@ class ScreenShadows3D final {
     [[nodiscard]] gpu::Device::Pipeline getDepthPipeline(graphics::Device& device, graphics::PipelineWaits& waits, graphics::Shader& shader) const;
     [[nodiscard]] gpu::Device::Pipeline getApplyPipeline(graphics::Device& device, graphics::PipelineWaits& waits, graphics::Shader& shader, gpu::Device::ColorMask channel) const;
     void place(graphics::Device& device, gpu::Device::Pipeline pipeline, const Target& target) const;
-    void drawMarks(graphics::Device& device, gpu::Device::Pipeline pipeline, const Target& target, float value, std::span<const std::array<float, 4>> planes) const;
+    void drawMarks(graphics::Device& device, gpu::Device::Pipeline pipeline, const Target& target, std::span<const std::array<float, 4>> planes) const;
 
     graphics::GpuObject<gpu::Device::Image> image;
     gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Depth32FloatStencil8;

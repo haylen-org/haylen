@@ -106,22 +106,9 @@ void ScreenShadows3D::release() noexcept {
     views = 1;
 }
 
-void ScreenShadows3D::fill(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, const Target& target, gpu::Device::ColorMask channels) const {
-    const std::uint64_t key = getKey(Kind::Fill, static_cast<std::uint64_t>(channels));
-    gpu::Device::Pipeline pipeline = shader.findPipeline(key);
-    graphics::PipelineWaits& waits = composer.getPipelineWaits();
-    if (!waits.serves(pipeline)) {
-        const gpu::Device::ColorTarget color{.format = ViewEffect3D::kOcclusionFormat, .writeMask = channels};
-        const graphics::Shader::Program& program = shader.getProgram(device, getVariant(shader, "screenshadows3d", false), views);
-        pipeline = shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .compileQueue = waits.getQueue(), .label = "haylen-screenshadows3d-fill"}));
-    }
-
-    const gpu::Device::ColorAttachment color{.image = target.occlusion, .load = gpu::Device::Load::Keep};
-    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-screenshadows3d-fill-pass", .views = views});
-    if (!waits.leavesOut(pipeline)) {
-        drawMarks(device, pipeline, target, 1.0F, {});
-    }
-
+void ScreenShadows3D::clear(graphics::FrameComposer& composer, const Target& target) const {
+    const gpu::Device::ColorAttachment color{.image = target.occlusion, .load = gpu::Device::Load::Clear, .clear = math::Color::white()};
+    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-screenshadows3d-clear-pass", .views = views});
     composer.endPass();
 }
 
@@ -192,7 +179,7 @@ void ScreenShadows3D::apply(graphics::Device& device, graphics::FrameComposer& c
     composer.beginPass({.colors = std::span(&color, 1), .depthStencil = stencil, .label = "haylen-screenshadows3d-apply-pass", .views = views});
     if (!waits.leavesOut(pipeline)) {
         device.getGpu().applyStencilReference(0);
-        drawMarks(device, pipeline, target, 0.0F, planes);
+        drawMarks(device, pipeline, target, planes);
     }
 
     composer.endPass();
@@ -267,11 +254,11 @@ void ScreenShadows3D::place(graphics::Device& device, gpu::Device::Pipeline pipe
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(kTurn)));
 }
 
-// Writes the value over the image, where the pixel shows the plane of its eye when the shadow falls on a plane, with the numbers of one eye or of each eye in its row.
-void ScreenShadows3D::drawMarks(graphics::Device& device, gpu::Device::Pipeline pipeline, const Target& target, float value, std::span<const std::array<float, 4>> planes) const {
+// Takes the light of the marked pixels away, where the pixel shows the plane of its eye when the shadow falls on a plane, with the numbers of one eye or of each eye in its row.
+void ScreenShadows3D::drawMarks(graphics::Device& device, gpu::Device::Pipeline pipeline, const Target& target, std::span<const std::array<float, 4>> planes) const {
     place(device, pipeline, target);
     gpu::Device& gpu = device.getGpu();
-    const std::array<float, 4> settings{value, planes.empty() ? 0.0F : 1.0F, target.farDepth, 0.0F};
+    const std::array<float, 4> settings{0.0F, planes.empty() ? 0.0F : 1.0F, target.farDepth, 0.0F};
     if (views > 1) {
         StereoMarkBlock block{.settings = settings};
         for (std::size_t eye = 0; eye < target.eyes.size(); ++eye) {

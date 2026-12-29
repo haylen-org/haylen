@@ -108,7 +108,7 @@ void ScreenShadowDrawer3D::prepareScreenShadows(ViewState3D& view) {
     view.screenStencil.prepare(shared.device, view.width, view.height, *shared.deviceSupport.getScreenStencilFormat(), ViewState3D::getViews(view));
 }
 
-// The channels of the volumes and planar shadows start at full light, which the contact shadows of the view already wrote where they ran, and each light marks its shadows in the stencil and lowers its channel there. The volumes test against the depth of the G-buffer, which the stencil image takes once. The first eye of a pair that draws both eyes in one pass marks and lowers the shadows of both eyes in passes of two views, each eye with its own matrices and plane.
+// The occlusion image starts at full light, which the first effect of the view that writes it already gave it, and each light marks its shadows in the stencil and lowers its channel there. The volumes test against the depth of the G-buffer, which the stencil image takes once. The first eye of a pair that draws both eyes in one pass marks and lowers the shadows of both eyes in passes of two views, each eye with its own matrices and plane.
 void ScreenShadowDrawer3D::drawScreenShadows(ViewState3D& view) {
     if (view.screenShadowCount == 0) {
         return;
@@ -129,16 +129,9 @@ void ScreenShadowDrawer3D::drawScreenShadows(ViewState3D& view) {
         .occlusion = view.occlusion.get(),
     };
     const std::span<const ViewState3D::ScreenShadow> casting(view.screenShadows.data(), view.screenShadowCount);
-    const bool contacts = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Green)) != 0;
-    if (!contacts) {
-        std::uint8_t channels = 0;
-        for (const ViewState3D::ScreenShadow& shadow : casting) {
-            channels |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(shadow.channel));
-        }
-
-        view.screenStencil.fill(shared.device, shared.composer, *screenShadowsShader, target, static_cast<gpu::Device::ColorMask>(channels));
+    if (view.outputs.occlusion == gpu::Device::ColorMask::None) {
+        view.screenStencil.clear(shared.composer, target);
         ++shared.stats.passes;
-        ++shared.stats.drawCalls;
     }
 
     const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
