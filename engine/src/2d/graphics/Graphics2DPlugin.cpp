@@ -157,7 +157,7 @@ void Graphics2DPlugin::stop(core::Engine& engine) {
 // The pointers of the screen come from a plugin that starts after the UI, and so after this one.
 void Graphics2DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
-    pointers->beginFrame(engine.findService<nodes::ScreenPointers>(), engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getAccessibility().getSettings().doubleClickInterval, engine.getWindow().getDpiScale());
+    pointers->beginFrame(engine.findService<nodes::ScreenPointers>(), engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getAccessibility().getSettings().doubleClickInterval, engine.getWindow().getPixelDensity());
 }
 
 NodeDrawer2D::Result Graphics2DPlugin::drawTree(nodes2d::NodeTree2D& tree) {

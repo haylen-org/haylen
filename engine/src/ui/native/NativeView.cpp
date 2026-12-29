@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "core/VariantJson.hpp"
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
@@ -27,7 +28,6 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
-#include "core/VariantJson.hpp"
 #include "ui/ContractInput.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/native/NativeViewCompositor.hpp"

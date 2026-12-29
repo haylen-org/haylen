@@ -218,9 +218,9 @@ TEST_F(CollectionTest, ScrollsByThePointsOfATrackpadAndTheLinesOfAWheel) {
 
 // A slow scroll moves every row by the same pixels of the screen, as far as it scrolled on any density and never by a whole unit of the UI at once, while the gaps between rows of a fractional height stay as they are.
 TEST_F(CollectionTest, MovesEveryRowByTheSamePixelsAsItScrolls) {
-    for (const float dpiScale : {1.0F, 2.0F, 3.0F}) {
-        SCOPED_TRACE(dpiScale);
-        getFixture().device().setDpiScale(dpiScale);
+    for (const float pixelDensity : {1.0F, 2.0F, 3.0F}) {
+        SCOPED_TRACE(pixelDensity);
+        getFixture().device().setPixelDensity(pixelDensity);
         frames(2);
         auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 3.3, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 47.3}, "estimatedSize": 47.3}}})");
         Collection& list = gui->getCollection("list");
@@ -249,8 +249,8 @@ TEST_F(CollectionTest, MovesEveryRowByTheSamePixelsAsItScrolls) {
             EXPECT_NEAR(start - getItemBounds(list, first).y * pixels, static_cast<float>(step), 1.01F) << "Step " << step;
             for (std::size_t index = first; index <= last; ++index) {
                 const float place = getItemBounds(list, index).y * pixels;
-                EXPECT_NEAR(places[index - first] - place, moved, 0.01F) << "Row " << index << " in step " << step << " at " << dpiScale;
-                EXPECT_NEAR(place, std::round(place), 0.01F) << "Row " << index << " in step " << step << " at " << dpiScale;
+                EXPECT_NEAR(places[index - first] - place, moved, 0.01F) << "Row " << index << " in step " << step << " at " << pixelDensity;
+                EXPECT_NEAR(place, std::round(place), 0.01F) << "Row " << index << " in step " << step << " at " << pixelDensity;
             }
         }
     }
