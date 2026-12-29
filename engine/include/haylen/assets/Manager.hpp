@@ -385,7 +385,12 @@ class Manager final {
     // Loads the files of the live assets whose types name `restore` again in the background, and gives each asset what the GPU held of it, once another GPU device replaced a lost one. A load that was making its asset in steps starts again. The engine draws nothing of the app while `isRestoring` answers `true`, which waits only for the assets that are on the device, and the others come back as they arrive. An asset whose file no longer loads, or whose type left with its plugin, stays empty and tells the log.
     void restore();
     [[nodiscard]] bool isRestoring() const noexcept {
-        return restoring > 0;
+        return !restoring.empty();
+    }
+
+    // The paths of the assets that the frames still wait for since `restore`.
+    [[nodiscard]] const std::vector<std::string>& getRestoring() const noexcept {
+        return restoring;
     }
 
     // Reads a file in the background with a function of the caller instead of the decoder of a type, such as a tool that walks through a document, outside the cache and its events. The function runs on the I/O pool as the decoder of a type that streams does, with a reader of the file, and the files beside it come down as for any asset. Calls back on the frame thread with what the function returned, or with the error that ended the read, and never after the owner ended.
@@ -1016,7 +1021,7 @@ class Manager final {
     // Whether a type of a plugin hands out the value of a kind, before which no load looks for one.
     bool kindsShared = false;
     std::uint64_t loadsApart = 0;
-    std::size_t restoring = 0;
+    std::vector<std::string> restoring;
     double uploadBudget = kDefaultUploadBudget;
     core::LifetimeSource lifetime;
     std::shared_ptr<Publisher> publisher;

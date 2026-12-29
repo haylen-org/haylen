@@ -479,6 +479,7 @@ void Engine::loseGraphics(std::unique_ptr<gpu::Device> standIn) {
     current.composer->dropFrame();
     current.composer->dropWork();
     current.waitingFrame.reset();
+    current.graphicsLost = std::chrono::steady_clock::now();
     reportFailures(current.graphics->releaseGpu(std::move(standIn)));
 }
 
@@ -487,6 +488,7 @@ void Engine::loseGraphicsObjects(gpu::Device& standIn) {
     current.composer->dropFrame();
     current.composer->dropWork();
     current.waitingFrame.reset();
+    current.graphicsLost = std::chrono::steady_clock::now();
     reportFailures(current.graphics->releaseObjects(standIn));
 }
 
@@ -500,6 +502,30 @@ void Engine::refillGraphics() {
     current.restoringGraphics = true;
     reportFailures(current.graphics->refill());
     current.assets->restore();
+    current.restoringTold = std::chrono::steady_clock::now();
+    Log::info("The app has a new GPU device {:.1f} seconds after it lost the one before, and loads its assets again before it goes on, {} of them.", getSecondsSinceLoss(), current.assets->getRestoring().size());
+}
+
+double Engine::getSecondsSinceLoss() const noexcept {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - state->graphicsLost).count();
+}
+
+// An app that stands still for long says what it stands still for, since nothing on the screen tells.
+void Engine::reportRestoring() {
+    EngineState& current = *state;
+    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+    if (now - current.restoringTold < kRestoringReport) {
+        return;
+    }
+
+    current.restoringTold = now;
+    const std::vector<std::string>& paths = current.assets->getRestoring();
+    if (paths.empty()) {
+        Log::warning("The app stands still since it lost its GPU device {:.0f} seconds ago, and waits for the levels of its textures and models.", getSecondsSinceLoss());
+        return;
+    }
+
+    Log::warning("The app stands still since it lost its GPU device {:.0f} seconds ago, and waits for its assets, {} of them, first for \"{}\".", getSecondsSinceLoss(), paths.size(), paths.front());
 }
 
 void Engine::reportFailures(const std::vector<std::exception_ptr>& failures) {
@@ -511,13 +537,20 @@ void Engine::reportFailures(const std::vector<std::exception_ptr>& failures) {
 // The app hears that its graphics came back in the frame that plays on, before anything of it updates or draws.
 void Engine::finishRestoring() {
     EngineState& current = *state;
-    if (!current.restoringGraphics || current.assets->isRestoring() || current.graphics->isRestoringLevels()) {
+    if (!current.restoringGraphics) {
+        return;
+    }
+
+    if (current.assets->isRestoring() || current.graphics->isRestoringLevels()) {
+        reportRestoring();
         return;
     }
 
     current.restoringGraphics = false;
     requestRedraw();
-    runReporting([&current] { current.events.emit(current.graphics->describeRestored()); });
+    const graphics::Device::GraphicsRestored restored = current.graphics->describeRestored();
+    Log::info("The app goes on {:.1f} seconds after it lost its GPU device. What came back empty is for the app to draw again: textures {}, render targets {}, buffers {}.", getSecondsSinceLoss(), restored.textures.size(), restored.renderTargets.size(), restored.buffers.size());
+    runReporting([&current, &restored] { current.events.emit(restored); });
 }
 
 bool Engine::isFrameWaiting() const noexcept {

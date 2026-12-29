@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -150,6 +151,10 @@ struct EngineState {
 
     // Whether the files of the app load again after another GPU device replaced a lost one, while the app stands still.
     bool restoringGraphics = false;
+
+    // When the last GPU device was lost, and when the log told last what the app waits for since.
+    std::chrono::steady_clock::time_point graphicsLost;
+    std::chrono::steady_clock::time_point restoringTold;
 
     // The seconds of the frame of an embedded app that drew and waits for the frame of the app around it, or none.
     std::optional<double> waitingFrame;

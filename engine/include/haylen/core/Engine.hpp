@@ -817,6 +817,9 @@ class Engine final {
     // An app that redraws on change draws this many frames after each frame that a change needed, because state that follows input a frame behind, such as the hover and the focus of the UI, settles only then.
     static constexpr int kSettleFrames = 2;
 
+    // How often the log tells what an app that stands still after a lost GPU device waits for.
+    static constexpr std::chrono::seconds kRestoringReport{5};
+
     // Why an app without an identifier, such as the screen of an app that did not load, keeps no files.
     static constexpr std::string_view kNoIdentityRefusal = "This screen belongs to no app, so it keeps no files.";
 
@@ -831,6 +834,8 @@ class Engine final {
     // Registers the events that the engine and the services it owns publish.
     static void addEvents(TypeRegistry& types);
     void finishRestoring();
+    void reportRestoring();
+    [[nodiscard]] double getSecondsSinceLoss() const noexcept;
     void reportFailures(const std::vector<std::exception_ptr>& failures);
 
     // Tells the observers of the calls of the host that one runs, for as long as the scope lives. An observer added during the call hears the next one, so each hears the end of exactly the calls whose beginning it heard.

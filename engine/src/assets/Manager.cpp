@@ -702,12 +702,20 @@ void Manager::restore() {
     }
 
     restartUpload();
-    restoring += static_cast<std::size_t>(std::ranges::count(live, true, &Restore::holds));
+    for (const Restore& restore : live) {
+        if (restore.holds) {
+            restoring.push_back(restore.path);
+        }
+    }
+
     // clang-format off
     for (Restore& restore : live) {
         const Request request{.type = restore.type, .path = restore.path, .options = cache.at(restore.key).options, .restores = true};
         startLoad(request, {.done = [this, restore = std::move(restore)](const Loaded& made) {
-            restoring -= restore.holds ? 1U : 0U;
+            if (restore.holds) {
+                restoring.erase(std::ranges::find(restoring, restore.path));
+            }
+
             finishRestore(restore, made);
         }});
     }
@@ -2017,7 +2025,7 @@ void Manager::cancelAll() noexcept {
     pending.clear();
     parked.clear();
     parkedReadings.clear();
-    restoring = 0;
+    restoring.clear();
     releases->drain(true);
 
     for (auto& [name, group] : groups) {

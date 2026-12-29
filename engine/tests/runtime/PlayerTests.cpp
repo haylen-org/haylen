@@ -595,7 +595,7 @@ class PlayerTest : public ::testing::Test {
         return replaced && ended ? Outcome::Clean : Outcome::DeviceNotReplaced;
     }
 
-    // Plays an app whose GPU finishes no more frames without a word, and tells whether the app goes on with the same engine on a new device.
+    // Plays an app whose GPU finishes no more frames without a word, and tells whether the app goes on with the same engine on a new device and says so in the log.
     [[nodiscard]] static Outcome silenceDevice(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
         if (!startProcess(platform)) {
@@ -622,10 +622,12 @@ class PlayerTest : public ::testing::Test {
             return Outcome::DeviceNotReplaced;
         }
 
+        bool told = false;
+        test::LogListener listener([&told](core::Log::Level, std::string_view line) { told = told || line.find("The app goes on") != std::string_view::npos; });
         made.back()->fallSilent();
         Player::frame(1.0 / 60.0);
         Player::frame(1.0 / 60.0);
-        const bool replaced = made.size() == 2 && startedEngines.size() == 1 && Player::getEngine() == startedEngines.back() && Player::isPlaying();
+        const bool replaced = told && made.size() == 2 && startedEngines.size() == 1 && Player::getEngine() == startedEngines.back() && Player::isPlaying();
         Player::cleanup();
         return replaced ? Outcome::Clean : Outcome::DeviceNotReplaced;
     }

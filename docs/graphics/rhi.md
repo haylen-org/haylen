@@ -807,6 +807,8 @@ The app keeps running on the device that replaces the lost one, with its scripts
 
 The picture stands still while the app waits, so the input of that time is not kept: a click, a key or a finger over it never acts on a screen that the person did not see. What the person held when the device was lost lets go before the app waits. The app hears its keys and mouse buttons go up, its fingers cancelled and the pointer leave the window, nothing of the UI clicks, and a button of a gamepad that is still down counts again once it was let go. A text field that edits goes on with the text it had, which the native field takes again. The news of the system and of the window, such as a pause, the focus, a display, a link or a request to quit, wait and reach the app in their order before its next frame. Only the last of several sizes or places of the window counts.
 
+The log tells each step with its time: why the device was lost, how long the app was without one, how many assets it loads again, and that it goes on with what came back empty. An app that still stands still after a few seconds says in the log what it waits for, with the path of an asset.
+
 The engine brings back what the GPU held:
 
 | What | How it comes back |
