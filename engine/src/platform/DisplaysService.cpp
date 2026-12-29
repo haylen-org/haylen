@@ -16,31 +16,34 @@
 namespace haylen::platform {
 
 // A display that `Displays` refuses, such as one whose id another display has, fails the call as invalid with the sentence of `Displays`.
-void DisplaysService::add(const DisplaysClient::Description& description) {
+HaylenHandle DisplaysService::add(const DisplaysClient::Description& description, HaylenOwner owner) {
+    const core::Lifetime lifetime = owners.toLifetime(owner);
     try {
-        plugins.add(toDisplay(description), toSurface(description));
+        return plugins.add(toDisplay(description), toSurface(description), lifetime);
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
 }
 
-void DisplaysService::update(const DisplaysClient::Description& description) {
-    requireProvided(description.id);
+void DisplaysService::update(HaylenHandle display, const DisplaysClient::Description& description) {
+    const std::string& id = requireId(display);
+    if (description.id != id) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The display \"{}\" keeps its id for as long as it lives, so its description never names \"{}\".", id, description.id));
+    }
+
     plugins.update(toDisplay(description), toSurface(description).size);
 }
 
-void DisplaysService::setPresence(std::string_view id, DisplaysClient::Presence presence) {
-    requireProvided(id);
-    plugins.setForeground(id, presence == DisplaysClient::Presence::Foreground);
+void DisplaysService::setPresence(HaylenHandle display, DisplaysClient::Presence presence) {
+    plugins.setForeground(requireId(display), presence == DisplaysClient::Presence::Foreground);
 }
 
-void DisplaysService::postInput(std::string_view id, const DisplaysClient::Input& input) {
-    requireProvided(id);
-    plugins.postInput(id, toEvent(input));
+void DisplaysService::postInput(HaylenHandle display, const DisplaysClient::Input& input) {
+    plugins.postInput(requireId(display), toEvent(input));
 }
 
-void DisplaysService::remove(std::string_view id) noexcept {
-    plugins.remove(id);
+void DisplaysService::remove(HaylenHandle display) {
+    plugins.remove(display);
 }
 
 Display DisplaysService::toDisplay(const DisplaysClient::Description& description) {
@@ -127,10 +130,13 @@ Event::ScrollPhase DisplaysService::toPhase(DisplaysClient::ScrollPhase phase) n
     return Event::ScrollPhase::None;
 }
 
-void DisplaysService::requireProvided(std::string_view id) const {
-    if (plugins.find(id) == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No plugin provides the display \"{}\". Add it with \"add\" first.", id));
+const std::string& DisplaysService::requireId(HaylenHandle display) const {
+    const std::string* id = plugins.findId(display);
+    if (id == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, "The display was removed or its owner ended. Add it with \"add\" first.");
     }
+
+    return *id;
 }
 
 } // namespace haylen::platform

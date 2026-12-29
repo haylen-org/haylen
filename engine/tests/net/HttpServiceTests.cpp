@@ -40,7 +40,7 @@ class HttpServiceTest : public ::testing::Test {
       public:
         explicit Interceptor(HttpClient service) : http(service) {}
 
-        void prepare(std::uint64_t request, const HttpClient::Request& info) override {
+        void prepare(HaylenHandle request, const HttpClient::Request& info) override {
             prepared.emplace_back(info.url);
             if (listens) {
                 return;
@@ -98,7 +98,7 @@ class HttpServiceTest : public ::testing::Test {
             outcome = Outcome{.failure = answer.failure, .status = answer.response.status, .body = std::string(bytes, answer.response.body.size())};
         };
         // clang-format on
-        static_cast<void>(getHttp().send({.method = "GET", .url = url, .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .confidential = confidential, .next = nullptr}, core::ContractCallback::make(std::move(done))));
+        static_cast<void>(getHttp().send({.method = "GET", .url = url, .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .confidential = confidential, .next = nullptr}, {}, core::ContractCallback::make(std::move(done))));
         if (!fixture.frameUntil([&outcome] { return outcome.has_value(); })) {
             ADD_FAILURE() << "The request never answered.";
         }
@@ -180,13 +180,25 @@ TEST_F(HttpServiceTest, AnInterceptorWhoseOwnerEndedHearsNoEndOfTheRequestsItPre
     const HaylenOwner owner = addInterceptor(interceptor);
     bool answered = false;
     std::function<void(const HttpClient::Answer&)> done = [&answered](const HttpClient::Answer&) { answered = true; };
-    static_cast<void>(getHttp().send({.method = "GET", .url = url(), .timeout = 10.0F, .maxResponseBytes = 1024}, core::ContractCallback::make(std::move(done))));
+    static_cast<void>(getHttp().send({.method = "GET", .url = url(), .timeout = 10.0F, .maxResponseBytes = 1024}, {}, core::ContractCallback::make(std::move(done))));
     ASSERT_TRUE(fixture.frameUntil([&interceptor] { return !interceptor.prepared.empty(); }));
 
     lifetimes.end(owner);
     ASSERT_TRUE(fixture.frameUntil([&answered] { return answered; }));
     fixture.frames(3);
     EXPECT_EQ(interceptor.completedStatus, 0);
+}
+
+// The answer of a request never reaches a plugin that stopped, whose owners ended.
+TEST_F(HttpServiceTest, ARequestEndsWithoutAnAnswerOnceItsOwnerEnds) {
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    std::function<void(const HttpClient::Answer&)> done = [](const HttpClient::Answer&) { ADD_FAILURE() << "The request answered after its owner ended."; };
+    static_cast<void>(getHttp().send({.method = "GET", .url = url(), .timeout = 10.0F, .maxResponseBytes = 1024}, {.owner = owner}, core::ContractCallback::make(std::move(done))));
+    lifetimes.end(owner);
+
+    const std::optional<Outcome> later = send(url());
+    ASSERT_TRUE(later);
+    EXPECT_EQ(later->status, 200);
 }
 
 // A request that carries a secret, such as one that fetches a content key, reaches its server and its caller alone.
@@ -230,7 +242,7 @@ TEST_F(HttpServiceTest, RefusesAChangeOutsideThePrepareOfAnInterceptorAndAnAddre
 
     std::function<void(const HttpClient::Answer&)> done = [](const HttpClient::Answer&) { ADD_FAILURE() << "The refused request answered."; };
     try {
-        static_cast<void>(getHttp().send({.method = "GET", .url = "ftp://example.com/file", .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .next = nullptr}, core::ContractCallback::make(std::move(done))));
+        static_cast<void>(getHttp().send({.method = "GET", .url = "ftp://example.com/file", .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .next = nullptr}, {}, core::ContractCallback::make(std::move(done))));
         ADD_FAILURE() << "The request passed.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);

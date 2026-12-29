@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1f42385a9ccafbc88504fadc608aefeb9b0de7b6efb105e966eb9a73c6dd2f07`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `884f10eba0a733c69cec1db5286de7002ad5cf43430eef2231e817cebd303739`.
 #pragma once
 
 #include <array>
@@ -12,7 +12,7 @@
 
 namespace haylen::lua::platform {
 
-// The client of the service `haylen.platform.Displays` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them.
+// The client of the service `haylen.platform.Displays` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. A display stays across the engines of the process until its plugin removes it or its owner ends.
 class DisplaysClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.platform.Displays";
@@ -37,8 +37,10 @@ class DisplaysClientBinding final {
             const haylen::platform::DisplaysClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto description = readPlatformDisplaysDescription(L, 2, storage);
-            client.add(description);
-            return 0;
+            const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
+            const auto result = client.add(description, owner);
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }
@@ -48,8 +50,9 @@ class DisplaysClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::DisplaysClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
-            const auto description = readPlatformDisplaysDescription(L, 2, storage);
-            client.update(description);
+            const auto display = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto description = readPlatformDisplaysDescription(L, 3, storage);
+            client.update(display, description);
             return 0;
         });
         // clang-format on
@@ -59,10 +62,9 @@ class DisplaysClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::DisplaysClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            haylen::lua::ContractValues::Storage storage;
-            const auto id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto display = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto presence = haylen::lua::Stack::read<haylen::platform::DisplaysClient::Presence>(L, 3);
-            client.setPresence(id, presence);
+            client.setPresence(display, presence);
             return 0;
         });
         // clang-format on
@@ -73,9 +75,9 @@ class DisplaysClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::DisplaysClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
-            const auto id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto display = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto input = readPlatformDisplaysInput(L, 3, storage);
-            client.postInput(id, input);
+            client.postInput(display, input);
             return 0;
         });
         // clang-format on
@@ -85,9 +87,8 @@ class DisplaysClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::DisplaysClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            haylen::lua::ContractValues::Storage storage;
-            const auto id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            client.remove(id);
+            const auto display = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.remove(display);
             return 0;
         });
         // clang-format on

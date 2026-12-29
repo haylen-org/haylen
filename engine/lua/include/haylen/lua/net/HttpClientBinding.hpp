@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a2cdcb31b3ae1e6ebae544ab3719ed02f7d2b48ab66389d8d2f1e0143609e1fc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bdf08db43ce35c32b49b3e7411417689b3dc077251a9f453d136aa2733092ebd`.
 #pragma once
 
 #include <array>
@@ -40,9 +40,10 @@ class HttpClientBinding final {
             const haylen::net::HttpClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto info = readNetHttpRequest(L, 2, storage);
-            const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetHttpAnswer, storage);
+            const auto options = readNetHttpSendOptions(L, 3);
+            const auto done = haylen::lua::ContractValues::readCallback(L, 4, &pushCNetHttpAnswer, storage);
             storage.handCallbacks();
-            const auto result = client.send(info, done);
+            const auto result = client.send(info, options, done);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -53,7 +54,7 @@ class HttpClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::HttpClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto request = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto request = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             client.cancel(request);
             return 0;
         });
@@ -65,7 +66,7 @@ class HttpClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::HttpClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
-            const auto request = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto request = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
             const auto value = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 4));
             client.setHeader(request, name, value);
@@ -79,7 +80,7 @@ class HttpClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::HttpClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
-            const auto request = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto request = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
             client.removeHeader(request, name);
             return 0;
@@ -92,7 +93,7 @@ class HttpClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::HttpClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
-            const auto request = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto request = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
             client.setUrl(request, url);
             return 0;
@@ -105,7 +106,7 @@ class HttpClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::HttpClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
-            const auto request = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto request = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             const auto response = readNetHttpResponse(L, 3, storage);
             client.answer(request, response);
             return 0;
@@ -161,6 +162,14 @@ class HttpClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "url", [&] { result.url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "headers", [&] { result.headers = haylen::lua::VariantConverter::read(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "body", [&] { result.body = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::net::HttpClient::SendOptions readNetHttpSendOptions(lua_State* L, int index) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::net::HttpClient::SendOptions result;
+        haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
         return result;
     }
 };

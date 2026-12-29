@@ -2307,7 +2307,7 @@
     {
       "name": "Displays",
       "kind": "singleton",
-      "documentation": "The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them.",
+      "documentation": "The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. A display stays across the engines of the process until its plugin removes it or its owner ends.",
       "lua": {"module": "haylen.display"},
       "enums": [
         {
@@ -2390,29 +2390,33 @@
       "functions": [
         {
           "name": "add",
-          "documentation": "Adds a display, which the engine lists and publishes as connected in its next frame.",
+          "documentation": "Adds a display under an owner, which the engine lists and publishes as connected in its next frame. The display stays across the engines that start in the process, until `remove` or the end of its owner takes it out, so a display that lasts as long as the process belongs to an owner of the process or to none.",
+          "registration": "service",
           "thread": "frame",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
-            {"name": "description", "type": "struct<Description>", "documentation": "What the display tells."}
-          ]
+            {"name": "description", "type": "struct<Description>", "documentation": "What the display tells."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end removes the display, or 0 for a display that stays until `remove`."}
+          ],
+          "returns": {"type": "handle<Display>", "documentation": "The handle of the display."}
         },
         {
           "name": "update",
-          "documentation": "Changes what a display tells, such as its size, its work area or its appearance, which the engine publishes as changed in its next frame.",
+          "documentation": "Changes what a display tells, such as its size, its work area or its appearance, which the engine publishes as changed in its next frame. Fails with `invalid` for a description with another id than the one of the display.",
           "thread": "frame",
-          "errors": ["invalid", "notFound", "unsupported"],
+          "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
-            {"name": "description", "type": "struct<Description>", "documentation": "What the display tells now, with the id of the display."}
+            {"name": "display", "type": "handle<Display>", "documentation": "The handle of the display."},
+            {"name": "description", "type": "struct<Description>", "documentation": "What the display tells now."}
           ]
         },
         {
           "name": "setPresence",
           "documentation": "Tells whether a display shows the app now.",
           "thread": "frame",
-          "errors": ["notFound"],
+          "errors": ["stale"],
           "parameters": [
-            {"name": "id", "type": "string", "documentation": "The id of the display."},
+            {"name": "display", "type": "handle<Display>", "documentation": "The handle of the display."},
             {"name": "presence", "type": "enum<Presence>", "documentation": "Whether the display shows the app."}
           ]
         },
@@ -2420,9 +2424,9 @@
           "name": "postInput",
           "documentation": "Hands the engine an input that a display received, which reaches the input of the engine in its next frame.",
           "thread": "frame",
-          "errors": ["invalid", "notFound", "unsupported"],
+          "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
-            {"name": "id", "type": "string", "documentation": "The id of the display."},
+            {"name": "display", "type": "handle<Display>", "documentation": "The handle of the display."},
             {"name": "input", "type": "struct<Input>", "documentation": "The input."}
           ]
         },
@@ -2430,9 +2434,9 @@
           "name": "remove",
           "documentation": "Removes a display, which ends its output as `disconnected` in the next frame of the engine.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["stale"],
           "parameters": [
-            {"name": "id", "type": "string", "documentation": "The id of the display."}
+            {"name": "display", "type": "handle<Display>", "documentation": "The handle of the display."}
           ]
         }
       ]
@@ -2966,22 +2970,24 @@
           ]
         },
         {
-          "name": "addListener",
-          "documentation": "Adds a native listener of an event of the engine, so every engine from then on hands the event to the platform through `deliver` of `haylen.platform.NativeCalls`, until `removeListener` removes the listener. An event reaches the platform while any listener of its name remains. Fails with `invalid` for an empty name.",
+          "name": "listen",
+          "documentation": "Hears an event of the engine for a native part, so every engine from then on hands the event to the platform through `deliver` of `haylen.platform.NativeCalls`, until `removeListener` or the end of the owner takes the listener out. An event reaches the platform while any listener of its name remains.",
+          "registration": "service",
           "thread": "any",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
-            {"name": "event", "type": "string", "documentation": "The name that scripts hear the event by, such as `appStarted`."}
+            {"name": "event", "type": "string", "documentation": "The name that scripts hear the event by, such as `appStarted`."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end removes the listener, or 0 for a listener that stays until `removeListener`."}
           ],
-          "returns": {"type": "u64", "documentation": "The listener, which `removeListener` takes."}
+          "returns": {"type": "handle<Listener>", "documentation": "The handle of the listener, which `removeListener` takes."}
         },
         {
           "name": "removeListener",
-          "documentation": "Removes a native listener that `addListener` added. Fails with `invalid` for a listener that is not there.",
+          "documentation": "Removes a listener.",
           "thread": "any",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["stale", "unsupported"],
           "parameters": [
-            {"name": "listener", "type": "u64", "documentation": "The listener."}
+            {"name": "listener", "type": "handle<Listener>", "documentation": "The handle of the listener."}
           ]
         }
       ]

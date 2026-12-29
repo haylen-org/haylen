@@ -20,7 +20,7 @@ class HttpInterceptorTest : public ::testing::Test {
       public:
         explicit Signer(haylen::net::HttpClient service) : http(service) {}
 
-        void prepare(std::uint64_t request, const haylen::net::HttpClient::Request&) override {
+        void prepare(HaylenHandle request, const haylen::net::HttpClient::Request&) override {
             http.setHeader(request, "X-Session", "ana");
         }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6b04c2f63b9f1712abf0475d8b26e049bf309ceed1b3445316196bd0cb171a13`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `cad67f3078a44bec2cbfe7ccb798f9753f7bdc58c52e3c000d05c98554d36453`.
 #pragma once
 
 #include <functional>
@@ -13,7 +13,7 @@ namespace haylen::test {
 class FakeNetHttpInterceptor final : public haylen::net::HttpInterceptorProvider {
   public:
     struct Answers {
-        std::function<void(std::uint64_t request, const haylen::net::HttpClient::Request& info)> prepare;
+        std::function<void(HaylenHandle request, const haylen::net::HttpClient::Request& info)> prepare;
         std::function<bool()> hearsContent;
         std::function<void(const haylen::net::HttpClient::Request& info, const haylen::net::HttpClient::Answer& answer)> complete;
     };
@@ -21,7 +21,7 @@ class FakeNetHttpInterceptor final : public haylen::net::HttpInterceptorProvider
     Answers answers;
     std::vector<std::string_view> calls;
 
-    void prepare(std::uint64_t request, const haylen::net::HttpClient::Request& info) override {
+    void prepare(HaylenHandle request, const haylen::net::HttpClient::Request& info) override {
         calls.emplace_back("prepare");
         if (answers.prepare) {
             answers.prepare(request, info);

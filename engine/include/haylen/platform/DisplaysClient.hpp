@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fa79c01603b66162b1a02d94b6d828dfb10eee4f5f84643e106b99a9b94b9aa2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bfeadf51a4a9dd38fdd0f82ac26699a1e0a4fda98f22364ad27d1309999ba382`.
 #pragma once
 
 #include <array>
@@ -15,7 +15,7 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.Displays`, which calls the table of its provider. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them.
+// The client of the service `haylen.platform.Displays`, which calls the table of its provider. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. A display stays across the engines of the process until its plugin removes it or its owner ends.
 class DisplaysClient final {
   public:
     // Whether a display shows light or dark colors.
@@ -156,35 +156,39 @@ class DisplaysClient final {
         return {table, self};
     }
 
-    void add(const DisplaysClient::Description& description) const {
+    HaylenHandle add(const DisplaysClient::Description& description, HaylenOwner owner) const {
         const HaylenPlatformDisplaysDescription descriptionValue = DisplaysClient::Description::toC(description);
+        HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, &descriptionValue, failure.getError());
+        const HaylenResult code = table->add(self, &descriptionValue, owner, &result, failure.getError());
         failure.check(code, kName, "add");
+        return result;
     }
 
-    void update(const DisplaysClient::Description& description) const {
+    void update(HaylenHandle display, const DisplaysClient::Description& description) const {
         const HaylenPlatformDisplaysDescription descriptionValue = DisplaysClient::Description::toC(description);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->update(self, &descriptionValue, failure.getError());
+        const HaylenResult code = table->update(self, display, &descriptionValue, failure.getError());
         failure.check(code, kName, "update");
     }
 
-    void setPresence(std::string_view id, DisplaysClient::Presence presence) const {
+    void setPresence(HaylenHandle display, DisplaysClient::Presence presence) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setPresence(self, haylen::core::ContractValues::toC(id), static_cast<std::uint32_t>(presence), failure.getError());
+        const HaylenResult code = table->setPresence(self, display, static_cast<std::uint32_t>(presence), failure.getError());
         failure.check(code, kName, "setPresence");
     }
 
-    void postInput(std::string_view id, const DisplaysClient::Input& input) const {
+    void postInput(HaylenHandle display, const DisplaysClient::Input& input) const {
         const HaylenPlatformDisplaysInput inputValue = DisplaysClient::Input::toC(input);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->postInput(self, haylen::core::ContractValues::toC(id), &inputValue, failure.getError());
+        const HaylenResult code = table->postInput(self, display, &inputValue, failure.getError());
         failure.check(code, kName, "postInput");
     }
 
-    void remove(std::string_view id) const noexcept {
-        table->remove(self, haylen::core::ContractValues::toC(id));
+    void remove(HaylenHandle display) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->remove(self, display, failure.getError());
+        failure.check(code, kName, "remove");
     }
 
   private:

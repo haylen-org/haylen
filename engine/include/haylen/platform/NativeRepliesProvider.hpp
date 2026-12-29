@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ed3ee5fee7d5cf0d9ea01ff35f4d35ae6f618380dc69be03a14831aca7da2761`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a141303cbc5f41afd041089cbd17faf06554ca9c0daa2a3eff82b3d61067ba15`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
@@ -55,8 +56,8 @@ class NativeRepliesProvider {
     virtual void emit(const NativeRepliesClient::Event& event) = 0;
     virtual void finishScreen(const NativeRepliesClient::Reply& reply) = 0;
     virtual void restoreScreen(const NativeRepliesClient::Restored& restored) = 0;
-    [[nodiscard]] virtual std::uint64_t addListener(std::string_view event) = 0;
-    virtual void removeListener(std::uint64_t listener) = 0;
+    virtual HaylenHandle listen(std::string_view event, HaylenOwner owner) = 0;
+    virtual void removeListener(HaylenHandle listener) = 0;
 
   protected:
     NativeRepliesProvider() = default;
@@ -100,16 +101,21 @@ class NativeRepliesProvider {
         // clang-format on
     }
 
-    static HaylenResult addListenerEntry(void* self, HaylenString event, uint64_t* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<NativeRepliesProvider*>(self)->addListener(haylen::core::ContractValues::fromC(event)); });
+    static HaylenResult listenEntry(void* self, HaylenString event, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, [&] {
+            haylen::core::ContractArguments::requireOwner(owner, NativeRepliesClient::kName, "listen", "owner");
+            *result = static_cast<NativeRepliesProvider*>(self)->listen(haylen::core::ContractValues::fromC(event), owner);
+        });
+        // clang-format on
     }
 
-    static HaylenResult removeListenerEntry(void* self, uint64_t listener, HaylenError* error) noexcept {
+    static HaylenResult removeListenerEntry(void* self, HaylenHandle listener, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, [&] { static_cast<NativeRepliesProvider*>(self)->removeListener(listener); });
     }
 
     [[nodiscard]] static const HaylenPlatformNativeRepliesTable& getTable() noexcept {
-        static constexpr HaylenPlatformNativeRepliesTable table{.resolve = &NativeRepliesProvider::resolveEntry, .emit = &NativeRepliesProvider::emitEntry, .finishScreen = &NativeRepliesProvider::finishScreenEntry, .restoreScreen = &NativeRepliesProvider::restoreScreenEntry, .addListener = &NativeRepliesProvider::addListenerEntry, .removeListener = &NativeRepliesProvider::removeListenerEntry};
+        static constexpr HaylenPlatformNativeRepliesTable table{.resolve = &NativeRepliesProvider::resolveEntry, .emit = &NativeRepliesProvider::emitEntry, .finishScreen = &NativeRepliesProvider::finishScreenEntry, .restoreScreen = &NativeRepliesProvider::restoreScreenEntry, .listen = &NativeRepliesProvider::listenEntry, .removeListener = &NativeRepliesProvider::removeListenerEntry};
         return table;
     }
 };

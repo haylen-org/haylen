@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8e350f873009c2a8224448fb6ee638531b7e2646142d16bbe6ec45cca58f215b`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7fc4fce0aea67d4cff493603e1d77a5b1cda9faec5434a509978be2c77fcd44f`.
 #pragma once
 
 #include <array>
@@ -33,6 +33,29 @@ class HttpClient final {
         TooLarge,
         Redirect,
         Callback,
+    };
+
+    // How a request is sent.
+    struct SendOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_HTTP_SEND_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Http.SendOptions";
+
+        HaylenOwner owner{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetHttpSendOptions toC(const SendOptions& value) noexcept {
+            HaylenNetHttpSendOptions result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.owner = value.owner;
+            return result;
+        }
+        [[nodiscard]] static SendOptions fromC(const HaylenNetHttpSendOptions& value) noexcept {
+            SendOptions result;
+            result.owner = value.owner;
+            result.next = value.header.next;
+            return result;
+        }
     };
 
     // A request to send.
@@ -149,44 +172,45 @@ class HttpClient final {
         return {table, self};
     }
 
-    [[nodiscard]] std::uint64_t send(const HttpClient::Request& info, HaylenCallback done) const {
+    [[nodiscard]] HaylenHandle send(const HttpClient::Request& info, const HttpClient::SendOptions& options, HaylenCallback done) const {
         // clang-format off
         haylen::core::ContractArguments::Handover handed([&]() noexcept {
             haylen::core::ContractArguments::release(done);
         });
         // clang-format on
         const HaylenNetHttpRequest infoValue = HttpClient::Request::toC(info);
-        uint64_t result{};
+        const HaylenNetHttpSendOptions optionsValue = HttpClient::SendOptions::toC(options);
+        HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
         handed.pass();
-        const HaylenResult code = table->send(self, &infoValue, done, &result, failure.getError());
+        const HaylenResult code = table->send(self, &infoValue, &optionsValue, done, &result, failure.getError());
         failure.check(code, kName, "send");
         return result;
     }
 
-    void cancel(std::uint64_t request) const noexcept {
+    void cancel(HaylenHandle request) const noexcept {
         table->cancel(self, request);
     }
 
-    void setHeader(std::uint64_t request, std::string_view name, std::string_view value) const {
+    void setHeader(HaylenHandle request, std::string_view name, std::string_view value) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setHeader(self, request, haylen::core::ContractValues::toC(name), haylen::core::ContractValues::toC(value), failure.getError());
         failure.check(code, kName, "setHeader");
     }
 
-    void removeHeader(std::uint64_t request, std::string_view name) const {
+    void removeHeader(HaylenHandle request, std::string_view name) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->removeHeader(self, request, haylen::core::ContractValues::toC(name), failure.getError());
         failure.check(code, kName, "removeHeader");
     }
 
-    void setUrl(std::uint64_t request, std::string_view url) const {
+    void setUrl(HaylenHandle request, std::string_view url) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setUrl(self, request, haylen::core::ContractValues::toC(url), failure.getError());
         failure.check(code, kName, "setUrl");
     }
 
-    void answer(std::uint64_t request, const HttpClient::Response& response) const {
+    void answer(HaylenHandle request, const HttpClient::Response& response) const {
         const HaylenNetHttpResponse responseValue = HttpClient::Response::toC(response);
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->answer(self, request, &responseValue, failure.getError());

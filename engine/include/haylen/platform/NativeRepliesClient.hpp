@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e05fa36fc9f015410a94837840c57ae6565ae96fbe322fc9b1e410c49c76a010`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `24538aec666816d6f9413b3b42afdfd6af4672374c49e358ca43d97611d271d3`.
 #pragma once
 
 #include <cstddef>
@@ -167,15 +167,15 @@ class NativeRepliesClient final {
         failure.check(code, kName, "restoreScreen");
     }
 
-    [[nodiscard]] std::uint64_t addListener(std::string_view event) const {
-        uint64_t result{};
+    HaylenHandle listen(std::string_view event, HaylenOwner owner) const {
+        HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->addListener(self, haylen::core::ContractValues::toC(event), &result, failure.getError());
-        failure.check(code, kName, "addListener");
+        const HaylenResult code = table->listen(self, haylen::core::ContractValues::toC(event), owner, &result, failure.getError());
+        failure.check(code, kName, "listen");
         return result;
     }
 
-    void removeListener(std::uint64_t listener) const {
+    void removeListener(HaylenHandle listener) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->removeListener(self, listener, failure.getError());
         failure.check(code, kName, "removeListener");

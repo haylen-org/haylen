@@ -1229,7 +1229,7 @@
           "thread": "frame",
           "errors": ["failed", "unsupported"],
           "parameters": [
-            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
+            {"name": "request", "type": "handle<Http.Request>", "documentation": "The handle of the request."},
             {"name": "info", "type": "struct<Http.Request>", "documentation": "The request as the interceptors before this one left it, which stays valid while the call runs."}
           ]
         },
@@ -1975,6 +1975,13 @@
       ],
       "structs": [
         {
+          "name": "SendOptions",
+          "documentation": "How a request is sent.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner of the request, whose end cancels it without an answer, or 0 for a request that answers whatever ends."}
+          ]
+        },
+        {
           "name": "Request",
           "documentation": "A request to send.",
           "fields": [
@@ -2012,12 +2019,13 @@
           "name": "send",
           "documentation": "Sends a request and answers once on the frame thread with its whole response, which the client holds in memory up to the most bytes of the request.",
           "thread": "frame",
-          "errors": ["invalid", "unsupported"],
+          "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
             {"name": "info", "type": "struct<Request>", "documentation": "The request."},
+            {"name": "options", "type": "struct<SendOptions>", "documentation": "How the request is sent."},
             {"name": "done", "type": "callback<Answer>", "documentation": "The callback that receives how the request ended."}
           ],
-          "returns": {"type": "u64", "documentation": "The number of the request, which `cancel` takes."}
+          "returns": {"type": "handle<Request>", "documentation": "The handle of the request, which `cancel` takes."}
         },
         {
           "name": "cancel",
@@ -2025,7 +2033,7 @@
           "thread": "frame",
           "errors": [],
           "parameters": [
-            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."}
+            {"name": "request", "type": "handle<Request>", "documentation": "The handle of the request."}
           ]
         },
         {
@@ -2034,7 +2042,7 @@
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
-            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
+            {"name": "request", "type": "handle<Request>", "documentation": "The handle of the request."},
             {"name": "name", "type": "string", "documentation": "The name of the header."},
             {"name": "value", "type": "string", "documentation": "The value of the header."}
           ]
@@ -2045,7 +2053,7 @@
           "thread": "frame",
           "errors": ["stale"],
           "parameters": [
-            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
+            {"name": "request", "type": "handle<Request>", "documentation": "The handle of the request."},
             {"name": "name", "type": "string", "documentation": "The name of the header."}
           ]
         },
@@ -2055,7 +2063,7 @@
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
-            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
+            {"name": "request", "type": "handle<Request>", "documentation": "The handle of the request."},
             {"name": "url", "type": "string", "documentation": "The address, which starts with `http://` or `https://`."}
           ]
         },
@@ -2065,7 +2073,7 @@
           "thread": "frame",
           "errors": ["stale", "unsupported"],
           "parameters": [
-            {"name": "request", "type": "u64", "documentation": "The number of the request, which `send` answered."},
+            {"name": "request", "type": "handle<Request>", "documentation": "The handle of the request."},
             {"name": "response", "type": "struct<Response>", "documentation": "The response."}
           ]
         }

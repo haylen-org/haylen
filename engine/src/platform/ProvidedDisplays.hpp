@@ -1,9 +1,13 @@
 #pragma once
 
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Displays.hpp"
@@ -22,6 +26,15 @@ class ProvidedDisplays final {
 
     // Adds a display that a plugin provides, whose id starts with the id of its plugin and a dot, such as `maps.car`, with the surface that shows its outputs. Throws `std::invalid_argument` for a display without a plugin, an id that does not start with it or an id that a display has already. An id whose display left since the last frame of the app is free, and the app hears that one leave before it hears of the new one.
     void add(Display display, const gpu::Surface& surface);
+
+    // Adds a display like `add`, which the end of its owner removes too, and returns the handle by which the plugin that added it reaches it.
+    [[nodiscard]] HaylenHandle add(Display display, const gpu::Surface& surface, const core::Lifetime& owner);
+
+    // Returns the id of the display of a handle, or null for a display that left.
+    [[nodiscard]] const std::string* findId(HaylenHandle handle) const noexcept;
+
+    // Removes the display of a handle. Throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that left.
+    void remove(HaylenHandle handle);
 
     // Changes what a provided display tells, such as its size, its work area or its appearance, with the size of its surface in pixels. Throws `std::invalid_argument` for an id that no provided display has.
     void update(Display display, const gpu::Surface::Size& size);
@@ -55,6 +68,8 @@ class ProvidedDisplays final {
 
   private:
     std::vector<Displays::Provided> provided;
+    // The displays that plugins added through the contract, by their ids, which outlive the engines of the process.
+    core::OwnedEntries<std::string> owned{[this](const std::string& id) { remove(id); }};
     std::vector<Event> news;
     const Displays* running = nullptr;
 };

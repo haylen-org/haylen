@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `788530d9f48bbdcb4187abaa1bad287b81acda986b19c52db57e3bad204e7e6c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5db183218c76e29ba174977f0b2a1063dc6080ebbfa41c23b9a06b04a653bb7e`.
 #pragma once
 
 #include <array>
@@ -26,7 +26,7 @@ class NativeRepliesClientBinding final {
             {"emit", &emit},
             {"finishScreen", &finishScreen},
             {"restoreScreen", &restoreScreen},
-            {"addListener", &addListener},
+            {"listen", &listen},
             {"removeListener", &removeListener},
             {nullptr, nullptr},
         }};
@@ -82,13 +82,14 @@ class NativeRepliesClientBinding final {
         // clang-format on
     }
 
-    static int addListener(lua_State* L) {
+    static int listen(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::NativeRepliesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto event = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto result = client.addListener(event);
+            const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
+            const auto result = client.listen(event, owner);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -99,7 +100,7 @@ class NativeRepliesClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::NativeRepliesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto listener = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto listener = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             client.removeListener(listener);
             return 0;
         });

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `12ff400eb48425f94104d64875a5f7897b3b447a3110234face9fc723500d69d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `55cc6afecd06009cb3ac56a34304c2506525eb750141ce5ce54f82bc353744a2`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1971,18 +1971,18 @@ typedef struct HaylenPlatformCrashReportsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformDisplaysTable`.
 static const char HAYLEN_PLATFORM_DISPLAYS_SERVICE[] = "haylen.platform.Displays";
 
-// The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them.
+// The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. A display stays across the engines of the process until its plugin removes it or its owner ends.
 typedef struct HaylenPlatformDisplaysTable {
-    // Adds a display, which the engine lists and publishes as connected in its next frame.
-    HaylenResult (*add)(void* self, const HaylenPlatformDisplaysDescription* description, HaylenError* error);
-    // Changes what a display tells, such as its size, its work area or its appearance, which the engine publishes as changed in its next frame.
-    HaylenResult (*update)(void* self, const HaylenPlatformDisplaysDescription* description, HaylenError* error);
+    // Adds a display under an owner, which the engine lists and publishes as connected in its next frame. The display stays across the engines that start in the process, until `remove` or the end of its owner takes it out, so a display that lasts as long as the process belongs to an owner of the process or to none.
+    HaylenResult (*add)(void* self, const HaylenPlatformDisplaysDescription* description, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Changes what a display tells, such as its size, its work area or its appearance, which the engine publishes as changed in its next frame. Fails with `invalid` for a description with another id than the one of the display.
+    HaylenResult (*update)(void* self, HaylenHandle display, const HaylenPlatformDisplaysDescription* description, HaylenError* error);
     // Tells whether a display shows the app now.
-    HaylenResult (*setPresence)(void* self, HaylenString id, uint32_t presence, HaylenError* error);
+    HaylenResult (*setPresence)(void* self, HaylenHandle display, uint32_t presence, HaylenError* error);
     // Hands the engine an input that a display received, which reaches the input of the engine in its next frame.
-    HaylenResult (*postInput)(void* self, HaylenString id, const HaylenPlatformDisplaysInput* input, HaylenError* error);
+    HaylenResult (*postInput)(void* self, HaylenHandle display, const HaylenPlatformDisplaysInput* input, HaylenError* error);
     // Removes a display, which ends its output as `disconnected` in the next frame of the engine.
-    void (*remove)(void* self, HaylenString id);
+    HaylenResult (*remove)(void* self, HaylenHandle display, HaylenError* error);
 } HaylenPlatformDisplaysTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformEventQueueTable`.
@@ -2083,10 +2083,10 @@ typedef struct HaylenPlatformNativeRepliesTable {
     HaylenResult (*finishScreen)(void* self, const HaylenPlatformNativeRepliesReply* reply, HaylenError* error);
     // Ends a screen that the platform kept across the end of the process, which the next app hears with the state it kept.
     HaylenResult (*restoreScreen)(void* self, const HaylenPlatformNativeRepliesRestored* restored, HaylenError* error);
-    // Adds a native listener of an event of the engine, so every engine from then on hands the event to the platform through `deliver` of `haylen.platform.NativeCalls`, until `removeListener` removes the listener. An event reaches the platform while any listener of its name remains. Fails with `invalid` for an empty name.
-    HaylenResult (*addListener)(void* self, HaylenString event, uint64_t* result, HaylenError* error);
-    // Removes a native listener that `addListener` added. Fails with `invalid` for a listener that is not there.
-    HaylenResult (*removeListener)(void* self, uint64_t listener, HaylenError* error);
+    // Hears an event of the engine for a native part, so every engine from then on hands the event to the platform through `deliver` of `haylen.platform.NativeCalls`, until `removeListener` or the end of the owner takes the listener out. An event reaches the platform while any listener of its name remains.
+    HaylenResult (*listen)(void* self, HaylenString event, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a listener.
+    HaylenResult (*removeListener)(void* self, HaylenHandle listener, HaylenError* error);
 } HaylenPlatformNativeRepliesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformBridgeTable`.

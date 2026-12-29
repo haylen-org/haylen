@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 573 of the contract.
+The engine follows version 574 of the contract.
 
 ## The context ai
 
@@ -11495,7 +11495,7 @@ In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `prepare(request: u64, info: struct<Http.Request>)` | Nothing | `frame` | `failed`, `unsupported` | Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor. |
+| `prepare(request: handle<Http.Request>, info: struct<Http.Request>)` | Nothing | `frame` | `failed`, `unsupported` | Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor. |
 | `hearsContent()` | `bool` | `frame` | None | Returns whether the interceptor also takes the requests that download the protected content of the app, whose bytes it never hears. Without it, neither the address of the content server nor a request to it reaches the interceptor, so a sign-in of the app never travels there. The engine asks for each of these requests. |
 | `complete(info: struct<Http.Request>, answer: struct<Http.Answer>)` | Nothing | `frame` | `failed`, `unsupported` | Hears how a request ended, whether a server or an interceptor answered it. A request whose body its caller streams hands over its status and headers with an empty body. |
 
@@ -11827,12 +11827,12 @@ In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `send(info: struct<Request>, done: callback<Answer>)` | `u64` | `frame` | `invalid`, `unsupported` | Sends a request and answers once on the frame thread with its whole response, which the client holds in memory up to the most bytes of the request. |
-| `cancel(request: u64)` | Nothing | `frame` | None | Cancels a request, which then answers with `cancelled`, while a request that already ended stays as it ended. |
-| `setHeader(request: u64, name: string, value: string)` | Nothing | `frame` | `invalid`, `stale` | Sets a header of the request that an interceptor prepares, in place of every header of the same name in any case. |
-| `removeHeader(request: u64, name: string)` | Nothing | `frame` | `stale` | Removes every header of a name in any case from the request that an interceptor prepares. |
-| `setUrl(request: u64, url: string)` | Nothing | `frame` | `invalid`, `stale` | Sends the request that an interceptor prepares to another address. |
-| `answer(request: u64, response: struct<Response>)` | Nothing | `frame` | `stale`, `unsupported` | Answers the request that an interceptor prepares with a response of its own, such as one from a cache, so the request reaches no server. |
+| `send(info: struct<Request>, options: struct<SendOptions>, done: callback<Answer>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Sends a request and answers once on the frame thread with its whole response, which the client holds in memory up to the most bytes of the request. |
+| `cancel(request: handle<Request>)` | Nothing | `frame` | None | Cancels a request, which then answers with `cancelled`, while a request that already ended stays as it ended. |
+| `setHeader(request: handle<Request>, name: string, value: string)` | Nothing | `frame` | `invalid`, `stale` | Sets a header of the request that an interceptor prepares, in place of every header of the same name in any case. |
+| `removeHeader(request: handle<Request>, name: string)` | Nothing | `frame` | `stale` | Removes every header of a name in any case from the request that an interceptor prepares. |
+| `setUrl(request: handle<Request>, url: string)` | Nothing | `frame` | `invalid`, `stale` | Sends the request that an interceptor prepares to another address. |
+| `answer(request: handle<Request>, response: struct<Response>)` | Nothing | `frame` | `stale`, `unsupported` | Answers the request that an interceptor prepares with a response of its own, such as one from a cache, so the request reaches no server. |
 
 #### The enum `Http.Failure` of net
 
@@ -11851,6 +11851,14 @@ Why a request ended without its whole response.
 | `tooLarge` | The body is larger than the most bytes that the request takes. |
 | `redirect` | The request was redirected, which it refuses. |
 | `callback` | A callback of the request failed. |
+
+#### The struct `Http.SendOptions` of net
+
+How a request is sent.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner of the request, whose end cancels it without an answer, or 0 for a request that answers whatever ends. |
 
 #### The struct `Http.Request` of net
 
@@ -17515,17 +17523,17 @@ In Lua: the module `haylen.debug` reaches it.
 
 ### `haylen.platform.Displays`
 
-A singleton service. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them. The C++ layer calls it through `platform::DisplaysClient` and implements it through `platform::DisplaysProvider`.
+A singleton service. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. A display stays across the engines of the process until its plugin removes it or its owner ends. The C++ layer calls it through `platform::DisplaysClient` and implements it through `platform::DisplaysProvider`.
 
 In Lua: the module `haylen.display` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(description: struct<Description>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds a display, which the engine lists and publishes as connected in its next frame. |
-| `update(description: struct<Description>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported` | Changes what a display tells, such as its size, its work area or its appearance, which the engine publishes as changed in its next frame. |
-| `setPresence(id: string, presence: enum<Presence>)` | Nothing | `frame` | `notFound` | Tells whether a display shows the app now. |
-| `postInput(id: string, input: struct<Input>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported` | Hands the engine an input that a display received, which reaches the input of the engine in its next frame. |
-| `remove(id: string)` | Nothing | `frame` | None | Removes a display, which ends its output as `disconnected` in the next frame of the engine. |
+| `add(description: struct<Description>, owner: owner)` | `handle<Display>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a display under an owner, which the engine lists and publishes as connected in its next frame. The display stays across the engines that start in the process, until `remove` or the end of its owner takes it out, so a display that lasts as long as the process belongs to an owner of the process or to none. |
+| `update(display: handle<Display>, description: struct<Description>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes what a display tells, such as its size, its work area or its appearance, which the engine publishes as changed in its next frame. Fails with `invalid` for a description with another id than the one of the display. |
+| `setPresence(display: handle<Display>, presence: enum<Presence>)` | Nothing | `frame` | `stale` | Tells whether a display shows the app now. |
+| `postInput(display: handle<Display>, input: struct<Input>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Hands the engine an input that a display received, which reaches the input of the engine in its next frame. |
+| `remove(display: handle<Display>)` | Nothing | `frame` | `stale` | Removes a display, which ends its output as `disconnected` in the next frame of the engine. |
 
 #### The enum `Displays.Appearance` of platform
 
@@ -17933,8 +17941,8 @@ In Lua: the module `haylen.bridge` reaches it.
 | `emit(event: struct<Event>)` | Nothing | `any` | `invalid`, `unsupported` | Sends an event of a plugin to the app. Fails with `invalid` for an event without a name. |
 | `finishScreen(reply: struct<Reply>)` | Nothing | `any` | `unsupported` | Ends a screen of `haylen.platform.Screens`. |
 | `restoreScreen(restored: struct<Restored>)` | Nothing | `any` | `unsupported` | Ends a screen that the platform kept across the end of the process, which the next app hears with the state it kept. |
-| `addListener(event: string)` | `u64` | `any` | `invalid`, `unsupported` | Adds a native listener of an event of the engine, so every engine from then on hands the event to the platform through `deliver` of `haylen.platform.NativeCalls`, until `removeListener` removes the listener. An event reaches the platform while any listener of its name remains. Fails with `invalid` for an empty name. |
-| `removeListener(listener: u64)` | Nothing | `any` | `invalid`, `unsupported` | Removes a native listener that `addListener` added. Fails with `invalid` for a listener that is not there. |
+| `listen(event: string, owner: owner)` | `handle<Listener>` | `any` | `invalid`, `stale`, `unsupported` | Hears an event of the engine for a native part, so every engine from then on hands the event to the platform through `deliver` of `haylen.platform.NativeCalls`, until `removeListener` or the end of the owner takes the listener out. An event reaches the platform while any listener of its name remains. |
+| `removeListener(listener: handle<Listener>)` | Nothing | `any` | `stale`, `unsupported` | Removes a listener. |
 
 #### The struct `NativeReplies.Reply` of platform
 

@@ -99,7 +99,7 @@ struct EngineState {
     std::unique_ptr<StartHoldsService> startHoldsService;
     std::unique_ptr<SnapshotsService> snapshotsService;
     std::unique_ptr<SnapshotStoresService> snapshotStoresService;
-    platform::DisplaysService displaysService{providedDisplays};
+    platform::DisplaysService displaysService{providedDisplays, Owners(kernel)};
     // The package of the app with the packages that plugins mount over it and the file systems they mount by scheme, which the engine plays.
     io::MountedPackage package;
     std::unique_ptr<io::FilesService> filesService;

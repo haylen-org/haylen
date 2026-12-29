@@ -104,7 +104,7 @@ TEST_F(NativeCallsTest, ReportsAFailureWithTextThatIsNotUtf8Replaced) {
 TEST_F(NativeCallsTest, HandsTheEventsOfTheEngineToNativeListeners) {
     test::EngineFixture fixture;
     const NativeRepliesClient replies = RuntimeServices::require<NativeRepliesClient>(Process::getCurrent().getKernel());
-    const std::uint64_t listener = replies.addListener("appErrorRaised");
+    const HaylenHandle listener = replies.listen("appErrorRaised", 0);
     fixture.frames(1);
 
     const core::AppError::Frame frame{.source = "source/main.lua", .line = 3, .function = "main chunk", .kind = core::AppError::Frame::Kind::Main};
@@ -125,6 +125,15 @@ TEST_F(NativeCallsTest, HandsTheEventsOfTheEngineToNativeListeners) {
     static_cast<void>(fixture.engine().getEvents().emit(core::Engine::AppErrorRaised{.error = core::AppError("The level broke again."), .phase = "frame"}));
     EXPECT_EQ(fixture.device().getNativeDeliveries().size(), 1U);
     EXPECT_THROW(replies.removeListener(listener), core::ContractError);
+
+    // The end of an owner takes its listeners out, as it does with everything else that a plugin registered.
+    const core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    static_cast<void>(replies.listen("appErrorRaised", owner));
+    lifetimes.end(owner);
+    fixture.frames(1);
+    static_cast<void>(fixture.engine().getEvents().emit(core::Engine::AppErrorRaised{.error = core::AppError("The level broke once more."), .phase = "frame"}));
+    EXPECT_EQ(fixture.device().getNativeDeliveries().size(), 1U);
 }
 
 TEST_F(NativeCallsTest, CarriesTheAnswersOfNativePartsOfAnyLanguage) {

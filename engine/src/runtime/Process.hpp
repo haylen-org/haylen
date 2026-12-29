@@ -260,7 +260,6 @@ class Process final {
     EventQueueService eventQueue;
     EmbeddingService embedding;
     FrameDriverService frameDriver;
-    NativeRepliesService nativeReplies;
     ConsoleRelay consoleRelay;
     NativeLibraries nativeLibraries;
     PluginStreams pluginStreams;
@@ -273,6 +272,7 @@ class Process final {
     core::Kernel kernel;
 
     // The registries end their entries through the owners of the kernel, so they go before the kernel, once its shutdown ended the owners.
+    NativeRepliesService nativeReplies{core::Owners(kernel)};
     BridgeHandlersService bridgeHandlers;
     ScreenOpenersService screenOpeners;
     gpu::DevicesService devices{core::Owners(kernel)};

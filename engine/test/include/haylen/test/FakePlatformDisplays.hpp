@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9ff82958049259e604cd7b2be69ea64228c8e9a1b32705077bcc41a0e3896aac`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `784de74c119b07d80a8d714f84b2d8a04a3cd7fc3b6e5c1cc7a12e0342a4ae02`.
 #pragma once
 
 #include <functional>
@@ -13,48 +13,49 @@ namespace haylen::test {
 class FakePlatformDisplays final : public haylen::platform::DisplaysProvider {
   public:
     struct Answers {
-        std::function<void(const haylen::platform::DisplaysClient::Description& description)> add;
-        std::function<void(const haylen::platform::DisplaysClient::Description& description)> update;
-        std::function<void(std::string_view id, haylen::platform::DisplaysClient::Presence presence)> setPresence;
-        std::function<void(std::string_view id, const haylen::platform::DisplaysClient::Input& input)> postInput;
-        std::function<void(std::string_view id)> remove;
+        std::function<HaylenHandle(const haylen::platform::DisplaysClient::Description& description, HaylenOwner owner)> add;
+        std::function<void(HaylenHandle display, const haylen::platform::DisplaysClient::Description& description)> update;
+        std::function<void(HaylenHandle display, haylen::platform::DisplaysClient::Presence presence)> setPresence;
+        std::function<void(HaylenHandle display, const haylen::platform::DisplaysClient::Input& input)> postInput;
+        std::function<void(HaylenHandle display)> remove;
     };
 
     Answers answers;
     std::vector<std::string_view> calls;
 
-    void add(const haylen::platform::DisplaysClient::Description& description) override {
+    HaylenHandle add(const haylen::platform::DisplaysClient::Description& description, HaylenOwner owner) override {
         calls.emplace_back("add");
         if (answers.add) {
-            answers.add(description);
+            return answers.add(description, owner);
         }
+        return {};
     }
 
-    void update(const haylen::platform::DisplaysClient::Description& description) override {
+    void update(HaylenHandle display, const haylen::platform::DisplaysClient::Description& description) override {
         calls.emplace_back("update");
         if (answers.update) {
-            answers.update(description);
+            answers.update(display, description);
         }
     }
 
-    void setPresence(std::string_view id, haylen::platform::DisplaysClient::Presence presence) override {
+    void setPresence(HaylenHandle display, haylen::platform::DisplaysClient::Presence presence) override {
         calls.emplace_back("setPresence");
         if (answers.setPresence) {
-            answers.setPresence(id, presence);
+            answers.setPresence(display, presence);
         }
     }
 
-    void postInput(std::string_view id, const haylen::platform::DisplaysClient::Input& input) override {
+    void postInput(HaylenHandle display, const haylen::platform::DisplaysClient::Input& input) override {
         calls.emplace_back("postInput");
         if (answers.postInput) {
-            answers.postInput(id, input);
+            answers.postInput(display, input);
         }
     }
 
-    void remove(std::string_view id) noexcept override {
+    void remove(HaylenHandle display) override {
         calls.emplace_back("remove");
         if (answers.remove) {
-            answers.remove(id);
+            answers.remove(display);
         }
     }
 };

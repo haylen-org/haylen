@@ -40,6 +40,20 @@ void ProvidedDisplays::add(Display display, const gpu::Surface& surface) {
     announce();
 }
 
+HaylenHandle ProvidedDisplays::add(Display display, const gpu::Surface& surface, const core::Lifetime& owner) {
+    const std::string id = display.id;
+    add(std::move(display), surface);
+    return owned.add(id, owner);
+}
+
+const std::string* ProvidedDisplays::findId(HaylenHandle handle) const noexcept {
+    return owned.find(handle);
+}
+
+void ProvidedDisplays::remove(HaylenHandle handle) {
+    owned.remove(handle, "The display");
+}
+
 void ProvidedDisplays::update(Display display, const gpu::Surface::Size& size) {
     const auto found = std::ranges::find(provided, display.id, [](const Displays::Provided& entry) { return entry.display.id; });
     if (found == provided.end()) {

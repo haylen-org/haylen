@@ -35,19 +35,19 @@ void NativeRepliesService::restoreScreen(const NativeRepliesClient::Restored& re
     screenRelay.restore(std::string(restored.plugin), std::string(restored.screen), restored.state, restored.ok, restored.value, ContractBuffers::copy(restored.buffers));
 }
 
-std::uint64_t NativeRepliesService::addListener(std::string_view event) {
+HaylenHandle NativeRepliesService::listen(std::string_view event, HaylenOwner owner) {
     if (event.empty()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A native listener needs the name of the event that it hears.");
     }
 
-    return nativeEvents.add(event);
+    return nativeEvents.add(event, owners.toLifetime(owner));
 }
 
-void NativeRepliesService::removeListener(std::uint64_t listener) {
+void NativeRepliesService::removeListener(HaylenHandle listener) {
     try {
         nativeEvents.remove(listener);
     } catch (const std::invalid_argument& failure) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
+        throw core::ContractError(HAYLEN_RESULT_STALE, failure.what());
     }
 }
 

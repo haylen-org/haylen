@@ -279,7 +279,7 @@ const HaylenHandle surface = surfaces.createOnOutput(owner, board, {.name = "sco
 const HaylenHandle gui = guis.mount(tree, {.surface = surface});
 ```
 
-A plugin adds its displays through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), with its functions `add`, `update`, `setPresence`, `postInput` and `remove`. The platform reports its own displays through the service `haylen.platform.SystemDisplays`.
+A plugin adds its displays through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), with `add`, which takes an owner and answers the handle that `update`, `setPresence`, `postInput` and `remove` take. The display stays across the engines of the process until the plugin removes it or its owner ends, so a display that a phone keeps showing belongs to an owner of the process. The platform reports its own displays through the service `haylen.platform.SystemDisplays`.
 
 ```cpp
 #include "haylen/core/Application.hpp"

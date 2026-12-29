@@ -288,7 +288,7 @@ An interceptor hears the whole answer of a request whose caller takes the body a
 
 An interceptor reads the address, the headers and the answer of what it passes, so a request with a secret sets `confidential`, a field of `Http::Request` and of the request of the service `haylen.net.Http`, such as one that fetches a content key or signs the player in. Interceptors hear neither that it left nor how it ended. The log names each interceptor as a plugin adds it, so whoever builds the app sees which plugins hear its requests.
 
-A plugin of any language adds its interceptor by name to the registry `haylen.net.HttpInterceptors` of the [plugin contract](../reference/contract.md), and changes the request through the service `haylen.net.Http` while its `prepare` runs, with `setHeader`, `removeHeader`, `setUrl` and `answer`. A change outside `prepare` fails with `stale`. The same service sends requests of the plugin with `send`, which answers on the frame thread with the response or the failure, and `cancel` ends one.
+A plugin of any language adds its interceptor by name to the registry `haylen.net.HttpInterceptors` of the [plugin contract](../reference/contract.md), and changes the request through the service `haylen.net.Http` while its `prepare` runs, with `setHeader`, `removeHeader`, `setUrl` and `answer`. A change outside `prepare` fails with `stale`. The same service sends requests of the plugin with `send`, which answers on the frame thread with the response or the failure. The `cancel` takes the handle that `send` returned, and the end of the `owner` of its options cancels the request without an answer, so no answer reaches a plugin that stopped.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
@@ -303,7 +303,7 @@ class SignIn final : public haylen::net::HttpInterceptorProvider {
   public:
     explicit SignIn(haylen::net::HttpClient service) : http(service) {}
 
-    void prepare(std::uint64_t request, const haylen::net::HttpClient::Request& info) override {
+    void prepare(HaylenHandle request, const haylen::net::HttpClient::Request& info) override {
         if (info.url.starts_with("https://api.example.com/")) {
             http.setHeader(request, "Authorization", "Bearer " + token);
         }

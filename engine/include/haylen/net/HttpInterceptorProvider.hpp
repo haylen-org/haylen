@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e13d164755606b118334b7db30fc9c85a2253d812c12b1b1369c0cf0bd591c45`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `a34e69117f47ddc8bdd5fc43e58f41ed2c0eac61187f4c5af9047370c6b2d040`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class HttpInterceptorProvider {
         return {};
     }
 
-    virtual void prepare(std::uint64_t request, const HttpClient::Request& info) = 0;
+    virtual void prepare(HaylenHandle request, const HttpClient::Request& info) = 0;
     [[nodiscard]] virtual bool hearsContent() noexcept = 0;
     virtual void complete(const HttpClient::Request& info, const HttpClient::Answer& answer) = 0;
 
@@ -48,7 +48,7 @@ class HttpInterceptorProvider {
     HttpInterceptorProvider() = default;
 
   private:
-    static HaylenResult prepareEntry(void* self, uint64_t request, const HaylenNetHttpRequest* info, HaylenError* error) noexcept {
+    static HaylenResult prepareEntry(void* self, HaylenHandle request, const HaylenNetHttpRequest* info, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpInterceptorClient::kName, "prepare", {{info == nullptr ? nullptr : &info->header, HAYLEN_NET_HTTP_REQUEST_TYPE, "haylen.net.Http.Request"}}}, [&] {
             haylen::core::ContractChain::requireKnown(info->header.next, static_cast<HttpInterceptorProvider*>(self)->getKnownChains(), HttpInterceptorClient::kName, "prepare");

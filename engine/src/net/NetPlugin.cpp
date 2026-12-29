@@ -88,7 +88,7 @@ void NetPlugin::start(core::Engine& engine) {
     sharedPeers->start(lifetimes);
     matchmakers->start(lifetimes);
     authenticators->start(lifetimes);
-    httpService->start(*jobs, network.isPresent() ? std::string(network.getRequirement()) : std::string(), engine.getService<HttpInterceptorChain>());
+    httpService->start(engine.getKernel(), *jobs, network.isPresent() ? std::string(network.getRequirement()) : std::string(), engine.getService<HttpInterceptorChain>());
     httpInterceptors->start(lifetimes);
     // clang-format off
     httpInterceptors->setAdding([this](std::string_view name, const core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>::Entry& entry) {

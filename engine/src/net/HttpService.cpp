@@ -15,8 +15,9 @@
 
 namespace haylen::net {
 
-void HttpService::start(core::JobSystem& jobs, std::string failureHint, HttpInterceptorChain& chain) {
+void HttpService::start(core::Kernel& kernel, core::JobSystem& jobs, std::string failureHint, HttpInterceptorChain& chain) {
     http = std::make_unique<Http>(jobs, std::move(failureHint), chain);
+    owners.emplace(kernel);
 }
 
 // The client ends every request it still runs, and the answers of the requests of plugins never arrive after it.
@@ -24,6 +25,7 @@ void HttpService::stop() noexcept {
     alive.end();
     transfers.clear();
     http.reset();
+    owners.reset();
 }
 
 Http& HttpService::getHttp() const {
@@ -38,40 +40,43 @@ void HttpService::addInterceptor(HttpInterceptorClient interceptor, core::Lifeti
     getHttp().addInterceptor(std::make_shared<Interceptor>(*this, interceptor), std::move(lifetime));
 }
 
-// A request whose callback throws hands the failure to the engine, since no caller hears it.
-std::uint64_t HttpService::send(const HttpClient::Request& info, HaylenCallback done) {
+// A request whose callback throws hands the failure to the engine, since no caller hears it. The end of its owner cancels it, and the end of the service keeps its answer from a plugin that goes on without the engine.
+HaylenHandle HttpService::send(const HttpClient::Request& info, const HttpClient::SendOptions& options, HaylenCallback done) {
     auto callback = std::make_shared<core::ContractCallback>(done);
+    Http& client = getHttp();
+    const core::Lifetime owner = options.owner != 0 ? owners->toLifetime(options.owner) : alive.getLifetime();
     Http::Request request = readRequest(info);
     std::erase_if(transfers, [](const auto& entry) { return !entry.second.isActive(); });
-    const Http::Transfer transfer = getHttp().send(std::move(request), [callback](Http::Result result) { deliver(*callback, result); }, {.owner = alive.getLifetime()});
+    std::function<void(Http::Result)> answer = [callback](Http::Result result) { deliver(*callback, result); };
+    const Http::Transfer transfer = client.send(std::move(request), alive.getLifetime().guard(std::move(answer)), {.owner = owner});
     transfers.emplace(transfer.getNumber(), transfer);
     return transfer.getNumber();
 }
 
-void HttpService::cancel(std::uint64_t request) noexcept {
+void HttpService::cancel(HaylenHandle request) noexcept {
     const auto found = transfers.find(request);
     if (found != transfers.end()) {
         found->second.cancel();
     }
 }
 
-void HttpService::setHeader(std::uint64_t request, std::string_view name, std::string_view value) {
+void HttpService::setHeader(HaylenHandle request, std::string_view name, std::string_view value) {
     checkHeader(name, value);
     Http::Request& prepared = *findPreparing(request).request;
     eraseHeader(prepared.headers, name);
     prepared.headers.emplace_back(name, value);
 }
 
-void HttpService::removeHeader(std::uint64_t request, std::string_view name) {
+void HttpService::removeHeader(HaylenHandle request, std::string_view name) {
     eraseHeader(findPreparing(request).request->headers, name);
 }
 
-void HttpService::setUrl(std::uint64_t request, std::string_view url) {
+void HttpService::setUrl(HaylenHandle request, std::string_view url) {
     checkUrl(url);
     findPreparing(request).request->url = url;
 }
 
-void HttpService::answer(std::uint64_t request, const HttpClient::Response& response) {
+void HttpService::answer(HaylenHandle request, const HttpClient::Response& response) {
     findPreparing(request).answered = readResponse(response);
 }
 

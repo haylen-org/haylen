@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4c6e6f587ee5ddf8ae65804d0444bc1a2f3b2fe874a7ae129fbd3f2a5dc63bb4`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `67c9952a255aa12ca836df203ce872f7914c4df416e563cc627a739de500f8d3`.
 #pragma once
 
 #include <cstdint>
@@ -55,12 +55,12 @@ class HttpProvider {
     // Releases the callbacks and the objects that the structs of a chain hand over, for a call that is refused before the provider runs, which a provider that reads such structs overrides.
     virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
-    [[nodiscard]] virtual std::uint64_t send(const HttpClient::Request& info, HaylenCallback done) = 0;
-    virtual void cancel(std::uint64_t request) noexcept = 0;
-    virtual void setHeader(std::uint64_t request, std::string_view name, std::string_view value) = 0;
-    virtual void removeHeader(std::uint64_t request, std::string_view name) = 0;
-    virtual void setUrl(std::uint64_t request, std::string_view url) = 0;
-    virtual void answer(std::uint64_t request, const HttpClient::Response& response) = 0;
+    [[nodiscard]] virtual HaylenHandle send(const HttpClient::Request& info, const HttpClient::SendOptions& options, HaylenCallback done) = 0;
+    virtual void cancel(HaylenHandle request) noexcept = 0;
+    virtual void setHeader(HaylenHandle request, std::string_view name, std::string_view value) = 0;
+    virtual void removeHeader(HaylenHandle request, std::string_view name) = 0;
+    virtual void setUrl(HaylenHandle request, std::string_view url) = 0;
+    virtual void answer(HaylenHandle request, const HttpClient::Response& response) = 0;
 
   protected:
     HttpProvider() = default;
@@ -68,39 +68,44 @@ class HttpProvider {
   private:
     HaylenObject inner{};
 
-    static HaylenResult sendEntry(void* self, const HaylenNetHttpRequest* info, HaylenCallback done, uint64_t* result, HaylenError* error) noexcept {
+    static HaylenResult sendEntry(void* self, const HaylenNetHttpRequest* info, const HaylenNetHttpSendOptions* options, HaylenCallback done, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "send", {{info == nullptr ? nullptr : &info->header, HAYLEN_NET_HTTP_REQUEST_TYPE, "haylen.net.Http.Request"}}}, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "send", {{info == nullptr ? nullptr : &info->header, HAYLEN_NET_HTTP_REQUEST_TYPE, "haylen.net.Http.Request"}, {options == nullptr ? nullptr : &options->header, HAYLEN_NET_HTTP_SEND_OPTIONS_TYPE, "haylen.net.Http.SendOptions"}}}, [&]() noexcept {
             if (info != nullptr && info->header.type == HAYLEN_NET_HTTP_REQUEST_TYPE) {
                 static_cast<HttpProvider*>(self)->releaseChain(info->header.next);
+            }
+            if (options != nullptr && options->header.type == HAYLEN_NET_HTTP_SEND_OPTIONS_TYPE) {
+                static_cast<HttpProvider*>(self)->releaseChain(options->header.next);
             }
             haylen::core::ContractArguments::release(done);
         }, [&](auto& handed) {
             haylen::core::ContractChain::requireKnown(info->header.next, static_cast<HttpProvider*>(self)->getKnownChains(), HttpClient::kName, "send");
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<HttpProvider*>(self)->getKnownChains(), HttpClient::kName, "send");
             const auto infoValue = HttpClient::Request::fromC(*info);
+            const auto optionsValue = HttpClient::SendOptions::fromC(*options);
             handed.pass();
-            *result = static_cast<HttpProvider*>(self)->send(infoValue, done);
+            *result = static_cast<HttpProvider*>(self)->send(infoValue, optionsValue, done);
         });
         // clang-format on
     }
 
-    static void cancelEntry(void* self, uint64_t request) noexcept {
+    static void cancelEntry(void* self, HaylenHandle request) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "cancel", {}}, [&]() noexcept { static_cast<HttpProvider*>(self)->cancel(request); });
     }
 
-    static HaylenResult setHeaderEntry(void* self, uint64_t request, HaylenString name, HaylenString value, HaylenError* error) noexcept {
+    static HaylenResult setHeaderEntry(void* self, HaylenHandle request, HaylenString name, HaylenString value, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "setHeader", {}}, [&] { static_cast<HttpProvider*>(self)->setHeader(request, haylen::core::ContractValues::fromC(name), haylen::core::ContractValues::fromC(value)); });
     }
 
-    static HaylenResult removeHeaderEntry(void* self, uint64_t request, HaylenString name, HaylenError* error) noexcept {
+    static HaylenResult removeHeaderEntry(void* self, HaylenHandle request, HaylenString name, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "removeHeader", {}}, [&] { static_cast<HttpProvider*>(self)->removeHeader(request, haylen::core::ContractValues::fromC(name)); });
     }
 
-    static HaylenResult setUrlEntry(void* self, uint64_t request, HaylenString url, HaylenError* error) noexcept {
+    static HaylenResult setUrlEntry(void* self, HaylenHandle request, HaylenString url, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "setUrl", {}}, [&] { static_cast<HttpProvider*>(self)->setUrl(request, haylen::core::ContractValues::fromC(url)); });
     }
 
-    static HaylenResult answerEntry(void* self, uint64_t request, const HaylenNetHttpResponse* response, HaylenError* error) noexcept {
+    static HaylenResult answerEntry(void* self, HaylenHandle request, const HaylenNetHttpResponse* response, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "answer", {{response == nullptr ? nullptr : &response->header, HAYLEN_NET_HTTP_RESPONSE_TYPE, "haylen.net.Http.Response"}}}, [&] {
             haylen::core::ContractChain::requireKnown(response->header.next, static_cast<HttpProvider*>(self)->getKnownChains(), HttpClient::kName, "answer");

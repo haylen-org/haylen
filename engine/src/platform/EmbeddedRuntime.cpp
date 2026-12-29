@@ -194,7 +194,7 @@ struct EmbeddedRuntime::Internals {
     std::shared_ptr<io::Package> package;
     NativeOverlays overlays;
     SystemStateService systemState;
-    NativeRepliesService nativeReplies;
+    NativeRepliesService nativeReplies{core::Owners(host.getKernel())};
     ConsoleRelay console;
 
     // Declared after the console, so the development session that it holds takes its lines out of the console before the console ends.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `14de98b2767da106fec62852a0fdd7ad3c2a8050a192de7d35bbb1c497bd45e3`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e624992ffbe1e28c73bdf7ae98bb6aaf32c65d11fb21095f9da821202808f8c8`.
 #pragma once
 
 #include <functional>
@@ -17,8 +17,8 @@ class FakePlatformNativeReplies final : public haylen::platform::NativeRepliesPr
         std::function<void(const haylen::platform::NativeRepliesClient::Event& event)> emit;
         std::function<void(const haylen::platform::NativeRepliesClient::Reply& reply)> finishScreen;
         std::function<void(const haylen::platform::NativeRepliesClient::Restored& restored)> restoreScreen;
-        std::function<std::uint64_t(std::string_view event)> addListener;
-        std::function<void(std::uint64_t listener)> removeListener;
+        std::function<HaylenHandle(std::string_view event, HaylenOwner owner)> listen;
+        std::function<void(HaylenHandle listener)> removeListener;
     };
 
     Answers answers;
@@ -52,15 +52,15 @@ class FakePlatformNativeReplies final : public haylen::platform::NativeRepliesPr
         }
     }
 
-    [[nodiscard]] std::uint64_t addListener(std::string_view event) override {
-        calls.emplace_back("addListener");
-        if (answers.addListener) {
-            return answers.addListener(event);
+    HaylenHandle listen(std::string_view event, HaylenOwner owner) override {
+        calls.emplace_back("listen");
+        if (answers.listen) {
+            return answers.listen(event, owner);
         }
         return {};
     }
 
-    void removeListener(std::uint64_t listener) override {
+    void removeListener(HaylenHandle listener) override {
         calls.emplace_back("removeListener");
         if (answers.removeListener) {
             answers.removeListener(listener);

@@ -1,7 +1,6 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e707efdbc7286d3019d55ca0259321915f4a6f424320177aaed793ac67045f07`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9e6934e151dba9e98f9d14af60337fa5fff822b15c79b644696fc22df4a1b506`.
 #pragma once
 
-#include <exception>
 #include <lua.hpp>
 #include <string>
 #include <string_view>
@@ -15,7 +14,7 @@
 
 namespace haylen::lua::platform {
 
-// The provider of the service `haylen.platform.Displays` that a Lua table gives, calling the method of the table with the name of each function. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them.
+// The provider of the service `haylen.platform.Displays` that a Lua table gives, calling the method of the table with the name of each function. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. A display stays across the engines of the process until its plugin removes it or its owner ends.
 class ScriptedDisplaysProvider final : public haylen::platform::DisplaysProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedDisplaysProvider() noexcept : ScriptedProvider(kName) {}
@@ -34,55 +33,56 @@ class ScriptedDisplaysProvider final : public haylen::platform::DisplaysProvider
         return nameMissing(L, index, {"add", "update", "setPresence", "postInput", "remove"});
     }
 
-    void add(const haylen::platform::DisplaysClient::Description& description) override {
+    HaylenHandle add(const haylen::platform::DisplaysClient::Description& description, HaylenOwner owner) override {
+        HaylenHandle result{};
         // clang-format off
         runMethod("add", [&](lua_State* L) {
             pushPlatformDisplaysDescription(L, description);
-            callMethod(L, 1, 0);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
         });
         // clang-format on
+        return result;
     }
 
-    void update(const haylen::platform::DisplaysClient::Description& description) override {
+    void update(HaylenHandle display, const haylen::platform::DisplaysClient::Description& description) override {
         // clang-format off
         runMethod("update", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, display);
             pushPlatformDisplaysDescription(L, description);
-            callMethod(L, 1, 0);
+            callMethod(L, 2, 0);
         });
         // clang-format on
     }
 
-    void setPresence(std::string_view id, haylen::platform::DisplaysClient::Presence presence) override {
+    void setPresence(HaylenHandle display, haylen::platform::DisplaysClient::Presence presence) override {
         // clang-format off
         runMethod("setPresence", [&](lua_State* L) {
-            haylen::lua::Stack::push(L, id);
+            haylen::lua::Stack::push(L, display);
             haylen::lua::Stack::push(L, presence);
             callMethod(L, 2, 0);
         });
         // clang-format on
     }
 
-    void postInput(std::string_view id, const haylen::platform::DisplaysClient::Input& input) override {
+    void postInput(HaylenHandle display, const haylen::platform::DisplaysClient::Input& input) override {
         // clang-format off
         runMethod("postInput", [&](lua_State* L) {
-            haylen::lua::Stack::push(L, id);
+            haylen::lua::Stack::push(L, display);
             pushPlatformDisplaysInput(L, input);
             callMethod(L, 2, 0);
         });
         // clang-format on
     }
 
-    void remove(std::string_view id) noexcept override {
-        try {
-            // clang-format off
-            runMethod("remove", [&](lua_State* L) {
-                haylen::lua::Stack::push(L, id);
-                callMethod(L, 1, 0);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
-        }
+    void remove(HaylenHandle display) override {
+        // clang-format off
+        runMethod("remove", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, display);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
     }
 
   private:

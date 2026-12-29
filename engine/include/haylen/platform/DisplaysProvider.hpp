@@ -1,15 +1,14 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4f3895884dc7a2dbe23684cf3d163fc0ecf6254cac35a710d15a70eaafa07aa9`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `13bee0aee75ae710397dd51d564cdc73f83851ef62fadb908f99c8b7a4e77659`.
 #pragma once
 
 #include <cstdint>
 #include <span>
-#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
-#include "haylen/core/ContractValues.hpp"
 #include "haylen/platform/DisplaysClient.hpp"
 
 namespace haylen::platform {
@@ -51,11 +50,11 @@ class DisplaysProvider {
         return {};
     }
 
-    virtual void add(const DisplaysClient::Description& description) = 0;
-    virtual void update(const DisplaysClient::Description& description) = 0;
-    virtual void setPresence(std::string_view id, DisplaysClient::Presence presence) = 0;
-    virtual void postInput(std::string_view id, const DisplaysClient::Input& input) = 0;
-    virtual void remove(std::string_view id) noexcept = 0;
+    virtual HaylenHandle add(const DisplaysClient::Description& description, HaylenOwner owner) = 0;
+    virtual void update(HaylenHandle display, const DisplaysClient::Description& description) = 0;
+    virtual void setPresence(HaylenHandle display, DisplaysClient::Presence presence) = 0;
+    virtual void postInput(HaylenHandle display, const DisplaysClient::Input& input) = 0;
+    virtual void remove(HaylenHandle display) = 0;
 
   protected:
     DisplaysProvider() = default;
@@ -63,39 +62,40 @@ class DisplaysProvider {
   private:
     HaylenObject inner{};
 
-    static HaylenResult addEntry(void* self, const HaylenPlatformDisplaysDescription* description, HaylenError* error) noexcept {
+    static HaylenResult addEntry(void* self, const HaylenPlatformDisplaysDescription* description, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DisplaysClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_PLATFORM_DISPLAYS_DESCRIPTION_TYPE, "haylen.platform.Displays.Description"}}}, [&] {
             haylen::core::ContractChain::requireKnown(description->header.next, static_cast<DisplaysProvider*>(self)->getKnownChains(), DisplaysClient::kName, "add");
-            static_cast<DisplaysProvider*>(self)->add(DisplaysClient::Description::fromC(*description));
+            haylen::core::ContractArguments::requireOwner(owner, DisplaysClient::kName, "add", "owner");
+            *result = static_cast<DisplaysProvider*>(self)->add(DisplaysClient::Description::fromC(*description), owner);
         });
         // clang-format on
     }
 
-    static HaylenResult updateEntry(void* self, const HaylenPlatformDisplaysDescription* description, HaylenError* error) noexcept {
+    static HaylenResult updateEntry(void* self, HaylenHandle display, const HaylenPlatformDisplaysDescription* description, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DisplaysClient::kName, "update", {{description == nullptr ? nullptr : &description->header, HAYLEN_PLATFORM_DISPLAYS_DESCRIPTION_TYPE, "haylen.platform.Displays.Description"}}}, [&] {
             haylen::core::ContractChain::requireKnown(description->header.next, static_cast<DisplaysProvider*>(self)->getKnownChains(), DisplaysClient::kName, "update");
-            static_cast<DisplaysProvider*>(self)->update(DisplaysClient::Description::fromC(*description));
+            static_cast<DisplaysProvider*>(self)->update(display, DisplaysClient::Description::fromC(*description));
         });
         // clang-format on
     }
 
-    static HaylenResult setPresenceEntry(void* self, HaylenString id, uint32_t presence, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DisplaysClient::kName, "setPresence", {}}, [&] { static_cast<DisplaysProvider*>(self)->setPresence(haylen::core::ContractValues::fromC(id), static_cast<DisplaysClient::Presence>(presence)); });
+    static HaylenResult setPresenceEntry(void* self, HaylenHandle display, uint32_t presence, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DisplaysClient::kName, "setPresence", {}}, [&] { static_cast<DisplaysProvider*>(self)->setPresence(display, static_cast<DisplaysClient::Presence>(presence)); });
     }
 
-    static HaylenResult postInputEntry(void* self, HaylenString id, const HaylenPlatformDisplaysInput* input, HaylenError* error) noexcept {
+    static HaylenResult postInputEntry(void* self, HaylenHandle display, const HaylenPlatformDisplaysInput* input, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DisplaysClient::kName, "postInput", {{input == nullptr ? nullptr : &input->header, HAYLEN_PLATFORM_DISPLAYS_INPUT_TYPE, "haylen.platform.Displays.Input"}}}, [&] {
             haylen::core::ContractChain::requireKnown(input->header.next, static_cast<DisplaysProvider*>(self)->getKnownChains(), DisplaysClient::kName, "postInput");
-            static_cast<DisplaysProvider*>(self)->postInput(haylen::core::ContractValues::fromC(id), DisplaysClient::Input::fromC(*input));
+            static_cast<DisplaysProvider*>(self)->postInput(display, DisplaysClient::Input::fromC(*input));
         });
         // clang-format on
     }
 
-    static void removeEntry(void* self, HaylenString id) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DisplaysClient::kName, "remove", {}}, [&]() noexcept { static_cast<DisplaysProvider*>(self)->remove(haylen::core::ContractValues::fromC(id)); });
+    static HaylenResult removeEntry(void* self, HaylenHandle display, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DisplaysClient::kName, "remove", {}}, [&] { static_cast<DisplaysProvider*>(self)->remove(display); });
     }
 
     [[nodiscard]] static const HaylenPlatformDisplaysTable& getTable() noexcept {

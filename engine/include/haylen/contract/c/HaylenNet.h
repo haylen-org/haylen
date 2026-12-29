@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `3c9a311c4e209076e0fedb38bdbce8d192d634ac79db276c93150adbb03037c1`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1c4922085adb74783cc8f26848b5e715af8946e713ab0f5c67d17e464b620c1e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -498,6 +498,15 @@ static const uint64_t HAYLEN_NET_LOBBIES_SERVER_OPTIONS_TYPE = 0xCDB99C61D5D3848
 // Why a request ended without its whole response.
 enum HaylenNetHttpFailure { HAYLEN_NET_HTTP_FAILURE_NONE = 0, HAYLEN_NET_HTTP_FAILURE_INVALID = 1, HAYLEN_NET_HTTP_FAILURE_UNAVAILABLE = 2, HAYLEN_NET_HTTP_FAILURE_OFFLINE = 3, HAYLEN_NET_HTTP_FAILURE_INTERRUPTED = 4, HAYLEN_NET_HTTP_FAILURE_TLS = 5, HAYLEN_NET_HTTP_FAILURE_TIMEOUT = 6, HAYLEN_NET_HTTP_FAILURE_CANCELLED = 7, HAYLEN_NET_HTTP_FAILURE_TOO_LARGE = 8, HAYLEN_NET_HTTP_FAILURE_REDIRECT = 9, HAYLEN_NET_HTTP_FAILURE_CALLBACK = 10 };
 
+// How a request is sent.
+typedef struct HaylenNetHttpSendOptions {
+    HaylenStruct header;
+    HaylenOwner owner;
+} HaylenNetHttpSendOptions;
+
+// The id of the type of `HaylenNetHttpSendOptions`, the hash of `haylen.net.Http.SendOptions`.
+static const uint64_t HAYLEN_NET_HTTP_SEND_OPTIONS_TYPE = 0x23D888C7C5167133ULL;
+
 // A request to send.
 typedef struct HaylenNetHttpRequest {
     HaylenStruct header;
@@ -681,7 +690,7 @@ typedef struct HaylenNetAuthenticatorTable {
 // A step that the HTTP requests of the app pass through, those of its scripts, its plugins and its files of the network, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.
 typedef struct HaylenNetHttpInterceptorTable {
     // Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor.
-    HaylenResult (*prepare)(void* self, uint64_t request, const HaylenNetHttpRequest* info, HaylenError* error);
+    HaylenResult (*prepare)(void* self, HaylenHandle request, const HaylenNetHttpRequest* info, HaylenError* error);
     // Returns whether the interceptor also takes the requests that download the protected content of the app, whose bytes it never hears. Without it, neither the address of the content server nor a request to it reaches the interceptor, so a sign-in of the app never travels there. The engine asks for each of these requests.
     bool (*hearsContent)(void* self);
     // Hears how a request ended, whether a server or an interceptor answered it. A request whose body its caller streams hands over its status and headers with an empty body.
@@ -804,17 +813,17 @@ static const char HAYLEN_NET_HTTP_SERVICE[] = "haylen.net.Http";
 // The HTTP client of the engine, which sends requests on the event loop through the HTTP stack of each platform and passes each one that is not confidential through the interceptors of `HttpInterceptors`, as the files of the network and every request of plugins do.
 typedef struct HaylenNetHttpTable {
     // Sends a request and answers once on the frame thread with its whole response, which the client holds in memory up to the most bytes of the request.
-    HaylenResult (*send)(void* self, const HaylenNetHttpRequest* info, HaylenCallback done, uint64_t* result, HaylenError* error);
+    HaylenResult (*send)(void* self, const HaylenNetHttpRequest* info, const HaylenNetHttpSendOptions* options, HaylenCallback done, HaylenHandle* result, HaylenError* error);
     // Cancels a request, which then answers with `cancelled`, while a request that already ended stays as it ended.
-    void (*cancel)(void* self, uint64_t request);
+    void (*cancel)(void* self, HaylenHandle request);
     // Sets a header of the request that an interceptor prepares, in place of every header of the same name in any case.
-    HaylenResult (*setHeader)(void* self, uint64_t request, HaylenString name, HaylenString value, HaylenError* error);
+    HaylenResult (*setHeader)(void* self, HaylenHandle request, HaylenString name, HaylenString value, HaylenError* error);
     // Removes every header of a name in any case from the request that an interceptor prepares.
-    HaylenResult (*removeHeader)(void* self, uint64_t request, HaylenString name, HaylenError* error);
+    HaylenResult (*removeHeader)(void* self, HaylenHandle request, HaylenString name, HaylenError* error);
     // Sends the request that an interceptor prepares to another address.
-    HaylenResult (*setUrl)(void* self, uint64_t request, HaylenString url, HaylenError* error);
+    HaylenResult (*setUrl)(void* self, HaylenHandle request, HaylenString url, HaylenError* error);
     // Answers the request that an interceptor prepares with a response of its own, such as one from a cache, so the request reaches no server.
-    HaylenResult (*answer)(void* self, uint64_t request, const HaylenNetHttpResponse* response, HaylenError* error);
+    HaylenResult (*answer)(void* self, HaylenHandle request, const HaylenNetHttpResponse* response, HaylenError* error);
 } HaylenNetHttpTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenNetHttpInterceptorsTable`.

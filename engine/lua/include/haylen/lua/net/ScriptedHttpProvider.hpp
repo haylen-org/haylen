@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `127c2ef9eeb8f3a40a690a71b2963392face0a7332266485c53299b5a1b0f830`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `86c6251dc82f2c44a836f97521adae360c0475834eb59f86738c52e726a5b89a`.
 #pragma once
 
 #include <exception>
@@ -35,20 +35,21 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
         return nameMissing(L, index, {"send", "cancel", "setHeader", "removeHeader", "setUrl", "answer"});
     }
 
-    [[nodiscard]] std::uint64_t send(const haylen::net::HttpClient::Request& info, HaylenCallback done) override {
-        std::uint64_t result{};
+    [[nodiscard]] HaylenHandle send(const haylen::net::HttpClient::Request& info, const haylen::net::HttpClient::SendOptions& options, HaylenCallback done) override {
+        HaylenHandle result{};
         // clang-format off
         runMethod("send", [&](lua_State* L) {
             pushNetHttpRequest(L, info);
+            pushNetHttpSendOptions(L, options);
             haylen::lua::ContractValues::pushCallback(L, done, &callNetHttpAnswer);
-            callMethod(L, 2, 1);
-            result = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+            callMethod(L, 3, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
         });
         // clang-format on
         return result;
     }
 
-    void cancel(std::uint64_t request) noexcept override {
+    void cancel(HaylenHandle request) noexcept override {
         try {
             // clang-format off
             runMethod("cancel", [&](lua_State* L) {
@@ -61,7 +62,7 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
         }
     }
 
-    void setHeader(std::uint64_t request, std::string_view name, std::string_view value) override {
+    void setHeader(HaylenHandle request, std::string_view name, std::string_view value) override {
         // clang-format off
         runMethod("setHeader", [&](lua_State* L) {
             haylen::lua::Stack::push(L, request);
@@ -72,7 +73,7 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
         // clang-format on
     }
 
-    void removeHeader(std::uint64_t request, std::string_view name) override {
+    void removeHeader(HaylenHandle request, std::string_view name) override {
         // clang-format off
         runMethod("removeHeader", [&](lua_State* L) {
             haylen::lua::Stack::push(L, request);
@@ -82,7 +83,7 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
         // clang-format on
     }
 
-    void setUrl(std::uint64_t request, std::string_view url) override {
+    void setUrl(HaylenHandle request, std::string_view url) override {
         // clang-format off
         runMethod("setUrl", [&](lua_State* L) {
             haylen::lua::Stack::push(L, request);
@@ -92,7 +93,7 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
         // clang-format on
     }
 
-    void answer(std::uint64_t request, const haylen::net::HttpClient::Response& response) override {
+    void answer(HaylenHandle request, const haylen::net::HttpClient::Response& response) override {
         // clang-format off
         runMethod("answer", [&](lua_State* L) {
             haylen::lua::Stack::push(L, request);
@@ -138,6 +139,12 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
         lua_setfield(L, -2, "headers");
         haylen::lua::ContractValues::pushBytes(L, value.body);
         lua_setfield(L, -2, "body");
+    }
+
+    static void pushNetHttpSendOptions(lua_State* L, const haylen::net::HttpClient::SendOptions& value) {
+        lua_createtable(L, 0, 1);
+        haylen::lua::ContractValues::pushOwner(L, value.owner);
+        lua_setfield(L, -2, "owner");
     }
 
     [[nodiscard]] static haylen::net::HttpClient::Answer readNetHttpAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

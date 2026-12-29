@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a3747942a75c62f9ecbe73a0f35cf2c29370909bcfa8c0bb0cc3db5b8974dac4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `21b48fcc7ad0a52b7a658746366f2d96d649aeab113bb2c9dd3b08f9f7cbcc51`.
 #pragma once
 
 #include <exception>
@@ -31,7 +31,7 @@ class ScriptedHttpInterceptorProvider final : public haylen::net::HttpIntercepto
         return nameMissing(L, index, {"prepare", "hearsContent", "complete"});
     }
 
-    void prepare(std::uint64_t request, const haylen::net::HttpClient::Request& info) override {
+    void prepare(HaylenHandle request, const haylen::net::HttpClient::Request& info) override {
         // clang-format off
         runMethod("prepare", [&](lua_State* L) {
             haylen::lua::Stack::push(L, request);
