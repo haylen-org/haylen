@@ -30,7 +30,7 @@ namespace haylen::graphics2d {
 
 class Renderer2D;
 
-// Draws a Tiled map. It bakes each block of cells of a tile layer into static batches the first time the block comes into view, so a map of any size opens at the cost of what it shows and lets go of the blocks that left the view long ago once it holds many batches. Before each draw it catches up with the edits of the map, so only the blocks of the cells an edit changed bake again.
+// Draws a Tiled map. It bakes each block of cells of a tile layer into static batches the first time the block comes into view, and a block close to the view ahead of it in a draw that bakes no other, so a view that moves on bakes one block at a time. So a map of any size opens at the cost of what it shows and lets go of the blocks that left the view long ago once it holds many batches. Before each draw it catches up with the edits of the map, so only the blocks of the cells an edit changed bake again.
 class TileMapRenderer2D final {
   public:
     // The most copies of an image that a repeated image layer draws at once.
@@ -121,12 +121,25 @@ class TileMapRenderer2D final {
         bool visible = true;
     };
 
+    // The block that a draw may bake ahead of the view, with its layer and the square of its distance from the view.
+    struct Ahead {
+        const tiled::Layer2D* layer = nullptr;
+        Inherited state{};
+        LayerCache* cache = nullptr;
+        BlockKey key{};
+        bool rows = false;
+        float distance = 0.0F;
+    };
+
     static const DrawOptions& kDefaultOptions;
     static constexpr int kBlockCells = 32;
 
     // The batches that a renderer keeps before it lets go of blocks out of view, a quarter of what the graphics device holds in all, and the draws after which a layer that draws no longer lets go of those it showed last.
     static constexpr std::size_t kMaxKeptBatches = 1024;
     static constexpr std::uint64_t kRestingDraws = 1024;
+
+    // How far around the view a block bakes ahead, as a share of the size of the view.
+    static constexpr float kAhead = 0.25F;
 
     // Returns the draw order that makes a draw standing on `standing` sort by the ground in canvases that sort by depth and in canvases that sort by y.
     [[nodiscard]] static DrawOrder2D groundOrder(const DrawOrder2D& order, float ground, float standing) noexcept;
@@ -159,6 +172,10 @@ class TileMapRenderer2D final {
     // Bakes the cells of a block into one region, or into one for each y that they stand on for `ysort`.
     void bake(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, BlockKey key, bool rows) const;
 
+    // Keeps the waiting block of a layer that lies the closest around the view, and bakes the closest one of all the layers at the end of a draw that baked no other, unless the renderer keeps many batches already.
+    void findAhead(const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, const math::Rect2D& visible, bool rows);
+    void bakeAhead(Renderer2D& renderer);
+
     // Lets go of the blocks that left the view the longest ago while the renderer keeps more batches than its bound.
     void trim();
 
@@ -172,6 +189,9 @@ class TileMapRenderer2D final {
     std::uint64_t revision = 0;
     float tileReach = 0.0F;
     std::uint64_t draws = 0;
+    std::size_t keptBatches = 0;
+    bool baked = false;
+    std::optional<Ahead> ahead;
     std::map<std::pair<std::uint32_t, bool>, LayerCache> caches;
     std::map<std::uint32_t, std::vector<std::size_t>> objectOrders;
     std::vector<SpriteInstance2D> imageCopies;

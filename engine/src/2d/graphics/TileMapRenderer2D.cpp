@@ -98,13 +98,19 @@ std::uint32_t TileMapRenderer2D::animatedTileId(const tiled::Tile2D& tile) const
 
 void TileMapRenderer2D::draw(Renderer2D& renderer, const View& view, const DrawOptions& options) {
     followMap();
+    baked = false;
+    ahead.reset();
     for (const tiled::Layer2D& layer : map->layers) {
         drawTree(renderer, layer, {.origin = options.offset}, view, options);
     }
+
+    bakeAhead(renderer);
 }
 
 void TileMapRenderer2D::drawLayer(Renderer2D& renderer, std::string_view name, const View& view, const DrawOptions& options) {
     followMap();
+    baked = false;
+    ahead.reset();
 
     // The inherited state of a nested layer comes from the groups above it, so the walk starts at the top.
     // clang-format off
@@ -126,6 +132,8 @@ void TileMapRenderer2D::drawLayer(Renderer2D& renderer, std::string_view name, c
     if (!walk(walk, map->layers, {.origin = options.offset})) {
         throw std::invalid_argument("The map has no layer named \"" + std::string(name) + "\".");
     }
+
+    bakeAhead(renderer);
 }
 
 void TileMapRenderer2D::drawTree(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& parent, const View& view, const DrawOptions& options) {
@@ -287,6 +295,33 @@ void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer2D& layer, 
     cache.regions.merge(regions);
 }
 
+// The distance is the way from the edge of the view, so a view that walks finds what it walks toward first.
+void TileMapRenderer2D::findAhead(const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, const math::Rect2D& visible, bool rows) {
+    const math::Vec2 reach = visible.getSize() * kAhead;
+    const math::Rect2D around = math::Rect2D::fromMinMax(visible.getMin() - reach, visible.getMax() + reach);
+    for (const auto& [key, block] : cache.blocks) {
+        if (!block.waiting || !block.bounds.intersects(around)) {
+            continue;
+        }
+
+        const math::Vec2 gap = math::Vec2::max(math::Vec2::max(block.bounds.getMin() - visible.getMax(), visible.getMin() - block.bounds.getMax()), {});
+        const float distance = gap.getLengthSquared();
+        if (!ahead || distance < ahead->distance) {
+            ahead = Ahead{.layer = &layer, .state = state, .cache = &cache, .key = key, .rows = rows, .distance = distance};
+        }
+    }
+}
+
+// Room stays for the blocks that views show, so a renderer near its bound bakes nothing that it would let go of again.
+void TileMapRenderer2D::bakeAhead(Renderer2D& renderer) {
+    if (!ahead || baked || keptBatches > kMaxKeptBatches / 4 * 3) {
+        return;
+    }
+
+    bake(renderer, *ahead->layer, ahead->state, *ahead->cache, ahead->key, ahead->rows);
+    keptBatches += ahead->cache->blocks.at(ahead->key).batches;
+}
+
 // The blocks that the last draw of each layer showed stay, so a view that needs more batches than the bound never bakes in every frame.
 void TileMapRenderer2D::trim() {
     std::size_t kept = 0;
@@ -301,6 +336,7 @@ void TileMapRenderer2D::trim() {
         }
     }
 
+    keptBatches = kept;
     if (kept <= kMaxKeptBatches) {
         return;
     }
@@ -308,7 +344,7 @@ void TileMapRenderer2D::trim() {
     // A quarter of the room goes at once, so a view that moves on trims once in a while.
     std::ranges::sort(unseen, {}, [](const auto& entry) { return entry.first->seen; });
     for (const auto& [block, cache] : unseen) {
-        if (kept <= kMaxKeptBatches / 4 * 3) {
+        if (keptBatches <= kMaxKeptBatches / 4 * 3) {
             return;
         }
 
@@ -316,7 +352,7 @@ void TileMapRenderer2D::trim() {
             cache->regions.erase(held);
         }
 
-        kept -= block->batches;
+        keptBatches -= block->batches;
         block->regions.clear();
         block->batches = 0;
         block->waiting = true;
@@ -341,7 +377,7 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& la
     // Baked batches hold the layer offsets, so only the map origin and the parallax move them at draw time.
     const math::Vec2 shift = state.origin + parallaxOffset(state, view);
     cache.drawn = ++draws;
-    bool baked = false;
+    bool opened = false;
     for (auto& [key, block] : cache.blocks) {
         if (view.visible && !block.bounds.translated(shift).intersects(*view.visible)) {
             continue;
@@ -350,12 +386,15 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& la
         block.seen = draws;
         if (block.waiting) {
             bake(renderer, layer, state, cache, key, options.ysort);
-            baked = true;
+            opened = true;
         }
     }
 
-    if (baked) {
+    if (opened) {
+        baked = true;
         trim();
+    } else if (view.visible) {
+        findAhead(layer, state, cache, view.visible->translated(-shift), options.ysort);
     }
 
     for (const auto& [key, region] : cache.regions) {
