@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `f6fe6b480f451f9127e097e0b5bd1175d14844c4aa680e445c3b5c0f8221ae26`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `b1dd1e4745c130ed59a76d09ef6efe609aa9d0c127b8a30e07c338486e94a531`.
 #pragma once
 
 #include <array>
@@ -133,7 +133,7 @@ class FormatterClient final {
         FormatterClient::DateParts parts{};
         FormatterClient::DateStyle date{};
         FormatterClient::TimeZone timeZone{};
-        std::int32_t offsetMinutes{};
+        std::int32_t offsetSeconds{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenLocalizationFormatterDateOptions toC(const DateOptions& value) noexcept {
@@ -143,7 +143,7 @@ class FormatterClient final {
             result.parts = static_cast<std::uint32_t>(value.parts);
             result.date = static_cast<std::uint32_t>(value.date);
             result.timeZone = static_cast<std::uint32_t>(value.timeZone);
-            result.offsetMinutes = value.offsetMinutes;
+            result.offsetSeconds = value.offsetSeconds;
             return result;
         }
         [[nodiscard]] static DateOptions fromC(const HaylenLocalizationFormatterDateOptions& value) noexcept {
@@ -151,7 +151,7 @@ class FormatterClient final {
             result.parts = static_cast<FormatterClient::DateParts>(value.parts);
             result.date = static_cast<FormatterClient::DateStyle>(value.date);
             result.timeZone = static_cast<FormatterClient::TimeZone>(value.timeZone);
-            result.offsetMinutes = value.offsetMinutes;
+            result.offsetSeconds = value.offsetSeconds;
             result.next = value.header.next;
             return result;
         }

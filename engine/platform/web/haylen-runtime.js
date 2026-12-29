@@ -2672,7 +2672,7 @@ class HaylenFormatter {
 
         let milliseconds = call.seconds * 1000;
         if (call.timeZone === "offset") {
-            milliseconds += call.offsetMinutes * 60000;
+            milliseconds += call.offsetSeconds * 1000;
             format.timeZone = "UTC";
         }
 

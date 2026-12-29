@@ -380,7 +380,7 @@
           "documentation": "The time zone that a moment is written in.",
           "values": [
             {"name": "device", "documentation": "The time zone of the device."},
-            {"name": "offset", "documentation": "A fixed offset from UTC, which `offsetMinutes` gives."}
+            {"name": "offset", "documentation": "A fixed offset from UTC, which `offsetSeconds` gives."}
           ]
         },
         {
@@ -450,7 +450,7 @@
             {"name": "parts", "type": "enum<DateParts>", "documentation": "Which parts of the moment are written."},
             {"name": "date", "type": "enum<DateStyle>", "documentation": "The style of the date, where the parts hold one."},
             {"name": "timeZone", "type": "enum<TimeZone>", "documentation": "The time zone of the moment."},
-            {"name": "offsetMinutes", "type": "i32", "documentation": "The offset from UTC in minutes of the `offset` time zone, from -1080 to 1080."}
+            {"name": "offsetSeconds", "type": "i32", "documentation": "The offset from UTC in seconds of the `offset` time zone, from -64800 to 64800."}
           ]
         },
         {

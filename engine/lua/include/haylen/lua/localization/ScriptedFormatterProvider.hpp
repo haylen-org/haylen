@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4a054a6a1c0c06e5ff6ce380d3f2093f5f549295a5536ffad9f5f2246957110e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f2029702c6899ca248b8c340e50af65cd6264059167c9aedc524512f691428e0`.
 #pragma once
 
 #include <cstddef>
@@ -145,8 +145,8 @@ class ScriptedFormatterProvider final : public haylen::localization::FormatterPr
         lua_setfield(L, -2, "date");
         haylen::lua::Stack::push(L, value.timeZone);
         lua_setfield(L, -2, "timeZone");
-        haylen::lua::Stack::push(L, value.offsetMinutes);
-        lua_setfield(L, -2, "offsetMinutes");
+        haylen::lua::Stack::push(L, value.offsetSeconds);
+        lua_setfield(L, -2, "offsetSeconds");
     }
 
     static void pushLocalizationFormatterNumberOptions(lua_State* L, const haylen::localization::FormatterClient::NumberOptions& value) {

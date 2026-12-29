@@ -208,9 +208,9 @@ std::wstring Formatter::toZone(const Client::DateOptions& options) {
         return {};
     }
 
-    const int minutes = std::abs(options.offsetMinutes);
-    const wchar_t sign = options.offsetMinutes < 0 ? L'-' : L'+';
-    return std::format(L"GMT{}{:02}:{:02}", sign, minutes / 60, minutes % 60);
+    const int seconds = std::abs(options.offsetSeconds);
+    const wchar_t sign = options.offsetSeconds < 0 ? L'-' : L'+';
+    return std::format(L"GMT{}{:02}:{:02}:{:02}", sign, seconds / 3600, seconds / 60 % 60, seconds % 60);
 }
 
 } // namespace haylen::platform::windows

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2be57286b68be973a46bdc39dd22db3a56fe2bf731a2bbea0f215a2a71ecb939`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7f61472d4873d0c3046737207e15f68b0544f068d1c9a900f8d131257a6c1faf`.
 #pragma once
 
 #include <array>
@@ -152,7 +152,7 @@ class FormatterClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "parts", [&] { result.parts = haylen::lua::Stack::read<haylen::localization::FormatterClient::DateParts>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "date", [&] { result.date = haylen::lua::Stack::read<haylen::localization::FormatterClient::DateStyle>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "timeZone", [&] { result.timeZone = haylen::lua::Stack::read<haylen::localization::FormatterClient::TimeZone>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "offsetMinutes", [&] { result.offsetMinutes = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "offsetSeconds", [&] { result.offsetSeconds = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         return result;
     }
 

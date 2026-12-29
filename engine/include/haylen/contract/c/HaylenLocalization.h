@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `c5786b5bd8c39ae992ced1ffed41955a27b393fb49ddcc3a6e1e79e06a2eab61`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `01eb3e52a8ca1bb659c4cfe7850b020b179cac992809f46aa33441244d835f3a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -73,7 +73,7 @@ typedef struct HaylenLocalizationFormatterDateOptions {
     uint32_t parts;
     uint32_t date;
     uint32_t timeZone;
-    int32_t offsetMinutes;
+    int32_t offsetSeconds;
 } HaylenLocalizationFormatterDateOptions;
 
 // The id of the type of `HaylenLocalizationFormatterDateOptions`, the hash of `haylen.localization.Formatter.DateOptions`.

@@ -11,7 +11,7 @@ namespace haylen::localization {
 class FormatterRules final {
   public:
     static constexpr std::uint32_t kMaxFractionDigits = 20;
-    static constexpr int kMaxOffsetMinutes = 18 * 60;
+    static constexpr int kMaxOffsetSeconds = 18 * 3600;
 
     // The language that numbers, dates and lists are written in while an app has no language of its own.
     static constexpr std::string_view kDefaultLanguage = "en";
@@ -24,7 +24,7 @@ class FormatterRules final {
     // A finite number, fraction digits from 0 to 20 or -1 for the default, with the minimum not above the maximum, and a currency of three capital letters for an amount.
     static void checkNumber(double value, const FormatterClient::NumberOptions& options);
 
-    // An offset from -1080 to 1080 minutes for the `offset` time zone.
+    // An offset from -64800 to 64800 seconds for the `offset` time zone.
     static void checkDate(const FormatterClient::DateOptions& options);
 
     // A month from 1 for January to 12.

@@ -286,7 +286,7 @@ int LocalizationBinding::formatDate(lua_State* L) {
 
     options.parts = !date ? haylen::localization::FormatterClient::DateParts::Time : time ? haylen::localization::FormatterClient::DateParts::DateAndTime : haylen::localization::FormatterClient::DateParts::Date;
     options.timeZone = offset ? haylen::localization::FormatterClient::TimeZone::Offset : haylen::localization::FormatterClient::TimeZone::Device;
-    options.offsetMinutes = offset.value_or(0);
+    options.offsetSeconds = offset.value_or(0);
     lua::Stack::push(L, getFormatter(L).formatDate(readLanguage(L, fields), static_cast<std::int64_t>(moment), options));
     return 1;
 }

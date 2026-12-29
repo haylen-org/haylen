@@ -54,7 +54,7 @@ std::string_view Formatter::formatDate(std::string_view language, std::int64_t s
     const auto parts = static_cast<jint>(options.parts);
     const auto style = static_cast<jint>(options.date);
     const jboolean offset = Jni::toBoolean(options.timeZone == Client::TimeZone::Offset);
-    return keep(jni->callText(dateMethod, {{.l = tag.get()}, {.j = seconds}, {.i = parts}, {.i = style}, {.z = offset}, {.i = options.offsetMinutes}}), language);
+    return keep(jni->callText(dateMethod, {{.l = tag.get()}, {.j = seconds}, {.i = parts}, {.i = style}, {.z = offset}, {.i = options.offsetSeconds}}), language);
 }
 
 // The items cross as one JSON array, which Java reads into its list.

@@ -238,7 +238,7 @@ std::string Formatter::substitute(std::string_view pattern, std::string_view fir
 
 localization::Calendar::Fields Formatter::toFields(std::int64_t seconds, const Client::DateOptions& options) {
     if (options.timeZone == Client::TimeZone::Offset) {
-        return localization::Calendar::toFields(seconds, options.offsetMinutes);
+        return localization::Calendar::toFields(seconds, options.offsetSeconds);
     }
 
     return localization::Calendar::toLocalFields(seconds);

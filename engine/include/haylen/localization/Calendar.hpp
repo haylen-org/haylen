@@ -27,8 +27,8 @@ class Calendar final {
 
     [[nodiscard]] static bool isLeapYear(std::int64_t year) noexcept;
 
-    // The fields of the moment in Unix seconds at a fixed offset in minutes from UTC. Throws `std::invalid_argument` for a moment that the offset moves beyond the range of the seconds.
-    [[nodiscard]] static Fields toFields(std::int64_t seconds, int offsetMinutes);
+    // The fields of the moment in Unix seconds at a fixed offset in seconds from UTC. Throws `std::invalid_argument` for a moment that the offset moves beyond the range of the seconds.
+    [[nodiscard]] static Fields toFields(std::int64_t seconds, int offsetSeconds);
 
     // The fields of the moment in Unix seconds in the time zone of the device. Throws `std::invalid_argument` for a moment that the system cannot express in that zone.
     [[nodiscard]] static Fields toLocalFields(std::int64_t seconds);

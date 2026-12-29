@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 597 of the contract.
+The engine follows version 598 of the contract.
 
 ## The context ai
 
@@ -9778,7 +9778,7 @@ The time zone that a moment is written in.
 | Value | Description |
 | --- | --- |
 | `device` | The time zone of the device. |
-| `offset` | A fixed offset from UTC, which `offsetMinutes` gives. |
+| `offset` | A fixed offset from UTC, which `offsetSeconds` gives. |
 
 #### The enum `Formatter.ListType` of localization
 
@@ -9853,7 +9853,7 @@ How `formatDate` writes a moment.
 | `parts` | `enum<DateParts>` | Which parts of the moment are written. |
 | `date` | `enum<DateStyle>` | The style of the date, where the parts hold one. |
 | `timeZone` | `enum<TimeZone>` | The time zone of the moment. |
-| `offsetMinutes` | `i32` | The offset from UTC in minutes of the `offset` time zone, from -1080 to 1080. |
+| `offsetSeconds` | `i32` | The offset from UTC in seconds of the `offset` time zone, from -64800 to 64800. |
 
 #### The struct `Formatter.Calendar` of localization
 

@@ -64,7 +64,7 @@ std::string_view Formatter::formatDate(std::string_view language, std::int64_t s
     NSDateFormatter* formatter = makeDateFormatter(language);
     formatter.dateStyle = options.parts == Client::DateParts::Time ? NSDateFormatterNoStyle : kDateStyles[static_cast<std::size_t>(options.date)];
     formatter.timeStyle = options.parts == Client::DateParts::Date ? NSDateFormatterNoStyle : NSDateFormatterShortStyle;
-    formatter.timeZone = options.timeZone == Client::TimeZone::Offset ? [NSTimeZone timeZoneForSecondsFromGMT:options.offsetMinutes * 60] : NSTimeZone.localTimeZone;
+    formatter.timeZone = options.timeZone == Client::TimeZone::Offset ? [NSTimeZone timeZoneForSecondsFromGMT:options.offsetSeconds] : NSTimeZone.localTimeZone;
 
     NSDate* moment = [NSDate dateWithTimeIntervalSince1970:static_cast<NSTimeInterval>(seconds)];
     result = [formatter stringFromDate:moment].UTF8String;

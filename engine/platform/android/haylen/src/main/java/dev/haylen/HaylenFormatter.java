@@ -10,6 +10,7 @@ import android.icu.text.ListFormatter;
 import android.icu.text.NumberFormat;
 import android.icu.util.Currency;
 import android.icu.util.GregorianCalendar;
+import android.icu.util.SimpleTimeZone;
 import android.icu.util.TimeZone;
 import android.icu.util.ULocale;
 import android.os.Build;
@@ -17,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONException;
 
@@ -72,10 +72,10 @@ final class HaylenFormatter {
         return toBytes(text);
     }
 
-    // Called from the frame thread of the engine, whose date style runs from 0 for the short style to 3 for the full one, and whose moment is in the zone of the device or at a fixed offset in minutes.
-    static byte[] formatDate(byte[] language, long seconds, int parts, int dateStyle, boolean offset, int offsetMinutes) {
+    // Called from the frame thread of the engine, whose date style runs from 0 for the short style to 3 for the full one, and whose moment is in the zone of the device or at a fixed offset in seconds.
+    static byte[] formatDate(byte[] language, long seconds, int parts, int dateStyle, boolean offset, int offsetSeconds) {
         ULocale locale = toLocale(language);
-        TimeZone zone = offset ? TimeZone.getTimeZone(toZone(offsetMinutes)) : TimeZone.getDefault();
+        TimeZone zone = offset ? new SimpleTimeZone(offsetSeconds * 1000, "UTC") : TimeZone.getDefault();
         int date = parts == TIME ? DateFormat.NONE : DateFormat.SHORT - dateStyle;
         int time = parts == DATE ? DateFormat.NONE : DateFormat.SHORT;
         DateFormat format = DateFormat.getDateTimeInstance(new GregorianCalendar(zone, locale), date, time, locale);
@@ -142,11 +142,6 @@ final class HaylenFormatter {
 
     private static ULocale toLocale(byte[] language) {
         return ULocale.forLanguageTag(new String(language, StandardCharsets.UTF_8));
-    }
-
-    private static String toZone(int offsetMinutes) {
-        int minutes = Math.abs(offsetMinutes);
-        return String.format(Locale.ROOT, "GMT%s%02d:%02d", offsetMinutes < 0 ? "-" : "+", minutes / 60, minutes % 60);
     }
 
     private static byte[] toBytes(String text) {

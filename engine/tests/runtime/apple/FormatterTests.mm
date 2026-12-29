@@ -62,7 +62,7 @@ TEST_F(AppleFormatterTest, RoundsTiesAwayFromZeroByTheDigitsThatPeopleRead) {
 
 TEST_F(AppleFormatterTest, WritesDatesAndTellsTheCalendarThroughFoundation) {
     constexpr std::int64_t kMoment = 1791900300;
-    const Client::DateOptions options{.parts = Client::DateParts::Date, .date = Client::DateStyle::Medium, .timeZone = Client::TimeZone::Offset, .offsetMinutes = 0};
+    const Client::DateOptions options{.parts = Client::DateParts::Date, .date = Client::DateStyle::Medium, .timeZone = Client::TimeZone::Offset, .offsetSeconds = 0};
     EXPECT_EQ(formatter.formatDate("en", kMoment, options), "Oct 13, 2026");
     EXPECT_EQ(formatter.getCalendar("de").firstDay, Client::Weekday::Monday);
     EXPECT_EQ(formatter.getCalendar("de").hourCycle, Client::HourCycle::H23);

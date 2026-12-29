@@ -31,7 +31,7 @@ std::string_view Formatter::formatDate(std::string_view language, std::int64_t s
         return cldr.formatDate(language, seconds, options);
     }
 
-    core::Json request{{"kind", "date"}, {"language", language}, {"seconds", seconds}, {"parts", core::EnumNames<Client::DateParts>::name(options.parts)}, {"date", core::EnumNames<Client::DateStyle>::name(options.date)}, {"timeZone", core::EnumNames<Client::TimeZone>::name(options.timeZone)}, {"offsetMinutes", options.offsetMinutes}};
+    core::Json request{{"kind", "date"}, {"language", language}, {"seconds", seconds}, {"parts", core::EnumNames<Client::DateParts>::name(options.parts)}, {"date", core::EnumNames<Client::DateStyle>::name(options.date)}, {"timeZone", core::EnumNames<Client::TimeZone>::name(options.timeZone)}, {"offsetSeconds", options.offsetSeconds}};
     return keepText(std::move(request));
 }
 

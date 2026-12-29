@@ -29,7 +29,7 @@ class CldrFormatterTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::string date(std::string_view language, Client::DateParts parts, Client::DateStyle style = Client::DateStyle::Medium) {
-        return std::string(formatter.formatDate(language, kMoment, {.parts = parts, .date = style, .timeZone = Client::TimeZone::Offset, .offsetMinutes = 0}));
+        return std::string(formatter.formatDate(language, kMoment, {.parts = parts, .date = style, .timeZone = Client::TimeZone::Offset, .offsetSeconds = 0}));
     }
 
     [[nodiscard]] std::string list(std::string_view language, const std::vector<std::string_view>& items, Client::ListType type) {
@@ -134,9 +134,9 @@ TEST_F(CldrFormatterTest, WritesDatesAndTimesInTheStylesOfALanguage) {
     EXPECT_EQ(date("ko", Client::DateParts::Time), "오후 2:05");
     EXPECT_EQ(date("ar", Client::DateParts::Date, Client::DateStyle::Long), "13 أكتوبر 2026");
 
-    const std::string shifted(formatter.formatDate("de", kMoment, {.parts = Client::DateParts::Time, .date = Client::DateStyle::Short, .timeZone = Client::TimeZone::Offset, .offsetMinutes = -300}));
+    const std::string shifted(formatter.formatDate("de", kMoment, {.parts = Client::DateParts::Time, .date = Client::DateStyle::Short, .timeZone = Client::TimeZone::Offset, .offsetSeconds = -18000}));
     EXPECT_EQ(shifted, "09:05");
-    EXPECT_THROW(static_cast<void>(formatter.formatDate("en", kMoment, {.parts = Client::DateParts::Time, .date = Client::DateStyle::Short, .timeZone = Client::TimeZone::Offset, .offsetMinutes = 2000})), core::ContractError);
+    EXPECT_THROW(static_cast<void>(formatter.formatDate("en", kMoment, {.parts = Client::DateParts::Time, .date = Client::DateStyle::Short, .timeZone = Client::TimeZone::Offset, .offsetSeconds = 70000})), core::ContractError);
 }
 
 TEST_F(CldrFormatterTest, JoinsItemsInALanguage) {

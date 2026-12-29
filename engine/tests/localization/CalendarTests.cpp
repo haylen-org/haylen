@@ -26,8 +26,8 @@ TEST(CalendarTest, SplitsAMomentIntoTheFieldsOfAnOffset) {
     const Calendar::Fields before = Calendar::toFields(-3600, 0);
     const std::vector<std::int64_t> fields{before.year, before.month, before.day, before.hour, static_cast<std::int64_t>(before.weekday)};
     EXPECT_EQ(fields, (std::vector<std::int64_t>{1969, 12, 31, 23, 3}));
-    EXPECT_EQ(Calendar::toFields(1791900300, -300).hour, 9);
-    EXPECT_EQ(Calendar::toFields(1791900300, 330).minute, 35);
+    EXPECT_EQ(Calendar::toFields(1791900300, -18000).hour, 9);
+    EXPECT_EQ(Calendar::toFields(1791900300, 19800).minute, 35);
     EXPECT_THROW(static_cast<void>(Calendar::toFields(std::numeric_limits<std::int64_t>::max(), 60)), std::invalid_argument);
 }
 

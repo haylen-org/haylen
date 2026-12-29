@@ -101,7 +101,7 @@ TEST_F(LocalizationFormatTest, FormatsAndPicksPluralFormsFromLua) {
     EXPECT_EQ(fixture.lua("return localization.formatNumber(1234.5, {language = 'en'}) .. ' ' .. localization.formatNumber(0.25, {style = 'percent', language = 'en'}) .. ' ' .. localization.formatNumber(1500, {style = 'compact', language = 'en'})"), "1,234.5 25% 1.5K");
     EXPECT_EQ(fixture.lua("return localization.formatNumber(9.99, {style = 'currency', currency = 'EUR', language = 'de'})"), "9,99 €");
     EXPECT_EQ(fixture.lua("return localization.formatDate(1791900300, {date = 'long', time = true, timeZoneOffset = 0, language = 'en'})"), "October 13, 2026, 2:05\u202FPM");
-    EXPECT_EQ(fixture.lua("return localization.formatDate(1791900300, {date = false, time = true, timeZoneOffset = 60, language = 'de'})"), "15:05");
+    EXPECT_EQ(fixture.lua("return localization.formatDate(1791900300, {date = false, time = true, timeZoneOffset = 3600, language = 'de'})"), "15:05");
     EXPECT_EQ(fixture.lua("return localization.formatList({'a', 'b', 'c'}, {type = 'or', language = 'en'})"), "a, b, or c");
     EXPECT_EQ(fixture.lua("return localization.assetPath('voice/intro.ogg') .. ' ' .. localization.assetPath('voice/outro.ogg')"), "i18n/ru/voice/intro.ogg voice/outro.ogg");
 
@@ -111,7 +111,7 @@ TEST_F(LocalizationFormatTest, FormatsAndPicksPluralFormsFromLua) {
     EXPECT_NE(fixture.lua("localization.formatDate(0, {date = 'tiny'})").find("The date of a date format must be \"short\", \"medium\", \"long\", \"full\", \"month\" or false."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.formatDate(0, {date = false})").find("A date format writes the date, the time or both. Give \"date\" a style or set \"time\" to true."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.formatNumber(1, {style = 'currency', currency = 'euro'})").find("A currency is its ISO 4217 code of three capital letters, such as \"EUR\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("localization.formatDate(0, {timeZoneOffset = 5000})").find("A time zone offset runs from -1080 to 1080 minutes."), std::string::npos);
+    EXPECT_NE(fixture.lua("localization.formatDate(0, {timeZoneOffset = 70000})").find("A time zone offset runs from -64800 to 64800 seconds."), std::string::npos);
 
     for (const char* moment : {"0/0", "math.huge", "-math.huge", "1e300"}) {
         EXPECT_NE(fixture.lua(std::string("localization.formatDate(") + moment + ")").find("A moment to format is a finite number of seconds within the range of 64-bit integers."), std::string::npos) << moment;

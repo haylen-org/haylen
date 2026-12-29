@@ -42,8 +42,8 @@ bool Calendar::isLeapYear(std::int64_t year) noexcept {
 }
 
 // The civil date of a day count since 1970, by the algorithm of the weekdays read the other way.
-Calendar::Fields Calendar::toFields(std::int64_t seconds, int offsetMinutes) {
-    const std::int64_t shift = static_cast<std::int64_t>(offsetMinutes) * 60;
+Calendar::Fields Calendar::toFields(std::int64_t seconds, int offsetSeconds) {
+    const std::int64_t shift = offsetSeconds;
     if ((shift > 0 && seconds > std::numeric_limits<std::int64_t>::max() - shift) || (shift < 0 && seconds < std::numeric_limits<std::int64_t>::min() - shift)) {
         throw std::invalid_argument("The moment is too far from 1970 to shift by the time zone offset.");
     }

@@ -26,8 +26,8 @@ void FormatterRules::checkNumber(double value, const FormatterClient::NumberOpti
 }
 
 void FormatterRules::checkDate(const FormatterClient::DateOptions& options) {
-    if (options.timeZone == FormatterClient::TimeZone::Offset && (options.offsetMinutes < -kMaxOffsetMinutes || options.offsetMinutes > kMaxOffsetMinutes)) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A time zone offset runs from -1080 to 1080 minutes.");
+    if (options.timeZone == FormatterClient::TimeZone::Offset && (options.offsetSeconds < -kMaxOffsetSeconds || options.offsetSeconds > kMaxOffsetSeconds)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A time zone offset runs from -64800 to 64800 seconds.");
     }
 }
 
