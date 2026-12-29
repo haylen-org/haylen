@@ -28,9 +28,11 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/ScreenPointers.hpp"
 #include "haylen/nodes/World.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/UiFixture.hpp"
 
@@ -54,6 +56,7 @@ class Pointer2DTest : public ::testing::Test, public test::UiFixture {
             }
 
             static_cast<void>(graphics().drawTree(*tree));
+            hasView = engine.getService<nodes::ScreenPointers>().getLast() != nullptr;
             if (clip) {
                 renderer.popClip();
             }
@@ -133,6 +136,8 @@ class Pointer2DTest : public ::testing::Test, public test::UiFixture {
     nodes2d::Node2D lid;
     core::LifetimeSource owner;
     std::vector<Pointer2D::Event> heard;
+    // Whether the canvas of the tree stood on the screen for the pointers as it drew.
+    bool hasView = false;
     Pointer2D::Event none{};
 };
 
@@ -205,6 +210,47 @@ TEST_F(Pointer2DTest, HandsAClickToTheComponentThatDrawsOverTheOthers) {
     click({80.0F, 4.0F});
     EXPECT_EQ(findLast(Kind::Click).node, lid);
     EXPECT_EQ(std::ranges::count(takeKinds(), Kind::Click), 1);
+}
+
+// A button of the interface over two nodes takes the clicks that land on it, while beside it the node that draws over the other hears them, and the one below never does.
+TEST_F(Pointer2DTest, LeavesTheInterfaceTheClicksOnItsButtons) {
+    const auto gui = mount(R"({"kind": "button", "id": "play", "text": "Play", "width": 200, "height": 100})");
+    frames(3);
+    const math::Vec2 middle = getBounds(*gui, "play").getCenter();
+    const math::Rect2D area = getEngine().getService<graphics::Viewport>().getVisibleRect();
+    const math::Vec2 under = camera.screenToWorld(middle + area.getMin(), area);
+    const nodes2d::Node2D floor = addSquare({}, {.name = "floor", .position = under}, 400.0F);
+    static_cast<void>(listen(floor));
+    static_cast<void>(listen(addSquare({}, {.name = "table", .position = under}, 400.0F)));
+
+    click(under);
+    EXPECT_EQ(countEvents("play:click"), 1U);
+    EXPECT_TRUE(takeKinds().empty());
+    click(under + math::Vec2{0.0F, 120.0F});
+    EXPECT_EQ(countEvents("play:click"), 1U);
+    EXPECT_EQ(std::ranges::count(heard, Kind::Click, &Pointer2D::Event::kind), 1);
+    EXPECT_EQ(takeClicked(), "table");
+}
+
+// A tree of a thousand nodes without the component gives the pointers no canvas to look through, so a mouse that moves over it walks no node and allocates nothing, until one node of it hears.
+TEST_F(Pointer2DTest, CostsNothingWithoutTheComponent) {
+    for (int index = 0; index < 1000; ++index) {
+        static_cast<void>(addSquare({}, {.position = {static_cast<float>(index % 40) * 20.0F, static_cast<float>(index / 40) * 20.0F}}, 16.0F));
+    }
+
+    for (int step = 0; step < 10; ++step) {
+        mouse(Type::MouseMove, {static_cast<float>(step), 0.0F});
+    }
+
+    {
+        const test::AllocationTracker tracker;
+        mouse(Type::MouseMove, {40.0F, 40.0F});
+        EXPECT_EQ(tracker.getAllocations(), 0U);
+    }
+
+    EXPECT_FALSE(hasView);
+    static_cast<void>(listen(crate));
+    EXPECT_TRUE(hasView);
 }
 
 // A rectangle or a circle around the node takes the pointer where the node draws nothing, in the space of the node, and keeps the place of the node among the draws.
@@ -305,7 +351,7 @@ TEST_F(Pointer2DTest, HearsAnAimOfTheApp) {
     EXPECT_TRUE(graphics().point(*tree, aim, {11.0F, 0.0F}));
     aim.kind = ui::PointerEvent::Kind::Move;
     EXPECT_FALSE(graphics().point(*tree, aim, {500.0F, 0.0F}));
-    EXPECT_EQ(takeKinds(), (std::vector{Kind::Enter, Kind::Press, Kind::Release, Kind::Click, Kind::Move, Kind::Leave}));
+    EXPECT_EQ(takeKinds(), (std::vector{Kind::Enter, Kind::Press, Kind::Release, Kind::Click, Kind::Leave}));
 }
 
 } // namespace haylen::graphics2d

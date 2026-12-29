@@ -306,6 +306,7 @@ Retained trees of 2D nodes with parenting, culling, prefabs and saved descriptio
 | --- | --- | --- | --- |
 | `NOD-001` | Node tree | Tanks of one prefab whose turrets aim at the pointer and wheels turn, culled as the camera pans, added, destroyed, hidden and saved. |  |
 | `NOD-002` | Prefabs in prefabs | A camp file that names the tank file three times and changes each tank, a bigger leader, a scout without a turret and a guard with its barrel up, built over frames and shown once it stands whole, and a save of an older version that loads and names the change that found no node. |  |
+| `NOD-003` | Critters by hand | Ladybugs that lie over each other and follow a drag, a stag beetle that walks its path in steps, a bee that a click spins and two fingers turn and size, and an ant under a bush that lets the press through, with the mouse, fingers, the keys and a gamepad. |  |
 
 #### Camera (CAM)
 
