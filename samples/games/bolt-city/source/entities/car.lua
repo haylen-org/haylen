@@ -14,8 +14,8 @@ Car.restLength = 0.3
 Car.leastLength = 0.12
 Car.mostLength = 0.4
 
--- The speed in meters per second at which a tire slides over the ground from which it smokes, and the one at which it squeals the loudest.
-Car.slide = {smoke = 3.6, loud = 9}
+-- The slip of a tire from which it smokes and squeals, the one at which it squeals the loudest, and the speed of the car in meters per second from which it does.
+Car.slide = {smoke = 0.35, loud = 1, speed = 3}
 
 -- The change of speed in meters per second within a frame that dents the mood of the driver and shakes the picture.
 Car.bump = 3
@@ -64,11 +64,12 @@ function Car:buildVehicle()
         maxPitchRollAngle = math.rad(62),
         wheels = wheels,
         engine = {maxTorque = values.torque},
-        differentials = {{leftWheel = 1, rightWheel = 2, engineTorqueRatio = 0.4}, {leftWheel = 3, rightWheel = 4, engineTorqueRatio = 0.6}},
+        differentials = {{leftWheel = 1, rightWheel = 2, engineTorqueRatio = 1 - values.rear}, {leftWheel = 3, rightWheel = 4, engineTorqueRatio = values.rear}},
         antiRollBars = {{leftWheel = 1, rightWheel = 2}, {leftWheel = 3, rightWheel = 4}},
         steeringSpeed = 1.9,
         highSpeedLock = 0.26,
         highSpeed = 24,
+        tractionControl = values.traction,
     })
     self.body = self.vehicle.body
     self.body.data = {car = self}
@@ -212,7 +213,7 @@ function Car:turnWheels(dt)
         wheel.spin = (wheel.spin + state.angularVelocity * dt) % (2 * math.pi)
         wheel.node.position = wheel.rest + m.vec3(0, Car.restLength - state.suspensionLength, 0)
         wheel.node.rotation = m.fromAxisAngle(m.up(), state.steerAngle) * m.fromAxisAngle(m.vec3(1, 0, 0), -wheel.spin)
-        local sliding = self:slideOf(wheel, state)
+        local sliding = self:slideOf(state)
         self.sliding = math.max(self.sliding, sliding)
         if sliding > Car.slide.smoke then
             self.city.effects:skid(state.contactPoint, dt, wheel.stream)
@@ -220,17 +221,12 @@ function Car:turnWheels(dt)
     end
 end
 
--- The meters per second at which a tire slides over the ground. The push of the engine within one step shows either in the slip along the tire or in the speed that the wheel keeps after it, while a tire that lost its grip shows in both.
-function Car:slideOf(wheel, state)
-    if not state.contact then
+-- How much a tire slides on the ground, along it or across it, which a car that hardly moves does not tell.
+function Car:slideOf(state)
+    if not state.contact or self.speed < Car.slide.speed then
         return 0
     end
-    local body = self.body
-    local velocity = body.linearVelocity + body.angularVelocity:cross(state.contactPoint - body.position)
-    local turn = body.rotation * m.fromAxisAngle(m.up(), state.steerAngle)
-    local along, across = velocity:dot(turn:rotate(m.forward())), velocity:dot(turn:rotate(m.right()))
-    local kept = math.abs(state.angularVelocity * wheel.rest.y - along)
-    return math.max(math.min(kept, math.abs(state.longitudinalSlip * along)), math.abs(across))
+    return math.max(math.abs(state.longitudinalSlip), math.abs(state.lateralSlip))
 end
 
 -- Notes a sudden stop, such as against a wall.

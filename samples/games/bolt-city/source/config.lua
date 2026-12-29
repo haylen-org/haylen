@@ -57,11 +57,11 @@ return {
     traffic = {rich = 14, plain = 8, near = 55, gone = 170, speed = 8.5, turnSpeed = 4.5, gap = 5, sight = 13},
     signals = {go = 9, slow = 2, clear = 1.4},
 
-    -- The cars that a person drives. The box of the chassis has its middle `lift` meters over the ground, and the seat is where the hips of the driver go.
+    -- The cars that a person drives. The share `rear` of the engine drives the rear wheels, and the share `traction` holds the power back before the tires break away: the van and the truck drive all four wheels and keep their line under full gas, while the small car drives its rear wheels alone and slides its tail a little in a hard corner. The box of the chassis has its middle `lift` meters over the ground, and the seat is where the hips of the driver go.
     cars = {
-        van = {mass = 1500, torque = 400, brake = {front = 740, rear = 420}, size = {1.8, 1.45, 4}, lift = 1.3, seat = {-0.42, 0.95, -0.75}, steer = 0.56, model = 'models/cars/van.glb'},
-        compact = {mass = 1000, torque = 245, brake = {front = 390, rear = 240}, size = {1.56, 1.05, 3}, lift = 0.95, seat = {-0.34, 0.6, 0.1}, steer = 0.6, model = 'models/cars/compact.glb'},
-        truck = {mass = 2600, torque = 760, brake = {front = 1000, rear = 620}, size = {2.3, 2, 6}, lift = 1.6, seat = {-0.46, 1.25, -1.6}, steer = 0.52, model = 'models/cars/truck.glb'},
+        van = {mass = 1500, torque = 400, rear = 0.6, brake = {front = 1100, rear = 500}, traction = 1, size = {1.8, 1.45, 4}, lift = 1.3, seat = {-0.42, 0.95, -0.75}, steer = 0.56, model = 'models/cars/van.glb'},
+        compact = {mass = 1000, torque = 320, rear = 1, brake = {front = 640, rear = 220}, traction = 0.2, size = {1.56, 1.05, 3}, lift = 0.95, seat = {-0.34, 0.6, 0.1}, steer = 0.6, model = 'models/cars/compact.glb'},
+        truck = {mass = 2600, torque = 760, rear = 0.6, brake = {front = 2200, rear = 1000}, traction = 1, size = {2.3, 2, 6}, lift = 1.6, seat = {-0.46, 1.25, -1.6}, steer = 0.52, model = 'models/cars/truck.glb'},
     },
 
     -- The tasks: the seconds and the stops of the delivery, the robots to beat at once and in all, the hits that stop the stolen truck and the seconds that a repair takes.
