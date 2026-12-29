@@ -1,4 +1,5 @@
 -- The local server of the Varn and network tests: one Varn HTTP app on 127.0.0.1 that answers JSON requests, measures uploads, streams server-sent events, a download and a body it writes in parts, and echoes WebSocket messages, so these tests never reach the internet. The first test that needs it starts it for every other, on a free port the system picks, and it runs until the app stops.
+local async = require('async')
 local http = require('http')
 local timer = require('haylen.timer')
 
@@ -6,7 +7,11 @@ local localServer = {}
 
 localServer.host = '127.0.0.1'
 localServer.downloadSize = 4 * 1024 * 1024
+localServer.events = 6
 localServer.parts = 4
+
+-- How many milliseconds a stream waits for the answer of its client to one piece.
+localServer.patience = 10000
 
 function localServer.start()
     if localServer.url then
@@ -17,6 +22,8 @@ function localServer.start()
     localServer.requests = 0
     localServer.closes = 0
     localServer.scores = {}
+    localServer.streams = 0
+    localServer.waiting = {}
     localServer.download = string.rep('Varn', localServer.downloadSize // 4)
 
     app:use(function(ctx, next)
@@ -48,13 +55,20 @@ function localServer.start()
 
     app:get('/events', function(ctx)
         local stream = ctx:sse()
-        for tick = 1, 6 do
-            if not stream:send('tick', tostring(tick)):await() then
-                return
-            end
+        localServer.takeTurns(ctx.query.stream, localServer.events, function(tick)
             timer.waitAsync(0.15):await()
-        end
+            return stream:send('tick', tostring(tick)):await()
+        end)
         stream:close()
+    end)
+
+    -- The client answers here once a piece of its stream reached it.
+    app:post('/heard', function(ctx)
+        local turn = localServer.waiting[ctx.query.stream]
+        if turn and turn.piece == tonumber(ctx.query.piece) then
+            turn.resolve(true)
+        end
+        ctx:status(204):send()
     end)
 
     app:get('/download', function(ctx)
@@ -64,12 +78,9 @@ function localServer.start()
     -- Every write goes out as soon as the client takes it, its promise settles then, and the end of the handler ends the body. The URL Loading System of Apple platforms holds back the first bytes of a body whose type it may sniff, which "nosniff" turns off.
     app:get('/parts', function(ctx)
         ctx:type('text/plain'):header('X-Content-Type-Options', 'nosniff')
-        for part = 1, localServer.parts do
-            if not ctx:write('Part ' .. part .. '\n'):await() then
-                return
-            end
-            timer.waitAsync(0.1):await()
-        end
+        localServer.takeTurns(ctx.query.stream, localServer.parts, function(part)
+            return ctx:write('Part ' .. part .. '\n'):await()
+        end)
     end)
 
     app:post('/upload', function(ctx)
@@ -105,6 +116,24 @@ function localServer.start()
     localServer.url = string.format('http://%s:%d', server.host, server.port)
     localServer.ws = string.format('ws://%s:%d/echo', server.host, server.port)
     return localServer
+end
+
+-- Returns the name of a new stream, under which its client answers.
+function localServer.newStream()
+    localServer.streams = localServer.streams + 1
+    return tostring(localServer.streams)
+end
+
+-- Writes the pieces of a stream, each one only after the client answered that the one before reached it. A body that something holds back until its end stops at its first piece, however fast or slow the machine is.
+function localServer.takeTurns(stream, count, write)
+    for piece = 1, count do
+        local heard, resolve = async.deferred()
+        localServer.waiting[stream] = {piece = piece, resolve = resolve}
+        if not write(piece) or not async.timeout(heard, localServer.patience):await() then
+            break
+        end
+    end
+    localServer.waiting[stream] = nil
 end
 
 return localServer
