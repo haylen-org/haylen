@@ -12,7 +12,7 @@ class SystemScrollTests : TestProjectCase() {
         // The milliseconds that a calm and a quick flick take over the same way.
         val DURATIONS = listOf(150, 100)
         const val LEAST_HEIGHTS = 0.5
-        val TOLD = Regex("""flung (\d+\.\d+) heights, .* in (\d+\.\d+) seconds""")
+        val TOLD = Regex("""flung (\d+\.\d+) heights .* in (\d+\.\d+) seconds""")
     }
 
     private class Fling(val heights: Double, val seconds: Double)

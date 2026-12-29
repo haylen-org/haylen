@@ -13,7 +13,7 @@ import dev.haylen.plugin.HaylenViewRequest
 import kotlin.math.abs
 import org.json.JSONObject
 
-// The view `rows` of the demo, a long list in a `RecyclerView`, which shows only in the `layered` mode. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds after the finger lifted in which it covered nine tenths of that way.
+// The view `rows` of the demo, a long list in a `RecyclerView`, which shows only in the `layered` mode. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds that it took from half to nine tenths of that way, which depend on no moment in which the finger lifted.
 class NativeDemoRowsView private constructor(private val request: HaylenViewRequest) : HaylenView {
     private val list = RecyclerView(request.context())
 
@@ -53,8 +53,8 @@ class NativeDemoRowsView private constructor(private val request: HaylenViewRequ
     // Follows the way of the list from the moment the finger drags it until it rests after its fling.
     private class Listener(private val request: HaylenViewRequest) : RecyclerView.OnScrollListener() {
         private val samples = mutableListOf<Sample>()
-        // When the finger lifted and the list went on by itself, or nothing while the finger drags it.
-        private var lifted: Long? = null
+        // Whether the finger lifted and the list went on by itself.
+        private var flung = false
 
         override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
             if (samples.isNotEmpty()) {
@@ -67,9 +67,9 @@ class NativeDemoRowsView private constructor(private val request: HaylenViewRequ
                 RecyclerView.SCROLL_STATE_DRAGGING -> {
                     samples.clear()
                     samples.add(Sample(SystemClock.uptimeMillis(), 0))
-                    lifted = null
+                    flung = false
                 }
-                RecyclerView.SCROLL_STATE_SETTLING -> lifted = SystemClock.uptimeMillis()
+                RecyclerView.SCROLL_STATE_SETTLING -> flung = true
                 RecyclerView.SCROLL_STATE_IDLE -> {
                     report(recyclerView.height)
                     samples.clear()
@@ -78,21 +78,29 @@ class NativeDemoRowsView private constructor(private val request: HaylenViewRequ
         }
 
         private fun report(height: Int) {
-            val start = lifted
-            if (samples.isEmpty() || start == null || height == 0) {
+            val distance = abs(samples.lastOrNull()?.way ?: 0)
+            if (!flung || distance == 0 || height == 0) {
                 return
             }
 
-            val distance = abs(samples.last().way)
-            val reached = samples.first { abs(it.way) >= distance * PART }
-            val seconds = maxOf(0L, reached.time - start) / 1000.0
+            val seconds = (reach(distance * TO) - reach(distance * FROM)) / 1000.0
             request.emit("rested", JSONObject().put("heights", distance / height.toDouble()).put("seconds", seconds))
+        }
+
+        // The time in milliseconds at which the list reached a way, on the line between the two samples around it.
+        private fun reach(way: Double): Double {
+            val index = samples.indexOfFirst { abs(it.way) >= way }
+            val before = samples[index - 1]
+            val after = samples[index]
+            return before.time + (after.time - before.time) * (way - abs(before.way)) / (abs(after.way) - abs(before.way))
         }
     }
 
     companion object {
         private const val ROWS = 400
-        private const val PART = 0.9
+        // The parts of the way whose times tell the pace of a fling, since the last pixels crawl for as long as the system lets them.
+        private const val FROM = 0.5
+        private const val TO = 0.9
 
         fun make(request: HaylenViewRequest): HaylenView? {
             if (request.mode() != "layered") {

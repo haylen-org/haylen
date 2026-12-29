@@ -57,7 +57,7 @@ class SystemScrollTests: TestProjectCase {
         start.press(forDuration: 0, thenDragTo: end, withVelocity: XCUIGestureVelocity(speed), thenHoldForDuration: 0)
         waitUntil("The line \"\(line.label)\" tells of no new fling.") { line.label != before }
 
-        let told = try XCTUnwrap(line.label.firstMatch(of: /flung (\d+\.\d+) heights, .* in (\d+\.\d+) seconds/), "The line \"\(line.label)\" tells no way and no time.")
+        let told = try XCTUnwrap(line.label.firstMatch(of: /flung (\d+\.\d+) heights .* in (\d+\.\d+) seconds/), "The line \"\(line.label)\" tells no way and no time.")
         return (heights: try XCTUnwrap(Double(told.1)), seconds: try XCTUnwrap(Double(told.2)))
     }
 }

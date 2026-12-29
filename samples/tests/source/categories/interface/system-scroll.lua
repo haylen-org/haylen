@@ -1,4 +1,4 @@
--- A list of the GUI beside a list of the system, a scroll view of UIKit or a `RecyclerView` of Android that the plugin "native-demo" adds, with the same height, so a person flicks both and compares them. A line under each list tells how far the last flick moved it in heights of the list and how fast it covered most of that way once the finger lifted.
+-- A list of the GUI beside a list of the system, a scroll view of UIKit or a `RecyclerView` of Android that the plugin "native-demo" adds, with the same height, so a person flicks both and compares them. A line under each list tells how far the last flick moved it in heights of the list and how fast it went over the later part of that way.
 local datetime = require('datetime')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -7,32 +7,44 @@ local ui = require('haylen.ui')
 local Test = require('harness.test')
 local layout = require('categories.interface.layout')
 
--- The way of the list with one flick, from the place where it stood as the finger landed, and the time since the finger lifted. The drag counts along, since a quick flick may land, move and lift within one frame, where nobody sees the list between its drag and its fling.
+-- The way of the list with one flick, from the place where it stood as the finger landed. The drag counts along, since a quick flick may land, move and lift within one frame, where nobody sees the list between its drag and its fling.
 local Fling = haylen.class('Fling')
 
--- The part of the way whose time tells the pace of a fling, since the last pixels crawl for as long as each system lets them.
-Fling.part = 0.9
+-- The parts of the way whose times tell the pace of a fling. The way between them depends on no frame in which the finger lifted, and the last pixels crawl for as long as each system lets them.
+Fling.from = 0.5
+Fling.to = 0.9
 
 function Fling:init(offset)
     self.start = offset
     self.time = 0
-    self.samples = {}
+    self.samples = {{time = 0, way = 0}}
 end
 
--- The first sample comes in the frame in which the finger lifted, so the time starts there.
+-- A list that stands still keeps one sample, however long it rests.
 function Fling:add(offset, dt)
-    self.time = #self.samples > 0 and self.time + dt or 0
-    self.samples[#self.samples + 1] = {time = self.time, offset = offset}
+    self.time = self.time + dt
+    local last, way = self.samples[#self.samples], math.abs(offset - self.start)
+    if way == last.way then
+        last.time = self.time
+    else
+        self.samples[#self.samples + 1] = {time = self.time, way = way}
+    end
 end
 
--- The distance in units and the seconds after the finger lifted in which the list covered nine tenths of it.
-function Fling:measure()
-    local distance = math.abs(self.samples[#self.samples].offset - self.start)
-    for _, sample in ipairs(self.samples) do
-        if math.abs(sample.offset - self.start) >= distance * Fling.part then
-            return distance, sample.time
+-- The time at which the list reached a way, on the line between the two samples around it, since a slow device shows few frames of a fling.
+function Fling:reach(way)
+    for index = 2, #self.samples do
+        local before, after = self.samples[index - 1], self.samples[index]
+        if after.way >= way then
+            return before.time + (after.time - before.time) * (way - before.way) / (after.way - before.way)
         end
     end
+end
+
+-- The distance in units and the seconds that the list took from the first part of it to the second.
+function Fling:measure()
+    local distance = self.samples[#self.samples].way
+    return distance, distance > 0 and self:reach(distance * Fling.to) - self:reach(distance * Fling.from) or 0
 end
 
 local SystemScroll = haylen.class('SystemScroll', Test)
@@ -82,10 +94,10 @@ function SystemScroll:enter()
     input.on('touchEnded', function() self.lifted = true end, {owner = self})
 end
 
--- Follows the list of the GUI from the frame in which the finger lifts until it rests.
+-- Follows the list of the GUI from the frame in which the finger lands until it rests.
 function SystemScroll:update(dt)
     SystemScroll.super.update(self, dt)
-    if self.fling and self.lifted then
+    if self.fling then
         self.fling:add(self.list.scrollOffset, haylen.unscaledDelta())
     end
 
@@ -113,7 +125,7 @@ function SystemScroll:heardSystem(event)
 end
 
 function SystemScroll.describe(owner, heights, seconds)
-    return string.format('The list of the %s flung %.2f heights, nine tenths of them in %.2f seconds.', owner, heights, seconds)
+    return string.format('The list of the %s flung %.2f heights and went from half to nine tenths of them in %.2f seconds.', owner, heights, seconds)
 end
 
 return SystemScroll

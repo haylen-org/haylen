@@ -3,22 +3,26 @@ import Foundation
 #if os(iOS) || os(visionOS)
 import UIKit
 
-// The view `rows` of the demo, a long list in a scroll view of UIKit, which shows only in the `layered` mode. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds after the finger lifted in which it covered nine tenths of that way.
+// The view `rows` of the demo, a long list in a scroll view of UIKit, which shows only in the `layered` mode. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds that it took from half to nine tenths of that way, which depend on no moment in which the finger lifted.
 @MainActor
 final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
     private static let rows = 400
-    private static let part = 0.9
+    // The parts of the way whose times tell the pace of a fling, since the last pixels crawl for as long as the system lets them.
+    private static let from = 0.5
+    private static let to = 0.9
 
     private struct Sample {
         let time: TimeInterval
-        let offset: CGFloat
+        let way: Double
     }
 
     private let request: HaylenViewRequest
     private let scroll = UIScrollView()
     private var samples: [Sample] = []
-    // When the finger lifted and the list went on by itself, or nothing while the finger drags it.
-    private var lifted: TimeInterval?
+    // Where the list stood as the finger began to drag it.
+    private var start: CGFloat = 0
+    // Whether the finger lifted and the list went on by itself.
+    private var flung = false
 
     private init(request: HaylenViewRequest) {
         self.request = request
@@ -66,12 +70,13 @@ final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         samples = []
-        lifted = nil
+        start = scrollView.contentOffset.y
+        flung = false
         add(scrollView)
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        lifted = decelerate ? CACurrentMediaTime() : nil
+        flung = decelerate
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -81,17 +86,24 @@ final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        guard let first = samples.first, let last = samples.last, let lifted, scrollView.bounds.height > 0 else {
+        guard flung, let distance = samples.last?.way, distance > 0, scrollView.bounds.height > 0 else {
             return
         }
-        let distance = abs(last.offset - first.offset)
-        let reached = samples.first { abs($0.offset - first.offset) >= distance * Self.part } ?? last
+        let seconds = reach(distance * Self.to) - reach(distance * Self.from)
         samples = []
-        request.emit("rested", data: ["heights": distance / scrollView.bounds.height, "seconds": max(0, reached.time - lifted)])
+        request.emit("rested", data: ["heights": distance / Double(scrollView.bounds.height), "seconds": seconds])
+    }
+
+    // The time at which the list reached a way, on the line between the two samples around it.
+    private func reach(_ way: Double) -> TimeInterval {
+        let index = samples.firstIndex { $0.way >= way } ?? samples.count - 1
+        let before = samples[index - 1]
+        let after = samples[index]
+        return before.time + (after.time - before.time) * (way - before.way) / (after.way - before.way)
     }
 
     private func add(_ scrollView: UIScrollView) {
-        samples.append(Sample(time: CACurrentMediaTime(), offset: scrollView.contentOffset.y))
+        samples.append(Sample(time: CACurrentMediaTime(), way: Double(abs(scrollView.contentOffset.y - start))))
     }
 }
 #else
