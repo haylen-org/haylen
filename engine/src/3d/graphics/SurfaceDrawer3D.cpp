@@ -269,6 +269,11 @@ void SurfaceDrawer3D::drawSurface(const ViewState3D& view, const DrawItem3D& dra
 
     // The blocks of the view and the material and the bindings go again with every pipeline, since a device may lose them with the pipeline before.
     const gpu::Device::Pipeline pipeline = choosePipeline(view, mesh, material, meshState, bits);
+    if (ViewState3D::awaitsReflectionEnvironment(view, material)) {
+        shared.pipelineWaits.add();
+        return;
+    }
+
     if (pipeline != applied.pipeline) {
         if (shared.leavesOut(pipeline)) {
             pipelines.reportRefusal(variants.getSurfaceShader(material), meshState, bits, pipeline);

@@ -118,6 +118,11 @@ const ViewState3D::ReflectionEnvironment* ViewState3D::findReflectionEnvironment
     return found != view.reflectionEnvironments.end() && found->bake ? &*found : nullptr;
 }
 
+bool ViewState3D::awaitsReflectionEnvironment(const ViewState3D& view, const Material3D& material) noexcept {
+    const std::optional<lighting3d::Environment3D>& environment = material.getOptions().reflectionEnvironment;
+    return environment && std::ranges::any_of(view.reflectionEnvironments, [&environment](const ReflectionEnvironment& reflection) { return reflection.awaited && reflection.environment == *environment; });
+}
+
 // The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level. A view of a part of an image, whose projection enlarges the part, measures the share on the whole image, so the tiles of a capture and the pixel of a pick draw the levels of the whole view.
 float ViewState3D::getProjectionScale(const ViewState3D& view) noexcept {
     const math::Mat4& projection = view.grouped ? view.groupProjection : view.projection;

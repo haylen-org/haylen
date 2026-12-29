@@ -188,6 +188,9 @@ std::uint64_t ViewReadiness3D::getMaterialKey(const Material3D& material) {
         key.mix(trait ? std::uint64_t{1} : std::uint64_t{0});
     }
 
+    // The sky that a material reflects bakes through programs of its kind.
+    key.mix(options.reflectionEnvironment ? static_cast<std::uint64_t>(options.reflectionEnvironment->getOptions().sky) + 1 : std::uint64_t{0});
+
     // The passes of the views pick the surfaces that they draw by these names.
     for (const std::string& tag : options.tags) {
         key.mix(tag);

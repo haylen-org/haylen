@@ -194,6 +194,9 @@ struct ViewState3D {
         lighting3d::Environment3D environment;
         std::optional<EnvironmentBaker3D::Bake> bake{};
         bool listed = false;
+
+        // Whether its first bake waits for its programs, until which the surfaces that reflect it stay out of the view.
+        bool awaited = false;
         LightsBlock3D lights{};
         graphics::Buffer buffer{};
         std::optional<LightsBlock3D> written{};
@@ -762,6 +765,7 @@ struct ViewState3D {
     [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
     static void takeReflectionEnvironment(ViewState3D& view, const lighting3d::Environment3D& environment);
     [[nodiscard]] static const ReflectionEnvironment* findReflectionEnvironment(const ViewState3D& view, const Material3D& material) noexcept;
+    [[nodiscard]] static bool awaitsReflectionEnvironment(const ViewState3D& view, const Material3D& material) noexcept;
     [[nodiscard]] static const Camera3D& getSightCamera(const ViewState3D& view) noexcept;
     [[nodiscard]] static float getProjectionScale(const ViewState3D& view) noexcept;
     [[nodiscard]] static float getShare(const ViewState3D& view, const math::Sphere3D& bounds, float scale) noexcept;

@@ -1492,12 +1492,16 @@ TEST_F(Renderer3DTest, BakesTheReflectionEnvironmentOfMaterialsOnceForAllOfThem)
     // A sky of one color of 16 pixels draws its six faces and filters the two levels of its reflection cube once for both materials.
     lighting3d::Environment3D studio = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .resolution = 16});
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.reflectionEnvironment = studio})));
-    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.reflectionEnvironment = studio})));
-    fixture.frames(1);
-    EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain + 6U + 12U);
-
-    fixture.frames(1);
-    EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain);
+    const MeshInstance3D last = addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.reflectionEnvironment = studio}));
+    std::ptrdiff_t bakes = 0;
+    // clang-format off
+    ASSERT_TRUE(fixture.frameUntil([&] {
+        bakes += std::ranges::count(getGpu().getLastFrame().passes, "haylen-environment3d-pass", &gpu::NullDevice::PassRecord::label);
+        return getGpu().getLastFrame().passes.size() == plain && !world->isAwaitingPipelines(last) && bakes > 0;
+    }));
+    // clang-format on
+    EXPECT_EQ(bakes, 6 + 12);
+    EXPECT_EQ(getRenderer().getStats().instances, 3U);
     const int stillWrites = getGpu().getLastFrame().bufferWrites;
 
     lighting3d::Environment3D::Options options = studio.getOptions();

@@ -1212,6 +1212,28 @@ TEST_F(Renderer3DViewsTest, KeepsTheMeshOfAnObjectUntilTheProgramsOfTheNextOneCo
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A surface that reflects a sky of its own never shows without it, so one that comes into a world that shows waits for the programs of that sky as for its own, and the first picture of a world waits for them too.
+TEST_F(Renderer3DViewsTest, HoldsASurfaceUntilTheSkyThatItReflectsCanBake) {
+    using Sky = lighting3d::Environment3D::Sky;
+    const graphics::Texture image = fixture.engine().getGraphics().createTexture(4, 2, math::Color::white());
+    const Material3D plain = Material3D::create({.reflectionEnvironment = lighting3d::Environment3D::create({.sky = Sky::Color, .resolution = 16})});
+    const Material3D mirror = Material3D::create({.reflectionEnvironment = lighting3d::Environment3D::create({.sky = Sky::Panorama, .texture = image, .resolution = 16})});
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, plain));
+    ASSERT_TRUE(showsWorld());
+
+    getGpu().holdPipelines(true);
+    const MeshInstance3D arrival = addAt({1.0F, 0.0F, 0.0F}, mirror);
+    for (int frame = 0; frame < 4; ++frame) {
+        fixture.frames(1);
+        EXPECT_TRUE(world->isAwaitingPipelines(arrival)) << frame;
+        EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1) << "The view went blank.";
+    }
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([this, arrival] { return !world->isAwaitingPipelines(arrival); }));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The first shadows of a view change the programs of every surface, so the surfaces draw on without them until those programs compiled.
 TEST_F(Renderer3DViewsTest, BringsTheFirstShadowsOnceTheProgramsOfEverySurfaceCompiled) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));

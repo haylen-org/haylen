@@ -44,6 +44,7 @@ void ProbeFaces3D::prepareReflectionEnvironments(ViewState3D& view) {
     std::erase_if(view.reflectionEnvironments, [](const ViewState3D::ReflectionEnvironment& reflection) { return !reflection.listed; });
     for (ViewState3D::ReflectionEnvironment& reflection : view.reflectionEnvironments) {
         reflection.bake = environments.request(reflection.environment, SkySight3D::find(*view.world, reflection.environment.getOptions(), ViewState3D::getSkyEye(view)), shared.frame);
+        reflection.awaited = !reflection.bake && environments.isCompiling(reflection.environment);
         view.digest = ViewState3D::fold(view.digest, reflection.bake ? reflection.bake->revision : 0U);
     }
 }
