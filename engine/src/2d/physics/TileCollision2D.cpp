@@ -254,7 +254,7 @@ void TileCollision2D::update() {
         }
     }
 
-    // A layer traces its regions once for every cell that changed, such as those that an explosion takes.
+    // A layer traces each block once however many of its cells changed, such as those that an explosion takes.
     for (auto& [id, entry] : entries) {
         if (entry.tiles && entry.body.isValid()) {
             entry.tiles->update();

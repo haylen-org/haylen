@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <numeric>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -11,6 +12,9 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Random.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
 
@@ -48,6 +52,17 @@ class TileLayerCollision2DTest : public ::testing::Test {
         }
 
         return result;
+    }
+
+    // Returns the area that the outlines of the body fill, where holes subtract, and fails for an outline that does not close.
+    [[nodiscard]] float filledArea() const {
+        float area = 0.0F;
+        for (const Body2D::Outline& outline : floor.getOutlines()) {
+            EXPECT_TRUE(outline.closed);
+            area += math::Geometry2D::signedArea(outline.points);
+        }
+
+        return area;
     }
 
     void fillRow(int row, int first, int last) {
@@ -95,7 +110,6 @@ TEST_F(TileLayerCollision2DTest, MergesTouchingCellsAndTracesHoles) {
     fillRow(2, 0, 2);
     collision.setCell(6, 0, {.full = true});
     collision.update();
-    EXPECT_EQ(collision.getRegionCount(), 2U);
 
     const std::vector<Body2D::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 3U);
@@ -132,23 +146,20 @@ TEST_F(TileLayerCollision2DTest, CellsTouchingAtACornerKeepSeparateLoops) {
     collision.setCell(0, 0, {.full = true});
     collision.setCell(1, 1, {.full = true});
     collision.update();
-    EXPECT_EQ(collision.getRegionCount(), 1U);
     const std::vector<Body2D::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 2U);
     EXPECT_EQ(loops[0].points.size(), 4U);
     EXPECT_EQ(loops[1].points.size(), 4U);
 }
 
-TEST_F(TileLayerCollision2DTest, SplitsAndJoinsRegionsWhenCellsChange) {
+TEST_F(TileLayerCollision2DTest, SplitsAndJoinsOutlinesWhenCellsChange) {
     fillRow(4, 0, 9);
     collision.update();
-    EXPECT_EQ(collision.getRegionCount(), 1U);
     EXPECT_TRUE(world.raycast(math::Ray2D::between({5.5F * kCell, 3.0F * kCell}, {5.5F * kCell, 6.0F * kCell})).has_value());
 
     // Digging a cell splits the floor into two loops and opens a gap that rays pass.
     collision.setCell(5, 4, {});
     collision.update();
-    EXPECT_EQ(collision.getRegionCount(), 2U);
     EXPECT_EQ(floor.getOutlines().size(), 2U);
     EXPECT_FALSE(world.raycast(math::Ray2D::between({5.5F * kCell, 3.0F * kCell}, {5.5F * kCell, 6.0F * kCell})).has_value());
 
@@ -156,7 +167,6 @@ TEST_F(TileLayerCollision2DTest, SplitsAndJoinsRegionsWhenCellsChange) {
     collision.setCell(5, 4, {.full = true});
     collision.setCell(2, 3, {.full = true});
     collision.update();
-    EXPECT_EQ(collision.getRegionCount(), 1U);
     const std::vector<Body2D::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 1U);
     EXPECT_EQ(loops[0].points.size(), 8U);
@@ -167,7 +177,6 @@ TEST_F(TileLayerCollision2DTest, MergesSlopesWithTheGround) {
     fillRow(1, 0, 2);
     collision.setCell(1, 0, {.outlines = {{{kCell, kCell}, {kCell * 2.0F, 0.0F}, {kCell * 2.0F, kCell}}}});
     collision.update();
-    EXPECT_EQ(collision.getRegionCount(), 1U);
     const std::vector<Body2D::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 1U);
     EXPECT_EQ(loops[0].points.size(), 7U);
@@ -176,7 +185,6 @@ TEST_F(TileLayerCollision2DTest, MergesSlopesWithTheGround) {
     // A lone triangle has too few corners for a loop and stays a polygon.
     collision.setCell(8, 0, {.outlines = {{{8.0F * kCell, kCell}, {9.0F * kCell, 0.0F}, {9.0F * kCell, kCell}}}});
     collision.update();
-    EXPECT_EQ(collision.getRegionCount(), 2U);
     std::vector<Body2D> found;
     world.queryPoint({8.8F * kCell, 0.8F * kCell}, found);
     ASSERT_EQ(found.size(), 1U);
@@ -203,7 +211,6 @@ TEST_F(TileLayerCollision2DTest, KeepsTheShapesOfTheOtherCellsWhileOneIsDug) {
     collision.update();
     placeSensor(40);
     collision.update();
-    ASSERT_EQ(collision.getRegionCount(), 11U);
 
     collision.setCell(20, 9, {});
     collision.setCell(6, 4, {});
@@ -211,7 +218,6 @@ TEST_F(TileLayerCollision2DTest, KeepsTheShapesOfTheOtherCellsWhileOneIsDug) {
     placeSensor(0);
     collision.setCell(0, 0, {});
     collision.update();
-    EXPECT_EQ(collision.getRegionCount(), 11U);
 
     // clang-format off
     const auto holds = [&](int column, int row) {
@@ -247,7 +253,6 @@ TEST_F(TileLayerCollision2DTest, KeepsTheOutlinesThatADugTileLeavesAsTheyWere) {
     }
 
     collision.update();
-    ASSERT_EQ(collision.getRegionCount(), 1U);
     const std::vector<const CollisionShape2D*> before = shapes();
     ASSERT_EQ(before.size(), 26U);
 
@@ -263,6 +268,69 @@ TEST_F(TileLayerCollision2DTest, KeepsTheOutlinesThatADugTileLeavesAsTheyWere) {
     const std::vector<const CollisionShape2D*> wider = shapes();
     EXPECT_EQ(wider.size(), 27U);
     EXPECT_EQ(std::ranges::count_if(after, [&wider](const CollisionShape2D* shape) { return std::ranges::find(wider, shape) != wider.end(); }), 26);
+}
+
+// A dug tile costs the blocks that it touches, however large the ground is.
+TEST_F(TileLayerCollision2DTest, TracesOnlyTheBlocksAroundAChangedCell) {
+    for (int row = 0; row < 200; ++row) {
+        fillRow(row, 0, 199);
+    }
+
+    EXPECT_GE(collision.update(), 49U);
+    EXPECT_EQ(collision.update(), 0U);
+    EXPECT_NEAR(filledArea() / (kCell * kCell), 40000.0F, 0.1F);
+
+    collision.setCell(100, 100, {});
+    EXPECT_EQ(collision.update(), 1U);
+    collision.setCell(127, 110, {});
+    EXPECT_EQ(collision.update(), 2U);
+    collision.setCell(128, 128, {});
+    EXPECT_EQ(collision.update(), 4U);
+    EXPECT_NEAR(filledArea() / (kCell * kCell), 39997.0F, 0.1F);
+}
+
+// Ground of tiles, slopes and caves without an order comes out as closed outlines of its whole area, whatever lines between the blocks they pass, and stays so while tiles come and go.
+TEST_F(TileLayerCollision2DTest, JoinsTheOutlinesOfTheBlocksIntoTheWholeGround) {
+    constexpr int kSide = 80;
+    math::Random random(7);
+    std::vector<float> areas(static_cast<std::size_t>(kSide) * kSide, 0.0F);
+    // clang-format off
+    const auto change = [&](int column, int row) {
+        const auto corner = math::Vec2{static_cast<float>(column), static_cast<float>(row)} * kCell;
+        const int kind = random.range(0, 9);
+        TileLayerCollision2D::Cell cell;
+        float area = 0.0F;
+        if (kind < 5) {
+            cell.full = true;
+            area = 1.0F;
+        } else if (kind < 8) {
+            cell.outlines.push_back({corner + math::Vec2{0.0F, kCell}, corner + math::Vec2{kCell, kind == 5 ? 0.0F : kCell * 0.5F}, corner + math::Vec2{kCell, kCell}});
+            area = kind == 5 ? 0.5F : 0.25F;
+        }
+
+        collision.setCell(column - kSide / 2, row - kSide / 2, {});
+        for (math::Polygon2D::Outline& outline : cell.outlines) {
+            for (math::Vec2& point : outline) {
+                point -= math::Vec2{kSide / 2, kSide / 2} * kCell;
+            }
+        }
+        collision.setCell(column - kSide / 2, row - kSide / 2, std::move(cell));
+        areas[static_cast<std::size_t>(row) * kSide + static_cast<std::size_t>(column)] = area;
+    };
+    // clang-format on
+    for (int row = 0; row < kSide; ++row) {
+        for (int column = 0; column < kSide; ++column) {
+            change(column, row);
+        }
+    }
+
+    for (int round = 0; round < 12; ++round) {
+        collision.update();
+        EXPECT_NEAR(filledArea() / (kCell * kCell), std::accumulate(areas.begin(), areas.end(), 0.0F), 0.5F) << round;
+        for (int count = 0; count < 20; ++count) {
+            change(random.range(0, kSide - 1), random.range(0, kSide - 1));
+        }
+    }
 }
 
 // The crates that sleep on a long ground sleep on without a word while the player digs far from them, and only what stands near the hole hears it.
@@ -306,12 +374,10 @@ TEST_F(TileLayerCollision2DTest, RemovesTheSeparateChildrenOfACellThatChanges) {
     const CollisionShape2D::Child sensor{.shape = CollisionShape2D::make(CollisionShape2D::Box{{kCell, kCell}}), .position = {kCell * 0.5F, kCell * 0.5F}, .sensor = true};
     collision.setCell(0, 0, {.parts = {sensor}});
     collision.update();
-    EXPECT_EQ(collision.getRegionCount(), 0U);
     EXPECT_EQ(kinds(), std::vector{CollisionShape2D::Kind::Box});
     collision.setCell(0, 0, {.full = true});
     collision.update();
     EXPECT_EQ(kinds(), std::vector{CollisionShape2D::Kind::Chain});
-    EXPECT_EQ(collision.getRegionCount(), 1U);
 }
 
 } // namespace haylen::physics2d

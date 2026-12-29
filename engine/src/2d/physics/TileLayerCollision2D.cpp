@@ -1,6 +1,7 @@
 #include "2d/physics/TileLayerCollision2D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <utility>
@@ -29,17 +30,26 @@ bool TileLayerCollision2D::isSolid(const Cell& cell) noexcept {
     return cell.full || !cell.outlines.empty();
 }
 
-bool TileLayerCollision2D::isFull(int column, int row) const noexcept {
-    const auto found = cells.find(key(column, row));
-    return found != cells.end() && found->second.cell.full;
-}
-
 math::Rect2D TileLayerCollision2D::cellBounds(int column, int row) const noexcept {
     return {origin.x + static_cast<float>(column) * cellSize.x, origin.y + static_cast<float>(row) * cellSize.y, cellSize.x, cellSize.y};
 }
 
 int TileLayerCollision2D::getReach() const noexcept {
-    return 1 + extent * 2;
+    return 1 + extent;
+}
+
+void TileLayerCollision2D::markBlocks(int column, int row) {
+    const int reach = getReach();
+    // clang-format off
+    const auto blockOf = [](int cell) {
+        return cell >= 0 ? cell / kBlock : (cell + 1) / kBlock - 1;
+    };
+    // clang-format on
+    for (int blockRow = blockOf(row - reach); blockRow <= blockOf(row + reach); ++blockRow) {
+        for (int blockColumn = blockOf(column - reach); blockColumn <= blockOf(column + reach); ++blockColumn) {
+            changed.insert(key(blockColumn, blockRow));
+        }
+    }
 }
 
 void TileLayerCollision2D::setCell(int column, int row, Cell value) {
@@ -49,9 +59,8 @@ void TileLayerCollision2D::setCell(int column, int row, Cell value) {
         cells.erase(found);
     }
 
-    changed.push_back(cell);
-
     if (!isSolid(value) && value.parts.empty()) {
+        markBlocks(column, row);
         return;
     }
 
@@ -62,19 +71,16 @@ void TileLayerCollision2D::setCell(int column, int row, Cell value) {
         }
     }
 
-    // Shapes that stand out of their cell widen the neighborhood where regions look for touching shapes.
+    // Shapes that stand out of their cell widen the cells that a block looks at around it.
     const math::Rect2D own = cellBounds(column, row);
-    math::Rect2D bounds = value.full ? own : math::Geometry2D::bounds(value.outlines.empty() ? std::span<const math::Vec2>{} : value.outlines.front());
     for (const math::Polygon2D::Outline& outline : value.outlines) {
-        bounds = bounds.merged(math::Geometry2D::bounds(outline));
-    }
-
-    if (isSolid(value)) {
+        const math::Rect2D bounds = math::Geometry2D::bounds(outline);
         const float over = std::max({(own.getLeft() - bounds.getLeft()) / cellSize.x, (bounds.getRight() - own.getRight()) / cellSize.x, (own.getTop() - bounds.getTop()) / cellSize.y, (bounds.getBottom() - own.getBottom()) / cellSize.y});
         extent = std::max(extent, static_cast<int>(std::ceil(over - kTouch)));
     }
 
-    Stored& stored = cells.emplace(cell, Stored{.cell = std::move(value), .bounds = bounds}).first->second;
+    markBlocks(column, row);
+    Stored& stored = cells.emplace(cell, Stored{.cell = std::move(value)}).first->second;
     for (const CollisionShape2D::Child& part : stored.cell.parts) {
         attach(part, stored.children);
     }
@@ -91,34 +97,21 @@ void TileLayerCollision2D::detach(std::vector<std::uint64_t>& children) {
     children.clear();
 }
 
-void TileLayerCollision2D::update() {
+std::size_t TileLayerCollision2D::update() {
     if (changed.empty()) {
-        return;
+        return 0;
     }
 
-    // The regions near a changed cell may split or join, so they are traced again from all of their cells, once however many of them changed.
-    std::vector<std::int64_t> seeds;
-    const int reach = getReach();
-    for (const std::int64_t cell : changed) {
-        seeds.push_back(cell);
-        for (int row = rowOf(cell) - reach; row <= rowOf(cell) + reach; ++row) {
-            for (int column = columnOf(cell) - reach; column <= columnOf(cell) + reach; ++column) {
-                const auto found = regionOf.find(key(column, row));
-                if (found == regionOf.end()) {
-                    continue;
-                }
-
-                const std::size_t index = found->second;
-                seeds.insert(seeds.end(), regions[index].cells.begin(), regions[index].cells.end());
-                release(index);
-            }
-        }
-    }
-
+    // The blocks go in the order of their places, so the body holds the same children in the same order on every platform.
+    std::vector<std::int64_t> traced(changed.begin(), changed.end());
+    std::ranges::sort(traced);
     changed.clear();
+    for (const std::int64_t block : traced) {
+        release(block);
+    }
 
-    for (const std::int64_t seed : seeds) {
-        gather(seed);
+    for (const std::int64_t block : traced) {
+        trace(block);
     }
 
     for (const auto& [points, child] : leaving) {
@@ -127,6 +120,7 @@ void TileLayerCollision2D::update() {
 
     leaving.clear();
     changeBody();
+    return traced.size();
 }
 
 // A child that came and went since the last change never reaches the body.
@@ -168,78 +162,69 @@ void TileLayerCollision2D::changeBody() {
     }
 }
 
-void TileLayerCollision2D::release(std::size_t index) {
-    Region& region = regions[index];
-    for (const std::uint64_t child : region.children) {
-        leaving.emplace(hash(std::ranges::lower_bound(attached, child, {}, &Attached::id)->shape->getGeometry()), child);
-    }
-
-    region.children.clear();
-    for (const std::int64_t cell : region.cells) {
-        regionOf.erase(cell);
-    }
-
-    region.cells.clear();
-    freeRegions.push_back(index);
-}
-
-void TileLayerCollision2D::gather(std::int64_t seed) {
-    const auto start = cells.find(seed);
-    if (start == cells.end() || !isSolid(start->second.cell) || regionOf.contains(seed)) {
+void TileLayerCollision2D::release(std::int64_t block) {
+    const auto found = blocks.find(block);
+    if (found == blocks.end()) {
         return;
     }
 
-    std::size_t index = regions.size();
-    if (freeRegions.empty()) {
-        regions.emplace_back();
-    } else {
-        index = freeRegions.back();
-        freeRegions.pop_back();
+    for (const std::uint64_t child : found->second) {
+        leaving.emplace(hash(std::ranges::lower_bound(attached, child, {}, &Attached::id)->shape->getGeometry()), child);
     }
 
-    // The region grows over every solid cell nearby whose shapes touch the shapes of a cell already in it.
-    Region& region = regions[index];
-    region.cells.push_back(seed);
-    regionOf.emplace(seed, index);
-    const int reach = getReach();
-    for (std::size_t next = 0; next < region.cells.size(); ++next) {
-        const std::int64_t cell = region.cells[next];
-        const math::Rect2D near = cells.at(cell).bounds.expanded(kTouch);
-        for (int row = rowOf(cell) - reach; row <= rowOf(cell) + reach; ++row) {
-            for (int column = columnOf(cell) - reach; column <= columnOf(cell) + reach; ++column) {
-                const std::int64_t neighbor = key(column, row);
-                const auto found = cells.find(neighbor);
-                if (found == cells.end() || !isSolid(found->second.cell) || regionOf.contains(neighbor) || !near.intersects(found->second.bounds)) {
-                    continue;
-                }
+    blocks.erase(found);
+}
 
-                regionOf.emplace(neighbor, index);
-                region.cells.push_back(neighbor);
+// The block traces its cells with those around it that touch it, so an outline goes on past its lines the way the block beside it traces it, and keeps only its own part.
+void TileLayerCollision2D::trace(std::int64_t block) {
+    const int reach = getReach();
+    Window window{.column = columnOf(block) * kBlock - reach, .row = rowOf(block) * kBlock - reach, .side = kBlock + reach * 2};
+    window.full.resize(static_cast<std::size_t>(window.side) * static_cast<std::size_t>(window.side));
+    std::vector<math::Polygon2D::Outline> partial;
+    std::size_t index = 0;
+    for (int row = window.row; row < window.row + window.side; ++row) {
+        for (int column = window.column; column < window.column + window.side; ++column, ++index) {
+            const auto found = cells.find(key(column, row));
+            if (found != cells.end()) {
+                window.full[index] = found->second.cell.full ? 1 : 0;
+                partial.insert(partial.end(), found->second.cell.outlines.begin(), found->second.cell.outlines.end());
             }
         }
     }
 
-    build(region);
+    std::vector<math::Polygon2D::Outline> outlines = traceFullCells(window);
+    if (!partial.empty()) {
+        outlines = math::Polygon2D::unite(outlines, partial);
+    }
+
+    for (math::Polygon2D::Outline& outline : outlines) {
+        place(std::move(outline), block);
+    }
 }
 
-std::vector<math::Polygon2D::Outline> TileLayerCollision2D::traceFullCells(std::span<const std::int64_t> full) const {
+std::vector<math::Polygon2D::Outline> TileLayerCollision2D::traceFullCells(const Window& window) const {
     std::vector<Edge> edges;
-    std::unordered_map<std::int64_t, std::array<int, 2>> starts;
-    for (const std::int64_t cell : full) {
-        const int column = columnOf(cell);
-        const int row = rowOf(cell);
-        const std::array<std::int64_t, 4> corners{key(column, row), key(column + 1, row), key(column + 1, row + 1), key(column, row + 1)};
-        for (int direction = 0; direction < 4; ++direction) {
-            const int outsideColumn = column + kSteps[static_cast<std::size_t>((direction + 3) % 4)][0];
-            const int outsideRow = row + kSteps[static_cast<std::size_t>((direction + 3) % 4)][1];
-            if (isFull(outsideColumn, outsideRow)) {
+    const std::size_t corners = static_cast<std::size_t>(window.side) + 1;
+    std::vector<std::array<int, 2>> starts(corners * corners, {-1, -1});
+    for (int row = 0; row < window.side; ++row) {
+        for (int column = 0; column < window.side; ++column) {
+            if (!window.isFull(column, row)) {
                 continue;
             }
 
-            const std::int64_t first = corners[static_cast<std::size_t>(direction)];
-            auto& slots = starts.try_emplace(first, std::array<int, 2>{-1, -1}).first->second;
-            slots[slots[0] < 0 ? 0 : 1] = static_cast<int>(edges.size());
-            edges.push_back({.start = first, .end = corners[static_cast<std::size_t>((direction + 1) % 4)], .direction = direction});
+            const std::size_t corner = static_cast<std::size_t>(row) * corners + static_cast<std::size_t>(column);
+            const std::array<std::size_t, 4> around{corner, corner + 1, corner + corners + 1, corner + corners};
+            for (int direction = 0; direction < 4; ++direction) {
+                const std::array<int, 2>& outside = kSteps[static_cast<std::size_t>((direction + 3) % 4)];
+                if (window.isFull(column + outside[0], row + outside[1])) {
+                    continue;
+                }
+
+                const std::size_t first = around[static_cast<std::size_t>(direction)];
+                std::array<int, 2>& slots = starts[first];
+                slots[slots[0] < 0 ? 0 : 1] = static_cast<int>(edges.size());
+                edges.push_back({.start = first, .end = around[static_cast<std::size_t>((direction + 1) % 4)], .direction = direction});
+            }
         }
     }
 
@@ -256,13 +241,13 @@ std::vector<math::Polygon2D::Outline> TileLayerCollision2D::traceFullCells(std::
             Edge& edge = edges[current];
             edge.traced = true;
             if (edge.direction != incoming || current == first) {
-                outline.push_back({origin.x + static_cast<float>(columnOf(edge.start)) * cellSize.x, origin.y + static_cast<float>(rowOf(edge.start)) * cellSize.y});
+                outline.push_back(cellBounds(window.column + static_cast<int>(edge.start % corners), window.row + static_cast<int>(edge.start / corners)).getPosition());
             }
 
             incoming = edge.direction;
 
             // Where two cells touch only at a corner, the right turn keeps each outline around its own cells, so outlines never cross themselves.
-            const std::array<int, 2>& next = starts.at(edge.end);
+            const std::array<int, 2>& next = starts[edge.end];
             current = static_cast<std::size_t>(next[1] >= 0 && edges[static_cast<std::size_t>(next[0])].direction != (edge.direction + 1) % 4 ? next[1] : next[0]);
         } while (current != first);
 
@@ -277,59 +262,80 @@ std::vector<math::Polygon2D::Outline> TileLayerCollision2D::traceFullCells(std::
     return outlines;
 }
 
-void TileLayerCollision2D::build(Region& region) {
-    std::vector<std::int64_t> full;
-    std::vector<math::Polygon2D::Outline> partial;
-    for (const std::int64_t cell : region.cells) {
-        const Cell& stored = cells.at(cell).cell;
-        if (stored.full) {
-            full.push_back(cell);
-        }
-
-        partial.insert(partial.end(), stored.outlines.begin(), stored.outlines.end());
-    }
-
-    std::vector<math::Polygon2D::Outline> outlines = traceFullCells(full);
-    if (!partial.empty()) {
-        outlines = math::Polygon2D::unite(outlines, partial);
-    }
-
-    for (const math::Polygon2D::Outline& outline : outlines) {
-        math::Polygon2D::Outline points = math::Polygon2D::simplify(outline, kStraightness);
-        if (points.size() >= 3) {
-            place(std::move(points), region);
-        }
-    }
-}
-
-// An outline that stays within a block is one loop. A longer one is cut where it leaves a block into open chains that know how the outline goes on, so a change of a cell makes only the chains near it again, and what rests on the others sleeps on with its contacts.
-void TileLayerCollision2D::place(math::Polygon2D::Outline points, Region& region) {
-    const math::Vec2 block = cellSize * static_cast<float>(kBlock);
-    const math::Rect2D bounds = math::Geometry2D::bounds(points);
+std::optional<std::int64_t> TileLayerCollision2D::findBlock(const math::Rect2D& bounds, math::Vec2 inside) const noexcept {
+    const math::Vec2 size = cellSize * static_cast<float>(kBlock);
     const math::Vec2 margin = cellSize * kCutMargin;
+    const math::Vec2 first = (bounds.getMin() - origin + margin) / size;
+    const math::Vec2 last = (bounds.getMax() - origin - margin) / size;
+    const math::Vec2 middle = (inside - origin) / size;
+    std::array<int, 2> found{};
     // clang-format off
-    const auto blockOf = [&](math::Vec2 point, math::Vec2 inset) {
-        const math::Vec2 place = (point - origin + inset) / block;
-        return math::Vec2{std::floor(place.x), std::floor(place.y)};
+    const auto find = [](float low, float high, float point, int& at) {
+        const float start = std::floor(low);
+        const float end = std::floor(high);
+        at = static_cast<int>(start == end ? start : std::floor(point));
+        return start >= end;
     };
     // clang-format on
-    if (blockOf(bounds.getMin(), margin) != blockOf(bounds.getMax(), -margin)) {
-        placePieces(points, region);
+    if (!find(first.x, last.x, middle.x, found[0]) || !find(first.y, last.y, middle.y, found[1])) {
+        return std::nullopt;
+    }
+
+    return key(found[0], found[1]);
+}
+
+std::int64_t TileLayerCollision2D::findPieceBlock(std::span<const math::Vec2> piece) const noexcept {
+    const math::Vec2 way = piece[1] - piece[0];
+    const math::Vec2 solid = math::Vec2{-way.y, way.x} * (std::min(cellSize.x, cellSize.y) * 0.25F / way.getLength());
+    const math::Vec2 inside = math::Vec2::lerp(piece[0], piece[1], 0.5F) + solid;
+    if (const std::optional<std::int64_t> block = findBlock(math::Geometry2D::bounds(piece), inside)) {
+        return *block;
+    }
+
+    // A piece passes a line between two blocks only next to a corner of the grid of blocks, where its point decides.
+    return *findBlock({inside.x, inside.y, 0.0F, 0.0F}, inside);
+}
+
+// An outline that stays within a block is one loop. A longer one is cut where it leaves a block into open chains that know how the outline goes on, so a change of a cell makes only the chains near it again, and what rests on the others sleeps on with its contacts. A hole along a line between two blocks is cut too, since the block across the line holds the ground there and sees no more of the hole.
+void TileLayerCollision2D::place(math::Polygon2D::Outline points, std::int64_t block) {
+    const math::Rect2D bounds = math::Geometry2D::bounds(points);
+    const std::optional<std::int64_t> holder = findBlock(bounds, bounds.getCenter());
+    bool whole = holder.has_value();
+    for (std::size_t index = 0; whole && index < points.size(); ++index) {
+        whole = findPieceBlock(std::array{points[index], points[(index + 1) % points.size()]}) == *holder;
+    }
+
+    if (!whole) {
+        placePieces(points, block);
         return;
     }
 
-    // The outline starts at the corner that the cells were gathered from, so it turns to its first corner from the top before it is compared.
+    if (*holder != block) {
+        return;
+    }
+
+    points = math::Polygon2D::simplify(points, kStraightness);
+    if (points.size() < 3) {
+        return;
+    }
+
+    // The outline starts at the corner that the trace met first, so it turns to its first corner from the top before it is compared.
     std::ranges::rotate(points, std::ranges::min_element(points, [](math::Vec2 lhs, math::Vec2 rhs) { return lhs.y != rhs.y ? lhs.y < rhs.y : lhs.x < rhs.x; }));
 
-    // A chain loop needs four corners, so a lone triangle stays a polygon.
-    if (points.size() == 3) {
-        place(CollisionShape2D::Polygon{.points = std::move(points)}, region);
-    } else {
-        place(CollisionShape2D::Chain{.points = std::move(points), .loop = true}, region);
+    // A chain loop needs four corners, so a lone triangle stays a polygon, while a hole of three corners takes the middle of a side as its fourth, since a polygon would fill it.
+    if (points.size() == 3 && math::Geometry2D::signedArea(points) > 0.0F) {
+        place(CollisionShape2D::Polygon{.points = std::move(points)}, blocks[block]);
+        return;
     }
+
+    if (points.size() == 3) {
+        points.push_back(math::Vec2::lerp(points.back(), points.front(), 0.5F));
+    }
+
+    place(CollisionShape2D::Chain{.points = std::move(points), .loop = true}, blocks[block]);
 }
 
-void TileLayerCollision2D::placePieces(std::span<const math::Vec2> outline, Region& region) {
+void TileLayerCollision2D::placePieces(std::span<const math::Vec2> outline, std::int64_t block) {
     std::vector<math::Vec2> points;
     std::vector<std::size_t> cuts;
     for (std::size_t index = 0; index < outline.size(); ++index) {
@@ -358,13 +364,18 @@ void TileLayerCollision2D::placePieces(std::span<const math::Vec2> outline, Regi
     for (std::size_t index = 0; index < cuts.size(); ++index) {
         const std::size_t first = cuts[index];
         const std::size_t length = (cuts[(index + 1) % cuts.size()] + count - first - 1) % count + 1;
-        CollisionShape2D::Chain chain{.ghosts = CollisionShape2D::Chain::Ghosts{.before = ghostOf(first, first + count - 1), .after = ghostOf(first + length, first + length + 1)}};
-        chain.points.reserve(length + 1);
+        math::Polygon2D::Outline piece;
+        piece.reserve(length + 1);
         for (std::size_t step = 0; step <= length; ++step) {
-            chain.points.push_back(points[(first + step) % count]);
+            piece.push_back(points[(first + step) % count]);
         }
 
-        place(std::move(chain), region);
+        if (findPieceBlock(piece) != block) {
+            continue;
+        }
+
+        CollisionShape2D::Chain chain{.points = math::Polygon2D::simplify(piece, kStraightness, false), .ghosts = CollisionShape2D::Chain::Ghosts{.before = ghostOf(first, first + count - 1), .after = ghostOf(first + length, first + length + 1)}};
+        place(std::move(chain), blocks[block]);
     }
 }
 
@@ -380,6 +391,9 @@ std::vector<math::Vec2> TileLayerCollision2D::crossBlockLines(math::Vec2 from, m
     const math::Vec2 way = to - from;
     std::vector<std::pair<float, math::Vec2>> found;
     // clang-format off
+    const auto snap = [](float place) {
+        return std::round(place * kCrossingSteps) / kCrossingSteps;
+    };
     const auto cross = [&](float start, float length, float corner, float size, auto place) {
         const float low = std::min(start, start + length);
         const float high = std::max(start, start + length);
@@ -392,8 +406,8 @@ std::vector<math::Vec2> TileLayerCollision2D::crossBlockLines(math::Vec2 from, m
         }
     };
     // clang-format on
-    cross(from.x, way.x, origin.x, block.x, [&](float at, float share) { return math::Vec2{at, from.y + way.y * share}; });
-    cross(from.y, way.y, origin.y, block.y, [&](float at, float share) { return math::Vec2{from.x + way.x * share, at}; });
+    cross(from.x, way.x, origin.x, block.x, [&](float at, float share) { return math::Vec2{at, snap(from.y + way.y * share)}; });
+    cross(from.y, way.y, origin.y, block.y, [&](float at, float share) { return math::Vec2{snap(from.x + way.x * share), at}; });
     std::ranges::sort(found, {}, &std::pair<float, math::Vec2>::first);
 
     const float gap = std::min(cellSize.x, cellSize.y) * kCutMargin;
@@ -409,18 +423,18 @@ std::vector<math::Vec2> TileLayerCollision2D::crossBlockLines(math::Vec2 from, m
     return crossings;
 }
 
-void TileLayerCollision2D::place(CollisionShape2D::Geometry geometry, Region& region) {
+void TileLayerCollision2D::place(CollisionShape2D::Geometry geometry, std::vector<std::uint64_t>& children) {
     const auto [first, last] = leaving.equal_range(hash(geometry));
     for (auto kept = first; kept != last; ++kept) {
         const std::uint64_t child = kept->second;
         if (isSame(std::ranges::lower_bound(attached, child, {}, &Attached::id)->shape->getGeometry(), geometry)) {
-            region.children.push_back(child);
+            children.push_back(child);
             leaving.erase(kept);
             return;
         }
     }
 
-    attach({.shape = CollisionShape2D::make(std::move(geometry))}, region.children);
+    attach({.shape = CollisionShape2D::make(std::move(geometry))}, children);
 }
 
 std::uint64_t TileLayerCollision2D::hash(const CollisionShape2D::Geometry& geometry) noexcept {
