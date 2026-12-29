@@ -24,9 +24,9 @@ class LuaContentAppFixture : public ContentAppFixture {
     [[nodiscard]] bool hasStarted() const override {
         lua_State* L = engine->getService<lua::ScriptPlugin>().getState();
         lua_getglobal(L, "started");
-        const bool started = lua_toboolean(L, -1) != 0;
+        const bool ran = lua_toboolean(L, -1) != 0;
         lua_pop(L, 1);
-        return started;
+        return ran;
     }
 
     [[nodiscard]] std::unique_ptr<EngineFixture> play(EngineFixture::Options options) override {
