@@ -144,6 +144,8 @@ class Accessibility final {
         std::uint32_t itemCount = 0;
         std::uint32_t itemPlace = 0;
         std::string itemsShown;
+        float scrollPosition = 0.0F;
+        float scrollShown = 0.0F;
     };
 
     // A tree of the window or of an output: the elements of the last frame with the element that holds the focus, what the screen reader received of them, and the storage that the next frame reuses, so a tree like the last allocates nothing.

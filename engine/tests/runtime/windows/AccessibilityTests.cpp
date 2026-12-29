@@ -32,7 +32,7 @@ class WindowsAccessibilityTest : public ::testing::Test {
     void show(const std::vector<platform::AccessibilityElement>& shown, std::uint64_t focused) {
         std::vector<HaylenPlatformAccessibilityElement> values;
         for (const platform::AccessibilityElement& element : shown) {
-            values.push_back(AccessibilityClient::Element::toC({.id = element.id, .parent = element.parent, .bounds = element.bounds, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .nativeView = element.nativeView, .graphemes = element.text.graphemes, .wordStarts = element.text.wordStarts, .lineStarts = element.text.lineStarts, .selectionStart = element.text.selectionStart, .selectionEnd = element.text.selectionEnd}));
+            values.push_back(AccessibilityClient::Element::toC({.id = element.id, .parent = element.parent, .bounds = element.bounds, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .nativeView = element.nativeView, .graphemes = element.text.graphemes, .wordStarts = element.text.wordStarts, .lineStarts = element.text.lineStarts, .selectionStart = element.text.selectionStart, .selectionEnd = element.text.selectionEnd, .itemCount = element.itemCount, .itemPlace = element.itemPlace, .scrollPosition = element.scrollPosition, .scrollShown = element.scrollShown}));
         }
 
         const AccessibilityElements::Changes changes = elements->apply({.elements = values, .replaces = true, .focused = focused});
@@ -40,7 +40,7 @@ class WindowsAccessibilityTest : public ::testing::Test {
     }
 
     [[nodiscard]] static std::vector<platform::AccessibilityElement> makeElements(bool withSlider) {
-        const auto bits = [](int value) { return static_cast<std::uint8_t>(value); };
+        const auto bits = [](int value) { return static_cast<std::uint16_t>(value); };
         std::vector<platform::AccessibilityElement> elements{
             {.id = 1, .bounds = {0.0F, 0.0F, 400.0F, 300.0F}, .role = Role::Group, .label = "Settings"}, {.id = 2, .parent = 1, .bounds = {10.0F, 10.0F, 100.0F, 40.0F}, .role = Role::Button, .label = "Play", .actions = bits(platform::AccessibilityElement::Focus | platform::AccessibilityElement::Activate)}, {.id = 3, .parent = 1, .bounds = {10.0F, 60.0F, 100.0F, 40.0F}, .role = Role::CheckBox, .label = "Music", .states = bits(platform::AccessibilityElement::Checked), .actions = bits(platform::AccessibilityElement::Focus | platform::AccessibilityElement::Activate)}, {.id = 4, .parent = 1, .bounds = {10.0F, 110.0F, 200.0F, 40.0F}, .role = Role::Slider, .label = "Volume", .value = "40", .actions = bits(platform::AccessibilityElement::Focus | platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement)}, {.id = 5, .bounds = {0.0F, 300.0F, 400.0F, 40.0F}, .role = Role::TextField, .label = "Name", .value = "Ana", .actions = bits(platform::AccessibilityElement::Focus | platform::AccessibilityElement::ReplaceText)},
         };
@@ -269,7 +269,7 @@ TEST_F(WindowsAccessibilityTest, GivesASliderItsValueAsText) {
 
 // The UI checks the option that a radio group holds, which UI Automation reads as the selected item of the group.
 TEST_F(WindowsAccessibilityTest, SelectsTheRadioButtonThatIsChecked) {
-    const auto bits = [](int value) { return static_cast<std::uint8_t>(value); };
+    const auto bits = [](int value) { return static_cast<std::uint16_t>(value); };
     const std::vector<platform::AccessibilityElement> options{
         {.id = 1, .role = Role::RadioGroup, .label = "Quality"},
         {.id = 2, .parent = 1, .role = Role::RadioButton, .label = "Low", .actions = bits(platform::AccessibilityElement::Focus | platform::AccessibilityElement::Activate)},
@@ -483,6 +483,39 @@ TEST_F(WindowsAccessibilityTest, GivesALiveElementItsLiveSetting) {
         ASSERT_HRESULT_SUCCEEDED(getElement(id)->GetPropertyValue(UIA_LiveSettingPropertyId, &live));
         EXPECT_EQ(live.vt, static_cast<VARTYPE>(VT_I4));
         EXPECT_EQ(live.lVal, static_cast<LONG>(setting));
+    }
+}
+
+// An area tells how far its content stands and how much of it shows along the axis that it scrolls along, takes a page toward each end that the content goes on to, and an item inside it comes into view and tells its place among all the items of the list.
+TEST_F(WindowsAccessibilityTest, ScrollsAnAreaAndPlacesItsItems) {
+    constexpr std::uint16_t kPages = platform::AccessibilityElement::ScrollForward;
+    show({{.id = 1, .role = Role::ScrollArea, .label = "Songs", .actions = kPages, .itemCount = 200, .scrollPosition = 0.0F, .scrollShown = 0.25F}, {.id = 2, .parent = 1, .role = Role::Text, .label = "Third", .actions = platform::AccessibilityElement::ScrollIntoView, .itemPlace = 3}}, 0);
+
+    const Microsoft::WRL::ComPtr<IScrollProvider> area = getPattern<IScrollProvider>(1, UIA_ScrollPatternId);
+    ASSERT_NE(area, nullptr);
+    double percent = 0.0;
+    ASSERT_HRESULT_SUCCEEDED(area->get_VerticalScrollPercent(&percent));
+    EXPECT_DOUBLE_EQ(percent, 0.0);
+    ASSERT_HRESULT_SUCCEEDED(area->get_HorizontalScrollPercent(&percent));
+    EXPECT_DOUBLE_EQ(percent, UIA_ScrollPatternNoScroll);
+    ASSERT_HRESULT_SUCCEEDED(area->get_VerticalViewSize(&percent));
+    EXPECT_DOUBLE_EQ(percent, 25.0);
+    ASSERT_HRESULT_SUCCEEDED(area->Scroll(ScrollAmount_NoAmount, ScrollAmount_LargeIncrement));
+    EXPECT_EQ(area->Scroll(ScrollAmount_NoAmount, ScrollAmount_LargeDecrement), static_cast<HRESULT>(UIA_E_INVALIDOPERATION));
+    EXPECT_EQ(area->Scroll(ScrollAmount_LargeIncrement, ScrollAmount_NoAmount), static_cast<HRESULT>(UIA_E_INVALIDOPERATION));
+
+    const Microsoft::WRL::ComPtr<IScrollItemProvider> item = getPattern<IScrollItemProvider>(2, UIA_ScrollItemPatternId);
+    ASSERT_NE(item, nullptr);
+    ASSERT_HRESULT_SUCCEEDED(item->ScrollIntoView());
+    ASSERT_EQ(requests.size(), 2U);
+    EXPECT_EQ(requests[0].action, platform::AccessibilityElement::ScrollForward);
+    EXPECT_EQ(requests[1].action, platform::AccessibilityElement::ScrollIntoView);
+
+    for (const auto& [property, number] : {std::pair{UIA_PositionInSetPropertyId, 3L}, std::pair{UIA_SizeOfSetPropertyId, 200L}}) {
+        VARIANT value{};
+        ASSERT_HRESULT_SUCCEEDED(getElement(2)->GetPropertyValue(property, &value));
+        EXPECT_EQ(value.vt, static_cast<VARTYPE>(VT_I4));
+        EXPECT_EQ(value.lVal, number);
     }
 }
 

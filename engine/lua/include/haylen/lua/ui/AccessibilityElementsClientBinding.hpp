@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9ddbb64af23c25913008e090b90df4bc5d357b26e722fb4ea9b5316aeb168269`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4584059dea89905a82b5e66869a8639c10d65fb623d88e0262a08deeac1f7b3c`.
 #pragma once
 
 #include <array>
@@ -69,6 +69,8 @@ class AccessibilityElementsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "itemCount", [&] { result.itemCount = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "itemPlace", [&] { result.itemPlace = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "itemsShown", [&] { result.itemsShown = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "scrollPosition", [&] { result.scrollPosition = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "scrollShown", [&] { result.scrollShown = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 

@@ -1655,7 +1655,7 @@ void TextEditor::describeText(Context& context, ItemStack::Id editorId) {
     if (platform::AccessibilityElement* element = accessibility.findDrawnElement()) {
         const text::Selection::Range& range = editing.getSelection().getMain();
         view.describe(toView(range.getFrom()), toView(range.getTo()), element->value, element->text);
-        accessibility.offerScroll(editorId, false, scrollY > 0.0, scrollY < getReach(context));
+        accessibility.offerScroll(editorId, false, scrollY, getReach(context), area.height);
     }
 }
 

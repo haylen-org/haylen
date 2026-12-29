@@ -142,6 +142,11 @@ std::vector<std::uint64_t> AccessibilityTree::getChildren(std::uint64_t parent) 
     return source != nullptr ? source->getChildren(parent) : std::vector<std::uint64_t>{};
 }
 
+std::optional<std::pair<std::uint32_t, std::uint32_t>> AccessibilityTree::findItemPlace(std::uint64_t id) const {
+    const std::shared_ptr<const AccessibilityElements> source = getElements();
+    return source != nullptr ? source->findItemPlace(id) : std::nullopt;
+}
+
 std::uint64_t AccessibilityTree::getFocused() const {
     const std::shared_ptr<const AccessibilityElements> source = getElements();
     return source != nullptr ? source->getFocused() : 0;
@@ -257,6 +262,11 @@ std::vector<AccessibilityTree::Change> AccessibilityTree::compare(const platform
 
     if (before.has(platform::AccessibilityElement::Checked) != after.has(platform::AccessibilityElement::Checked) && AccessibilityElement::hasPattern(after, UIA_TogglePatternId)) {
         changes.push_back({.id = after.id, .property = UIA_ToggleToggleStatePropertyId, .stateBefore = before.has(platform::AccessibilityElement::Checked) ? ToggleState_On : ToggleState_Off, .stateAfter = after.has(platform::AccessibilityElement::Checked) ? ToggleState_On : ToggleState_Off});
+    }
+
+    if (before.scrollPosition != after.scrollPosition && AccessibilityElement::hasPattern(after, UIA_ScrollPatternId)) {
+        const bool sideways = after.has(platform::AccessibilityElement::Sideways);
+        changes.push_back({.id = after.id, .property = sideways ? UIA_ScrollHorizontalScrollPercentPropertyId : UIA_ScrollVerticalScrollPercentPropertyId, .numberBefore = static_cast<double>(before.scrollPosition) * 100.0, .numberAfter = static_cast<double>(after.scrollPosition) * 100.0});
     }
 
     const bool selectedBefore = AccessibilityElement::isSelected(before);

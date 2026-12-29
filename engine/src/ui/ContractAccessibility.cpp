@@ -58,6 +58,8 @@ void ContractAccessibility::read(const platform::AccessibilityClient::Element& d
     element.itemCount = described.itemCount;
     element.itemPlace = described.itemPlace;
     element.itemsShown.assign(described.itemsShown);
+    element.scrollPosition = described.scrollPosition;
+    element.scrollShown = described.scrollShown;
 }
 
 } // namespace haylen::ui

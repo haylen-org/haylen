@@ -1735,7 +1735,7 @@ class HaylenAccessibilityRecords {
 // The mirror of the UI for screen readers: a layer over the canvas that nothing shows, where every element of the UI is an element of the page with its ARIA role, name, value and states, nested in the element of its parent and placed where the app draws it, and two live regions that say the announcements of the app. Each update of the engine brings only the elements that changed, as records in little-endian order, and an element of the page follows its parent as it moves, since it lies in the content box of its parent, which the offset of the parent shifts and which cuts it where the parent clips its children. An element that shows a native view owns the wrapper of the view through `aria-owns`, so a reader reaches the elements of the view in the place of its node. A live element is a live region of the page whose text says its label and value. An element whose text a reader selects or replaces holds a text area of the page with that text and its selection, which screen readers move through by their own characters, words and lines. Activating, focusing, adjusting, selecting in or typing into an element of the mirror asks the engine for the same action through `haylen_web_accessibility_action`, and a focus that moves in the UI moves along in the mirror while the focus of the page is in it. The page holds one mirror over its canvas and one over the canvas of each output in the window of the output, whose host names that window, the canvas and the width of the canvas in the pixels of the engine.
 class HaylenAccessibilityMirror {
     static kStates = { disabled: 1, checked: 2, selected: 4, focused: 8, expanded: 16, busy: 32 };
-    static kActions = { focus: 1, activate: 2, increment: 4, decrement: 8, setSelection: 16, replaceText: 32 };
+    static kActions = { focus: 1, activate: 2, increment: 4, decrement: 8, setSelection: 16, replaceText: 32, scrollForward: 256, scrollBackward: 512 };
     static kLive = [null, "polite", "assertive"];
     static kRoleNames = ["group", "text", "heading", "image", "button", "checkBox", "switch", "radioGroup", "radioButton", "tabList", "tab", "slider", "textField", "comboBox", "progressBar", "list", "menu", "menuItem", "scrollArea", "link", "dialog", "alert", "playArea"];
     static kRoles = {
@@ -1910,6 +1910,18 @@ class HaylenAccessibilityMirror {
         }
 
         const actions = HaylenAccessibilityMirror.kActions;
+        const page = { PageDown: actions.scrollForward, PageUp: actions.scrollBackward }[event.key];
+        if (page !== undefined && node.haylenField === null) {
+            // The innermost area whose content goes on that way takes the page, so an area at its end hands the key to the one around it.
+            if (node.haylenActions & page) {
+                this.act(node.haylenId, page);
+                event.preventDefault();
+                event.stopPropagation();
+            }
+
+            return;
+        }
+
         const up = event.key === "ArrowUp" || event.key === "ArrowRight";
         const down = event.key === "ArrowDown" || event.key === "ArrowLeft";
         if ((up && node.haylenActions & actions.increment) || (down && node.haylenActions & actions.decrement)) {
@@ -1936,7 +1948,10 @@ class HaylenAccessibilityMirror {
         const states = HaylenAccessibilityMirror.kStates;
         const set = HaylenAccessibilityMirror.setAttribute;
         const editable = element.characterStarts.length > 0 && (element.actions & (HaylenAccessibilityMirror.kActions.setSelection | HaylenAccessibilityMirror.kActions.replaceText)) !== 0;
-        const role = editable ? null : HaylenAccessibilityMirror.kRoles[element.role];
+        // A list of ARIA holds items of a list, which alone tell their place, so an item that a press activates stays a button without one.
+        const item = element.itemPlace !== 0 && element.role === "group";
+        const counted = element.itemCount !== 0 && element.role === "scrollArea";
+        const role = editable ? null : item ? "listitem" : counted ? "list" : HaylenAccessibilityMirror.kRoles[element.role];
         set(node, "role", role);
         node.haylenActions = element.actions;
         const named = role !== null;
@@ -1977,6 +1992,27 @@ class HaylenAccessibilityMirror {
         } else if (node.haylenField !== null) {
             node.haylenField.remove();
             node.haylenField = null;
+        }
+    }
+
+    // Tells the place of an item among all the items of its list, also those that the page holds no element of, for the roles that ARIA gives a place.
+    static placeItem(node, count) {
+        const element = node.haylenElement;
+        const placed = element.itemPlace !== 0 && count !== 0 && (element.role === "group" || element.role === "menuItem");
+        HaylenAccessibilityMirror.setAttribute(node, "aria-posinset", placed ? element.itemPlace : null);
+        HaylenAccessibilityMirror.setAttribute(node, "aria-setsize", placed ? count : null);
+    }
+
+    // The items of a list follow its count, and an item that comes or moves takes the count of the list around it.
+    placeItems(element) {
+        if (element.itemPlace !== 0) {
+            HaylenAccessibilityMirror.placeItem(this.nodes.get(element.id), this.nodes.get(element.parent)?.haylenElement.itemCount ?? 0);
+        }
+
+        if (element.itemCount !== 0) {
+            for (const child of this.nodes.get(element.id).haylenContent.children) {
+                HaylenAccessibilityMirror.placeItem(child, element.itemCount);
+            }
         }
     }
 
@@ -2174,6 +2210,10 @@ class HaylenAccessibilityMirror {
 
         for (const [parentId, joining] of arranging) {
             this.arrange(parentId, joining);
+        }
+
+        for (const element of changes.elements) {
+            this.placeItems(element);
         }
 
         if (changes.focused !== this.focused) {

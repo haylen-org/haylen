@@ -546,6 +546,14 @@ void Accessibility::answerAccessible(const Object& object, const char* method, v
     } else if (name == "GetAttributes") {
         void* builder = newBuilder("a{ss}");
         addToBuilder(builder, "{ss}", "toolkit", "Haylen");
+        // Readers take the place of an item and the count of its list from the attributes that the lists of web pages carry too.
+        const Frame* frame = object.kind == Object::Kind::Element ? findFrame(object.output) : nullptr;
+        const std::optional<std::pair<std::uint32_t, std::uint32_t>> place = frame != nullptr && frame->elements != nullptr ? frame->elements->findItemPlace(object.id) : std::nullopt;
+        if (place) {
+            addToBuilder(builder, "{ss}", "posinset", std::to_string(place->first).c_str());
+            addToBuilder(builder, "{ss}", "setsize", std::to_string(place->second).c_str());
+        }
+
         void* attributes = endBuilder(builder);
         unrefBuilder(builder);
         returnValue(invocation, newVariant("(@a{ss})", attributes));
@@ -611,6 +619,9 @@ void Accessibility::answerComponent(const Object& object, const char* method, vo
         returnValue(invocation, newVariant("(b)", focusable ? 1 : 0));
     } else if (name == "GetAlpha") {
         returnValue(invocation, newVariant("(d)", 1.0));
+    } else if (name == "ScrollTo") {
+        // The areas bring the element into view as far as they have to, whichever edge the reader names.
+        returnValue(invocation, newVariant("(b)", scrollIntoView(object) ? 1 : 0));
     } else {
         returnError(invocation, "org.freedesktop.DBus.Error.UnknownMethod", "The element has no such method.");
     }
@@ -820,7 +831,7 @@ void Accessibility::answerText(const Object& object, const char* method, void* p
     } else if (name == "GetBoundedRanges") {
         returnValue(invocation, newVariant("(@a(iisv))", newEmptyList("a(iisv)")));
     } else if (name == "ScrollSubstringTo" || name == "ScrollSubstringToPoint") {
-        returnValue(invocation, newVariant("(b)", 0));
+        returnValue(invocation, newVariant("(b)", scrollIntoView(object) ? 1 : 0));
     } else {
         returnError(invocation, "org.freedesktop.DBus.Error.UnknownMethod", "The element has no such method.");
     }
@@ -939,6 +950,16 @@ void Accessibility::perform(const Object& object, AccessibilityElement::Action a
     if (object.kind == Object::Kind::Element) {
         Process::getCurrent().getSystemState().reportAccessibilityAction({.element = object.id, .action = action});
     }
+}
+
+bool Accessibility::scrollIntoView(const Object& object) {
+    const std::optional<AccessibilityElement> element = findElement(object);
+    if (!element || !element->can(AccessibilityElement::ScrollIntoView)) {
+        return false;
+    }
+
+    perform(object, AccessibilityElement::ScrollIntoView);
+    return true;
 }
 
 void Accessibility::performText(const Object& object, AccessibilityElement::Action action, std::uint32_t first, std::uint32_t last, std::string replacement) {

@@ -7,6 +7,7 @@
 #include <charconv>
 #include <cwchar>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/WideText.hpp"
@@ -39,6 +40,10 @@ IFACEMETHODIMP AccessibilityElement::QueryInterface(REFIID interfaceId, void** o
         *object = static_cast<IExpandCollapseProvider*>(this);
     } else if (interfaceId == __uuidof(ITextProvider)) {
         *object = static_cast<ITextProvider*>(this);
+    } else if (interfaceId == __uuidof(IScrollProvider)) {
+        *object = static_cast<IScrollProvider*>(this);
+    } else if (interfaceId == __uuidof(IScrollItemProvider)) {
+        *object = static_cast<IScrollItemProvider*>(this);
     } else {
         *object = nullptr;
         return E_NOINTERFACE;
@@ -148,6 +153,16 @@ IFACEMETHODIMP AccessibilityElement::GetPropertyValue(PROPERTYID property, VARIA
         value->vt = VT_I4;
         value->lVal = getLiveSetting(element->live);
         break;
+    case UIA_PositionInSetPropertyId:
+    case UIA_SizeOfSetPropertyId: {
+        const std::shared_ptr<AccessibilityTree> owner = lockTree();
+        if (const std::optional<std::pair<std::uint32_t, std::uint32_t>> place = owner != nullptr ? owner->findItemPlace(id) : std::nullopt) {
+            value->vt = VT_I4;
+            value->lVal = static_cast<LONG>(property == UIA_PositionInSetPropertyId ? place->first : place->second);
+        }
+
+        break;
+    }
     case UIA_ItemStatusPropertyId:
         if (element->has(platform::AccessibilityElement::Busy)) {
             value->vt = VT_BSTR;
@@ -519,9 +534,104 @@ bool AccessibilityElement::hasPattern(const platform::AccessibilityElement& elem
         return element.role == Role::ComboBox;
     case UIA_TextPatternId:
         return !element.text.graphemes.empty();
+    case UIA_ScrollPatternId:
+        return element.scrollShown > 0.0F;
+    case UIA_ScrollItemPatternId:
+        return element.can(platform::AccessibilityElement::ScrollIntoView);
     default:
         return false;
     }
+}
+
+// The engine scrolls by whole pages, so the small steps of a reader take a page too, and the axis that the content does not scroll along takes none.
+IFACEMETHODIMP AccessibilityElement::Scroll(ScrollAmount horizontal, ScrollAmount vertical) {
+    const std::optional<platform::AccessibilityElement> element = read();
+    if (!element) {
+        return kElementNotAvailable;
+    }
+
+    const bool sideways = element->has(platform::AccessibilityElement::Sideways);
+    const ScrollAmount amount = sideways ? horizontal : vertical;
+    if ((sideways ? vertical : horizontal) != ScrollAmount_NoAmount) {
+        return kInvalidOperation;
+    }
+
+    if (amount == ScrollAmount_NoAmount) {
+        return S_OK;
+    }
+
+    const bool forward = amount == ScrollAmount_LargeIncrement || amount == ScrollAmount_SmallIncrement;
+    return perform({.action = forward ? platform::AccessibilityElement::ScrollForward : platform::AccessibilityElement::ScrollBackward});
+}
+
+// A place that a reader asks for moves the content a page toward it.
+IFACEMETHODIMP AccessibilityElement::SetScrollPercent(double horizontal, double vertical) {
+    const std::optional<platform::AccessibilityElement> element = read();
+    if (!element) {
+        return kElementNotAvailable;
+    }
+
+    const bool sideways = element->has(platform::AccessibilityElement::Sideways);
+    const double target = sideways ? horizontal : vertical;
+    if ((sideways ? vertical : horizontal) != UIA_ScrollPatternNoScroll) {
+        return kInvalidOperation;
+    }
+
+    const double current = static_cast<double>(element->scrollPosition) * 100.0;
+    if (target == UIA_ScrollPatternNoScroll || target == current) {
+        return S_OK;
+    }
+
+    return perform({.action = target > current ? platform::AccessibilityElement::ScrollForward : platform::AccessibilityElement::ScrollBackward});
+}
+
+IFACEMETHODIMP AccessibilityElement::get_HorizontalScrollPercent(double* percent) {
+    return getScrollPercent(true, percent);
+}
+
+IFACEMETHODIMP AccessibilityElement::get_VerticalScrollPercent(double* percent) {
+    return getScrollPercent(false, percent);
+}
+
+IFACEMETHODIMP AccessibilityElement::get_HorizontalViewSize(double* percent) {
+    return getViewSize(true, percent);
+}
+
+IFACEMETHODIMP AccessibilityElement::get_VerticalViewSize(double* percent) {
+    return getViewSize(false, percent);
+}
+
+IFACEMETHODIMP AccessibilityElement::get_HorizontallyScrollable(BOOL* scrollable) {
+    return getScrollable(true, scrollable);
+}
+
+IFACEMETHODIMP AccessibilityElement::get_VerticallyScrollable(BOOL* scrollable) {
+    return getScrollable(false, scrollable);
+}
+
+IFACEMETHODIMP AccessibilityElement::ScrollIntoView() {
+    return perform({.action = platform::AccessibilityElement::ScrollIntoView});
+}
+
+HRESULT AccessibilityElement::getScrollPercent(bool sideways, double* percent) const {
+    const std::optional<platform::AccessibilityElement> element = read();
+    const bool scrolls = element && element->scrollShown > 0.0F && element->has(platform::AccessibilityElement::Sideways) == sideways;
+    *percent = scrolls ? static_cast<double>(element->scrollPosition) * 100.0 : UIA_ScrollPatternNoScroll;
+    return element ? S_OK : kElementNotAvailable;
+}
+
+// The whole content shows along the axis that it does not scroll along.
+HRESULT AccessibilityElement::getViewSize(bool sideways, double* percent) const {
+    const std::optional<platform::AccessibilityElement> element = read();
+    const bool scrolls = element && element->scrollShown > 0.0F && element->has(platform::AccessibilityElement::Sideways) == sideways;
+    *percent = scrolls ? static_cast<double>(element->scrollShown) * 100.0 : 100.0;
+    return element ? S_OK : kElementNotAvailable;
+}
+
+HRESULT AccessibilityElement::getScrollable(bool sideways, BOOL* scrollable) const {
+    const std::optional<platform::AccessibilityElement> element = read();
+    *scrollable = element && element->scrollShown > 0.0F && element->has(platform::AccessibilityElement::Sideways) == sideways ? TRUE : FALSE;
+    return element ? S_OK : kElementNotAvailable;
 }
 
 LiveSetting AccessibilityElement::getLiveSetting(platform::AccessibilityElement::Live live) noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f5a0ea9bc564e743ba0db53ffba65fe93b81aab58304b12190033c3526efd038`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1e39222b6ab88ccf5c50725b62557a7cd054dfd89fc05e51804fd87c29caadff`.
 #pragma once
 
 #include <array>
@@ -111,6 +111,8 @@ class AccessibilityClient final {
         std::uint32_t itemCount{};
         std::uint32_t itemPlace{};
         std::string_view itemsShown{};
+        float scrollPosition{};
+        float scrollShown{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformAccessibilityElement toC(const Element& value) noexcept {
@@ -143,6 +145,8 @@ class AccessibilityClient final {
             result.itemCount = value.itemCount;
             result.itemPlace = value.itemPlace;
             result.itemsShown = haylen::core::ContractValues::toC(value.itemsShown);
+            result.scrollPosition = value.scrollPosition;
+            result.scrollShown = value.scrollShown;
             return result;
         }
         [[nodiscard]] static Element fromC(const HaylenPlatformAccessibilityElement& value) noexcept {
@@ -170,6 +174,8 @@ class AccessibilityClient final {
             result.itemCount = value.itemCount;
             result.itemPlace = value.itemPlace;
             result.itemsShown = haylen::core::ContractValues::fromC(value.itemsShown);
+            result.scrollPosition = value.scrollPosition;
+            result.scrollShown = value.scrollShown;
             result.next = value.header.next;
             return result;
         }

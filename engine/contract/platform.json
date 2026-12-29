@@ -1100,7 +1100,9 @@
             {"name": "selectionEnd", "type": "u32", "documentation": "The character after the selection of a field, which equals `selectionStart` for a caret."},
             {"name": "itemCount", "type": "u32", "documentation": "How many items a list has, also those that the tree holds no element of, or 0 for an element that is no list."},
             {"name": "itemPlace", "type": "u32", "documentation": "The place of the element among the items of the nearest list around it, counted from 1, or 0 for an element that is no item."},
-            {"name": "itemsShown", "type": "string", "documentation": "Which items a list shows in the language of the interface, such as `11 to 20 of 200`, which a reader whose platform words no range itself says after a page, or an empty text for an element that is no list."}
+            {"name": "itemsShown", "type": "string", "documentation": "Which items a list shows in the language of the interface, such as `11 to 20 of 200`, which a reader whose platform words no range itself says after a page, or an empty text for an element that is no list."},
+            {"name": "scrollPosition", "type": "f32", "documentation": "Where the content of an area that scrolls stands, from 0 at its start to 1 at its end."},
+            {"name": "scrollShown", "type": "f32", "documentation": "The share of its content that an area that scrolls shows, below 1, or 0 for an element whose content does not scroll."}
           ]
         },
         {

@@ -72,8 +72,8 @@ class AccessibilityTree final {
     void countItems(std::size_t items, std::string_view shown);
     void placeItem(std::size_t place) noexcept;
 
-    // Offers the reader to scroll the element of the component being drawn by a page, for an area that scrolls and whose content goes on toward its start or its end, while the tree is enabled. The code that moves the area hears the page from `takeScroll` in the next frame by the same id.
-    void offerScroll(ItemStack::Id area, bool horizontal, bool backward, bool forward) noexcept;
+    // Offers the reader to scroll the element of the component being drawn by a page, for an area whose content stands at `offset` of the `maximum` it scrolls and shows through a view `view` long, while the tree is enabled. The element offers a page toward each end that the content goes on to, and none while all of it shows. The code that moves the area hears the page from `takeScroll` in the next frame by the same id.
+    void offerScroll(ItemStack::Id area, bool horizontal, double offset, double maximum, double view) noexcept;
 
     // Asks the area that an element of the last frame is to scroll by a page, 1 toward its end and -1 toward its start, and returns whether the element is one that offers it.
     bool scroll(std::uint64_t element, int page) noexcept;

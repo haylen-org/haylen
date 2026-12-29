@@ -179,6 +179,8 @@ TEST_F(AccessibilityTreeTest, PagesAnAreaForAScreenReader) {
     EXPECT_FALSE(get("Terms").can(Element::ScrollBackward));
 
     const float page = get("Terms").box.height;
+    EXPECT_FLOAT_EQ(get("Terms").scrollPosition, 0.0F);
+    EXPECT_FLOAT_EQ(get("Terms").scrollShown, 0.25F);
     perform("Terms", Element::ScrollForward);
     EXPECT_FLOAT_EQ(get("Terms").offset.y, page);
     EXPECT_TRUE(get("Terms").can(Element::ScrollBackward));
@@ -188,6 +190,7 @@ TEST_F(AccessibilityTreeTest, PagesAnAreaForAScreenReader) {
     }
 
     EXPECT_FALSE(get("Terms").can(Element::ScrollForward));
+    EXPECT_FLOAT_EQ(get("Terms").scrollPosition, 1.0F);
     EXPECT_GT(get("Line 10").bounds.height, 0.0F);
     perform("Terms", Element::ScrollBackward);
     EXPECT_TRUE(get("Terms").can(Element::ScrollForward));

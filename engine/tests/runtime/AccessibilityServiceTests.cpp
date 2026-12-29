@@ -353,6 +353,20 @@ TEST_F(AccessibilityServiceTest, FindsTheAreaAroundAnElementThatTakesAPage) {
     EXPECT_EQ(shownElements->findScrolling(3, AccessibilityElement::ScrollBackward, true), 0U);
 }
 
+// The place of an item goes with the count of the nearest list around it, whatever groups lie between them, and an element that is no item has none.
+TEST_F(AccessibilityServiceTest, FindsThePlaceOfAnItemInTheListAroundIt) {
+    const std::vector<AccessibilityClient::Element> tree{
+        {.id = 1, .role = AccessibilityClient::Role::ScrollArea, .itemCount = 200}, {.id = 2, .parent = 1, .role = AccessibilityClient::Role::Group, .itemPlace = 7}, {.id = 3, .parent = 2, .role = AccessibilityClient::Role::List, .itemCount = 3}, {.id = 4, .parent = 3, .role = AccessibilityClient::Role::Group}, {.id = 5, .parent = 4, .role = AccessibilityClient::Role::Button, .label = "Play", .itemPlace = 2},
+    };
+    update(tree, {}, true);
+    ASSERT_NE(shownElements, nullptr);
+
+    using Place = std::pair<std::uint32_t, std::uint32_t>;
+    EXPECT_EQ(shownElements->findItemPlace(2), (Place{7, 200}));
+    EXPECT_EQ(shownElements->findItemPlace(5), (Place{2, 3}));
+    EXPECT_EQ(shownElements->findItemPlace(4), std::nullopt);
+}
+
 // The records of Android and the web carry each element with its place, the number of the native view that it shows, the description of its role before its other texts, each as UTF-8, where bytes that are no UTF-8 become replacement characters instead of stopping the changes, and the characters of its value at their starts in UTF-16 units, as those platforms count them.
 TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb) {
     const std::vector<std::uint32_t> graphemes{1, 2, 4, 1};

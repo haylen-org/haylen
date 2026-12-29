@@ -2976,6 +2976,7 @@ elseif(APPLE)
     src/runtime/apple/WindowSize.mm
     src/runtime/apple/CatalystWindow.mm
     src/runtime/apple/HaylenAccessibilityElement.mm
+    src/runtime/apple/HaylenAccessibilityScrollBar.mm
     src/runtime/apple/HaylenAccessibilityView.mm
     src/runtime/apple/HaylenAudioStream.mm
     src/platform/apple/HaylenAudioStreamOptions.mm

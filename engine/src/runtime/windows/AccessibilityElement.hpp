@@ -17,8 +17,8 @@ namespace haylen::platform::windows {
 
 class AccessibilityTree;
 
-// The provider of UI Automation for one element of the tree, with the patterns of its kind: buttons invoke, check boxes and switches toggle, sliders and progress bars give a range value, fields give the text of their value, tabs and radio buttons are selection items, combo boxes expand and collapse, and an element whose value has characters serves the text pattern over them. It reads the element from the tree at every call, and an element that left the tree answers that it is no longer available.
-class AccessibilityElement final : public IRawElementProviderSimple, public IRawElementProviderFragment, public IInvokeProvider, public IToggleProvider, public IRangeValueProvider, public IValueProvider, public ISelectionItemProvider, public IExpandCollapseProvider, public ITextProvider {
+// The provider of UI Automation for one element of the tree, with the patterns of its kind: buttons invoke, check boxes and switches toggle, sliders and progress bars give a range value, fields give the text of their value, tabs and radio buttons are selection items, combo boxes expand and collapse, an area whose content goes on past its view scrolls by its pages, an element inside one scrolls into view, and an element whose value has characters serves the text pattern over them. It reads the element from the tree at every call, and an element that left the tree answers that it is no longer available.
+class AccessibilityElement final : public IRawElementProviderSimple, public IRawElementProviderFragment, public IInvokeProvider, public IToggleProvider, public IRangeValueProvider, public IValueProvider, public ISelectionItemProvider, public IExpandCollapseProvider, public ITextProvider, public IScrollProvider, public IScrollItemProvider {
   public:
     // The errors of UI Automation, which its header defines as unsigned numbers, while its methods answer them as an `HRESULT`.
     static constexpr HRESULT kElementNotAvailable = static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE);
@@ -83,6 +83,17 @@ class AccessibilityElement final : public IRawElementProviderSimple, public IRaw
     IFACEMETHODIMP get_DocumentRange(ITextRangeProvider** range) override;
     IFACEMETHODIMP get_SupportedTextSelection(SupportedTextSelection* selection) override;
 
+    IFACEMETHODIMP Scroll(ScrollAmount horizontal, ScrollAmount vertical) override;
+    IFACEMETHODIMP SetScrollPercent(double horizontal, double vertical) override;
+    IFACEMETHODIMP get_HorizontalScrollPercent(double* percent) override;
+    IFACEMETHODIMP get_VerticalScrollPercent(double* percent) override;
+    IFACEMETHODIMP get_HorizontalViewSize(double* percent) override;
+    IFACEMETHODIMP get_VerticalViewSize(double* percent) override;
+    IFACEMETHODIMP get_HorizontallyScrollable(BOOL* scrollable) override;
+    IFACEMETHODIMP get_VerticallyScrollable(BOOL* scrollable) override;
+
+    IFACEMETHODIMP ScrollIntoView() override;
+
     // Asks the UI for an action of a screen reader on the element, which an element that is disabled or does not take the action refuses.
     [[nodiscard]] HRESULT perform(platform::Accessibility::Request request) const;
 
@@ -96,6 +107,11 @@ class AccessibilityElement final : public IRawElementProviderSimple, public IRaw
     [[nodiscard]] static double readNumber(const std::string& text) noexcept;
 
   private:
+    // How far the content of the element stands along an axis and how much of it shows, in percent, as UI Automation counts them.
+    [[nodiscard]] HRESULT getScrollPercent(bool sideways, double* percent) const;
+    [[nodiscard]] HRESULT getViewSize(bool sideways, double* percent) const;
+    [[nodiscard]] HRESULT getScrollable(bool sideways, BOOL* scrollable) const;
+
     [[nodiscard]] static LiveSetting getLiveSetting(platform::AccessibilityElement::Live live) noexcept;
 
     [[nodiscard]] std::shared_ptr<AccessibilityTree> lockTree() const;

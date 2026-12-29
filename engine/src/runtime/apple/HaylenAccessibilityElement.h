@@ -33,6 +33,11 @@ NS_ASSUME_NONNULL_BEGIN
 // Takes what the element is, says and can do, and answers whether its bounds, the place of its content or its clip changed since the update before, which moves the frames that the screen reader reads of it or of its children.
 - (BOOL)update:(const haylen::platform::AccessibilityElements::Entry&)entry;
 
+#if TARGET_OS_OSX
+// Asks the area that the element is for a page toward its end or its start, and answers whether its content goes on that way.
+- (BOOL)scrollPage:(BOOL)forward;
+#endif
+
 @end
 
 NS_ASSUME_NONNULL_END

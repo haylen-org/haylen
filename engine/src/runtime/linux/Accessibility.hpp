@@ -209,6 +209,7 @@ class Accessibility final {
 <method name="GetMDIZOrder"><arg direction="out" type="n"/></method>
 <method name="GrabFocus"><arg direction="out" type="b"/></method>
 <method name="GetAlpha"><arg direction="out" type="d"/></method>
+<method name="ScrollTo"><arg direction="in" name="type" type="u"/><arg direction="out" type="b"/></method>
 </interface>
 <interface name="org.a11y.atspi.Action">
 <property name="NActions" type="i" access="read"/>
@@ -401,6 +402,7 @@ class Accessibility final {
     void answerSelection(const Object& object, const AccessibilityElement& element, std::string_view method, void* parameters, void* invocation);
     void answerEditableText(const Object& object, const char* method, void* parameters, void* invocation);
     void perform(const Object& object, AccessibilityElement::Action action);
+    [[nodiscard]] bool scrollIntoView(const Object& object);
     void performText(const Object& object, AccessibilityElement::Action action, std::uint32_t first, std::uint32_t last, std::string replacement);
     [[nodiscard]] void* newRectangle(const math::Rect2D& area) const;
     [[nodiscard]] void* newEmptyList(const char* type) const;

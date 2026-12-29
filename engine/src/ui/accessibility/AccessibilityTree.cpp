@@ -413,14 +413,16 @@ void AccessibilityTree::placeItem(std::size_t place) noexcept {
     }
 }
 
-void AccessibilityTree::offerScroll(ItemStack::Id area, bool horizontal, bool backward, bool forward) noexcept {
+void AccessibilityTree::offerScroll(ItemStack::Id area, bool horizontal, double offset, double maximum, double view) noexcept {
     Element* element = findDrawnElement();
-    if (element == nullptr) {
+    if (element == nullptr || maximum <= 0.0) {
         return;
     }
 
     element->states |= horizontal ? Element::Sideways : 0;
-    element->actions |= (backward ? Element::ScrollBackward : 0) | (forward ? Element::ScrollForward : 0);
+    element->actions |= (offset > 0.0 ? Element::ScrollBackward : 0) | (offset < maximum ? Element::ScrollForward : 0);
+    element->scrollPosition = static_cast<float>(std::clamp(offset / maximum, 0.0, 1.0));
+    element->scrollShown = static_cast<float>(view / (view + maximum));
     links[*levels.back().element].area = area;
 }
 
@@ -535,6 +537,8 @@ void AccessibilityTree::addProvided(const Context& context, const Element& descr
     element.itemCount = described.itemCount;
     element.itemPlace = described.itemPlace;
     element.itemsShown.assign(described.itemsShown);
+    element.scrollPosition = described.scrollPosition;
+    element.scrollShown = described.scrollShown;
     links[count - 1].provided = Provided{.graft = *grafting, .id = described.id};
 }
 
@@ -588,6 +592,8 @@ void AccessibilityTree::adopt(const Element& element, const math::Rect2D& box, c
     adopted.itemCount = element.itemCount;
     adopted.itemPlace = element.itemPlace;
     adopted.itemsShown.assign(element.itemsShown);
+    adopted.scrollPosition = element.scrollPosition;
+    adopted.scrollShown = element.scrollShown;
     if ((element.states & Element::Focused) != 0) {
         focused = element.id;
     }
@@ -688,6 +694,8 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
     element.itemCount = 0;
     element.itemPlace = 0;
     element.itemsShown.clear();
+    element.scrollPosition = 0.0F;
+    element.scrollShown = 0.0F;
     return element;
 }
 

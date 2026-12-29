@@ -65,6 +65,9 @@ class AccessibilityElements final {
     // The nearest area that offers to scroll by the page, `ScrollForward` or `ScrollBackward`, from the element up through its ancestors, along the axis when one is given, or 0 for none, for a platform whose screen reader asks the element that it reads to scroll.
     [[nodiscard]] std::uint64_t findScrolling(std::uint64_t id, AccessibilityElement::Action page, std::optional<bool> sideways = std::nullopt) const;
 
+    // The place of an item among the items of the nearest list around it with how many the list has, or nothing for an element that is no item of a list.
+    [[nodiscard]] std::optional<std::pair<std::uint32_t, std::uint32_t>> findItemPlace(std::uint64_t id) const;
+
     // The changes as the records that the screen readers of Android and the web take, in little-endian order: whether they replace the tree as a byte, the focus as a u64, the count of removed ids as a u32 and the ids as u64, the count of changed elements as a u32, and each element as its id and parent as u64, its order as a u32, its bounds in the content of its parent and its offset as six f32, its role, live setting and whether it clips its children as three bytes, its states and actions as two u16, the number of the native view that it shows as a u64, its label, value and hint as a u32 length with their UTF-8 bytes, the count of its characters as a u32 with the start of each one in UTF-16 units of the value as a u32, its word starts and line starts each as a u32 count with u32 places, its selection as two u32 places, and the count of its items and its place among the items of its list as two u32.
     [[nodiscard]] std::vector<std::byte> write(const Changes& changes) const;
 

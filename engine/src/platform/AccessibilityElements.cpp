@@ -105,6 +105,22 @@ std::uint64_t AccessibilityElements::findScrolling(std::uint64_t id, Accessibili
     return 0;
 }
 
+std::optional<std::pair<std::uint32_t, std::uint32_t>> AccessibilityElements::findItemPlace(std::uint64_t id) const {
+    const std::scoped_lock lock(mutex);
+    const auto item = nodes.find(id);
+    if (item == nodes.end() || item->second.entry.element.itemPlace == 0) {
+        return std::nullopt;
+    }
+
+    for (auto around = nodes.find(item->second.entry.element.parent); around != nodes.end(); around = nodes.find(around->second.entry.element.parent)) {
+        if (const std::uint32_t count = around->second.entry.element.itemCount; count != 0) {
+            return std::pair{item->second.entry.element.itemPlace, count};
+        }
+    }
+
+    return std::nullopt;
+}
+
 std::vector<std::byte> AccessibilityElements::write(const Changes& changes) const {
     const std::scoped_lock lock(mutex);
     std::vector<std::byte> bytes;
@@ -346,6 +362,8 @@ void AccessibilityElements::store(const AccessibilityClient::Element& element) {
     entry.element.itemCount = element.itemCount;
     entry.element.itemPlace = element.itemPlace;
     entry.element.itemsShown.assign(element.itemsShown);
+    entry.element.scrollPosition = element.scrollPosition;
+    entry.element.scrollShown = element.scrollShown;
     entry.order = element.order;
     entry.offset = element.offset;
     entry.clipsChildren = (element.states & kClipsChildren) != 0U;

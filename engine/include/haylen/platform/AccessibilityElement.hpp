@@ -120,6 +120,10 @@ struct AccessibilityElement {
     std::uint32_t itemPlace = 0;
     std::string itemsShown{};
 
+    // Where the content of an area that scrolls stands, from 0 at its start to 1 at its end, and the share of the content that shows, which is 0 for an element whose content does not scroll.
+    float scrollPosition = 0.0F;
+    float scrollShown = 0.0F;
+
     [[nodiscard]] bool operator==(const AccessibilityElement&) const = default;
 
     [[nodiscard]] bool has(State state) const noexcept {

@@ -15,6 +15,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "haylen/math/Rect2D.hpp"
@@ -62,6 +63,7 @@ class AccessibilityTree final : public std::enable_shared_from_this<Accessibilit
     [[nodiscard]] std::optional<platform::AccessibilityElement> find(std::uint64_t id) const;
     [[nodiscard]] std::vector<std::uint64_t> getChildren(std::uint64_t parent) const;
     [[nodiscard]] std::uint64_t getFocused() const;
+    [[nodiscard]] std::optional<std::pair<std::uint32_t, std::uint32_t>> findItemPlace(std::uint64_t id) const;
 
     // Returns the deepest element under a point of the screen, or 0 for none.
     [[nodiscard]] std::uint64_t findAt(math::Vec2 point) const;

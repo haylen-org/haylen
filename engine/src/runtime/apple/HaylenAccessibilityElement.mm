@@ -13,6 +13,7 @@
 #include "platform/AccessibilityText.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/Process.hpp"
+#import "runtime/apple/HaylenAccessibilityScrollBar.h"
 #import "runtime/apple/HaylenAccessibilityView.h"
 #import "runtime/apple/Strings.hpp"
 
@@ -33,6 +34,9 @@ using haylen::platform::BoundaryGuard;
     std::vector<std::uint32_t> units;
     std::uint32_t length;
     std::string textValue;
+#if TARGET_OS_OSX
+    HaylenAccessibilityScrollBar* bar;
+#endif
 }
 
 #if TARGET_OS_OSX
@@ -171,6 +175,31 @@ using haylen::platform::BoundaryGuard;
     self.accessibilityExpanded = element.has(AccessibilityElement::Expanded);
     // The element that holds the focus of the UI reads as focused, as a control of AppKit with the keyboard focus does, so screen readers and UI tests see where the focus is. The setter of the element moves the focus of the UI, which the element already holds.
     [super setAccessibilityFocused:element.has(AccessibilityElement::Focused)];
+    [self describeScrollOf:element];
+}
+
+// An area whose content scrolls hands VoiceOver the bar of its axis, as the scroll views of AppKit do, also while the app shows none.
+- (void)describeScrollOf:(const AccessibilityElement&)element {
+    const bool sideways = element.has(AccessibilityElement::Sideways);
+    if (element.scrollShown == 0.0F) {
+        bar = nil;
+    } else if (bar == nil) {
+        bar = [[HaylenAccessibilityScrollBar alloc] initWithArea:self];
+    }
+
+    [bar updatePosition:element.scrollPosition sideways:sideways];
+    self.accessibilityVerticalScrollBar = sideways ? nil : bar;
+    self.accessibilityHorizontalScrollBar = sideways ? bar : nil;
+}
+
+- (BOOL)scrollPage:(BOOL)forward {
+    const AccessibilityElement::Action page = forward ? AccessibilityElement::ScrollForward : AccessibilityElement::ScrollBackward;
+    if ((actions & page) == 0) {
+        return NO;
+    }
+
+    [self perform:page];
+    return YES;
 }
 
 // The frame on the screen of the part of the element that shows.

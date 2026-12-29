@@ -165,7 +165,7 @@ void Accessibility::send(Tree& tree) {
         const math::Rect2D bounds{element.box.x - content.x, element.box.y - content.y, element.box.width, element.box.height};
         const std::uint32_t order = parent ? tree.childCounts[*parent]++ : rootCount++;
         const AccessibilityElement::TextRuns& text = element.text;
-        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .offset = element.offset, .role = AccessibilityElements::toContract(element.role), .roleDescription = element.roleDescription, .label = element.label, .value = element.value, .hint = element.hint, .longPressName = element.longPressName, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .nativeView = element.nativeView, .graphemes = text.graphemes, .wordStarts = text.wordStarts, .lineStarts = text.lineStarts, .selectionStart = text.selectionStart, .selectionEnd = text.selectionEnd, .itemCount = element.itemCount, .itemPlace = element.itemPlace, .itemsShown = element.itemsShown};
+        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .offset = element.offset, .role = AccessibilityElements::toContract(element.role), .roleDescription = element.roleDescription, .label = element.label, .value = element.value, .hint = element.hint, .longPressName = element.longPressName, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .nativeView = element.nativeView, .graphemes = text.graphemes, .wordStarts = text.wordStarts, .lineStarts = text.lineStarts, .selectionStart = text.selectionStart, .selectionEnd = text.selectionEnd, .itemCount = element.itemCount, .itemPlace = element.itemPlace, .itemsShown = element.itemsShown, .scrollPosition = element.scrollPosition, .scrollShown = element.scrollShown};
         const auto [entry, added] = tree.delivered.try_emplace(element.id);
         Delivered& last = entry->second;
         if (!tree.replacing && !added && isSame(last, described)) {
@@ -191,6 +191,8 @@ void Accessibility::send(Tree& tree) {
         last.itemCount = element.itemCount;
         last.itemPlace = element.itemPlace;
         last.itemsShown.assign(element.itemsShown);
+        last.scrollPosition = element.scrollPosition;
+        last.scrollShown = element.scrollShown;
         tree.sent.push_back(AccessibilityClient::Element::toC(described));
     }
 
@@ -225,7 +227,8 @@ bool Accessibility::isSame(const Delivered& last, const AccessibilityClient::Ele
     const AccessibilityElement::TextRuns& text = last.text;
     const bool runs = std::ranges::equal(text.graphemes, element.graphemes) && std::ranges::equal(text.wordStarts, element.wordStarts) && std::ranges::equal(text.lineStarts, element.lineStarts) && text.selectionStart == element.selectionStart && text.selectionEnd == element.selectionEnd;
     const bool items = last.itemCount == element.itemCount && last.itemPlace == element.itemPlace && last.itemsShown == element.itemsShown;
-    return place && content && runs && items && last.states == element.states && last.actions == element.actions && static_cast<AccessibilityClient::Live>(last.live) == element.live && last.nativeView == element.nativeView;
+    const bool scroll = last.scrollPosition == element.scrollPosition && last.scrollShown == element.scrollShown;
+    return place && content && runs && items && scroll && last.states == element.states && last.actions == element.actions && static_cast<AccessibilityClient::Live>(last.live) == element.live && last.nativeView == element.nativeView;
 }
 
 void Accessibility::addEvents(core::TypeRegistry& types) {

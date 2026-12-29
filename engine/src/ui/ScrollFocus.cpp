@@ -58,7 +58,7 @@ void ScrollFocus::add(Context& context, const Scroller& scroller, const Area& ar
     }
 
     // A screen reader pages from where the content shows, and an area at an end offers no page past it.
-    context.getAccessibility().offerScroll(area.id, area.horizontal, scroller.getDestination() > 0.0, scroller.getDestination() < scroller.getMaximum());
+    context.getAccessibility().offerScroll(area.id, area.horizontal, scroller.getDestination(), scroller.getMaximum(), area.horizontal ? area.view.width : area.view.height);
 
     // The navigator counts from the left or the top, and from where the motion under way ends, so a held direction never runs past a control.
     const double destination = scroller.getDestination();

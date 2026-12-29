@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 542 of the contract.
+The engine follows version 543 of the contract.
 
 ## The context ai
 
@@ -16773,6 +16773,8 @@ An element of the interface as a screen reader sees it, which an update hands ov
 | `itemCount` | `u32` | How many items a list has, also those that the tree holds no element of, or 0 for an element that is no list. |
 | `itemPlace` | `u32` | The place of the element among the items of the nearest list around it, counted from 1, or 0 for an element that is no item. |
 | `itemsShown` | `string` | Which items a list shows in the language of the interface, such as `11 to 20 of 200`, which a reader whose platform words no range itself says after a page, or an empty text for an element that is no list. |
+| `scrollPosition` | `f32` | Where the content of an area that scrolls stands, from 0 at its start to 1 at its end. |
+| `scrollShown` | `f32` | The share of its content that an area that scrolls shows, below 1, or 0 for an element whose content does not scroll. |
 
 #### The struct `Accessibility.Update` of platform
 
