@@ -124,6 +124,8 @@ class TileLayerCollision2D final {
     // Gives the block the shapes of its part of an outline, whole or cut at the lines between the blocks.
     void place(math::Polygon2D::Outline points, std::int64_t block);
     [[nodiscard]] std::vector<Piece> cut(std::span<const math::Vec2> outline) const;
+    // Merges the points that stand closer than the shortest piece, as the physics does, which leaves an outline too thin for it with fewer points than a shape needs.
+    void mergePoints(std::vector<math::Vec2>& points, bool closed) const;
     // Takes out the cuts that would leave a piece too short for a chain, which then belongs to the piece before it, the same ones wherever the outline starts, so both blocks beside a line keep the same cuts.
     void dropShortPieces(std::span<const math::Vec2> points, std::vector<std::size_t>& cuts) const;
 

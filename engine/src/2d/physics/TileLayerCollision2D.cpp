@@ -304,7 +304,8 @@ void TileLayerCollision2D::place(math::Polygon2D::Outline points, std::int64_t b
     std::vector<Piece> pieces = cut(points);
     if (!holder || !std::ranges::all_of(pieces, [&holder](const Piece& piece) { return piece.block == *holder; })) {
         for (Piece& piece : pieces) {
-            if (piece.block == block) {
+            mergePoints(piece.chain.points, false);
+            if (piece.block == block && piece.chain.points.size() > 1) {
                 place(std::move(piece.chain), blocks[block]);
             }
         }
@@ -316,7 +317,9 @@ void TileLayerCollision2D::place(math::Polygon2D::Outline points, std::int64_t b
         return;
     }
 
+    // A slit or a sliver thinner than the physics keeps apart holds nothing and is left out.
     points = math::Polygon2D::simplify(points, kStraightness);
+    mergePoints(points, true);
     if (points.size() < 3) {
         return;
     }
@@ -324,14 +327,24 @@ void TileLayerCollision2D::place(math::Polygon2D::Outline points, std::int64_t b
     // The outline starts at the corner that the trace met first, so it turns to its first corner from the top before it is compared.
     std::ranges::rotate(points, std::ranges::min_element(points, [](math::Vec2 lhs, math::Vec2 rhs) { return lhs.y != rhs.y ? lhs.y < rhs.y : lhs.x < rhs.x; }));
 
-    // A chain loop needs four corners, so a lone triangle stays a polygon, while a hole of three corners takes the middle of a side as its fourth, since a polygon would fill it.
+    // A chain loop needs four corners, so a lone triangle stays a polygon, while a hole of three corners takes the middle of its longest side as its fourth, since a polygon would fill it.
     if (points.size() == 3 && math::Geometry2D::signedArea(points) > 0.0F) {
-        place(CollisionShape2D::Polygon{.points = std::move(points)}, blocks[block]);
+        if (body.getWorld()->getSimulation().isSolidPolygon(points)) {
+            place(CollisionShape2D::Polygon{.points = std::move(points)}, blocks[block]);
+        }
+
         return;
     }
 
     if (points.size() == 3) {
-        points.push_back(math::Vec2::lerp(points.back(), points.front(), 0.5F));
+        const std::array<float, 3> sides{math::Vec2::distance(points[0], points[1]), math::Vec2::distance(points[1], points[2]), math::Vec2::distance(points[2], points[0])};
+        const auto longest = std::ranges::max_element(sides);
+        if (*longest * 0.5F <= shortest) {
+            return;
+        }
+
+        const auto side = static_cast<std::size_t>(longest - sides.begin());
+        points.insert(points.begin() + static_cast<std::ptrdiff_t>(side) + 1, math::Vec2::lerp(points[side], points[(side + 1) % 3], 0.5F));
     }
 
     place(CollisionShape2D::Chain{.points = std::move(points), .loop = true}, blocks[block]);
@@ -380,6 +393,27 @@ std::vector<TileLayerCollision2D::Piece> TileLayerCollision2D::cut(std::span<con
     }
 
     return pieces;
+}
+
+// The ends of an open piece stay where they are, since the piece beside it goes on there.
+void TileLayerCollision2D::mergePoints(std::vector<math::Vec2>& points, bool closed) const {
+    const math::Vec2 end = closed ? points.front() : points.back();
+    std::vector<math::Vec2> kept;
+    for (const math::Vec2 point : points) {
+        if (kept.empty() || math::Vec2::distance(kept.back(), point) > shortest) {
+            kept.push_back(point);
+        }
+    }
+
+    while (kept.size() > 1 && math::Vec2::distance(kept.back(), end) <= shortest) {
+        kept.pop_back();
+    }
+
+    if (!closed && math::Vec2::distance(kept.back(), end) > shortest) {
+        kept.push_back(end);
+    }
+
+    points = std::move(kept);
 }
 
 void TileLayerCollision2D::dropShortPieces(std::span<const math::Vec2> points, std::vector<std::size_t>& cuts) const {

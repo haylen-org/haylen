@@ -382,7 +382,7 @@ TEST_F(TileLayerCollision2DTest, KeepsTheWholeOutlineOfACornerBesideALineBetween
 // Grounds of full tiles, slopes and shapes whose corners stand a little beside the sides of their cells fill what the union of their shapes fills, around a corner where four blocks meet.
 TEST_F(TileLayerCollision2DTest, FillsWhatTheShapesOfRandomGroundsFill) {
     constexpr std::array<math::Vec2, 3> kSizes{{{32.0F, 32.0F}, {64.0F, 32.0F}, {64.0F, 64.0F}}};
-    constexpr std::array<float, 3> kLeans{0.05F, 0.06F, 0.03F};
+    constexpr std::array<float, 4> kLeans{0.05F, 0.06F, 0.03F, 0.008F};
     constexpr int kFirst = 29;
     for (int seed = 0; seed < 360; ++seed) {
         const math::Vec2 size = kSizes[static_cast<std::size_t>(seed) % kSizes.size()];
@@ -413,9 +413,26 @@ TEST_F(TileLayerCollision2DTest, FillsWhatTheShapesOfRandomGroundsFill) {
         }
 
         tiles.update();
+        // The points of the thinnest shapes stand closer than the physics keeps apart, so it merges them.
         const float area = math::Polygon2D::getArea(math::Polygon2D::unite(all));
-        EXPECT_NEAR(filledArea() / area, 1.0F, 1e-4F) << seed;
+        EXPECT_NEAR(filledArea() / area, 1.0F, lean < 0.01F ? 2e-3F : 1e-4F) << seed;
     }
+}
+
+// A slit and a sliver of a quarter of a pixel are thinner than the physics keeps apart, so the ground closes over the slit and leaves the sliver out instead of failing.
+TEST_F(TileLayerCollision2DTest, LeavesOutWhatIsTooThinForThePhysics) {
+    fillRow(0, 0, 2);
+    fillRow(2, 0, 2);
+    fillRow(1, 0, 0);
+    fillRow(1, 2, 2);
+    collision.setCell(1, 1, {.outlines = {{{kCell + 0.25F, kCell}, {kCell * 2.0F, kCell}, {kCell * 2.0F, kCell * 2.0F}, {kCell + 0.25F, kCell * 2.0F}}}});
+    collision.setCell(6, 0, {.outlines = {{{kCell * 6.0F, 0.0F}, {kCell * 7.0F, 0.0F}, {kCell * 7.0F, 0.25F}, {kCell * 6.0F, 0.25F}}}});
+    collision.setCell(9, 0, {.outlines = {{{kCell * 9.0F, 0.0F}, {kCell * 10.0F, 0.0F}, {kCell * 10.0F, 0.25F}}}});
+    collision.update();
+
+    const std::vector<Body2D::Outline> loops = outlines();
+    ASSERT_EQ(loops.size(), 1U);
+    EXPECT_NEAR(math::Geometry2D::signedArea(loops[0].points), 9.0F * kCell * kCell, 0.1F);
 }
 
 // The crates that sleep on a long ground sleep on without a word while the player digs far from them, and only what stands near the hole hears it.
