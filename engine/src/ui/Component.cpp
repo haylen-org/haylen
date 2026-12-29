@@ -105,7 +105,7 @@ bool Component::takeNamedAction(InputContext& input, const ActionEvent& event) {
 
 // A paste that finds no text on the clipboard, such as one of a picture, tells nothing, as in a field.
 bool Component::takeClipboardKey(InputContext& input, const KeyEvent& event, const platform::System& system) {
-    if ((listening & (toBit(Notice::Copy) | toBit(Notice::Cut) | toBit(Notice::Paste))) == 0U) {
+    if (!isListeningToClipboard()) {
         return false;
     }
 
@@ -1266,9 +1266,21 @@ void Component::draw(Context& context) {
     renderPainted(context, bounds);
     drawInOrder(context, true);
     context.popTranslation();
-    if (focusesForLongPress(focus, firstTarget)) {
+
+    // A request for the focus that the node cannot take, such as one of a node whose button took the only place, ends in this frame and never takes the focus later.
+    const bool focusesItself = focusesForItsEvents(focus, firstTarget);
+    const bool requested = isListeningToClipboard() && !isFocusable() && takeFocusRequest();
+    if (focusesItself) {
         focus.addTarget(drawId, bounds);
+        if (requested && focus.isFocusable()) {
+            Widgets::focusItem(context, drawId, bounds);
+        }
+
         Widgets::showFocusRing(context, bounds, drawId, getStyle().getNode().radius.resolve({bounds.width, bounds.height}, context.isRightToLeft()).front().x);
+    }
+
+    if (isListeningToClipboard() && (focusesItself || (isDragNode() && !isFocusable()))) {
+        focusOnPress(context, bounds);
     }
 
     context.setDrawingNode(outer);
@@ -1945,9 +1957,22 @@ std::optional<math::Rect2D> Component::findHeldControl(const Context& context) c
     return context.getFocus().findLongPress(drawId);
 }
 
-bool Component::focusesForLongPress(const FocusNavigator& focus, std::size_t firstTarget) const {
+bool Component::focusesForItsEvents(const FocusNavigator& focus, std::size_t firstTarget) const {
     const bool passive = !isFocusable() && !isDragNode() && !getGestureInterest({}).claim;
-    return passive && isListening(Notice::LongPress) && focus.getTargetCount() == firstTarget;
+    return passive && (isListening(Notice::LongPress) || isListeningToClipboard()) && focus.getTargetCount() == firstTarget;
+}
+
+void Component::focusOnPress(Context& context, const math::Rect2D& bounds) {
+    const std::optional<PointerState::Press>& press = pointerState.getPress();
+    if (!press || context.isDisabled()) {
+        return;
+    }
+
+    if (!press->fingerLike || !press->inScroll) {
+        context.focusPress(*press, drawId, bounds);
+    } else if (press->tapped && context.getFocus().isFocusable()) {
+        context.getFocus().focusPressed(drawId, bounds);
+    }
 }
 
 std::string_view Component::getButtonName(int button) {

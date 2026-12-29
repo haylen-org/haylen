@@ -592,6 +592,11 @@ GestureInterest GuiLayer::getInterest(const Target& target, const PointerEvent& 
         interest.tap = true;
     }
 
+    // A node that hears the keys of the clipboard holds a press, which gives it the focus.
+    if (node->isListeningToClipboard() && backend.getPressButton(down) == input::MouseButton::Left) {
+        interest.tap = true;
+    }
+
     interest.swipes = node->isListening(Component::Notice::Swipe) && backend.getPressButton(down) == input::MouseButton::Left;
 
     // A source of drag and drop that hears long presses hears the one that lifts it, so the drag goes on from there.

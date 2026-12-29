@@ -838,7 +838,7 @@ class Component {
 
     // How the node takes a pointer that lands on it, which the hit tests of its GUI read: a control takes it by default, and so does a node that answers a pointer over it with a tooltip, a cursor, a handler of pointer events or drag and drop, while every other node lets it through.
     [[nodiscard]] virtual PointerCoverage getPointerCoverage() const noexcept {
-        const bool answers = !common.tooltip.isEmpty() || common.cursor.has_value() || isListeningToPointer() || isDragNode();
+        const bool answers = !common.tooltip.isEmpty() || common.cursor.has_value() || isListeningToPointer() || isListeningToClipboard() || isDragNode();
         return isFocusable() || answers ? PointerCoverage::Take : PointerCoverage::Pass;
     }
 
@@ -1125,6 +1125,11 @@ class Component {
         return isListening(Notice::PinchStart) || isListening(Notice::Pinch) || isListening(Notice::PinchEnd);
     }
 
+    // Whether something listens to the keys of the clipboard, which reach the node only while the focus is on it or inside it, so a press gives it the focus.
+    [[nodiscard]] bool isListeningToClipboard() const noexcept {
+        return isListening(Notice::Copy) || isListening(Notice::Cut) || isListening(Notice::Paste);
+    }
+
     // Whether drag and drop moves the node itself, which the pointer drags or on which payloads drop, unlike a kind that moves entries of its own.
     [[nodiscard]] bool isDragNode() const noexcept {
         return !hasDragEntries() && (common.draggable || !common.accepts.empty());
@@ -1173,9 +1178,9 @@ class Component {
         return false;
     }
 
-    // Whether the command `focus` and `autofocus` reach the node, which a kind that is no control itself answers when it hands the focus to a part of its own, such as a splitter to its first handle.
+    // Whether the command `focus` and `autofocus` reach the node, which a kind that is no control itself answers when it hands the focus to a part of its own, such as a splitter to its first handle, and which a node that hears the keys of the clipboard always takes.
     [[nodiscard]] virtual bool takesFocusRequests() const noexcept {
-        return isFocusable();
+        return isFocusable() || isListeningToClipboard();
     }
 
     // The bounds of the control of the node that the keyboard, a gamepad, a remote or a screen reader gave a long press in this frame, which the node listens to, or nothing.
@@ -1427,8 +1432,11 @@ class Component {
     // Reports a press that ended as a swipe.
     void reportSwipe(Context& context);
 
-    // Whether the node takes the focus itself so the keyboard, gamepads, remotes and screen readers reach the long press it listens to: it is no control and no touch control, and nothing inside it took the focus in the frame.
-    [[nodiscard]] bool focusesForLongPress(const FocusNavigator& focus, std::size_t firstTarget) const;
+    // Whether the node takes the focus itself so the keyboard, gamepads, remotes and screen readers reach the long press or the keys of the clipboard it listens to: it is no control and no touch control, and nothing inside it took the focus in the frame.
+    [[nodiscard]] bool focusesForItsEvents(const FocusNavigator& focus, std::size_t firstTarget) const;
+
+    // Gives a node that hears the keys of the clipboard the focus for a press on it, since the keys go to the focus, while a node that hears only pointers leaves the focus where it is, such as on a play area. A finger inside an area that scrolls gives it with its tap, so one that scrolls from the node leaves the focus too.
+    void focusOnPress(Context& context, const math::Rect2D& bounds);
     [[nodiscard]] static std::string_view getButtonName(int button);
     [[nodiscard]] static PointerReading readPointer(const PointerFrame& pointer) noexcept;
     void reportFocus(Context& context, FocusNavigator::Notice notice);

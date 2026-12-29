@@ -78,6 +78,11 @@ void AccessibilityTree::enter(Context& context, const Component& component, Item
         offerLongPress(element);
     }
 
+    // The keys of the clipboard reach a node through the focus, so a screen reader may move it there.
+    if (component.isListeningToClipboard()) {
+        element.actions |= Element::Focus;
+    }
+
     // An alert tells its changes at once unless the app says otherwise.
     element.live = element.role == Element::Role::Alert ? Element::Live::Assertive : element.live;
     if (common.accessibilityLive) {

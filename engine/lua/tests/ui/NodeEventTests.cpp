@@ -33,6 +33,17 @@ namespace haylen::lua::ui {
 class NodeEventTest : public ::testing::Test, public test::LuaUiFixture {
   protected:
     using Notice = haylen::ui::Component::Notice;
+
+    // Presses a key with the key that the system pairs it with for the clipboard.
+    void sendClipboardKey(haylen::input::Key code) {
+        const bool mac = getUi().getBackend().getSystem().getInfo().os == haylen::platform::SystemInfo::Os::MacOs;
+        const haylen::input::KeyModifiers shortcut = mac ? haylen::input::KeyModifiers{.super = true} : haylen::input::KeyModifiers{.control = true};
+        for (const auto type : {haylen::platform::Event::Type::KeyDown, haylen::platform::Event::Type::KeyUp}) {
+            getEngine().handleEvent({.type = type, .key = code, .modifiers = shortcut});
+        }
+
+        frames(3);
+    }
 };
 
 // The keys and actions that a node names reach its handlers from the control with the focus inside it.
@@ -69,28 +80,42 @@ TEST_F(NodeEventTest, HandsTheClipboardAndRefusedCharactersToLua) {
     // clang-format on
     frames(2);
     getFixture().device().setClipboard("a7", [](haylen::platform::SystemAnswer) {});
-    const bool mac = getUi().getBackend().getSystem().getInfo().os == haylen::platform::SystemInfo::Os::MacOs;
-    const haylen::input::KeyModifiers shortcut = mac ? haylen::input::KeyModifiers{.super = true} : haylen::input::KeyModifiers{.control = true};
-    // clang-format off
-    const auto press = [&](haylen::input::Key code) {
-        for (const auto type : {haylen::platform::Event::Type::KeyDown, haylen::platform::Event::Type::KeyUp}) {
-            getEngine().handleEvent({.type = type, .key = code, .modifiers = shortcut});
-        }
-
-        frames(3);
-    };
-    // clang-format on
-    press(haylen::input::Key::C);
-    press(haylen::input::Key::V);
+    sendClipboardKey(haylen::input::Key::C);
+    sendClipboardKey(haylen::input::Key::V);
     EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "copy paste:a7");
 
     getFixture().device().setNativeTextInput(false);
     getFixture().lua("page:command('code', 'focus')");
     frames(3);
-    press(haylen::input::Key::V);
+    sendClipboardKey(haylen::input::Key::V);
     EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "copy paste:a7 refuse:a");
     EXPECT_EQ(getFixture().lua("return page:get('code').value"), "7");
     EXPECT_EQ(getFixture().lua("return page:get('code').allowedCharacters"), "0-9");
+}
+
+// The example of the reference: a card that holds a text alone copies it and takes the one that is pasted.
+TEST_F(NodeEventTest, CopiesAndPastesOnACardWithoutAControl) {
+    // clang-format off
+    getFixture().lua(R"(
+        local system = require('haylen.system')
+        local ui = require('haylen.ui')
+        page = ui.mount(ui.column{gap = 12,
+            ui.card{id = 'note', focusable = true, autofocus = true, padding = 20,
+                onCopy = function(event) system.writeClipboardAsync(event.gui:get('text').text) end,
+                onPaste = function(event) event.gui:set('text', {text = event.text}) end,
+                ui.label{id = 'text', text = 'Meet at the harbor.'},
+            },
+            ui.textField{placeholder = 'Invite code', maxLength = 6, allowedCharacters = 'A-Z0-9', autocapitalize = 'characters'},
+        })
+    )");
+    // clang-format on
+    frames(2);
+    sendClipboardKey(haylen::input::Key::C);
+    EXPECT_EQ(getUi().getBackend().getSystem().getClipboard(), "Meet at the harbor.");
+
+    getFixture().device().setClipboard("Bring a rope.", [](haylen::platform::SystemAnswer) {});
+    sendClipboardKey(haylen::input::Key::V);
+    EXPECT_EQ(getFixture().lua("return page:get('text').text"), "Bring a rope.");
 }
 
 // The keyboard carries a node onto a node that accepts its type, and Lua hears the payload come over the target and drop on it.
