@@ -242,6 +242,9 @@ struct RendererState2D {
     GroupAtlas2D groupAtlas;
     std::vector<std::size_t> groupOrder;
 
+    // The boxes that a canvas drew since it copied what lies below its groups.
+    std::vector<math::Rect2D> drawnBoxes;
+
     // The box that draws the gradient of the mask of a group, kept so the stops of a gradient drawn every frame allocate nothing once they have grown.
     Box2D maskBox;
     std::vector<std::shared_ptr<StaticBatchResource2D>> retainedBatches;

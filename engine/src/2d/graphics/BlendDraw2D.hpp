@@ -33,6 +33,9 @@ struct BlendDraw2D {
     // Whether the draw is the drop shadow under the image of its group.
     bool dropShadow = false;
 
+    // Whether the copy that an earlier group read holds what lies below this one too.
+    bool copied = false;
+
     // The group whose image composites and the group that drew the shape of its mask, which take the place of the images of the blend.
     std::optional<std::size_t> group{};
     std::optional<std::size_t> shape{};

@@ -271,6 +271,9 @@ class FrameSubmitter2D final {
         bool counts = false;
     };
 
+    // The boxes that a run of draws keeps apart, past which the last one takes the rest.
+    static constexpr std::size_t kMaxDrawnBoxes = 64;
+
     static constexpr Vector kWholeImage{0.0F, 0.0F, 1.0F, 1.0F};
 
     // Where an image blend draws, with the parts of its two images that it shows there, each its corner in the first two numbers and its size in the others, as shares of its image.
@@ -485,6 +488,9 @@ class FrameSubmitter2D final {
 
     // Finds the glasses whose images one end of the pass of their destination makes: the glass of the first command and every later one where nothing drawn since then reaches what it reads and whose pixels no glass before it reads. Each one takes the pixels it reads. Returns the last command of a glass that reads a pixel, or nothing when none does.
     [[nodiscard]] std::optional<std::size_t> joinGlasses(const Canvas2D& canvas, std::size_t first, const Draws& draws, const GraphImage2D& image);
+
+    // Finds the groups that mix with what lies below whose pixels one copy holds: the group of the first command and every later one until a draw since then reaches the pixels of the next. Returns the box of those pixels.
+    [[nodiscard]] math::Rect2D joinBackdrops(const Canvas2D& canvas, std::size_t first, const Draws& draws);
 
     // Adds the passes that render what lies behind the glasses from the first command up to the last from what the destination holds.
     void addGlasses(const Canvas2D& canvas, std::size_t first, std::size_t last, const math::Rect2D& passRect, const GraphImage2D& image);

@@ -306,6 +306,30 @@ TEST_F(Group2DTest, BlendsAGroupWithACopyOfWhatLiesBelowIt) {
     EXPECT_EQ(stats.passes, 4U);
 }
 
+// Groups that mix with what lies below share one copy of it until one of them reaches pixels that a draw since the copy changed.
+TEST_F(Group2DTest, SharesTheCopyOfWhatLiesBelowGroupsThatLieApart) {
+    // clang-format off
+    const auto countPasses = [this](float step) {
+        const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [this, step](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginWorld(camera);
+            renderer.drawRect({-100.0F, -100.0F, 200.0F, 200.0F}, math::Color::white());
+            for (int index = 0; index < 4; ++index) {
+                renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::Overlay}});
+                renderer.drawRect({static_cast<float>(index) * step - 80.0F, 0.0F, 30.0F, 30.0F}, math::Color(0.2F, 0.4F, 0.8F, 1.0F));
+                renderer.endGroup();
+            }
+        });
+        return stats.passes;
+    };
+    // clang-format on
+
+    // The images of the groups, the canvas up to the first copy, the copy and the canvas with the groups, and one copy and one more pass of the canvas for each group that lies over the one before it.
+    EXPECT_EQ(countPasses(40.0F), 4U);
+    EXPECT_EQ(countPasses(20.0F), 10U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(Group2DTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
     std::vector<std::string> errors;
     // clang-format off

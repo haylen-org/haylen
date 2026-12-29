@@ -656,6 +656,10 @@ void FrameSubmitter2D::addCommands(const Canvas2D& canvas, const Draws& draws, G
             continue;
         }
 
+        if (!glass && state.blends[command.first].copied) {
+            continue;
+        }
+
         const std::optional<std::size_t> last = glass ? joinGlasses(canvas, index, draws, image) : std::nullopt;
         if (glass && !last) {
             continue;
@@ -671,7 +675,8 @@ void FrameSubmitter2D::addCommands(const Canvas2D& canvas, const Draws& draws, G
         if (last) {
             addGlasses(canvas, index, *last, draws.rect, image);
         } else {
-            addCopy(image, state.litTargets[canvas.litIndex].backdrop);
+            const math::Rect2D below = joinBackdrops(canvas, index, draws);
+            addCopy(image, state.litTargets[canvas.litIndex].backdrop, below);
         }
     }
 
@@ -1858,6 +1863,40 @@ std::optional<std::size_t> FrameSubmitter2D::joinGlasses(const Canvas2D& canvas,
     }
 
     return last;
+}
+
+math::Rect2D FrameSubmitter2D::joinBackdrops(const Canvas2D& canvas, std::size_t first, const Draws& draws) {
+    std::vector<math::Rect2D>& drawn = state.drawnBoxes;
+    drawn.clear();
+    math::Rect2D below{};
+    for (std::size_t index = first; index < draws.end; ++index) {
+        const Command2D& command = state.commands[index];
+        const std::optional<math::Rect2D> pixels = getCommandPixels(canvas, command, draws.rect);
+        if (!pixels) {
+            break;
+        }
+
+        if (pixels->isEmpty()) {
+            continue;
+        }
+
+        if (command.program == Program2D::Backdrop) {
+            if (std::ranges::any_of(drawn, [&pixels](const math::Rect2D& box) { return box.intersects(*pixels); })) {
+                break;
+            }
+
+            state.blends[command.first].copied = true;
+            below = below.isEmpty() ? *pixels : below.merged(*pixels);
+        }
+
+        if (drawn.size() < kMaxDrawnBoxes) {
+            FrameStorage2D::append(drawn, *pixels);
+        } else {
+            drawn.back() = drawn.back().merged(*pixels);
+        }
+    }
+
+    return below;
 }
 
 // The glasses share one image of the size of the destination, where each one writes the pixels it reads and keeps those of the others.

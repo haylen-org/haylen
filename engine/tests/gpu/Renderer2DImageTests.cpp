@@ -1485,6 +1485,10 @@ TEST_P(GpuRenderer2DTest, DrawsPartsOfGroupsAsWholeGroups) {
             renderer.drawRect({10.0F, 10.0F, 50.0F, 20.0F}, math::Color::fromHex(0xF1FAEEC0U));
             cover();
             renderer.endGroup();
+            renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::Difference}});
+            renderer.drawCircle({30.0F, 60.0F}, 14.0F, math::Color::fromHex(0xF1FAEEC0U));
+            cover();
+            renderer.endGroup();
         }, images[whole ? 1 : 0]);
         // clang-format on
     }
