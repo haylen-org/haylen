@@ -1,4 +1,4 @@
-#include "gpu/MobilePage.hpp"
+#include "gpu/MobileSystem.hpp"
 
 #include <emscripten/emscripten.h>
 
@@ -11,7 +11,7 @@ EM_JS(int, haylen_js_is_handheld, (), {
 
 namespace haylen::gpu {
 
-bool MobilePage::isShowing() noexcept {
+bool MobileSystem::isRunning() noexcept {
     return haylen_js_is_handheld() != 0;
 }
 

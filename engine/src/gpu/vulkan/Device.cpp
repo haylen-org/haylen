@@ -21,6 +21,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/MobileSystem.hpp"
 #include "gpu/ObjectRules.hpp"
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/vulkan/ComputeBuild.hpp"
@@ -205,7 +206,7 @@ void Device::fillCapabilities() {
     vmaGetMemoryProperties(context->getAllocator(), &memory);
     const std::span<const VkMemoryType> memoryTypes = std::span(memory->memoryTypes).first(memory->memoryTypeCount);
     capabilities.memorylessAttachments = std::ranges::any_of(memoryTypes, [](const VkMemoryType& type) { return (type.propertyFlags & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) != 0; });
-    capabilities.mobileGpu = capabilities.memorylessAttachments;
+    capabilities.mobileGpu = MobileSystem::isRunning();
 
     capabilities.maxBufferSize = static_cast<std::size_t>(std::min<VkDeviceSize>(context->getMaxBufferSize(), std::numeric_limits<std::size_t>::max()));
 

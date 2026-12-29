@@ -100,11 +100,13 @@ function(haylen_add_gpu_library)
     target_sources(haylen-gpu PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/unavailable/Desktop.cpp" "${HAYLEN_ENGINE_DIR}/src/gpu/unavailable/AdapterPreference.cpp")
   endif()
 
-  # Only a page asks its browser what device it runs on.
+  # Android runs on phones and other mobile devices alone, and only a page asks its browser what device it runs on.
   if(EMSCRIPTEN)
-    target_sources(haylen-gpu PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/web/MobilePage.cpp")
+    target_sources(haylen-gpu PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/web/MobileSystem.cpp")
+  elseif(ANDROID)
+    target_sources(haylen-gpu PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/android/MobileSystem.cpp")
   else()
-    target_sources(haylen-gpu PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/unavailable/MobilePage.cpp")
+    target_sources(haylen-gpu PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/unavailable/MobileSystem.cpp")
   endif()
   target_include_directories(haylen-gpu PRIVATE "${HAYLEN_ENGINE_DIR}/src")
   target_link_libraries(haylen-gpu PUBLIC haylen-engine)

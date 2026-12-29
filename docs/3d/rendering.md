@@ -151,7 +151,7 @@ An app without the key `quality` starts with the values that suit its device:
 | Phones, tablets and televisions of the portable tier, such as those of OpenGL ES 3.0 and a page of WebGL2 on a phone | `low` |
 | Desktops, and pages on them | The values of `high` without its antialiasing |
 
-The capability `mobileGpu` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells the first two kinds apart from the third. An app on iOS, iPadOS, tvOS or visionOS always counts as mobile, whatever its GPU, so an Apple Vision Pro, an Apple TV and an iPad with an M chip start at `medium` too, and an app that wants more there raises it. A browser does not tell what GPU it runs on, so a page counts as mobile when a finger is its main input, as on a phone or a tablet. That tells the kind of device and not how fast it is, so a fast phone starts there too. One line picks `high` on every device:
+The capability `mobileGpu` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells the first two kinds apart from the third. An app on iOS, iPadOS, tvOS, visionOS or Android always counts as mobile, whatever its GPU and its graphics API, so an Apple Vision Pro, an Apple TV and an iPad with an M chip start at `medium` too, and an app that wants more there raises it. A browser does not tell what GPU it runs on, so a page counts as mobile when a finger is its main input, as on a phone or a tablet. That tells the kind of device and not how fast it is, so a fast phone starts there too. One line picks `high` on every device:
 
 ```json
 {"graphics3d": {"quality": "high"}}

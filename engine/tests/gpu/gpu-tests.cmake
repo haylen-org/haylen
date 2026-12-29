@@ -246,6 +246,7 @@ elseif(ANDROID)
     "${haylen_tests_dir}/gpu/android/GpuTestActivity.cpp"
     "${haylen_tests_dir}/gpu/android/GpuTestFiles.cpp"
     "${haylen_tests_dir}/gpu/android/GpuTestMain.cpp"
+    "${haylen_tests_dir}/gpu/android/MobileSystemTests.cpp"
     "${haylen_tests_dir}/gpu/android/TestShaders.cpp"
     "${haylen_tests_dir}/gpu/android/VideoBufferTests.cpp"
     "${haylen_tests_dir}/gpu/support/android/VideoBuffer.cpp"
