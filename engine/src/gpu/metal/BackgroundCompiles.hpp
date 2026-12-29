@@ -1,0 +1,52 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+
+namespace haylen::gpu::metal {
+
+// The compiles that run on the threads of Metal, a few at a time and the others in the order they came. Metal hands every compile to one service of the system, which holds the memory of all that run at once and ends when a device has too little of it, so a view that asks for a hundred pipelines in one frame never starts them all together. A pipeline that goes takes its compile along unless that runs already, and a device that ends starts none of those that still wait and waits for none that runs. Every method may run on any thread.
+class BackgroundCompiles final : public std::enable_shared_from_this<BackgroundCompiles> {
+  public:
+    // A compile, which calls what it gets once Metal is done with it.
+    using Compile = std::function<void(std::function<void()> ended)>;
+
+    // The compiles that run together on a device with the memory in bytes. The service may hold only some dozens of megabytes on a device with little memory, which one large program of a surface takes alone.
+    [[nodiscard]] static constexpr std::size_t countAtOnce(std::uint64_t memory) noexcept {
+        return memory <= kSmallMemory ? 1 : 4;
+    }
+
+    explicit BackgroundCompiles(std::size_t together) noexcept : atOnce(together) {}
+    BackgroundCompiles(const BackgroundCompiles&) = delete;
+    BackgroundCompiles& operator=(const BackgroundCompiles&) = delete;
+
+    // Starts the compile of a pipeline, by its number, or lets it wait for one that ends.
+    void start(std::uint64_t pipeline, Compile compile);
+
+    // Lets go of the compile of a pipeline that did not start yet.
+    void drop(std::uint64_t pipeline) noexcept;
+    void close() noexcept;
+
+  private:
+    // Devices sold with 2 GB report a little less.
+    static constexpr std::uint64_t kSmallMemory = 2ULL << 30U;
+
+    struct Waiting {
+        std::uint64_t pipeline = 0;
+        Compile compile;
+    };
+
+    // Starts the next compiles while fewer than `atOnce` run.
+    void runNext();
+
+    const std::size_t atOnce;
+    std::mutex mutex;
+    std::deque<Waiting> waiting;
+    std::size_t running = 0;
+};
+
+} // namespace haylen::gpu::metal

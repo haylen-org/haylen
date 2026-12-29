@@ -43,12 +43,14 @@
 #include "gpu/SamplerRules.hpp"
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/WindowSamples.hpp"
+#include "gpu/metal/BackgroundCompiles.hpp"
 #include "gpu/metal/Capturer.hpp"
 #include "gpu/metal/EncoderState.hpp"
 #include "gpu/metal/Formats.hpp"
 #import "gpu/metal/HaylenFrameHold.h"
 #include "gpu/metal/LibraryCache.hpp"
 #include "gpu/metal/PassCounters.hpp"
+#include "gpu/metal/ProgramFunctions.hpp"
 #include "gpu/metal/Staging.hpp"
 #include "gpu/metal/Swapchain.hpp"
 #include "gpu/metal/UploadMemory.hpp"
@@ -147,14 +149,15 @@ struct Device::Native {
         std::vector<FrameSlot> frames;
     };
 
-    // A render program with the functions of its vertex and fragment stages, or a compute program with the function of its compute stage.
+    // The place of the function of each stage among those of its program.
+    static constexpr std::size_t kVertexFunction = 0;
+    static constexpr std::size_t kFragmentFunction = 1;
+    static constexpr std::size_t kComputeFunction = 0;
+
+    // A render program with the libraries and the functions of its vertex and fragment stages, or a compute program with those of its compute stage.
     struct ProgramEntry {
-        id<MTLLibrary> vertexLibrary = nil;
-        id<MTLLibrary> fragmentLibrary = nil;
-        id<MTLLibrary> computeLibrary = nil;
-        id<MTLFunction> vertex = nil;
-        id<MTLFunction> fragment = nil;
-        id<MTLFunction> compute = nil;
+        std::vector<id<MTLLibrary>> libraries;
+        std::shared_ptr<ProgramFunctions> functions;
         std::shared_ptr<const ProgramBindings> bindings;
         ProgramSlots::Description slots{};
     };
@@ -279,12 +282,10 @@ struct Device::Native {
     void bindBlock(const BlockSlot& block, id<MTLBuffer> buffer, NSUInteger offset);
     [[nodiscard]] MTLTextureDescriptor* describeImage(const ImageDesc& desc) const;
     void releaseLibraries(const ProgramEntry& entry);
-    [[nodiscard]] static id<MTLFunction> loadFunction(id<MTLLibrary> library, std::string_view name, std::uint64_t constants, std::string& failure);
-    void loadRenderStages(ProgramEntry& entry, const ProgramDesc& desc);
-    void loadComputeStage(ProgramEntry& entry, const ProgramDesc& desc);
+    void loadStages(ProgramEntry& entry, const ProgramDesc& desc);
     [[nodiscard]] id<MTLRenderPipelineState> makePipelineState(MTLRenderPipelineDescriptor* described, std::string_view label);
-    void compilePipeline(MTLRenderPipelineDescriptor* described, std::uint64_t pipeline, std::string_view label);
-    void compileComputePipeline(id<MTLFunction> function, MTLSize threads, std::uint64_t pipeline, std::string_view label);
+    void compilePipeline(MTLRenderPipelineDescriptor* described, std::shared_ptr<ProgramFunctions> functions, std::uint64_t pipeline, std::string_view label);
+    void compileComputePipeline(std::shared_ptr<ProgramFunctions> functions, MTLSize threads, std::uint64_t pipeline, std::string_view label);
     void landPipelines();
 
     // The sentence that refuses a kernel whose registers leave fewer threads to a threadgroup than its workgroups hold, which cannot run on the GPU, or an empty text.
@@ -329,6 +330,7 @@ struct Device::Native {
     HandleTable<PipelineEntry> pipelines{"pipeline"};
     HandleTable<QuerySetEntry> querySets{"set of queries"};
     std::shared_ptr<Compilations> compilations = std::make_shared<Compilations>();
+    std::shared_ptr<BackgroundCompiles> compiles = std::make_shared<BackgroundCompiles>(BackgroundCompiles::countAtOnce(NSProcessInfo.processInfo.physicalMemory));
     // The pipelines that the last landing took, whose storage the next landing reuses.
     std::vector<CompiledPipeline> landing;
     PipelineTally tally;
@@ -883,104 +885,36 @@ CVMetalTextureCacheRef Device::Native::getTextureCache() {
 }
 
 void Device::Native::releaseLibraries(const ProgramEntry& entry) {
-    if (entry.vertexLibrary != nil) {
-        libraries.release(entry.vertexLibrary);
-    }
-
-    if (entry.fragmentLibrary != nil) {
-        libraries.release(entry.fragmentLibrary);
-    }
-
-    if (entry.computeLibrary != nil) {
-        libraries.release(entry.computeLibrary);
+    for (id<MTLLibrary> library : entry.libraries) {
+        libraries.release(library);
     }
 }
 
-// A function that declares function constants takes the values of the program, so the programs that share a library each specialize its function, and the constants that the program leaves out keep the false that the code gives them. A function without constants is used as the library holds it.
-id<MTLFunction> Device::Native::loadFunction(id<MTLLibrary> library, std::string_view name, std::uint64_t constants, std::string& failure) {
-    id<MTLFunction> function = [library newFunctionWithName:toText(name)];
-    if (function == nil || function.functionConstantsDictionary.count == 0) {
-        return function;
-    }
+// The functions of a program come from the libraries of its stages, which the cache shares between programs.
+void Device::Native::loadStages(ProgramEntry& entry, const ProgramDesc& desc) {
+    struct Named {
+        std::string_view name;
+        const StageCode& code;
+    };
+    const std::vector<Named> named = desc.isCompute() ? std::vector<Named>{{"compute", desc.compute}} : std::vector<Named>{{"vertex", desc.vertex}, {"fragment", desc.fragment}};
 
-    MTLFunctionConstantValues* values = [[MTLFunctionConstantValues alloc] init];
-    const BOOL enabled = YES;
-    for (NSUInteger index = 0; index < std::numeric_limits<std::uint64_t>::digits; ++index) {
-        if (((constants >> index) & 1U) != 0) {
-            [values setConstantValue:&enabled type:MTLDataTypeBool atIndex:index];
+    std::vector<ProgramFunctions::Stage> stages;
+    try {
+        for (const Named& stage : named) {
+            std::string error;
+            id<MTLLibrary> library = libraries.acquire(stage.code.source, stage.code.bytecode, error);
+            if (library == nil) {
+                throw std::runtime_error(std::format("The {} stage of the program \"{}\" does not compile for Metal. {}", stage.name, desc.label, error));
+            }
+
+            entry.libraries.push_back(library);
+            stages.push_back({.library = library, .entry = std::string(stage.code.entry)});
         }
-    }
 
-    NSError* error = nil;
-    id<MTLFunction> specialized = [library newFunctionWithName:toText(name) constantValues:values error:&error];
-    if (specialized == nil) {
-        failure = error == nil ? "It gave no reason." : error.localizedDescription.UTF8String;
-    }
-
-    return specialized;
-}
-
-// The functions of a render program come from the libraries of its vertex and fragment stages, which the cache shares between programs.
-void Device::Native::loadRenderStages(ProgramEntry& entry, const ProgramDesc& desc) {
-    std::string error;
-    entry.vertexLibrary = libraries.acquire(desc.vertex.source, desc.vertex.bytecode, error);
-    if (entry.vertexLibrary == nil) {
-        throw std::runtime_error(std::format("The vertex stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
-    }
-
-    entry.fragmentLibrary = libraries.acquire(desc.fragment.source, desc.fragment.bytecode, error);
-    if (entry.fragmentLibrary == nil) {
+        entry.functions = std::make_shared<ProgramFunctions>(stages, desc.constants, desc.label, labels ? desc.label : std::string_view{});
+    } catch (...) {
         releaseLibraries(entry);
-        throw std::runtime_error(std::format("The fragment stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
-    }
-
-    std::string failure;
-    @autoreleasepool {
-        entry.vertex = loadFunction(entry.vertexLibrary, desc.vertex.entry, desc.constants, failure);
-        entry.fragment = loadFunction(entry.fragmentLibrary, desc.fragment.entry, desc.constants, failure);
-    }
-
-    if (!failure.empty()) {
-        releaseLibraries(entry);
-        throw std::runtime_error(std::format("The program \"{}\" does not take the values of its constants on Metal. {}", desc.label, failure));
-    }
-
-    if (entry.vertex == nil || entry.fragment == nil) {
-        releaseLibraries(entry);
-        throw std::runtime_error(std::format("The program \"{}\" has no function \"{}\" for its vertex stage or \"{}\" for its fragment stage.", desc.label, desc.vertex.entry, desc.fragment.entry));
-    }
-
-    if (labels && !desc.label.empty()) {
-        entry.vertex.label = Native::toText(desc.label);
-        entry.fragment.label = entry.vertex.label;
-    }
-}
-
-// The function of a compute program comes from the library of its compute stage.
-void Device::Native::loadComputeStage(ProgramEntry& entry, const ProgramDesc& desc) {
-    std::string error;
-    entry.computeLibrary = libraries.acquire(desc.compute.source, desc.compute.bytecode, error);
-    if (entry.computeLibrary == nil) {
-        throw std::runtime_error(std::format("The compute stage of the program \"{}\" does not compile for Metal. {}", desc.label, error));
-    }
-
-    std::string failure;
-    @autoreleasepool {
-        entry.compute = loadFunction(entry.computeLibrary, desc.compute.entry, desc.constants, failure);
-    }
-
-    if (!failure.empty()) {
-        releaseLibraries(entry);
-        throw std::runtime_error(std::format("The program \"{}\" does not take the values of its constants on Metal. {}", desc.label, failure));
-    }
-
-    if (entry.compute == nil) {
-        releaseLibraries(entry);
-        throw std::runtime_error(std::format("The program \"{}\" has no function \"{}\" for its compute stage.", desc.label, desc.compute.entry));
-    }
-
-    if (labels && !desc.label.empty()) {
-        entry.compute.label = toText(desc.label);
+        throw;
     }
 }
 
@@ -1003,36 +937,64 @@ id<MTLRenderPipelineState> Device::Native::makePipelineState(MTLRenderPipelineDe
     return state;
 }
 
-// Metal compiles the pipeline on threads of its own and calls the handler there, which hands the state to the compilations that the frame thread lands, even once the device went.
-void Device::Native::compilePipeline(MTLRenderPipelineDescriptor* described, std::uint64_t pipeline, std::string_view label) {
-    std::shared_ptr<Compilations> held = compilations;
-    CompiledPipeline compiled{.pipeline = pipeline, .label = std::string(label)};
+// Metal sets the constants of the functions and compiles the pipeline on threads of its own and calls the handlers there, which hand the state to the compilations that the frame thread lands, even once the device went.
+void Device::Native::compilePipeline(MTLRenderPipelineDescriptor* described, std::shared_ptr<ProgramFunctions> functions, std::uint64_t pipeline, std::string_view label) {
     // clang-format off
-    [device newRenderPipelineStateWithDescriptor:described completionHandler:^(id<MTLRenderPipelineState> state, NSError* error) {
-        platform::BoundaryGuard::run("newRenderPipelineStateWithDescriptor", [&] {
-            CompiledPipeline finished = compiled;
-            finished.state = state;
-            receivePipeline(*held, std::move(finished), error);
+    compiles->start(pipeline, [metal = device, held = compilations, described, functions = std::move(functions), compiled = CompiledPipeline{.pipeline = pipeline, .label = std::string(label)}](std::function<void()> ended) {
+        functions->prepare([metal, held, described, functions, compiled, ended = std::move(ended)] {
+            CompiledPipeline refused = compiled;
+            try {
+                described.vertexFunction = functions->get(kVertexFunction);
+                described.fragmentFunction = functions->get(kFragmentFunction);
+            } catch (const std::exception& error) {
+                refused.error = error.what();
+                receivePipeline(*held, std::move(refused), nil);
+                ended();
+                return;
+            }
+
+            [metal newRenderPipelineStateWithDescriptor:described completionHandler:^(id<MTLRenderPipelineState> state, NSError* error) {
+                platform::BoundaryGuard::run("newRenderPipelineStateWithDescriptor", [&] {
+                    CompiledPipeline finished = compiled;
+                    finished.state = state;
+                    receivePipeline(*held, std::move(finished), error);
+                    ended();
+                });
+            }];
         });
-    }];
+    });
     // clang-format on
 }
 
-void Device::Native::compileComputePipeline(id<MTLFunction> function, MTLSize threads, std::uint64_t pipeline, std::string_view label) {
-    std::shared_ptr<Compilations> held = compilations;
-    CompiledPipeline compiled{.pipeline = pipeline, .label = std::string(label)};
+void Device::Native::compileComputePipeline(std::shared_ptr<ProgramFunctions> functions, MTLSize threads, std::uint64_t pipeline, std::string_view label) {
     // clang-format off
-    [device newComputePipelineStateWithFunction:function completionHandler:^(id<MTLComputePipelineState> state, NSError* error) {
-        platform::BoundaryGuard::run("newComputePipelineStateWithFunction", [&] {
-            CompiledPipeline finished = compiled;
-            if (state != nil) {
-                finished.error = checkWorkgroup(state, threads, finished.label);
-                finished.computeState = finished.error.empty() ? state : nil;
+    compiles->start(pipeline, [metal = device, held = compilations, functions = std::move(functions), threads, compiled = CompiledPipeline{.pipeline = pipeline, .label = std::string(label)}](std::function<void()> ended) {
+        functions->prepare([metal, held, functions, threads, compiled, ended = std::move(ended)] {
+            CompiledPipeline refused = compiled;
+            id<MTLFunction> function = nil;
+            try {
+                function = functions->get(kComputeFunction);
+            } catch (const std::exception& error) {
+                refused.error = error.what();
+                receivePipeline(*held, std::move(refused), nil);
+                ended();
+                return;
             }
 
-            receivePipeline(*held, std::move(finished), error);
+            [metal newComputePipelineStateWithFunction:function completionHandler:^(id<MTLComputePipelineState> state, NSError* error) {
+                platform::BoundaryGuard::run("newComputePipelineStateWithFunction", [&] {
+                    CompiledPipeline finished = compiled;
+                    if (state != nil) {
+                        finished.error = checkWorkgroup(state, threads, finished.label);
+                        finished.computeState = finished.error.empty() ? state : nil;
+                    }
+
+                    receivePipeline(*held, std::move(finished), error);
+                    ended();
+                });
+            }];
         });
-    }];
+    });
     // clang-format on
 }
 
@@ -1140,6 +1102,7 @@ Device::Device(std::unique_ptr<Native> state) : native(std::move(state)) {}
 
 // A pass that the loss of the GPU cut short still ends its encoder, which Metal asks of every encoder before it goes. The frames that the GPU still runs signal the semaphore as they finish, and it goes back to its first count before it goes, as libdispatch requires.
 Device::~Device() {
+    native->compiles->close();
     if (native->encoder.get() != nil) {
         native->encoder.end();
     }
@@ -1623,13 +1586,9 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         bindings->storageImages.push_back({.slot = static_cast<std::size_t>(image.slot), .stage = Stage::Compute, .binding = static_cast<NSUInteger>(image.binding)});
     }
 
-    Native::ProgramEntry entry{.bindings = bindings, .slots = slots};
+    Native::ProgramEntry entry{.libraries = {}, .functions = {}, .bindings = bindings, .slots = slots};
     const auto started = std::chrono::steady_clock::now();
-    if (desc.isCompute()) {
-        native->loadComputeStage(entry, desc);
-    } else {
-        native->loadRenderStages(entry, desc);
-    }
+    native->loadStages(entry, desc);
 
     core::Log::debug("The Metal device made the program \"{}\" in {:.2f} ms.", desc.label, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
     return {native->programs.add(std::move(entry), desc.kept.id)};
@@ -1672,8 +1631,6 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
 
     MTLRenderPipelineDescriptor* made = [MTLRenderPipelineDescriptor new];
     @autoreleasepool {
-        made.vertexFunction = program.vertex;
-        made.fragmentFunction = program.fragment;
         made.inputPrimitiveTopology = Formats::toTopologyClass(desc.primitive);
         made.rasterSampleCount = static_cast<NSUInteger>(desc.swapchain ? native->swapchain.getSampleCount() : desc.sampleCount);
         made.alphaToCoverageEnabled = desc.alphaToCoverage;
@@ -1727,6 +1684,8 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const bool background = desc.compileQueue != nullptr;
     entry.progress = background ? PipelineState::Compiling : PipelineState::Ready;
     if (!background) {
+        made.vertexFunction = program.functions->get(Native::kVertexFunction);
+        made.fragmentFunction = program.functions->get(Native::kFragmentFunction);
         entry.state = native->makePipelineState(made, desc.label);
         native->tally.record(false);
     }
@@ -1736,7 +1695,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const Pipeline pipeline{native->pipelines.add(std::move(entry), desc.kept.id)};
     room.keep();
     if (background) {
-        native->compilePipeline(made, pipeline.id, desc.label);
+        native->compilePipeline(made, program.functions, pipeline.id, desc.label);
     }
 
     return pipeline;
@@ -1752,18 +1711,18 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     RetireQueue<id>::Hold room = native->retired.hold();
     if (desc.compileQueue != nullptr) {
         entry.progress = PipelineState::Compiling;
-        id<MTLFunction> function = program.compute;
+        std::shared_ptr<ProgramFunctions> functions = program.functions;
         const MTLSize workgroup = program.bindings->workgroup;
         const Pipeline pipeline{native->pipelines.add(std::move(entry), desc.kept.id)};
         room.keep();
-        native->compileComputePipeline(function, workgroup, pipeline.id, desc.label);
+        native->compileComputePipeline(std::move(functions), workgroup, pipeline.id, desc.label);
         return pipeline;
     }
 
     std::string failure;
     @autoreleasepool {
         NSError* error = nil;
-        entry.computeState = [native->device newComputePipelineStateWithFunction:program.compute error:&error];
+        entry.computeState = [native->device newComputePipelineStateWithFunction:program.functions->get(Native::kComputeFunction) error:&error];
         if (entry.computeState == nil) {
             failure = Native::describeFailure(error);
         }
@@ -1881,6 +1840,7 @@ void Device::destroy(Program program) noexcept {
 void Device::destroy(Pipeline pipeline) noexcept {
     native->rules.destroy(pipeline);
     if (std::optional<Native::PipelineEntry> entry = native->pipelines.remove(pipeline.id)) {
+        native->compiles->drop(pipeline.id);
         const id state = entry->computeState != nil ? id(entry->computeState) : id(entry->state);
         native->retired.retire(state, native->frameNumber);
     }
