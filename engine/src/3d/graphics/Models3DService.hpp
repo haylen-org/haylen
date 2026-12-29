@@ -60,7 +60,7 @@ class Models3DService final : public Models3DProvider {
     // A limit of 0 keeps the value of `gltf::GltfLimits3D`, and one past what this machine counts is the most that it counts.
     [[nodiscard]] static gltf::GltfLimits3D toLimits(const Models3DClient::Limits& given);
     void beginDecode(HaylenHandle waiting, varn_dataview* encoded, const Models3DClient::DecodeOptions& options, const core::Lifetime& owner);
-    void finish(HaylenHandle callback, const core::Lifetime& owner, const core::Result<std::shared_ptr<const ModelData3D>>& data);
+    void finish(HaylenHandle callback, const core::Lifetime& owner, const core::Result<std::shared_ptr<ModelData3D>>& data);
 
     Graphics3DPlugin& plugin;
     Meshes3DService& meshes;

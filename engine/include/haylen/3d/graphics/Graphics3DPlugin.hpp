@@ -445,19 +445,13 @@ class Graphics3DPlugin final : public core::Plugin {
     void runBehaviors(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Makes the model of the data that a worker read, on the frame thread, as `Model3D::create` does, and warns once of the primitives of points and lines and of the channels of animations that the model leaves out.
-    [[nodiscard]] Model3D createModel(graphics::Device& device, const ModelData3D& data) const;
+    [[nodiscard]] Model3D createModel(graphics::Device& device, ModelData3D data) const;
 
   private:
     // The seconds between two frames of the app.
     [[nodiscard]] static double getFrameInterval(core::Engine& engine);
 
     void offerTransitions(core::Engine& engine);
-
-    // A model that a worker read and that the frame thread makes in steps.
-    struct ModelLoad {
-        std::shared_ptr<const ModelData3D> data;
-        Model3D::Upload upload;
-    };
 
     // The options that a load of a file of splats takes, which the file itself does not tell.
     struct SplatOptions {

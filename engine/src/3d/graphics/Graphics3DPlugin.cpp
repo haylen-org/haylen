@@ -440,7 +440,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
     const gltf::GltfExtensions3D& extensions = engine.getService<gltf::Gltf3DPlugin>().getExtensions();
     core::JobSystem& jobs = engine.getJobs();
     // clang-format off
-    engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
+    engine.getAssets().addType<Model3D, Model3D::Upload, Model3D>({
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
         .options = {"keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize", "anisotropy", "stream", "limits"},
@@ -461,26 +461,24 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         },
         .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, &extensions, sounds, &jobs, features = settings.features](assets::Manager::Request& request) {
             const gltf::GltfDocument3D document = readDocument(request, extensions);
-            auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features, sounds, &jobs)));
-            Model3D::Upload upload(*data, capabilities, request.inMemory);
-            return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
+            return Model3D::Upload(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features, sounds, &jobs)), capabilities, request.inMemory);
         },
-        .finalize = [](ModelLoad load, const assets::Manager::Request&) {
-            warnOfSkippedParts(*load.data);
-            return std::make_shared<Model3D>(load.upload.finish());
+        .finalize = [](Model3D::Upload upload, const assets::Manager::Request&) {
+            warnOfSkippedParts(upload.getData());
+            return std::make_shared<Model3D>(upload.finish());
         },
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
         .streams = [](const core::Json& options) { return readsInRanges(options); },
         .reload = [this, &engine, &device, &decoders, &extensions, sounds, &jobs](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
             const gltf::GltfDocument3D document = readDocument(request, extensions);
-            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features, sounds, &jobs));
-            copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
+            ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features, sounds, &jobs));
+            copies->reload(*model, createModel(device, std::move(data)), engine.findService<nodes::NodesPlugin>());
             if (prefabs) {
                 prefabs->reload(request.path);
             }
         },
         .restore = [&device](const std::shared_ptr<Model3D>& model, const std::shared_ptr<Model3D>& made) { model->restore(device, *made); },
-        .upload = [this, &device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device, getShaders()); },
+        .upload = [this, &device](Model3D::Upload& upload, const assets::Manager::Request&) { return upload.step(device, getShaders()); },
     }, getLifetime());
     engine.getAssets().addKind<Model3D, Model3D>("model3d", engine.getTypes(), [](const Model3D& model, const assets::Manager::Request&) {
         return model.isValid() ? std::make_shared<Model3D>(model) : nullptr;
@@ -636,9 +634,9 @@ Graphics3DPlugin::SplatOptions Graphics3DPlugin::readSplatOptions(const core::Js
     return read;
 }
 
-Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3D& data) const {
+Model3D Graphics3DPlugin::createModel(graphics::Device& device, ModelData3D data) const {
     warnOfSkippedParts(data);
-    return Model3D::create(device, getShaders(), data);
+    return Model3D::create(device, getShaders(), std::move(data));
 }
 
 void Graphics3DPlugin::warnOfSkippedParts(const ModelData3D& data) {

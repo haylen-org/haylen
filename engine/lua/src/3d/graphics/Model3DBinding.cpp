@@ -168,7 +168,7 @@ int Model3DBinding::createAsync(lua_State* L) {
             return;
         }
 
-        promise.settle(haylen::core::Result<Model3D>::attempt([&] { return engine.getService<haylen::graphics3d::Graphics3DPlugin>().createModel(engine.getGraphics(), *data.getValue()); }), push);
+        promise.settle(haylen::core::Result<Model3D>::attempt([&] { return engine.getService<haylen::graphics3d::Graphics3DPlugin>().createModel(engine.getGraphics(), std::move(*data.getValue())); }), push);
     });
     // clang-format on
     promise.tie(L, 2, "graphics3d.newModelAsync");

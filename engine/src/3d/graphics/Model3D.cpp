@@ -60,59 +60,61 @@ struct Model3D::State {
     std::vector<std::string> behaviors;
 };
 
-Model3D Model3D::create(graphics::Device& device, const Shaders3D& shaders, const ModelData3D& data) {
-    Upload upload(data, device.getGpu().getCapabilities());
+Model3D Model3D::create(graphics::Device& device, const Shaders3D& shaders, ModelData3D data) {
+    Upload upload(std::move(data), device.getGpu().getCapabilities());
     while (!upload.step(device, shaders)) {}
 
     return upload.finish();
 }
 
-Model3D::Upload::Upload(const ModelData3D& source, const gpu::Device::Capabilities& capabilities, bool keeps) : data(&source), keepContent(keeps), made(std::make_shared<State>()), clouds(source.meshes.size()) {
-    made->file = source.file;
-    made->metadata = source.metadata;
-    for (std::size_t mesh = 0; mesh < source.meshes.size(); ++mesh) {
-        const ModelData3D::Mesh& held = source.meshes[mesh];
+Model3D::Upload::Upload(ModelData3D source, const gpu::Device::Capabilities& capabilities, bool keeps) : data(std::move(source)), keepContent(keeps), made(std::make_shared<State>()), clouds(data.meshes.size()) {
+    for (std::size_t mesh = 0; mesh < data.meshes.size(); ++mesh) {
+        ModelData3D::Mesh& held = data.meshes[mesh];
         if (held.splats) {
             clouds[mesh].emplace(*held.splats, capabilities, Splats3D::Options{.label = held.name});
+            held.splats.reset();
         }
     }
 }
 
 // The textures come first, since the materials take them, and the materials before the meshes, whose slots take the materials.
 bool Model3D::Upload::step(graphics::Device& device, const Shaders3D& shaders) {
-    if (textures < data->textures.size()) {
-        const ModelData3D::Texture& texture = data->textures[textures];
-        if (texture.video) {
-            made->textures.push_back(device.createDynamicTexture(texture.video->poster, texture.options));
-            made->videos.push_back({.texture = made->textures.back(), .source = *texture.video});
-        } else {
-            graphics::Texture::Options options = texture.options;
-            options.keepContent = keepContent;
-            made->textures.push_back(device.createTexture(texture.image, options));
-        }
-
+    if (textures < data.textures.size()) {
+        addTexture(device, std::exchange(data.textures[textures], {}));
         ++textures;
         return false;
     }
 
-    if (materials < data->materials.size()) {
-        made->materials.push_back(makeMaterial(device, shaders, data->materials[materials]));
-        made->materialNames.push_back(data->materials[materials].name);
+    if (materials < data.materials.size()) {
+        const ModelData3D::Material material = std::exchange(data.materials[materials], {});
+        made->materials.push_back(makeMaterial(device, shaders, material));
+        made->materialNames.push_back(material.name);
         ++materials;
         return false;
     }
 
-    if (meshes < data->meshes.size()) {
+    if (meshes < data.meshes.size()) {
         std::optional<Splats3D::Upload>& cloud = clouds[meshes];
         if (cloud && !cloud->step(device)) {
             return false;
         }
 
-        addMesh(device, data->meshes[meshes]);
+        addMesh(device, std::exchange(data.meshes[meshes], {}));
         ++meshes;
     }
 
-    return meshes == data->meshes.size();
+    return meshes == data.meshes.size();
+}
+
+void Model3D::Upload::addTexture(graphics::Device& device, ModelData3D::Texture texture) {
+    if (texture.video) {
+        made->textures.push_back(device.createDynamicTexture(texture.video->poster, texture.options));
+        made->videos.push_back({.texture = made->textures.back(), .source = std::move(*texture.video)});
+        return;
+    }
+
+    texture.options.keepContent = keepContent;
+    made->textures.push_back(device.createTexture(texture.image, texture.options));
 }
 
 Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const Shaders3D& shaders, const ModelData3D::Material& material) {
@@ -170,8 +172,8 @@ Material3D Model3D::Upload::makeSurface(graphics::Device& device, const Material
 
 // A mesh of splats alone holds no triangles, so it has no mesh on the GPU, and only its cloud draws.
 // The meshes of a file with behavior graphs are pickable, so the presses that its graphs hear find them.
-void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh) {
-    Mesh3D::Options options{.pickable = data->objects != nullptr, .keepData = data->keepData, .contourNormals = mesh.contourNormals ? &*mesh.contourNormals : nullptr, .skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr, .keepContent = keepContent};
+void Model3D::Upload::addMesh(graphics::Device& device, ModelData3D::Mesh mesh) {
+    Mesh3D::Options options{.pickable = data.objects != nullptr, .keepData = data.keepData, .contourNormals = mesh.contourNormals ? &*mesh.contourNormals : nullptr, .skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr, .keepContent = keepContent};
     if (mesh.stream) {
         options.indexType = mesh.stream->getIndexType();
     }
@@ -187,12 +189,12 @@ void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh&
         cloud.reset();
     }
 
-    made->meshLines.push_back(mesh.lines);
-    made->meshPoints.push_back(mesh.points);
-    made->meshClouds.push_back(mesh.cloud);
-    made->meshWeights.push_back(mesh.weights);
+    made->meshLines.push_back(std::move(mesh.lines));
+    made->meshPoints.push_back(std::move(mesh.points));
+    made->meshClouds.push_back(std::move(mesh.cloud));
+    made->meshWeights.push_back(std::move(mesh.weights));
     made->meshMaterials.push_back(getSlots(mesh.materials));
-    made->meshSlots.push_back(mesh.materials);
+    made->meshSlots.push_back(std::move(mesh.materials));
     std::vector<std::vector<Material3D>>& variants = made->variantMaterials.emplace_back();
     for (const std::vector<std::optional<std::size_t>>& variant : mesh.variantMaterials) {
         variants.push_back(getSlots(variant));
@@ -220,27 +222,29 @@ std::vector<Material3D> Model3D::Upload::getSlots(std::span<const std::optional<
 }
 
 Model3D Model3D::Upload::finish() {
-    if (meshes < data->meshes.size() || materials < data->materials.size() || textures < data->textures.size()) {
+    if (meshes < data.meshes.size() || materials < data.materials.size() || textures < data.textures.size()) {
         throw std::logic_error("A model is made once every step of its upload ran.");
     }
 
-    made->variants = data->variants;
-    made->nodes = data->nodes;
-    made->scenes = data->scenes;
-    made->scene = data->scene;
-    made->skeleton = data->skeleton;
-    made->skins = data->skins;
-    made->clips = data->clips;
-    made->sounds = data->sounds;
-    made->skippedPrimitives = data->skippedPrimitives;
-    made->skippedChannels = data->skippedChannels;
-    made->objects = data->objects;
-    made->behaviors = data->behaviors;
-    if (data->environment) {
-        made->environment = makeEnvironment(*data->environment);
+    made->file = std::move(data.file);
+    made->metadata = std::move(data.metadata);
+    made->variants = std::move(data.variants);
+    made->nodes = std::move(data.nodes);
+    made->scenes = std::move(data.scenes);
+    made->scene = data.scene;
+    made->skeleton = std::move(data.skeleton);
+    made->skins = std::move(data.skins);
+    made->clips = std::move(data.clips);
+    made->sounds = std::move(data.sounds);
+    made->skippedPrimitives = data.skippedPrimitives;
+    made->skippedChannels = data.skippedChannels;
+    made->objects = std::move(data.objects);
+    made->behaviors = std::move(data.behaviors);
+    if (data.environment) {
+        made->environment = makeEnvironment(*data.environment);
     }
 
-    for (const ModelData3D::Reflections& reflections : data->reflections) {
+    for (const ModelData3D::Reflections& reflections : data.reflections) {
         made->nodes[reflections.node].reflectionProbe->environment = makeReflections(reflections);
     }
 

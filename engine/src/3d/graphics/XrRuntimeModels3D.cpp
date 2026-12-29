@@ -85,8 +85,8 @@ void XrRuntimeModels3D::start(xr::Session& session, const xr::Session::Model& mo
     // clang-format off
     jobs.run([bytes, capabilities = device.getGpu().getCapabilities(), &decoders = imageDecoders] {
         const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*bytes, "controller.glb");
-        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, {.contours = false}));
-    }, [this, id](const core::Result<std::shared_ptr<const ModelData3D>>& data) {
+        return std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, {.contours = false}));
+    }, [this, id](const core::Result<std::shared_ptr<ModelData3D>>& data) {
         Entry* loaded = find(id);
         if (loaded == nullptr) {
             return;
@@ -98,7 +98,7 @@ void XrRuntimeModels3D::start(xr::Session& session, const xr::Session::Model& mo
             return;
         }
 
-        finish(id, Model3D::create(device, packages, *data.getValue()));
+        finish(id, Model3D::create(device, packages, std::move(*data.getValue())));
     }, {.owner = lifetime.getLifetime()});
     // clang-format on
 }

@@ -758,6 +758,28 @@ TEST_F(Model3DTest, SpreadsTheUploadsOfAModelOverFrames) {
     EXPECT_TRUE(loading.get().getMeshMaterials(0)[0] == loading.get().getMaterials()[0]);
 }
 
+// Each step lets go of what it made, so the pixels of a model with many textures leave the memory of the processor one by one as the GPU takes them.
+TEST_F(Model3DTest, LetsGoOfEachPartOnceItsStepRan) {
+    graphics::Device& device = app.engine().getGraphics();
+    Model3D::Upload upload(read("textured-materials.glb"), device.getGpu().getCapabilities());
+    const ModelData3D& data = upload.getData();
+    ASSERT_EQ(data.textures.size(), 3U);
+    ASSERT_FALSE(data.meshes[0].data.positions.empty());
+    for (std::size_t made = 0; made < data.textures.size(); ++made) {
+        ASSERT_GT(data.textures[made].image.getWidth(), 0);
+        ASSERT_FALSE(upload.step(device, graphics().getShaders()));
+        EXPECT_EQ(data.textures[made].image.getWidth(), 0);
+    }
+
+    while (!upload.step(device, graphics().getShaders())) {}
+
+    EXPECT_TRUE(data.meshes[0].data.positions.empty());
+    const Model3D model = upload.finish();
+    EXPECT_EQ(model.getTextures().size(), 3U);
+    EXPECT_EQ(model.getMaterials().size(), 1U);
+    EXPECT_FALSE(model.getNodes().empty());
+}
+
 // The first textures of a model that is still uploading go with a lost GPU device and only its file brings them back, so the upload starts again.
 TEST_F(Model3DTest, UploadsAHalfMadeModelAgainAfterTheGpuIsLost) {
     assets::Manager& assets = app.engine().getAssets();

@@ -43,11 +43,11 @@ class Model3D final {
     struct State;
 
   public:
-    // Makes a model on the frame thread in steps, one texture, material, mesh or image of a cloud at a time, so the asset type `model3d` spreads the uploads of a large model over the frames that follow within the upload budget of the asset manager. The data outlives the upload.
+    // Makes a model on the frame thread in steps, one texture, material, mesh or image of a cloud at a time, so the asset type `model3d` spreads the uploads of a large model over the frames that follow within the upload budget of the asset manager. It owns the data and lets go of the pixels of each texture and the vertices of each mesh once their step ran, so a large model never lies whole in the memory of the processor and of the GPU at once.
     class Upload final {
       public:
         // Packs the clouds of gaussian splats of the model, on any thread. The textures and the meshes keep a copy of their content for a GPU device that replaces a lost one unless `keepContent` is `false`, for a model that `restore` brings back from its file. Throws as `Splats3D::Upload` does.
-        Upload(const ModelData3D& source, const gpu::Device::Capabilities& capabilities, bool keepContent = true);
+        Upload(ModelData3D source, const gpu::Device::Capabilities& capabilities, bool keepContent = true);
 
         // Makes the next texture, material or mesh, and returns true once nothing is left, and true again for every later call. Throws as `create` does.
         bool step(graphics::Device& device, const Shaders3D& shaders);
@@ -55,19 +55,25 @@ class Model3D final {
         // The model, once every step ran. Throws `std::logic_error` while steps are left.
         [[nodiscard]] Model3D finish();
 
+        // The data without what the steps that ran let go of, until `finish` takes the rest.
+        [[nodiscard]] const ModelData3D& getData() const noexcept {
+            return data;
+        }
+
       private:
         [[nodiscard]] Material3D makeMaterial(graphics::Device& device, const Shaders3D& shaders, const ModelData3D::Material& material);
 
         // The material that draws the surface shader of a material of the file, with the textures that it reads.
         [[nodiscard]] Material3D makeSurface(graphics::Device& device, const Material3D::Options& look, const ModelData3D::Surface& surface) const;
 
-        void addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh);
+        void addTexture(graphics::Device& device, ModelData3D::Texture texture);
+        void addMesh(graphics::Device& device, ModelData3D::Mesh mesh);
         [[nodiscard]] std::vector<Material3D> getSlots(std::span<const std::optional<std::size_t>> slotMaterials);
         [[nodiscard]] lighting3d::Environment3D makeEnvironment(const ModelData3D::Environment& environment) const;
         [[nodiscard]] lighting3d::Environment3D makeReflections(const ModelData3D::Reflections& reflections) const;
         void setFaces(lighting3d::Environment3D::Options& options, const std::array<std::size_t, 6>& faces) const;
 
-        const ModelData3D* data;
+        ModelData3D data;
         bool keepContent = true;
         std::shared_ptr<State> made;
         std::vector<std::optional<Splats3D::Upload>> clouds;
@@ -79,7 +85,7 @@ class Model3D final {
     };
 
     // Makes the model of the data that `ModelData3D::fromGltf` read, on the frame thread, in one go: a texture for each texture of the data, a material for each material, with the default material of glTF for the primitives without one, a mesh for each mesh with triangles and a cloud for each mesh with gaussian splats. Throws as `graphics::Device::createTexture`, `MapTexture3D::create`, `Mesh3D::create`, `Material3D::create` and `Splats3D::create` do.
-    [[nodiscard]] static Model3D create(graphics::Device& device, const Shaders3D& shaders, const ModelData3D& data);
+    [[nodiscard]] static Model3D create(graphics::Device& device, const Shaders3D& shaders, ModelData3D data);
 
     // A node of a model that code makes instead of a file: its name, its parent by its place among the nodes, which stands before it, or none for a node at the root, its place in its parent, and the mesh that it draws with the material of each slot, the last material for the slots past the list, or no mesh for a node that only holds others.
     struct Part {
