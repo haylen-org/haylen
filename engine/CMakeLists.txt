@@ -605,6 +605,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/TraceRecorder.cpp
   src/debug/TraceSpan.cpp
   src/debug/TypeInspector.cpp
+  src/gpu/BufferRules.cpp
   src/gpu/ContractDeviceRequester.cpp
   src/gpu/ContractError.cpp
   src/gpu/ContractGlContext.cpp
@@ -624,6 +625,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/gpu/LentReadback.cpp
   src/gpu/LentWindowTransactions.cpp
   src/gpu/PlatformFrames.cpp
+  src/gpu/ProgramSlots.cpp
   src/gpu/SurfaceTurn.cpp
   src/graphics/Buffer.cpp
   src/graphics/BufferResource.cpp

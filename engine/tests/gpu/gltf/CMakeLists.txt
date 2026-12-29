@@ -27,6 +27,12 @@ haylen_compile_shader(haylen-gltf-tests SOURCE "${haylen_tests_dir}/gpu/shaders/
 haylen_join_shaders(haylen-gltf-test-shaders haylen-gltf-tests)
 haylen_open_shader_files(haylen-gltf-tests haylen-shader-files)
 haylen_enable_warnings(haylen-gltf-tests)
+# The tests of Windows load the software adapter of Direct3D that the tooling pins, and no other system has one to load.
+if(WIN32)
+  target_sources(haylen-gltf-tests PRIVATE "${haylen_tests_dir}/gpu/support/windows/SoftwareAdapter.cpp")
+else()
+  target_sources(haylen-gltf-tests PRIVATE "${haylen_tests_dir}/gpu/support/SoftwareAdapter.cpp")
+endif()
 # The manifest of the engine makes the paths of the program UTF-8 on Windows, since the name of a sample holds letters beyond ASCII, and the exports tell the drivers of a laptop with two GPUs which one the tests want.
 if(WIN32)
   target_sources(haylen-gltf-tests PRIVATE "${HAYLEN_ENGINE_DIR}/platform/windows/haylen.manifest" "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreferenceExports.cpp")
