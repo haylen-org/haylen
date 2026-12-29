@@ -14,6 +14,7 @@ GpuSurface ContractOutputs::write(const gpu::Surface& surface) noexcept {
         .display = toHandle(surface.display),
         .canvas = surface.canvas,
         .gl = toHandle(surface.gl),
+        .transactions = toHandle(surface.transactions),
         .width = surface.size.width,
         .height = surface.size.height,
         .windowWidth = surface.size.windowWidth,
@@ -36,6 +37,7 @@ gpu::Surface ContractOutputs::read(const GpuSurface& surface) noexcept {
         .sampleCount = surface.sampleCount,
         .vsync = surface.vsync,
         .transparent = surface.transparent,
+        .transactions = static_cast<gpu::WindowTransactions*>(toPointer(surface.transactions)),
     };
 }
 

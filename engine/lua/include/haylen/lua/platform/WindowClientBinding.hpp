@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1284a7b70541564cc4f414b9101f957cffa4a333ca15abd3a1d4dab699b0228a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9f56a38f1d5b237aba63d76d6193e3456831d8d460d7581bab28a935d9c53e01`.
 #pragma once
 
 #include <array>
@@ -386,7 +386,7 @@ class WindowClientBinding final {
     }
 
     static void pushPlatformGpuSurface(lua_State* L, const haylen::platform::GpuSurface& value) {
-        lua_createtable(L, 0, 14);
+        lua_createtable(L, 0, 15);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.layer);
@@ -399,6 +399,8 @@ class WindowClientBinding final {
         lua_setfield(L, -2, "canvas");
         haylen::lua::Stack::push(L, value.gl);
         lua_setfield(L, -2, "gl");
+        haylen::lua::Stack::push(L, value.transactions);
+        lua_setfield(L, -2, "transactions");
         haylen::lua::Stack::push(L, value.width);
         lua_setfield(L, -2, "width");
         haylen::lua::Stack::push(L, value.height);

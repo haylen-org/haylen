@@ -54,6 +54,7 @@
         {"name": "display", "type": "u64", "documentation": "The display or the process that the window belongs to, or the device of DirectComposition of a `directComposition` surface."},
         {"name": "canvas", "type": "string", "documentation": "The selector of the canvas of a `webCanvas` surface."},
         {"name": "gl", "type": "u64", "documentation": "The context of a `gl` surface."},
+        {"name": "transactions", "type": "u64", "documentation": "The transactions of the window, through which a device whose swapchain joins none presents the frames that move native views, or 0 where the platform offers none."},
         {"name": "width", "type": "i32", "documentation": "The width of the drawable."},
         {"name": "height", "type": "i32", "documentation": "The height of the drawable."},
         {"name": "windowWidth", "type": "i32", "documentation": "The width of the window."},

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bf65daad88f6040028f91b901fd6f868757dd5899299301dc81740e267f1a25f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0e7cb50eb3db7de551255516f5e529009976ef0a5864f068bd6001d6705286b3`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -60,6 +60,7 @@ typedef struct HaylenPlatformGpuSurface {
     uint64_t display;
     HaylenString canvas;
     uint64_t gl;
+    uint64_t transactions;
     int32_t width;
     int32_t height;
     int32_t windowWidth;

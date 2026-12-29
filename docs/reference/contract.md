@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 524 of the contract.
+The engine follows version 525 of the contract.
 
 ## The context ai
 
@@ -16154,6 +16154,7 @@ A surface that the GPU device of the app draws into, with the size of its drawab
 | `display` | `u64` | The display or the process that the window belongs to, or the device of DirectComposition of a `directComposition` surface. |
 | `canvas` | `string` | The selector of the canvas of a `webCanvas` surface. |
 | `gl` | `u64` | The context of a `gl` surface. |
+| `transactions` | `u64` | The transactions of the window, through which a device whose swapchain joins none presents the frames that move native views, or 0 where the platform offers none. |
 | `width` | `i32` | The width of the drawable. |
 | `height` | `i32` | The height of the drawable. |
 | `windowWidth` | `i32` | The width of the window. |
