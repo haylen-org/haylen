@@ -26,10 +26,14 @@ on:
         description: The jobs that run. Empty, every job runs and the SDKs build here. With "independent" only the jobs that take no SDK run, and with "dependent" only those that take the artifacts "linux-sdk" and "web-sdk" that the run holds already.
         type: string
         default: ""
+      without:
+        description: With "checks" the sanitizers, the check of GCC, the fuzzers and the ports stay out of the run.
+        type: string
+        default: ""
 
 # A run in progress always finishes, and of the pushes that arrive meanwhile only the newest runs after it, so every run tests the commits that landed before it. A run started by hand has a group of its own and waits for nothing.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'changes' }}-${{ inputs.jobs }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'changes' }}-${{ inputs.platform }}-${{ inputs.jobs }}
   cancel-in-progress: false
 
 permissions:
@@ -525,7 +529,7 @@ jobs:
 
   # The programs of the engine tests with AddressSanitizer and UndefinedBehaviorSanitizer and with ThreadSanitizer take far longer to build than a shard takes to run, so one job for each builds them once and hands them to the shards, before the few tests that read the build tree itself, which run here.
   sanitizer-programs:
-    if: ${{ inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
+    if: ${{ inputs.without != 'checks' && inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: Sanitizer Programs
     strategy:
       fail-fast: false
@@ -569,7 +573,7 @@ jobs:
 
   # The engine tests with the sanitizers in shards, which build nothing and together run every test once. The shards of one sanitizer run although the programs of the other one failed to build, and those without programs fail as they take them.
   sanitizers:
-    if: ${{ !cancelled() && inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
+    if: ${{ !cancelled() && inputs.without != 'checks' && inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: Sanitizers
     needs: sanitizer-programs
     strategy:
@@ -610,7 +614,7 @@ jobs:
 
   # Linux builds compile with Clang, so the check of GCC compiles every source of the engine with GCC and warnings as errors, without linking, and catches the warnings that only GCC raises.
   gcc:
-    if: ${{ inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
+    if: ${{ inputs.without != 'checks' && inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: GCC Warnings
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -660,7 +664,7 @@ jobs:
         uses: ./.github/actions/caches
 
   fuzz:
-    if: ${{ inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
+    if: ${{ inputs.without != 'checks' && inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: Fuzzers
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -683,7 +687,7 @@ jobs:
 
   # An engine port and a backend installed from outside the tooling build, verify and run an app with a plugin.
   port:
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
+    if: ${{ !cancelled() && !failure() && inputs.without != 'checks' && inputs.jobs != 'independent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     needs: linux-sdk
     name: Port
     runs-on: ubuntu-latest
@@ -714,7 +718,7 @@ jobs:
 
   # The test port plays its app under ThreadSanitizer, which checks the worker threads of the loop that the port pumps.
   port-sanitizer:
-    if: ${{ inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
+    if: ${{ inputs.without != 'checks' && inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: Port Sanitizer
     runs-on: ubuntu-latest
     timeout-minutes: 220

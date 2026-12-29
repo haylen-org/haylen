@@ -1,8 +1,21 @@
 name: Full Round
 
-# Every test of the repository in one run: the whole engine of the workflow CI and every family of devices, which a person starts before a release or after a change that touches many of them. The run builds each SDK once and hands it to all the workflows that it calls, which build their own SDKs only when a person starts them alone. A workflow that has jobs without an SDK is called twice, for those at the start of the run and for the others once their SDKs are built. A part whose SDK failed still runs, so its jobs fail where they take that SDK and every other job shows its result. CarPlay stays out of the run, since it runs on one Mac of the project alone.
+# Every test of the repository in one run: the whole engine of the workflow CI and every family of devices, which a person starts before a release or after a change that touches many of them. The run builds each SDK once and hands it to all the workflows that it calls, which build their own SDKs only when a person starts them alone. A workflow that has jobs without an SDK is called twice, for those at the start of the run and for the others once their SDKs are built. A part whose SDK failed still runs, so its jobs fail where they take that SDK and every other job shows its result. CarPlay stays out of the run, since it runs on one Mac of the project alone. The inputs leave out what machines of the project test at the same time.
 on:
   workflow_dispatch:
+    inputs:
+      windows:
+        description: Test Windows, its engine and its apps.
+        type: boolean
+        default: true
+      apple:
+        description: Test the Apple platforms, the engine on macOS, the apps of the Mac and the simulators.
+        type: boolean
+        default: true
+      checks:
+        description: Run the sanitizers, the check of GCC, the fuzzers and the ports.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -100,6 +113,7 @@ jobs:
   # The shaders of the Windows SDK compile on Linux, since the compiler writes the same bytes on every system and the runners of Linux are faster and more.
   windows-shaders:
     name: Windows Shaders
+    if: inputs.windows
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
@@ -134,7 +148,7 @@ jobs:
   windows-sdk:
     name: Windows SDK
     needs: windows-shaders
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.windows }}
     runs-on: windows-latest
     timeout-minutes: 270
     steps:
@@ -148,6 +162,7 @@ jobs:
   # The desktop SDK of macOS, whose player and content tool the jobs of the Mac take. The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds while it exists, and without it they run on the image `xcode-27`.
   macos-sdk:
     name: macOS SDK
+    if: inputs.apple
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 240
     steps:
@@ -161,6 +176,7 @@ jobs:
   # The slices of `Haylen.xcframework`, one in each job with the architectures that the SDK ships. Those of the simulators come first, since the UI tests take the longest after them.
   apple-simulator-sdk:
     name: Apple Simulator SDK
+    if: inputs.apple
     strategy:
       fail-fast: false
       matrix:
@@ -178,7 +194,7 @@ jobs:
   apple-sdk:
     name: Apple SDK
     needs: apple-simulator-sdk
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.apple }}
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -197,11 +213,16 @@ jobs:
   # The tests of the engine on Linux, Windows, macOS and the web, with the sanitizers, the check of GCC, the rules of the code, the fuzzers and the proof of glTF.
   engine:
     name: Engine
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.windows && inputs.apple && '["linux", "web", "windows", "macos"]' || inputs.windows && '["linux", "web", "windows"]' || inputs.apple && '["linux", "web", "macos"]' || '["linux", "web"]') }}
     uses: ./.github/workflows/ci.yml
     secrets: inherit
     with:
-      platform: all
+      platform: ${{ matrix.platform }}
       jobs: independent
+      without: ${{ !inputs.checks && 'checks' || '' }}
 
   # The checks of the web pages and the port outside the repository.
   engine-sdks:
@@ -213,6 +234,7 @@ jobs:
     with:
       platform: all
       jobs: dependent
+      without: ${{ !inputs.checks && 'checks' || '' }}
 
   # The apps of Linux whose project compiles the engine from its sources.
   desktop:
@@ -262,7 +284,7 @@ jobs:
   desktop-windows:
     name: Desktop Devices of Windows
     needs: [windows-sdk]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.windows }}
     uses: ./.github/workflows/desktop-devices.yml
     secrets: inherit
     with:
@@ -272,7 +294,7 @@ jobs:
   desktop-macos:
     name: Desktop Devices of macOS
     needs: [macos-sdk, apple-sdk]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.apple }}
     uses: ./.github/workflows/desktop-devices.yml
     secrets: inherit
     with:
@@ -292,7 +314,7 @@ jobs:
   apple:
     name: Apple Devices
     needs: [apple-sdk]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.apple }}
     uses: ./.github/workflows/apple-devices.yml
     secrets: inherit
     with:
@@ -301,7 +323,7 @@ jobs:
   apple-simulators:
     name: Apple Devices on the Simulators
     needs: [apple-simulator-sdk, macos-sdk, web-sdk]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.apple }}
     uses: ./.github/workflows/apple-devices.yml
     secrets: inherit
     with:
@@ -311,7 +333,7 @@ jobs:
   apple-apps:
     name: Apple Apps
     needs: [apple-simulator-sdk, apple-sdk, macos-sdk, web-sdk, apple]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && inputs.apple }}
     uses: ./.github/workflows/apple-devices.yml
     secrets: inherit
     with:
