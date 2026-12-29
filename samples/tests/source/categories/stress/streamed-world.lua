@@ -54,7 +54,7 @@ world:add({mesh = chunk, materials = {ground}, transform = m.compose({chunkX * 3
 -- 5 chunks around the balloon, 4 ms of jobs each frame.]]
 
 StreamedWorld.actions = {
-    {name = 'fly', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left'}},
+    {name = 'fly', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {{binding = 'stick:left', angularDeadZone = 0.26}}},
     {name = 'farther', type = 'button', bindings = {'key:equal', 'key:keypadAdd', 'button:north'}},
     {name = 'nearer', type = 'button', bindings = {'key:minus', 'key:keypadSubtract', 'button:west'}},
     {name = 'autopilot', type = 'button', bindings = {'key:p', 'button:south'}},

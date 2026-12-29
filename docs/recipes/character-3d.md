@@ -12,7 +12,8 @@ local physics3d = require('haylen.physics3d')
 local scene = require('haylen.scene')
 
 input.loadActions({actions = {
-    {name = 'move', type = 'vector', up = {'key:w'}, down = {'key:s'}, left = {'key:a'}, right = {'key:d'}, bindings = {'stick:left'}},
+    {name = 'move', type = 'vector', up = {'key:w'}, down = {'key:s'}, left = {'key:a'}, right = {'key:d'}, bindings = {{binding = 'stick:left', angularDeadZone = 0.26}}},
+    {name = 'look', type = 'vector', bindings = {{binding = 'stick:right', curve = 1.8}}},
     {name = 'jump', type = 'button', bindings = {'key:space', 'button:south'}, buffer = 0.12},
 }})
 
@@ -71,7 +72,7 @@ function Yard:lateUpdate(dt)
     if input.mouseDown('left') then
         rotate = m.vec2(input.mouseDelta())
     end
-    local stickX, stickY = input.gamepadStick('right')
+    local stickX, stickY = input.vector('look')
     self.follow:update(dt, {rotate = rotate + m.vec2(stickX, stickY) * 600 * dt})
 end
 
@@ -83,6 +84,7 @@ scene.push(Yard)
 ```
 
 - The character adds gravity to its own velocity, so the scene keeps `velocity.y` and changes `x` and `z`.
+- The `angularDeadZone` lets a push that is nearly forward walk straight forward, as [sticks](../input/input.md#sticks) explains.
 - In 3D the `y` axis points up, and a camera without a turn looks along negative `z`.
 - A model of a file takes the place of the capsule with `assets.load('models/hero.glb'):instantiate(self.model)`.
 

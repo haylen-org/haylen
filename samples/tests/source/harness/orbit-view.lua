@@ -65,7 +65,7 @@ function OrbitView.actions(options)
     end
     local actions = {zoom, {name = 'orbitFrame', type = 'button', bindings = {'key:f', 'button:rightStick'}}}
     if options.stick ~= false then
-        actions[#actions + 1] = {name = 'orbitTurn', type = 'vector', bindings = {'stick:right'}}
+        actions[#actions + 1] = {name = 'orbitTurn', type = 'vector', bindings = {{binding = 'stick:right', angularDeadZone = 0.17}}}
     end
     return actions
 end

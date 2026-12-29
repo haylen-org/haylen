@@ -14,7 +14,7 @@ local TractionControl = haylen.class('TractionControl3D', PhysicsView3D)
 TractionControl.panes = 2
 
 TractionControl.actions = {
-    {name = 'drive', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left', 'virtualStick:drive'}},
+    {name = 'drive', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {{binding = 'stick:left', angularDeadZone = 0.26}, {binding = 'virtualStick:drive', angularDeadZone = 0.26}}},
     {name = 'reset', type = 'button', bindings = {'key:r', 'button:west'}},
 }
 

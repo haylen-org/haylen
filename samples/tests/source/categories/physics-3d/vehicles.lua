@@ -13,7 +13,7 @@ local PhysicsView3D = require('categories.physics-3d.physics-view')
 local Vehicles = haylen.class('Vehicles3D', PhysicsView3D)
 
 Vehicles.actions = {
-    {name = 'drive', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left', 'virtualStick:drive'}},
+    {name = 'drive', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {{binding = 'stick:left', angularDeadZone = 0.26}, {binding = 'virtualStick:drive', angularDeadZone = 0.26}}},
     {name = 'brake', type = 'button', bindings = {'key:space', 'key:k', 'button:south', 'virtual:brake'}},
     {name = 'reset', type = 'button', bindings = {'key:r', 'button:west'}},
 }

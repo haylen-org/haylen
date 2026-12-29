@@ -48,7 +48,7 @@ StageInput.overMarkerSteps = 3
 
 -- The actions of the play area that move what the stepper `Move` picks, act and pick the next handle.
 StageInput.actions = {
-    {name = 'stageMove', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left'}},
+    {name = 'stageMove', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {{binding = 'stick:left', angularDeadZone = 0.26}}},
     {name = 'stageAct', type = 'button', bindings = {'key:space', 'key:enter', 'button:south'}},
     {name = 'stageNext', type = 'button', bindings = {'key:c', 'button:rightShoulder'}},
     {name = 'stagePrevious', type = 'button', bindings = {'button:leftShoulder'}},

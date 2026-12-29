@@ -52,9 +52,9 @@ FirstPerson.lamps = {m.vec3(0.33, 2.85, -1.6), m.vec3(0.33, 2.85, 2.8)}
 
 -- The keys, the sticks, the directional pad and the remote walk and turn while the play area has the focus. The arrows and the directional pad walk ahead and back and turn, as a remote does, and WASD and the left stick walk in every direction.
 FirstPerson.walkActions = {
-    {name = 'firstPersonWalk', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a'}, right = {'key:d'}, bindings = {'stick:left'}},
+    {name = 'firstPersonWalk', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a'}, right = {'key:d'}, bindings = {{binding = 'stick:left', angularDeadZone = 0.26}}},
     {name = 'firstPersonTurn', type = 'axis', positive = {'key:right', 'button:dpadRight'}, negative = {'key:left', 'button:dpadLeft'}},
-    {name = 'firstPersonLook', type = 'vector', bindings = {'stick:right'}},
+    {name = 'firstPersonLook', type = 'vector', bindings = {{binding = 'stick:right', angularDeadZone = 0.17, curve = 1.8}}},
 }
 
 FirstPerson.code = [[
