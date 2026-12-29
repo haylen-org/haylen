@@ -14,6 +14,7 @@
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/editing/EditableText.hpp"
+#include "ui/editing/SelectionNotice.hpp"
 
 namespace haylen::ui {
 
@@ -103,6 +104,7 @@ class TextEntry : public Component {
     // Prose keyboards capitalize by default, while addresses, numbers and passwords keep the text exactly as typed, and no keyboard corrects words unless the entry asks for it.
     [[nodiscard]] platform::TextInput::Options getInputOptions(platform::TextInput::Keyboard keyboard) const noexcept;
 
+    SelectionNotice selection;
     TextValue placeholder;
     int maxLength = 0;
     platform::TextInput::ReturnKey returnKey = platform::TextInput::ReturnKey::Default;

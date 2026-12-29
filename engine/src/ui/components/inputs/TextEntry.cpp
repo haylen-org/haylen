@@ -58,6 +58,8 @@ void TextEntry::drawEntry(Context& context, float reserveStart, float reserveEnd
         context.emit(*this, Changed{.value = value});
     }
 
+    selection.follow(context, *this, field.isEditing() ? &field.getSelection() : nullptr);
+
     if (result.submitted) {
         context.emit(*this, Submitted{.value = value});
     }

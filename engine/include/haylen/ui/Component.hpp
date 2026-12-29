@@ -224,6 +224,7 @@ class Component {
         LeaveView,
         Layout,
         TransitionEnd,
+        SelectionChange,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -617,6 +618,23 @@ class Component {
         static void describe(core::TypeBuilder<TransitionEnded>& type) {
             type.name("ComponentTransitionEnded").category(core::TypeDescriptor::Category::Event).field<&TransitionEnded::property>("property").field<&TransitionEnded::part>("part").field<&TransitionEnded::cancelled>("cancelled");
         }
+    };
+
+    // The caret or the selection of a text that the node edits moved, by the person, the text input of the platform, a screen reader or the app. The offsets count the bytes of the text as `text::Selection` does: the selection runs from `from` up to `to`, the person started it at `anchor`, and the caret stands at `head`, so a caret alone holds four equal offsets and a selection toward the start of the text has its head before its anchor. An editor with several carets tells its main range, with how many carets it holds.
+    struct SelectionChanged {
+        static constexpr std::string_view kName = "selectionChange";
+
+        std::size_t from = 0;
+        std::size_t to = 0;
+        std::size_t anchor = 0;
+        std::size_t head = 0;
+        std::size_t carets = 1;
+
+        static void describe(core::TypeBuilder<SelectionChanged>& type) {
+            type.name("ComponentSelectionChanged").category(core::TypeDescriptor::Category::Event).field<&SelectionChanged::from>("from").field<&SelectionChanged::to>("to").field<&SelectionChanged::anchor>("anchor").field<&SelectionChanged::head>("head").field<&SelectionChanged::carets>("carets");
+        }
+
+        friend bool operator==(const SelectionChanged&, const SelectionChanged&) = default;
     };
 
     // The cancel of the player, such as Escape or the east button of a gamepad, inside the focus scope or the GUI whose root the node is.
@@ -1531,7 +1549,7 @@ template <> struct EnumNames<ui::Component::Swiped::Direction> : EnumTable<ui::C
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 31> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}, {"transitionEnd", Value::TransitionEnd}}};
+    static constexpr std::array<Entry, 32> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}, {"transitionEnd", Value::TransitionEnd}, {"selectionChange", Value::SelectionChange}}};
 };
 
 } // namespace haylen::core

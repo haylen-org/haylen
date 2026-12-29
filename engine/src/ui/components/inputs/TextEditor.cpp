@@ -861,6 +861,8 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         context.emit(*this, Changed{.saved = editing.getHistory().isSaved()});
     }
 
+    selectionNotice.follow(context, *this, &editing.getSelection());
+
     changedThisFrame = false;
     textChanged = false;
 

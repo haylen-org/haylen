@@ -5260,8 +5260,9 @@ Every node reports these events. The events `focus`, `blur` and `accessibilityAc
 | `dragLeave` | none | The payload left the node without dropping on it. |
 | `drop` | `type`, `source`, `sourceItem` (strings), `x`, `y` (numbers) | A payload that the node accepts dropped on it. The value `source` is the id of the node it left and `sourceItem` the entry there, which is the id of that node for a node that drags itself. A payload that the focus carries drops at `x` and `y` of `0`. |
 | `dragEnd` | `type`, `item` (strings), `dropped` (boolean) | What left the node by drag and drop ended its way, or the item that a reorderable collection moves. The value `item` is the entry that left, which is the id of a node that drags itself, and `dropped` tells whether a target took it, or whether the collection reported a `reorder`. It comes once for each drag, after the `drop` of the target, for the pointer, the keyboard, gamepads, remotes and screen readers alike, also when the player puts the payload back and when the node or its GUI leaves. |
-| `layout` | `x`, `y`, `width`, `height` (numbers) | The layout gave the node its first place, or another place or size, as [places and transitions](#places-and-transitions) describe. |
+| `layout` | `x`, `y`, `width`, `height` (numbers) | The layout gave the node its first place, or another place or size, as [places, transitions and selections](#places-transitions-and-selections) describe. |
 | `transitionEnd` | `property`, `part` (strings), `cancelled` (boolean) | A transition of the node ended, or something broke it off. |
+| `selectionChange` | `from`, `to`, `anchor`, `head`, `carets` (integers) | The caret or the selection of a text that the node edits moved. |
 
 Positions are in the design coordinates of screen canvases, like `gui:bounds`. The value `device` names what drives the pointer. A pen reports how hard it presses in `pressure`, from `0` to `1`, how far it leans from upright toward the right and toward the bottom of the screen in `tiltX` and `tiltY`, and how far its barrel turns in `rotation`, all in radians, as far as the platform and the pen report them, as [pens](../input/input.md#pens) describe. They stay at `0` for the mouse and a finger. A pen that touches the screen acts as a finger, as [pens in the UI](#pens-in-the-ui) describe. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
 
@@ -5290,7 +5291,7 @@ ui.mount(ui.column{
 })
 ```
 
-#### Places and transitions
+#### Places, transitions and selections
 
 The event `layout` tells where the layout put the node, as [`gui:bounds`](#guiboundsid) returns it. It comes once when the node first draws, and then once for each frame that gave the node another place or size, after every change of that frame. So a handler never sees a place in between. A handler that changes the node itself hears the place that its change led to, and nothing more once the place stays. Scrolling, the offset of [`gui:transform`](#guitransformid) and a motion move only how the node draws, so they report nothing. A screen that slides in reports the places of its nodes once it rests.
 
@@ -5302,11 +5303,18 @@ The event `transitionEnd` comes once for each property that a [transition](../ui
 
 The change of screens is no transition of a node. The hooks `appeared` and `disappeared` of a [screen](#uiscreen) tell its end.
 
+The event `selectionChange` comes from `textField`, `secretField`, `textArea`, `filterField`, `textEditor`, `codeEditor` and `richTextEditor`. It tells each new place once, whether the person, the text input of the platform, a screen reader or the app moved it. The offsets count the bytes of the text from `0`, as the [selections](text.md#selections) of `haylen.text` do. The selection runs from `from` up to `to`. It started at `anchor`, and the caret stands at `head`, so `head < anchor` for a selection toward the start of the text. All four are equal for a caret alone. A field reports from the moment its editing starts, and an editor from the moment it first shows. An editor with several carets reports its main range, with the number of its carets in `carets`. The event of a `secretField` holds the offsets and never the text.
+
 ```lua
 local ui = require('haylen.ui')
 
 ui.mount(ui.column{gap = 12,
+    ui.label{id = 'readout', text = 'Write a note.'},
     ui.textArea{id = 'note', value = 'Meet at the harbor.', width = 400,
+        onSelectionChange = function(event)
+            local text = event.from == event.to and 'Caret at ' .. event.head or 'Selected ' .. (event.to - event.from) .. ' bytes'
+            event.gui:set('readout', {text = text .. '.'})
+        end,
         onLayout = function(event) print(string.format('The note is %.0f wide and %.0f tall.', event.width, event.height)) end,
     },
     ui.button{id = 'send', text = 'Send', style = {transition = {duration = 0.2}, pressed = {opacity = 0.5}},

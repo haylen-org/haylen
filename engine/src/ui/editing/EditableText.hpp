@@ -140,6 +140,11 @@ class EditableText final : public LoupeSource {
         return editingNow;
     }
 
+    // The selection of the text as the field shows it, which means a place of the person only while the field edits.
+    [[nodiscard]] const text::Selection& getSelection() const noexcept {
+        return editing.getSelection();
+    }
+
     // The selection of a field that edits, and nothing otherwise, which the field that takes its place starts its editing with while its text holds it.
     [[nodiscard]] std::optional<text::Selection> getEditedSelection() const;
     void keepSelection(std::optional<text::Selection> value) noexcept {

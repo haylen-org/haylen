@@ -1351,6 +1351,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/editing/EditableText.cpp
   src/ui/editing/LanguageClient.cpp
   src/ui/editing/LateEdit.cpp
+  src/ui/editing/SelectionNotice.cpp
   src/ui/editing/TextEditMenuView.cpp
   src/ui/editing/TextEditorView.cpp
   src/ui/editing/TextFieldLayout.cpp

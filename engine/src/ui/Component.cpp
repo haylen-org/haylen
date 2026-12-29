@@ -158,6 +158,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>().event<DragEnded>();
     builder.event<LaidOut>();
     builder.event<TransitionEnded>();
+    builder.event<SelectionChanged>();
 }
 
 void Component::readAnchor(PropertyReader& reader, std::string_view name, Invalidation what) {

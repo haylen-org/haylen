@@ -35,6 +35,7 @@
 #include "text/Editing.hpp"
 #include "ui/editing/EditableText.hpp"
 #include "ui/editing/LoupeSource.hpp"
+#include "ui/editing/SelectionNotice.hpp"
 #include "ui/editing/TextEditorView.hpp"
 
 namespace haylen::ui {
@@ -509,6 +510,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     int rows = 10;
     bool penScrolls = true;
     EditableText::Scrolling scrolling;
+    SelectionNotice selectionNotice;
     ClampedScroll across;
 
     // The place that a document which replaced the one shown shows from in the next frame.

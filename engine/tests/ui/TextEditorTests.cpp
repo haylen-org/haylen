@@ -141,6 +141,29 @@ TEST_F(TextEditorTest, TypesAtEveryCaretAndUndoesThemTogether) {
     EXPECT_EQ(getValue(*gui), "one\ntwo\n!three");
 }
 
+// The editor tells the place of its caret as it first shows, and then every place of its main range with the count of its carets.
+TEST_F(TextEditorTest, TellsWhereItsSelectionLies) {
+    auto gui = mountEditor({{"value", "one\ntwo\nthree"}});
+    gui->listen("editor", Component::Notice::SelectionChange, true);
+    frames(2);
+    EXPECT_EQ(getLastEvent().value, (core::Json{{"from", 0}, {"to", 0}, {"anchor", 0}, {"head", 0}, {"carets", 1}}));
+
+    run(*gui, "goToLine", {{"line", 2}});
+    EXPECT_EQ(getLastEvent().value, (core::Json{{"from", 4}, {"to", 4}, {"anchor", 4}, {"head", 4}, {"carets", 1}}));
+
+    run(*gui, "focus");
+    key(input::Key::Right);
+    press(input::Key::Left, {.shift = true});
+    EXPECT_EQ(getLastEvent().value, (core::Json{{"from", 4}, {"to", 5}, {"anchor", 5}, {"head", 4}, {"carets", 1}}));
+
+    run(*gui, "addCaretBelow");
+    EXPECT_EQ(findLastEvent("selectionChange").value.at("carets"), 2);
+
+    clearEvents();
+    frames(5);
+    EXPECT_TRUE(getEvents().empty());
+}
+
 // The keys that add a caret are those of the editors of each system, and a press with the Option or the Alt key adds one where it lands.
 TEST_F(TextEditorTest, AddsCaretsWithTheKeysAndTheMouseOfEachSystem) {
     auto gui = mountEditor({{"value", "alpha\nbeta"}});

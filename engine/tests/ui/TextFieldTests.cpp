@@ -194,6 +194,27 @@ TEST_F(TextFieldTest, AppliesEditsOfTheCurrentRevisionOnly) {
     EXPECT_EQ(getPublished().revision, revision);
 }
 
+// The field tells the place of its caret as the editing starts and every place after it, once each, in bytes of the text, whether the native field of the platform, a key or the app moved it, and a secret tells its offsets alone.
+TEST_F(TextFieldTest, TellsWhereItsSelectionLies) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Ána"}, {"kind": "secretField", "id": "word", "value": "çé"}]})");
+    gui->listen("name", Component::Notice::SelectionChange, true);
+    gui->listen("word", Component::Notice::SelectionChange, true);
+    fixture.frames(2);
+    EXPECT_TRUE(events.empty());
+
+    focus(*gui, "name");
+    EXPECT_EQ(events, std::vector<std::string>{R"(name:selectionChange {"anchor":0,"carets":1,"from":0,"head":4,"to":4})"});
+
+    events.clear();
+    edit("Ána", 1, 2);
+    fixture.frames(3);
+    EXPECT_EQ(events, std::vector<std::string>{R"(name:selectionChange {"anchor":2,"carets":1,"from":2,"head":3,"to":3})"});
+
+    events.clear();
+    focus(*gui, "word");
+    EXPECT_EQ(events, std::vector<std::string>{R"(word:selectionChange {"anchor":0,"carets":1,"from":0,"head":4,"to":4})"});
+}
+
 TEST_F(TextFieldTest, WaitsForTheInputMethodToCommit) {
     auto gui = mount(R"({"kind": "textField", "id": "name", "maxLength": 3})");
     focus(*gui, "name");
