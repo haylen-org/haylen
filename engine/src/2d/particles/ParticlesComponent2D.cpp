@@ -221,7 +221,12 @@ std::optional<math::Rect2D> ParticlesComponent2D::Pool::getDrawnArea(const Entry
 
 void ParticlesComponent2D::Pool::measureRoom(Entry& entry) {
     const std::optional<math::Rect2D> area = getDrawnArea(entry);
-    if (area && !area->isEmpty()) {
+    if (!area) {
+        entry.pause.forgetRoom();
+        return;
+    }
+
+    if (!area->isEmpty()) {
         entry.pause.take(area->translated(-(entry.system ? entry.system->getPosition() : entry.emitter->position)));
     }
 }
@@ -244,15 +249,18 @@ std::optional<graphics2d::DrawablePool2D::Bounds> ParticlesComponent2D::Pool::ge
         return std::nullopt;
     }
 
-    std::optional<math::Rect2D> area = getDrawnArea(entry);
+    // The room of paused particles stands for their area, so nobody walks through particles that hold still.
+    const bool paused = entry.pause.isPaused();
+    const std::optional<math::Rect2D>& room = entry.pause.getRoom();
+    std::optional<math::Rect2D> area = paused && room ? room : getDrawnArea(entry);
     if (!area) {
         return std::nullopt;
     }
 
     // Paused particles come along with their node, so their room stands there, with half of its size more around it, where they go on before a view shows them.
-    if (entry.pause.isPaused()) {
-        const math::Rect2D room = entry.pause.getRoom().value_or(math::Rect2D{});
-        area = room.translated(world.transform.getTranslation()).expanded(std::max({room.width, room.height, kLeastRoom}) * 0.5F);
+    if (paused) {
+        const math::Rect2D around = room.value_or(math::Rect2D{});
+        area = around.translated(world.transform.getTranslation()).expanded(std::max({around.width, around.height, kLeastRoom}) * 0.5F);
     }
 
     const math::Transform2D inverse = world.transform.getInverse();

@@ -40,6 +40,11 @@ template <typename Area> class OffscreenPause final {
         room = room ? room->merged(area) : area;
     }
 
+    // Drops the room, for particles that nobody knows the area of.
+    void forgetRoom() noexcept {
+        room.reset();
+    }
+
     [[nodiscard]] bool isPaused() const noexcept {
         return paused;
     }
