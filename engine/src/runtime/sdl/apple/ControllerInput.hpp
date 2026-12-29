@@ -15,13 +15,13 @@ class Runtime;
 
 namespace haylen::platform::sdl::apple {
 
-// How game controllers and the Siri Remote reach the app on the Apple TV. The root view controller of the window is a `GCEventViewController`, which hands their presses to UIKit only while its `controllerUserInteractionEnabled` is on, and UIKit then turns B and Menu into a press of Menu, the back of the system. That holds only while a press of back goes to the system, at the root of an app that nothing launched, so B or Menu there returns to the Home screen as in every app of the Apple TV. Everywhere else, a launched app included, the presses reach the app only through GameController, so B of a gamepad is a button of the game alone, and the remote posts the keys that UIKit gives its Menu, select and play and pause buttons. While a field edits, UIKit hears the presses too, since the keyboard of the Apple TV types with them, and the app hears none of them.
+// How game controllers and the Siri Remote reach the app on the Apple TV. The root view controller of the window is a `GCEventViewController`, which hands their presses to UIKit only while its `controllerUserInteractionEnabled` is on, and UIKit then turns B and Menu into a press of Menu, the back of the system. That holds only while a press of back goes to the system, at the root of an app that nothing launched, so B or Menu there returns to the Home screen as in every app of the Apple TV. Everywhere else, a launched app included, the presses reach the app only through GameController, so B of a gamepad is a button of the game alone, and the remote posts the keys that UIKit gives its Menu, select and play and pause buttons. While the keyboard of the Apple TV stands, UIKit hears the presses too, since the person types with them and the field that edits lies inside the view of that controller, which would keep them from the keyboard otherwise, and the app hears none of them.
 class ControllerInput final {
   public:
     // Watches the remotes that are connected and that connect later, whose buttons post their keys to the runtime while UIKit does not receive them.
     void watch(Runtime& target);
 
-    // Hands the presses of controllers to UIKit only while back goes to the system or a field edits, which the runtime follows after every frame and which changes only while no button is down.
+    // Hands the presses of controllers to UIKit only while back goes to the system or the keyboard of the Apple TV stands, which the runtime follows after every frame and which changes only while no button is down.
     void follow();
 
   private:

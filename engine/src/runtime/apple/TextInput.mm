@@ -26,9 +26,6 @@ TextInput::TextInput() : editor([HaylenTextEditor new]), formFields([HaylenFormF
 
 void TextInput::edit(const Field& field) {
     [editor edit:field];
-#if TARGET_OS_TV
-    editing = true;
-#endif
     if (field.id != edited) {
         edited = field.id;
         [formFields show:visible editing:edited];
@@ -37,9 +34,6 @@ void TextInput::edit(const Field& field) {
 
 void TextInput::finish() {
     [editor finish];
-#if TARGET_OS_TV
-    editing = false;
-#endif
     edited = kKeyboardField;
     [formFields show:visible editing:edited];
 }
@@ -72,6 +66,16 @@ void TextInput::showEditMenu(std::uint64_t field, const math::Rect2D& target, st
 
 void TextInput::hideEditMenu() {
     [editor hideMenu];
+}
+#endif
+
+#if TARGET_OS_TV
+bool TextInput::isKeyboardUp() const noexcept {
+    return editor.keyboardUp == YES;
+}
+
+void TextInput::followKeyboard() {
+    [editor followKeyboard];
 }
 #endif
 

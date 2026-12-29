@@ -51,12 +51,12 @@ class RemotePressTests: TestProjectCase {
         goBackToTheMenu()
         for _ in 0..<Self.rounds {
             remote.press(.select, forDuration: Self.holdTime)
-            waitForRestingFocus("GUI-001  Containers")
+            waitForRestingList(of: "GUI")
             remote.press(.select, forDuration: Self.holdTime)
             waitFor(element("GUI-001"))
             rest()
             remote.press(.menu, forDuration: Self.holdTime)
-            waitForRestingFocus("GUI-001  Containers")
+            waitForRestingList(of: "GUI")
             remote.press(.menu, forDuration: Self.holdTime)
             waitForRestingFocus("Interface")
         }
@@ -80,7 +80,7 @@ class RemotePressTests: TestProjectCase {
             waitFor(element("GUI-001"))
             rest()
             remote.press(.menu)
-            waitForRestingFocus("GUI-001  Containers")
+            waitForRestingList(of: "GUI")
         }
     }
 
@@ -106,7 +106,7 @@ class RemotePressTests: TestProjectCase {
         remote.press(.left)
         waitForRestingFocus("Interface")
         remote.press(.select)
-        waitForRestingFocus("GUI-001  Containers")
+        waitForRestingList(of: "GUI")
         remote.press(.menu)
         waitForFocus("Interface")
         remote.press(.menu)

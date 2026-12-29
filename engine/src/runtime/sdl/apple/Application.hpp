@@ -78,10 +78,12 @@ class Application final {
     // The source of the frames, which lives as long as the process, since the scenes of UIKit follow it before and after the runtime plays.
     HaylenFramePacer* pacer = [HaylenFramePacer new];
 
-#if TARGET_OS_OSX
-    // Whether the native field that edits a text field of the UI holds the keyboard, whose keys then belong to that field alone.
-    [[nodiscard]] static bool isTextFieldFocused() noexcept;
+#if TARGET_OS_OSX || TARGET_OS_TV
+    // Whether the native field that edits a text field of the UI holds the keyboard, whose keys then belong to that field alone. On the Apple TV the keyboard of the system takes the presses of the remote and of the controllers, which UIKit also hands the view of the app.
+    [[nodiscard]] static bool isTextFieldFocused();
+#endif
 
+#if TARGET_OS_OSX
     // Lays the native views of the GUIs on an output and the elements of screen readers over the content of the window of the output, in that order from the bottom, and lets them go with the window.
     void followOutputWindow(std::uint32_t output, NSWindow* window);
     void releaseOutputWindow(std::uint32_t output);

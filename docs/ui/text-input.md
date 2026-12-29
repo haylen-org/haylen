@@ -216,7 +216,7 @@ The runtime keeps two `UITextField` views for single lines and two `UITextView` 
 - The two views of a kind take turns. When the editing moves to another field, a view that does not edit takes that field and becomes the first responder directly, which ends the editing of the other view without a dismissal and keeps the keyboard open.
 - `UIKeyboardWillChangeFrameNotification` reports the keyboard frame. It tells where the keyboard stops with the duration and the curve of its animation, so the runtime animates a hidden view of the root view to that frame with the same duration and curve and reports the frame of its presentation layer at every refresh of a display link until the animation ends. The keyboard of visionOS floats apart from the window and covers nothing of it, so the runtime reports no frame there. SDL shows no keyboard of its own, since the runtime starts no text input of SDL on UIKit.
 
-On tvOS, the text field presents the fullscreen keyboard of the system, and a text area edits in a text field too. Mac Catalyst uses the same path as iOS, with the keyboard of the Mac.
+On tvOS, the text field presents the fullscreen keyboard of the system, and a text area edits in a text field too. The return key of that keyboard always closes it, so a field that takes over, such as after a return key labelled "next", opens its keyboard once the one before it has left the screen. An edit whose keyboard leaves in any way, or does not come, ends as a dismissed one, so the remote and the gamepads always reach the app again. Mac Catalyst uses the same path as iOS, with the keyboard of the Mac.
 
 ## macOS
 

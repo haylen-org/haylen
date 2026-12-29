@@ -32,6 +32,7 @@
 #import "runtime/apple/HaylenScrollGesture.h"
 #import "runtime/apple/Orientation.hpp"
 #import "runtime/apple/Splash.hpp"
+#import "runtime/apple/TextInput.hpp"
 #import "runtime/apple/Theme.hpp"
 #import "runtime/sdl/apple/HaylenRootViewController.h"
 #import "runtime/sdl/apple/HaylenSceneDelegate.h"
@@ -51,8 +52,10 @@ Runtime::Parts Application::getRuntimeParts() {
         .start = [this](Runtime& runtime) { finishLaunching(runtime); },
         .renewMetalLayer = [this](SDL_MetalView view) { return renewMetalLayer(view); },
     };
-#if TARGET_OS_OSX
+#if TARGET_OS_OSX || TARGET_OS_TV
     parts.isTextFieldFocused = &Application::isTextFieldFocused;
+#endif
+#if TARGET_OS_OSX
     parts.readsWheel = false;
     parts.followOutputWindow = [this](std::uint32_t output, const sdl::OutputWindows::Followed& window) { followOutputWindow(output, (__bridge NSWindow*)window.handle); };
     parts.releaseOutputWindow = [this](std::uint32_t output) { releaseOutputWindow(output); };
@@ -164,7 +167,7 @@ void Application::finishLaunching(Runtime& runtime) {
 
 void Application::prepareWindow(const core::AppConfig&) {}
 
-bool Application::isTextFieldFocused() noexcept {
+bool Application::isTextFieldFocused() {
     NSWindow* window = (__bridge NSWindow*)NativeWindow::getHandle();
     return [window.firstResponder isKindOfClass:HaylenFieldEditor.class];
 }
@@ -253,6 +256,12 @@ void Application::finishLaunching(Runtime& runtime) {
     controllerInput.watch(runtime);
 #endif
 }
+
+#if TARGET_OS_TV
+bool Application::isTextFieldFocused() {
+    return Process::getCurrent().getCapabilities().get<platform::apple::TextInput>().isKeyboardUp();
+}
+#endif
 
 void Application::followFrame() {
 #if !TARGET_OS_VISION

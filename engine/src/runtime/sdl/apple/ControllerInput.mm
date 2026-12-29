@@ -29,6 +29,7 @@ void ControllerInput::watch(Runtime& target) {
 }
 
 void ControllerInput::follow() {
+    platform::Process::getCurrent().getCapabilities().get<platform::apple::TextInput>().followKeyboard();
     route.follow(getWantedSide(), isButtonDown());
     platform::Process::getCurrent().getCapabilities().get<platform::apple::Gamepads>().setMuted(route.getSide() == ControllerRoute::Side::Keyboard);
 
@@ -41,7 +42,7 @@ void ControllerInput::follow() {
 }
 
 ControllerRoute::Side ControllerInput::getWantedSide() {
-    if (platform::Process::getCurrent().getCapabilities().get<platform::apple::TextInput>().isEditing()) {
+    if (platform::Process::getCurrent().getCapabilities().get<platform::apple::TextInput>().isKeyboardUp()) {
         return ControllerRoute::Side::Keyboard;
     }
 

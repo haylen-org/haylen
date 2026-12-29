@@ -79,6 +79,14 @@ class TestProjectCase: HaylenUiTestCase {
         XCTAssertTrue(target.exists, "The element \"\(label)\" held the focus of UIKit and lost it without a press.", file: file, line: line)
     }
 
+    // Waits until the list of a category stands with the focus on one of its tests, the one that a person opened last or else the first one, and checks that it still does after a moment without a press.
+    func waitForRestingList(of prefix: String, file: StaticString = #filePath, line: UInt = #line) {
+        let test = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND hasFocus == true", "\(prefix)-")).firstMatch
+        waitUntil("No test of the category \"\(prefix)\" holds the focus of UIKit.", file: file, line: line) { test.exists }
+        rest()
+        XCTAssertTrue(test.exists, "The list of the category \"\(prefix)\" lost the focus of UIKit without a press.", file: file, line: line)
+    }
+
     // Waits until an element has a label that matches the regular expression, and checks that it still does after a moment without a press.
     func waitForRestingLabel(_ pattern: String, file: StaticString = #filePath, line: UInt = #line) {
         let target = waitFor(element(matching: pattern), file: file, line: line)

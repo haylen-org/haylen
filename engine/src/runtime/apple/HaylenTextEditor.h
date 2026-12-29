@@ -12,7 +12,7 @@
 
 @class HaylenUndoManager;
 
-// Edits the focused field on iOS, tvOS and Mac Catalyst with a hidden text field, or a hidden text view for text areas, placed over the field in the view of the app. It keeps their text, selection and marked text in step with the engine and reports the frame of the software keyboard. Each kind of view comes twice, so a field that takes over from the field that edits gets the view that does not edit, and the first responder moves between the two as it moves between two native fields, which keeps the keyboard open with the traits of the new field. On tvOS the field presents the fullscreen keyboard. On iOS and visionOS it shows the edit menu of the system for the field that edits.
+// Edits the focused field on iOS, tvOS and Mac Catalyst with a hidden text field, or a hidden text view for text areas, placed over the field in the view of the app. It keeps their text, selection and marked text in step with the engine and reports the frame of the software keyboard. Each kind of view comes twice, so a field that takes over from the field that edits gets the view that does not edit, and the first responder moves between the two as it moves between two native fields, which keeps the keyboard open with the traits of the new field. On tvOS the field presents the fullscreen keyboard, and the keyboard of a field that takes over comes once the one before it has left. On iOS and visionOS it shows the edit menu of the system for the field that edits.
 @interface HaylenTextEditor : NSObject
 
 - (void)edit:(const haylen::platform::TextInput::Field&)field;
@@ -25,7 +25,13 @@
 // Whether the field that edits shows a list of choices at its caret, whose keys its view leaves to the UI.
 @property(nonatomic, readonly) BOOL choosing;
 
-#if !TARGET_OS_TV
+#if TARGET_OS_TV
+// Whether the keyboard of the Apple TV stands over the app for the field that edits, or comes as soon as the one of another field has left. It ends as the keyboard starts to leave, so the app hears a press that follows at once.
+@property(nonatomic, readonly) BOOL keyboardUp;
+
+// Ends the edit as dismissed once its keyboard left or none came, whatever the reason was, so no field edits without a keyboard. The runtime calls it after every frame.
+- (void)followKeyboard;
+#else
 // The left and right arrows with Shift, alone and by words with Option, while the selection is the one that the UI placed, whose direction UIKit takes from nobody. The editor then moves the end that the direction names, and a selection that the person makes any other way leaves the keys to UIKit.
 @property(nonatomic, readonly) NSArray<UIKeyCommand*>* selectionCommands;
 - (void)extendSelection:(UIKeyCommand*)command;

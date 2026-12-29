@@ -32,7 +32,11 @@ using haylen::platform::TextInput;
 
 @implementation HaylenTextEditor {
     std::array<HaylenTextField*, 2> textFields;
-#if !TARGET_OS_TV
+#if TARGET_OS_TV
+    __weak UIViewController* presented;
+    BOOL waiting;
+    BOOL dismissed;
+#else
     std::array<HaylenTextView*, 2> textViews;
     NSRange placedSelection;
     BOOL placedBackward;
@@ -272,7 +276,9 @@ using haylen::platform::TextInput;
 - (void)edit:(const TextInput::Field&)value {
     UIView* host = ((__bridge UIWindow*)haylen::platform::NativeWindow::getHandle()).rootViewController.view;
     UIView<UITextInput>* view = [self viewFor:value];
+#if !TARGET_OS_TV
     const BOOL handingOver = view != current && current.isFirstResponder;
+#endif
     current = view;
 
     if (view.superview != host) {
@@ -289,6 +295,11 @@ using haylen::platform::TextInput;
     const BOOL reconfigured = [HaylenTextEditor configure:view options:value.options];
 
     [_history follow:value];
+#if TARGET_OS_TV
+    if (!editing || value.id != field) {
+        dismissed = NO;
+    }
+#endif
     if (!editing || value.id != field || value.revision != revision) {
         field = value.id;
         revision = value.revision;
@@ -319,6 +330,13 @@ using haylen::platform::TextInput;
 
     editing = YES;
 
+#if TARGET_OS_TV
+    if (!view.isFirstResponder) {
+        [self openKeyboard];
+    } else if (reconfigured) {
+        [view reloadInputViews];
+    }
+#else
     // A view that takes over from the other one becomes the first responder directly, which ends the editing of the other without a dismissal and without closing the keyboard, as the focus moves between native fields.
     if (!view.isFirstResponder) {
         finishing = handingOver;
@@ -327,7 +345,75 @@ using haylen::platform::TextInput;
     } else if (reconfigured) {
         [view reloadInputViews];
     }
+#endif
 }
+
+#if TARGET_OS_TV
+// UIKit presents the keyboard of the Apple TV as a view controller over the app once a field becomes the first responder. While a keyboard is still on its way out it presents no other one, although the field becomes the first responder, so the field waits for the end of that transition.
+- (void)openKeyboard {
+    if (waiting || dismissed) {
+        return;
+    }
+
+    finishing = YES;
+    for (HaylenTextField* view : textFields) {
+        if (view != current) {
+            [view resignFirstResponder];
+        }
+    }
+    finishing = NO;
+
+    UIViewController* top = [HaylenTextEditor topController];
+    id<UIViewControllerTransitionCoordinator> leaving = top.isBeingDismissed ? top.transitionCoordinator : nil;
+    if (leaving != nil) {
+        waiting = YES;
+        // clang-format off
+        [leaving animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext>) {
+            BoundaryGuard::run("UIViewControllerTransitionCoordinator", [&] { [self keyboardLeft]; });
+        }];
+        // clang-format on
+        return;
+    }
+
+    [current becomeFirstResponder];
+    UIViewController* opened = [HaylenTextEditor topController];
+    presented = opened != top ? opened : nil;
+}
+
+- (void)keyboardLeft {
+    waiting = NO;
+    if (editing && !current.isFirstResponder) {
+        [self openKeyboard];
+    }
+}
+
++ (UIViewController*)topController {
+    UIViewController* top = ((__bridge UIWindow*)haylen::platform::NativeWindow::getHandle()).rootViewController;
+    while (top.presentedViewController != nil) {
+        top = top.presentedViewController;
+    }
+
+    return top;
+}
+
+- (BOOL)keyboardUp {
+    return editing && (waiting || (presented.presentingViewController != nil && !presented.isBeingDismissed));
+}
+
+- (void)followKeyboard {
+    if (editing && !self.keyboardUp) {
+        [self dismiss];
+    }
+}
+
+// The engine hears once that the keyboard of the field left, and ends the edit in its next frame.
+- (void)dismiss {
+    if (!dismissed) {
+        dismissed = YES;
+        [self act:TextInput::Action::Dismissed];
+    }
+}
+#endif
 
 // The view of the app takes the keys of a hardware keyboard again once no field edits, since UIKit hands them to the first responder.
 - (void)finish {
@@ -581,9 +667,15 @@ using haylen::platform::TextInput;
 }
 
 - (void)textFieldDidEndEditing:(UITextField*)sender {
-    if (!finishing) {
-        [self act:TextInput::Action::Dismissed];
+    if (finishing) {
+        return;
     }
+
+#if TARGET_OS_TV
+    [self dismiss];
+#else
+    [self act:TextInput::Action::Dismissed];
+#endif
 }
 
 #if !TARGET_OS_TV
