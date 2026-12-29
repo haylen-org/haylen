@@ -68,5 +68,6 @@ return {
             }},
         {code = 'GUI-058', dimension = '2d', title = 'Polygons and morphs', description = 'Buttons in rounded forms that morph on springs as the pointer or the focus reaches them and as they press, a picture cut to a flower, a mark that a tween carries through a round of forms, and a polygon or a star of the person, whose points, inner radius, rounding and smoothing sliders set. A press counts only inside the form.', module = 'polygons'},
         {code = 'GUI-059', dimension = '2d', title = 'Long presses and double clicks', description = 'A button, the rows of a list, the slots of a grid and a card that lifts, each of which reports a press that rests on it and counts its quick clicks, from the mouse, a finger, a pen, accept, the menu key and screen readers, with the last event of all of them on screen.', module = 'long-press'},
+        {code = 'GUI-060', dimension = '2d', title = 'Every event of a node', description = 'A photo that hears every press, drag, long press, flick and pinch, a list that tells where it scrolls, and a row for each event with the values of its last one.', module = 'every-event'},
     },
 }
