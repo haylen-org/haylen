@@ -2916,7 +2916,7 @@ These errors can happen:
 - A negative strength raises `A character needs a strength of zero or more.`.
 - A bad `maxSlopeAngle` or `floorDistance` raises the errors of [Character2D properties](#character2d-properties).
 
-Move the character once per fixed step, before `world:step()`. Add gravity to its velocity, clip the velocity against what it hit, move by the velocity times the step and clip again, as the example does. Its body follows it by velocity over the step, so what the body touches is pushed instead of shoved apart.
+Move the character once per fixed step, before `world:step()`. Add gravity to its velocity, clip the velocity against what it hit, move by the velocity times the step and clip again, as the example does. Its body follows it by velocity over the step, so what the body touches is pushed instead of shoved apart. The example draws the hero where [`body:renderTransform`](#bodyrendertransform) puts its body, so it moves evenly on a display of any rate.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2928,7 +2928,7 @@ local world, ground, ledge, shelf, hero, camera
 
 scene.push({
     enter = function(self)
-        world = physics2d.world(scene.world(self))
+        world = physics2d.world(scene.world(self), {interpolate = true})
         ground = world:addBody({type = 'static', shape = physics2d.newChain({{-800, 300}, {0, 300}, {300, 150}, {800, 150}})})
         ledge = world:addBody({type = 'static', position = {-300, 292}, shape = physics2d.newBox({100, 16})})
         shelf = world:addBody({type = 'static', position = {-500, 180}, shape = physics2d.newBox({160, 8}), oneWay = {0, -1}})
@@ -2958,7 +2958,8 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        graphics2d.drawRect({hero.x - 14, hero.y - 28, 28, 56}, hero.onGround and '#FF60A0FF' or '#FFFFA060')
+        local place = hero.body:renderTransform()
+        graphics2d.drawRect({place.x - 14, place.y - 28, 28, 56}, hero.onGround and '#FF60A0FF' or '#FFFFA060')
         world:debugDraw()
     end,
 })

@@ -266,7 +266,7 @@ void Body3D::setTransform(const Transform& value) {
     PhysicsWorld3D& owner = checkedWorld();
     requireTransform(value);
     owner.changeSimulation().setBodyTransform(id, {.position = value.position, .rotation = value.rotation.getNormalized()});
-    owner.forgetMotion(id);
+    owner.restartMotion(id);
 }
 
 void Body3D::moveTo(const Transform& target, float seconds) {

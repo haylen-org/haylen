@@ -194,6 +194,40 @@ TEST_F(WorldTuning2DTest, InterpolatesBodiesBetweenSteps) {
     EXPECT_THROW(static_cast<void>(plain.getInterpolatedTransform(other, 0.5F)), std::logic_error);
 }
 
+TEST_F(WorldTuning2DTest, DrawsABodyFromTheFirstStepThatMovesIt) {
+    // A body moves by one unit in each step and three frames show each step, so every frame draws it a third of a unit farther, from the place where the body was added, slept or came back to with a saved state.
+    PhysicsWorld2D world({.gravity = {}, .interpolate = true}, backend);
+    Body2D body = world.addBody({.shape = circle(4.0F), .position = {100.0F, 0.0F}, .linearVelocity = {60.0F, 0.0F}});
+    PhysicsWorld2D::State thrown;
+    world.save(thrown);
+    // clang-format off
+    const auto expectEvenFrames = [&](float start) {
+        for (int frame = 0; frame < 9; ++frame) {
+            if (frame % 3 == 0) {
+                world.step(1.0F / 60.0F);
+            }
+
+            const float drawn = world.getInterpolatedTransform(body, static_cast<float>(frame % 3) / 3.0F).position.x;
+            EXPECT_NEAR(drawn, start + static_cast<float>(frame) / 3.0F, 1e-2F) << "Frame " << frame;
+        }
+    };
+    // clang-format on
+    expectEvenFrames(100.0F);
+
+    body.setLinearVelocity({});
+    for (int step = 0; step < 120; ++step) {
+        world.step(1.0F / 60.0F);
+    }
+
+    ASSERT_FALSE(body.isAwake());
+    const float rest = body.getPosition().x;
+    body.setLinearVelocity({60.0F, 0.0F});
+    expectEvenFrames(rest);
+
+    world.restore(thrown);
+    expectEvenFrames(100.0F);
+}
+
 TEST_F(WorldTuning2DTest, PredictsTheFlightOfABody) {
     // The predicted points match the positions of a body thrown with the same speed, gravity scale and damping.
     PhysicsWorld2D world{{}, backend};

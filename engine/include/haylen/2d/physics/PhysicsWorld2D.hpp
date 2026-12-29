@@ -347,9 +347,8 @@ class PhysicsWorld2D final {
         std::vector<std::uint64_t> chain;
     };
 
-    // The transforms a body had after the last two steps it moved in, indexed by the slot of the body.
+    // The transforms a body had after the last two steps it moved in, or where it was placed since then, indexed by the slot of the body, with the last step that moved it.
     struct Motion {
-        std::uint64_t id = 0;
         std::uint64_t step = 0;
         Body2D::Transform previous;
         Body2D::Transform current;
@@ -403,7 +402,7 @@ class PhysicsWorld2D final {
     void collectJointBreaks();
     void recordMotion();
 
-    // Starts the motion between steps of a body again where a teleport placed it, so it never draws on the way from where it was.
+    // Starts the motion between steps of a body where it was added or where a teleport or a restored state placed it, so its next step draws from there and never on the way from where it was.
     void restartMotion(std::uint64_t id);
     void readContacts(Simulation2D::Event kind, std::vector<ContactEvent2D>& target) const;
     void readContactEvents() const;

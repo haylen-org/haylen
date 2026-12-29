@@ -371,9 +371,8 @@ class PhysicsWorld3D final {
         math::Vec3 local{};
     };
 
-    // The transforms a body had after the last two steps it moved in, at the slot of the body.
+    // The transforms a body had after the last two steps it moved in, or where it was placed since then, at the slot of the body, with the last step that moved it.
     struct Motion {
-        Simulation3D::BodyId id = 0;
         std::uint64_t step = 0;
         Body3D::Transform previous;
         Body3D::Transform current;
@@ -419,6 +418,7 @@ class PhysicsWorld3D final {
     void collectEvents();
     [[nodiscard]] ContactEvent3D makeContact(const Simulation3D::Event& event);
     void recordMotion();
+    void recordMove(Simulation3D::BodyId id);
 
     // Runs the step of the backend, which takes no call until it ends.
     Simulation3D::StepReport advance(float deltaSeconds);
@@ -431,11 +431,14 @@ class PhysicsWorld3D final {
     // Counts the body that the simulation made, or throws `std::length_error` when the simulation made none because the world holds `maxBodies` bodies.
     [[nodiscard]] Body3D adoptBody(std::optional<Simulation3D::BodyId> id);
 
-    // The body leaves the simulation, its motion and the count of bodies, and the world lists it as destroyed. Called by `Body3D` and by characters once the body is gone.
+    // The body leaves the simulation and the count of bodies, and the world lists it as destroyed. Called by `Body3D` and by characters once the body is gone.
     void forgetBody(Simulation3D::BodyId id);
 
-    // A teleport puts a body where the world did not see it move, so it draws there at once.
-    void forgetMotion(Simulation3D::BodyId id);
+    // Starts the motion between steps of a body where it was added or where a teleport placed it, so it draws there at once and its next step draws from there.
+    void restartMotion(Simulation3D::BodyId id);
+
+    // Starts the motion of every body where a restored state placed it.
+    void restartMotions();
 
     // Finds the ground of every rigid character again, which a portable state put on other ground than the last step left it on.
     void findGrounds();
@@ -517,6 +520,9 @@ class PhysicsWorld3D final {
 
     std::vector<Motion> motions;
     std::vector<Simulation3D::BodyId> activeBodies;
+
+    // The bodies that moved in the step before the last one, among which are those that fell asleep in the last one.
+    std::vector<Simulation3D::BodyId> movedBodies;
     std::uint64_t motionStep = 0;
     std::vector<std::uint64_t> destroyedBodies;
     std::vector<Breakable> breakables;

@@ -16,7 +16,7 @@ input.loadActions({actions = {
 local Level = {}
 
 function Level:load()
-    self.world = physics2d.world(scene.world(self))
+    self.world = physics2d.world(scene.world(self), {interpolate = true})
     self.ground = {{-900, 300}, {200, 300}, {500, 150}, {900, 150}}
     self.world:addBody({type = 'static', shape = physics2d.newChain(self.ground)})
 
@@ -47,7 +47,8 @@ function Level:render()
     graphics2d.beginWorld(self.camera)
     graphics2d.drawPolyline(self.ground, 8, '#6FA352')
     graphics2d.drawRect({-430, 144, 260, 12}, '#8A6A4A')
-    graphics2d.drawRect({self.hero.x - 20, self.hero.y - 80, 40, 80}, self.hero.onGround and '#4AA3F0' or '#F2B23A')
+    local feet = self.hero.body:renderTransform()
+    graphics2d.drawRect({feet.x - 20, feet.y - 80, 40, 80}, self.hero.onGround and '#4AA3F0' or '#F2B23A')
 end
 
 scene.push(Level)
@@ -55,6 +56,7 @@ scene.push(Level)
 
 - The option `buffer` of the action keeps a press for a moment, so a jump pressed just before landing still counts.
 - Physics runs in `fixedUpdate`, where `input.consumePress` gives each press to one step alone.
+- The option `interpolate` of the world and `body:renderTransform` draw the hero smoothly on a display of any rate.
 - Show a picture in place of the rectangle with [an animated sprite](animation-2d.md), and follow the hero with [a camera](camera-2d.md).
 
 Read more in the [physics guide](../2d/physics.md#characters-on-slopes-and-steps) and the [reference of `Character2D`](../lua-api/physics2d.md#character2d).

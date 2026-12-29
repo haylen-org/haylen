@@ -180,7 +180,7 @@ void Character3D::setTransform(const Body3D::Transform& value) {
     QueryValidator3D::checkTransform(value);
     motion->setTransform({.position = value.position, .rotation = value.rotation.getNormalized()});
     if (body) {
-        world.forgetMotion(body->getId());
+        world.restartMotion(body->getId());
     }
 }
 

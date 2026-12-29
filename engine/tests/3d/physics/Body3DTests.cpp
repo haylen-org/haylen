@@ -405,6 +405,40 @@ TEST_F(PhysicsBody3DTest, BlendsTheTransformsOfMovingBodiesBetweenTheirLastTwoSt
     EXPECT_NEAR(world.getInterpolatedTransform(moving, 0.0F).position.x, 20.0F, 1.0e-6F);
 }
 
+TEST_F(PhysicsBody3DTest, DrawsABodyFromTheFirstStepThatMovesIt) {
+    // Three frames show each step, so every frame draws the body a third of the way of a step farther, from the place where the body was added, teleported, slept or came back to with a saved state.
+    PhysicsWorld3D world({.gravity = {}, .interpolate = true}, backend);
+    Body3D body = world.addBody({.shape = ball, .position = {5.0F, 0.0F, 0.0F}, .linearVelocity = {40.0F, 0.0F, 0.0F}, .linearDamping = 0.0F});
+    PhysicsWorld3D::State thrown;
+    world.save(thrown);
+    // clang-format off
+    const auto expectEvenFrames = [&](float start) {
+        for (int frame = 0; frame < 9; ++frame) {
+            if (frame % 3 == 0) {
+                world.step(kStep);
+            }
+
+            const float drawn = world.getInterpolatedTransform(body, static_cast<float>(frame % 3) / 3.0F).position.x;
+            EXPECT_NEAR(drawn, start + 40.0F * kStep * static_cast<float>(frame) / 3.0F, 1.0e-3F) << "Frame " << frame;
+        }
+    };
+    // clang-format on
+    expectEvenFrames(5.0F);
+
+    body.setPosition({-20.0F, 0.0F, 0.0F});
+    expectEvenFrames(-20.0F);
+
+    body.setLinearVelocity({});
+    run(world, 120);
+    ASSERT_FALSE(body.isAwake());
+    const float rest = body.getPosition().x;
+    body.setLinearVelocity({40.0F, 0.0F, 0.0F});
+    expectEvenFrames(rest);
+
+    world.restore(thrown);
+    expectEvenFrames(5.0F);
+}
+
 TEST_F(PhysicsBody3DTest, RunsItsStepHooksAroundEachStep) {
     PhysicsWorld3D world({.gravity = {}}, backend);
     Body3D body = world.addBody({.shape = ball, .linearDamping = 0.0F});

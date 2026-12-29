@@ -68,6 +68,7 @@ PhysicsWorld3D::PhysicsWorld3D(const WorldSettings3D& initial, Backend3D& source
     activeBodies.reserve(static_cast<std::size_t>(settings.maxBodies));
     if (settings.interpolate) {
         motions.resize(static_cast<std::size_t>(settings.maxBodies));
+        movedBodies.reserve(static_cast<std::size_t>(settings.maxBodies));
     }
 
     key = WorldSlots3D::acquire();
@@ -228,24 +229,36 @@ Body3D PhysicsWorld3D::adoptBody(std::optional<Simulation3D::BodyId> id) {
         throw std::length_error("The 3D physics world holds \"maxBodies\" bodies already. Raise \"maxBodies\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world, or destroy bodies it no longer needs.");
     }
 
+    restartMotion(*id);
     ++bodyCount;
     bodyCounter.add();
     return {this, key, *id};
 }
 
 void PhysicsWorld3D::forgetBody(Simulation3D::BodyId id) {
-    forgetMotion(id);
     destroyedBodies.push_back(id);
     --bodyCount;
     bodyCounter.remove();
 }
 
-void PhysicsWorld3D::forgetMotion(Simulation3D::BodyId id) {
-    if (motions.empty()) {
+void PhysicsWorld3D::restartMotion(Simulation3D::BodyId id) {
+    if (!settings.interpolate) {
         return;
     }
 
-    motions[simulation->getBodySlot(id)].id = 0;
+    const Body3D::Transform placed = simulation->getBodyTransform(id);
+    motions[simulation->getBodySlot(id)] = {.previous = placed, .current = placed};
+}
+
+void PhysicsWorld3D::restartMotions() {
+    if (!settings.interpolate) {
+        return;
+    }
+
+    simulation->collectBodies(transformIds);
+    for (const Simulation3D::BodyId id : transformIds) {
+        restartMotion(id);
+    }
 }
 
 void PhysicsWorld3D::collectAwakeBodies(std::vector<Body3D>& bodies) {
@@ -474,24 +487,32 @@ void PhysicsWorld3D::setOrigin(math::DVec3 value) {
     origin = value;
 }
 
-// A body that moved in the step before keeps its transform of that step as the previous one, and a body seen moving for the first time starts from where it is.
+// Every body that moved goes on from where the last step that moved it left it, or from where it was placed since then. A body that fell asleep in the step still moved in it, though the simulation lists it no more.
 void PhysicsWorld3D::recordMotion() {
     ++motionStep;
+    std::swap(movedBodies, activeBodies);
     simulation->collectActiveBodies(activeBodies);
     for (const Simulation3D::BodyId id : activeBodies) {
-        Motion& motion = motions[simulation->getBodySlot(id)];
-        const Body3D::Transform current = simulation->getBodyTransform(id);
-        const bool continues = motion.id == id && motion.step + 1 == motionStep;
-        motion.previous = continues ? motion.current : current;
-        motion.current = current;
-        motion.id = id;
-        motion.step = motionStep;
+        recordMove(id);
     }
+
+    for (const Simulation3D::BodyId id : movedBodies) {
+        if (simulation->isBodyValid(id) && motions[simulation->getBodySlot(id)].step != motionStep) {
+            recordMove(id);
+        }
+    }
+}
+
+void PhysicsWorld3D::recordMove(Simulation3D::BodyId id) {
+    Motion& motion = motions[simulation->getBodySlot(id)];
+    motion.previous = motion.current;
+    motion.current = simulation->getBodyTransform(id);
+    motion.step = motionStep;
 }
 
 Body3D::Transform PhysicsWorld3D::blendMotion(Simulation3D::BodyId id, float blend) const {
     const Motion& motion = motions[simulation->getBodySlot(id)];
-    if (motion.id != id || motion.step != motionStep) {
+    if (motion.step != motionStep) {
         return simulation->getBodyTransform(id);
     }
 
@@ -571,7 +592,7 @@ void PhysicsWorld3D::writeTransforms(std::span<const Body3D> bodies, std::span<c
     collectIds(bodies);
     changeSimulation().writeBodyTransforms(transformIds, values.first(bodies.size() * kTransformFloats));
     for (const Simulation3D::BodyId id : transformIds) {
-        forgetMotion(id);
+        restartMotion(id);
     }
 }
 
@@ -747,10 +768,7 @@ void PhysicsWorld3D::restore(const WorldState3D& state) {
     }
 
     updateContactHandler();
-    for (Motion& motion : motions) {
-        motion.id = 0;
-    }
-
+    restartMotions();
     jointBreaks.clear();
     collectEvents();
 }
@@ -808,10 +826,7 @@ void PhysicsWorld3D::encode(std::vector<std::byte>& bytes) const {
 void PhysicsWorld3D::decode(std::span<const std::byte> bytes) {
     checkLive();
     PortableState3D::restore(*this, bytes);
-    for (Motion& motion : motions) {
-        motion.id = 0;
-    }
-
+    restartMotions();
     jointBreaks.clear();
     findGrounds();
 }

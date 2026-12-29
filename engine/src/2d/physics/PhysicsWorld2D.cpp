@@ -187,6 +187,7 @@ Body2D PhysicsWorld2D::addBody(const Body2D::Options& options) {
     }
 
     const Body2D body{this, simulated.addBody(options)};
+    restartMotion(body.getId());
     countObjects();
     return body;
 }
@@ -344,41 +345,36 @@ void PhysicsWorld2D::collectJointBreaks() {
     }
 }
 
-// Keeps the transforms of the last two steps of every body that moved, indexed by the slot of the body.
+// Every body that moved goes on from where the last step that moved it left it, or from where it was placed since then.
 void PhysicsWorld2D::recordMotion() {
     ++motionStep;
     simulation->readMoves(moves);
     for (const Simulation2D::Move& move : moves) {
-        const std::size_t slot = simulation->getBodySlot(move.body);
-        if (slot >= motions.size()) {
-            motions.resize(slot + 1);
-        }
-
-        Motion& motion = motions[slot];
-        motion.previous = motion.id == move.body ? motion.current : move.transform;
+        Motion& motion = motions[simulation->getBodySlot(move.body)];
+        motion.previous = motion.current;
         motion.current = move.transform;
-        motion.id = move.body;
         motion.step = motionStep;
     }
 }
 
 void PhysicsWorld2D::restartMotion(std::uint64_t id) {
-    const std::size_t slot = simulation->getBodySlot(id);
-    if (slot < motions.size() && motions[slot].id == id) {
-        motions[slot].current = simulation->getBodyTransform(id);
-        motions[slot].previous = motions[slot].current;
+    if (!settings.interpolate) {
+        return;
     }
+
+    const std::size_t slot = simulation->getBodySlot(id);
+    if (slot >= motions.size()) {
+        motions.resize(slot + 1);
+    }
+
+    const Body2D::Transform placed = simulation->getBodyTransform(id);
+    motions[slot] = {.previous = placed, .current = placed};
 }
 
 Body2D::Transform PhysicsWorld2D::blendMotion(const Body2D& body, float blend) const {
     const Body2D::Transform actual = simulation->getBodyTransform(body.getId());
-    const std::size_t slot = simulation->getBodySlot(body.getId());
-    if (slot >= motions.size()) {
-        return actual;
-    }
-
-    const Motion& motion = motions[slot];
-    if (motion.id != body.getId() || motion.step != motionStep || motion.current.position != actual.position || motion.current.rotation != actual.rotation) {
+    const Motion& motion = motions[simulation->getBodySlot(body.getId())];
+    if (motion.step != motionStep || motion.current.position != actual.position || motion.current.rotation != actual.rotation) {
         return actual;
     }
 
@@ -751,8 +747,11 @@ void PhysicsWorld2D::restore(const State& state) {
     restored = restored && simulation->restoreState(state.bytes);
 
     settings = simulation->getSettings();
-    for (Motion& motion : motions) {
-        motion.id = 0;
+    if (settings.interpolate) {
+        simulation->collectBodies(shapedBodies);
+        for (const Simulation2D::BodyId body : shapedBodies) {
+            restartMotion(body);
+        }
     }
 
     events.contactsRead = false;

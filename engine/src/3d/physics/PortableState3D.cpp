@@ -547,7 +547,6 @@ void PortableState3D::applyBody(PhysicsWorld3D& world, Simulation3D::BodyId id, 
 
     simulation.setMotionQuality(id, body.motionQuality);
     simulation.setBodyTransform(id, {.position = body.transform.position, .rotation = body.transform.rotation.getNormalized()});
-    world.forgetMotion(id);
 
     simulation.setCombineRule(id, Body3D::Material::Friction, body.frictionCombine);
     simulation.setCombineRule(id, Body3D::Material::Restitution, body.restitutionCombine);

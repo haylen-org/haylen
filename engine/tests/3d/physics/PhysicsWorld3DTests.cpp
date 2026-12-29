@@ -119,7 +119,7 @@ TEST_F(PhysicsWorld3DTest, MovesItsOriginWithItsBodiesJointsPulleysAndHelpers) {
 
     expectNear(falling.getPosition(), position - offset);
     expectNear(falling.getLinearVelocity(), velocity);
-    expectNear(world.getInterpolatedTransform(falling, 0.0F).position, position - offset);
+    expectNear(world.getInterpolatedTransform(falling, 1.0F).position, position - offset);
     expectNear(field.getOptions().position, {0.0F, -5.0F, 20.0F});
     expectNear(ray.getRay().origin, {0.0F, 15.0F, 0.0F});
     expectNear(ray.getHit()->hit.point, hitPoint - offset);
