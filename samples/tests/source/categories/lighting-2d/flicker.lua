@@ -9,6 +9,7 @@ local ui = require('haylen.ui')
 local LightingTest = require('categories.lighting-2d.lighting-test')
 local Room = require('categories.lighting-2d.room')
 local Town = require('categories.lighting-2d.town')
+local Campfire = require('categories.particles-2d.campfire')
 
 local Flicker = haylen.class('Flicker', LightingTest)
 
@@ -21,8 +22,7 @@ graphics2d.drawLight(torch)]]
 Flicker.wall = -300
 Flicker.brick = 112
 Flicker.torchScale = 0.62
-Flicker.campfire = {x = -60, y = 90}
-Flicker.props = 'particles-2d/props.json'
+Flicker.campfire = {x = -60, ground = 130, width = 248, flames = 120}
 
 -- Makes the emitter of the painted flames of a fire with a seed of its own.
 function Flicker.flames(atlas, size, rate, seed)
@@ -36,7 +36,6 @@ function Flicker:init(entry)
     self.room = Room()
     self.town = Town()
     self.bricks = Room.bricks()
-    self.props = assets.load(Flicker.props, 'spriteAtlas2d', {filter = 'linear'})
     local effects = assets.load(Town.effects, 'spriteAtlas2d', {filter = 'linear'})
     self.ambientLight = '#FF0E1016'
     self.speed = 8
@@ -49,9 +48,11 @@ function Flicker:init(entry)
         flame.position = {x, Flicker.wall - 10 - 312 * Flicker.torchScale + 24}
         self.torches[index] = {seed = index, wave = 1, flame = flame, light = lighting2d.newLight({x = x, y = Flicker.wall - 60, radius = 290, color = '#FFFFA050', intensity = 1.5})}
     end
-    local fire = Flicker.flames(effects, 120, 30, 9)
-    fire.position = {Flicker.campfire.x, Flicker.campfire.y - 10}
-    self.fire = {seed = 9, wave = 1, flame = fire, light = lighting2d.newLight({x = Flicker.campfire.x, y = Flicker.campfire.y - 40, radius = 560, color = '#FFFF8A30', intensity = 1.5})}
+    local campfire = Flicker.campfire
+    self.wood = Campfire('logs', campfire.width)
+    local fire = Flicker.flames(effects, campfire.flames, 30, 9)
+    fire.position = {self.wood:stand(campfire.x, campfire.ground, campfire.flames)}
+    self.fire = {seed = 9, wave = 1, flame = fire, light = lighting2d.newLight({x = campfire.x, y = campfire.ground - 80, radius = 560, color = '#FFFF8A30', intensity = 1.5})}
 end
 
 function Flicker:enter()
@@ -112,9 +113,9 @@ end
 function Flicker:draw(area)
     self.room:draw()
     self:drawWall()
-    local source = self.props:source('campfire')
-    graphics2d.draw(self.props.texture, Flicker.campfire.x, Flicker.campfire.y + 40, {source = source, width = source.width * 0.55, height = source.height * 0.55, pivotY = 1, layer = 3})
+    self.wood:drawBack(3)
     self.fire.flame:draw()
+    self.wood:drawFront(4)
     graphics2d.drawLight(self.fire.light)
 end
 

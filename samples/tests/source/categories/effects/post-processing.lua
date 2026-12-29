@@ -6,6 +6,7 @@ local haylen = require('haylen')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
 
+local Campfire = require('categories.particles-2d.campfire')
 local ParticleTest = require('categories.particles-2d.particle-test')
 local Scenery = require('categories.effects.scenery')
 
@@ -77,7 +78,7 @@ function PostProcessing:init(entry)
     PostProcessing.super.init(self, entry)
     self.scenery = Scenery()
     self.knight = assets.texture('sprites/images/hero.png', {filter = 'linear'})
-    self.firewood = assets.texture('effects/campfire.png', {filter = 'linear'})
+    self.wood = Campfire('embers', 256)
     self.torchImage = assets.texture('effects/torch.png', {filter = 'linear'})
     self.luts = {}
     for _, grade in ipairs(PostProcessing.grades) do
@@ -86,8 +87,8 @@ function PostProcessing:init(entry)
         end
     end
     self.campfire = PostProcessing.newSystem('fire/campfire-realistic')
-    self.campfire.position = {-560, Scenery.ground - 40}
-    self.campfire.scale = 2
+    self.campfire.scale = 1.6
+    self.campfire.position = {self.wood:stand(-560, Scenery.ground + 6, 95 * self.campfire.scale)}
     self.neon = PostProcessing.newSystem('fire/neon-flame')
     self.neon.position = {560, Scenery.ground - 30}
     self.neon.scale = 2
@@ -202,9 +203,10 @@ end
 function PostProcessing:draw(area)
     self.scenery:draw()
     graphics2d.draw(self.knight, 0, Scenery.ground, {scaleX = 1.3, scaleY = 1.3, pivotY = 1, layer = 1})
-    graphics2d.draw(self.firewood, -560, Scenery.ground + 6, {width = 256, height = 160, pivotY = 1, layer = -1})
+    self.wood:drawBack(-1)
     graphics2d.draw(self.torchImage, self.cursorX, self.cursorY, {width = 72, height = 192, pivotY = 0.3, rotation = 0.12, layer = -1})
     ParticleTest.drawAll(self.systems)
+    self.wood:drawFront(0)
 end
 
 return PostProcessing

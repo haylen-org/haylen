@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
+local CampsiteFire = require('categories.models-3d.campsite-fire')
 local Model = require('categories.models-3d.model')
 local OrbitView = require('harness.orbit-view')
 local Stage3D = require('harness.stage3d')
@@ -35,6 +36,11 @@ function CamerasLights:enter()
     self.document = gltf.read(CamerasLights.file)
     self.model = Model(self.document, {owner = self, world = self:renderWorld(), position = m.vec3(0, CamerasLights.lift, 0)})
     self.model:addLights()
+    for _, source in ipairs(self.document.nodes) do
+        if source.name == 'Campfire' then
+            self.fire = CampsiteFire(self:renderWorld(), self.model:node(source).worldPosition, 1)
+        end
+    end
 
     -- Every node of the file with a camera is a view the person looks through.
     local items = {{id = 'orbit', text = 'Orbit'}}
@@ -142,6 +148,7 @@ end
 
 function CamerasLights:update(dt)
     CamerasLights.super.update(self, dt)
+    self.fire:update(dt)
 
     -- Turning or moving the view takes the person back to the orbit.
     if self.looking ~= 'orbit' and self.orbit.moved then

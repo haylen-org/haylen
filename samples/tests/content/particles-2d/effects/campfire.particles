@@ -15,7 +15,7 @@
     "colors": ["#00FFD890", "#B0FFB040", "#90FF701C", "#40C83014", "#00601008"],
     "colorTimes": [0, 0.12, 0.45, 0.8, 1],
     "shape": "ellipse",
-    "shapeSize": [44, 10],
+    "shapeSize": [26, 6],
     "blend": "additive",
     "maxParticles": 96,
     "layer": 2

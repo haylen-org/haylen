@@ -6,6 +6,7 @@ local m = require('haylen.math')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
 
+local Campfire = require('categories.particles-2d.campfire')
 local ParticleTest = require('categories.particles-2d.particle-test')
 
 local LightsShading = haylen.class('LightsShading', ParticleTest)
@@ -19,7 +20,7 @@ runes:configure({unshaded = true})  -- Keeps its colors in the dark.
 graphics2d.beginWorld(camera, {ambientLight = '#FF202A40'})  -- Lights need a lit canvas.]]
 
 LightsShading.night = {ambientLight = '#FF202A40'}
-LightsShading.campfire = {-120, 330}
+LightsShading.campfire = {-120, 380}
 LightsShading.floor = 360
 -- The trees and pines of the props tileset and the rocks of the terrain tileset that stand around the clearing.
 LightsShading.trees = {{-1040, 1.3, 'tree'}, {-820, 1.6, 'pine'}, {-560, 1.25, 'tree'}, {300, 1.45, 'pine'}, {1000, 1.5, 'tree'}}
@@ -32,12 +33,13 @@ function LightsShading:init(entry)
     self.flicker = 0.3
     self.emission = 1
     self.unshaded = true
-    local x, y = LightsShading.campfire[1], LightsShading.campfire[2]
+    self.wood = Campfire('logs', 226)
+    local x, y = self.wood:stand(LightsShading.campfire[1], LightsShading.campfire[2], 140)
 
-    self.flames = particles2d.newEmitter(ParticleTest.look('flame', {frameMode = 'loopRandomStart', frameRate = 12, rate = 40, lifetime = {0.6, 0.9}, speed = {110, 180}, spread = 0.25, startSize = {120, 160}, endSize = {30, 44}, sizeCurve = 'quadIn', colors = {'#00FFE7A8', '#E0FFC24A', '#C0FF7A1F', '#60D8381F', '#00801010'}, colorTimes = {0, 0.12, 0.45, 0.8, 1}, shape = 'ellipse', shapeSize = {40, 10}, light = self:fireLight(), emission = self.emission, maxParticles = 64, layer = 3, seed = 311}))
+    self.flames = particles2d.newEmitter(ParticleTest.look('flame', {frameMode = 'loopRandomStart', frameRate = 12, rate = 40, lifetime = {0.6, 0.9}, speed = {110, 180}, spread = 0.25, startSize = {120, 160}, endSize = {30, 44}, sizeCurve = 'quadIn', colors = {'#00FFE7A8', '#E0FFC24A', '#C0FF7A1F', '#60D8381F', '#00801010'}, colorTimes = {0, 0.12, 0.45, 0.8, 1}, shape = 'ellipse', shapeSize = {24, 6}, light = self:fireLight(), emission = self.emission, maxParticles = 64, layer = 3, seed = 311}))
     self.embers = particles2d.newEmitter(ParticleTest.look('hard-dot', {rate = 16, lifetime = {1.4, 2.2}, speed = {140, 260}, spread = 0.8, gravity = {0, -60}, turbulence = {strength = 140, frequency = 0.01, speed = 1}, startSize = {6, 9}, endSize = 2, colors = {'#FFFFE080', '#FFFF8020', '#00FF3000'}, particleLights = {radius = 50, intensity = 0.8, max = 24}, emission = 1.5, blend = 'additive', maxParticles = 64, layer = 4, seed = 312}))
     for _, emitter in ipairs({self.flames, self.embers}) do
-        emitter.x, emitter.y = x, y - 20
+        emitter.x, emitter.y = x, y
     end
     self.fireflies = particles2d.newEmitter(ParticleTest.look('soft-dot', {rate = 6, prewarm = 6, lifetime = {5, 7}, speed = {10, 30}, spread = m.tau, turbulence = {strength = 90, frequency = 0.006, speed = 0.8}, startSize = {12, 18}, endSize = {12, 18}, colors = {'#00C0FF60', '#FFC0FF60', '#40C0FF60', '#FFC0FF60', '#00C0FF60'}, colorTimes = {0, 0.2, 0.5, 0.8, 1}, shape = 'rectangle', shapeSize = {300, 160}, particleLights = {radius = 90, intensity = 0.7, max = 32}, emission = 2, blend = 'additive', maxParticles = 64, layer = 4, seed = 313}))
     self.fireflies.x, self.fireflies.y = -640, 80
@@ -102,8 +104,9 @@ function LightsShading:draw(area)
     for _, rock in ipairs(LightsShading.rocks) do
         graphics2d.draw(self.terrain, rock[1], rock[2], {source = {496, 336, 128, 128}, width = rock[3], height = rock[3], pivotY = 0.8, layer = 2})
     end
-    ParticleTest.prop('campfire', LightsShading.campfire[1], LightsShading.campfire[2] + 50, 0.5, {pivotY = 1, layer = 2})
+    self.wood:drawBack(2)
     ParticleTest.drawAll(self.emitters)
+    self.wood:drawFront(3)
 end
 
 return LightsShading

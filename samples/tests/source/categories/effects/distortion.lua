@@ -5,6 +5,7 @@ local haylen = require('haylen')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
 
+local Campfire = require('categories.particles-2d.campfire')
 local ParticleTest = require('categories.particles-2d.particle-test')
 local Scenery = require('categories.effects.scenery')
 
@@ -30,12 +31,12 @@ function Distortion:init(entry)
     Distortion.super.init(self, entry)
     self.scenery = Scenery()
     self.knight = assets.texture('sprites/images/hero.png', {filter = 'linear'})
-    self.firewood = assets.texture('effects/campfire.png', {filter = 'linear'})
+    self.wood = Campfire('embers', 256)
     self.bubble = ParticleTest.look('hard-dot', {})
     self.campfire = Distortion.newSystem('fire/campfire-realistic')
     self.haze = Distortion.newSystem('fire/heat-haze')
-    self.campfire.position, self.haze.position = {Distortion.fire[1], Distortion.fire[2] - 40}, {Distortion.fire[1], Distortion.fire[2] - 180}
     self.campfire.scale = 1.5
+    self.campfire.position, self.haze.position = {self.wood:stand(Distortion.fire[1], Distortion.fire[2] + 6, 95 * self.campfire.scale)}, {Distortion.fire[1], Distortion.fire[2] - 180}
     self.shield = Distortion.newSystem('scifi/shield-ripple-distortion')
     self.shield.position = Distortion.shield
     self.rings = {}
@@ -113,10 +114,11 @@ end
 function Distortion:draw(area)
     self.scenery:draw()
     graphics2d.draw(self.knight, Distortion.shield[1], Scenery.ground, {scaleX = 1.2, scaleY = 1.2, pivotY = 1, layer = 1})
-    graphics2d.draw(self.firewood, Distortion.fire[1], Distortion.fire[2] + 6, {width = 256, height = 160, pivotY = 1, layer = -1})
+    self.wood:drawBack(-1)
     ParticleTest.label('Shield', Distortion.shield[1], Scenery.ground + 20)
     ParticleTest.label('Campfire', Distortion.fire[1], Scenery.ground + 20)
     self.campfire:draw()
+    self.wood:drawFront(0)
     self.haze:draw()
     self.shield:draw()
     ParticleTest.drawAll(self.rings)

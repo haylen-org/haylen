@@ -11,6 +11,7 @@ local AlgorithmTest = require('categories.algorithms.algorithm-test')
 local Art = require('categories.algorithms.art')
 local Cover = require('categories.algorithms.cover')
 local Props = require('categories.algorithms.props')
+local Campfire = require('categories.particles-2d.campfire')
 
 local BehaviorTree = haylen.class('BehaviorTree', AlgorithmTest)
 
@@ -130,6 +131,11 @@ function BehaviorTree:enter()
     local glow = graphics.newImage(128, 128)
     glow:fillGradient({kind = 'radial', stops = {{0, '#FFFFFFFF'}, {1, '#00FFFFFF'}}})
     self.glow = graphics.newTexture(glow, {filter = 'linear'})
+    self.fires = {}
+    for index, bed in ipairs(kRest) do
+        self.fires[index] = Campfire('embers', 130)
+        self.fires[index]:kindle(bed[1], bed[2] + 44, index)
+    end
     self.shown = {}
     self:build()
 end
@@ -172,6 +178,9 @@ end
 
 function BehaviorTree:update(dt)
     BehaviorTree.super.update(self, dt)
+    for _, fire in ipairs(self.fires) do
+        fire:update(dt)
+    end
     if input.pressed('reset') then
         self:build()
     end
@@ -218,8 +227,10 @@ function BehaviorTree:draw(area)
         Art.shadow(store[2], store[3], store[4], 4)
         self.props:draw(store[1], store[2], store[3] + 6, store[4], BehaviorTree.depth(store[3]), false, '#FFC8C4E0')
     end
-    for _, bed in ipairs(kRest) do
-        self.props:draw('campfire', bed[1], bed[2] + 30, 116, BehaviorTree.depth(bed[2]))
+    for index, bed in ipairs(kRest) do
+        local layer = BehaviorTree.depth(bed[2])
+        self.fires[index]:drawBack(layer)
+        self.fires[index]:drawFire(layer)
         self.art:label('Rest spot', bed[1], bed[2] + 50, 20, '#FFFFE0B0', 1990)
     end
 

@@ -15,8 +15,8 @@
     "sizeCurve": "quadIn",
     "colors": ["#00FFE7A8", "#C0FFC24A", "#A0FF7A1F", "#50D8381F", "#00801010"],
     "colorTimes": [0, 0.12, 0.45, 0.8, 1],
-    "shape": "circle",
-    "shapeSize": [30, 0],
+    "shape": "ellipse",
+    "shapeSize": [18, 5],
     "blend": "additive",
     "layer": 3
 }

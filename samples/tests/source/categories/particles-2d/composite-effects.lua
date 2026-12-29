@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
 
+local Campfire = require('categories.particles-2d.campfire')
 local ParticleTest = require('categories.particles-2d.particle-test')
 
 local CompositeEffects = haylen.class('CompositeEffects', ParticleTest)
@@ -19,6 +20,8 @@ explosion:restart()  -- Plays every part again.]]
 CompositeEffects.spots = {{-560, -60}, {520, 120}, {-200, 220}, {300, -220}}
 CompositeEffects.interval = 2.2
 CompositeEffects.floor = 360
+-- The size of the flames of the campfire as they start.
+CompositeEffects.flameSize = 95
 
 function CompositeEffects:init(entry)
     CompositeEffects.super.init(self, entry)
@@ -33,6 +36,7 @@ function CompositeEffects:init(entry)
     self.explosion = particles2d.newSystem(explosion, {seed = 301})
     self.campfire = particles2d.newSystem(campfire, {seed = 311})
     self.campfireSmoke = self.campfire:emitter('smoke')
+    self.wood = Campfire('logs', 190)
     self.explosion.x, self.explosion.y = CompositeEffects.spots[1][1], CompositeEffects.spots[1][2]
     self.systems = {self.explosion, self.campfire}
     self.legends = {CompositeEffects.legend('Explosion', explosion, '#FFFF9040'), CompositeEffects.legend('Campfire', campfire, '#FFFFD060')}
@@ -94,22 +98,18 @@ function CompositeEffects:update(dt)
         self:explode(spot[1], spot[2])
     end
     self.campfire.x, self.campfire.y = self.cursorX, self.cursorY
+    self.wood:follow(self.cursorX, self.cursorY, CompositeEffects.flameSize, self.scale, self.rotation)
     ParticleTest.updateAll(self.systems, dt)
     self:report('The campfire burns with %d particles and the explosion with %d, scaled by %.2f and turned by %.2f.', self.campfire.count, self.explosion.count, self.scale, self.rotation)
-end
-
--- Draws the logs and stones of the campfire under its flames, turned and scaled with it.
-function CompositeEffects:drawLogs()
-    local scale = self.scale
-    local x, y = self.campfire.x - math.sin(self.rotation) * 30 * scale, self.campfire.y + math.cos(self.rotation) * 30 * scale
-    ParticleTest.prop('campfire', x, y, 0.42 * scale, {rotation = self.rotation, layer = 1})
 end
 
 function CompositeEffects:draw(area)
     ParticleTest.backdrop({0.04, 0.05, 0.11}, {0.14, 0.11, 0.16})
     ParticleTest.paveFloor('dirt', CompositeEffects.floor, 150, '#FF6A5A58')
-    self:drawLogs()
+    -- The flames burn on the layer 3, between the whole wood and its front logs.
+    self.wood:drawBack(1)
     ParticleTest.drawAll(self.systems)
+    self.wood:drawFront(3)
     ParticleTest.legend(self.legends)
 end
 

@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local particles2d = require('haylen.particles2d')
 local ui = require('haylen.ui')
 
+local Campfire = require('categories.particles-2d.campfire')
 local ParticleTest = require('categories.particles-2d.particle-test')
 local code = require('harness.code')
 
@@ -18,8 +19,8 @@ local emitter = particles2d.newEmitter(effect)
 log.info(effect.texturePath, effect.config.rate, effect.config.lifetime[1])]]
 
 Files.ground = 330
--- Effects that burn on the ground stay on the floor under the cursor, with the painted fire pit of the props.
-Files.grounded = {['particles-2d/effects/campfire.particles'] = true}
+-- Effects that burn on the ground stay on the floor under the cursor, in the wood of the painted campfire, each with the size of its flames as they start.
+Files.grounded = {['particles-2d/effects/campfire.particles'] = 195}
 
 -- The name of an effect from its file name, such as "Campfire" for "campfire.particles".
 function Files.title(path)
@@ -35,6 +36,7 @@ function Files:init(entry)
             self.paths[#self.paths + 1] = path
         end
     end
+    self.wood = Campfire('logs', 270)
     self:choose(self.paths[1])
     self.pointer.origin = {0.5, 0.72}
 end
@@ -72,7 +74,11 @@ end
 function Files:update(dt)
     Files.super.update(self, dt)
     local grounded = Files.grounded[self.path]
-    self.emitter.position = {self.cursorX, grounded and Files.ground - 40 or self.cursorY}
+    if grounded then
+        self.emitter.position = {self.wood:stand(self.cursorX, Files.ground + 12, grounded)}
+    else
+        self.emitter.position = {self.cursorX, self.cursorY}
+    end
     self.emitter:update(dt)
     self:report('%s from "%s" holds %d particles.', Files.title(self.path), self.path:match('[^/]+$'), self.emitter.count)
 end
@@ -80,10 +86,14 @@ end
 function Files:draw(area)
     ParticleTest.backdrop({0.06, 0.07, 0.14}, {0.16, 0.12, 0.2})
     ParticleTest.paveFloor('stone', Files.ground, 150, '#FF7A7488')
-    if Files.grounded[self.path] then
-        ParticleTest.prop('campfire', self.emitter.x, Files.ground + 12, 0.6, {pivotY = 1, layer = 1})
+    local grounded = Files.grounded[self.path]
+    if grounded then
+        self.wood:drawBack(1)
     end
     self.emitter:draw()
+    if grounded then
+        self.wood:drawFront(2)
+    end
 end
 
 return Files

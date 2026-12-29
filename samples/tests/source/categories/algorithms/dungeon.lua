@@ -11,6 +11,7 @@ local Art = require('categories.algorithms.art')
 local Board = require('categories.algorithms.board')
 local Cover = require('categories.algorithms.cover')
 local Props = require('categories.algorithms.props')
+local Campfire = require('categories.particles-2d.campfire')
 local Runner = require('categories.algorithms.runner')
 
 local Dungeon = haylen.class('Dungeon', AlgorithmTest)
@@ -26,7 +27,7 @@ local kColumns, kRows, kCell = 64, 34, 23.5
 local kRunnerHeight, kRunnerSpeed = 74, 260
 -- What stands in the rooms between the first one, with its fire, and the last one, with its treasure, and how tall each draws.
 local kThings = {'barrel', 'crate', 'stump', 'mushrooms', 'well', 'crate', 'campfire', 'barrel', 'shrine'}
-local kHeights = {barrel = 62, crate = 58, stump = 50, mushrooms = 52, well = 82, campfire = 70, shrine = 96, chest = 84}
+local kHeights = {barrel = 62, crate = 58, stump = 50, mushrooms = 52, well = 82, campfire = 50, shrine = 96, chest = 84}
 
 function Dungeon:enter()
     self.options = {method = 'bsp', size = 8, seed = 1}
@@ -44,6 +45,7 @@ function Dungeon:enter()
     self.showLinks = true
     self.board = Board(kColumns, kRows, kCell)
     self.art, self.props = Art(), Props()
+    self.fires = {}
     self.rock, self.corridors, self.rooms = Cover('cave'), Cover('soil'), Cover('stone')
     self.runner = Runner(self.art, kRunnerHeight, kRunnerSpeed)
     self:generate()
@@ -82,6 +84,9 @@ end
 
 function Dungeon:update(dt)
     Dungeon.super.update(self, dt)
+    for _, fire in ipairs(self.fires) do
+        fire:update(dt)
+    end
     if input.pressed('reset') then
         self:change('seed', self.options.seed + 1)
     end
@@ -98,12 +103,17 @@ function Dungeon:paint(dungeon)
     self.corridors:clear()
     self.corridors:addCells(self.board, function(column, row) return grid:get(column, row) == 0 end)
     self.rooms:clear()
-    self.furniture = {}
+    self.furniture, self.fires = {}, {}
     for index, room in ipairs(dungeon.rooms) do
         local x, y = self.board.left + room.x * kCell, self.board.top + room.y * kCell
         self.rooms:addOutlines(Cover.rounded({x, y, room.width * kCell, room.height * kCell}, kCell * 0.3))
         local name = index == 1 and 'campfire' or index == #dungeon.rooms and 'chest' or kThings[index % #kThings + 1]
         self.furniture[index] = {name = name, x = x + room.width * kCell / 2, y = y + room.height * kCell / 2 + kHeights[name] * 0.4}
+        if name == 'campfire' then
+            local thing, fire = self.furniture[index], Campfire('embers', self.props:width(name, kHeights[name]))
+            fire:kindle(thing.x, thing.y + kHeights[name] * (1 - self.props.kinds[name].foot), index)
+            thing.fire, self.fires[#self.fires + 1] = fire, fire
+        end
     end
 
     local ground = navigation2d.newGrid(kColumns, kRows)
@@ -150,6 +160,9 @@ function Dungeon:draw(area)
         local thing = self.furniture[index]
         Art.shadow(thing.x, thing.y - 4, self.props:width(thing.name, kHeights[thing.name]) * 0.9, 12)
         self.props:draw(thing.name, thing.x, thing.y, kHeights[thing.name], 13)
+        if thing.fire then
+            thing.fire:drawFire(13)
+        end
         self.art:label(tostring(index), board.left + room.x * kCell + 24, board.top + room.y * kCell + 22, 22, '#FFFFFFFF', 16)
     end
     self.runner:draw(14)

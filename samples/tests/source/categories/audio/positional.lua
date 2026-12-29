@@ -11,6 +11,7 @@ local ui = require('haylen.ui')
 
 local AudioTest = require('categories.audio.audio-test')
 local sounds = require('categories.audio.sounds')
+local Campfire = require('categories.particles-2d.campfire')
 local Test = require('harness.test')
 
 local Positional = haylen.class('Positional', AudioTest)
@@ -65,7 +66,6 @@ function Positional:enter()
     }
     local linear = {filter = 'linear'}
     self.art = {
-        firewood = assets.texture('effects/campfire.png', linear),
         tree = assets.texture('sprites/images/tree.png', linear),
         walker = assets.texture('sprites/sheets/walker.png', linear),
         knight = assets.texture('sprites/images/hero.png', linear),
@@ -74,7 +74,10 @@ function Positional:enter()
     self.flames = {}
     for index = 1, 2 do
         local flame = particles2d.newSystem(assets.load('particles-2d/library/fire/campfire-realistic.particles'), {seed = index})
-        flame.position, flame.scale = {self.emitters[index].x, self.emitters[index].y - 50}, 2.4
+        local emitter, wood = self.emitters[index], Campfire('embers', 230)
+        flame.scale = 1.75
+        flame.position = {wood:stand(emitter.x, emitter.y, 95 * flame.scale)}
+        emitter.flame, emitter.wood = flame, wood
         self.flames[index] = flame
     end
     local cutter = self.emitters[3]
@@ -247,7 +250,11 @@ end
 -- Each sound draws as what makes it: a campfire with its flames, a woodcutter who swings at a tree, and a humming orb.
 function Positional:drawSource(emitter)
     if emitter.kind == 'fire' then
-        graphics2d.draw(self.art.firewood, emitter.x, emitter.y, {width = 230, height = 144, pivotY = 1, layer = 2})
+        emitter.wood:drawBack(2)
+        graphics2d.pushLayerOffset(3)
+        emitter.flame:draw()
+        graphics2d.popLayerOffset()
+        emitter.wood:drawFront(3)
     elseif emitter.kind == 'cutter' then
         graphics2d.draw(self.art.tree, emitter.x + 90, emitter.y, {width = 240, height = 360, pivotY = 1, layer = 2})
         local frame = emitter.swing and math.min(#kSwing, math.floor(emitter.swing / 0.08) + 1) or #kSwing
@@ -261,9 +268,6 @@ end
 function Positional:draw(area)
     graphics2d.beginWorld(self.world)
     self:drawWorld()
-    for _, flame in ipairs(self.flames) do
-        flame:draw()
-    end
 
     -- The legend sits on a plate in the lower corner of the play area, above the world.
     graphics2d.beginWorld(self.camera)

@@ -6,6 +6,7 @@ local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
+local CampsiteFire = require('categories.models-3d.campsite-fire')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 
@@ -117,6 +118,7 @@ function ModelAssets:placed(pane)
         self.face = self.roots[2]:find('Blob'):component('mesh3d')
         self:shape(nil, nil)
     else
+        self.fire = CampsiteFire(self:renderWorld(3), self.roots[3]:find('Campsite/Campfire').worldPosition, ModelAssets.files[3].scale)
         for index, entry in ipairs(ModelAssets.lights) do
             local node = self.roots[3]:find(entry.node)
             self.lightComponents[index] = node and node:component('light3d')
@@ -203,6 +205,9 @@ end
 
 function ModelAssets:update(dt)
     ModelAssets.super.update(self, dt)
+    if self.fire then
+        self.fire:update(dt)
+    end
     local lit = {}
     for index, entry in ipairs(ModelAssets.lights) do
         local light = self.lightComponents[index]

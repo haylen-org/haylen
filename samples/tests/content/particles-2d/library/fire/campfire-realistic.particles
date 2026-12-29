@@ -85,8 +85,8 @@
             "spread": 0.2,
             "shape": "ellipse",
             "shapeSize": [
-                44,
-                8
+                20,
+                5
             ],
             "startSize": [
                 80,
@@ -161,8 +161,8 @@
             "spread": 0.15,
             "shape": "ellipse",
             "shapeSize": [
-                24,
-                4
+                12,
+                3
             ],
             "startSize": [
                 36,
@@ -209,8 +209,8 @@
             "spread": 0.5,
             "shape": "ellipse",
             "shapeSize": [
-                40,
-                6
+                20,
+                4
             ],
             "turbulence": {
                 "strength": 120,

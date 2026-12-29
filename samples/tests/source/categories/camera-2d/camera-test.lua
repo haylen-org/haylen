@@ -13,6 +13,7 @@ assets.defineGroups({groups = {camera = {
     {path = 'tiled/tiles/transitions.png', options = World.textureOptions},
     {path = 'tiled/tiles/props.png', options = World.textureOptions},
     {path = 'camera-2d/props.png', options = World.textureOptions},
+    {path = 'effects/campfire.png', options = World.textureOptions},
     {path = 'sprites/sheets/walker.png', options = World.textureOptions},
 }}})
 
@@ -35,6 +36,13 @@ function CameraTest.tag(text, x, y, options)
     local layer = options.layer or 20
     graphics2d.drawShape(box, {radius = box[4] / 2, color = '#E6151A2A', borderWidth = 2 * unit, borderColor = options.color or Test.accent, layer = layer})
     graphics2d.drawText(nil, text, box[1] + box[3] / 2, y - padY, {size = size, color = Test.ink, anchor = {0.5, 1}, layer = layer + 1})
+end
+
+function CameraTest:update(dt)
+    CameraTest.super.update(self, dt)
+    if self.world then
+        self.world:update(dt)
+    end
 end
 
 -- The main view draws the ground and the details of the world, and leaves out the map that only minimaps draw.

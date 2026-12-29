@@ -6,6 +6,7 @@ local ui = require('haylen.ui')
 
 local Look = require('categories.physics-2d.look')
 local Festival = require('categories.particles-2d.festival')
+local Campfire = require('categories.particles-2d.campfire')
 local ParticleTest = require('categories.particles-2d.particle-test')
 
 local Timing = haylen.class('Timing', ParticleTest)
@@ -26,7 +27,7 @@ Timing.captionY = 372
 Timing.captionWidth = 420
 Timing.rest = 1.2
 -- The crackle sparks from a campfire, the sputter coughs out of a cannon and the pulses spout from a fountain, all standing on the floor.
-Timing.campfire = {x = -240, scale = 0.5}
+Timing.campfire = {x = -240, width = 226, flames = 105}
 Timing.cannon = {x = 170, scale = 0.55, mouth = {0.82, 0.18}}
 Timing.fountain = {x = 720, scale = 0.6}
 
@@ -48,12 +49,13 @@ function Timing:init(entry)
     end
 
     self.crackle = particles2d.newEmitter(ParticleTest.look('star-4point', {rate = 0, bursts = self:crackleBursts(), cycle = 'loop', duration = 1.6, lifetime = {0.2, 0.5}, speed = {60, 260}, spread = m.tau, startSize = {24, 44}, endSize = 0, rotation = {0, m.tau}, colors = {'#FFFFFFFF', '#FFFFE080', '#00FFA040'}, blend = 'additive', maxParticles = 256, layer = 3, seed = 284}))
-    self.campfire = particles2d.newEmitter(ParticleTest.look('flame', {frameMode = 'loopRandomStart', frameRate = 14, rate = 26, lifetime = {0.5, 0.8}, speed = {90, 150}, direction = -1.5708, spread = 0.2, startSize = {90, 120}, endSize = {20, 30}, sizeCurve = 'quadIn', colors = {'#00FFD890', '#B0FFB040', '#90FF701C', '#00601008'}, colorTimes = {0, 0.15, 0.6, 1}, shape = 'ellipse', shapeSize = {30, 8}, blend = 'additive', layer = 2, seed = 287}))
+    self.campfire = particles2d.newEmitter(ParticleTest.look('flame', {frameMode = 'loopRandomStart', frameRate = 14, rate = 26, lifetime = {0.5, 0.8}, speed = {90, 150}, direction = -1.5708, spread = 0.2, startSize = {90, 120}, endSize = {20, 30}, sizeCurve = 'quadIn', colors = {'#00FFD890', '#B0FFB040', '#90FF701C', '#00601008'}, colorTimes = {0, 0.15, 0.6, 1}, shape = 'ellipse', shapeSize = {22, 6}, blend = 'additive', layer = 2, seed = 287}))
     self.sputter = particles2d.newEmitter(ParticleTest.look('fireball', {frameMode = 'random', rate = 0, bursts = self:sputterBursts(), cycle = 'loop', duration = 1.4, lifetime = {0.3, 0.6}, speed = {300, 520}, direction = -0.85, spread = 0.35, damping = 2, startSize = {30, 46}, endSize = {60, 80}, colors = {'#FFFFF0B0', '#FFFF8020', '#00602000'}, blend = 'additive', maxParticles = 256, layer = 3, seed = 285}))
     self.pulse = particles2d.newEmitter(ParticleTest.look('droplet', {rate = 0, bursts = {{time = 0, count = {18, 26}, cycles = 3, interval = 0.25}}, cycle = 'loop', duration = 1.5, lifetime = {0.9, 1.1}, speed = {460, 600}, direction = -1.5708, spread = 0.35, gravity = {0, 1100}, startSize = {24, 34}, endSize = 18, colors = {'#FFA0D8FF', '#0060A0FF'}, maxParticles = 256, layer = 3, seed = 286}))
     local campfire, cannon, fountain = Timing.campfire, Timing.cannon, Timing.fountain
-    self.crackle.x, self.crackle.y = campfire.x, Timing.floor - 50
-    self.campfire.x, self.campfire.y = campfire.x, Timing.floor - 24
+    self.wood = Campfire('logs', campfire.width)
+    self.campfire.position = {self.wood:stand(campfire.x, Timing.floor + 12, campfire.flames)}
+    self.crackle.position = self.campfire.position
     self.sputter.x = cannon.x + (cannon.mouth[1] - 0.5) * 365 * cannon.scale
     self.sputter.y = Timing.floor + 6 - 390 * cannon.scale * (1 - cannon.mouth[2])
     self.pulse.x, self.pulse.y = fountain.x + (199 - 202) * fountain.scale, Timing.floor + 20 - (318 - 70) * fountain.scale
@@ -135,10 +137,11 @@ function Timing:draw(area)
     -- The launch rises out of an iron tube in the floor.
     Look.block(Timing.launch[1], Timing.floor - 22, 76, 52, 'iron', 5)
     Look.block(Timing.launch[1], Timing.floor - 46, 96, 18, 'steel', 5)
-    ParticleTest.prop('campfire', Timing.campfire.x, Timing.floor + 12, Timing.campfire.scale, {pivotY = 1, layer = 1})
+    self.wood:drawBack(1)
     ParticleTest.prop('cannon', Timing.cannon.x, Timing.floor + 6, Timing.cannon.scale, {pivotY = 1, layer = 4})
     ParticleTest.prop('fountain', Timing.fountain.x, Timing.floor + 20, Timing.fountain.scale, {pivotY = 1, layer = 2})
     ParticleTest.drawAll(self.emitters)
+    self.wood:drawFront(2)
     Festival.caption('Launch in sequence', Timing.launch[1], Timing.captionY, self.launchTimes, Timing.captionWidth)
     Festival.caption('Crackle', self.crackle.x, Timing.captionY, 'Cycles and a probability')
     Festival.caption('Sputter', Timing.cannon.x, Timing.captionY, 'Small coughs, then a puff')

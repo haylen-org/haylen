@@ -599,6 +599,28 @@ campfire.position = {640, 520}
 campfire.scale = 0.75
 ```
 
+Flames look like burning wood only when they rise out of it. So a picture of a campfire draws twice: the whole picture first, then the flames, and then its front logs and stones alone, which cover the feet of the flames. The front part needs no image of its own, since a [mesh](../lua-api/graphics2d.md#mesh2d) cuts it out of the same texture along the outline of the logs:
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+
+local wood = assets.texture('effects/campfire.png', {filter = 'linear'})
+local outline = {{80, 57}, {100, 24}, {191, 83}, {194, 92}, {161, 107}}
+local vertices = {}
+for index, point in ipairs(outline) do
+    vertices[index] = {x = point[1], y = point[2], u = point[1] / wood.width, v = point[2] / wood.height}
+end
+local logs = graphics2d.newMesh(wood, vertices, m.triangulate(outline))
+
+local function drawFire(flames, x, y)
+    graphics2d.draw(wood, x, y, {pivotX = 0, pivotY = 0, layer = 1})
+    flames:draw()
+    logs:draw(x, y, {layer = 2})
+end
+```
+
 ## Performance
 
 - An emitter costs its live particles. The optional features cost only the emitters that use them. Turbulence samples noise twice for each particle, every attractor and collision type tests each particle, and world collision casts a ray for each moving particle.

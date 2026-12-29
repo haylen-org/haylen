@@ -377,7 +377,7 @@ class ModelFiles:
 
     @staticmethod
     def campsite_file(files: dict) -> None:
-        """Adds a campsite at dusk with a tent, a campfire, trees and a lantern, three cameras of both projections and the lights of the extension `KHR_lights_punctual`: the fire, the lantern and the moon."""
+        """Adds a campsite at dusk with a tent, a campfire whose flames are the particles of the tests, trees and a lantern, three cameras of both projections and the lights of the extension `KHR_lights_punctual`: the fire, the lantern and the moon."""
         builder = GltfScene()
         builder.document["extensionsUsed"] = ["KHR_lights_punctual"]
         builder.document["extensions"] = {
@@ -393,7 +393,6 @@ class ModelFiles:
         canvas = builder.material("Tent", "#F0874A", 0.85)
         wood = builder.material("Wood", "#7A4E33", 0.9)
         stone = builder.material("Stone", "#9A9AA2", 0.9)
-        flame = builder.material("Flame", "#FFB347", 0.9, emissive="#FF8A2E", strength=6)
         glow = builder.material("Lamp", "#FFE7A8", 0.5, emissive="#FFE7A8", strength=4)
         leaves = builder.material("Pine", "#3F8F58", 0.9)
         metal = builder.material("Metal", "#4A4E5A", 0.4, 1.0)
@@ -405,17 +404,13 @@ class ModelFiles:
         stones = [
             MeshShape.place(MeshShape.sphere(0.1, 8, 12), (0.36 * math.cos(angle), 0.04, 0.36 * math.sin(angle)), (1, 0.7, 0.85), yaw=angle) for angle in (index * math.tau / 9 for index in range(9))
         ]
+        # The logs lean toward the middle and stay apart at their tips, so the flames rise between them.
         logs = [
-            ToyParts.rod((0.24 * math.cos(angle), 0.03, 0.24 * math.sin(angle)), (-0.05 * math.cos(angle), 0.32, -0.05 * math.sin(angle)), 0.036, 9)
+            ToyParts.rod((0.26 * math.cos(angle), 0.03, 0.26 * math.sin(angle)), (0.1 * math.cos(angle), 0.27, 0.1 * math.sin(angle)), 0.04, 9)
             for angle in (index * math.tau / 5 + 0.3 for index in range(5))
         ]
-        tongue = [(0.0, 0.0), (0.07, 0.02), (0.1, 0.09), (0.085, 0.18), (0.045, 0.29), (0.0, 0.42)]
-        flames = [
-            MeshShape.place(ToyParts.lathe(tongue, 12), place, (size, tall, size))
-            for place, size, tall in (((0, 0.08, 0), 1.25, 1.1), ((0.09, 0.07, 0.05), 0.75, 0.72), ((-0.08, 0.07, 0.06), 0.7, 0.6), ((0.01, 0.07, -0.1), 0.75, 0.66))
-        ]
         ash = MeshShape.place(MeshShape.sphere(0.28, 8, 16), (0, 0.0, 0), (1, 0.16, 1))
-        fire_mesh = builder.add_mesh("Campfire", [(MeshShape.merge(*stones), stone), (MeshShape.merge(*logs), wood), (ash, embers), (MeshShape.merge(*flames), flame)])
+        fire_mesh = builder.add_mesh("Campfire", [(MeshShape.merge(*stones), stone), (MeshShape.merge(*logs), wood), (ash, embers)])
         crook = MeshShape.merge(
             ToyParts.lathe([(0.0, 0.0), (0.09, 0.0), (0.08, 0.04), (0.035, 0.08), (0.03, 1.86), (0.0, 1.9)], 12),
             ToyParts.rod((0, 1.8, 0), (-0.24, 1.86, 0), 0.02, 8),
@@ -442,7 +437,7 @@ class ModelFiles:
             ModelFiles.tree(builder, "Pine Back", (0.3, 0, -1.9), 2.6, wood, leaves),
             ModelFiles.tree(builder, "Pine Right", (2.0, 0, 0.9), 1.8, wood, leaves),
         ]
-        fire_light = builder.node("Fire Light", translation=[0.5, 0.45, 0.5], extensions={"KHR_lights_punctual": {"light": 0}})
+        fire_light = builder.node("Fire Light", translation=[0.5, 0.6, 0.5], extensions={"KHR_lights_punctual": {"light": 0}})
         lantern_light = builder.node(
             "Lantern Light", translation=[1.28, 1.44, -0.9], rotation=VectorMath.look_rotation((1.28, 1.44, -0.9), (-0.6, 0, -0.3)), extensions={"KHR_lights_punctual": {"light": 1}}
         )

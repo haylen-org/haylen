@@ -5,6 +5,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 
+local Campfire = require('categories.particles-2d.campfire')
 local Terrain = require('categories.sprites.terrain')
 
 local World = haylen.class('World')
@@ -37,7 +38,7 @@ World.cottage = {x = -980, y = -330}
 World.shrine = {x = 820, y = 470}
 
 -- The props of the island: the texture and area of each in the images of the package, the size it draws at, the point it stands on as a fraction of its height, and the radius of its foot that the walkers go around, if any.
-World.textures = {'tiled/tiles/props.png', 'tiled/tiles/terrain.png', 'camera-2d/props.png'}
+World.textures = {'tiled/tiles/props.png', 'tiled/tiles/terrain.png', 'camera-2d/props.png', 'effects/campfire.png'}
 World.kinds = {
     tree = {texture = 1, source = {16, 16, 128, 256}, width = 120, height = 240, pivotY = 0.94, solid = 24, shadow = 54},
     pine = {texture = 1, source = {176, 16, 128, 256}, width = 116, height = 232, pivotY = 0.94, solid = 22, shadow = 46},
@@ -58,7 +59,7 @@ World.kinds = {
     reeds = {texture = 3, source = {285, 546, 226, 257}, width = 102, height = 116, pivotY = 0.92},
     lilies = {texture = 3, source = {523, 546, 274, 167}, width = 123, height = 75, pivotY = 0.5, flat = true},
     barrel = {texture = 3, source = {809, 546, 182, 225}, width = 82, height = 101, pivotY = 0.92, solid = 28, shadow = 34},
-    campfire = {texture = 3, source = {6, 815, 233, 231}, width = 140, height = 139, pivotY = 0.86, solid = 48, shadow = 60},
+    campfire = {texture = 4, source = {0, 0, 256, 160}, width = 160, height = 100, pivotY = 0.86, solid = 52, shadow = 66},
 }
 
 function World.texture(path)
@@ -263,10 +264,23 @@ function World:settle()
         self:place('lamp', x, World.roadY(x) - 105)
     end
     self:place('campfire', clearing.x, clearing.y)
+    self.fire = World.kindle(clearing.x, clearing.y, 1)
     self:place('log', clearing.x - 190, clearing.y - 40)
     self:place('log', clearing.x + 200, clearing.y + 50, true)
     self:place('stump', clearing.x + 40, clearing.y + 170)
     self:place('chest', clearing.x - 120, clearing.y + 150)
+end
+
+-- Returns the flames of a campfire that stands at `x`, `y`, whose picture is one of the props.
+function World.kindle(x, y, seed)
+    local spec = World.kinds.campfire
+    local fire = Campfire('embers', spec.width)
+    fire:kindle(x, y + spec.height * (1 - spec.pivotY), seed)
+    return fire
+end
+
+function World:update(dt)
+    self.fire:update(dt)
 end
 
 -- Returns the y of the road at an x, along its segments.
@@ -311,6 +325,7 @@ function World:draw()
     graphics2d.drawStatic(self.shadows, 0, 0, {layer = -1, visibility = World.details})
     self.flats:draw({layer = -1, visibility = World.details})
     self.props:draw({layer = 1, visibility = World.details})
+    self.fire:drawFire(1)
 end
 
 return World

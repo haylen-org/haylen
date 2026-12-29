@@ -70,7 +70,7 @@ function Picking:scatter()
     end
     self.textures = textures
     self.batch = graphics2d.newSpriteBatch(textures)
-    self.objects = {}
+    self.objects, self.fires = {}, {}
     for index, point in ipairs(points) do
         local thing = Picking.things[(index - 1) % #Picking.things + 1]
         local spec = World.kinds[thing[1]]
@@ -78,6 +78,10 @@ function Picking:scatter()
         object.box = m.rect2d(point.x - spec.width / 2, point.y - spec.height * spec.pivotY, spec.width, spec.height)
         self.batch:add({x = point.x, y = point.y, width = spec.width, height = spec.height, pivotY = spec.pivotY, texture = spec.texture, source = spec.source, flipHorizontal = object.flip})
         self.objects[#self.objects + 1] = object
+        if thing[1] == 'campfire' then
+            object.fire = World.kindle(point.x, point.y, index)
+            self.fires[#self.fires + 1] = object.fire
+        end
     end
 end
 
@@ -142,6 +146,10 @@ function Picking:update(dt)
     if not self.stage then
         return
     end
+    for _, fire in ipairs(self.fires) do
+        fire:update(dt)
+    end
+
     local selected = self:moveCursor(dt, self.stage)
     local camera = self.camera
     camera.rotation = camera.rotation + input.value('rotate') * dt
@@ -161,12 +169,18 @@ end
 function Picking:highlight(object, color)
     local spec = object.spec
     graphics2d.draw(self.textures[spec.texture], object.x, object.y, {source = spec.source, width = spec.width, height = spec.height, pivotY = spec.pivotY, flipHorizontal = object.flip, effect = {outlineWidth = 10, outlineColor = color}, layer = 2})
+    if object.fire then
+        object.fire:drawFire(2)
+    end
 end
 
 function Picking:draw(area)
     graphics2d.drawStatic(self.ground, 0, 0, {layer = -3})
     graphics2d.drawStatic(self.edges, 0, 0, {layer = -2})
     self.batch:draw({layer = 1})
+    for _, fire in ipairs(self.fires) do
+        fire:drawFire(1)
+    end
     if self.hovered and self.hovered ~= self.selected then
         self:highlight(self.hovered, '#FFFFFFFF')
     end

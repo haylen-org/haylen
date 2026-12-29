@@ -28,7 +28,7 @@ The tests of the engine play every recipe and fail when one raises an error, as 
 | 🏎️ Car | A car with four wheels on a field of boxes, with a camera behind it. | [`car-3d.md`](car-3d.md) |
 | 🧍 Character | A character that walks where the camera looks, climbs a ramp and stairs and jumps. | [`character-3d.md`](character-3d.md) |
 | 💡 Light | A sun, a lamp and a spot with shadows, each with a key. | [`light-3d.md`](light-3d.md) |
-| 🎆 Particles | A campfire that lights the ground, and bursts of sparks. | [`particles-3d.md`](particles-3d.md) |
+| 🎆 Particles | A campfire whose logs burn and light the ground, and bursts of sparks. | [`particles-3d.md`](particles-3d.md) |
 | 🧱 Physics | A wall of crates that a thrown ball breaks. | [`physics-3d.md`](physics-3d.md) |
 | 📻 Sound | A radio that flies in a circle and sounds from its place. | [`sound-3d.md`](sound-3d.md) |
 
