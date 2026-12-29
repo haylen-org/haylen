@@ -3609,14 +3609,14 @@ class HaylenPageAudio {
         return (error) => console.error("The audio output could not " + action + ": " + error.message);
     }
 
-    // Browsers run a context only once the user has interacted with the page, unless their autoplay policy lets it run on its own, and Safari on iOS suspends it again after interruptions. A resume without either only makes the browser warn, so the context then waits for the next tap, click or key. A context runs while any of its outputs started, and suspends once none did. One change of a context runs at a time, since WebKit refuses a suspend while a resume is under way, and the context settles again once the change ended, as the outputs may have changed meanwhile.
+    // Browsers run a context only once the user has interacted with the page, unless their autoplay policy lets it run on its own, and Safari on iOS suspends it again after interruptions. A resume without either only makes the browser warn, so the context then waits for the next tap, click or key. A context runs while any of its outputs started, and suspends once none did. One change of a context runs at a time, since WebKit refuses a suspend while a resume is under way, besides the resume of an input, and the context settles again once the change ended, as the outputs may have changed meanwhile.
     settle(shared) {
         const context = shared.context;
         if (shared.change !== null || context.state === "closed") {
             return;
         }
 
-        const playing = [...this.outputs.values()].some((output) => output.shared === shared && output.started);
+        const playing = this.isPlaying(shared);
         const activation = navigator.userActivation;
         const allowed = !activation || activation.hasBeenActive || shared.ran;
         let change = null;
@@ -3634,6 +3634,10 @@ class HaylenPageAudio {
             shared.change = null;
             this.settle(shared);
         });
+    }
+
+    isPlaying(shared) {
+        return [...this.outputs.values()].some((output) => output.shared === shared && output.started);
     }
 
     // The processor takes its end of the channel as its first message, and the mixer the other end, with which it starts and stops the processor and posts it the blocks it mixes. The mixer never queues more than the ring buffer of the processor holds.
@@ -3735,7 +3739,7 @@ class HaylenPageAudio {
             throw new Error("The audio contexts close only once the app stopped.");
         }
 
-        const closing = [...this.contexts.values()].map((shared) => Promise.resolve(shared.change).then(() => shared.context.close()));
+        const closing = [...this.contexts.values()].map((shared) => shared.context.close());
         this.contexts.clear();
         return Promise.all(closing);
     }
@@ -3777,7 +3781,18 @@ class HaylenPageAudio {
         }
 
         for (const shared of this.contexts.values()) {
+            const waits = shared.change !== null;
             this.settle(shared);
+            if (waits) {
+                this.resumeWaiting(shared);
+            }
+        }
+    }
+
+    // Safari takes the resume of a page that a person touched before, and holds it back until one comes from inside an input, whose promise then settles with it. So an input resumes a context whose change still waits, such as after a tap during the download, before the app had any sound to resume.
+    resumeWaiting(shared) {
+        if (this.isPlaying(shared) && shared.context.state !== "running") {
+            shared.context.resume().catch(HaylenPageAudio.reportFailure("resume"));
         }
     }
 

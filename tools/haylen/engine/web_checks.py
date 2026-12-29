@@ -160,7 +160,7 @@ class WebChecks:
         "untold": ["ready", "monday for German", "sunday for American English", "saturday for the Arabic of Egypt"],
     }
     CALENDAR_BROWSERS: ClassVar[dict[str, str]] = {"told": "tells the week of a language", "untold": "does not tell the week of a language"}
-    # The audio route check: the mix of an app that follows the output takes the layout of the speakers of the page, rounded down to a layout of the mixer, and follows the speakers that the person plugs in, while the page hands the destination of its context the channels of the output. A long frame leaves a queue of sound that outlasts the next one. The audio session of the page takes the requests of the app and tells it an interruption. All hold on the page and in the Worker mode.
+    # The audio route check: the mix of an app that follows the output takes the layout of the speakers of the page, rounded down to a layout of the mixer, and follows the speakers that the person plugs in, while the page hands the destination of its context the channels of the output. A long frame leaves a queue of sound that outlasts the next one. The audio session of the page takes the requests of the app and tells it an interruption. A key starts the sound that a browser held back since the page asked for it outside of an input. All hold on the page and in the Worker mode.
     AUDIO_ROUTE_STEPS: ClassVar[list[str]] = [
         "ready",
         "plays the speakers of the page",
@@ -183,6 +183,8 @@ class WebChecks:
         "refuses the sound that a call keeps",
         "plays before it gives the sound back to an app that asks",
         "gives the sound back to an app that asks",
+        "waits for a resume that the browser holds back",
+        "starts the sound that waits at a key",
     ]
     # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
     CLIPBOARD_STEPS: ClassVar[dict[str, list[str]]] = {

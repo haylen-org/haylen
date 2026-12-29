@@ -59,6 +59,21 @@ class AudioRouteCheck {
         setTimeout(() => resolve(Module.haylenRuntime.mixer.stats().bufferedMilliseconds), 100);
     })`;
 
+    // The rule of Safari for a page that a person touched before: a resume from outside of an input waits, and one from an input runs the context and settles every one that waits. The context of the page suspends as it does before the first tap.
+    static kHeldResume = `{
+        const waiting = [];
+        const resume = AudioContext.prototype.resume;
+        AudioContext.prototype.resume = function () {
+            if (window.event?.type !== "keydown") {
+                return new Promise((resolve) => waiting.push(resolve));
+            }
+            return resume.call(this).then(() => waiting.splice(0).forEach((settle) => settle()));
+        };
+        const audio = Module.haylenPage.audio;
+        const [shared] = [...audio.outputs.values()].map((output) => output.shared);
+        shared.context.suspend().then(() => audio.settle(shared)).then(() => shared.change !== null);
+    }`;
+
     static kRouteChanged = "The audio route check heard a route change.";
 
     // The steps after the first layout, each a change of the devices of the page with the speakers that it leaves and the layout that the mix takes for them, or none when the mix keeps its layout.
@@ -103,7 +118,15 @@ class AudioRouteCheck {
 
         await AudioRouteCheck.followLongFrames(session);
         await AudioRouteCheck.followSession(session);
+        await AudioRouteCheck.followHeldResume(session);
         DevtoolsSession.print(session.report());
+    }
+
+    // The next key must start the sound that waits, whose context the page asked for before.
+    static async followHeldResume(session) {
+        session.step("waits for a resume that the browser holds back", await session.evaluate(AudioRouteCheck.kHeldResume, { awaitPromise: true, seconds: 5 }));
+        await session.pressLetter("q");
+        session.step("starts the sound that waits at a key", await session.evaluate(AudioRouteCheck.kPlays, { awaitPromise: true, seconds: 10 }));
     }
 
     // The engine mixes on the page or in the worker of the Worker mode, whose long frame must leave a queue that outlasts the next one.
