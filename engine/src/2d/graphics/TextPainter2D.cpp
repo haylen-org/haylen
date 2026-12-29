@@ -297,13 +297,20 @@ void TextPainter2D::followLine(const text::Layout& layout, std::size_t character
     lineShift = math::Vec2{pixels->snapX(start.x), pixels->snapY(start.y)} - start;
 }
 
+math::Vec2 TextPainter2D::getShownSize(math::Vec2 size) const noexcept {
+    const float pixel = 1.0F / target.pixelsPerUnit;
+    return {std::fabs(size.x) < pixel ? std::copysign(pixel, size.x) : size.x, std::fabs(size.y) < pixel ? std::copysign(pixel, size.y) : size.y};
+}
+
 math::Rect2D TextPainter2D::placeBox(const text::Layout& layout, const text::Layout::Box& box) noexcept {
     using Kind = text::Layout::Box::Kind;
     const Frame frame = getBlockFrame();
     const math::Vec2 first = place(box.rect.getMin(), frame);
     const math::Vec2 size = box.rect.getSize() * blockScale;
     if (!pixels) {
-        return {first.x, first.y, size.x, size.y};
+        const math::Vec2 shown = getShownSize(size);
+        const math::Vec2 start = first - (shown - size) * 0.5F;
+        return {start.x, start.y, shown.x, shown.y};
     }
 
     math::Vec2 shift{};
@@ -410,7 +417,7 @@ void TextPainter2D::paintBoxes(const text::Layout& layout, bool underText, math:
         }
 
         if (blockRotation != 0.0F) {
-            addBox({.position = place(box.rect.getMin(), getBlockFrame()), .size = box.rect.getSize() * blockScale, .pivot = {}, .rotation = blockRotation, .color = box.color * tint});
+            addBox({.position = place(box.rect.getMin(), getBlockFrame()), .size = getShownSize(box.rect.getSize() * blockScale), .pivot = {}, .rotation = blockRotation, .color = box.color * tint});
             continue;
         }
 

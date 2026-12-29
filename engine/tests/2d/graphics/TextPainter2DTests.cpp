@@ -469,6 +469,28 @@ TEST_F(TextPainter2DTest, DrawsTheLinesOfSnappedRichTextAlike) {
     EXPECT_GT(between, 0U);
 }
 
+// The borders of a table and an underline that are thinner than a pixel of the destination draw a pixel thick around their middle, so none of them falls between two rows of pixels and is lost.
+TEST_F(TextPainter2DTest, DrawsThinLinesOfRichTextAPixelThick) {
+    constexpr float kDensity = 0.5F;
+    text::RichText table = make("[table=2][cell border=#FFFFFF]One[/cell][cell border=#FFFFFF]Two[/cell][/table]", {.size = 15.0F});
+    TextPainter2D whole = makePainter();
+    whole.paintRichText(table.getFrame(), {10.3F, 20.6F}, {});
+    TextPainter2D thin = makePainter();
+    thin.paintRichText(table.getFrame(), {10.3F, 20.6F}, {.pixelsPerUnit = kDensity});
+    ASSERT_EQ(whole.getBatches().size(), 2U);
+    ASSERT_EQ(thin.getBatches().size(), 2U);
+    const std::vector<GpuInstance2D>& expected = whole.getBatches()[1].instances;
+    const std::vector<GpuInstance2D>& lines = thin.getBatches()[1].instances;
+    ASSERT_EQ(lines.size(), expected.size());
+    ASSERT_EQ(lines.size(), 8U);
+    for (std::size_t index = 0; index < lines.size(); ++index) {
+        for (const std::size_t axis : {std::size_t{0}, std::size_t{1}}) {
+            EXPECT_GE(lines[index].size[axis], 1.0F / kDensity) << index;
+            EXPECT_NEAR(lines[index].position[axis] + lines[index].size[axis] * 0.5F, expected[index].position[axis] + expected[index].size[axis] * 0.5F, 0.0001F) << index;
+        }
+    }
+}
+
 // A glyph with a gradient draws through the gradient text program with the record of its gradient after it, which runs from the top of its line to the bottom, so every line shows the whole gradient.
 TEST_F(TextPainter2DTest, FillsGlyphsWithTheGradientOfTheirLine) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();

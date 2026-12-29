@@ -89,6 +89,9 @@ class TextPainter2D final {
     // Works out how far the line of a character moves to start on whole pixels, or the whole block for a character outside every line, which the glyphs and the boxes that follow take.
     void followLine(const text::Layout& layout, std::size_t character) noexcept;
 
+    // Returns the size that a box draws with, at least a pixel of the destination along each side, so a thin line shows wherever it falls between the pixels.
+    [[nodiscard]] math::Vec2 getShownSize(math::Vec2 size) const noexcept;
+
     // Returns where a box draws, with its edges on whole pixels and at least a pixel apart while the text keeps to a grid. A line along the text moves with its line, a background only sideways, so the ones of two lines still meet, and the parts of a table and the rules not at all.
     [[nodiscard]] math::Rect2D placeBox(const text::Layout& layout, const text::Layout::Box& box) noexcept;
     void followPath(const text::Layout& layout, const TextPath2D& line, math::Vec2 scale);
