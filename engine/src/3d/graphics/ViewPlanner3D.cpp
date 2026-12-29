@@ -48,7 +48,7 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
     }
 
     const Camera3D& camera = holds ? view.heldCamera : asked;
-    const bool onScreen = sight.capture == 0 && !sight.cells && shared.composer.getCurrentDestination() == 0;
+    const bool onScreen = sight.capture == 0 && !sight.cells && shared.composer.reachesScreen();
     viewPaths.choosePaths(view, sight, camera);
     const bool dynamic = sight.capture == 0 && !camera.renderHeight && !view.traces && camera.dynamicResolution.value_or(onScreen);
     const float scale = ViewImages3D::findScale(camera, sight.height) * (dynamic ? shared.adaptation.resolutionScale : 1.0F);
@@ -86,8 +86,12 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
     view.number = sight.number;
     view.cells = sight.cells;
     view.onScreen = onScreen;
-    view.peak = view.onScreen ? shared.screenHeadroom : 1.0F;
-    view.wideGamut = view.onScreen && shared.screenColorSpace == graphics::Texture::ColorSpace::DisplayP3 && camera.outputColorSpace == graphics::Texture::ColorSpace::Srgb;
+
+    // The image of a frame that reads the screen back holds the colors of sRGB alone, whatever the display shows.
+    const bool displays = view.onScreen && shared.composer.getCurrentDestination() == 0;
+    view.peak = displays ? shared.screenHeadroom : 1.0F;
+    view.wideGamut = displays && shared.screenColorSpace == graphics::Texture::ColorSpace::DisplayP3 && camera.outputColorSpace == graphics::Texture::ColorSpace::Srgb;
+
     const std::array<float, 16>& rows = sight.viewMatrix.values;
     view.showsShadows = false;
     view.debug->begin({rows[0], rows[4], rows[8]}, {rows[1], rows[5], rows[9]}, world);

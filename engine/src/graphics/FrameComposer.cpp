@@ -326,6 +326,11 @@ std::size_t FrameComposer::getCurrentDestination() const noexcept {
     return state->openCaptures.empty() ? 0 : state->openCaptures.back() + 1;
 }
 
+// The capture of a frame that reads the screen back begins with the frame, before any other.
+bool FrameComposer::reachesScreen() const noexcept {
+    return state->openCaptures.empty() || (!state->frameReads.empty() && state->openCaptures.size() == 1 && state->openCaptures.front() == 0);
+}
+
 // A capture draws into the first color of its target, where the draws of its entries blend.
 void FrameComposer::beginCapture(const RenderTarget& target, math::Color clear, bool everyFrame) {
     if (!target.isValid()) {

@@ -871,12 +871,12 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         return;
     }
 
-    if (current.shared.composer.getCurrentDestination() == 0) {
+    if (current.shared.composer.reachesScreen()) {
         noteActiveView(world, camera, size);
     }
 
     if (!camera.stereo) {
-        const bool onScreen = current.shared.composer.getCurrentDestination() == 0;
+        const bool onScreen = current.shared.composer.reachesScreen();
         const std::uint32_t number = options.feedsWorld ? 0U : ++current.numberedViews;
         if (!options.feedsWorld) {
             const math::Rect2D shown = onScreen ? current.shared.composer.getViewport().getVisibleRect() : destination;

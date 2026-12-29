@@ -118,6 +118,9 @@ class FrameComposer final : public debug::StatsSource {
     // The destination that an entry with an order reaches when it is added now: 0 for the screen, or the capture that is open, counted from 1.
     [[nodiscard]] std::size_t getCurrentDestination() const noexcept;
 
+    // Whether an entry that is added now shows on the screen: straight on it, or through the image that covers it in a frame that reads the screen back, so a view goes on as the same view while the app takes a picture.
+    [[nodiscard]] bool reachesScreen() const noexcept;
+
     // Sends the entries that begin until the capture ends into the target instead of the screen, cleared to the color first. A capture can begin inside another one, which takes the entries back once it ends, and a capture left open ends with the frame. A capture that is drawn again in every frame that shows it, such as the scenes of a transition, may show what still sharpens, such as the first picture of a glyph, which a capture that keeps its image never does.
     void beginCapture(const RenderTarget& target, math::Color clear = math::Color::transparent(), bool everyFrame = false);
     void endCapture();

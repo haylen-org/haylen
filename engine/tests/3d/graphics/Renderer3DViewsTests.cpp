@@ -46,6 +46,7 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -922,6 +923,30 @@ TEST_F(Renderer3DViewsTest, KeepsTheHistoryOfAViewWhileAMirrorComesAndLeavesBefo
     }
 
     getGpu().holdPipelines(false);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A frame that reads the screen back draws into an image that then covers the screen, and the view in it is the view of the frames before and after it, so taking a picture never makes it start its history over or go blank.
+TEST_F(Renderer3DViewsTest, KeepsTheHistoryOfAViewWhileThePictureOfTheScreenIsTaken) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    drawEachFrame([this](core::Engine&) { getRenderer().render(world, group); });
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().stillViews == 1; }));
+
+    getGpu().holdPipelines(true);
+    int pictures = 0;
+    for (const bool taken : {true, false, true, true, false}) {
+        if (taken) {
+            fixture.engine().captureScreen([&pictures](const core::Result<graphics::Image>& picture) { pictures += picture.isOk() ? 1 : 0; });
+        }
+
+        fixture.frames(1);
+        EXPECT_EQ(getRenderer().getStats().views, 1U);
+        EXPECT_EQ(getRenderer().getStats().stillViews, 1U) << "The view started its history over.";
+        EXPECT_FALSE(getRenderer().isCompilingPipelines()) << "The view waits as one that never showed.";
+    }
+
+    getGpu().holdPipelines(false);
+    EXPECT_TRUE(fixture.frameUntil([&pictures] { return pictures == 3; }));
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

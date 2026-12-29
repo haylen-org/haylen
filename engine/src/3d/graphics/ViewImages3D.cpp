@@ -424,11 +424,11 @@ ViewState3D::Identity ViewImages3D::identify(const std::shared_ptr<RenderWorld3D
         return {.kind = ViewState3D::Kind::Capture, .world = world, .eye = sight.eye};
     }
 
-    const std::size_t destination = shared.composer.getCurrentDestination();
-    ViewState3D::Identity identity{.kind = sight.cells ? ViewState3D::Kind::Cells : ViewState3D::Kind::App, .world = world, .eye = sight.eye, .onScreen = destination == 0};
+    const bool onScreen = shared.composer.reachesScreen();
+    ViewState3D::Identity identity{.kind = sight.cells ? ViewState3D::Kind::Cells : ViewState3D::Kind::App, .world = world, .eye = sight.eye, .onScreen = onScreen};
     identity.kind = sight.feedsWorld ? ViewState3D::Kind::Feeding : identity.kind;
-    if (destination != 0) {
-        identity.target = shared.composer.getCaptureTarget(destination).getResource();
+    if (!onScreen) {
+        identity.target = shared.composer.getCaptureTarget(shared.composer.getCurrentDestination()).getResource();
     }
 
     return identity;
