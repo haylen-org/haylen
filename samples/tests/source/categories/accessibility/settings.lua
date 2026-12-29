@@ -91,8 +91,8 @@ end
 
 function Settings:update(dt)
     Settings.super.update(self, dt)
-    local scale, system = ui.textScale()
-    self:status(string.format('The UI draws the %s theme with text at %.2f times its size%s.', ui.theme(), scale, system and ', as the system asks' or ''))
+    local system = ui.textScale() == 'system'
+    self:status(string.format('The UI draws the %s theme with text at %.2f times its size%s.', ui.theme(), ui.resolvedTextScale(), system and ', as the system asks' or ''))
     -- The theme follows high contrast by itself, so the swatches follow the theme.
     if ui.theme() ~= self.swatchTheme then
         self.swatchTheme = ui.theme()

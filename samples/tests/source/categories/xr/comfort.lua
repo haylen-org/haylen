@@ -445,7 +445,7 @@ function Comfort:fitPicture()
         return
     end
     self.areaWidth, self.areaHeight = area.width, area.height
-    local _, unit = ui.scale()
+    local unit = ui.scaling().units
     local width = area.width * Comfort.pictureShare.x
     local height = math.min(width * Comfort.pictureSize.y / Comfort.pictureSize.x, area.height * Comfort.pictureShare.y)
     self:set('seen', {width = math.floor(width / unit), height = math.floor(height / unit)})

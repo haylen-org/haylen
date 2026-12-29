@@ -70,7 +70,8 @@ end
 
 -- Measures the size that each sample label draws its text at, from the height of its line and the line of its font role at the size of the theme, in points of the screen, and checks it against the size that the system gives text of that size. The UI tests compare the line with the sizes of the system itself.
 function ThemeTokens:checkTextSizes()
-    local _, scale, points = ui.scale()
+    local scaling = ui.scaling()
+    local scale, points = scaling.units, scaling.points
     local parts = {}
     local follows = true
     for index, sample in ipairs(ThemeTokens.samples) do

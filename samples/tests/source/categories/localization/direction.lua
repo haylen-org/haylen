@@ -85,8 +85,7 @@ end
 -- The direction the UI draws in follows the language from the frame after it changes, so the state line reads it every frame and changes when it does.
 function Direction:update(dt)
     Direction.super.update(self, dt)
-    local set, drawn = ui.direction()
-    local text = string.format('The call "localization.direction()" returns "%s".\nThe call "ui.direction()" returns "%s", drawing "%s".', localization.direction(), set, drawn)
+    local text = string.format('The call "localization.direction()" returns "%s".\nThe call "ui.direction()" returns "%s", drawing "%s".', localization.direction(), ui.direction(), ui.resolvedDirection())
     if text ~= self.state then
         self.state = text
         self:set('state', {text = text})

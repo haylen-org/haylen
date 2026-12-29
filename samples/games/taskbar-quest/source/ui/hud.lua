@@ -98,7 +98,7 @@ end
 -- Keeps the panels inside the area the quest plays in, whose distances from the edges of the visible area turn into margins in the units of the interface, 8 units inside it.
 function hud:place(area)
     local visible = viewport.visibleRect()
-    local _, scale = ui.scale()
+    local scale = ui.scaling().units
     local inset = 8
     local margins = {(area.y - visible.y) / scale + inset, (visible:right() - area:right()) / scale + inset, (visible:bottom() - area:bottom()) / scale + inset, (area.x - visible.x) / scale + inset}
     local key = table.concat(margins, ' ')

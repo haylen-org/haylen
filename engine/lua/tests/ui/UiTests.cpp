@@ -474,16 +474,16 @@ TEST_F(UiTest, PassesTheKeyboardOptionsOfTextComponents) {
 // The UI takes a direction for all of it, and a node takes one for itself and its children.
 TEST_F(UiTest, SetsTheDirectionOfTheUiAndOfNodes) {
     fixture.runLua("ui = require('haylen.ui') localization = require('haylen.localization')");
-    EXPECT_EQ(fixture.lua("local set, drawn = ui.direction() return set .. ' ' .. drawn"), "leftToRight leftToRight");
+    EXPECT_EQ(fixture.lua("return ui.direction() .. ' ' .. ui.resolvedDirection()"), "leftToRight leftToRight");
     fixture.runLua("ui.setDirection('rightToLeft')");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("local set, drawn = ui.direction() return set .. ' ' .. drawn"), "rightToLeft rightToLeft");
+    EXPECT_EQ(fixture.lua("return ui.direction() .. ' ' .. ui.resolvedDirection()"), "rightToLeft rightToLeft");
     fixture.runLua("localization.addTexts('en', {}) localization.addTexts('he', {['@direction'] = 'rightToLeft'}) ui.setDirection('auto')");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("local set, drawn = ui.direction() return set .. ' ' .. drawn"), "auto leftToRight");
+    EXPECT_EQ(fixture.lua("return ui.direction() .. ' ' .. ui.resolvedDirection()"), "auto leftToRight");
     fixture.runLua("localization.setLanguage('he')");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("local set, drawn = ui.direction() return set .. ' ' .. drawn"), "auto rightToLeft");
+    EXPECT_EQ(fixture.lua("return ui.direction() .. ' ' .. ui.resolvedDirection()"), "auto rightToLeft");
 
     fixture.runLua("doc = ui.mount(ui.row{direction = 'leftToRight', language = 'he', gap = 10, ui.button{id = 'a', text = 'A'}, ui.button{id = 'b', text = 'B'}})");
     fixture.frames(1);
@@ -744,20 +744,20 @@ TEST(UiThemeTest, ScalesTheTextWithTheSystemUnlessTheAppSetsAScale) {
     fixture.runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.label{id = 'title', text = 'Settings'}}, {placement = 'screen'})");
     fixture.frames(2);
     const std::string normal = fixture.lua("return gui:bounds('title').height");
-    EXPECT_EQ(fixture.lua("local scale, system = ui.textScale() return scale .. ' ' .. tostring(system)"), "1.0 true");
+    EXPECT_EQ(fixture.lua("return ui.resolvedTextScale() .. ' ' .. ui.textScale()"), "1.0 system");
 
     fixture.device().setAccessibilitySettings({.textScale = 2.0F, .textCurve = haylen::platform::TextCurve::uniform(2.0F)});
     fixture.frames(2);
-    EXPECT_EQ(fixture.lua("return ui.textScale()"), "2.0");
+    EXPECT_EQ(fixture.lua("return ui.resolvedTextScale()"), "2.0");
     EXPECT_GT(std::stof(fixture.lua("return gui:bounds('title').height")), std::stof(normal) * 1.5F);
 
     fixture.runLua("ui.setTextScale(1)");
     fixture.frames(2);
-    EXPECT_EQ(fixture.lua("local scale, system = ui.textScale() return scale .. ' ' .. tostring(system)"), "1.0 false");
+    EXPECT_EQ(fixture.lua("return ui.resolvedTextScale() .. ' ' .. ui.textScale()"), "1.0 1.0");
     EXPECT_EQ(fixture.lua("return gui:bounds('title').height"), normal);
     fixture.runLua("ui.setTextScale('system')");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return ui.textScale()"), "2.0");
+    EXPECT_EQ(fixture.lua("return ui.resolvedTextScale()"), "2.0");
 
     for (const char* value : {"0.25", "5", "'large'", "nil"}) {
         EXPECT_NE(fixture.lua(std::string("ui.setTextScale(") + value + ")").find("The text scale of the UI is a number from 0.5 to 4, or \"system\" to follow the text size of the system."), std::string::npos) << value;
@@ -938,7 +938,7 @@ TEST_F(UiTest, PhysicalScaleKeepsControlsTheSameSize) {
         ui = require('haylen.ui')
         clicks = 0
         screen = ui.mount(ui.column{ui.button{id = 'play', text = 'Play', onClick = function() clicks = clicks + 1 end}}, {placement = 'screen'})
-        function describe() local factor, scale, points = ui.scale() return ui.scaleMode() .. ' ' .. factor .. ' ' .. scale .. ' ' .. points .. ' ' .. screen:bounds('play').height end
+        function describe() local scaling = ui.scaling() return ui.scaleMode() .. ' ' .. ui.scale() .. ' ' .. scaling.units .. ' ' .. scaling.points .. ' ' .. screen:bounds('play').height end
     )");
     // clang-format on
     fixture.frames(2);

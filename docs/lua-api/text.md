@@ -1072,7 +1072,7 @@ print(hunk.beforeFirst, hunk.beforeCount, hunk.afterFirst, hunk.afterCount) -- 2
 
 ### document:find(query, options)
 
-Returns the offsets where the next match of `query` starts and ends, or `nil`. The table `options` is optional and takes `from`, the offset to search from, `0` by default, `backward`, which finds the last match that ends before `from`, `false` by default, `wrap`, which goes on from the other end of the text, `true` by default, `matchCase`, `false` by default, `wholeWord`, `false` by default, and `regex`, `false` by default. Without `matchCase`, letters compare by the case folding of Unicode, so `Ä` finds `ä`. With `wholeWord`, a match stands between characters that are no letters, digits or underscores. With `regex`, `query` is a regular expression in the syntax of Perl, which matches inside one line and finds no match of no characters. It knows the properties of Unicode, so without `matchCase` every letter compares by its case folding, and `\w`, `\d` and `\b` know the letters and digits of every script. A query that is no valid regular expression raises `The search "<query>" is not a valid regular expression.`. Each match of a line runs within a bound of steps, depth and memory, so a pattern that backtracks without end, such as `(a|aa)+$` over a long run of `a`, raises `The search "<query>" is a regular expression that needs more work than a search allows on line <line> of the text.` instead of holding the app.
+Returns the next match of `query` as the table `{from, to}`, the offsets where it starts and ends, or `nil`. The table `options` is optional and takes `from`, the offset to search from, `0` by default, `backward`, which finds the last match that ends before `from`, `false` by default, `wrap`, which goes on from the other end of the text, `true` by default, `matchCase`, `false` by default, `wholeWord`, `false` by default, and `regex`, `false` by default. Without `matchCase`, letters compare by the case folding of Unicode, so `Ä` finds `ä`. With `wholeWord`, a match stands between characters that are no letters, digits or underscores. With `regex`, `query` is a regular expression in the syntax of Perl, which matches inside one line and finds no match of no characters. It knows the properties of Unicode, so without `matchCase` every letter compares by its case folding, and `\w`, `\d` and `\b` know the letters and digits of every script. A query that is no valid regular expression raises `The search "<query>" is not a valid regular expression.`. Each match of a line runs within a bound of steps, depth and memory, so a pattern that backtracks without end, such as `(a|aa)+$` over a long run of `a`, raises `The search "<query>" is a regular expression that needs more work than a search allows on line <line> of the text.` instead of holding the app.
 
 ### document:findAll(query, options)
 
@@ -1095,8 +1095,8 @@ Returns the text that replaces the match of `query` from `from` to `to`. The tab
 local text = require('haylen.text')
 
 local document = text.newDocument('width = 10')
-local from, to = document:find('(\\w+) = (\\d+)', {regex = true})
-print(document:expand('(\\w+) = (\\d+)', from, to, '$2 = $1', {regex = true}))
+local match = document:find('(\\w+) = (\\d+)', {regex = true})
+print(document:expand('(\\w+) = (\\d+)', match.from, match.to, '$2 = $1', {regex = true}))
 ```
 
 ### document:column(offset, options)

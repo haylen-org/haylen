@@ -89,7 +89,7 @@ end
 
 -- The height of the tall frame of a wide window: the height of the safe area less a margin above and below, from which the frame takes its width.
 function Story:frameHeight()
-    local _, unit = ui.scale()
+    local unit = ui.scaling().units
     return math.floor(viewport.safeRect().height / unit - Style.space.l * 2)
 end
 

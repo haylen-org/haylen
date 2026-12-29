@@ -138,10 +138,10 @@ end
 
 function ScrollBars:update(dt)
     ScrollBars.super.update(self, dt)
-    local factor, scale, points = ui.scale()
-    local gap = math.max(ui.themeMetric('scrollbarGap'), ScrollBars.minimumGap / points)
-    self:status(string.format('The %s mode at a factor of %.2f draws %.2f design units and %.2f points for each UI unit.', ui.scaleMode(), factor, scale, points))
-    self:set('gap', {text = string.format('The gap is %.1f UI units, %.1f points on this screen.', gap, gap * points)})
+    local scaling = ui.scaling()
+    local gap = math.max(ui.themeMetric('scrollbarGap'), ScrollBars.minimumGap / scaling.points)
+    self:status(string.format('The %s mode at a factor of %.2f draws %.2f design units and %.2f points for each UI unit.', ui.scaleMode(), ui.scale(), scaling.units, scaling.points))
+    self:set('gap', {text = string.format('The gap is %.1f UI units, %.1f points on this screen.', gap, gap * scaling.points)})
 end
 
 return ScrollBars

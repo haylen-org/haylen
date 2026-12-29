@@ -105,7 +105,7 @@ end
 
 function Panel:layout()
     local safe = viewport.safeRect()
-    local _, units = ui.scale()
+    local units = ui.scaling().units
     local wide = safe.width / units >= Panel.wideWidth
     if self.wide == wide then
         return

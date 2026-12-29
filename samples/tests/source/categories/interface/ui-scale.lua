@@ -12,8 +12,8 @@ local UiScale = haylen.class('UiScale', Test)
 UiScale.code = [[
 ui.setScaleMode('physical')  -- A UI unit keeps three quarters of a point on every screen.
 ui.setScale(1.25)
-local factor, scale, points = ui.scale()
-local tall = gui:bounds('sample').height / scale * points  -- The height of the button in points.]]
+local scaling = ui.scaling()
+local tall = gui:bounds('sample').height / scaling.units * scaling.points  -- The height of the button in points.]]
 
 UiScale.modes = {{id = 'design', text = 'Design'}, {id = 'physical', text = 'Physical'}}
 -- The factors the player picks, named where a name says more than the number.
@@ -76,7 +76,7 @@ function UiScale:update(dt)
     if not bounds then
         return
     end
-    local factor, scale = ui.scale()
+    local factor, scale = ui.scale(), ui.scaling().units
     local _, pixelsPerUnit = viewport.pixelsPerUnit()
     local pointsPerUnit = pixelsPerUnit / window.pixelDensity()
     local units = bounds.height / scale

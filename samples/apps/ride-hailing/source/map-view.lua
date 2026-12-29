@@ -44,7 +44,8 @@ function MapView:fit(bounds, area, dt, instant)
     local visible = viewport.visibleRect()
     self:readPointer()
     self:readGamepad(dt)
-    local _, scale, points = ui.scale()
+    local scaling = ui.scaling()
+    local scale, points = scaling.units, scaling.points
     local margin = MapView.margin * scale
     local maxZoom = MapView.maxBlockPoints * scale / points / City.blockSize
     -- A window with no room for the rectangle beside the sheet shows the map from farthest away, and the zoom of the person stays as it was.
@@ -117,7 +118,7 @@ end
 -- Begins the world canvas of the map. The marks keep their size in UI units, so they stay as large on the screen as the interface around them at every zoom and density.
 function MapView:begin()
     graphics2d.beginWorld(self.camera)
-    local _, scale = ui.scale()
+    local scale = ui.scaling().units
     self.unit = scale / self.camera.zoom.x
     Rides.city:draw(Style.map, self.camera:visibleBounds())
 end

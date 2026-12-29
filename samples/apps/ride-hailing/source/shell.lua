@@ -20,7 +20,7 @@ end
 
 -- Returns the width of the safe area in UI units.
 function Shell.width()
-    local _, unit = ui.scale()
+    local unit = ui.scaling().units
     return viewport.safeRect().width / unit
 end
 

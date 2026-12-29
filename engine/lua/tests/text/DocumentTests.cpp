@@ -24,10 +24,10 @@ TEST_F(DocumentTest, ReadsDocumentsAndSearchesThem) {
     EXPECT_EQ(lua("return doc.size .. ' ' .. doc.lineCount .. ' ' .. doc:line(2) .. ' ' .. doc:lineStart(3) .. ' ' .. doc:lineEnd(1) .. ' ' .. doc:lineOf(11)"), "29 3 Second Line 23 10 2");
     EXPECT_EQ(lua("return doc:count('codePoint') .. ' ' .. doc:convert(29, 'byte', 'utf16') .. ' ' .. doc:text(0, 5)"), "27 27 first");
     EXPECT_EQ(lua("local edited = doc:replace(0, 5, 'last') return edited:line(1) .. ' ' .. doc:line(1)"), "last line first line");
-    EXPECT_EQ(lua("local from, to = doc:find('LINE') return from .. ' ' .. to"), "6 10");
-    EXPECT_EQ(lua("local from = doc:find('line', {from = 7, matchCase = true}) return from"), "6");
+    EXPECT_EQ(lua("local match = doc:find('LINE') return match.from .. ' ' .. match.to"), "6 10");
+    EXPECT_EQ(lua("return doc:find('line', {from = 7, matchCase = true}).from"), "6");
     EXPECT_EQ(lua("return #doc:findAll('line') .. ' ' .. #doc:findAll('line', {matchCase = true, limit = 1}) .. ' ' .. tostring(doc:find('zzz'))"), "2 1 nil");
-    EXPECT_EQ(lua("local from, to = doc:find('(\\\\w+) (\\\\w+)', {regex = true, from = 11}) return doc:expand('(\\\\w+) (\\\\w+)', from, to, '$2 $1', {regex = true})"), "Line Second");
+    EXPECT_EQ(lua("local match = doc:find('(\\\\w+) (\\\\w+)', {regex = true, from = 11}) return doc:expand('(\\\\w+) (\\\\w+)', match.from, match.to, '$2 $1', {regex = true})"), "Line Second");
     EXPECT_NE(lua("return doc:findAll('[', {regex = true})").find("The search \"[\" is not a valid regular expression."), std::string::npos);
     EXPECT_EQ(lua("local s = doc:rectangle(1, 2, 2, 4) return #s.ranges .. ' ' .. s.main .. ' ' .. s.ranges[2].anchor .. ' ' .. s.ranges[2].head .. ' ' .. doc:column(13)"), "2 2 12 14 3");
     EXPECT_EQ(lua("local h = doc:compareLines(text.newDocument('first line\\nchanged\\n€uro\\nmore'))[1] return #doc:compareLines(doc) .. ' ' .. h.beforeFirst .. ' ' .. h.beforeCount .. ' ' .. h.afterFirst .. ' ' .. h.afterCount"), "0 2 1 2 1");

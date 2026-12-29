@@ -18,7 +18,7 @@ SvgPictures.sizes = {16, 24, 32, 48, 64, 96, 128}
 
 function SvgPictures:init(entry)
     SvgPictures.super.init(self, entry)
-    self.started = (ui.scale())
+    self.started = ui.scale()
 end
 
 function SvgPictures.picture(name)

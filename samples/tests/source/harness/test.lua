@@ -97,7 +97,7 @@ function Test:frame(options)
     end
     local middle = {ui.column{grow = 1, gap = 12, align = 'stretch', children = main}}
     if options.controls then
-        local grown = Test.panelWidth * math.max(1, math.min(ui.textScale(), Test.panelGrowth))
+        local grown = Test.panelWidth * math.max(1, math.min(ui.resolvedTextScale(), Test.panelGrowth))
         middle[2] = ui.panel{id = 'panel', width = options.panelWidth or grown, align = 'stretch', ui.scroll{grow = 1, height = 0, ui.column{gap = 12, alignItems = 'stretch', children = options.controls}}}
     end
 

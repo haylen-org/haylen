@@ -24,17 +24,17 @@ layout.fullWidth = 1200
 
 -- A length that holds text, such as the width of a label or the side of a slot, grown with the text up to twice its size.
 function layout.grown(length)
-    return length * math.max(1, math.min(ui.textScale(), 2))
+    return length * math.max(1, math.min(ui.resolvedTextScale(), 2))
 end
 
 -- Whether the text is so large that the columns of the pages move below each other.
 function layout.stacks()
-    return ui.textScale() >= layout.largeText
+    return ui.resolvedTextScale() >= layout.largeText
 end
 
 -- Whether the text is so large that the region scrolls instead of the lists of a page filling the room that is left.
 function layout.scrolls()
-    return ui.textScale() > layout.normalText
+    return ui.resolvedTextScale() > layout.normalText
 end
 
 -- The `height` of a list that grows with its column: nothing at the normal text size, so the list fills the room that the column leaves it, and the `height` of a few rows once larger text takes that room, so the region scrolls instead.
@@ -45,7 +45,7 @@ end
 -- A row of columns that fills the test, as `layout.sideBySide` places them, whose columns take the height of their content once larger text needs more than the region has, and move below each other once large text leaves them too little width.
 function layout.columns(node)
     if layout.stacks() then
-        local scale = ui.textScale()
+        local scale = ui.resolvedTextScale()
         node.wrap = true
         for _, child in ipairs(node) do
             child.minWidth = child.grow and math.min(layout.columnWidth * scale, layout.fullWidth) or child.minWidth

@@ -1507,12 +1507,16 @@ int UiBinding::setDirection(lua_State* L) {
     return 0;
 }
 
-// Returns the direction set for the whole UI and the one it draws in, which differ when an automatic direction follows the language.
+// Returns the direction that `setDirection` set for the whole UI.
 int UiBinding::direction(lua_State* L) {
-    haylen::ui::Ui& plugin = getUi(L);
-    lua::Stack::push(L, plugin.getDirection());
-    lua::Stack::push(L, plugin.getContext().getDirection());
-    return 2;
+    lua::Stack::push(L, getUi(L).getDirection());
+    return 1;
+}
+
+// Returns the direction the UI draws in, which an automatic direction takes from the language.
+int UiBinding::resolvedDirection(lua_State* L) {
+    lua::Stack::push(L, getUi(L).getContext().getDirection());
+    return 1;
 }
 
 // Sets how large the interface draws with `setScaleMode('design' or 'physical')`.
@@ -1548,13 +1552,21 @@ int UiBinding::setScale(lua_State* L) {
     return 0;
 }
 
-// Returns the factor `setScale` set, and the design units and the points of the screen one UI unit spans in the last frame, which the physical mode derives from the density of the screen.
+// Returns the factor that `setScale` set.
 int UiBinding::scale(lua_State* L) {
-    haylen::ui::Ui& plugin = getUi(L);
-    lua::Stack::push(L, plugin.getScaling().factor);
-    lua::Stack::push(L, plugin.getBackend().getScale());
-    lua::Stack::push(L, plugin.getBackend().getPointsPerUnit());
-    return 3;
+    lua::Stack::push(L, getUi(L).getScaling().factor);
+    return 1;
+}
+
+// Returns what one UI unit spans in the last frame as `{units, points}`, the design units and the points of the screen, which the physical mode derives from the density of the screen.
+int UiBinding::scaling(lua_State* L) {
+    const haylen::ui::Backend& backend = getUi(L).getBackend();
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, backend.getScale());
+    lua_setfield(L, -2, "units");
+    lua::Stack::push(L, backend.getPointsPerUnit());
+    lua_setfield(L, -2, "points");
+    return 1;
 }
 
 // Sets how much larger the text of the UI draws than its themes with `setTextScale(scale)`, or follows the text size of the system again with `setTextScale('system')`.
@@ -1605,12 +1617,22 @@ int UiBinding::setForcedColors(lua_State* L) {
     return 0;
 }
 
-// Returns the text scale the UI draws with and whether it follows the system.
+// Returns the text scale that `setTextScale` set, a number or `'system'`.
 int UiBinding::textScale(lua_State* L) {
-    haylen::ui::Ui& plugin = getUi(L);
-    lua::Stack::push(L, plugin.getContext().getTextScale());
-    lua::Stack::push(L, !plugin.getTextScale().has_value());
-    return 2;
+    const std::optional<float> scale = getUi(L).getTextScale();
+    if (!scale) {
+        lua_pushliteral(L, "system");
+        return 1;
+    }
+
+    lua::Stack::push(L, *scale);
+    return 1;
+}
+
+// Returns the text scale the UI draws with, which follows the text size of the system unless the app set one.
+int UiBinding::resolvedTextScale(lua_State* L) {
+    lua::Stack::push(L, getUi(L).getContext().getTextScale());
+    return 1;
 }
 
 int UiBinding::setSafeAreaVisible(lua_State* L) {
@@ -1663,13 +1685,16 @@ int UiBinding::open(lua_State* L) {
         {"setSafeAreaVisible", &lua::Binding::native<&setSafeAreaVisible>},
         {"setDirection", &lua::Binding::native<&setDirection>},
         {"direction", &lua::Binding::native<&direction>},
+        {"resolvedDirection", &lua::Binding::native<&resolvedDirection>},
         {"setScaleMode", &lua::Binding::native<&setScaleMode>},
         {"scaleMode", &lua::Binding::native<&scaleMode>},
         {"setScale", &lua::Binding::native<&setScale>},
         {"scale", &lua::Binding::native<&scale>},
+        {"scaling", &lua::Binding::native<&scaling>},
         {"setTextScale", &lua::Binding::native<&setTextScale>},
         {"setForcedColors", &lua::Binding::native<&setForcedColors>},
         {"textScale", &lua::Binding::native<&textScale>},
+        {"resolvedTextScale", &lua::Binding::native<&resolvedTextScale>},
         {"kinds", &lua::Binding::native<&kinds>},
         {"on", &lua::Binding::native<&on>},
         {nullptr, nullptr},

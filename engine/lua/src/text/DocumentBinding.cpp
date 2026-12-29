@@ -200,7 +200,15 @@ int DocumentBinding::replace(lua_State* L) {
     return 1;
 }
 
-// Finds a match with `find(query, {from, backward, wrap, matchCase, wholeWord, regex})`, the next one from `from` or the previous one before it with `backward`, and returns where it starts and ends, or `nil`.
+void DocumentBinding::pushMatch(lua_State* L, const haylen::text::Search::Match& match) {
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, match.from);
+    lua_setfield(L, -2, "from");
+    lua::Stack::push(L, match.to);
+    lua_setfield(L, -2, "to");
+}
+
+// Finds a match with `find(query, {from, backward, wrap, matchCase, wholeWord, regex})`, the next one from `from` or the previous one before it with `backward`, and returns where it starts and ends as `{from, to}`, or `nil`.
 int DocumentBinding::find(lua_State* L) {
     const haylen::text::Document& document = lua::Userdata::check<haylen::text::Document>(L, 1);
     const auto query = lua::Stack::read<std::string_view>(L, 2);
@@ -225,9 +233,8 @@ int DocumentBinding::find(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, match->from);
-    lua::Stack::push(L, match->to);
-    return 2;
+    pushMatch(L, *match);
+    return 1;
 }
 
 // Lists the matches with `findAll(query, {from, to, limit, matchCase, wholeWord, regex})` as `{from, to}` tables, at most `limit` of them.
@@ -254,11 +261,7 @@ int DocumentBinding::findAll(lua_State* L) {
     lua_createtable(L, static_cast<int>(matches.size()), 0);
     lua_Integer item = 1;
     for (const haylen::text::Search::Match& match : matches) {
-        lua_createtable(L, 0, 2);
-        lua::Stack::push(L, match.from);
-        lua_setfield(L, -2, "from");
-        lua::Stack::push(L, match.to);
-        lua_setfield(L, -2, "to");
+        pushMatch(L, match);
         lua_rawseti(L, -2, item++);
     }
 

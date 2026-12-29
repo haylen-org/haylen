@@ -181,9 +181,12 @@ class UiBinding final {
     static int scaleMode(lua_State* L);
     static int setScale(lua_State* L);
     static int scale(lua_State* L);
+    static int scaling(lua_State* L);
     static int setTextScale(lua_State* L);
     static int textScale(lua_State* L);
+    static int resolvedTextScale(lua_State* L);
     static int direction(lua_State* L);
+    static int resolvedDirection(lua_State* L);
     static int kinds(lua_State* L);
     static int open(lua_State* L);
 };

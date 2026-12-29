@@ -122,9 +122,9 @@ end
 
 function SmoothCurves:update(dt)
     SmoothCurves.super.update(self, dt)
-    local factor, scale, points = ui.scale()
-    local pixels = viewport.pixelRect().width / viewport.visibleRect().width * scale
-    self:status(string.format('The %s mode at a factor of %.2f draws %.2f design units, %.2f points and %.2f pixels for each UI unit.', ui.scaleMode(), factor, scale, points, pixels))
+    local scaling = ui.scaling()
+    local pixels = viewport.pixelRect().width / viewport.visibleRect().width * scaling.units
+    self:status(string.format('The %s mode at a factor of %.2f draws %.2f design units, %.2f points and %.2f pixels for each UI unit.', ui.scaleMode(), ui.scale(), scaling.units, scaling.points, pixels))
     self:set('density', {text = string.format('One UI unit covers %.2f pixels of this screen.', pixels)})
 end
 
@@ -140,7 +140,7 @@ end
 
 -- Circles of growing radius, a ring, an arc and a star polygon, and under them a card with a border over its soft shadow, a turned capsule and a pill rounded on one side, in UI units, so they grow with the scale like the components, with the points the crops magnify.
 function SmoothCurves:drawShapes(area)
-    local _, unit = ui.scale()
+    local unit = ui.scaling().units
     local x, middle, lower = area.x, area.y + 40 * unit, area.y + 116 * unit
     local function at(offset)
         return x + offset * unit

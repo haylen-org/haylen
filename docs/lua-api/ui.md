@@ -3153,13 +3153,28 @@ ui.setScale(1.25)
 
 #### ui.scale()
 
-Returns three numbers about the last frame. The first is the factor that `ui.setScale` set. The second is the design units that one UI unit spans, which the physical mode takes from the density of the screen. The third is the points of the screen that one UI unit spans.
+Returns the factor that `ui.setScale` set, or `1`.
 
 ```lua
 local ui = require('haylen.ui')
 
-local factor, scale, points = ui.scale()
-print('A control of 64 units spans ' .. 64 * scale .. ' design units and ' .. 64 * points .. ' points.')
+print('The interface draws at ' .. ui.scale() .. ' times its size.')
+```
+
+#### ui.scaling()
+
+Returns what one UI unit spans in the last frame, as a table.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `units` | number | The design units, which the physical mode takes from the density of the screen. |
+| `points` | number | The points of the screen. |
+
+```lua
+local ui = require('haylen.ui')
+
+local scaling = ui.scaling()
+print('A control of 64 units spans ' .. 64 * scaling.units .. ' design units and ' .. 64 * scaling.points .. ' points.')
 ```
 
 #### The safe area
@@ -3233,13 +3248,22 @@ localization.setLanguage('ar')
 
 #### ui.direction()
 
-Returns two strings. The first is the direction set for the whole UI: `'leftToRight'`, `'rightToLeft'` or `'auto'`. The second is the direction the UI draws in: `'leftToRight'` or `'rightToLeft'`. An automatic direction takes it from the language at the start of every frame.
+Returns the direction that `ui.setDirection` set for the whole UI: `'leftToRight'`, `'rightToLeft'` or `'auto'`.
 
 ```lua
 local ui = require('haylen.ui')
 
-local set, drawn = ui.direction()
-print(set, drawn)
+print('The interface follows the language: ' .. tostring(ui.direction() == 'auto'))
+```
+
+#### ui.resolvedDirection()
+
+Returns the direction the UI draws in, `'leftToRight'` or `'rightToLeft'`. An automatic direction takes it from the language at the start of every frame.
+
+```lua
+local ui = require('haylen.ui')
+
+local arrow = ui.resolvedDirection() == 'rightToLeft' and 'icons/left.svg' or 'icons/right.svg'
 ```
 
 ### Themes
@@ -4326,13 +4350,23 @@ ui.setTextScale(preferences.get('textScale', 'system'))
 
 #### ui.textScale()
 
-Returns the text scale the UI draws with, and whether it follows the system.
+Returns the text scale that `ui.setTextScale` set, a number or `'system'`, so the value goes back into the setter.
+
+```lua
+local preferences = require('haylen.preferences')
+local ui = require('haylen.ui')
+
+preferences.set('textScale', ui.textScale())
+```
+
+#### ui.resolvedTextScale()
+
+Returns the text scale the UI draws with, the one that the app set or the one of the system.
 
 ```lua
 local ui = require('haylen.ui')
 
-local scale, followsSystem = ui.textScale()
-print('Text draws at ' .. scale .. ' times its size.')
+print('Text draws at ' .. ui.resolvedTextScale() .. ' times its size.')
 ```
 
 ### Inspecting GUIs

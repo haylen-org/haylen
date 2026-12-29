@@ -1694,7 +1694,7 @@ A GUI lays out in UI units, and the scale mode decides how big a UI unit is:
 - In the default mode `'design'`, a UI unit is a design unit. The interface grows and shrinks with the screen like the rest of the app. That suits games drawn for one screen shape, and televisions.
 - In the mode `'physical'`, a UI unit keeps the same physical size on every screen, from the density that the platform reports. So buttons and text are as large on a phone as on a desktop monitor. The shorter side of the visible area always holds at least 480 units. The room that the UI has then changes with the screen, and layouts that grow, wrap and fit their columns follow it.
 
-Set the mode with `ui.setScaleMode('physical')`, or with `"ui": {"scaleMode": "physical"}` in `haylen.json`. The factor of `ui.setScale`, such as a size setting of the player, multiplies both modes. The function `ui.scale()` reports the factor, the design units that a UI unit spans and the points of the screen that it spans. The reference describes [the scale functions](../lua-api/ui.md#scale).
+Set the mode with `ui.setScaleMode('physical')`, or with `"ui": {"scaleMode": "physical"}` in `haylen.json`. The factor of `ui.setScale`, such as a size setting of the player, multiplies both modes. The function `ui.scale()` returns the factor, and `ui.scaling()` tells the design units and the points of the screen that a UI unit spans. The reference describes [the scale functions](../lua-api/ui.md#scale).
 
 ```lua
 local preferences = require('haylen.preferences')
