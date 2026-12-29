@@ -1,8 +1,11 @@
 #include "timers/TimersService.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <utility>
 
@@ -25,10 +28,6 @@ HaylenHandle TimersService::after(double seconds, HaylenCallback fired, const Ti
 HaylenHandle TimersService::every(double seconds, HaylenCallback fired, const TimersClient::Options& options) {
     std::function<core::ProcessMode()> parentMode = core::ParentMode::follow(options.parent);
     std::function<void()> run = makeRun(fired, next, seconds, options.owner);
-    if (options.count == 0) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A repeating timer needs a positive count, or -1 to repeat until it is cancelled.");
-    }
-
     const core::TimerScheduler::Options scheduled = toScheduled(options, std::move(parentMode));
     return keep(timers.every(seconds, std::move(run), scheduled));
 }
@@ -86,7 +85,8 @@ std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle 
 }
 
 core::TimerScheduler::Options TimersService::toScheduled(const TimersClient::Options& options, std::function<core::ProcessMode()> parentMode) const {
-    return {.processMode = options.processMode, .parentMode = std::move(parentMode), .unscaled = options.unscaled, .count = options.count, .owner = owners->toLifetime(options.owner)};
+    const int count = options.count == 0 ? -1 : static_cast<int>(std::min<std::uint32_t>(options.count, std::numeric_limits<int>::max()));
+    return {.processMode = options.processMode, .parentMode = std::move(parentMode), .unscaled = options.unscaled, .count = count, .owner = owners->toLifetime(options.owner)};
 }
 
 HaylenHandle TimersService::keep(core::Connection connection) {

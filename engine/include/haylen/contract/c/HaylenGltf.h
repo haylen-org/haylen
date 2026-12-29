@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `d89ab2896e88d8d17ebd786793f86a94e7b2222863a3be8669ceb74d071b70b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `6141b1b700575bd58bad3f3b63ad6868b2040635acc66086fa40623e69bd9fe9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -27,7 +27,8 @@ typedef struct HaylenGltfExtensionDocument3DAccessor {
     uint32_t components;
     bool normalized;
     uint64_t count;
-    int64_t bufferView;
+    bool hasBufferView;
+    uint64_t bufferView;
     uint64_t byteOffset;
 } HaylenGltfExtensionDocument3DAccessor;
 

@@ -216,8 +216,7 @@ class ContractTypes3D final {
     [[nodiscard]] static VehicleGearbox3D fromContract(const WheeledVehicleMotion3DClient::Gearbox& value);
     [[nodiscard]] static std::vector<math::Vec3> fromContract(std::span<const HaylenVec3> points);
     static void appendPoints(std::span<const math::Vec3> points, std::vector<HaylenVec3>& target);
-    [[nodiscard]] static std::optional<std::size_t> toWheel(std::int32_t value) noexcept;
-    [[nodiscard]] static std::int32_t fromWheel(std::optional<std::size_t> value) noexcept;
+    [[nodiscard]] static std::optional<std::size_t> toWheel(bool has, std::uint32_t value) noexcept;
 };
 
 } // namespace haylen::physics3d

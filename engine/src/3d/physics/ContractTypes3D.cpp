@@ -208,7 +208,6 @@ Simulation3D::Forces ContractTypes3D::fromContract(const Simulation3DClient::For
     return {.force = value.force, .torque = value.torque};
 }
 
-// A hit without a child of a compound crosses its child as -1.
 Simulation3DClient::Hit ContractTypes3D::toContract(const Simulation3D::Hit& value) noexcept {
     return {
         .found = true,
@@ -217,7 +216,8 @@ Simulation3DClient::Hit ContractTypes3D::toContract(const Simulation3D::Hit& val
         .normal = value.normal,
         .fraction = value.fraction,
         .depth = value.depth,
-        .child = value.child ? static_cast<std::int32_t>(*value.child) : -1,
+        .hasChild = value.child.has_value(),
+        .child = value.child.value_or(0),
     };
 }
 
@@ -228,7 +228,7 @@ Simulation3D::Hit ContractTypes3D::fromContract(const Simulation3DClient::Hit& v
         .normal = value.normal,
         .fraction = value.fraction,
         .depth = value.depth,
-        .child = value.child < 0 ? std::nullopt : std::optional<std::uint32_t>(static_cast<std::uint32_t>(value.child)),
+        .child = value.hasChild ? std::optional(value.child) : std::nullopt,
     };
 }
 
@@ -622,12 +622,8 @@ VehicleGearbox3D ContractTypes3D::fromContract(const WheeledVehicleMotion3DClien
     };
 }
 
-std::optional<std::size_t> ContractTypes3D::toWheel(std::int32_t value) noexcept {
-    return value < 0 ? std::nullopt : std::optional<std::size_t>(static_cast<std::size_t>(value));
-}
-
-std::int32_t ContractTypes3D::fromWheel(std::optional<std::size_t> value) noexcept {
-    return value ? static_cast<std::int32_t>(*value) : -1;
+std::optional<std::size_t> ContractTypes3D::toWheel(bool has, std::uint32_t value) noexcept {
+    return has ? std::optional<std::size_t>(value) : std::nullopt;
 }
 
 // The curves of friction of every wheel go into one list that holds them all before any wheel points into it, so no wheel points into storage that moved.
@@ -675,8 +671,10 @@ template <typename Crossing> Crossing ContractTypes3D::toVehicle(const WheeledVe
     lists.differentials.clear();
     for (const WheeledVehicle3D::Differential& differential : value.differentials) {
         const WheeledVehicleMotion3DClient::Differential crossing{
-            .leftWheel = fromWheel(differential.leftWheel),
-            .rightWheel = fromWheel(differential.rightWheel),
+            .hasLeftWheel = differential.leftWheel.has_value(),
+            .leftWheel = static_cast<std::uint32_t>(differential.leftWheel.value_or(0)),
+            .hasRightWheel = differential.rightWheel.has_value(),
+            .rightWheel = static_cast<std::uint32_t>(differential.rightWheel.value_or(0)),
             .ratio = differential.ratio,
             .leftRightSplit = differential.leftRightSplit,
             .limitedSlipRatio = differential.limitedSlipRatio,
@@ -765,8 +763,8 @@ template <typename Crossing> WheeledVehicle3D::Options ContractTypes3D::fromWhee
     for (const HaylenPhysics3DWheeledVehicleMotion3DDifferential& item : value.differentials) {
         const WheeledVehicleMotion3DClient::Differential differential = WheeledVehicleMotion3DClient::Differential::fromC(item);
         options.differentials.push_back({
-            .leftWheel = toWheel(differential.leftWheel),
-            .rightWheel = toWheel(differential.rightWheel),
+            .leftWheel = toWheel(differential.hasLeftWheel, differential.leftWheel),
+            .rightWheel = toWheel(differential.hasRightWheel, differential.rightWheel),
             .ratio = differential.ratio,
             .leftRightSplit = differential.leftRightSplit,
             .limitedSlipRatio = differential.limitedSlipRatio,

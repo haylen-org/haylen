@@ -24,8 +24,6 @@ bool NativeDemoGpuFrames::push(HaylenObject stream, std::span<const std::uint8_t
     frame.header.type = HAYLEN_GPU_PLATFORM_FRAME_TYPE;
     frame.kind = getKind();
     frame.format = HAYLEN_GPU_FRAME_FORMAT_BGRA8;
-    frame.chromaHandle = -1;
-    frame.fence = -1;
     try {
         fill(*pool->native, index, pixels, frame);
     } catch (...) {

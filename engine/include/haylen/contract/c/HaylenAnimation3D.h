@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `27533c09c5c2b1170812729306495428c2aff703987063900971a2d49090eb41`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `869b6fc6b4ec5e832f9ad200596ba615a82a0b7383dd07108e8b180fb5c7d422`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -27,7 +27,8 @@ static const uint64_t HAYLEN_ANIMATION3D_SKELETON3D_TRANSFORM_TYPE = 0x2D41315E5
 typedef struct HaylenAnimation3DSkeleton3DBone {
     HaylenStruct header;
     HaylenString name;
-    int64_t parent;
+    bool hasParent;
+    uint64_t parent;
     HaylenAnimation3DSkeleton3DTransform rest;
 } HaylenAnimation3DSkeleton3DBone;
 

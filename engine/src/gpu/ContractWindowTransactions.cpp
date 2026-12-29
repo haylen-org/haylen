@@ -30,6 +30,7 @@ void ContractWindowTransactions::present(const Frame& frame) {
     client.present({
         .id = frame.id,
         .buffer = reinterpret_cast<std::uintptr_t>(frame.buffer),
+        .hasFence = frame.fence != -1,
         .fence = frame.fence,
         .turns = frame.turns,
         .width = frame.width,

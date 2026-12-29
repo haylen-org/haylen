@@ -158,8 +158,7 @@ class ContractTypes2D final {
     }
 
     static void appendBytes(void* user, const void* item) noexcept;
-    [[nodiscard]] static std::optional<std::uint32_t> toChild(std::int32_t value) noexcept;
-    [[nodiscard]] static std::int32_t fromChild(std::optional<std::uint32_t> value) noexcept;
+    [[nodiscard]] static std::optional<std::uint32_t> toChild(bool has, std::uint32_t value) noexcept;
     [[nodiscard]] static float toSpeed(std::optional<float> value) noexcept;
     [[nodiscard]] static std::optional<float> fromSpeed(float value) noexcept;
 };

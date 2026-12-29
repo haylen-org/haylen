@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `caa876c7674951c459130546862efc0c9c7f077f3051d1e1f69392b5428b3eeb`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `caac1bccb37bc340517d4e479e746188b83af68357293541fc2c0787f99dfe05`.
 #pragma once
 
 #include <array>
@@ -30,6 +30,7 @@ class WindowTransactionsClient final {
 
         std::uint32_t id{};
         std::uint64_t buffer{};
+        bool hasFence{};
         std::int32_t fence{};
         std::int32_t turns{};
         std::int32_t width{};
@@ -44,6 +45,7 @@ class WindowTransactionsClient final {
             result.header.next = value.next;
             result.id = value.id;
             result.buffer = value.buffer;
+            result.hasFence = value.hasFence;
             result.fence = value.fence;
             result.turns = value.turns;
             result.width = value.width;
@@ -56,6 +58,7 @@ class WindowTransactionsClient final {
             Frame result;
             result.id = value.id;
             result.buffer = value.buffer;
+            result.hasFence = value.hasFence;
             result.fence = value.fence;
             result.turns = value.turns;
             result.width = value.width;

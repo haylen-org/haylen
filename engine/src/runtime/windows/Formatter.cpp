@@ -77,12 +77,12 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
     setNumberAttribute(format.get(), kGroupingUsed, options.grouping ? 1 : 0);
     setNumberAttribute(format.get(), kMinimumGroupingDigits, cldr.getMinimumGroupingDigits(language));
     setNumberAttribute(format.get(), kRoundingMode, kRoundHalfUp);
-    if (options.minimumFractionDigits >= 0) {
-        setNumberAttribute(format.get(), kMinimumFractionDigits, options.minimumFractionDigits);
+    if (options.hasMinimumFractionDigits) {
+        setNumberAttribute(format.get(), kMinimumFractionDigits, static_cast<std::int32_t>(options.minimumFractionDigits));
     }
 
-    if (options.maximumFractionDigits >= 0) {
-        setNumberAttribute(format.get(), kMaximumFractionDigits, options.maximumFractionDigits);
+    if (options.hasMaximumFractionDigits) {
+        setNumberAttribute(format.get(), kMaximumFractionDigits, static_cast<std::int32_t>(options.maximumFractionDigits));
     }
 
     const auto writeNumber = [&](double number) { return write(language, [&](wchar_t* text, std::int32_t capacity, Status* written) { return formatDouble(format.get(), number, text, capacity, nullptr, written); }); };

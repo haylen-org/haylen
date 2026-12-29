@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b3e0af1c97963ea6f979e038f2ea82019ac6a589b78509fb1adbad7f5f1baa5f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9d33eb8c4224a8b2d15b0ed92eb94b15586dd1cd0440ee523f56336fa5701286`.
 #pragma once
 
 #include <array>
@@ -196,6 +196,7 @@ class EventQueueClient final {
         std::string_view text{};
         std::int32_t selectionStart{};
         std::int32_t selectionEnd{};
+        bool composing{};
         std::int32_t compositionStart{};
         std::int32_t compositionEnd{};
         EventQueueClient::TextAction textAction{};
@@ -239,6 +240,7 @@ class EventQueueClient final {
             result.text = haylen::core::ContractValues::toC(value.text);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
+            result.composing = value.composing;
             result.compositionStart = value.compositionStart;
             result.compositionEnd = value.compositionEnd;
             result.textAction = static_cast<std::uint32_t>(value.textAction);
@@ -279,6 +281,7 @@ class EventQueueClient final {
             result.text = haylen::core::ContractValues::fromC(value.text);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
+            result.composing = value.composing;
             result.compositionStart = value.compositionStart;
             result.compositionEnd = value.compositionEnd;
             result.textAction = static_cast<EventQueueClient::TextAction>(value.textAction);

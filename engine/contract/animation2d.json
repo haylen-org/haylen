@@ -43,9 +43,14 @@
               "documentation": "The name of the bone, which is unique in its skeleton and stays valid during the call that hands it over."
             },
             {
+              "name": "hasParent",
+              "type": "bool",
+              "documentation": "Whether the bone has a parent, while one without it is the root."
+            },
+            {
               "name": "parent",
-              "type": "i64",
-              "documentation": "The index of the parent, which is lower than the index of the bone, or -1 for the root."
+              "type": "u64",
+              "documentation": "The index of the parent, which is lower than the index of the bone, while `hasParent` tells that it has one."
             },
             {
               "name": "rest",

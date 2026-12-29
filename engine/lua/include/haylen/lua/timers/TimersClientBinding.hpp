@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `368a9648c61b551f3234c22759d71401e952db7be6fee257313a5eb049da5203`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `043a57c7b086adaebc2c095199b6d67b9c27d91200717e7e82187a605d9bcce7`.
 #pragma once
 
 #include <array>
@@ -164,7 +164,7 @@ class TimersClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "processMode", [&] { result.processMode = haylen::lua::Stack::read<haylen::core::ProcessMode>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "parent", [&] { result.parent = readCoreProcessModeSourceObject(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "unscaled", [&] { result.unscaled = haylen::lua::Stack::read<bool>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "count", [&] { result.count = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "count", [&] { result.count = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
         return result;
     }

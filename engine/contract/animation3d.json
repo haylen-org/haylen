@@ -22,7 +22,8 @@
           "documentation": "A bone of a skeleton.",
           "fields": [
             {"name": "name", "type": "string", "documentation": "The name of the bone, which is unique in its skeleton and stays valid during the call that received the skeleton."},
-            {"name": "parent", "type": "i64", "documentation": "The index of the parent, which is lower than the index of the bone, or -1 for a root."},
+            {"name": "hasParent", "type": "bool", "documentation": "Whether the bone has a parent, while one without it is a root."},
+            {"name": "parent", "type": "u64", "documentation": "The index of the parent, which is lower than the index of the bone, while `hasParent` tells that it has one."},
             {"name": "rest", "type": "struct<Skeleton3D.Transform>", "documentation": "The transform of the bone at rest, in the space of its parent."}
           ]
         }

@@ -105,6 +105,7 @@ void NativeDemoGpuFrames::fill(Native& native, std::size_t index, std::span<cons
     frame.handle = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(buffer.handle));
     frame.width = native.width;
     frame.height = native.height;
+    frame.hasFence = true;
     frame.fence = static_cast<std::int64_t>(reinterpret_cast<std::uintptr_t>(native.fenceHandle));
     frame.fenceValue = native.fenceValue;
 }

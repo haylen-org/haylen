@@ -423,8 +423,10 @@
           "documentation": "How `formatNumber` writes a number.",
           "fields": [
             {"name": "style", "type": "enum<NumberStyle>", "documentation": "The style of the number."},
-            {"name": "minimumFractionDigits", "type": "i32", "documentation": "The fewest digits after the decimal mark, from 0 to 20, or -1 for the default of the style."},
-            {"name": "maximumFractionDigits", "type": "i32", "documentation": "The most digits after the decimal mark, from 0 to 20 and not below the minimum, or -1 for the default of the style: 3 for decimals, 0 for percentages, the digits of the currency for amounts and the digits that the language shows for compact numbers."},
+            {"name": "hasMinimumFractionDigits", "type": "bool", "documentation": "Whether the call names the fewest digits after the decimal mark, while the style picks them without it."},
+            {"name": "minimumFractionDigits", "type": "u32", "documentation": "The fewest digits after the decimal mark, from 0 to 20, while `hasMinimumFractionDigits` tells that the call names them."},
+            {"name": "hasMaximumFractionDigits", "type": "bool", "documentation": "Whether the call names the most digits after the decimal mark, while the style picks them without it: 3 for decimals, 0 for percentages, the digits of the currency for amounts and the digits that the language shows for compact numbers."},
+            {"name": "maximumFractionDigits", "type": "u32", "documentation": "The most digits after the decimal mark, from 0 to 20 and not below the minimum, while `hasMaximumFractionDigits` tells that the call names them."},
             {"name": "currency", "type": "string", "documentation": "The ISO 4217 code of the currency of an amount, such as `EUR`."},
             {"name": "grouping", "type": "bool", "documentation": "Whether the digits of large numbers are grouped, such as `1,000`."}
           ]

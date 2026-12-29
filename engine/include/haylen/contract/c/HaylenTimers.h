@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `ef77e20fe420f2404e1814d4d27632f7b998c62e5da260882ce8592114d0f0c3`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `c38b22aae19e5c04befbd9be1d1e2ed2d7f16b2d3f4d71b16a7c8968ae9d4cc1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -25,7 +25,7 @@ typedef struct HaylenTimersTimersOptions {
     uint32_t processMode;
     HaylenObject parent;
     bool unscaled;
-    int32_t count;
+    uint32_t count;
     HaylenOwner owner;
 } HaylenTimersTimersOptions;
 

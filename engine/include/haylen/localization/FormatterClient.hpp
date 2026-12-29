@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `2e1bdf4a191f59d2550ca3b3069c7638e6449c29f5f1e2f55e17cb0c019e6923`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `f6fe6b480f451f9127e097e0b5bd1175d14844c4aa680e445c3b5c0f8221ae26`.
 #pragma once
 
 #include <array>
@@ -90,8 +90,10 @@ class FormatterClient final {
         static constexpr std::string_view kTypeName = "haylen.localization.Formatter.NumberOptions";
 
         FormatterClient::NumberStyle style{};
-        std::int32_t minimumFractionDigits{};
-        std::int32_t maximumFractionDigits{};
+        bool hasMinimumFractionDigits{};
+        std::uint32_t minimumFractionDigits{};
+        bool hasMaximumFractionDigits{};
+        std::uint32_t maximumFractionDigits{};
         std::string_view currency{};
         bool grouping{};
         const HaylenStruct* next = nullptr;
@@ -101,7 +103,9 @@ class FormatterClient final {
             result.header.type = kType;
             result.header.next = value.next;
             result.style = static_cast<std::uint32_t>(value.style);
+            result.hasMinimumFractionDigits = value.hasMinimumFractionDigits;
             result.minimumFractionDigits = value.minimumFractionDigits;
+            result.hasMaximumFractionDigits = value.hasMaximumFractionDigits;
             result.maximumFractionDigits = value.maximumFractionDigits;
             result.currency = haylen::core::ContractValues::toC(value.currency);
             result.grouping = value.grouping;
@@ -110,7 +114,9 @@ class FormatterClient final {
         [[nodiscard]] static NumberOptions fromC(const HaylenLocalizationFormatterNumberOptions& value) noexcept {
             NumberOptions result;
             result.style = static_cast<FormatterClient::NumberStyle>(value.style);
+            result.hasMinimumFractionDigits = value.hasMinimumFractionDigits;
             result.minimumFractionDigits = value.minimumFractionDigits;
+            result.hasMaximumFractionDigits = value.hasMaximumFractionDigits;
             result.maximumFractionDigits = value.maximumFractionDigits;
             result.currency = haylen::core::ContractValues::fromC(value.currency);
             result.grouping = value.grouping;

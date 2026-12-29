@@ -608,7 +608,8 @@
           "documentation": "A point of the wood of a tree.",
           "fields": [
             {"name": "position", "type": "vec3", "documentation": "The place in meters."},
-            {"name": "parent", "type": "i32", "documentation": "The place in the list of the point that it grew from, which stands before it, or -1 for one that grew from the ground."},
+            {"name": "hasParent", "type": "bool", "documentation": "Whether it grew from another point, while one without a parent grew from the ground."},
+            {"name": "parent", "type": "u32", "documentation": "The place in the list of the point that it grew from, which stands before it."},
             {"name": "radius", "type": "f32", "documentation": "The radius of the wood in meters."}
           ]
         },

@@ -34,12 +34,12 @@ static bool motionsEqual(HaylenString text, const char* expected) {
     return text.size == strlen(expected) && memcmp(text.data, expected, text.size) == 0;
 }
 
-static HaylenAnimation3DSkeleton3DBone motionsBone(const char* name, int64_t parent, float height) {
+static HaylenAnimation3DSkeleton3DBone motionsBone(const char* name, bool hasParent, float height) {
     HaylenAnimation3DSkeleton3DBone bone;
     memset(&bone, 0, sizeof bone);
     bone.header.type = HAYLEN_ANIMATION3D_SKELETON3D_BONE_TYPE;
     bone.name = motionsText(name);
-    bone.parent = parent;
+    bone.hasParent = hasParent;
     bone.rest.header.type = HAYLEN_ANIMATION3D_SKELETON3D_TRANSFORM_TYPE;
     bone.rest.position.y = height;
     bone.rest.rotation.w = 1.0F;
@@ -67,7 +67,7 @@ static HaylenAnimation3DClips3DTrack motionsTrack(const char* bone, const char* 
 static HaylenResult motionsAddSkeleton(const MotionsState* state, uint64_t tree, uint64_t node, HaylenError* error) {
     const HaylenAnimation3DSkeletons3DTable* skeletons = (const HaylenAnimation3DSkeletons3DTable*)state->skeletons.table;
     const HaylenAnimation3DAnimators3DTable* animators = (const HaylenAnimation3DAnimators3DTable*)state->animators.table;
-    const HaylenAnimation3DSkeleton3DBone bones[MOTIONS_BONES] = {motionsBone("Hips", -1, 1.0F), motionsBone("Hand", 0, 0.5F)};
+    const HaylenAnimation3DSkeleton3DBone bones[MOTIONS_BONES] = {motionsBone("Hips", false, 1.0F), motionsBone("Hand", true, 0.5F)};
     HaylenAnimation3DSkeletons3DOptions options;
     HaylenHandle skeleton = 0;
     HaylenResult result = HAYLEN_RESULT_OK;

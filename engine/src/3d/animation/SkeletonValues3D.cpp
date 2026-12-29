@@ -7,7 +7,7 @@ Skeleton3DClient::Transform SkeletonValues3D::toContract(const math::Transform3D
 }
 
 Skeleton3DClient::Bone SkeletonValues3D::toContract(const Skeleton3D::Bone& bone) noexcept {
-    return {.name = bone.name, .parent = bone.parent ? static_cast<std::int64_t>(*bone.parent) : -1, .rest = toContract(bone.rest)};
+    return {.name = bone.name, .hasParent = bone.parent.has_value(), .parent = bone.parent.value_or(0), .rest = toContract(bone.rest)};
 }
 
 math::Transform3D SkeletonValues3D::fromContract(const Skeleton3DClient::Transform& transform) noexcept {

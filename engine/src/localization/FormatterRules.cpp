@@ -13,9 +13,9 @@ void FormatterRules::checkNumber(double value, const FormatterClient::NumberOpti
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A number to format must be finite.");
     }
 
-    const auto outside = [](std::int32_t digits) { return digits < -1 || digits > kMaxFractionDigits; };
-    const bool crossed = options.minimumFractionDigits >= 0 && options.maximumFractionDigits >= 0 && options.minimumFractionDigits > options.maximumFractionDigits;
-    if (outside(options.minimumFractionDigits) || outside(options.maximumFractionDigits) || crossed) {
+    const std::uint32_t minimum = options.hasMinimumFractionDigits ? options.minimumFractionDigits : 0U;
+    const std::uint32_t maximum = options.hasMaximumFractionDigits ? options.maximumFractionDigits : kMaxFractionDigits;
+    if (maximum > kMaxFractionDigits || minimum > maximum) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "Fraction digits run from 0 to 20, with the minimum not above the maximum.");
     }
 

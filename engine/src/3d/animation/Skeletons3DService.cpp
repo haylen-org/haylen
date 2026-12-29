@@ -26,12 +26,8 @@ HaylenHandle Skeletons3DService::create(HaylenOwner owner, const Skeletons3DClie
     bones.reserve(options.bones.size());
     for (const HaylenAnimation3DSkeleton3DBone& given : options.bones) {
         const auto bone = Skeleton3DClient::Bone::fromC(given);
-        if (bone.parent < -1) {
-            throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The bone \"{}\" of the skeleton names the parent {}. Name the index of a bone before it, or -1 for a root.", bone.name, bone.parent));
-        }
-
         Skeleton3D::Bone& made = bones.emplace_back(Skeleton3D::Bone{.name = std::string(bone.name), .rest = SkeletonValues3D::fromContract(bone.rest)});
-        if (bone.parent >= 0) {
+        if (bone.hasParent) {
             made.parent = static_cast<std::size_t>(bone.parent);
         }
     }

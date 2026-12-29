@@ -40,7 +40,7 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
     const JavaLocalRef tag = Jni::toBytes(env, language);
     const JavaLocalRef currency = Jni::toBytes(env, options.currency);
     const auto style = static_cast<jint>(options.style);
-    return keep(jni->callText(numberMethod, {{.l = tag.get()}, {.d = value}, {.i = style}, {.i = options.minimumFractionDigits}, {.i = options.maximumFractionDigits}, {.l = currency.get()}, {.z = Jni::toBoolean(options.grouping)}, {.i = groupingDigits}}), language);
+    return keep(jni->callText(numberMethod, {{.l = tag.get()}, {.d = value}, {.i = style}, {.i = options.hasMinimumFractionDigits ? static_cast<jint>(options.minimumFractionDigits) : -1}, {.i = options.hasMaximumFractionDigits ? static_cast<jint>(options.maximumFractionDigits) : -1}, {.l = currency.get()}, {.z = Jni::toBoolean(options.grouping)}, {.i = groupingDigits}}), language);
 }
 
 std::string_view Formatter::formatDate(std::string_view language, std::int64_t seconds, const Client::DateOptions& options) {

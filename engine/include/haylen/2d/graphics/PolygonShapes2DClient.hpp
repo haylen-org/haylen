@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `303ecf5afbe6f8ef8c67e2ebb85e7e6c3f0cb974cc67329ca1d7f337bf8f7af7`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `445bf9bece9fd4819cac8b5160c684e5f6a0faafca1964efb2f6d8304615b0e6`.
 #pragma once
 
 #include <array>
@@ -35,7 +35,9 @@ class PolygonShapes2DClient final {
         static constexpr std::string_view kTypeName = "haylen.graphics2d.PolygonShapes2D.Vertex";
 
         haylen::math::Vec2 position{};
+        bool hasRounding{};
         float rounding{};
+        bool hasSmoothing{};
         float smoothing{};
         const HaylenStruct* next = nullptr;
 
@@ -44,14 +46,18 @@ class PolygonShapes2DClient final {
             result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
+            result.hasRounding = value.hasRounding;
             result.rounding = value.rounding;
+            result.hasSmoothing = value.hasSmoothing;
             result.smoothing = value.smoothing;
             return result;
         }
         [[nodiscard]] static Vertex fromC(const HaylenGraphics2DPolygonShapes2DVertex& value) noexcept {
             Vertex result;
             result.position = haylen::core::ContractValues::fromC(value.position);
+            result.hasRounding = value.hasRounding;
             result.rounding = value.rounding;
+            result.hasSmoothing = value.hasSmoothing;
             result.smoothing = value.smoothing;
             result.next = value.header.next;
             return result;
@@ -67,6 +73,7 @@ class PolygonShapes2DClient final {
         std::uint32_t points{};
         float innerRadius{};
         float rounding{};
+        bool hasInnerRounding{};
         float innerRounding{};
         float smoothing{};
         float rotation{};
@@ -81,6 +88,7 @@ class PolygonShapes2DClient final {
             result.points = value.points;
             result.innerRadius = value.innerRadius;
             result.rounding = value.rounding;
+            result.hasInnerRounding = value.hasInnerRounding;
             result.innerRounding = value.innerRounding;
             result.smoothing = value.smoothing;
             result.rotation = value.rotation;
@@ -94,6 +102,7 @@ class PolygonShapes2DClient final {
             result.points = value.points;
             result.innerRadius = value.innerRadius;
             result.rounding = value.rounding;
+            result.hasInnerRounding = value.hasInnerRounding;
             result.innerRounding = value.innerRounding;
             result.smoothing = value.smoothing;
             result.rotation = value.rotation;

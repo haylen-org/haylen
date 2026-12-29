@@ -100,13 +100,13 @@ Formatter::Compacted Formatter::compact(const Locale::Compact* scale, const Deci
 // A minimum without a maximum raises the maximum to it, and a maximum without a minimum lowers the minimum to it.
 Formatter::Digits Formatter::chooseDigits(const Client::NumberOptions& options, Digits fallback) {
     Digits digits = fallback;
-    if (options.minimumFractionDigits >= 0) {
-        digits.minimum = options.minimumFractionDigits;
+    if (options.hasMinimumFractionDigits) {
+        digits.minimum = static_cast<int>(options.minimumFractionDigits);
         digits.maximum = std::max(digits.maximum, digits.minimum);
     }
 
-    if (options.maximumFractionDigits >= 0) {
-        digits.maximum = options.maximumFractionDigits;
+    if (options.hasMaximumFractionDigits) {
+        digits.maximum = static_cast<int>(options.maximumFractionDigits);
         digits.minimum = std::min(digits.minimum, digits.maximum);
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fa74b6165cc287e500a7c177600216af4dc018de8e12d7c795257a27a6472e93`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0d695defa2e5526013b644c7c05b0cbe9affd4feb34cf688fa560fdb345afdae`.
 #pragma once
 
 #include <cstddef>
@@ -251,7 +251,7 @@ class ScriptedTrackingProvider final : public haylen::xr::TrackingProvider, publ
     }
 
     static void pushGpuPlatformFrame(lua_State* L, const haylen::gpu::PlatformFrame& value) {
-        lua_createtable(L, 0, 15);
+        lua_createtable(L, 0, 17);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.handle);
@@ -270,6 +270,8 @@ class ScriptedTrackingProvider final : public haylen::xr::TrackingProvider, publ
         lua_setfield(L, -2, "stride");
         haylen::lua::Stack::push(L, value.offset);
         lua_setfield(L, -2, "offset");
+        haylen::lua::Stack::push(L, value.hasChromaHandle);
+        lua_setfield(L, -2, "hasChromaHandle");
         haylen::lua::Stack::push(L, value.chromaHandle);
         lua_setfield(L, -2, "chromaHandle");
         haylen::lua::Stack::push(L, value.chromaStride);
@@ -278,6 +280,8 @@ class ScriptedTrackingProvider final : public haylen::xr::TrackingProvider, publ
         lua_setfield(L, -2, "chromaOffset");
         haylen::lua::Stack::push(L, value.modifier);
         lua_setfield(L, -2, "modifier");
+        haylen::lua::Stack::push(L, value.hasFence);
+        lua_setfield(L, -2, "hasFence");
         haylen::lua::Stack::push(L, value.fence);
         lua_setfield(L, -2, "fence");
         haylen::lua::Stack::push(L, value.fenceValue);

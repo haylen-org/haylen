@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `26a2a8b86fa607805b5b2e8949926d8c2627158251988d71054b72817f05165d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `2bbd5a82362918474a6e31cc90224439ffe92a6a3357af19451a9e9b27a166ee`.
 #pragma once
 
 #include <array>
@@ -845,7 +845,8 @@ class Simulation2DClient final {
         std::span<const HaylenVec2> points{};
         std::span<const HaylenVec2> normals{};
         float radius{};
-        std::int32_t child{};
+        bool hasChild{};
+        std::uint32_t child{};
         Simulation2DClient::Filter filter{};
         bool sensor{};
         haylen::math::Rect2D bounds{};
@@ -863,6 +864,7 @@ class Simulation2DClient final {
             result.normals = value.normals.data();
             result.normalsCount = value.normals.size();
             result.radius = value.radius;
+            result.hasChild = value.hasChild;
             result.child = value.child;
             result.filter = Simulation2DClient::Filter::toC(value.filter);
             result.sensor = value.sensor;
@@ -877,6 +879,7 @@ class Simulation2DClient final {
             result.points = value.pointsCount == 0 ? std::span<const HaylenVec2>() : std::span<const HaylenVec2>(value.points, value.pointsCount);
             result.normals = value.normalsCount == 0 ? std::span<const HaylenVec2>() : std::span<const HaylenVec2>(value.normals, value.normalsCount);
             result.radius = value.radius;
+            result.hasChild = value.hasChild;
             result.child = value.child;
             result.filter = Simulation2DClient::Filter::fromC(value.filter);
             result.sensor = value.sensor;
@@ -1154,7 +1157,8 @@ class Simulation2DClient final {
 
         bool found{};
         HaylenHandle body{};
-        std::int32_t child{};
+        bool hasChild{};
+        std::uint32_t child{};
         haylen::math::Vec2 point{};
         haylen::math::Vec2 normal{};
         float distance{};
@@ -1166,6 +1170,7 @@ class Simulation2DClient final {
             result.header.next = value.next;
             result.found = value.found;
             result.body = value.body;
+            result.hasChild = value.hasChild;
             result.child = value.child;
             result.point = haylen::core::ContractValues::toC(value.point);
             result.normal = haylen::core::ContractValues::toC(value.normal);
@@ -1176,6 +1181,7 @@ class Simulation2DClient final {
             Hit result;
             result.found = value.found;
             result.body = value.body;
+            result.hasChild = value.hasChild;
             result.child = value.child;
             result.point = haylen::core::ContractValues::fromC(value.point);
             result.normal = haylen::core::ContractValues::fromC(value.normal);

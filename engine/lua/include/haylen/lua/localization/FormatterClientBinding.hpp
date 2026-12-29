@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0cc02b55a3f6d9be90b5d8ce56e55661f7a7372db9fc58feefedb67d3eeea41d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2be57286b68be973a46bdc39dd22db3a56fe2bf731a2bbea0f215a2a71ecb939`.
 #pragma once
 
 #include <array>
@@ -161,8 +161,10 @@ class FormatterClientBinding final {
         const int table = lua_absindex(L, index);
         haylen::localization::FormatterClient::NumberOptions result;
         haylen::lua::ContractValues::readField(L, table, "style", [&] { result.style = haylen::lua::Stack::read<haylen::localization::FormatterClient::NumberStyle>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "minimumFractionDigits", [&] { result.minimumFractionDigits = haylen::lua::Stack::read<std::int32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "maximumFractionDigits", [&] { result.maximumFractionDigits = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hasMinimumFractionDigits", [&] { result.hasMinimumFractionDigits = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "minimumFractionDigits", [&] { result.minimumFractionDigits = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hasMaximumFractionDigits", [&] { result.hasMaximumFractionDigits = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maximumFractionDigits", [&] { result.maximumFractionDigits = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "currency", [&] { result.currency = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "grouping", [&] { result.grouping = haylen::lua::Stack::read<bool>(L, -1); });
         return result;

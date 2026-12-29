@@ -43,8 +43,8 @@
             },
             {
               "name": "count",
-              "type": "i32",
-              "documentation": "How many times a repeating timer fires, or -1 to fire until it is cancelled. A timer that fires once ignores it."
+              "type": "u32",
+              "documentation": "How many times a repeating timer fires, or 0 to fire until it is cancelled. A timer that fires once ignores it."
             },
             {
               "name": "owner",

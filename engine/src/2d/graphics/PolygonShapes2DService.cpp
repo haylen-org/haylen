@@ -83,20 +83,16 @@ math::RoundedPolygon2D::Description PolygonShapes2DService::toDescription(const 
         description.innerRadius = polygon.innerRadius;
     }
 
-    // clang-format off
-    const auto toShare = [](float value) -> std::optional<float> {
-        return value < 0.0F ? std::nullopt : std::optional<float>(value);
-    };
-    // clang-format on
+    const auto toShare = [](bool has, float value) { return has ? std::optional(value) : std::nullopt; };
     description.rounding = polygon.rounding;
-    description.innerRounding = toShare(polygon.innerRounding);
+    description.innerRounding = toShare(polygon.hasInnerRounding, polygon.innerRounding);
     description.smoothing = polygon.smoothing;
     description.rotation = polygon.rotation;
     if (description.kind == Kind::Custom) {
         description.vertices.reserve(polygon.vertices.size());
         for (const HaylenGraphics2DPolygonShapes2DVertex& item : polygon.vertices) {
             const PolygonShapes2DClient::Vertex vertex = PolygonShapes2DClient::Vertex::fromC(item);
-            description.vertices.push_back({.position = vertex.position, .rounding = toShare(vertex.rounding), .smoothing = toShare(vertex.smoothing)});
+            description.vertices.push_back({.position = vertex.position, .rounding = toShare(vertex.hasRounding, vertex.rounding), .smoothing = toShare(vertex.hasSmoothing, vertex.smoothing)});
         }
     }
 

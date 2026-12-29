@@ -3,8 +3,8 @@
 #include "core/PendingCallbacks.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LifetimeSource.hpp"
-#include "haylen/graphics/Device.hpp"
 #include "haylen/gpu/PixelLayout.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ReadbacksProvider.hpp"
 
 namespace haylen::core {

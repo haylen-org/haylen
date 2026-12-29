@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `3b674715ab4d620339359013d3a74659faf80b45ca2a5c5a28a88fd6b7f014df`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8b8ff80997e973c56f138cafbd4a84a34ee3e31fe4c6baae4a72db52ea04a02a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -300,8 +300,10 @@ static const uint64_t HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_WHEEL_TYPE = 0x0
 // A differential of a wheeled vehicle.
 typedef struct HaylenPhysics3DWheeledVehicleMotion3DDifferential {
     HaylenStruct header;
-    int32_t leftWheel;
-    int32_t rightWheel;
+    bool hasLeftWheel;
+    uint32_t leftWheel;
+    bool hasRightWheel;
+    uint32_t rightWheel;
     float ratio;
     float leftRightSplit;
     float limitedSlipRatio;
@@ -897,7 +899,8 @@ typedef struct HaylenPhysics3DSimulation3DHit {
     HaylenVec3 normal;
     float fraction;
     float depth;
-    int32_t child;
+    bool hasChild;
+    uint32_t child;
 } HaylenPhysics3DSimulation3DHit;
 
 // The id of the type of `HaylenPhysics3DSimulation3DHit`, the hash of `haylen.physics3d.Simulation3D.Hit`.
@@ -1434,7 +1437,8 @@ typedef struct HaylenPhysics3DWorlds3DHit {
     HaylenStruct header;
     bool found;
     HaylenHandle body;
-    int32_t shape;
+    bool hasShape;
+    uint32_t shape;
     HaylenVec3 point;
     HaylenVec3 normal;
     float distance;
@@ -1448,7 +1452,8 @@ static const uint64_t HAYLEN_PHYSICS3D_WORLDS3D_HIT_TYPE = 0xFDEE7B650B17D5CFULL
 typedef struct HaylenPhysics3DWorlds3DShapeHit {
     HaylenStruct header;
     HaylenHandle body;
-    int32_t shape;
+    bool hasShape;
+    uint32_t shape;
     HaylenVec3 point;
     HaylenVec3 normal;
     float depth;

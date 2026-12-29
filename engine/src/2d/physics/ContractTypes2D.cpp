@@ -214,11 +214,11 @@ Simulation2D::Move ContractTypes2D::fromContract(const Simulation2DClient::Move&
 }
 
 Simulation2DClient::Hit ContractTypes2D::toContract(const Simulation2D::Hit& value) noexcept {
-    return {.found = true, .body = value.body, .child = fromChild(value.shape), .point = value.point, .normal = value.normal, .distance = value.distance};
+    return {.found = true, .body = value.body, .hasChild = value.shape.has_value(), .child = value.shape.value_or(0), .point = value.point, .normal = value.normal, .distance = value.distance};
 }
 
 Simulation2D::Hit ContractTypes2D::fromContract(const Simulation2DClient::Hit& value) noexcept {
-    return {.body = value.body, .shape = toChild(value.child), .point = value.point, .normal = value.normal, .distance = value.distance};
+    return {.body = value.body, .shape = toChild(value.hasChild, value.child), .point = value.point, .normal = value.normal, .distance = value.distance};
 }
 
 Simulation2D::BodyId ContractTypes2D::fromContract(const Simulation2DClient::BodyEntry& value) noexcept {
@@ -421,8 +421,10 @@ ContactFilter2DClient::Contact ContractTypes2D::toContract(const Simulation2D::C
     return {
         .first = value.first,
         .second = value.second,
-        .firstChild = fromChild(value.firstShape),
-        .secondChild = fromChild(value.secondShape),
+        .hasFirstChild = value.firstShape.has_value(),
+        .firstChild = value.firstShape.value_or(0),
+        .hasSecondChild = value.secondShape.has_value(),
+        .secondChild = value.secondShape.value_or(0),
         .normal = value.normal,
         .speed = value.speed,
         .points = std::span(points.data(), value.pointCount),
@@ -437,8 +439,8 @@ Simulation2D::Contact ContractTypes2D::fromContract(const ContactFilter2DClient:
     Simulation2D::Contact contact{
         .first = value.first,
         .second = value.second,
-        .firstShape = toChild(value.firstChild),
-        .secondShape = toChild(value.secondChild),
+        .firstShape = toChild(value.hasFirstChild, value.firstChild),
+        .secondShape = toChild(value.hasSecondChild, value.secondChild),
         .normal = value.normal,
         .speed = value.speed,
         .pointCount = value.points.size(),
@@ -464,7 +466,8 @@ Simulation2DClient::Part ContractTypes2D::toContract(const Simulation2D::Part& v
         .points = std::span(points.data(), value.pointCount),
         .normals = std::span(normals.data(), value.pointCount),
         .radius = value.radius,
-        .child = fromChild(value.shape),
+        .hasChild = value.shape.has_value(),
+        .child = value.shape.value_or(0),
         .filter = toContract(value.filter),
         .sensor = value.sensor,
         .bounds = value.bounds,
@@ -482,7 +485,7 @@ Simulation2D::Part ContractTypes2D::fromContract(const Simulation2DClient::Part&
         .kind = toEnum<Simulation2D::Part::Kind>(value.kind),
         .pointCount = value.points.size(),
         .radius = value.radius,
-        .shape = toChild(value.child),
+        .shape = toChild(value.hasChild, value.child),
         .filter = fromContract(value.filter),
         .sensor = value.sensor,
         .bounds = value.bounds,
@@ -524,16 +527,8 @@ void ContractTypes2D::appendBytes(void* user, const void* item) noexcept {
     // clang-format on
 }
 
-std::optional<std::uint32_t> ContractTypes2D::toChild(std::int32_t value) noexcept {
-    if (value < 0) {
-        return std::nullopt;
-    }
-
-    return static_cast<std::uint32_t>(value);
-}
-
-std::int32_t ContractTypes2D::fromChild(std::optional<std::uint32_t> value) noexcept {
-    return value ? static_cast<std::int32_t>(*value) : -1;
+std::optional<std::uint32_t> ContractTypes2D::toChild(bool has, std::uint32_t value) noexcept {
+    return has ? std::optional(value) : std::nullopt;
 }
 
 // A speed that the backend chooses crosses as a negative one, which no set speed of the world is.

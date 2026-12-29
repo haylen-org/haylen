@@ -539,11 +539,13 @@
         {"name": "range", "type": "enum<ColorRange>", "documentation": "The range of the values of a frame of video, which only a buffer of Android may leave `unknown`, while the colors of the other formats ignore it."},
         {"name": "stride", "type": "u32", "documentation": "The bytes from the start of one row of the first plane of a DMA-BUF to the start of the next, and 0 for the other kinds."},
         {"name": "offset", "type": "u32", "documentation": "The bytes before the first pixel of the first plane of a DMA-BUF, and 0 for the other kinds."},
-        {"name": "chromaHandle", "type": "i64", "documentation": "The file descriptor of the chroma plane of a DMA-BUF of video, and -1 where it shares the file descriptor of `handle` and for the other kinds."},
+        {"name": "hasChromaHandle", "type": "bool", "documentation": "Whether the chroma plane of a DMA-BUF of video has a file descriptor of its own, while the planes of one without it share the file descriptor of `handle`."},
+        {"name": "chromaHandle", "type": "i64", "documentation": "The file descriptor of the chroma plane of a DMA-BUF of video, while `hasChromaHandle` tells that it has one."},
         {"name": "chromaStride", "type": "u32", "documentation": "The bytes from the start of one row of the chroma plane of a DMA-BUF of video to the start of the next, and 0 for the other kinds."},
         {"name": "chromaOffset", "type": "u32", "documentation": "The bytes before the chroma plane of a DMA-BUF of video in its file, and 0 for the other kinds."},
         {"name": "modifier", "type": "u64", "documentation": "The format modifier of the layout of a DMA-BUF, and 0 for linear rows and the other kinds."},
-        {"name": "fence", "type": "i64", "documentation": "What the GPU waits for before it reads the frame, -1 for a frame that its producer finished: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the engine let go of the frame."},
+        {"name": "hasFence", "type": "bool", "documentation": "Whether the GPU waits for `fence` before it reads the frame, while a frame without one is a frame that its producer finished."},
+        {"name": "fence", "type": "i64", "documentation": "What the GPU waits for before it reads the frame, while `hasFence` tells that there is one: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the engine let go of the frame."},
         {"name": "fenceValue", "type": "u64", "documentation": "The value that a shared fence of Direct3D reaches once the frame is done, and 0 for the other fences."}
       ]
     },
@@ -2439,7 +2441,8 @@
           "fields": [
             {"name": "id", "type": "u32", "documentation": "The id that the device gives the buffer."},
             {"name": "buffer", "type": "u64", "documentation": "The buffer of the platform, such as an `AHardwareBuffer` on Android."},
-            {"name": "fence", "type": "i32", "documentation": "The file descriptor of the fence that signals once the GPU drew it, which the platform takes, or -1."},
+            {"name": "hasFence", "type": "bool", "documentation": "Whether a fence signals once the GPU drew the buffer."},
+            {"name": "fence", "type": "i32", "documentation": "The file descriptor of the fence, which the platform takes, while `hasFence` tells that there is one."},
             {"name": "turns", "type": "i32", "documentation": "The quarter turns of the buffer from the window."},
             {"name": "width", "type": "i32", "documentation": "The width before the turn."},
             {"name": "height", "type": "i32", "documentation": "The height before the turn."},

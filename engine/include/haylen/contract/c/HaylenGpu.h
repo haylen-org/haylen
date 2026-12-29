@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `1711263cf5629567a4a7721aaeb758ad38793d56157aeb3ed395591925832b38`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `fc6237bf6b05c2daab1cdb40794408db72eb6d6768a99b1781393fbeaa1564ee`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -184,10 +184,12 @@ typedef struct HaylenGpuPlatformFrame {
     uint32_t range;
     uint32_t stride;
     uint32_t offset;
+    bool hasChromaHandle;
     int64_t chromaHandle;
     uint32_t chromaStride;
     uint32_t chromaOffset;
     uint64_t modifier;
+    bool hasFence;
     int64_t fence;
     uint64_t fenceValue;
 } HaylenGpuPlatformFrame;
@@ -979,6 +981,7 @@ typedef struct HaylenGpuWindowTransactionsFrame {
     HaylenStruct header;
     uint32_t id;
     uint64_t buffer;
+    bool hasFence;
     int32_t fence;
     int32_t turns;
     int32_t width;

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 566 of the contract.
+The engine follows version 567 of the contract.
 
 ## The context ai
 
@@ -665,7 +665,8 @@ A bone of a skeleton.
 | Field | Type | Description |
 | --- | --- | --- |
 | `name` | `string` | The name of the bone, which is unique in its skeleton and stays valid during the call that hands it over. |
-| `parent` | `i64` | The index of the parent, which is lower than the index of the bone, or -1 for the root. |
+| `hasParent` | `bool` | Whether the bone has a parent, while one without it is the root. |
+| `parent` | `u64` | The index of the parent, which is lower than the index of the bone, while `hasParent` tells that it has one. |
 | `rest` | `struct<Skeleton2D.Transform>` | The transform of the bone at rest, in the space of its parent. |
 | `length` | `f32` | The length of the bone along its x axis, in pixels, or 0 for a bone without one. |
 
@@ -1006,7 +1007,8 @@ A bone of a skeleton.
 | Field | Type | Description |
 | --- | --- | --- |
 | `name` | `string` | The name of the bone, which is unique in its skeleton and stays valid during the call that received the skeleton. |
-| `parent` | `i64` | The index of the parent, which is lower than the index of the bone, or -1 for a root. |
+| `hasParent` | `bool` | Whether the bone has a parent, while one without it is a root. |
+| `parent` | `u64` | The index of the parent, which is lower than the index of the bone, while `hasParent` tells that it has one. |
 | `rest` | `struct<Skeleton3D.Transform>` | The transform of the bone at rest, in the space of its parent. |
 
 ### `haylen.animation3d.ModifierPose3D`
@@ -4050,7 +4052,8 @@ What an accessor holds, as the file declares it.
 | `components` | `u32` | The numbers of each element, such as 3 for `VEC3`. |
 | `normalized` | `bool` | Whether its integers stand for the numbers from 0 to 1 or from -1 to 1. |
 | `count` | `u64` | The number of its elements. |
-| `bufferView` | `i64` | The buffer view that holds its bytes, or -1 for an accessor without bytes, such as one that the extension fills. |
+| `hasBufferView` | `bool` | Whether a buffer view holds its bytes, while an accessor without one has no bytes, such as one that the extension fills. |
+| `bufferView` | `u64` | The buffer view that holds its bytes, while `hasBufferView` tells that it has one. |
 | `byteOffset` | `u64` | Where its bytes start in the buffer view. |
 
 ### `haylen.gltf.ExtensionReader3D`
@@ -4661,11 +4664,13 @@ A frame in a buffer of the platform on the GPU, which the device samples without
 | `range` | `enum<ColorRange>` | The range of the values of a frame of video, which only a buffer of Android may leave `unknown`, while the colors of the other formats ignore it. |
 | `stride` | `u32` | The bytes from the start of one row of the first plane of a DMA-BUF to the start of the next, and 0 for the other kinds. |
 | `offset` | `u32` | The bytes before the first pixel of the first plane of a DMA-BUF, and 0 for the other kinds. |
-| `chromaHandle` | `i64` | The file descriptor of the chroma plane of a DMA-BUF of video, and -1 where it shares the file descriptor of `handle` and for the other kinds. |
+| `hasChromaHandle` | `bool` | Whether the chroma plane of a DMA-BUF of video has a file descriptor of its own, while the planes of one without it share the file descriptor of `handle`. |
+| `chromaHandle` | `i64` | The file descriptor of the chroma plane of a DMA-BUF of video, while `hasChromaHandle` tells that it has one. |
 | `chromaStride` | `u32` | The bytes from the start of one row of the chroma plane of a DMA-BUF of video to the start of the next, and 0 for the other kinds. |
 | `chromaOffset` | `u32` | The bytes before the chroma plane of a DMA-BUF of video in its file, and 0 for the other kinds. |
 | `modifier` | `u64` | The format modifier of the layout of a DMA-BUF, and 0 for linear rows and the other kinds. |
-| `fence` | `i64` | What the GPU waits for before it reads the frame, -1 for a frame that its producer finished: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the engine let go of the frame. |
+| `hasFence` | `bool` | Whether the GPU waits for `fence` before it reads the frame, while a frame without one is a frame that its producer finished. |
+| `fence` | `i64` | What the GPU waits for before it reads the frame, while `hasFence` tells that there is one: a sync file descriptor of Android or Linux or the NT handle of a shared fence of Direct3D, which the producer closes once the engine let go of the frame. |
 | `fenceValue` | `u64` | The value that a shared fence of Direct3D reaches once the frame is done, and 0 for the other fences. |
 
 #### The struct `NativeHandles` of gpu
@@ -5599,7 +5604,8 @@ A frame that a buffer holds.
 | --- | --- | --- |
 | `id` | `u32` | The id that the device gives the buffer. |
 | `buffer` | `u64` | The buffer of the platform, such as an `AHardwareBuffer` on Android. |
-| `fence` | `i32` | The file descriptor of the fence that signals once the GPU drew it, which the platform takes, or -1. |
+| `hasFence` | `bool` | Whether a fence signals once the GPU drew the buffer. |
+| `fence` | `i32` | The file descriptor of the fence, which the platform takes, while `hasFence` tells that there is one. |
 | `turns` | `i32` | The quarter turns of the buffer from the window. |
 | `width` | `i32` | The width before the turn. |
 | `height` | `i32` | The height before the turn. |
@@ -6676,8 +6682,10 @@ A corner of a custom polygon.
 | Field | Type | Description |
 | --- | --- | --- |
 | `position` | `vec2` | The share of the width and of the height of the area where the corner lies, from (0, 0) at the top left to (1, 1) at the bottom right. |
-| `rounding` | `f32` | The rounding of the corner, or a number below 0 for the rounding of the polygon. |
-| `smoothing` | `f32` | The smoothing of the corner, or a number below 0 for the smoothing of the polygon. |
+| `hasRounding` | `bool` | Whether the corner has a rounding of its own, while one without it takes the rounding of the polygon. |
+| `rounding` | `f32` | The rounding of the corner. |
+| `hasSmoothing` | `bool` | Whether the corner has a smoothing of its own, while one without it takes the smoothing of the polygon. |
+| `smoothing` | `f32` | The smoothing of the corner. |
 
 #### The struct `PolygonShapes2D.Polygon` of graphics2d
 
@@ -6689,7 +6697,8 @@ A polygon whose corners round into arcs, without a size of its own.
 | `points` | `u32` | The corners of a regular polygon or the outer corners of a star, from 3 to 128. The other kinds leave it out. |
 | `innerRadius` | `f32` | The radius of the inner corners of a star as a share of its outer radius, above 0 and at most 1. The other kinds leave it out. |
 | `rounding` | `f32` | The radius of the corners as a share of half the shorter side of the area, which shrinks where two corners do not fit the side between them. A circle and a pill leave it out. |
-| `innerRounding` | `f32` | The rounding of the inner corners of a star, or a number below 0 for the rounding of the polygon. |
+| `hasInnerRounding` | `bool` | Whether the inner corners of a star have a rounding of their own, while they take the rounding of the polygon without it. |
+| `innerRounding` | `f32` | The rounding of the inner corners of a star. |
 | `smoothing` | `f32` | The share of each arc, from 0 to 1, that turns into a curve that leaves the sides without a kink. |
 | `rotation` | `f32` | The clockwise turn of the outline around the middle of the area, in radians. |
 | `vertices` | `list<struct<Vertex>>` | The corners of a custom polygon around its outline, from 3 to 128, whose sides never cross. The other kinds leave them out. |
@@ -9827,8 +9836,10 @@ How `formatNumber` writes a number.
 | Field | Type | Description |
 | --- | --- | --- |
 | `style` | `enum<NumberStyle>` | The style of the number. |
-| `minimumFractionDigits` | `i32` | The fewest digits after the decimal mark, from 0 to 20, or -1 for the default of the style. |
-| `maximumFractionDigits` | `i32` | The most digits after the decimal mark, from 0 to 20 and not below the minimum, or -1 for the default of the style: 3 for decimals, 0 for percentages, the digits of the currency for amounts and the digits that the language shows for compact numbers. |
+| `hasMinimumFractionDigits` | `bool` | Whether the call names the fewest digits after the decimal mark, while the style picks them without it. |
+| `minimumFractionDigits` | `u32` | The fewest digits after the decimal mark, from 0 to 20, while `hasMinimumFractionDigits` tells that the call names them. |
+| `hasMaximumFractionDigits` | `bool` | Whether the call names the most digits after the decimal mark, while the style picks them without it: 3 for decimals, 0 for percentages, the digits of the currency for amounts and the digits that the language shows for compact numbers. |
+| `maximumFractionDigits` | `u32` | The most digits after the decimal mark, from 0 to 20 and not below the minimum, while `hasMaximumFractionDigits` tells that the call names them. |
 | `currency` | `string` | The ISO 4217 code of the currency of an amount, such as `EUR`. |
 | `grouping` | `bool` | Whether the digits of large numbers are grouped, such as `1,000`. |
 
@@ -12610,8 +12621,10 @@ A contact of two bodies, whose handles are 0 for a part that is gone. An event o
 | --- | --- | --- |
 | `first` | `handle<Body>` | The first body. |
 | `second` | `handle<Body>` | The second body. |
-| `firstChild` | `i32` | The child of the compound of the first body that touches, or -1. |
-| `secondChild` | `i32` | The child of the compound of the second body that touches, or -1. |
+| `hasFirstChild` | `bool` | Whether the first body touches with a child of a compound. |
+| `firstChild` | `u32` | The child of the compound of the first body that touches. |
+| `hasSecondChild` | `bool` | Whether the second body touches with a child of a compound. |
+| `secondChild` | `u32` | The child of the compound of the second body that touches. |
 | `normal` | `vec2` | The direction from the first body to the second. |
 | `speed` | `f32` | The speed of the approach. |
 | `points` | `list<struct<ContactPoint>>` | The points where the bodies touch. |
@@ -13200,7 +13213,8 @@ A part of a body: the center of a circle, the two centers of a capsule, the ends
 | `points` | `list<vec2>` | The points of the part. |
 | `normals` | `list<vec2>` | The normals of the sides of a polygon, one for each point. |
 | `radius` | `f32` | The radius. |
-| `child` | `i32` | The child of the compound of the body that made the part, or -1. |
+| `hasChild` | `bool` | Whether a child of a compound made the part. |
+| `child` | `u32` | The child of the compound of the body that made the part. |
 | `filter` | `struct<Filter>` | The filter of the part. |
 | `sensor` | `bool` | Whether the part is a sensor. |
 | `bounds` | `rect` | The bounds of the part in the world. |
@@ -13302,7 +13316,8 @@ A hit of a cast and how far along the cast it lies.
 | --- | --- | --- |
 | `found` | `bool` | Whether the cast hit something. |
 | `body` | `handle<Body>` | The body that the cast hit. |
-| `child` | `i32` | The child of the compound that the cast hit, or -1. |
+| `hasChild` | `bool` | Whether the cast hit a child of a compound. |
+| `child` | `u32` | The child of the compound that the cast hit. |
 | `point` | `vec2` | The point of the hit. |
 | `normal` | `vec2` | The normal of the surface at the hit. |
 | `distance` | `f32` | How far along the cast the hit lies. |
@@ -14011,7 +14026,8 @@ Where a ray or a moving shape met the surface of a body.
 | --- | --- | --- |
 | `found` | `bool` | Whether it met one, while the other fields of a miss are zero. |
 | `body` | `handle<Simulation2D.Body>` | The body. |
-| `shape` | `i32` | The child of the compound of the body that it met, or -1 for a body of another shape. |
+| `hasShape` | `bool` | Whether it met a child of a compound, while a body of another shape has none. |
+| `shape` | `u32` | The child of the compound of the body that it met. |
 | `point` | `vec2` | The point of the surface. |
 | `normal` | `vec2` | The normal of the surface. |
 | `distance` | `f32` | How far along the cast the hit lies, in world units. |
@@ -14026,8 +14042,10 @@ What two bodies, or a joint, did in a step.
 | `kind` | `enum<EventKind>` | What happened. |
 | `first` | `handle<Simulation2D.Body>` | The first body, which is the sensor of an event of a sensor. |
 | `second` | `handle<Simulation2D.Body>` | The second body, which is the visitor of a sensor, or 0 for a broken joint to the world. |
-| `firstShape` | `i32` | The child of the compound of the first body that met, or -1 for a body of another shape. |
-| `secondShape` | `i32` | The child of the compound of the second body that met, or -1. |
+| `hasFirstShape` | `bool` | Whether the first body met with a child of a compound, while a body of another shape has none. |
+| `firstShape` | `u32` | The child of the compound of the first body that met. |
+| `hasSecondShape` | `bool` | Whether the second body met with a child of a compound, while a body of another shape has none. |
+| `secondShape` | `u32` | The child of the compound of the second body that met. |
 | `normal` | `vec2` | The normal of the contact, which points from the first body toward the second, and zero for an event without a contact. |
 | `speed` | `f32` | How fast the bodies closed in along the normal. |
 | `points` | `list<struct<ContactFilter2D.ContactPoint>>` | The points where the bodies touch. |
@@ -14434,8 +14452,10 @@ A differential of a wheeled vehicle.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `leftWheel` | `i32` | The left wheel, or -1. |
-| `rightWheel` | `i32` | The right wheel, or -1. |
+| `hasLeftWheel` | `bool` | Whether the differential drives a left wheel. |
+| `leftWheel` | `u32` | The left wheel. |
+| `hasRightWheel` | `bool` | Whether the differential drives a right wheel. |
+| `rightWheel` | `u32` | The right wheel. |
 | `ratio` | `f32` | The ratio. |
 | `leftRightSplit` | `f32` | The share of the left wheel. |
 | `limitedSlipRatio` | `f32` | The limit of the slip between the wheels. |
@@ -15326,7 +15346,8 @@ A hit of a query, where a cast fills the fraction along its length and an overla
 | `normal` | `vec3` | The normal. |
 | `fraction` | `f32` | The fraction along the cast. |
 | `depth` | `f32` | The depth of an overlap. |
-| `child` | `i32` | The child of a compound, or -1. |
+| `hasChild` | `bool` | Whether it hit a child of a compound. |
+| `child` | `u32` | The child of a compound. |
 
 #### The struct `Simulation3D.ShapeCast` of physics3d
 
@@ -16095,7 +16116,8 @@ Where a ray or a moving shape met the surface of a body.
 | --- | --- | --- |
 | `found` | `bool` | Whether it met one, while the other fields of a miss are zero. |
 | `body` | `handle<Simulation3D.Body>` | The body. |
-| `shape` | `i32` | The child of the compound of the body that it met, or -1 for a body of another shape. |
+| `hasShape` | `bool` | Whether it met a child of a compound, while a body of another shape has none. |
+| `shape` | `u32` | The child of the compound of the body that it met. |
 | `point` | `vec3` | The point of the surface. |
 | `normal` | `vec3` | The normal of the surface. |
 | `distance` | `f32` | How far along the cast the hit lies, in meters. |
@@ -16108,7 +16130,8 @@ Where a shape that stands still overlaps a body.
 | Field | Type | Description |
 | --- | --- | --- |
 | `body` | `handle<Simulation3D.Body>` | The body. |
-| `shape` | `i32` | The child of the compound of the body, or -1. |
+| `hasShape` | `bool` | Whether it touches a child of a compound. |
+| `shape` | `u32` | The child of the compound of the body. |
 | `point` | `vec3` | The deepest point on the body. |
 | `normal` | `vec3` | The way out of the body. |
 | `depth` | `f32` | How deep the shape reaches, in meters. |
@@ -17738,8 +17761,9 @@ An event, whose fields beyond `type` carry what its type tells.
 | `text` | `string` | The text of the field that a `textEdited` event reports, or the whole value that a `textAutofilled` event gives the field. |
 | `selectionStart` | `i32` | The start of the selection of the field, in code points of the text. |
 | `selectionEnd` | `i32` | The end of the selection of the field, in code points of the text. |
-| `compositionStart` | `i32` | The start of the text that an input method composes, in code points of the text, or -1 without one. |
-| `compositionEnd` | `i32` | The end of the text that an input method composes, in code points of the text, or -1 without one. |
+| `composing` | `bool` | Whether an input method composes a part of the text. |
+| `compositionStart` | `i32` | The start of the text that an input method composes, in code points of the text, while `composing` is true. |
+| `compositionEnd` | `i32` | The end of the text that an input method composes, in code points of the text, while `composing` is true. |
 | `textAction` | `enum<TextAction>` | The action of a `textAction` event. |
 | `textCommand` | `enum<TextInput.EditCommand>` | The command of a `textCommand` event. |
 | `keyboardFrame` | `rect` | The area that the on-screen keyboard covers, which is empty while it is hidden. |
@@ -19850,7 +19874,8 @@ A point of the wood of a tree.
 | Field | Type | Description |
 | --- | --- | --- |
 | `position` | `vec3` | The place in meters. |
-| `parent` | `i32` | The place in the list of the point that it grew from, which stands before it, or -1 for one that grew from the ground. |
+| `hasParent` | `bool` | Whether it grew from another point, while one without a parent grew from the ground. |
+| `parent` | `u32` | The place in the list of the point that it grew from, which stands before it. |
 | `radius` | `f32` | The radius of the wood in meters. |
 
 #### The struct `Generators3D.TreeLeaf` of procedural3d
@@ -21609,7 +21634,7 @@ How a timer runs.
 | `processMode` | `enum<core.ProcessMode>` | How the timer behaves while the game is paused, where `inherit` follows the `parent`, or counts as `pausable` without one. |
 | `parent` | `taken object<core.ProcessModeSource> or none` | The mode that a timer of the mode `inherit` follows, such as the mode of the scene that owns it, which the service releases once the timer ended, or none for a timer without a parent. |
 | `unscaled` | `bool` | Whether the timer counts real time, ignoring the time scale. |
-| `count` | `i32` | How many times a repeating timer fires, or -1 to fire until it is cancelled. A timer that fires once ignores it. |
+| `count` | `u32` | How many times a repeating timer fires, or 0 to fire until it is cancelled. A timer that fires once ignores it. |
 | `owner` | `owner` | The owner whose end cancels the timer before it would fire again, or 0. |
 
 ## The context tweens
@@ -22587,7 +22612,8 @@ An event that a node of a GUI reported, valid while the listener runs.
 | `value` | `variant` | A map of the fields of the event by their names, such as the `checked` of a checkbox, which is empty for an event without any. An enum is the name of its value. |
 | `part` | `string` | The id of the node in the template of its cell, or an empty text for a node outside the cells of a collection. |
 | `item` | `string` | The id of the item that the cell shows, or an empty text. |
-| `index` | `i32` | The place of that item in the collection, or -1 for a node outside the cells and for a cell without an item. |
+| `hasIndex` | `bool` | Whether the event comes from a cell with an item, while a node outside the cells and a cell without an item have none. |
+| `index` | `u32` | The place of that item in the collection. |
 | `cellType` | `string` | The type of the cell, or an empty text. |
 
 ### `haylen.ui.Surfaces`

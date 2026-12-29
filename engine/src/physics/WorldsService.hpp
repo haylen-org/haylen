@@ -285,7 +285,7 @@ template <typename Types> class WorldsService : public Types::Provider {
     }
 
     template <typename Found> [[nodiscard]] static Hit toHit(const Found& found) {
-        return {.found = true, .body = found.body.getId(), .shape = Types::toShapeIndex(found.shape), .point = found.hit.point, .normal = found.hit.normal, .distance = found.hit.distance, .fraction = found.hit.fraction};
+        return {.found = true, .body = found.body.getId(), .hasShape = found.shape.has_value(), .shape = found.shape.value_or(0), .point = found.hit.point, .normal = found.hit.normal, .distance = found.hit.distance, .fraction = found.hit.fraction};
     }
 
     // Runs a cast that fills a list of hits and writes them into the sink, as `query` does for bodies.

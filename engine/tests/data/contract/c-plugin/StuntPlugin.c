@@ -41,7 +41,8 @@ static HaylenResult stuntMakeSkeleton(const StuntState* state, HaylenHandle* ske
     for (int index = 0; index < STUNT_BONES; ++index) {
         bones[index].header.type = HAYLEN_ANIMATION3D_SKELETON3D_BONE_TYPE;
         bones[index].name = stuntText(index == 0 ? "trunk" : "head");
-        bones[index].parent = index - 1;
+        bones[index].hasParent = index > 0;
+        bones[index].parent = index > 0 ? (uint64_t)index - 1U : 0U;
         bones[index].rest.header.type = HAYLEN_ANIMATION3D_SKELETON3D_TRANSFORM_TYPE;
         bones[index].rest.position.y = index == 0 ? 0.0F : 0.5F;
         bones[index].rest.rotation.w = 1.0F;

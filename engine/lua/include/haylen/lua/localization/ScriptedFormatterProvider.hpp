@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `63484ef950376f969ec7637899a85373e40c4cbea2b0d12e58787eddb90b6a0f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `56b0390eed5bf350e23fac95012ef1cba4e18b91f62828c573b967bf55da2172`.
 #pragma once
 
 #include <cstddef>
@@ -146,11 +146,15 @@ class ScriptedFormatterProvider final : public haylen::localization::FormatterPr
     }
 
     static void pushLocalizationFormatterNumberOptions(lua_State* L, const haylen::localization::FormatterClient::NumberOptions& value) {
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 7);
         haylen::lua::Stack::push(L, value.style);
         lua_setfield(L, -2, "style");
+        haylen::lua::Stack::push(L, value.hasMinimumFractionDigits);
+        lua_setfield(L, -2, "hasMinimumFractionDigits");
         haylen::lua::Stack::push(L, value.minimumFractionDigits);
         lua_setfield(L, -2, "minimumFractionDigits");
+        haylen::lua::Stack::push(L, value.hasMaximumFractionDigits);
+        lua_setfield(L, -2, "hasMaximumFractionDigits");
         haylen::lua::Stack::push(L, value.maximumFractionDigits);
         lua_setfield(L, -2, "maximumFractionDigits");
         haylen::lua::Stack::push(L, value.currency);

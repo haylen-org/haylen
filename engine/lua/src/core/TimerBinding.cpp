@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -32,16 +33,27 @@ std::optional<lua::Options> TimerBinding::findOptions(lua_State* L, int index, b
     return lua::Options::find(L, index, {repeating ? accepted : accepted.first(3)});
 }
 
+// Scripts write a negative count for a timer that repeats until it is cancelled, which the contract tells with 0.
+std::uint32_t TimerBinding::readCount(const lua::Options& fields) {
+    std::int32_t count = -1;
+    fields.read("count", count);
+    if (count == 0) {
+        throw std::invalid_argument("A repeating timer needs a positive count, or a negative count to repeat until it is cancelled.");
+    }
+
+    return count < 0 ? 0U : static_cast<std::uint32_t>(count);
+}
+
 // Shared by `timer.after(seconds, fn, options)` and `timer.every(seconds, fn, options)`, which return the handle of the timer. A timer with an owner holds its function through the owner and ends with it, and one that inherits its process mode follows the mode of its owner.
 int TimerBinding::start(lua_State* L, bool repeating) {
     const auto seconds = lua::Stack::read<double>(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     const std::optional<lua::Options> fields = findOptions(L, 3, repeating);
-    haylen::timers::TimersClient::Options options{.processMode = haylen::core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr};
+    haylen::timers::TimersClient::Options options{.processMode = haylen::core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = 0, .owner = 0, .next = nullptr};
     if (fields) {
         fields->read("processMode", options.processMode);
         fields->read("unscaled", options.unscaled);
-        fields->read("count", options.count);
+        options.count = readCount(*fields);
     }
 
     const int owner = lua::Owners::pushOwner(L, fields);
@@ -123,7 +135,7 @@ int TimerBinding::waitAsync(lua_State* L) {
     lua_settop(L, 2);
     const auto seconds = lua::Stack::read<double>(L, 1);
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kWaitFields, kCancelFields});
-    haylen::timers::TimersClient::Options options{.processMode = haylen::core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = -1, .owner = 0, .next = nullptr};
+    haylen::timers::TimersClient::Options options{.processMode = haylen::core::ProcessMode::Inherit, .parent = {}, .unscaled = false, .count = 0, .owner = 0, .next = nullptr};
     if (fields) {
         fields->read("processMode", options.processMode);
         fields->read("unscaled", options.unscaled);

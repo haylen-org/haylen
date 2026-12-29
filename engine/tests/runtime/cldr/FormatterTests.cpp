@@ -21,7 +21,7 @@ class CldrFormatterTest : public ::testing::Test {
 
     // The options of a number whose fraction digits its style decides.
     [[nodiscard]] static Client::NumberOptions styled(Client::NumberStyle style, std::string_view currency = {}) {
-        return {.style = style, .minimumFractionDigits = -1, .maximumFractionDigits = -1, .currency = currency, .grouping = true};
+        return {.style = style, .currency = currency, .grouping = true};
     }
 
     [[nodiscard]] std::string number(std::string_view language, double value, const Client::NumberOptions& options) {
@@ -54,9 +54,11 @@ TEST_F(CldrFormatterTest, WritesNumbersWithTheMarksOfALanguage) {
     EXPECT_EQ(number("en", -0.0001, decimal), "0");
 
     Client::NumberOptions digits = decimal;
+    digits.hasMaximumFractionDigits = true;
     digits.maximumFractionDigits = 2;
     EXPECT_EQ(number("en", 3.14159, digits), "3.14");
     digits = decimal;
+    digits.hasMinimumFractionDigits = true;
     digits.minimumFractionDigits = 2;
     EXPECT_EQ(number("en", 3, digits), "3.00");
     digits = decimal;
@@ -89,8 +91,10 @@ TEST_F(CldrFormatterTest, WritesCompactNumbersThatRoundIntoTheNextScale) {
 // A tie rounds away from zero, and the digits that count are the ones that people read, although the nearest binary number of 1.005 lies below it.
 TEST_F(CldrFormatterTest, RoundsTiesAwayFromZeroByTheDigitsThatPeopleRead) {
     Client::NumberOptions whole = styled(Client::NumberStyle::Decimal);
+    whole.hasMaximumFractionDigits = true;
     whole.maximumFractionDigits = 0;
     Client::NumberOptions cents = styled(Client::NumberStyle::Decimal);
+    cents.hasMaximumFractionDigits = true;
     cents.maximumFractionDigits = 2;
     EXPECT_EQ(number("en", 2.5, whole), "3");
     EXPECT_EQ(number("en", -2.5, whole), "-3");
@@ -106,7 +110,9 @@ TEST_F(CldrFormatterTest, RoundsTiesAwayFromZeroByTheDigitsThatPeopleRead) {
 
 TEST_F(CldrFormatterTest, RefusesNumbersAndDigitsThatNoFormatterWrites) {
     Client::NumberOptions crossed = styled(Client::NumberStyle::Decimal);
+    crossed.hasMinimumFractionDigits = true;
     crossed.minimumFractionDigits = 3;
+    crossed.hasMaximumFractionDigits = true;
     crossed.maximumFractionDigits = 1;
     EXPECT_THROW(static_cast<void>(number("en", std::numeric_limits<double>::infinity(), styled(Client::NumberStyle::Decimal))), core::ContractError);
     EXPECT_THROW(static_cast<void>(number("en", 1, crossed)), core::ContractError);

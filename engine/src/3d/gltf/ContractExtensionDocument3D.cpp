@@ -65,7 +65,8 @@ ExtensionDocument3DClient::Accessor ContractExtensionDocument3D::getAccessor(std
         .components = static_cast<std::uint32_t>(found.getComponentCount()),
         .normalized = found.normalized,
         .count = found.count,
-        .bufferView = found.bufferView ? static_cast<std::int64_t>(*found.bufferView) : -1,
+        .hasBufferView = found.bufferView.has_value(),
+        .bufferView = found.bufferView.value_or(0),
         .byteOffset = found.byteOffset,
     };
 }

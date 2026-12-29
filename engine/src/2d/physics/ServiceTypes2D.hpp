@@ -76,20 +76,16 @@ struct ServiceTypes2D {
         return {&world, joint};
     }
 
-    [[nodiscard]] static std::int32_t toShapeIndex(std::optional<std::uint32_t> shape) noexcept {
-        return shape ? static_cast<std::int32_t>(*shape) : -1;
-    }
-
     [[nodiscard]] static PointOfC toPoint(const ContactPoint2D& point) noexcept {
         return ContactFilter2DClient::ContactPoint::toC({.point = point.point, .separation = point.separation, .normalImpulse = point.normalImpulse, .tangentImpulse = point.tangentImpulse});
     }
 
     [[nodiscard]] static Worlds2DClient::Event toEvent(const ContactEvent2D& contact) noexcept {
-        return {.first = contact.first.getId(), .second = contact.second.getId(), .firstShape = toShapeIndex(contact.firstShape), .secondShape = toShapeIndex(contact.secondShape), .normal = contact.normal, .speed = contact.speed};
+        return {.first = contact.first.getId(), .second = contact.second.getId(), .hasFirstShape = contact.firstShape.has_value(), .firstShape = contact.firstShape.value_or(0), .hasSecondShape = contact.secondShape.has_value(), .secondShape = contact.secondShape.value_or(0), .normal = contact.normal, .speed = contact.speed};
     }
 
     [[nodiscard]] static Worlds2DClient::Event toEvent(const SensorEvent2D& sensor) noexcept {
-        return {.first = sensor.sensor.getId(), .second = sensor.visitor.getId(), .firstShape = toShapeIndex(sensor.sensorShape), .secondShape = toShapeIndex(sensor.visitorShape)};
+        return {.first = sensor.sensor.getId(), .second = sensor.visitor.getId(), .hasFirstShape = sensor.sensorShape.has_value(), .firstShape = sensor.sensorShape.value_or(0), .hasSecondShape = sensor.visitorShape.has_value(), .secondShape = sensor.visitorShape.value_or(0)};
     }
 
     [[nodiscard]] static Place getPlace(const Body2D& body) {

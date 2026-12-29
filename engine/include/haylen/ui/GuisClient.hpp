@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `9dafa539659dab19a742279716a8057bb94ea1d5783c93568a5d6292efe1ecfb`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b2c7dbea256d7bdb0563a6d64d4dda24a143030a1515eeb56e8cbb0ebc008db0`.
 #pragma once
 
 #include <cstdint>
@@ -61,7 +61,8 @@ class GuisClient final {
         haylen::core::Variant value{};
         std::string_view part{};
         std::string_view item{};
-        std::int32_t index{};
+        bool hasIndex{};
+        std::uint32_t index{};
         std::string_view cellType{};
         const HaylenStruct* next = nullptr;
 
@@ -75,6 +76,7 @@ class GuisClient final {
             result.value = haylen::core::ContractValues::toC(value.value);
             result.part = haylen::core::ContractValues::toC(value.part);
             result.item = haylen::core::ContractValues::toC(value.item);
+            result.hasIndex = value.hasIndex;
             result.index = value.index;
             result.cellType = haylen::core::ContractValues::toC(value.cellType);
             return result;
@@ -87,6 +89,7 @@ class GuisClient final {
             result.value = haylen::core::ContractValues::fromC(value.value);
             result.part = haylen::core::ContractValues::fromC(value.part);
             result.item = haylen::core::ContractValues::fromC(value.item);
+            result.hasIndex = value.hasIndex;
             result.index = value.index;
             result.cellType = haylen::core::ContractValues::fromC(value.cellType);
             result.next = value.header.next;

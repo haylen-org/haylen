@@ -70,7 +70,7 @@ TEST_F(ContractEventsTest, CarriesEveryFieldOfAnEventThroughTheContract) {
     EXPECT_EQ(hover.pen.tilt, (math::Vec2{0.5F, 0.0F}));
     EXPECT_EQ(hover.pen.rotation, -1.0F);
 
-    const Event edit = ContractEvents::toEvent({.type = EventQueueClient::Type::TextEdited, .field = 9, .revision = 5, .text = "Ilha", .selectionStart = 4, .selectionEnd = 4, .compositionStart = 2, .compositionEnd = 4});
+    const Event edit = ContractEvents::toEvent({.type = EventQueueClient::Type::TextEdited, .field = 9, .revision = 5, .text = "Ilha", .selectionStart = 4, .selectionEnd = 4, .composing = true, .compositionStart = 2, .compositionEnd = 4});
     EXPECT_EQ(edit.textEdit.field, 9U);
     EXPECT_EQ(edit.textEdit.revision, 5U);
     EXPECT_EQ(edit.textEdit.text, "Ilha");

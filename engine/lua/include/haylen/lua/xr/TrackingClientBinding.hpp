@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `776193d0c8d37671c7af1ae22692f847a5a6ed6366d87926dec17c40481821e4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `029a701db19ed4f8f496d6ade3a02e6955ff9ce36694a3fd12a9c7f930207757`.
 #pragma once
 
 #include <array>
@@ -312,10 +312,12 @@ class TrackingClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "range", [&] { result.range = haylen::lua::Stack::read<haylen::gpu::ColorRange>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "stride", [&] { result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "offset", [&] { result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hasChromaHandle", [&] { result.hasChromaHandle = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "chromaHandle", [&] { result.chromaHandle = haylen::lua::Stack::read<std::int64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "chromaStride", [&] { result.chromaStride = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "chromaOffset", [&] { result.chromaOffset = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "modifier", [&] { result.modifier = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hasFence", [&] { result.hasFence = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "fence", [&] { result.fence = haylen::lua::Stack::read<std::int64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "fenceValue", [&] { result.fenceValue = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;

@@ -37,7 +37,7 @@ void LentWindowTransactions::present(const WindowTransactionsClient::Frame& fram
     transactions.present({
         .id = frame.id,
         .buffer = reinterpret_cast<void*>(static_cast<std::uintptr_t>(frame.buffer)),
-        .fence = frame.fence,
+        .fence = frame.hasFence ? frame.fence : -1,
         .turns = frame.turns,
         .width = frame.width,
         .height = frame.height,

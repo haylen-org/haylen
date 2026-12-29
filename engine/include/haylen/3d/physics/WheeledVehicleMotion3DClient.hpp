@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5244dd92c3425fe1233c304de1b038d38dba3736362c9f389b5dd2ee40317744`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `509f20edbdcdabce8a16ef74a4bd9f908eeb1033cf0ddb8a6c40be45b4038d2d`.
 #pragma once
 
 #include <array>
@@ -269,8 +269,10 @@ class WheeledVehicleMotion3DClient final {
         static constexpr std::uint64_t kType = HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_DIFFERENTIAL_TYPE;
         static constexpr std::string_view kTypeName = "haylen.physics3d.WheeledVehicleMotion3D.Differential";
 
-        std::int32_t leftWheel{};
-        std::int32_t rightWheel{};
+        bool hasLeftWheel{};
+        std::uint32_t leftWheel{};
+        bool hasRightWheel{};
+        std::uint32_t rightWheel{};
         float ratio{};
         float leftRightSplit{};
         float limitedSlipRatio{};
@@ -281,7 +283,9 @@ class WheeledVehicleMotion3DClient final {
             HaylenPhysics3DWheeledVehicleMotion3DDifferential result{};
             result.header.type = kType;
             result.header.next = value.next;
+            result.hasLeftWheel = value.hasLeftWheel;
             result.leftWheel = value.leftWheel;
+            result.hasRightWheel = value.hasRightWheel;
             result.rightWheel = value.rightWheel;
             result.ratio = value.ratio;
             result.leftRightSplit = value.leftRightSplit;
@@ -291,7 +295,9 @@ class WheeledVehicleMotion3DClient final {
         }
         [[nodiscard]] static Differential fromC(const HaylenPhysics3DWheeledVehicleMotion3DDifferential& value) noexcept {
             Differential result;
+            result.hasLeftWheel = value.hasLeftWheel;
             result.leftWheel = value.leftWheel;
+            result.hasRightWheel = value.hasRightWheel;
             result.rightWheel = value.rightWheel;
             result.ratio = value.ratio;
             result.leftRightSplit = value.leftRightSplit;

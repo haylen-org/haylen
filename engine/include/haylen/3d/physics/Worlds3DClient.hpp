@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `1ebcd35557a271587b4a3b312e33a0bd946fb2f842852c872b967fbe56ee2cce`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `42d29b98ccce9b4e7c9c82fe814f6e4e38d0871a86787108a53a324288864ad0`.
 #pragma once
 
 #include <array>
@@ -76,7 +76,8 @@ class Worlds3DClient final {
 
         bool found{};
         HaylenHandle body{};
-        std::int32_t shape{};
+        bool hasShape{};
+        std::uint32_t shape{};
         haylen::math::Vec3 point{};
         haylen::math::Vec3 normal{};
         float distance{};
@@ -89,6 +90,7 @@ class Worlds3DClient final {
             result.header.next = value.next;
             result.found = value.found;
             result.body = value.body;
+            result.hasShape = value.hasShape;
             result.shape = value.shape;
             result.point = haylen::core::ContractValues::toC(value.point);
             result.normal = haylen::core::ContractValues::toC(value.normal);
@@ -100,6 +102,7 @@ class Worlds3DClient final {
             Hit result;
             result.found = value.found;
             result.body = value.body;
+            result.hasShape = value.hasShape;
             result.shape = value.shape;
             result.point = haylen::core::ContractValues::fromC(value.point);
             result.normal = haylen::core::ContractValues::fromC(value.normal);
@@ -116,7 +119,8 @@ class Worlds3DClient final {
         static constexpr std::string_view kTypeName = "haylen.physics3d.Worlds3D.ShapeHit";
 
         HaylenHandle body{};
-        std::int32_t shape{};
+        bool hasShape{};
+        std::uint32_t shape{};
         haylen::math::Vec3 point{};
         haylen::math::Vec3 normal{};
         float depth{};
@@ -127,6 +131,7 @@ class Worlds3DClient final {
             result.header.type = kType;
             result.header.next = value.next;
             result.body = value.body;
+            result.hasShape = value.hasShape;
             result.shape = value.shape;
             result.point = haylen::core::ContractValues::toC(value.point);
             result.normal = haylen::core::ContractValues::toC(value.normal);
@@ -136,6 +141,7 @@ class Worlds3DClient final {
         [[nodiscard]] static ShapeHit fromC(const HaylenPhysics3DWorlds3DShapeHit& value) noexcept {
             ShapeHit result;
             result.body = value.body;
+            result.hasShape = value.hasShape;
             result.shape = value.shape;
             result.point = haylen::core::ContractValues::fromC(value.point);
             result.normal = haylen::core::ContractValues::fromC(value.normal);

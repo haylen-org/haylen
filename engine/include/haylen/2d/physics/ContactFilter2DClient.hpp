@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `4d094c127682af5da730c907bb3b2f7b9f86e37fe060fe336a0abc9a89937391`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `870d7f3758d57465a4b6eaa6a8cb14250591830865ceebff60562728a4ede016`.
 #pragma once
 
 #include <cstdint>
@@ -55,8 +55,10 @@ class ContactFilter2DClient final {
 
         HaylenHandle first{};
         HaylenHandle second{};
-        std::int32_t firstChild{};
-        std::int32_t secondChild{};
+        bool hasFirstChild{};
+        std::uint32_t firstChild{};
+        bool hasSecondChild{};
+        std::uint32_t secondChild{};
         haylen::math::Vec2 normal{};
         float speed{};
         std::span<const HaylenPhysics2DContactFilter2DContactPoint> points{};
@@ -68,7 +70,9 @@ class ContactFilter2DClient final {
             result.header.next = value.next;
             result.first = value.first;
             result.second = value.second;
+            result.hasFirstChild = value.hasFirstChild;
             result.firstChild = value.firstChild;
+            result.hasSecondChild = value.hasSecondChild;
             result.secondChild = value.secondChild;
             result.normal = haylen::core::ContractValues::toC(value.normal);
             result.speed = value.speed;
@@ -80,7 +84,9 @@ class ContactFilter2DClient final {
             Contact result;
             result.first = value.first;
             result.second = value.second;
+            result.hasFirstChild = value.hasFirstChild;
             result.firstChild = value.firstChild;
+            result.hasSecondChild = value.hasSecondChild;
             result.secondChild = value.secondChild;
             result.normal = haylen::core::ContractValues::fromC(value.normal);
             result.speed = value.speed;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string_view>
@@ -53,6 +54,7 @@ class TimerBinding final {
     static constexpr std::array<std::string_view, 1> kCancelFields{"cancel"};
 
     [[nodiscard]] static std::optional<lua::Options> findOptions(lua_State* L, int index, bool repeating);
+    [[nodiscard]] static std::uint32_t readCount(const lua::Options& fields);
     // Starts a timer of the service with the seconds, the function and the options from index 1.
     static int start(lua_State* L, bool repeating);
     // Starts a timer on the scheduler of a simulation, whose userdata is at index 1, with the arguments from index 2. Its timers belong to it unless they name an owner, so the scheduler ends them once it is collected.

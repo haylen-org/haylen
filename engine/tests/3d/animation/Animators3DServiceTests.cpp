@@ -143,11 +143,11 @@ TEST_F(Animators3DServiceTest, FailsInWordsForWhatItCannotMakeOrReach) {
     EXPECT_EQ(readFailure([&] { animators.setSkeleton(tree->getKey(), stone.getKey(), 0); }), std::format("The node {} holds no component of the type \"animator3d\". Add one to it first.", stone.getKey()));
 
     const auto skeletons = app.engine().getClient<Skeletons3DClient>();
-    HaylenAnimation3DSkeleton3DBone tail = Skeleton3DClient::Bone::toC({.name = "Tail", .parent = 0, .rest = {.rotation = {}, .scale = {1.0F, 1.0F, 1.0F}}});
+    HaylenAnimation3DSkeleton3DBone tail = Skeleton3DClient::Bone::toC({.name = "Tail", .hasParent = true, .parent = 0, .rest = {.rotation = {}, .scale = {1.0F, 1.0F, 1.0F}}});
     EXPECT_FALSE(readFailure([&] { static_cast<void>(skeletons.create(0, {.bones = {&tail, 1}})); }).empty());
 
     // The root motion names the hips, which the new skeleton lacks, so the animator keeps the skeleton that it had.
-    tail.parent = -1;
+    tail.hasParent = false;
     const HaylenHandle skeleton = skeletons.create(0, {.bones = {&tail, 1}});
     const auto before = animator.getSkeleton();
     EXPECT_NE(readFailure([&] { animators.setSkeleton(tree->getKey(), hero.getKey(), skeleton); }).find("Hips"), std::string::npos);

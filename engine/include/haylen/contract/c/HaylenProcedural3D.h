@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `1c3511baf156528adbe32b531400a601b6517264addce1e314d1c98a2a55d329`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `2f40fc0ef5840258dcf3bd457c3f76fafd91d1edc55a0283e91c109d05641baa`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -583,7 +583,8 @@ static const uint64_t HAYLEN_PROCEDURAL3D_GENERATORS3D_CROWN_OPTIONS_TYPE = 0x9F
 typedef struct HaylenProcedural3DGenerators3DTreeNode {
     HaylenStruct header;
     HaylenVec3 position;
-    int32_t parent;
+    bool hasParent;
+    uint32_t parent;
     float radius;
 } HaylenProcedural3DGenerators3DTreeNode;
 

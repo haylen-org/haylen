@@ -21,7 +21,7 @@ namespace haylen::platform::web {
 
 std::string_view Formatter::formatNumber(std::string_view language, double value, const Client::NumberOptions& options) {
     localization::FormatterRules::checkNumber(value, options);
-    core::Json request{{"kind", "number"}, {"language", language}, {"value", value}, {"style", core::EnumNames<Client::NumberStyle>::name(options.style)}, {"minimum", options.minimumFractionDigits}, {"maximum", options.maximumFractionDigits}, {"currency", options.currency}, {"grouping", options.grouping}};
+    core::Json request{{"kind", "number"}, {"language", language}, {"value", value}, {"style", core::EnumNames<Client::NumberStyle>::name(options.style)}, {"minimum", options.hasMinimumFractionDigits ? static_cast<int>(options.minimumFractionDigits) : -1}, {"maximum", options.hasMaximumFractionDigits ? static_cast<int>(options.maximumFractionDigits) : -1}, {"currency", options.currency}, {"grouping", options.grouping}};
     return keepText(std::move(request));
 }
 

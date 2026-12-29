@@ -207,8 +207,8 @@ haylen::localization::FormatterClient LocalizationBinding::getFormatter(lua_Stat
 int LocalizationBinding::formatNumber(lua_State* L) {
     const double value = luaL_checknumber(L, 1);
     std::string currency = "USD";
-    std::optional<std::int32_t> minimum;
-    std::optional<std::int32_t> maximum;
+    std::optional<std::uint32_t> minimum;
+    std::optional<std::uint32_t> maximum;
     haylen::localization::FormatterClient::NumberOptions options{.style = haylen::localization::FormatterClient::NumberStyle::Decimal, .grouping = true};
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kNumberOptions});
     if (fields) {
@@ -229,8 +229,10 @@ int LocalizationBinding::formatNumber(lua_State* L) {
         fields->read("grouping", options.grouping);
     }
 
-    options.minimumFractionDigits = minimum.value_or(-1);
-    options.maximumFractionDigits = maximum.value_or(-1);
+    options.hasMinimumFractionDigits = minimum.has_value();
+    options.minimumFractionDigits = minimum.value_or(0U);
+    options.hasMaximumFractionDigits = maximum.has_value();
+    options.maximumFractionDigits = maximum.value_or(0U);
     options.currency = currency;
     lua::Stack::push(L, getFormatter(L).formatNumber(readLanguage(L, fields), value, options));
     return 1;

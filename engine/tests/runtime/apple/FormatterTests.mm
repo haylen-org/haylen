@@ -15,7 +15,7 @@ class AppleFormatterTest : public ::testing::Test {
     using Client = localization::FormatterClient;
 
     [[nodiscard]] static Client::NumberOptions styled(Client::NumberStyle style, std::string_view currency = {}) {
-        return {.style = style, .minimumFractionDigits = -1, .maximumFractionDigits = -1, .currency = currency, .grouping = true};
+        return {.style = style, .currency = currency, .grouping = true};
     }
 
     [[nodiscard]] std::string list(const std::vector<std::string_view>& items, Client::ListType type) {
@@ -47,8 +47,10 @@ TEST_F(AppleFormatterTest, WritesNumbersAndListsThroughFoundation) {
 // A tie rounds away from zero, and the digits that count are the ones that people read, although the nearest binary number of 1.005 lies below it.
 TEST_F(AppleFormatterTest, RoundsTiesAwayFromZeroByTheDigitsThatPeopleRead) {
     Client::NumberOptions whole = styled(Client::NumberStyle::Decimal);
+    whole.hasMaximumFractionDigits = true;
     whole.maximumFractionDigits = 0;
     Client::NumberOptions cents = styled(Client::NumberStyle::Decimal);
+    cents.hasMaximumFractionDigits = true;
     cents.maximumFractionDigits = 2;
     EXPECT_EQ(formatter.formatNumber("en", 2.5, whole), "3");
     EXPECT_EQ(formatter.formatNumber("en", -2.5, whole), "-3");

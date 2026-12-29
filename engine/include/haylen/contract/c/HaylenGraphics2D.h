@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `84c001adc5b764136fc250e5a67fa67e39f0312b421be950e403a5e91374d97c`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `fb23ff79430b622131d0730b45c78ca7facad5dce493715291b4fec3a37f4985`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -121,7 +121,9 @@ enum HaylenGraphics2DPolygonShapes2DKind { HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_KI
 typedef struct HaylenGraphics2DPolygonShapes2DVertex {
     HaylenStruct header;
     HaylenVec2 position;
+    bool hasRounding;
     float rounding;
+    bool hasSmoothing;
     float smoothing;
 } HaylenGraphics2DPolygonShapes2DVertex;
 
@@ -135,6 +137,7 @@ typedef struct HaylenGraphics2DPolygonShapes2DPolygon {
     uint32_t points;
     float innerRadius;
     float rounding;
+    bool hasInnerRounding;
     float innerRounding;
     float smoothing;
     float rotation;

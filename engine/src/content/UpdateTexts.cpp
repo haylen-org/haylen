@@ -73,7 +73,7 @@ std::string UpdateTexts::getSize(std::uint64_t bytes) const {
 
     // The number takes the decimal mark of the language, and an app without languages reads as English does.
     const std::string_view language = catalogs.isPresent() ? catalogs.getLanguage() : std::string_view();
-    const std::string size = language.empty() || !formatter.isPresent() ? std::format("{:.1f}", value) : std::string(formatter.formatNumber(language, value, {.minimumFractionDigits = 1, .maximumFractionDigits = 1}));
+    const std::string size = language.empty() || !formatter.isPresent() ? std::format("{:.1f}", value) : std::string(formatter.formatNumber(language, value, {.hasMinimumFractionDigits = true, .minimumFractionDigits = 1, .hasMaximumFractionDigits = true, .maximumFractionDigits = 1}));
     return get(kUnits[unit], core::Variant::fromMap({{"size", core::Variant::of(size)}}));
 }
 

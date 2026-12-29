@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `a7b559652f3f6c3342bfaa506fce30281e0f8202e7c6b940fe6218da95542712`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `cd7e004e892d721082a99ebeceb6e2c6d060a476530898a345d748e77e2b2a42`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -56,8 +56,10 @@ enum HaylenLocalizationFormatterDayPeriod { HAYLEN_LOCALIZATION_FORMATTER_DAY_PE
 typedef struct HaylenLocalizationFormatterNumberOptions {
     HaylenStruct header;
     uint32_t style;
-    int32_t minimumFractionDigits;
-    int32_t maximumFractionDigits;
+    bool hasMinimumFractionDigits;
+    uint32_t minimumFractionDigits;
+    bool hasMaximumFractionDigits;
+    uint32_t maximumFractionDigits;
     HaylenString currency;
     bool grouping;
 } HaylenLocalizationFormatterNumberOptions;

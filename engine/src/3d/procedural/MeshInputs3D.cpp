@@ -129,13 +129,12 @@ MeshInputs3D::Crown MeshInputs3D::toCrown(const Generators3DClient::CrownOptions
     return result;
 }
 
-// The parent -1 of the contract is the node without a parent, and every other negative one names a node past the last, which the mesher refuses.
 TreeSkeleton3D MeshInputs3D::toTree(const Generators3DClient::Tree& tree) {
     TreeSkeleton3D result;
     result.nodes.reserve(tree.nodes.size());
     result.leaves.reserve(tree.leaves.size());
     for (const HaylenProcedural3DGenerators3DTreeNode& node : tree.nodes) {
-        result.nodes.push_back({.position = core::ContractValues::fromC(node.position), .parent = static_cast<std::uint32_t>(node.parent), .radius = node.radius});
+        result.nodes.push_back({.position = core::ContractValues::fromC(node.position), .parent = node.hasParent ? node.parent : TreeSkeleton3D::kNoParent, .radius = node.radius});
     }
 
     for (const HaylenProcedural3DGenerators3DTreeLeaf& leaf : tree.leaves) {

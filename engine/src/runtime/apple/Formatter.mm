@@ -28,11 +28,11 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
 
     formatter.usesGroupingSeparator = options.grouping;
     formatter.roundingMode = NSNumberFormatterRoundHalfUp;
-    if (options.minimumFractionDigits >= 0) {
+    if (options.hasMinimumFractionDigits) {
         formatter.minimumFractionDigits = static_cast<NSUInteger>(options.minimumFractionDigits);
     }
 
-    if (options.maximumFractionDigits >= 0) {
+    if (options.hasMaximumFractionDigits) {
         formatter.maximumFractionDigits = static_cast<NSUInteger>(options.maximumFractionDigits);
     }
 

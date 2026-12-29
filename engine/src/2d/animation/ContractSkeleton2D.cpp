@@ -16,7 +16,7 @@ nodes2d::NodePlacement2D ContractSkeleton2D::fromContract(const Skeleton2DClient
 }
 
 Skeleton2DClient::Bone ContractSkeleton2D::toContract(const Skeleton2D::Bone& bone) noexcept {
-    return {.name = bone.name, .parent = bone.parent ? static_cast<std::int64_t>(*bone.parent) : -1, .rest = {.position = bone.position, .rotation = bone.rotation, .scale = bone.scale}, .length = bone.length};
+    return {.name = bone.name, .hasParent = bone.parent.has_value(), .parent = bone.parent.value_or(0), .rest = {.position = bone.position, .rotation = bone.rotation, .scale = bone.scale}, .length = bone.length};
 }
 
 std::size_t ContractSkeleton2D::find(const Skeleton2D& skeleton, std::uint64_t bone) {

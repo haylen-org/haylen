@@ -150,14 +150,24 @@
               "documentation": "The second body."
             },
             {
+              "name": "hasFirstChild",
+              "type": "bool",
+              "documentation": "Whether the first body touches with a child of a compound."
+            },
+            {
               "name": "firstChild",
-              "type": "i32",
-              "documentation": "The child of the compound of the first body that touches, or -1."
+              "type": "u32",
+              "documentation": "The child of the compound of the first body that touches."
+            },
+            {
+              "name": "hasSecondChild",
+              "type": "bool",
+              "documentation": "Whether the second body touches with a child of a compound."
             },
             {
               "name": "secondChild",
-              "type": "i32",
-              "documentation": "The child of the compound of the second body that touches, or -1."
+              "type": "u32",
+              "documentation": "The child of the compound of the second body that touches."
             },
             {
               "name": "normal",
@@ -1504,9 +1514,14 @@
               "documentation": "The radius."
             },
             {
+              "name": "hasChild",
+              "type": "bool",
+              "documentation": "Whether a child of a compound made the part."
+            },
+            {
               "name": "child",
-              "type": "i32",
-              "documentation": "The child of the compound of the body that made the part, or -1."
+              "type": "u32",
+              "documentation": "The child of the compound of the body that made the part."
             },
             {
               "name": "filter",
@@ -1782,9 +1797,14 @@
               "documentation": "The body that the cast hit."
             },
             {
+              "name": "hasChild",
+              "type": "bool",
+              "documentation": "Whether the cast hit a child of a compound."
+            },
+            {
               "name": "child",
-              "type": "i32",
-              "documentation": "The child of the compound that the cast hit, or -1."
+              "type": "u32",
+              "documentation": "The child of the compound that the cast hit."
             },
             {
               "name": "point",
@@ -7466,9 +7486,14 @@
               "documentation": "The body."
             },
             {
+              "name": "hasShape",
+              "type": "bool",
+              "documentation": "Whether it met a child of a compound, while a body of another shape has none."
+            },
+            {
               "name": "shape",
-              "type": "i32",
-              "documentation": "The child of the compound of the body that it met, or -1 for a body of another shape."
+              "type": "u32",
+              "documentation": "The child of the compound of the body that it met."
             },
             {
               "name": "point",
@@ -7512,14 +7537,24 @@
               "documentation": "The second body, which is the visitor of a sensor, or 0 for a broken joint to the world."
             },
             {
+              "name": "hasFirstShape",
+              "type": "bool",
+              "documentation": "Whether the first body met with a child of a compound, while a body of another shape has none."
+            },
+            {
               "name": "firstShape",
-              "type": "i32",
-              "documentation": "The child of the compound of the first body that met, or -1 for a body of another shape."
+              "type": "u32",
+              "documentation": "The child of the compound of the first body that met."
+            },
+            {
+              "name": "hasSecondShape",
+              "type": "bool",
+              "documentation": "Whether the second body met with a child of a compound, while a body of another shape has none."
             },
             {
               "name": "secondShape",
-              "type": "i32",
-              "documentation": "The child of the compound of the second body that met, or -1."
+              "type": "u32",
+              "documentation": "The child of the compound of the second body that met."
             },
             {
               "name": "normal",

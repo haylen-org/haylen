@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `37e443430535b2cd30ab4a8c08086f0066f1d0f9277651a5fbf7243a48cdb94a`.
+// The command "haylen engine contract" generates this file from `engine/contract/gltf.json`, and the digest of the rest of the file is `1086e4c484de7d539e505ff1c70b02864bbc4606eef7184093ae99eb33d4d9a3`.
 #pragma once
 
 #include <cstddef>
@@ -53,7 +53,8 @@ class ExtensionDocument3DClient final {
         std::uint32_t components{};
         bool normalized{};
         std::uint64_t count{};
-        std::int64_t bufferView{};
+        bool hasBufferView{};
+        std::uint64_t bufferView{};
         std::uint64_t byteOffset{};
         const HaylenStruct* next = nullptr;
 
@@ -66,6 +67,7 @@ class ExtensionDocument3DClient final {
             result.components = value.components;
             result.normalized = value.normalized;
             result.count = value.count;
+            result.hasBufferView = value.hasBufferView;
             result.bufferView = value.bufferView;
             result.byteOffset = value.byteOffset;
             return result;
@@ -77,6 +79,7 @@ class ExtensionDocument3DClient final {
             result.components = value.components;
             result.normalized = value.normalized;
             result.count = value.count;
+            result.hasBufferView = value.hasBufferView;
             result.bufferView = value.bufferView;
             result.byteOffset = value.byteOffset;
             result.next = value.header.next;

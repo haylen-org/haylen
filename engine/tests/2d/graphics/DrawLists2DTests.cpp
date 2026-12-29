@@ -201,7 +201,7 @@ TEST_F(DrawLists2DTest, DrawsTheSameFrameAsTheCommandsOfTheRenderer) {
 
 // A shape and a box of a list take the polygon of a plugin as their form, draw as the same commands of the renderer do, and follow the progress of a morph that moves after the list recorded it.
 TEST_F(DrawLists2DTest, DrawsThePolygonsOfPluginsAtTheirProgress) {
-    const HaylenHandle star = polygons.create(0, {.kind = PolygonShapes2DClient::Kind::Star, .points = 8, .innerRadius = 0.7F, .rounding = 0.1F, .innerRounding = -1.0F});
+    const HaylenHandle star = polygons.create(0, {.kind = PolygonShapes2DClient::Kind::Star, .points = 8, .innerRadius = 0.7F, .rounding = 0.1F});
     const HaylenHandle circle = polygons.create(0, {.kind = PolygonShapes2DClient::Kind::Circle});
     const HaylenHandle morph = polygons.createMorph(0, star, circle, {.progress = 0.25F});
     const HaylenHandle list = lists.create(0, {.capacity = 2});

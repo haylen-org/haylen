@@ -307,7 +307,7 @@ TEST_F(NativePartServicesTest, HandsTheBuffersOfGpuFramesBackToThePlugin) {
     EXPECT_FALSE(video.importsGpuFrames(gpu::FrameKind::HardwareBuffer, gpu::FrameFormat::Rgba8)) << "No engine drew the stream yet.";
     EXPECT_FALSE(video.importsGpuFrames(static_cast<gpu::FrameKind>(9), gpu::FrameFormat::Rgba8));
 
-    gpu::PlatformFrame frame{.kind = gpu::FrameKind::HardwareBuffer, .handle = 1, .width = 4, .height = 2, .format = gpu::FrameFormat::Rgba8, .chromaHandle = -1, .fence = -1};
+    gpu::PlatformFrame frame{.kind = gpu::FrameKind::HardwareBuffer, .handle = 1, .width = 4, .height = 2, .format = gpu::FrameFormat::Rgba8};
     video.pushGpuFrame(frame, 1.0, hearReleases(released));
     video.pushGpuFrame(frame, 2.0, hearReleases(released));
     EXPECT_EQ(released, std::vector<double>{1.0});
@@ -336,7 +336,7 @@ TEST_F(NativePartServicesTest, TakesVideoOfUnknownColorsOnlyInHardwareBuffers) {
     std::vector<double> released;
     test::EngineFixture fixture;
     const VideoStreamClient video = fixture.engine().getClient<StreamsClient>().openVideo({.plugin = "camera", .name = "colors", .format = StreamsClient::PixelFormat::Rgba8});
-    const gpu::PlatformFrame camera{.kind = gpu::FrameKind::HardwareBuffer, .handle = 1, .width = 4, .height = 2, .format = gpu::FrameFormat::Nv12, .chromaHandle = -1, .fence = -1};
+    const gpu::PlatformFrame camera{.kind = gpu::FrameKind::HardwareBuffer, .handle = 1, .width = 4, .height = 2, .format = gpu::FrameFormat::Nv12};
     EXPECT_NO_THROW(video.pushGpuFrame(camera, 1.0, hearReleases(released)));
     EXPECT_TRUE(released.empty());
 

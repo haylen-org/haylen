@@ -55,9 +55,14 @@
               "documentation": "The number of its elements."
             },
             {
+              "name": "hasBufferView",
+              "type": "bool",
+              "documentation": "Whether a buffer view holds its bytes, while an accessor without one has no bytes, such as one that the extension fills."
+            },
+            {
               "name": "bufferView",
-              "type": "i64",
-              "documentation": "The buffer view that holds its bytes, or -1 for an accessor without bytes, such as one that the extension fills."
+              "type": "u64",
+              "documentation": "The buffer view that holds its bytes, while `hasBufferView` tells that it has one."
             },
             {
               "name": "byteOffset",

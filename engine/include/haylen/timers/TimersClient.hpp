@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `f893cae09cb2a0663640598b63fe65170aaf113a036acbcffb8bff9b86516eda`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `07aff069406fa0d30cba053a0eb65796ad5cbdedbd31a19a95e6b67c43a24a98`.
 #pragma once
 
 #include <cstdint>
@@ -46,7 +46,7 @@ class TimersClient final {
         haylen::core::ProcessMode processMode{};
         haylen::core::ProcessModeSourceClient parent{};
         bool unscaled{};
-        std::int32_t count{};
+        std::uint32_t count{};
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 

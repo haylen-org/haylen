@@ -78,8 +78,8 @@ GeneratorAnswers3D::Wood::Wood(const TreeSkeleton3D& tree) {
     nodes.reserve(tree.nodes.size());
     leaves.reserve(tree.leaves.size());
     for (const TreeSkeleton3D::Node& node : tree.nodes) {
-        const std::int32_t parent = node.parent == TreeSkeleton3D::kNoParent ? -1 : static_cast<std::int32_t>(node.parent);
-        nodes.push_back(Generators3DClient::TreeNode::toC({.position = node.position, .parent = parent, .radius = node.radius}));
+        const bool grown = node.parent != TreeSkeleton3D::kNoParent;
+        nodes.push_back(Generators3DClient::TreeNode::toC({.position = node.position, .hasParent = grown, .parent = grown ? node.parent : 0U, .radius = node.radius}));
     }
 
     for (const TreeSkeleton3D::Leaf& leaf : tree.leaves) {

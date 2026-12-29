@@ -2712,9 +2712,14 @@
               "documentation": "The id of the item that the cell shows, or an empty text."
             },
             {
+              "name": "hasIndex",
+              "type": "bool",
+              "documentation": "Whether the event comes from a cell with an item, while a node outside the cells and a cell without an item have none."
+            },
+            {
               "name": "index",
-              "type": "i32",
-              "documentation": "The place of that item in the collection, or -1 for a node outside the cells and for a cell without an item."
+              "type": "u32",
+              "documentation": "The place of that item in the collection."
             },
             {
               "name": "cellType",

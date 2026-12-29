@@ -562,14 +562,24 @@
               "documentation": "The share of the width and of the height of the area where the corner lies, from (0, 0) at the top left to (1, 1) at the bottom right."
             },
             {
+              "name": "hasRounding",
+              "type": "bool",
+              "documentation": "Whether the corner has a rounding of its own, while one without it takes the rounding of the polygon."
+            },
+            {
               "name": "rounding",
               "type": "f32",
-              "documentation": "The rounding of the corner, or a number below 0 for the rounding of the polygon."
+              "documentation": "The rounding of the corner."
+            },
+            {
+              "name": "hasSmoothing",
+              "type": "bool",
+              "documentation": "Whether the corner has a smoothing of its own, while one without it takes the smoothing of the polygon."
             },
             {
               "name": "smoothing",
               "type": "f32",
-              "documentation": "The smoothing of the corner, or a number below 0 for the smoothing of the polygon."
+              "documentation": "The smoothing of the corner."
             }
           ]
         },
@@ -598,9 +608,14 @@
               "documentation": "The radius of the corners as a share of half the shorter side of the area, which shrinks where two corners do not fit the side between them. A circle and a pill leave it out."
             },
             {
+              "name": "hasInnerRounding",
+              "type": "bool",
+              "documentation": "Whether the inner corners of a star have a rounding of their own, while they take the rounding of the polygon without it."
+            },
+            {
               "name": "innerRounding",
               "type": "f32",
-              "documentation": "The rounding of the inner corners of a star, or a number below 0 for the rounding of the polygon."
+              "documentation": "The rounding of the inner corners of a star."
             },
             {
               "name": "smoothing",

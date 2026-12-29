@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `e8f5be20dc7ca6a50ba47faeb0fc52c92f3a1ea2493b3149eebfa3f818fb5d55`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `36669ee3fb330c308e0097eec86e1136cfdf69bb0fee2c5676bbb209bcca4e23`.
 #pragma once
 
 #include <cstdint>
@@ -51,7 +51,8 @@ class Skeleton3DClient final {
         static constexpr std::string_view kTypeName = "haylen.animation3d.Skeleton3D.Bone";
 
         std::string_view name{};
-        std::int64_t parent{};
+        bool hasParent{};
+        std::uint64_t parent{};
         Skeleton3DClient::Transform rest{};
         const HaylenStruct* next = nullptr;
 
@@ -60,6 +61,7 @@ class Skeleton3DClient final {
             result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
+            result.hasParent = value.hasParent;
             result.parent = value.parent;
             result.rest = Skeleton3DClient::Transform::toC(value.rest);
             return result;
@@ -67,6 +69,7 @@ class Skeleton3DClient final {
         [[nodiscard]] static Bone fromC(const HaylenAnimation3DSkeleton3DBone& value) noexcept {
             Bone result;
             result.name = haylen::core::ContractValues::fromC(value.name);
+            result.hasParent = value.hasParent;
             result.parent = value.parent;
             result.rest = Skeleton3DClient::Transform::fromC(value.rest);
             result.next = value.header.next;

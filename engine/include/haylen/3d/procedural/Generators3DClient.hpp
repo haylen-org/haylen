@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `dae1864118785ad60a10b2f5b2ddadb7283b6d9c4caab7f962b8e25425c929d5`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `c8280e12a37959096c0a0dcb9bc6b91c7b8ee01dad709e756921aabea2ea58fc`.
 #pragma once
 
 #include <array>
@@ -1408,7 +1408,8 @@ class Generators3DClient final {
         static constexpr std::string_view kTypeName = "haylen.procedural3d.Generators3D.TreeNode";
 
         haylen::math::Vec3 position{};
-        std::int32_t parent{};
+        bool hasParent{};
+        std::uint32_t parent{};
         float radius{};
         const HaylenStruct* next = nullptr;
 
@@ -1417,6 +1418,7 @@ class Generators3DClient final {
             result.header.type = kType;
             result.header.next = value.next;
             result.position = haylen::core::ContractValues::toC(value.position);
+            result.hasParent = value.hasParent;
             result.parent = value.parent;
             result.radius = value.radius;
             return result;
@@ -1424,6 +1426,7 @@ class Generators3DClient final {
         [[nodiscard]] static TreeNode fromC(const HaylenProcedural3DGenerators3DTreeNode& value) noexcept {
             TreeNode result;
             result.position = haylen::core::ContractValues::fromC(value.position);
+            result.hasParent = value.hasParent;
             result.parent = value.parent;
             result.radius = value.radius;
             result.next = value.header.next;

@@ -10,7 +10,7 @@ namespace haylen::localization {
 // The rules that every formatter of `haylen.localization.Formatter` shares: the language that an app without languages writes in, and the checks of the values, which each provider of the engine runs before it calls its system, so every platform refuses the same values with the same sentence. Each check throws `core::ContractError` with `invalid`.
 class FormatterRules final {
   public:
-    static constexpr int kMaxFractionDigits = 20;
+    static constexpr std::uint32_t kMaxFractionDigits = 20;
     static constexpr int kMaxOffsetMinutes = 18 * 60;
 
     // The language that numbers, dates and lists are written in while an app has no language of its own.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `54bbd384962b3efc95496e3a3dec213ddce9bad573f02dc7ab867c1c18fa7744`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `75bb64f805e848ada2f2193841f114f79553ec7ad3a6cae453bc194c4da3c0dd`.
 #pragma once
 
 #include <exception>
@@ -234,7 +234,8 @@ class ScriptedGuisProvider final : public haylen::ui::GuisProvider, public hayle
         haylen::lua::ContractValues::readField(L, table, "value", [&] { result.value = haylen::lua::VariantConverter::read(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "part", [&] { result.part = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "item", [&] { result.item = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
-        haylen::lua::ContractValues::readField(L, table, "index", [&] { result.index = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hasIndex", [&] { result.hasIndex = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "index", [&] { result.index = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "cellType", [&] { result.cellType = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }

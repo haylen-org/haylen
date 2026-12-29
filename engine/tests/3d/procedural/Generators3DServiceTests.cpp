@@ -83,7 +83,7 @@ class Generators3DServiceTest : public ::testing::Test {
     [[nodiscard]] static TreeSkeleton3D toSkeleton(const Generators3DClient::Tree& tree) {
         TreeSkeleton3D result;
         for (const HaylenProcedural3DGenerators3DTreeNode& node : tree.nodes) {
-            result.nodes.push_back({core::ContractValues::fromC(node.position), node.parent < 0 ? TreeSkeleton3D::kNoParent : static_cast<std::uint32_t>(node.parent), node.radius});
+            result.nodes.push_back({core::ContractValues::fromC(node.position), node.hasParent ? node.parent : TreeSkeleton3D::kNoParent, node.radius});
         }
 
         for (const HaylenProcedural3DGenerators3DTreeLeaf& leaf : tree.leaves) {
@@ -277,7 +277,7 @@ TEST_F(Generators3DServiceTest, APluginGrowsTreesAndGivesThemBarkAndLeaves) {
     // The plugin hands back a tree in the form that it got.
     std::vector<HaylenProcedural3DGenerators3DTreeNode> nodes;
     for (const TreeSkeleton3D::Node& node : bush.nodes) {
-        nodes.push_back(Generators3DClient::TreeNode::toC({.position = node.position, .parent = node.parent == TreeSkeleton3D::kNoParent ? -1 : static_cast<std::int32_t>(node.parent), .radius = node.radius}));
+        nodes.push_back(Generators3DClient::TreeNode::toC({.position = node.position, .hasParent = node.parent != TreeSkeleton3D::kNoParent, .parent = node.parent, .radius = node.radius}));
     }
 
     std::vector<HaylenProcedural3DGenerators3DTreeLeaf> leaves;

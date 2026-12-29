@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a71323e20b39344d2443886387dbccc34d0e7ab112d11780eb7ae3262667f8ba`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b21adee67f3e9319859c24e02f695e8e783c60072732c64c443899e8986cbd62`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -802,6 +802,7 @@ typedef struct HaylenPlatformEventQueueEvent {
     HaylenString text;
     int32_t selectionStart;
     int32_t selectionEnd;
+    bool composing;
     int32_t compositionStart;
     int32_t compositionEnd;
     uint32_t textAction;

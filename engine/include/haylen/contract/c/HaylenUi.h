@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b679f1aa297798ff3edf31fccb0ab189f328244726f85c110b2407ba4193184b`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a86818c37b7842057747005fac7c5a29f076f3914b7f209f6ba031cfb0aef757`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -427,7 +427,8 @@ typedef struct HaylenUiGuisEvent {
     HaylenVariant value;
     HaylenString part;
     HaylenString item;
-    int32_t index;
+    bool hasIndex;
+    uint32_t index;
     HaylenString cellType;
 } HaylenUiGuisEvent;
 

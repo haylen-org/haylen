@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `52a2cb7a031d860db95ac1a359c0801fae939db9a35d2cf12f9afbaeb7054eb8`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d15495186a3ec3c81894bf1a552326ed78f5f9513e92f5e9579dfc4a9e7989fe`.
 #pragma once
 
 #include <array>
@@ -1288,7 +1288,8 @@ class Simulation3DClient final {
         haylen::math::Vec3 normal{};
         float fraction{};
         float depth{};
-        std::int32_t child{};
+        bool hasChild{};
+        std::uint32_t child{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics3DSimulation3DHit toC(const Hit& value) noexcept {
@@ -1301,6 +1302,7 @@ class Simulation3DClient final {
             result.normal = haylen::core::ContractValues::toC(value.normal);
             result.fraction = value.fraction;
             result.depth = value.depth;
+            result.hasChild = value.hasChild;
             result.child = value.child;
             return result;
         }
@@ -1312,6 +1314,7 @@ class Simulation3DClient final {
             result.normal = haylen::core::ContractValues::fromC(value.normal);
             result.fraction = value.fraction;
             result.depth = value.depth;
+            result.hasChild = value.hasChild;
             result.child = value.child;
             result.next = value.header.next;
             return result;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `02144b2b9bfb4e06de1cf1eebbaac8b4ad263db15f4ca9e8661aac746237463a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `7b07d909a96de4c43425bf26548b9b1e3dae3abad8ce6913e86265398dcb4e8a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -58,8 +58,10 @@ typedef struct HaylenPhysics2DContactFilter2DContact {
     HaylenStruct header;
     HaylenHandle first;
     HaylenHandle second;
-    int32_t firstChild;
-    int32_t secondChild;
+    bool hasFirstChild;
+    uint32_t firstChild;
+    bool hasSecondChild;
+    uint32_t secondChild;
     HaylenVec2 normal;
     float speed;
     const HaylenPhysics2DContactFilter2DContactPoint* points;
@@ -428,7 +430,8 @@ typedef struct HaylenPhysics2DSimulation2DPart {
     const HaylenVec2* normals;
     size_t normalsCount;
     float radius;
-    int32_t child;
+    bool hasChild;
+    uint32_t child;
     HaylenPhysics2DSimulation2DFilter filter;
     bool sensor;
     HaylenRect bounds;
@@ -539,7 +542,8 @@ typedef struct HaylenPhysics2DSimulation2DHit {
     HaylenStruct header;
     bool found;
     HaylenHandle body;
-    int32_t child;
+    bool hasChild;
+    uint32_t child;
     HaylenVec2 point;
     HaylenVec2 normal;
     float distance;
@@ -990,7 +994,8 @@ typedef struct HaylenPhysics2DWorlds2DHit {
     HaylenStruct header;
     bool found;
     HaylenHandle body;
-    int32_t shape;
+    bool hasShape;
+    uint32_t shape;
     HaylenVec2 point;
     HaylenVec2 normal;
     float distance;
@@ -1006,8 +1011,10 @@ typedef struct HaylenPhysics2DWorlds2DEvent {
     uint32_t kind;
     HaylenHandle first;
     HaylenHandle second;
-    int32_t firstShape;
-    int32_t secondShape;
+    bool hasFirstShape;
+    uint32_t firstShape;
+    bool hasSecondShape;
+    uint32_t secondShape;
     HaylenVec2 normal;
     float speed;
     const HaylenPhysics2DContactFilter2DContactPoint* points;

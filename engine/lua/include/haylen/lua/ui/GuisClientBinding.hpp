@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `19e01305430e8c498dc3d0b02101cb209345e0d881cc19b15f4e84d599cd3aff`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7c33991eadd34d1265dddeee4ba8e53f89fa85d7aea7432f63ded59a15f995da`.
 #pragma once
 
 #include <array>
@@ -250,7 +250,7 @@ class GuisClientBinding final {
     }
 
     static void pushUiGuisEvent(lua_State* L, const haylen::ui::GuisClient::Event& value) {
-        lua_createtable(L, 0, 8);
+        lua_createtable(L, 0, 9);
         haylen::lua::Stack::push(L, value.gui);
         lua_setfield(L, -2, "gui");
         haylen::lua::Stack::push(L, value.node);
@@ -263,6 +263,8 @@ class GuisClientBinding final {
         lua_setfield(L, -2, "part");
         haylen::lua::Stack::push(L, value.item);
         lua_setfield(L, -2, "item");
+        haylen::lua::Stack::push(L, value.hasIndex);
+        lua_setfield(L, -2, "hasIndex");
         haylen::lua::Stack::push(L, value.index);
         lua_setfield(L, -2, "index");
         haylen::lua::Stack::push(L, value.cellType);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `18408a6f3c183d2e884778a918aa2af7c9b5586e6ec98bc1d04932962b858a22`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `99c38bb258e5c0f09c0a6e9fd92d103b24c448053b49ab581de366b24c1aad7f`.
 #pragma once
 
 #include <cstdint>
@@ -27,10 +27,12 @@ struct PlatformFrame {
     ColorRange range{};
     std::uint32_t stride{};
     std::uint32_t offset{};
+    bool hasChromaHandle{};
     std::int64_t chromaHandle{};
     std::uint32_t chromaStride{};
     std::uint32_t chromaOffset{};
     std::uint64_t modifier{};
+    bool hasFence{};
     std::int64_t fence{};
     std::uint64_t fenceValue{};
     const HaylenStruct* next = nullptr;
@@ -48,10 +50,12 @@ struct PlatformFrame {
         result.range = static_cast<std::uint32_t>(value.range);
         result.stride = value.stride;
         result.offset = value.offset;
+        result.hasChromaHandle = value.hasChromaHandle;
         result.chromaHandle = value.chromaHandle;
         result.chromaStride = value.chromaStride;
         result.chromaOffset = value.chromaOffset;
         result.modifier = value.modifier;
+        result.hasFence = value.hasFence;
         result.fence = value.fence;
         result.fenceValue = value.fenceValue;
         return result;
@@ -67,10 +71,12 @@ struct PlatformFrame {
         result.range = static_cast<ColorRange>(value.range);
         result.stride = value.stride;
         result.offset = value.offset;
+        result.hasChromaHandle = value.hasChromaHandle;
         result.chromaHandle = value.chromaHandle;
         result.chromaStride = value.chromaStride;
         result.chromaOffset = value.chromaOffset;
         result.modifier = value.modifier;
+        result.hasFence = value.hasFence;
         result.fence = value.fence;
         result.fenceValue = value.fenceValue;
         result.next = value.header.next;

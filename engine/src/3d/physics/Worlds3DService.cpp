@@ -24,7 +24,7 @@ void Worlds3DService::collideShape(HaylenHandle world, HaylenHandle shape, const
     std::vector<ShapeHit3D> found;
     physics::WorldCalls::run([&] { asked->collideShape(*standing, ContractTypes3D::fromContract(transform), found, resolve(*asked, filter)); });
     for (const ShapeHit3D& hit : found) {
-        ContractTypes3D::write(hits, Worlds3DClient::ShapeHit{.body = hit.body.getId(), .shape = ServiceTypes3D::toShapeIndex(hit.shape), .point = hit.point, .normal = hit.normal, .depth = hit.depth});
+        ContractTypes3D::write(hits, Worlds3DClient::ShapeHit{.body = hit.body.getId(), .hasShape = hit.shape.has_value(), .shape = hit.shape.value_or(0), .point = hit.point, .normal = hit.normal, .depth = hit.depth});
     }
 }
 

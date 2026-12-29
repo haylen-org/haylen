@@ -51,7 +51,7 @@ Event ContractEvents::toEvent(const EventQueueClient::Event& value) {
         .scrollPhase = static_cast<Event::ScrollPhase>(value.scrollPhase),
         .rotation = value.rotation,
         .touchCount = value.touches.size(),
-        .textEdit = {.field = value.field, .revision = value.revision, .text = std::string(value.text), .selectionStart = value.selectionStart, .selectionEnd = value.selectionEnd, .compositionStart = value.compositionStart, .compositionEnd = value.compositionEnd},
+        .textEdit = {.field = value.field, .revision = value.revision, .text = std::string(value.text), .selectionStart = value.selectionStart, .selectionEnd = value.selectionEnd, .compositionStart = value.composing ? value.compositionStart : -1, .compositionEnd = value.composing ? value.compositionEnd : -1},
         .textAction = static_cast<TextInput::Action>(value.textAction),
         .textCommand = static_cast<TextInput::EditCommand>(value.textCommand),
         .keyboardFrame = value.keyboardFrame,

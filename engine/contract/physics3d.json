@@ -1246,14 +1246,24 @@
           "documentation": "A differential of a wheeled vehicle.",
           "fields": [
             {
+              "name": "hasLeftWheel",
+              "type": "bool",
+              "documentation": "Whether the differential drives a left wheel."
+            },
+            {
               "name": "leftWheel",
-              "type": "i32",
-              "documentation": "The left wheel, or -1."
+              "type": "u32",
+              "documentation": "The left wheel."
+            },
+            {
+              "name": "hasRightWheel",
+              "type": "bool",
+              "documentation": "Whether the differential drives a right wheel."
             },
             {
               "name": "rightWheel",
-              "type": "i32",
-              "documentation": "The right wheel, or -1."
+              "type": "u32",
+              "documentation": "The right wheel."
             },
             {
               "name": "ratio",
@@ -3475,9 +3485,14 @@
               "documentation": "The depth of an overlap."
             },
             {
+              "name": "hasChild",
+              "type": "bool",
+              "documentation": "Whether it hit a child of a compound."
+            },
+            {
               "name": "child",
-              "type": "i32",
-              "documentation": "The child of a compound, or -1."
+              "type": "u32",
+              "documentation": "The child of a compound."
             }
           ]
         },
@@ -10435,9 +10450,14 @@
               "documentation": "The body."
             },
             {
+              "name": "hasShape",
+              "type": "bool",
+              "documentation": "Whether it met a child of a compound, while a body of another shape has none."
+            },
+            {
               "name": "shape",
-              "type": "i32",
-              "documentation": "The child of the compound of the body that it met, or -1 for a body of another shape."
+              "type": "u32",
+              "documentation": "The child of the compound of the body that it met."
             },
             {
               "name": "point",
@@ -10471,9 +10491,14 @@
               "documentation": "The body."
             },
             {
+              "name": "hasShape",
+              "type": "bool",
+              "documentation": "Whether it touches a child of a compound."
+            },
+            {
               "name": "shape",
-              "type": "i32",
-              "documentation": "The child of the compound of the body, or -1."
+              "type": "u32",
+              "documentation": "The child of the compound of the body."
             },
             {
               "name": "point",

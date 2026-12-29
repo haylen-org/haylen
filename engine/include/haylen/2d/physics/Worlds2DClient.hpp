@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c536fa17163b39da3cb4b1f31e20fec14ed1a930a797ea2ee60dda79b6eda564`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c4bb461aa5d20cdde4f1e15f3574087b1b70ca4dd149362e4bc8be4b3ac340e9`.
 #pragma once
 
 #include <array>
@@ -76,7 +76,8 @@ class Worlds2DClient final {
 
         bool found{};
         HaylenHandle body{};
-        std::int32_t shape{};
+        bool hasShape{};
+        std::uint32_t shape{};
         haylen::math::Vec2 point{};
         haylen::math::Vec2 normal{};
         float distance{};
@@ -89,6 +90,7 @@ class Worlds2DClient final {
             result.header.next = value.next;
             result.found = value.found;
             result.body = value.body;
+            result.hasShape = value.hasShape;
             result.shape = value.shape;
             result.point = haylen::core::ContractValues::toC(value.point);
             result.normal = haylen::core::ContractValues::toC(value.normal);
@@ -100,6 +102,7 @@ class Worlds2DClient final {
             Hit result;
             result.found = value.found;
             result.body = value.body;
+            result.hasShape = value.hasShape;
             result.shape = value.shape;
             result.point = haylen::core::ContractValues::fromC(value.point);
             result.normal = haylen::core::ContractValues::fromC(value.normal);
@@ -118,8 +121,10 @@ class Worlds2DClient final {
         Worlds2DClient::EventKind kind{};
         HaylenHandle first{};
         HaylenHandle second{};
-        std::int32_t firstShape{};
-        std::int32_t secondShape{};
+        bool hasFirstShape{};
+        std::uint32_t firstShape{};
+        bool hasSecondShape{};
+        std::uint32_t secondShape{};
         haylen::math::Vec2 normal{};
         float speed{};
         std::span<const HaylenPhysics2DContactFilter2DContactPoint> points{};
@@ -134,7 +139,9 @@ class Worlds2DClient final {
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.first = value.first;
             result.second = value.second;
+            result.hasFirstShape = value.hasFirstShape;
             result.firstShape = value.firstShape;
+            result.hasSecondShape = value.hasSecondShape;
             result.secondShape = value.secondShape;
             result.normal = haylen::core::ContractValues::toC(value.normal);
             result.speed = value.speed;
@@ -149,7 +156,9 @@ class Worlds2DClient final {
             result.kind = static_cast<Worlds2DClient::EventKind>(value.kind);
             result.first = value.first;
             result.second = value.second;
+            result.hasFirstShape = value.hasFirstShape;
             result.firstShape = value.firstShape;
+            result.hasSecondShape = value.hasSecondShape;
             result.secondShape = value.secondShape;
             result.normal = haylen::core::ContractValues::fromC(value.normal);
             result.speed = value.speed;

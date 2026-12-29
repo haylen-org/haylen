@@ -77,10 +77,6 @@ struct ServiceTypes3D {
         return {&world, world.getKey(), joint};
     }
 
-    [[nodiscard]] static std::int32_t toShapeIndex(std::optional<std::uint32_t> shape) noexcept {
-        return shape ? static_cast<std::int32_t>(*shape) : -1;
-    }
-
     [[nodiscard]] static PointOfC toPoint(const ContactPoint3D& point) noexcept {
         return ContactFilter3DClient::ContactPoint::toC({.point = point.point, .separation = point.separation, .normalImpulse = point.normalImpulse});
     }

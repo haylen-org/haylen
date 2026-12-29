@@ -200,11 +200,12 @@ void GuisService::hear(const Listener& listener, const Gui& gui, const NodeEvent
         return;
     }
 
-    GuisClient::Event heard{.gui = listener.handle, .node = event.getId(), .name = event.getName(), .value = readFields(event), .index = -1};
+    GuisClient::Event heard{.gui = listener.handle, .node = event.getId(), .name = event.getName(), .value = readFields(event)};
     if (const NodeEvent::Cell* cell = event.getCell()) {
         heard.part = cell->part;
         heard.item = cell->item;
-        heard.index = cell->index ? static_cast<std::int32_t>(*cell->index) : -1;
+        heard.hasIndex = cell->index.has_value();
+        heard.index = static_cast<std::uint32_t>(cell->index.value_or(0));
         heard.cellType = cell->type;
     }
 
