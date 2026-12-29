@@ -423,8 +423,8 @@ The map is orthogonal, 56 by 36 cells of 64 pixels. Its background color is the 
 | --- | --- | --- |
 | `water` | Image | The sea, a water image that repeats on both axes. |
 | `foam` | Tile | Animated foam under every coast cell. |
-| `sand` | Tile | The beach, corner tiles of the land. |
-| `grass` | Tile | The meadow, corner tiles of the land one cell in from the coast. |
+| `sand` | Tile | The beach, corner tiles of the land, without those that a whole tile of the grass hides. |
+| `grass` | Tile | The meadow, corner tiles of the land one cell in from the coast, without those that a whole tile of the high ground hides. |
 | `path` | Tile | Worn dirt paths from a clearing around the fire to three beaches. |
 | `shadow` | Tile | The shadow the high ground casts, the high ground shifted down and to the right. |
 | `cliffs` | Tile | The stone face of the high ground, the high ground shifted one cell down so only its front shows. |

@@ -23,6 +23,7 @@ class IslandMap:
     WATER_COLOR = "#2fb3c4"
     WORLD = "../world"
     TERRAIN_COLUMNS = 16
+    WHOLE_SHAPE = 15
     TERRAIN_ROWS = 21
     CORNER_MATERIALS = ("sand", "grass", "high", "path", "rock")
     CORNER_NAMES: ClassVar[dict[str, str]] = {"sand": "Sand", "grass": "Grass", "high": "High ground", "path": "Path"}
@@ -147,14 +148,15 @@ class IslandMap:
         return int(IslandMap.filled(grid, x, y)) | int(IslandMap.filled(grid, x + 1, y)) << 1 | int(IslandMap.filled(grid, x, y + 1)) << 2 | int(IslandMap.filled(grid, x + 1, y + 1)) << 3
 
     @staticmethod
-    def corner_layer(grid: list[list[bool]], material: str, firstgid: int, rows_down: int = 0) -> list[int]:
-        """Fills a layer that sits half a tile right and down, where every tile takes the four cells around its corners. The texture repeats every two tiles, so the tile picks the copy of the row it shows on, `rows_down` rows below its cell."""
+    def corner_layer(grid: list[list[bool]], material: str, firstgid: int, rows_down: int = 0, above: list[list[bool]] | None = None) -> list[int]:
+        """Fills a layer that sits half a tile right and down, where every tile takes the four cells around its corners. The texture repeats every two tiles, so the tile picks the copy of the row it shows on, `rows_down` rows below its cell. A tile that a whole tile of the grid `above` hides stays out, since a phone pays for every pixel that a layer covers, also for those that nobody sees."""
         base = IslandMap.CORNER_MATERIALS.index(material) * 4
         data = [0] * (IslandMap.WIDTH * IslandMap.HEIGHT)
         for y in range(IslandMap.HEIGHT):
             for x in range(IslandMap.WIDTH):
                 shape = IslandMap.corner_shape(grid, x, y)
-                if shape:
+                hidden = above is not None and IslandMap.corner_shape(above, x, y) == IslandMap.WHOLE_SHAPE
+                if shape and not hidden:
                     row = base + (x % 2) + ((y + rows_down) % 2) * 2
                     data[y * IslandMap.WIDTH + x] = firstgid + row * IslandMap.TERRAIN_COLUMNS + shape
         return data
@@ -444,8 +446,8 @@ class IslandMap:
         layers = [
             water,
             IslandMap.tile_layer(2, "foam", foam),
-            IslandMap.tile_layer(3, "sand", IslandMap.corner_layer(land, "sand", terrain), corner),
-            IslandMap.tile_layer(4, "grass", IslandMap.corner_layer(grass, "grass", terrain), corner),
+            IslandMap.tile_layer(3, "sand", IslandMap.corner_layer(land, "sand", terrain, above=grass), corner),
+            IslandMap.tile_layer(4, "grass", IslandMap.corner_layer(grass, "grass", terrain, above=plateau), corner),
             IslandMap.tile_layer(5, "path", IslandMap.corner_layer(path, "path", terrain), corner),
             IslandMap.tile_layer(6, "shadow", IslandMap.shadow_layer(plateau, terrain), (corner[0] + 8, corner[1] + IslandMap.TILE + 16)),
             IslandMap.tile_layer(7, "cliffs", IslandMap.corner_layer(plateau, "rock", terrain, 1), (corner[0], corner[1] + IslandMap.TILE)),
