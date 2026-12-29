@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <numbers>
@@ -13,6 +15,7 @@
 #include "haylen/math/MarchingSquares.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Random.hpp"
 #include "haylen/math/Spline2D.hpp"
 
 namespace haylen::math {
@@ -66,6 +69,50 @@ TEST_F(Polygon2DTest, ResultsWindOuterOutlinesPositiveAndHolesNegative) {
     Polygon2D::Outline reversed = square(0.0F, 0.0F, 10.0F);
     std::reverse(reversed.begin(), reversed.end());
     EXPECT_NEAR(Polygon2D::getArea(std::vector<Polygon2D::Outline>{reversed}), 100.0F, 1e-3F);
+}
+
+// Shapes that touch at their corners leave holes that hang on the outline by a point, and the union keeps each one. The points of the test lie away from every side.
+TEST_F(Polygon2DTest, UnitesTouchingShapesWithoutLosingAHole) {
+    constexpr int kSide = 8;
+    constexpr std::array<Vec2, 4> kPoints{{{0.2F, 0.35F}, {0.7F, 0.15F}, {0.35F, 0.8F}, {0.85F, 0.65F}}};
+    for (int seed = 0; seed < 300; ++seed) {
+        Random random(static_cast<std::uint64_t>(seed) + 1);
+        const float lean = std::array{0.03F, 0.05F, 0.06F}[static_cast<std::size_t>(seed) % 3];
+        const std::array<Polygon2D::Outline, 5> shapes{{
+            {{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}},
+            {{0.0F, 1.0F}, {1.0F + lean, -lean}, {1.0F, 1.0F}},
+            {{-lean, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}},
+            {{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {lean, 1.0F}},
+            {{0.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}},
+        }};
+        std::vector<Polygon2D::Outline> ground;
+        for (int cell = 0; cell < kSide * kSide; ++cell) {
+            const int kind = random.range(0, 7);
+            if (kind == 7) {
+                continue;
+            }
+
+            Polygon2D::Outline& outline = ground.emplace_back(shapes[kind > 4 ? 0 : static_cast<std::size_t>(kind)]);
+            for (Vec2& point : outline) {
+                point = (point + Vec2{static_cast<float>(cell % kSide), static_cast<float>(cell / kSide)}) * 32.0F;
+            }
+        }
+
+        const std::vector<Polygon2D::Outline> whole = Polygon2D::unite(ground);
+        int wrong = 0;
+        for (int cell = 0; cell < kSide * kSide; ++cell) {
+            for (const Vec2 place : kPoints) {
+                const Vec2 point = (place + Vec2{static_cast<float>(cell % kSide), static_cast<float>(cell / kSide)}) * 32.0F;
+                // clang-format off
+                const auto holds = [point](const Polygon2D::Outline& outline) { return Geometry2D::contains(outline, point); };
+                // clang-format on
+                const bool filled = std::ranges::count_if(whole, holds) % 2 != 0;
+                wrong += filled != std::ranges::any_of(ground, holds) ? 1 : 0;
+            }
+        }
+
+        EXPECT_EQ(wrong, 0) << seed;
+    }
 }
 
 TEST_F(Polygon2DTest, OffsetGrowsAndShrinks) {

@@ -552,8 +552,8 @@ haylen_disable_warnings(Jolt)
 # A precompiled header keeps the objects of Jolt out of compiler caches, so its sources compile on their own.
 set_property(TARGET Jolt PROPERTY DISABLE_PRECOMPILE_HEADERS ON)
 
-# Clipper2 computes the polygon booleans, offsets and constrained triangulations of `math::Polygon2D`. Its core header uses `std::back_inserter` without the header `iterator` that declares it, which the standard library of Emscripten does not bring in through another header, so a patch includes it.
-set(clipper2_patches "${CMAKE_CURRENT_LIST_DIR}/patches/clipper2-iterator.patch")
+# Clipper2 computes the polygon booleans, offsets and constrained triangulations of `math::Polygon2D`. Its core header uses `std::back_inserter` without the header `iterator` that declares it, which the standard library of Emscripten does not bring in through another header, so a patch includes it. Another patch keeps a hole that touches the outline around it at a point, which the repair of rounding errors otherwise drops.
+set(clipper2_patches "${CMAKE_CURRENT_LIST_DIR}/patches/clipper2-iterator.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/clipper2-touching-holes.patch")
 set(clipper2_hash 2a3693aceab4aed3e39b743e038d87701acc53cf05ed7b2013aab3e0aec5287e)
 haylen_patched_package_key(clipper2_cache_key ${clipper2_hash} ${clipper2_patches})
 CPMAddPackage(

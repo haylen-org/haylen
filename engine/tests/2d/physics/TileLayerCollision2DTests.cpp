@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -433,6 +434,34 @@ TEST_F(TileLayerCollision2DTest, LeavesOutWhatIsTooThinForThePhysics) {
     const std::vector<Body2D::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 1U);
     EXPECT_NEAR(math::Geometry2D::signedArea(loops[0].points), 9.0F * kCell * kCell, 0.1F);
+}
+
+// Six squares around an empty half cell above a slope, with corners drawn a sixteenth of a tile past their cells, as a hand in a map editor leaves them. The half cell stays open and the slope stands under it.
+TEST_F(TileLayerCollision2DTest, KeepsTheRoomBesideTilesWhoseCornersLeanOver) {
+    constexpr float kLean = 0.06F;
+    constexpr int kFirst = 38;
+    // clang-format off
+    const auto put = [&](int column, int row, math::Polygon2D::Outline outline) {
+        for (math::Vec2& point : outline) {
+            point = (point + math::Vec2{static_cast<float>(kFirst + column), static_cast<float>(kFirst + row)}) * kCell;
+        }
+
+        collision.setCell(kFirst + column, kFirst + row, {.outlines = {std::move(outline)}});
+    };
+    // clang-format on
+    fillRow(kFirst, kFirst, kFirst + 1);
+    fillRow(kFirst + 1, kFirst, kFirst);
+    fillRow(kFirst + 2, kFirst + 1, kFirst + 1);
+    put(0, 2, {{-kLean, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}});
+    put(1, 1, {{0.0F, 1.0F}, {1.0F + kLean, -kLean}, {1.0F, 1.0F}});
+    put(2, 0, {{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {kLean, 1.0F}});
+    collision.update();
+
+    EXPECT_NEAR(filledArea() / (kCell * kCell), 6.53F, 0.001F);
+    const math::Vec2 inside = math::Vec2{static_cast<float>(kFirst) + 1.3F, static_cast<float>(kFirst) + 1.3F} * kCell;
+    const std::optional<RaycastHit2D> slope = world.raycast({.origin = inside, .direction = {0.0F, 1.0F}, .length = kCell});
+    ASSERT_TRUE(slope);
+    EXPECT_NEAR(slope->hit.distance, 0.4F * kCell, 0.02F * kCell);
 }
 
 // The crates that sleep on a long ground sleep on without a word while the player digs far from them, and only what stands near the hole hears it.

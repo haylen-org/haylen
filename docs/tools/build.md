@@ -1148,6 +1148,10 @@ The vehicles of Jolt call a wheel locked as soon as its brake could stop the tur
 
 The core header of Clipper2 uses `std::back_inserter` without including the header `iterator`, which the standard library of Emscripten does not bring in through another header. The patch includes it.
 
+#### clipper2-touching-holes.patch
+
+Clipper2 rounds every crossing of two sides to its grid, a thousandth of a unit in the engine, so an outline that touches itself at a point may cross itself there by a hair. Clipper2 repairs such a crossing by cutting off the small triangle that it makes, and drops a triangle that winds the other way, since rounding usually leaves only slivers of that kind. A real hole that hangs on its outline by one point winds the other way too, so the repair can drop a hole of any size and fill it, such as the free half of a cell above a slope whose corner is drawn a little past its tile. The patch drops such a triangle only while it is at most two steps of the grid thick, and keeps a larger one as a hole of its own.
+
 #### xatlas-standard-library.patch
 
 The source of xatlas calls `realloc` and `qsort` without including the header `stdlib.h` that declares them, which the standard library of Emscripten does not bring in through another header. The patch includes it.

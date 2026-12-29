@@ -1,0 +1,20 @@
+--- a/CPP/Clipper2Lib/src/clipper.engine.cpp
++++ b/CPP/Clipper2Lib/src/clipper.engine.cpp
+@@ -1607,8 +1607,15 @@
+     // So the only way for these areas to have the same sign is if
+     // the split triangle is larger than the path containing prevOp or
+     // if there's more than one self-intersection.
+-    if (absArea2 >= 1 &&
+-      (absArea2 > absArea1 || (area2 > 0) == (area1 > 0)))
++    // A split triangle of the other sign is a leftover of rounding only while
++    // it is as thin as the rounding. A larger one is a hole that touches the
++    // path at a point, so it stays as a path of its own.
++    double longest = std::sqrt(std::max({ DistanceSqr(ip, splitOp->pt),
++      DistanceSqr(splitOp->pt, splitOp->next->pt),
++      DistanceSqr(splitOp->next->pt, ip) }));
++
++    if (absArea2 >= 1 && (absArea2 > absArea1 ||
++      (area2 > 0) == (area1 > 0) || absArea2 > longest * 2))
+     {
+       OutRec* newOr = NewOutRec();
+       newOr->owner = outrec->owner;
