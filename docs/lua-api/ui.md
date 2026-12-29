@@ -5040,7 +5040,14 @@ A node is a table with these keys, and the same shape works as JSON.
 | any other key | depends on the kind | A property of the kind: a [common property](#common-properties) or a property of its own. |
 | `onX` | function | In Lua only, a [handler](#events-and-handlers) for the event `x`. |
 
-In Lua, the children can also go in the array part of the node, so trees read like `ui.column{ui.label{...}, ui.button{...}}`. A node takes its children from `children` or from its array part, never from both.
+In Lua, the children can also go in the array part of the node, so trees read like `ui.column{ui.label{...}, ui.button{...}}`. A node takes its children from `children` or from its array part, never from both. A child that is `nil` or `false` is left out wherever it stands, so a condition decides whether a node shows:
+
+```lua
+ui.column{
+    signedIn and ui.label{text = 'Welcome back'},
+    ui.button{id = 'play', text = 'Play'},
+}
+```
 
 A GUI has at most 64 levels, the root included, and 20000 nodes. The count covers the whole GUI when `replaceChildren` adds children. A node table that holds itself, such as `c[1] = c`, raises the same error instead of nesting without end. Every property is checked when the tree is built, so a misspelled key or a wrong value raises an error instead of being ignored.
 

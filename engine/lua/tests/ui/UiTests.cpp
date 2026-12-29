@@ -382,6 +382,44 @@ TEST_F(UiTest, ReplacesChildrenAndUnmounts) {
     EXPECT_NE(fixture.lua("menu:set('new', {text = 'x'})").find("not mounted"), std::string::npos);
 }
 
+// A condition stands in the place of a node, so a hole in a list hides nothing that follows it, whatever length Lua tells for the table.
+TEST_F(UiTest, LeavesOutTheChildrenThatAConditionTurnsOff) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        function order(gui, names)
+            local shown = {}
+            for name in names:gmatch('%a') do
+                if gui:has(name) then
+                    shown[#shown + 1] = {name = name, y = gui:bounds(name).y}
+                end
+            end
+            table.sort(shown, function(first, second) return first.y < second.y end)
+            for index, node in ipairs(shown) do
+                shown[index] = node.name
+            end
+            return table.concat(shown)
+        end
+        local function node(name)
+            return ui.label{id = name, text = name}
+        end
+        local off = nil
+        first = ui.mount(ui.column{off, node('b'), node('c')})
+        middle = ui.mount(ui.column{node('a'), off, off, node('b'), false, node('c')})
+        list = ui.mount(ui.column{id = 'list', children = {false, node('a'), off, node('b')}})
+        none = ui.mount(ui.column{off, false})
+        replaced = ui.mount(ui.column{id = 'list', node('z')})
+        replaced:replaceChildren('list', {off, node('a'), off, node('b')})
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return order(first, 'abc')"), "bc");
+    EXPECT_EQ(fixture.lua("return order(middle, 'abc')"), "abc");
+    EXPECT_EQ(fixture.lua("return order(list, 'abc')"), "ab");
+    EXPECT_EQ(fixture.lua("return order(replaced, 'abz')"), "ab");
+    EXPECT_EQ(fixture.lua("return tostring(none.mounted)"), "true");
+}
+
 TEST_F(UiTest, ReportsMistakes) {
     fixture.runLua("ui = require('haylen.ui')");
     EXPECT_NE(fixture.lua("ui.node('spaceship')").find("no UI component kind named \"spaceship\""), std::string::npos);

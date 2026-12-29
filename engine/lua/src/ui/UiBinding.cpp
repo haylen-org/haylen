@@ -1,5 +1,6 @@
 #include "ui/UiBinding.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <charconv>
@@ -207,18 +208,17 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
 
     lua_settop(L, base);
 
-    const auto arrayLength = static_cast<lua_Integer>(lua_rawlen(L, node));
+    const std::vector<lua_Integer> inArray = listChildren(L, node);
     const bool listed = lua_getfield(L, node, "children") != LUA_TNIL;
-    if (listed && arrayLength > 0) {
+    if (listed && !inArray.empty()) {
         throw std::runtime_error("A UI node takes children either in its \"children\" list or in its array part, not both.");
     }
 
-    if (listed || arrayLength > 0) {
+    if (listed || !inArray.empty()) {
         const int children = listed ? lua_gettop(L) : node;
         luaL_checktype(L, children, LUA_TTABLE);
         haylen::core::Json list = haylen::core::Json::array();
-        const auto length = static_cast<lua_Integer>(lua_rawlen(L, children));
-        for (lua_Integer child = 1; child <= length; ++child) {
+        for (const lua_Integer child : listed ? listChildren(L, children) : inArray) {
             lua_rawgeti(L, children, child);
             list.push_back(convertNode(L, -1, handlers, depth + 1, count));
             lua_pop(L, 1);
@@ -229,6 +229,22 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
 
     lua_settop(L, base);
     return json;
+}
+
+std::vector<lua_Integer> UiBinding::listChildren(lua_State* L, int index) {
+    const int list = lua_absindex(L, index);
+    std::vector<lua_Integer> places;
+    lua_pushnil(L);
+    while (lua_next(L, list) != 0) {
+        if (lua_isinteger(L, -2) != 0 && lua_tointeger(L, -2) > 0 && !(lua_isboolean(L, -1) && lua_toboolean(L, -1) == 0)) {
+            places.push_back(lua_tointeger(L, -2));
+        }
+
+        lua_pop(L, 1);
+    }
+
+    std::ranges::sort(places);
+    return places;
 }
 
 haylen::core::Json UiBinding::convertValue(lua_State* L, int index, std::string_view name, std::string_view kind) {
@@ -614,9 +630,8 @@ int UiBinding::guiReplaceChildren(lua_State* L) {
     const int collected = lua_gettop(L);
 
     haylen::core::Json children = haylen::core::Json::array();
-    const auto length = static_cast<lua_Integer>(lua_rawlen(L, 3));
     std::size_t count = 0;
-    for (lua_Integer child = 1; child <= length; ++child) {
+    for (const lua_Integer child : listChildren(L, 3)) {
         lua_rawgeti(L, 3, child);
         children.push_back(convertNode(L, -1, collected, 1, count));
         lua_pop(L, 1);

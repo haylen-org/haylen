@@ -86,6 +86,9 @@ class UiBinding final {
     // Converts a node table, pulling its handlers into the handlers table at the given index. A handlers index of 0 converts the node of a collection template, which takes no handlers.
     [[nodiscard]] static haylen::core::Json convertNode(lua_State* L, int index, int handlers, std::size_t depth, std::size_t& count);
 
+    // Returns the places of the nodes in a list, in order. A `nil` or a `false` between them is a node that a condition left out, so what follows it counts, which the length of a table does not tell.
+    [[nodiscard]] static std::vector<lua_Integer> listChildren(lua_State* L, int index);
+
     // Reads the value of a property of a kind, and names the property when it holds what no property takes, such as a function or a color object.
     [[nodiscard]] static haylen::core::Json convertValue(lua_State* L, int index, std::string_view name, std::string_view kind);
     [[nodiscard]] static haylen::core::Json convertTypes(lua_State* L, int index, std::size_t depth, std::size_t& count);
