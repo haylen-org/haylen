@@ -15,7 +15,7 @@ local Tour = {}
 Tour.beat = 0.05
 
 -- The way of the van in the right lanes of the streets, whose corners lie between the four doors of the delivery.
-Tour.route = {{-158, -143}, {-158, -159}, {-147, -158}, {-83, -158}, {-82, -147}, {-82, -83}, {-93, -82}, {-158, -80}, {-158, -93}, {-158, -150}}
+Tour.route = {{-158, -143}, {-158, -159}, {-147, -158}, {-83, -158}, {-82, -147}, {-82, -83}, {-93, -82}, {-156, -82}, {-158, -93}, {-158, -150}}
 
 -- The speed of the van in meters per second on a straight street and before a corner.
 Tour.speeds = {straight = 11, corner = 3.6}
@@ -129,8 +129,13 @@ function Tour.brake()
     input.setVirtualButton('brake', false)
 end
 
+-- Takes the delivery on empty streets, since the lights and the turns of the other cars come by chance, and a queue at a light can cost more seconds than the task has left. The cars drive again after it.
 function Tour.deliver()
-    local missions = Tour.city().missions
+    local city = Tour.city()
+    local missions, traffic = city.missions, city.traffic
+    local most = traffic.most
+    traffic.most = 0
+    traffic:hush()
     Tour.walk(-153, -130, 1.2)
     Tour.act('drive')
     for _, corner in ipairs(Tour.route) do
@@ -141,6 +146,7 @@ function Tour.deliver()
         end
     end
     Tour.waitFor('deliver every parcel', 2, function() return missions.stage == 'repair' end)
+    traffic.most = most
 end
 
 -- Goes to the relay, holds the action and expects that the game was saved with one relay.
