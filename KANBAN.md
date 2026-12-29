@@ -27230,7 +27230,7 @@ No Android, cada letra digitada vira um passo próprio de desfazer: depois de es
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 5/10
-- **Progress:** Ao ligar, a engine faz um teste rápido com uma área de desenho e a apaga enquanto ela ainda está em uso. Pela regra do OpenGL, a janela volta a ser a área em uso, mas o driver do Moto só diz que voltou, e tudo o que se desenha na janela some. O defeito é antigo. O conserto sai da área antes de apagá-la e liga a janela em cada passada, como as outras engines fazem. O código está lido e falta a prova no Moto e nos testes de placa.
+- **Progress:** Ao ligar, a engine faz um teste rápido com uma área de desenho e a apagava ainda em uso, e o driver do Moto passava a perder tudo o que se desenha na janela. O conserto sai da área antes de apagá-la e liga a janela em cada passada. No Moto, com OpenGL ES, a GUI-001, a PRT-013 e a TXT-009 aparecem inteiras, também depois de sair e voltar três vezes e de girar, e cinco minutos passaram sem erro. Faltam os testes novos vermelhos sem o conserto e os testes de placa no Linux.
 - **Parent:** [KB-010](#kb-010)
 
 #### Description
@@ -27240,7 +27240,7 @@ No Moto G8 com OpenGL ES, toda página que desenha numa passada só mostra apena
 #### Acceptance criteria
 
 - [x] A causa está no card, e ele diz se o defeito é novo ou antigo.
-- [ ] As páginas GUI-001, PRT-013 e TXT-009 aparecem certas no Moto com OpenGL ES, com imagem.
+- [x] As páginas GUI-001, PRT-013 e TXT-009 aparecem certas no Moto com OpenGL ES, com imagem.
 - [x] As mesmas páginas foram vistas no WebGL2.
 - [ ] Um teste roda num aparelho ou emulador com uma janela de verdade e falha sem o conserto.
 
