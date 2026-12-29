@@ -105,7 +105,7 @@ void LentCrowd2D::readLinkEntries(HaylenSink entries) noexcept {
     // clang-format on
 }
 
-void LentCrowd2D::drawDebug(debug::DebugDrawClient target) {
+void LentCrowd2D::debugDraw(debug::DebugDrawClient target) {
     crowd->debugDraw(target);
 }
 

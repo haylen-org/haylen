@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `6c64a813dec3b8a43ac9683d00307474d711bc476684a1f1e2eb567d3eb71701`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `b51c2e4f28f0e3b07a2869e677622095e390a1908e785f4f44102a997329e23b`.
 #pragma once
 
 #include <array>
@@ -1469,7 +1469,7 @@ class Simulation2DClient final {
         if (const auto found = haylen::core::ContractCapabilities::find("contactFilter", capabilities.contactFilter, {{"setContactFilter", table->setContactFilter != nullptr}})) {
             return found;
         }
-        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"drawDebug", table->drawDebug != nullptr}})) {
+        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"debugDraw", table->debugDraw != nullptr}})) {
             return found;
         }
         if (const auto found = haylen::core::ContractCapabilities::find("snapshots", capabilities.snapshots, {{"computeStateHash", table->computeStateHash != nullptr}, {"saveState", table->saveState != nullptr}, {"restoreState", table->restoreState != nullptr}, {"computeLayoutHash", table->computeLayoutHash != nullptr}})) {
@@ -1572,13 +1572,13 @@ class Simulation2DClient final {
         return result;
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) const {
-        if (table->drawDebug == nullptr) {
+    void debugDraw(haylen::debug::DebugDrawClient target) const {
+        if (table->debugDraw == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
         }
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->drawDebug(self, target.getObject(), failure.getError());
-        failure.check(code, kName, "drawDebug");
+        const HaylenResult code = table->debugDraw(self, target.getObject(), failure.getError());
+        failure.check(code, kName, "debugDraw");
     }
 
     [[nodiscard]] std::uint64_t computeStateHash() const {

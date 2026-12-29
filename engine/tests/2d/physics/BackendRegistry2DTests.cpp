@@ -106,7 +106,7 @@ class BackendRegistry2DTest : public ::testing::Test {
             [[nodiscard]] std::size_t getActiveBodyCount() const override {
                 return transforms.size();
             }
-            void drawDebug(const debug::DebugDrawClient&) const override {}
+            void debugDraw(const debug::DebugDrawClient&) const override {}
             [[nodiscard]] std::uint64_t computeStateHash() const override {
                 return static_cast<std::uint64_t>(record->steps);
             }

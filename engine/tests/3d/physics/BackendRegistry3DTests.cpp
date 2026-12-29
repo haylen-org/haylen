@@ -70,7 +70,7 @@ class BackendRegistry3DTest : public ::testing::Test {
             [[nodiscard]] WorldStats3D getStats() const override {
                 return {.bodies = record->steps};
             }
-            void drawDebug(const debug::DebugDrawClient&) override {}
+            void debugDraw(const debug::DebugDrawClient&) override {}
             void shiftOrigin(math::Vec3) override {}
             [[nodiscard]] std::uint64_t computeStateHash() const override {
                 return static_cast<std::uint64_t>(record->steps);

@@ -261,7 +261,7 @@ void Physics3DPlugin::draw(debug::DebugDrawClient target) {
     // clang-format off
     worlds.forEach([this, &target](const PhysicsWorld3D& world) {
         if (world.getCapabilities().debugDrawing) {
-            world.drawDebug(target);
+            world.debugDraw(target);
         } else {
             noteUndrawn(world);
         }

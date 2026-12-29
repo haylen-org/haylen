@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `dadbea2d883a6d888f596da391e2c3c485c1200888a6d02f7eaffe2923f49fe2`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `83b73809f07407bd9153eef5e06140f65153bc9ddb79a6b756fdf44e89608878`.
 #pragma once
 
 #include <cstdint>
@@ -63,7 +63,7 @@ class Crowd2DProvider {
     virtual void step(float deltaSeconds) = 0;
     [[nodiscard]] virtual Crowd2DClient::AgentFacts getAgent(std::uint32_t agent) = 0;
     virtual void readLinkEntries(HaylenSink /*entries*/) noexcept {}
-    virtual void drawDebug(haylen::debug::DebugDrawClient /*target*/) {
+    virtual void debugDraw(haylen::debug::DebugDrawClient /*target*/) {
         throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
     }
     virtual void release() noexcept = 0;
@@ -153,11 +153,11 @@ class Crowd2DProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "readLinkEntries", {}}, [&]() noexcept { static_cast<Crowd2DProvider*>(self)->readLinkEntries(entries); });
     }
 
-    static HaylenResult drawDebugEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
+    static HaylenResult debugDrawEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "drawDebug", {}}, [&] {
-            haylen::core::ContractArguments::require(target, Crowd2DClient::kName, "drawDebug", "target");
-            static_cast<Crowd2DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd2DClient::kName, "debugDraw", {}}, [&] {
+            haylen::core::ContractArguments::require(target, Crowd2DClient::kName, "debugDraw", "target");
+            static_cast<Crowd2DProvider*>(self)->debugDraw(haylen::debug::DebugDrawClient(target));
         });
         // clang-format on
     }
@@ -172,15 +172,15 @@ class Crowd2DProvider {
     }
 
     template <typename Implementation> [[nodiscard]] static constexpr HaylenNavigation2DCrowd2DTable makeTable() noexcept {
-        HaylenNavigation2DCrowd2DTable made{.addFilter = &Crowd2DProvider::addFilterEntry, .setFilter = &Crowd2DProvider::setFilterEntry, .addAgent = &Crowd2DProvider::addAgentEntry, .setAgent = &Crowd2DProvider::setAgentEntry, .removeAgent = &Crowd2DProvider::removeAgentEntry, .hasAgent = &Crowd2DProvider::hasAgentEntry, .readAgents = &Crowd2DProvider::readAgentsEntry, .setTarget = &Crowd2DProvider::setTargetEntry, .setVelocity = &Crowd2DProvider::setVelocityEntry, .clearTarget = &Crowd2DProvider::clearTargetEntry, .setPosition = &Crowd2DProvider::setPositionEntry, .completeLink = &Crowd2DProvider::completeLinkEntry, .step = &Crowd2DProvider::stepEntry, .getAgent = &Crowd2DProvider::getAgentEntry, .readLinkEntries = &Crowd2DProvider::readLinkEntriesEntry, .drawDebug = &Crowd2DProvider::drawDebugEntry, .release = &Crowd2DProvider::releaseEntry};
+        HaylenNavigation2DCrowd2DTable made{.addFilter = &Crowd2DProvider::addFilterEntry, .setFilter = &Crowd2DProvider::setFilterEntry, .addAgent = &Crowd2DProvider::addAgentEntry, .setAgent = &Crowd2DProvider::setAgentEntry, .removeAgent = &Crowd2DProvider::removeAgentEntry, .hasAgent = &Crowd2DProvider::hasAgentEntry, .readAgents = &Crowd2DProvider::readAgentsEntry, .setTarget = &Crowd2DProvider::setTargetEntry, .setVelocity = &Crowd2DProvider::setVelocityEntry, .clearTarget = &Crowd2DProvider::clearTargetEntry, .setPosition = &Crowd2DProvider::setPositionEntry, .completeLink = &Crowd2DProvider::completeLinkEntry, .step = &Crowd2DProvider::stepEntry, .getAgent = &Crowd2DProvider::getAgentEntry, .readLinkEntries = &Crowd2DProvider::readLinkEntriesEntry, .debugDraw = &Crowd2DProvider::debugDrawEntry, .release = &Crowd2DProvider::releaseEntry};
         if constexpr (requires { requires std::is_same_v<decltype(&Implementation::completeLink), decltype(&Crowd2DProvider::completeLink)>; }) {
             made.completeLink = nullptr;
         }
         if constexpr (requires { requires std::is_same_v<decltype(&Implementation::readLinkEntries), decltype(&Crowd2DProvider::readLinkEntries)>; }) {
             made.readLinkEntries = nullptr;
         }
-        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::drawDebug), decltype(&Crowd2DProvider::drawDebug)>; }) {
-            made.drawDebug = nullptr;
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::debugDraw), decltype(&Crowd2DProvider::debugDraw)>; }) {
+            made.debugDraw = nullptr;
         }
         return made;
     }

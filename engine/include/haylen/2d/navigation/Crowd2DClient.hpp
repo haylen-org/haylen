@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `586f9257f6cef75295c8ac412cb107bf3cedea195f584ba588215b95120c6e8a`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `9569ad72e12721e41c7ffa0a5592000964d6ec2c62f018581a669a6037040618`.
 #pragma once
 
 #include <array>
@@ -309,7 +309,7 @@ class Crowd2DClient final {
         if (const auto found = haylen::core::ContractCapabilities::find("links", capabilities.links, {{"completeLink", table->completeLink != nullptr}, {"readLinkEntries", table->readLinkEntries != nullptr}})) {
             return found;
         }
-        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"drawDebug", table->drawDebug != nullptr}})) {
+        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"debugDraw", table->debugDraw != nullptr}})) {
             return found;
         }
         return std::nullopt;
@@ -423,13 +423,13 @@ class Crowd2DClient final {
         table->readLinkEntries(self, entries);
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) const {
-        if (table->drawDebug == nullptr) {
+    void debugDraw(haylen::debug::DebugDrawClient target) const {
+        if (table->debugDraw == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
         }
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->drawDebug(self, target.getObject(), failure.getError());
-        failure.check(code, kName, "drawDebug");
+        const HaylenResult code = table->debugDraw(self, target.getObject(), failure.getError());
+        failure.check(code, kName, "debugDraw");
     }
 
     void release() const noexcept {

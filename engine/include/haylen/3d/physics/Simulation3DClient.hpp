@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `65c39fb33286ae7154c8ef04ade9da20b0b715a8869c0480712ad8d98d4ce718`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `30aae4a4b50d70a6c72b12f3afebcfc1e691dec18e333e6dd5e4cc03ec858fe6`.
 #pragma once
 
 #include <array>
@@ -1652,7 +1652,7 @@ class Simulation3DClient final {
         if (const auto found = haylen::core::ContractCapabilities::find("contactFilter", capabilities.contactFilter, {{"setContactFilter", table->setContactFilter != nullptr}})) {
             return found;
         }
-        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"drawDebug", table->drawDebug != nullptr}})) {
+        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"debugDraw", table->debugDraw != nullptr}})) {
             return found;
         }
         if (const auto found = haylen::core::ContractCapabilities::find("originShift", capabilities.originShift, {{"shiftOrigin", table->shiftOrigin != nullptr}})) {
@@ -1744,13 +1744,13 @@ class Simulation3DClient final {
         return Simulation3DClient::Stats::fromC(result);
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) const {
-        if (table->drawDebug == nullptr) {
+    void debugDraw(haylen::debug::DebugDrawClient target) const {
+        if (table->debugDraw == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
         }
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->drawDebug(self, target.getObject(), failure.getError());
-        failure.check(code, kName, "drawDebug");
+        const HaylenResult code = table->debugDraw(self, target.getObject(), failure.getError());
+        failure.check(code, kName, "debugDraw");
     }
 
     void shiftOrigin(haylen::math::Vec3 offset) const {

@@ -248,7 +248,7 @@ class Simulation2D {
     [[nodiscard]] virtual std::size_t getActiveBodyCount() const = 0;
 
     // Draws the shapes, joints and contacts in world units through a debug drawing.
-    virtual void drawDebug(const debug::DebugDrawClient& target) const = 0;
+    virtual void debugDraw(const debug::DebugDrawClient& target) const = 0;
 
     // Hashes the whole state of the simulation bit for bit, in the units the backend holds it in and in an order that the same steps always give: the transforms, velocities and sleep of every body, the time it still drops through one-way platforms and the loads of every joint. The hash names bodies and joints by ids that leave out the world, so two simulations built in the same order hash alike.
     [[nodiscard]] virtual std::uint64_t computeStateHash() const = 0;

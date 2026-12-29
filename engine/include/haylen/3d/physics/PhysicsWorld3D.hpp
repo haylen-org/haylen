@@ -318,7 +318,7 @@ class PhysicsWorld3D final {
     [[nodiscard]] WorldStats3D getStats() const;
 
     // Draws the shapes of the bodies and soft bodies and the joints with their limits, in meters through a debug drawing of a view of 3D, as the drawing `physics3d` does for every world. A destroyed world draws nothing.
-    void drawDebug(const debug::DebugDrawClient& target) const;
+    void debugDraw(const debug::DebugDrawClient& target) const;
 
     // Hashes the whole state that the steps advance bit for bit, so two runs that should match compare one number. Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] std::uint64_t computeStateHash() const;

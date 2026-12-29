@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `131adfe0017e75e62c4033cdeff8e13f0f4528cf0819c9aadcd0d9a72f938c64`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `0e8e9fdcbf43c8287f94c95e0340b8bc70e768de45c57440c026a7778890bbfe`.
 #pragma once
 
 #include <functional>
@@ -18,7 +18,7 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         std::function<void(haylen::physics3d::ContactFilter3DClient filter)> setContactFilter;
         std::function<void(const haylen::physics3d::Simulation3DClient::Settings& options)> configure;
         std::function<haylen::physics3d::Simulation3DClient::Stats()> getStats;
-        std::function<void(haylen::debug::DebugDrawClient target)> drawDebug;
+        std::function<void(haylen::debug::DebugDrawClient target)> debugDraw;
         std::function<void(haylen::math::Vec3 offset)> shiftOrigin;
         std::function<std::uint64_t()> computeStateHash;
         std::function<void(HaylenSink bytes)> saveState;
@@ -181,13 +181,13 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         return {};
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) override {
-        calls.emplace_back("drawDebug");
-        if (answers.drawDebug) {
-            answers.drawDebug(target);
+    void debugDraw(haylen::debug::DebugDrawClient target) override {
+        calls.emplace_back("debugDraw");
+        if (answers.debugDraw) {
+            answers.debugDraw(target);
             return;
         }
-        haylen::physics3d::Simulation3DProvider::drawDebug(target);
+        haylen::physics3d::Simulation3DProvider::debugDraw(target);
     }
 
     void shiftOrigin(haylen::math::Vec3 offset) override {

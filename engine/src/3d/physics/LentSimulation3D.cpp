@@ -60,8 +60,8 @@ Simulation3DClient::Stats LentSimulation3D::getStats() noexcept {
     return ContractTypes3D::toContract(simulation->getStats());
 }
 
-void LentSimulation3D::drawDebug(haylen::debug::DebugDrawClient target) noexcept {
-    simulation->drawDebug(target);
+void LentSimulation3D::debugDraw(haylen::debug::DebugDrawClient target) noexcept {
+    simulation->debugDraw(target);
 }
 
 void LentSimulation3D::shiftOrigin(haylen::math::Vec3 offset) noexcept {

@@ -191,7 +191,7 @@ void LentNavMesh2D::readTriangles(HaylenSink triangles) {
     }
 }
 
-void LentNavMesh2D::drawDebug(debug::DebugDrawClient target) {
+void LentNavMesh2D::debugDraw(debug::DebugDrawClient target) {
     mesh->debugDraw(target);
 }
 

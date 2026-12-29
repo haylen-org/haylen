@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `c4bf41507002514664c8b717edd06a2374aac3606892cddd16644e29a6a1c8f2`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `14954bd2141707f72861e880e3a3bbfc9f57de91ab6485fc20e831abea15146c`.
 #pragma once
 
 #include <cstdint>
@@ -103,7 +103,7 @@ class NavMesh3DProvider {
     virtual void readTriangles(HaylenSink /*triangles*/) {
         throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend gives no triangles of its meshes.");
     }
-    virtual void drawDebug(haylen::debug::DebugDrawClient /*target*/) {
+    virtual void debugDraw(haylen::debug::DebugDrawClient /*target*/) {
         throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
     }
     [[nodiscard]] virtual Crowd3DClient createCrowd(const Crowd3DClient::Options& /*options*/) {
@@ -266,11 +266,11 @@ class NavMesh3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "readTriangles", {}}, [&] { static_cast<NavMesh3DProvider*>(self)->readTriangles(triangles); });
     }
 
-    static HaylenResult drawDebugEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
+    static HaylenResult debugDrawEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "drawDebug", {}}, [&] {
-            haylen::core::ContractArguments::require(target, NavMesh3DClient::kName, "drawDebug", "target");
-            static_cast<NavMesh3DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMesh3DClient::kName, "debugDraw", {}}, [&] {
+            haylen::core::ContractArguments::require(target, NavMesh3DClient::kName, "debugDraw", "target");
+            static_cast<NavMesh3DProvider*>(self)->debugDraw(haylen::debug::DebugDrawClient(target));
         });
         // clang-format on
     }
@@ -294,7 +294,7 @@ class NavMesh3DProvider {
     }
 
     template <typename Implementation> [[nodiscard]] static constexpr HaylenNavigation3DNavMesh3DTable makeTable() noexcept {
-        HaylenNavigation3DNavMesh3DTable made{.encode = &NavMesh3DProvider::encodeEntry, .getFacts = &NavMesh3DProvider::getFactsEntry, .readAreas = &NavMesh3DProvider::readAreasEntry, .getCounts = &NavMesh3DProvider::getCountsEntry, .findNearest = &NavMesh3DProvider::findNearestEntry, .findPath = &NavMesh3DProvider::findPathEntry, .raycast = &NavMesh3DProvider::raycastEntry, .moveAlongSurface = &NavMesh3DProvider::moveAlongSurfaceEntry, .findDistanceToWall = &NavMesh3DProvider::findDistanceToWallEntry, .findRandomPoint = &NavMesh3DProvider::findRandomPointEntry, .findRandomPointAround = &NavMesh3DProvider::findRandomPointAroundEntry, .addObstacle = &NavMesh3DProvider::addObstacleEntry, .setObstacle = &NavMesh3DProvider::setObstacleEntry, .removeObstacle = &NavMesh3DProvider::removeObstacleEntry, .getObstacle = &NavMesh3DProvider::getObstacleEntry, .addLink = &NavMesh3DProvider::addLinkEntry, .removeLink = &NavMesh3DProvider::removeLinkEntry, .getLink = &NavMesh3DProvider::getLinkEntry, .rebuild = &NavMesh3DProvider::rebuildEntry, .update = &NavMesh3DProvider::updateEntry, .whenUpToDate = &NavMesh3DProvider::whenUpToDateEntry, .readTriangles = &NavMesh3DProvider::readTrianglesEntry, .drawDebug = &NavMesh3DProvider::drawDebugEntry, .createCrowd = &NavMesh3DProvider::createCrowdEntry, .release = &NavMesh3DProvider::releaseEntry};
+        HaylenNavigation3DNavMesh3DTable made{.encode = &NavMesh3DProvider::encodeEntry, .getFacts = &NavMesh3DProvider::getFactsEntry, .readAreas = &NavMesh3DProvider::readAreasEntry, .getCounts = &NavMesh3DProvider::getCountsEntry, .findNearest = &NavMesh3DProvider::findNearestEntry, .findPath = &NavMesh3DProvider::findPathEntry, .raycast = &NavMesh3DProvider::raycastEntry, .moveAlongSurface = &NavMesh3DProvider::moveAlongSurfaceEntry, .findDistanceToWall = &NavMesh3DProvider::findDistanceToWallEntry, .findRandomPoint = &NavMesh3DProvider::findRandomPointEntry, .findRandomPointAround = &NavMesh3DProvider::findRandomPointAroundEntry, .addObstacle = &NavMesh3DProvider::addObstacleEntry, .setObstacle = &NavMesh3DProvider::setObstacleEntry, .removeObstacle = &NavMesh3DProvider::removeObstacleEntry, .getObstacle = &NavMesh3DProvider::getObstacleEntry, .addLink = &NavMesh3DProvider::addLinkEntry, .removeLink = &NavMesh3DProvider::removeLinkEntry, .getLink = &NavMesh3DProvider::getLinkEntry, .rebuild = &NavMesh3DProvider::rebuildEntry, .update = &NavMesh3DProvider::updateEntry, .whenUpToDate = &NavMesh3DProvider::whenUpToDateEntry, .readTriangles = &NavMesh3DProvider::readTrianglesEntry, .debugDraw = &NavMesh3DProvider::debugDrawEntry, .createCrowd = &NavMesh3DProvider::createCrowdEntry, .release = &NavMesh3DProvider::releaseEntry};
         if constexpr (requires { requires std::is_same_v<decltype(&Implementation::encode), decltype(&NavMesh3DProvider::encode)>; }) {
             made.encode = nullptr;
         }
@@ -346,8 +346,8 @@ class NavMesh3DProvider {
         if constexpr (requires { requires std::is_same_v<decltype(&Implementation::readTriangles), decltype(&NavMesh3DProvider::readTriangles)>; }) {
             made.readTriangles = nullptr;
         }
-        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::drawDebug), decltype(&NavMesh3DProvider::drawDebug)>; }) {
-            made.drawDebug = nullptr;
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::debugDraw), decltype(&NavMesh3DProvider::debugDraw)>; }) {
+            made.debugDraw = nullptr;
         }
         if constexpr (requires { requires std::is_same_v<decltype(&Implementation::createCrowd), decltype(&NavMesh3DProvider::createCrowd)>; }) {
             made.createCrowd = nullptr;

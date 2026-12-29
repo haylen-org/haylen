@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `049e8651b5e7b94813805f7420b728595c065abe7204884f0f863470455a1ae8`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `e35259a16b3be70bca021300ebb36b2b673de5fe14a9c1cf2083e7f0c68c10d3`.
 #pragma once
 
 #include <functional>
@@ -23,7 +23,7 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         std::function<void()> wakeAll;
         std::function<haylen::physics2d::Simulation2DClient::Stats()> getStats;
         std::function<std::uint64_t()> getActiveBodyCount;
-        std::function<void(haylen::debug::DebugDrawClient target)> drawDebug;
+        std::function<void(haylen::debug::DebugDrawClient target)> debugDraw;
         std::function<std::uint64_t()> computeStateHash;
         std::function<void(HaylenSink bytes)> saveState;
         std::function<bool(std::span<const std::byte> state)> restoreState;
@@ -191,13 +191,13 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         return haylen::physics2d::Simulation2DProvider::getActiveBodyCount();
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) override {
-        calls.emplace_back("drawDebug");
-        if (answers.drawDebug) {
-            answers.drawDebug(target);
+    void debugDraw(haylen::debug::DebugDrawClient target) override {
+        calls.emplace_back("debugDraw");
+        if (answers.debugDraw) {
+            answers.debugDraw(target);
             return;
         }
-        haylen::physics2d::Simulation2DProvider::drawDebug(target);
+        haylen::physics2d::Simulation2DProvider::debugDraw(target);
     }
 
     [[nodiscard]] std::uint64_t computeStateHash() override {

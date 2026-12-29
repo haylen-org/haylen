@@ -165,7 +165,7 @@ class Simulation3D {
     [[nodiscard]] virtual WorldStats3D getStats() const = 0;
 
     // Draws the shapes of the bodies and soft bodies, in colors that tell static, kinematic, dynamic and sleeping bodies apart, and the joints with their limits, in meters through a debug drawing of a view of 3D.
-    virtual void drawDebug(const debug::DebugDrawClient& target) = 0;
+    virtual void debugDraw(const debug::DebugDrawClient& target) = 0;
 
     // Moves every body, soft body and character by the opposite of the offset, with the points that joints hold in the world, so the point at the offset becomes the origin, without waking a body or changing a velocity.
     virtual void shiftOrigin(math::Vec3 offset) = 0;

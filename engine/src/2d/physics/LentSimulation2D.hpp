@@ -40,7 +40,7 @@ class LentSimulation2D final : public Simulation2DProvider {
     void wakeAll() noexcept override;
     [[nodiscard]] Simulation2DClient::Stats getStats() noexcept override;
     [[nodiscard]] std::uint64_t getActiveBodyCount() noexcept override;
-    void drawDebug(debug::DebugDrawClient target) noexcept override;
+    void debugDraw(debug::DebugDrawClient target) noexcept override;
     [[nodiscard]] std::uint64_t computeStateHash() noexcept override;
     void saveState(HaylenSink sink) noexcept override;
     [[nodiscard]] bool restoreState(std::span<const std::byte> state) noexcept override;

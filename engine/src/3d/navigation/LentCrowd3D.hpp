@@ -38,7 +38,7 @@ class LentCrowd3D final : public Crowd3DProvider {
     void step(float deltaSeconds) override;
     [[nodiscard]] Crowd3DClient::AgentFacts getAgent(std::uint32_t agent) override;
     void readLinkEntries(HaylenSink entries) noexcept override;
-    void drawDebug(debug::DebugDrawClient target) override;
+    void debugDraw(debug::DebugDrawClient target) override;
     void release() noexcept override;
 
   private:

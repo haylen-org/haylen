@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `cfe401705d810d4f4c8d8f6a93eb95a8d4aeb1e3e0ff26eb4d4fcef0ffa61ffc`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `0cb36dd643d5dfafcd2eef7e8cc03cf3eed91c17b1ee24f49f73b57dd5ae200a`.
 #pragma once
 
 #include <array>
@@ -568,7 +568,7 @@ class NavMesh2DClient final {
         if (const auto found = haylen::core::ContractCapabilities::find("triangles", capabilities.triangles, {{"readTriangles", table->readTriangles != nullptr}})) {
             return found;
         }
-        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"drawDebug", table->drawDebug != nullptr}})) {
+        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"debugDraw", table->debugDraw != nullptr}})) {
             return found;
         }
         if (const auto found = haylen::core::ContractCapabilities::find("crowds", capabilities.crowds, {{"createCrowd", table->createCrowd != nullptr}})) {
@@ -799,13 +799,13 @@ class NavMesh2DClient final {
         failure.check(code, kName, "readTriangles");
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) const {
-        if (table->drawDebug == nullptr) {
+    void debugDraw(haylen::debug::DebugDrawClient target) const {
+        if (table->debugDraw == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
         }
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->drawDebug(self, target.getObject(), failure.getError());
-        failure.check(code, kName, "drawDebug");
+        const HaylenResult code = table->debugDraw(self, target.getObject(), failure.getError());
+        failure.check(code, kName, "debugDraw");
     }
 
     [[nodiscard]] Crowd2DClient createCrowd(const Crowd2DClient::Options& options) const {

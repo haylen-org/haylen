@@ -1355,7 +1355,7 @@ Every backend simulates bodies: it adds and moves them, steps them, pushes them 
 | `motionLocks` | Bodies whose rotation or axes are locked | `getMotionLocks`, `setMotionLocks` |
 | `massSettings` | A mass, a center of mass or an inertia of its own for a body | `setMassData`, `resetMass` |
 | `mutableCompounds` | Children that a compound gains and loses while the contacts of the others go on | `addChild`, `removeChild` |
-| `debugDrawing` | The debug drawing `physics2d` | `drawDebug` |
+| `debugDrawing` | The debug drawing `physics2d` | `debugDraw` |
 
 An app that asks for a capability that its backend does not name gets the error `unsupported`, such as `The 2D physics backend "dust" simulates no joints.` An option that needs a capability asks for it too, such as `locks` of a body, and a helper of the world fails as it is made and never inside a step. The app asks first with [`physics2d.capabilities`](../lua-api/physics2d.md#physics2dcapabilitiesbackend) or `world.capabilities`, and C++ with `Backend2D::getCapabilities` or `PhysicsWorld2D::getCapabilities`.
 

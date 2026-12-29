@@ -329,7 +329,7 @@ std::size_t Simulation2D::getActiveBodyCount() const {
     return static_cast<std::size_t>(b2World_GetAwakeBodyCount(world));
 }
 
-void Simulation2D::drawDebug(const debug::DebugDrawClient& target) const {
+void Simulation2D::debugDraw(const debug::DebugDrawClient& target) const {
     DebugDraw2D(target, getScale()).draw(world);
 }
 

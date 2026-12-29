@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `a3f40d424c46238411cf265cfc2f7c988240df6a53eed4314d5d076c52298379`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `f06cfdbca85777c68f2d272f380ed5c9e5187e18c0e663d21f2dd6f0adb32537`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1099,7 +1099,7 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     HaylenResult (*getActiveBodyCount)(void* self, uint64_t* result, HaylenError* error);
     // Draws the shapes, joints and contacts in world units through a debug drawing.
     // The pointer is null unless the backend names the capability `debugDrawing`.
-    HaylenResult (*drawDebug)(void* self, HaylenObject target, HaylenError* error);
+    HaylenResult (*debugDraw)(void* self, HaylenObject target, HaylenError* error);
     // Hashes the whole state of the simulation bit for bit, in the units the backend holds it in and in an order that the same steps always give: the transforms, velocities and sleep of every body, the time it still drops through one-way platforms and the loads of every joint, naming bodies and joints by ids that leave out the world, so two simulations built in the same order hash alike.
     // The pointer is null unless the backend names the capability `snapshots`.
     HaylenResult (*computeStateHash)(void* self, uint64_t* result, HaylenError* error);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `f12e77f984e3b0077283de0c3903f3dbe4b57f096cba64c4ebe5acae89a21012`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `bfbd79cc4d56dde5406ba28270d7ddd3864b7d033d6819942ec79cf3ed99bbec`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -394,7 +394,7 @@ typedef struct HaylenNavigation2DCrowd2DTable {
     void (*readLinkEntries)(void* self, HaylenSink entries);
     // Draws the agents, their paths and their targets through a debug drawing.
     // The pointer is null unless the backend names the capability `debugDrawing`.
-    HaylenResult (*drawDebug)(void* self, HaylenObject target, HaylenError* error);
+    HaylenResult (*debugDraw)(void* self, HaylenObject target, HaylenError* error);
     // Lets go of the crowd, which its holder calls once.
     void (*release)(void* self);
 } HaylenNavigation2DCrowd2DTable;
@@ -464,7 +464,7 @@ typedef struct HaylenNavigation2DNavMesh2DTable {
     HaylenResult (*readTriangles)(void* self, HaylenSink triangles, HaylenError* error);
     // Draws the triangles, links and obstacles through a debug drawing.
     // The pointer is null unless the backend names the capability `debugDrawing`.
-    HaylenResult (*drawDebug)(void* self, HaylenObject target, HaylenError* error);
+    HaylenResult (*debugDraw)(void* self, HaylenObject target, HaylenError* error);
     // Makes the part of a crowd that walks the mesh.
     // The pointer is null unless the backend names the capability `crowds`.
     HaylenResult (*createCrowd)(void* self, const HaylenNavigation2DCrowd2DOptions* options, HaylenObject* result, HaylenError* error);

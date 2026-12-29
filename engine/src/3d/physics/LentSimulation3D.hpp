@@ -27,7 +27,7 @@ class LentSimulation3D final : public Simulation3DProvider {
     void setContactFilter(ContactFilter3DClient filter) noexcept override;
     void configure(const Simulation3DClient::Settings& options) override;
     [[nodiscard]] Simulation3DClient::Stats getStats() noexcept override;
-    void drawDebug(haylen::debug::DebugDrawClient target) noexcept override;
+    void debugDraw(haylen::debug::DebugDrawClient target) noexcept override;
     void shiftOrigin(haylen::math::Vec3 offset) noexcept override;
     [[nodiscard]] std::uint64_t computeStateHash() noexcept override;
     void saveState(HaylenSink bytes) noexcept override;

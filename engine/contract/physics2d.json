@@ -2081,7 +2081,7 @@
           }
         },
         {
-          "name": "drawDebug",
+          "name": "debugDraw",
           "documentation": "Draws the shapes, joints and contacts in world units through a debug drawing.",
           "capability": "debugDrawing",
           "thread": "frame",

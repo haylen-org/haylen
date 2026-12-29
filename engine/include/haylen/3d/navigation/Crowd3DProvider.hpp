@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `5196c01ae624a465a8f39c31d8fa373cf17b3f975d397e83bc89afa78c5bccb7`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `1e589f2a2925a3fdfce1ecf93f39b570e31988d5c403a7196b491e18b79cc29b`.
 #pragma once
 
 #include <cstdint>
@@ -63,7 +63,7 @@ class Crowd3DProvider {
     virtual void step(float deltaSeconds) = 0;
     [[nodiscard]] virtual Crowd3DClient::AgentFacts getAgent(std::uint32_t agent) = 0;
     virtual void readLinkEntries(HaylenSink /*entries*/) noexcept {}
-    virtual void drawDebug(haylen::debug::DebugDrawClient /*target*/) {
+    virtual void debugDraw(haylen::debug::DebugDrawClient /*target*/) {
         throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
     }
     virtual void release() noexcept = 0;
@@ -153,11 +153,11 @@ class Crowd3DProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "readLinkEntries", {}}, [&]() noexcept { static_cast<Crowd3DProvider*>(self)->readLinkEntries(entries); });
     }
 
-    static HaylenResult drawDebugEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
+    static HaylenResult debugDrawEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "drawDebug", {}}, [&] {
-            haylen::core::ContractArguments::require(target, Crowd3DClient::kName, "drawDebug", "target");
-            static_cast<Crowd3DProvider*>(self)->drawDebug(haylen::debug::DebugDrawClient(target));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Crowd3DClient::kName, "debugDraw", {}}, [&] {
+            haylen::core::ContractArguments::require(target, Crowd3DClient::kName, "debugDraw", "target");
+            static_cast<Crowd3DProvider*>(self)->debugDraw(haylen::debug::DebugDrawClient(target));
         });
         // clang-format on
     }
@@ -172,15 +172,15 @@ class Crowd3DProvider {
     }
 
     template <typename Implementation> [[nodiscard]] static constexpr HaylenNavigation3DCrowd3DTable makeTable() noexcept {
-        HaylenNavigation3DCrowd3DTable made{.addFilter = &Crowd3DProvider::addFilterEntry, .setFilter = &Crowd3DProvider::setFilterEntry, .addAgent = &Crowd3DProvider::addAgentEntry, .setAgent = &Crowd3DProvider::setAgentEntry, .removeAgent = &Crowd3DProvider::removeAgentEntry, .hasAgent = &Crowd3DProvider::hasAgentEntry, .readAgents = &Crowd3DProvider::readAgentsEntry, .setTarget = &Crowd3DProvider::setTargetEntry, .setVelocity = &Crowd3DProvider::setVelocityEntry, .clearTarget = &Crowd3DProvider::clearTargetEntry, .setPosition = &Crowd3DProvider::setPositionEntry, .completeLink = &Crowd3DProvider::completeLinkEntry, .step = &Crowd3DProvider::stepEntry, .getAgent = &Crowd3DProvider::getAgentEntry, .readLinkEntries = &Crowd3DProvider::readLinkEntriesEntry, .drawDebug = &Crowd3DProvider::drawDebugEntry, .release = &Crowd3DProvider::releaseEntry};
+        HaylenNavigation3DCrowd3DTable made{.addFilter = &Crowd3DProvider::addFilterEntry, .setFilter = &Crowd3DProvider::setFilterEntry, .addAgent = &Crowd3DProvider::addAgentEntry, .setAgent = &Crowd3DProvider::setAgentEntry, .removeAgent = &Crowd3DProvider::removeAgentEntry, .hasAgent = &Crowd3DProvider::hasAgentEntry, .readAgents = &Crowd3DProvider::readAgentsEntry, .setTarget = &Crowd3DProvider::setTargetEntry, .setVelocity = &Crowd3DProvider::setVelocityEntry, .clearTarget = &Crowd3DProvider::clearTargetEntry, .setPosition = &Crowd3DProvider::setPositionEntry, .completeLink = &Crowd3DProvider::completeLinkEntry, .step = &Crowd3DProvider::stepEntry, .getAgent = &Crowd3DProvider::getAgentEntry, .readLinkEntries = &Crowd3DProvider::readLinkEntriesEntry, .debugDraw = &Crowd3DProvider::debugDrawEntry, .release = &Crowd3DProvider::releaseEntry};
         if constexpr (requires { requires std::is_same_v<decltype(&Implementation::completeLink), decltype(&Crowd3DProvider::completeLink)>; }) {
             made.completeLink = nullptr;
         }
         if constexpr (requires { requires std::is_same_v<decltype(&Implementation::readLinkEntries), decltype(&Crowd3DProvider::readLinkEntries)>; }) {
             made.readLinkEntries = nullptr;
         }
-        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::drawDebug), decltype(&Crowd3DProvider::drawDebug)>; }) {
-            made.drawDebug = nullptr;
+        if constexpr (requires { requires std::is_same_v<decltype(&Implementation::debugDraw), decltype(&Crowd3DProvider::debugDraw)>; }) {
+            made.debugDraw = nullptr;
         }
         return made;
     }

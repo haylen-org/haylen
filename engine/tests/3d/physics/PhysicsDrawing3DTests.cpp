@@ -34,7 +34,7 @@ class PhysicsDrawing3DTest : public ::testing::Test {
     [[nodiscard]] static std::size_t countLines(const PhysicsWorld3D& world) {
         graphics3d::DebugDraw3D draw;
         draw.begin(math::Vec3::right(), math::Vec3::up());
-        world.drawDebug(draw.getClient());
+        world.debugDraw(draw.getClient());
         return draw.getLines().size();
     }
 
@@ -50,14 +50,14 @@ TEST_F(PhysicsDrawing3DTest, DrawsTheShapesOfItsBodiesAndItsJoints) {
     static_cast<void>(world->addBody({.type = Body3D::Type::Static, .shape = makeBox({20.0F, 1.0F, 20.0F}), .position = {0.0F, -0.5F, 0.0F}}));
     graphics3d::DebugDraw3D ground;
     ground.begin(math::Vec3::right(), math::Vec3::up());
-    world->drawDebug(ground.getClient());
+    world->debugDraw(ground.getClient());
     ASSERT_FALSE(ground.getLines().empty());
     const math::Color groundColor = ground.getLines()[0].color;
 
     const Body3D crate = world->addBody({.shape = makeBox({1.0F, 1.0F, 1.0F}), .position = {0.0F, 2.0F, 0.0F}});
     graphics3d::DebugDraw3D both;
     both.begin(math::Vec3::right(), math::Vec3::up());
-    world->drawDebug(both.getClient());
+    world->debugDraw(both.getClient());
     ASSERT_GT(both.getLines().size(), ground.getLines().size());
     EXPECT_NE(both.getLines().back().color, groundColor);
 

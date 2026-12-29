@@ -49,7 +49,7 @@ class LentNavMesh2D final : public NavMesh2DProvider {
     void update() override;
     void whenUpToDate(HaylenCallback done) noexcept override;
     void readTriangles(HaylenSink triangles) override;
-    void drawDebug(debug::DebugDrawClient target) override;
+    void debugDraw(debug::DebugDrawClient target) override;
     [[nodiscard]] Crowd2DClient createCrowd(const Crowd2DClient::Options& options) override;
     void release() noexcept override;
 

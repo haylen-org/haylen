@@ -406,7 +406,7 @@ Every backend builds meshes that answer the nearest point and the paths. Everyth
 | `rebuilds` | `mesh:rebuildAsync` | `rebuild` |
 | `triangles` | `mesh:triangles` | `readTriangles` |
 | `crowds` | Crowds | `createCrowd`, with the crowd that it returns |
-| `debugDrawing` | The debug drawing `navigation2d` | `drawDebug` of the mesh and of the crowd |
+| `debugDrawing` | The debug drawing `navigation2d` | `debugDraw` of the mesh and of the crowd |
 
 The functions `update` and `whenUpToDate` of a mesh belong to `obstacles`, `links` and `rebuilds` together, so a backend that names one of the three writes both, and a mesh of a backend that names none is always up to date.
 

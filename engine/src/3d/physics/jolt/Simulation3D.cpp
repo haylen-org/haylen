@@ -258,7 +258,7 @@ std::uint64_t Simulation3D::computeLayoutHash() const {
 }
 
 // Jolt draws every shape as the edges of its triangles, so a virtual character draws through its inner body, which Jolt moves with it.
-void Simulation3D::drawDebug(const debug::DebugDrawClient& target) {
+void Simulation3D::debugDraw(const debug::DebugDrawClient& target) {
     JPH::BodyManager::DrawSettings settings;
     settings.mDrawShape = true;
     settings.mDrawShapeWireframe = true;

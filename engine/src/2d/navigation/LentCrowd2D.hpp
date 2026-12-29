@@ -38,7 +38,7 @@ class LentCrowd2D final : public Crowd2DProvider {
     void step(float deltaSeconds) override;
     [[nodiscard]] Crowd2DClient::AgentFacts getAgent(std::uint32_t agent) override;
     void readLinkEntries(HaylenSink entries) noexcept override;
-    void drawDebug(debug::DebugDrawClient target) override;
+    void debugDraw(debug::DebugDrawClient target) override;
     void release() noexcept override;
 
   private:

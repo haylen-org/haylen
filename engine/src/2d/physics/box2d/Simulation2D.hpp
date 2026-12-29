@@ -56,7 +56,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     void wakeAll() override;
     [[nodiscard]] WorldStats2D getStats() const override;
     [[nodiscard]] std::size_t getActiveBodyCount() const override;
-    void drawDebug(const debug::DebugDrawClient& target) const override;
+    void debugDraw(const debug::DebugDrawClient& target) const override;
     [[nodiscard]] std::uint64_t computeStateHash() const override;
     void collectBodies(std::vector<BodyId>& bodies) const override;
     void saveState(std::vector<std::byte>& bytes) const override;

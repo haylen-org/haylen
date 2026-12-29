@@ -500,7 +500,7 @@ Every backend bakes meshes that answer the nearest point and the paths. Everythi
 | `rebuilds` | `mesh:rebuildAsync` | `rebuild` |
 | `triangles` | `mesh:triangles` | `readTriangles` |
 | `crowds` | Crowds, with `navigation3d.setMesh` and the nodes with `agent3d` | `createCrowd`, with the crowd that it returns |
-| `debugDrawing` | The debug drawing `navigation3d` | `drawDebug` of the mesh and of the crowd |
+| `debugDrawing` | The debug drawing `navigation3d` | `debugDraw` of the mesh and of the crowd |
 
 The functions `update` and `whenUpToDate` of a mesh belong to `obstacles`, `links` and `rebuilds` together, so a backend that names one of the three writes both, and a mesh of a backend that names none is always up to date.
 

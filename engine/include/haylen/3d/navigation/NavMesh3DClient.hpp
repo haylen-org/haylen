@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `c5443ee6cb913ec36e36cb8fcb47065feee7a0f4f08d427e00ecaf5335f03398`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `4ae38ffdae75b998bc2ac0ab445824c309e1e27b29147c95e578cc028f74976a`.
 #pragma once
 
 #include <array>
@@ -563,7 +563,7 @@ class NavMesh3DClient final {
         if (const auto found = haylen::core::ContractCapabilities::find("triangles", capabilities.triangles, {{"readTriangles", table->readTriangles != nullptr}})) {
             return found;
         }
-        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"drawDebug", table->drawDebug != nullptr}})) {
+        if (const auto found = haylen::core::ContractCapabilities::find("debugDrawing", capabilities.debugDrawing, {{"debugDraw", table->debugDraw != nullptr}})) {
             return found;
         }
         if (const auto found = haylen::core::ContractCapabilities::find("crowds", capabilities.crowds, {{"createCrowd", table->createCrowd != nullptr}})) {
@@ -794,13 +794,13 @@ class NavMesh3DClient final {
         failure.check(code, kName, "readTriangles");
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) const {
-        if (table->drawDebug == nullptr) {
+    void debugDraw(haylen::debug::DebugDrawClient target) const {
+        if (table->debugDraw == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend draws no debug view.");
         }
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->drawDebug(self, target.getObject(), failure.getError());
-        failure.check(code, kName, "drawDebug");
+        const HaylenResult code = table->debugDraw(self, target.getObject(), failure.getError());
+        failure.check(code, kName, "debugDraw");
     }
 
     [[nodiscard]] Crowd3DClient createCrowd(const Crowd3DClient::Options& options) const {

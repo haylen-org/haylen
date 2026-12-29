@@ -704,12 +704,12 @@ WorldStats3D PhysicsWorld3D::getStats() const {
     return getSimulation().getStats();
 }
 
-void PhysicsWorld3D::drawDebug(const debug::DebugDrawClient& target) const {
+void PhysicsWorld3D::debugDraw(const debug::DebugDrawClient& target) const {
     if (isDestroyed()) {
         return;
     }
 
-    getSimulation().drawDebug(target);
+    getSimulation().debugDraw(target);
 }
 
 // A helper that advances nothing of its own mixes nothing, so a world without the others keeps the hash of its simulation.

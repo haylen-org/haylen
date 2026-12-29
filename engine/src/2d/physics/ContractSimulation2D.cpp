@@ -130,9 +130,9 @@ std::size_t ContractSimulation2D::getActiveBodyCount() const {
     return static_cast<std::size_t>(client.getActiveBodyCount());
 }
 
-void ContractSimulation2D::drawDebug(const debug::DebugDrawClient& target) const {
+void ContractSimulation2D::debugDraw(const debug::DebugDrawClient& target) const {
     require(capabilities.debugDrawing, Simulation2DClient::kWithoutDebugDrawing);
-    client.drawDebug(target);
+    client.debugDraw(target);
 }
 
 std::uint64_t ContractSimulation2D::computeStateHash() const {

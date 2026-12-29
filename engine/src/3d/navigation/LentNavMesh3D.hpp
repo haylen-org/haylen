@@ -48,7 +48,7 @@ class LentNavMesh3D final : public NavMesh3DProvider {
     void update() override;
     void whenUpToDate(HaylenCallback done) noexcept override;
     void readTriangles(HaylenSink triangles) override;
-    void drawDebug(debug::DebugDrawClient target) override;
+    void debugDraw(debug::DebugDrawClient target) override;
     [[nodiscard]] Crowd3DClient createCrowd(const Crowd3DClient::Options& options) override;
     void release() noexcept override;
 

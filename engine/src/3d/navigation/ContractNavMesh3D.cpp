@@ -185,7 +185,7 @@ NavMesh3D::Triangles ContractNavMesh3D::getTriangles() const {
 }
 
 void ContractNavMesh3D::debugDraw(const debug::DebugDrawClient& target) const {
-    client.drawDebug(target);
+    client.debugDraw(target);
 }
 
 std::unique_ptr<CrowdBackend3D> ContractNavMesh3D::createCrowd(const Crowd3D::Options& options) const {

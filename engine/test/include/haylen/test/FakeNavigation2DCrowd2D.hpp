@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `0a903e5c8e93720a2a5901d19d17baf0a599b79213fe4eab146656f93ad28732`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `af79dce75a758cd0674c3c8e8f7fe8e322af4cc9a1f8e4251013b45612512e29`.
 #pragma once
 
 #include <functional>
@@ -28,7 +28,7 @@ class FakeNavigation2DCrowd2D final : public haylen::navigation2d::Crowd2DProvid
         std::function<void(float deltaSeconds)> step;
         std::function<haylen::navigation2d::Crowd2DClient::AgentFacts(std::uint32_t agent)> getAgent;
         std::function<void(HaylenSink entries)> readLinkEntries;
-        std::function<void(haylen::debug::DebugDrawClient target)> drawDebug;
+        std::function<void(haylen::debug::DebugDrawClient target)> debugDraw;
         std::function<void()> release;
     };
 
@@ -152,13 +152,13 @@ class FakeNavigation2DCrowd2D final : public haylen::navigation2d::Crowd2DProvid
         haylen::navigation2d::Crowd2DProvider::readLinkEntries(entries);
     }
 
-    void drawDebug(haylen::debug::DebugDrawClient target) override {
-        calls.emplace_back("drawDebug");
-        if (answers.drawDebug) {
-            answers.drawDebug(target);
+    void debugDraw(haylen::debug::DebugDrawClient target) override {
+        calls.emplace_back("debugDraw");
+        if (answers.debugDraw) {
+            answers.debugDraw(target);
             return;
         }
-        haylen::navigation2d::Crowd2DProvider::drawDebug(target);
+        haylen::navigation2d::Crowd2DProvider::debugDraw(target);
     }
 
     void release() noexcept override {

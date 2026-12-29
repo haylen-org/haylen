@@ -120,7 +120,7 @@ const std::vector<Crowd2D::LinkEntry>& ContractCrowd2D::getLinkEntries() const n
 }
 
 void ContractCrowd2D::debugDraw(const debug::DebugDrawClient& target) const {
-    client.drawDebug(target);
+    client.debugDraw(target);
 }
 
 void ContractCrowd2D::readMotions() const noexcept {

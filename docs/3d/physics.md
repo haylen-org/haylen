@@ -1183,7 +1183,7 @@ scene.push({
 })
 ```
 
-The drawing walks the bodies only while it is on, so a world costs nothing for it otherwise. A backend of a plugin draws its worlds through `Simulation3D::drawDebug`, and C++ draws one world into any debug drawing of a view with `PhysicsWorld3D::drawDebug`. A shape draws its edges at full detail, so a large mesh or terrain draws many lines and can reach the most lines that a view draws in a frame, which the log says once.
+The drawing walks the bodies only while it is on, so a world costs nothing for it otherwise. A backend of a plugin draws its worlds through `Simulation3D::debugDraw`, and C++ draws one world into any debug drawing of a view with `PhysicsWorld3D::debugDraw`. A shape draws its edges at full detail, so a large mesh or terrain draws many lines and can reach the most lines that a view draws in a frame, which the log says once.
 
 ## Common problems and their solutions
 
@@ -1368,7 +1368,7 @@ Every backend simulates bodies: it adds and moves them, steps them, pushes them,
 | `motionQuality` | Fast bodies that never pass through what lies on their way | `getMotionQuality`, `setMotionQuality` |
 | `combineRules` | Materials that combine by another rule than their average | `getCombineRule`, `setCombineRule` |
 | `originShift` | Worlds that move to a new origin | `shiftOrigin` |
-| `debugDrawing` | The debug drawing `physics3d` | `drawDebug` |
+| `debugDrawing` | The debug drawing `physics3d` | `debugDraw` |
 
 An app that asks for a capability that its backend does not name gets the error `unsupported`, such as `The 3D physics backend "dust" simulates no joints.` An option that needs a capability asks for it too, such as `locks` of a body, and a helper of the world fails as it is made and never inside a step. The app asks first with [`physics3d.capabilities`](../lua-api/physics3d.md#physics3dcapabilitiesbackend) or `world.capabilities`, and C++ with `Backend3D::getCapabilities` or `PhysicsWorld3D::getCapabilities`.
 

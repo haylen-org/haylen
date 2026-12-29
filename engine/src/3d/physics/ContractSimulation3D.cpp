@@ -77,9 +77,9 @@ WorldStats3D ContractSimulation3D::getStats() const {
     return ContractTypes3D::fromContract(client.getStats());
 }
 
-void ContractSimulation3D::drawDebug(const debug::DebugDrawClient& target) {
+void ContractSimulation3D::debugDraw(const debug::DebugDrawClient& target) {
     require(capabilities.debugDrawing, Simulation3DClient::kWithoutDebugDrawing);
-    client.drawDebug(target);
+    client.debugDraw(target);
 }
 
 void ContractSimulation3D::shiftOrigin(math::Vec3 offset) {

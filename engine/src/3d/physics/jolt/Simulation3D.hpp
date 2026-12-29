@@ -47,7 +47,7 @@ class Simulation3D final : public physics3d::Simulation3D {
     void setContactHandler(ContactHandler* handler) override;
     void configure(const WorldSettings3D& settings) override;
     [[nodiscard]] WorldStats3D getStats() const override;
-    void drawDebug(const debug::DebugDrawClient& target) override;
+    void debugDraw(const debug::DebugDrawClient& target) override;
     void shiftOrigin(math::Vec3 offset) override;
     [[nodiscard]] std::uint64_t computeStateHash() const override;
     void saveState(std::vector<std::byte>& bytes) const override;

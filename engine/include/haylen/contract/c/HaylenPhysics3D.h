@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ae47d83adafb2032958342825db3b33e8dbf78b0ab72c2684a6852286225dceb`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `37c3f545e7e87e5447e235d7b82f0c6a28c40c9bc4b1980654588e45ddd7c631`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1608,7 +1608,7 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     void (*getStats)(void* self, HaylenPhysics3DSimulation3DStats* result);
     // Draws the shapes of the bodies and soft bodies, in colors that tell static, kinematic, dynamic and sleeping bodies apart, and the joints with their limits, in meters.
     // The pointer is null unless the backend names the capability `debugDrawing`.
-    HaylenResult (*drawDebug)(void* self, HaylenObject target, HaylenError* error);
+    HaylenResult (*debugDraw)(void* self, HaylenObject target, HaylenError* error);
     // Moves every body, soft body and character by the opposite of the offset, so the point at the offset becomes the origin, without waking a body or changing a velocity.
     // The pointer is null unless the backend names the capability `originShift`.
     HaylenResult (*shiftOrigin)(void* self, HaylenVec3 offset, HaylenError* error);

@@ -77,8 +77,8 @@ std::uint64_t LentSimulation2D::getActiveBodyCount() noexcept {
     return simulation->getActiveBodyCount();
 }
 
-void LentSimulation2D::drawDebug(debug::DebugDrawClient target) noexcept {
-    simulation->drawDebug(target);
+void LentSimulation2D::debugDraw(debug::DebugDrawClient target) noexcept {
+    simulation->debugDraw(target);
 }
 
 std::uint64_t LentSimulation2D::computeStateHash() noexcept {

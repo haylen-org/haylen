@@ -811,7 +811,7 @@ void PhysicsWorld2D::restoreShapes(const State& state) {
 }
 
 void PhysicsWorld2D::debugDraw(const debug::DebugDrawClient& target) const {
-    getSimulation().drawDebug(target);
+    getSimulation().debugDraw(target);
 }
 
 std::size_t PhysicsWorld2D::getBodyCount() const {

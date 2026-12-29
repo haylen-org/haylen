@@ -362,7 +362,7 @@
           ]
         },
         {
-          "name": "drawDebug",
+          "name": "debugDraw",
           "documentation": "Draws the agents, their paths and their targets through a debug drawing.",
           "capability": "debugDrawing",
           "thread": "frame",
@@ -762,7 +762,7 @@
           ]
         },
         {
-          "name": "drawDebug",
+          "name": "debugDraw",
           "documentation": "Draws the polygons, links and obstacles through a debug drawing.",
           "capability": "debugDrawing",
           "thread": "frame",
