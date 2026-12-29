@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -101,17 +103,20 @@ graphics::Texture ImageLibrary::getTexture(std::string_view path, graphics::Text
     }
 
     if (!isVector(path)) {
-        const graphics::Texture& texture = requestFile(path, filter).texture;
-        if (!texture.isValid()) {
+        const File& file = requestFile(path, filter);
+        if (!file.texture.isValid() && !file.attempts.failure) {
             markWaiting();
         }
 
-        return texture;
+        return file.texture;
     }
 
     Vector& vector = requestVector(path);
     if (!vector.image.isValid()) {
-        markWaiting();
+        if (!vector.attempts.failure) {
+            markWaiting();
+        }
+
         return {};
     }
 
@@ -122,10 +127,17 @@ graphics::Texture ImageLibrary::getTexture(std::string_view path, graphics::Text
         return exact->second.texture;
     }
 
-    requestRaster(std::string(path), vector, step);
+    // A document whose raster failed draws with those it has until it is due again.
+    const bool failed = vector.attempts.failure.has_value();
+    if (!failed || isDue(vector.attempts)) {
+        requestRaster(std::string(path), vector, step);
+    }
 
     if (vector.rasters.empty()) {
-        markWaiting();
+        if (!failed) {
+            markWaiting();
+        }
+
         return {};
     }
 
@@ -143,18 +155,24 @@ math::Vec2 ImageLibrary::getSize(std::string_view path, graphics::Texture::Filte
     }
 
     if (!isVector(path)) {
-        const graphics::Texture& texture = requestFile(path, filter).texture;
-        if (!texture.isValid()) {
-            markWaiting();
-            return {};
+        const File& file = requestFile(path, filter);
+        if (file.texture.isValid()) {
+            return file.texture.getSize();
         }
 
-        return texture.getSize();
+        if (!file.attempts.failure) {
+            markWaiting();
+        }
+
+        return {};
     }
 
     const Vector& vector = requestVector(path);
     if (!vector.image.isValid()) {
-        markWaiting();
+        if (!vector.attempts.failure) {
+            markWaiting();
+        }
+
         return {};
     }
 
@@ -166,8 +184,41 @@ void ImageLibrary::markWaiting() noexcept {
     ++waits;
 }
 
-void ImageLibrary::beginFrame() {
+bool ImageLibrary::keepsWaiting(const Gui& gui, std::uint64_t waitsBefore) {
+    if (waitedArrivals != arrivals) {
+        waiting.clear();
+        waitedArrivals = arrivals;
+    }
+
+    const bool known = std::ranges::find(waiting, &gui) != waiting.end();
+    if (waits == waitsBefore) {
+        if (known) {
+            markWaiting();
+        }
+
+        return known;
+    }
+
+    if (!known) {
+        waiting.push_back(&gui);
+    }
+
+    return true;
+}
+
+void ImageLibrary::forget(const Gui& gui) noexcept {
+    std::erase(waiting, &gui);
+}
+
+void ImageLibrary::beginFrame(double time) {
     ++frame;
+    now = time;
+
+    // The GUIs lay out again, so those that still show a picture that is due ask for it.
+    if (now >= nextDue) {
+        ++arrivals;
+        scheduleRetry();
+    }
 
     if (frame % kReleaseFrames == 0) {
         release(spareBudget);
@@ -181,62 +232,132 @@ void ImageLibrary::releaseUnshown() {
 // Image files load in the background with a filter, and each filter keeps its own textures, so a theme with another image filter loads the pictures again with it.
 ImageLibrary::File& ImageLibrary::requestFile(std::string_view path, graphics::Texture::Filter filter) {
     std::map<std::string, File, std::less<>>& loaded = files[static_cast<std::size_t>(filter)];
-    if (const auto found = loaded.find(path); found != loaded.end()) {
-        if (!found->second.error.empty()) {
-            throw std::runtime_error("The UI image \"" + std::string(path) + "\" could not be loaded. " + found->second.error);
-        }
-
-        found->second.frame = frame;
-        return found->second;
+    const auto found = loaded.find(path);
+    if (found == loaded.end()) {
+        File& file = loaded.emplace(std::string(path), File{}).first->second;
+        file.frame = frame;
+        load(std::string(path), filter, file);
+        return file;
     }
 
-    File& file = loaded.emplace(std::string(path), File{.texture = {}, .error = {}, .frame = frame}).first->second;
-    file.load = assets.loadAsync<graphics::Texture>("texture", path, {.options = graphics::TextureAssetOptions::write({.filter = filter})});
-
-    // clang-format off
-    file.load->onDone([this, key = std::string(path), filter](const assets::Handle<graphics::Texture>& done) {
-        File& entry = files[static_cast<std::size_t>(filter)][key];
-        if (const assets::LoadError* error = done.getError()) {
-            entry.error = error->what();
-        } else {
-            entry.texture = done.get();
-        }
-
-        entry.load.reset();
-        ++arrivals;
-    }, lifetime.getLifetime());
-    // clang-format on
+    File& file = found->second;
+    file.frame = frame;
+    if (isDue(file.attempts) && !file.load) {
+        load(found->first, filter, file);
+    }
 
     return file;
 }
 
-ImageLibrary::Vector& ImageLibrary::requestVector(std::string_view path) {
-    if (const auto found = vectors.find(path); found != vectors.end()) {
-        if (!found->second.error.empty()) {
-            throw std::runtime_error("The UI image \"" + std::string(path) + "\" could not be loaded. " + found->second.error);
-        }
-
-        return found->second;
-    }
-
-    Vector& vector = vectors.emplace(std::string(path), Vector{}).first->second;
-    vector.load = assets.loadAsync<graphics::VectorImage>("vectorImage", path);
+void ImageLibrary::load(const std::string& path, graphics::Texture::Filter filter, File& file) {
+    file.load = assets.loadAsync<graphics::Texture>("texture", path, {.options = graphics::TextureAssetOptions::write({.filter = filter})});
 
     // clang-format off
-    vector.load->onDone([this, key = std::string(path)](const assets::Handle<graphics::VectorImage>& done) {
-        Vector& entry = vectors[key];
+    file.load->onDone([this, path, filter](const assets::Handle<graphics::Texture>& done) {
+        File& entry = files[static_cast<std::size_t>(filter)][path];
         if (const assets::LoadError* error = done.getError()) {
-            entry.error = error->what();
+            fail(path, entry.attempts, error->getFailure());
         } else {
-            entry.image = done.get();
+            entry.texture = done.get();
+            entry.attempts = {};
+            ++arrivals;
         }
 
         entry.load.reset();
-        ++arrivals;
     }, lifetime.getLifetime());
     // clang-format on
+}
+
+ImageLibrary::Vector& ImageLibrary::requestVector(std::string_view path) {
+    const auto found = vectors.find(path);
+    if (found == vectors.end()) {
+        Vector& vector = vectors.emplace(std::string(path), Vector{}).first->second;
+        load(std::string(path), vector);
+        return vector;
+    }
+
+    Vector& vector = found->second;
+    if (isDue(vector.attempts) && !vector.image.isValid() && !vector.load) {
+        load(found->first, vector);
+    }
 
     return vector;
+}
+
+void ImageLibrary::load(const std::string& path, Vector& vector) {
+    vector.load = assets.loadAsync<graphics::VectorImage>("vectorImage", path);
+
+    // clang-format off
+    vector.load->onDone([this, path](const assets::Handle<graphics::VectorImage>& done) {
+        Vector& entry = vectors[path];
+        if (const assets::LoadError* error = done.getError()) {
+            fail(path, entry.attempts, error->getFailure());
+        } else {
+            entry.image = done.get();
+            entry.attempts = {};
+            ++arrivals;
+        }
+
+        entry.load.reset();
+    }, lifetime.getLifetime());
+    // clang-format on
+}
+
+void ImageLibrary::fail(std::string_view path, Attempts& attempts, core::Failure failure) {
+    if (attempts.failed == 0) {
+        core::Log::error("The UI image \"{}\" could not be loaded, so its place stays empty until a later try brings it. {}", path, failure.message);
+        ++arrivals;
+    }
+
+    attempts.failure = std::move(failure);
+    attempts.due = now + std::min(std::ldexp(kFirstRetryDelay, attempts.failed), kLongestRetryDelay);
+    ++attempts.failed;
+    nextDue = std::min(nextDue, attempts.due);
+}
+
+const core::Failure* ImageLibrary::findFailure(std::string_view path, graphics::Texture::Filter filter) const {
+    const auto& loaded = files[static_cast<std::size_t>(filter)];
+    if (const auto file = loaded.find(path); file != loaded.end() && file->second.attempts.failure) {
+        return &*file->second.attempts.failure;
+    }
+
+    const auto vector = vectors.find(path);
+    return vector != vectors.end() && vector->second.attempts.failure ? &*vector->second.attempts.failure : nullptr;
+}
+
+void ImageLibrary::scheduleRetry() noexcept {
+    nextDue = std::numeric_limits<double>::infinity();
+    // clang-format off
+    const auto consider = [this](const Attempts& attempts) {
+        if (attempts.failure && attempts.due > now) {
+            nextDue = std::min(nextDue, attempts.due);
+        }
+    };
+    // clang-format on
+
+    for (const auto& loaded : files) {
+        for (const auto& [path, file] : loaded) {
+            consider(file.attempts);
+        }
+    }
+
+    for (const auto& [path, vector] : vectors) {
+        consider(vector.attempts);
+    }
+}
+
+void ImageLibrary::retryFailures() noexcept {
+    for (auto& loaded : files) {
+        for (auto& [path, file] : loaded) {
+            file.attempts.due = 0.0;
+        }
+    }
+
+    for (auto& [path, vector] : vectors) {
+        vector.attempts.due = 0.0;
+    }
+
+    nextDue = 0.0;
 }
 
 void ImageLibrary::requestRaster(const std::string& path, Vector& vector, int step) {
@@ -256,11 +377,13 @@ void ImageLibrary::requestRaster(const std::string& path, Vector& vector, int st
         Vector& entry = found->second;
         entry.pending.erase(step);
 
-        ++arrivals;
         if (!result.isOk()) {
-            entry.error = std::move(result).getFailure().message;
+            fail(path, entry.attempts, {.code = std::string(core::Failure::kFailed), .message = std::move(result).getFailure().message});
             return;
         }
+
+        entry.attempts = {};
+        ++arrivals;
 
         // A raster draws at the scale it was made for, so it needs no smaller copies.
         const graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = false};
@@ -336,7 +459,7 @@ void ImageLibrary::release(std::size_t budget) {
 
     // What lost its texture leaves the library, so the next request loads it again.
     for (auto& loaded : files) {
-        std::erase_if(loaded, [](const auto& entry) { return !entry.second.texture.isValid() && entry.second.error.empty() && !entry.second.load; });
+        std::erase_if(loaded, [](const auto& entry) { return !entry.second.texture.isValid() && !entry.second.attempts.failure && !entry.second.load; });
     }
 
     for (auto& [path, vector] : vectors) {

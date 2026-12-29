@@ -45,6 +45,7 @@ class AccessibilityTree;
 class ComponentRegistry;
 class DragSession;
 class GuiInspector;
+class ImageLibrary;
 class NativeViewCompositor;
 
 // Runs the frames of the UI on one surface, with a backend, a context, a focus navigator, a layer of GUIs, an input router and the views of touch editing of its own, so the GUIs of the surface lay out in its area, keep their own focus and hear the pointers of the surface alone, while they share the theme, the pictures, the fonts and the drag of the UI.
@@ -112,13 +113,13 @@ class SurfaceRunner final {
     void beginFrame(core::Engine& engine, const Frame& frame, bool holdsKeys);
 
     // Lays out again, before the scenes update, the GUIs of the surface that drew in the last frame once its size or what their nodes read changed.
-    void layoutAhead(const GuiHost& host);
+    void layoutAhead(const GuiHost& host, ImageLibrary& images);
 
     // Starts the elements of screen readers of the frame, which forgets those of the last one, so the actions of screen readers reach the surface before. A surface that is no decoration builds them: a surface of a render target while `describing` the screen, and a surface of an output while the platform wants the tree of the output.
     void beginTree(bool describing);
 
     // Lays out and draws the GUIs of the surface in the order of their layers into its target, and places their native views once every GUI drew. A surface of an output that does not show draws nothing.
-    void draw(const GuiHost& host, graphics2d::Renderer2D& renderer);
+    void draw(const GuiHost& host, ImageLibrary& images, graphics2d::Renderer2D& renderer);
 
     // Performs an action of a screen reader on an element of the last frame of the surface, and returns whether the surface holds the element.
     bool perform(const platform::Accessibility::Request& request);

@@ -30,6 +30,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -140,8 +141,8 @@ TEST_F(ComponentAssetTest, LoadsImagesThemesAndTranslations) {
     EXPECT_EQ(getUi().getContext().getText({.literal = "plain"}), "plain");
 
     mount(R"({"kind": "image", "image": "ui/missing.png"})");
-    ASSERT_TRUE(fixture->frameUntil([&] { return getEngine().getError() != nullptr; }));
-    EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The UI image \"ui/missing.png\" could not be loaded."), std::string::npos);
+    ASSERT_TRUE(fixture->frameUntil([&] { return getUi().getImages().findFailure("ui/missing.png", getUi().getTheme().getImageFilter()) != nullptr; }));
+    EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
 TEST_F(ComponentAssetTest, LoadsImagesWithTheFilterOfTheTheme) {

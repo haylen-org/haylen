@@ -153,6 +153,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
 
     // The app lets go of its screens as the warning reaches it, and the UI then of the pictures that they showed.
     listeners.add(bus.on<core::Engine::AppLowMemory>([this](const core::Engine::AppLowMemory&, core::EventBus::Event&) { images->releaseUnshown(); }, {.priority = core::EventBus::kAfterApp}));
+    listeners.add(bus.on<core::Engine::NetworkOnline>([this](const core::Engine::NetworkOnline&, core::EventBus::Event&) { images->retryFailures(); }, first));
 
     // The UI takes the back before the app hears it, while a popup is open or the navigation can go back.
     // clang-format off
@@ -479,7 +480,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     noticeLayoutSources();
     inspector.beginFrame();
     context->beginFrame(elapsed, delta);
-    images->beginFrame();
+    images->beginFrame(elapsed);
 
     // Text reads in the current language, and an automatic direction takes the one that language declares.
     const localization::CatalogsClient catalogs = engine.findClient<localization::CatalogsClient>();
@@ -519,7 +520,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
 
     // The bounds that the app reads while it updates agree with the screen of this frame, since the GUIs lay out again as soon as the screen changed.
     host->layoutAhead();
-    forEachSurface([this](ui::SurfaceRunner& runner) { runner.layoutAhead(*host); });
+    forEachSurface([this](ui::SurfaceRunner& runner) { runner.layoutAhead(*host, *images); });
 }
 
 // An action reaches the element of the screen or of the surface whose tree holds it.
@@ -681,7 +682,7 @@ void Ui::drawSurfaces(core::Engine& engine, const core::Plugin::StageContext&) {
 
     const debug::ProfileScope scope(engine.getProfiler(), "uiSurfaces");
     haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-    forEachSurface([this, &renderer](ui::SurfaceRunner& runner) { runner.draw(*host, renderer); });
+    forEachSurface([this, &renderer](ui::SurfaceRunner& runner) { runner.draw(*host, *images, renderer); });
 }
 
 void Ui::forEachSurface(core::FunctionRef<void(ui::SurfaceRunner&)> visit) {
@@ -1332,7 +1333,7 @@ void Ui::noticeLayoutSources() {
         sources += shown.revision;
     }
 
-    if (images->isWaiting() || sources != layoutSources) {
+    if (sources != layoutSources) {
         layoutSources = sources;
         context->changeLayoutEnvironment();
         for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {

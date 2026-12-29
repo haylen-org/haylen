@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "haylen/assets/Handle.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -31,6 +33,8 @@ class Device;
 
 namespace haylen::ui {
 
+class Gui;
+
 // Loads the pictures of the UI in the background. Image files become textures with the filter a theme asks for, and SVG documents become rasters of the size they draw at, made on the job system in steps a quarter of an octave apart, so a picture stays sharp at any size and density. A texture that nothing outside the library holds, such as one of a screen that closed, stays for the next screen that shows it while those textures fit a budget, and the ones asked for longest ago go first.
 class ImageLibrary final {
   public:
@@ -39,18 +43,25 @@ class ImageLibrary final {
     static constexpr std::size_t kSpareBudget = std::size_t{64} * 1024U * 1024U;
     static constexpr std::uint64_t kReleaseFrames = 60;
 
+    // The seconds before a picture that failed is due again, which double with each failure up to the longest.
+    static constexpr double kFirstRetryDelay = 2.0;
+    static constexpr double kLongestRetryDelay = 64.0;
+
     ImageLibrary(assets::Manager& assetManager, graphics::Device& graphicsDevice, core::JobSystem& jobSystem, std::size_t budget = kSpareBudget);
 
     ImageLibrary(const ImageLibrary&) = delete;
     ImageLibrary& operator=(const ImageLibrary&) = delete;
 
-    // Returns the texture of a picture drawn at `scale` pixels per unit of its natural size, which image files ignore, or an empty texture while it loads. An SVG document draws with the nearest raster it has until the raster of the scale arrives. Throws once the picture failed to load.
+    // Returns the texture of a picture drawn at `scale` pixels per unit of its natural size, which image files ignore, or an empty texture while it loads. An SVG document draws with the nearest raster it has until the raster of the scale arrives. A picture that failed to load is empty too, and loads again once it is due and something asks for it.
     [[nodiscard]] graphics::Texture getTexture(std::string_view path, graphics::Texture::Filter filter, float scale);
 
-    // The natural size of a picture, the pixels of an image file or the size an SVG document gives itself, which is zero while it loads. Throws once the picture failed to load.
+    // The natural size of a picture, the pixels of an image file or the size an SVG document gives itself, which is zero while it loads and once it failed.
     [[nodiscard]] math::Vec2 getSize(std::string_view path, graphics::Texture::Filter filter);
 
-    // Whether the UI asked in this frame for a picture that had nothing to draw yet, because it still loads. An SVG document that draws with a raster of another scale until the raster of its scale arrives counts as drawn.
+    // Why a picture failed to load, until a later load brings it, or null for one that loads or arrived. The filter picks nothing for a vector image.
+    [[nodiscard]] const core::Failure* findFailure(std::string_view path, graphics::Texture::Filter filter) const;
+
+    // Whether something in this frame waits for a picture that has nothing to draw yet, because it still loads. An SVG document that draws with a raster of another scale until the raster of its scale arrives counts as drawn.
     [[nodiscard]] bool isWaiting() const noexcept {
         return waitedFrame == frame;
     }
@@ -60,18 +71,27 @@ class ImageLibrary final {
         return waits;
     }
 
+    // Whether a GUI that laid out or drew since the count of the waits was `waitsBefore` waits for a picture. A GUI keeps its layout and its paint until a picture arrives, so one that asked in an earlier frame still waits while nothing arrived since.
+    [[nodiscard]] bool keepsWaiting(const Gui& gui, std::uint64_t waitsBefore);
+
+    // Forgets a GUI that unmounted.
+    void forget(const Gui& gui) noexcept;
+
     // Counts the changes of the named images, whose sizes the layout of the GUIs reads.
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
         return revision;
     }
 
-    // Counts the pictures, documents and rasters that arrived or failed, so the GUIs record again what they painted while those loaded.
+    // Counts the pictures, documents and rasters that arrived or failed, and those that are due again after a failure, so the GUIs lay out again and record again what they painted before.
     [[nodiscard]] std::uint64_t getArrivals() const noexcept {
         return arrivals;
     }
 
-    // Counts the frames that tell which textures were asked for last, and once in `kReleaseFrames` releases those that nothing shows beyond the budget.
-    void beginFrame();
+    // Counts the frames that tell which textures were asked for last, once in `kReleaseFrames` releases those that nothing shows beyond the budget, and makes the pictures that failed due again as the app time in seconds passes their delay.
+    void beginFrame(double time);
+
+    // Makes every picture that failed due at once, such as once the device is back on the network.
+    void retryFailures() noexcept;
 
     // Releases every texture that nothing shows, as a low memory warning of the system asks.
     void releaseUnshown();
@@ -94,10 +114,17 @@ class ImageLibrary final {
     // Marks this frame as one that asked for a picture with nothing to draw yet.
     void markWaiting() noexcept;
 
+    // Why the last load of a picture failed, how many failed in a row and when the picture is due again.
+    struct Attempts {
+        std::optional<core::Failure> failure{};
+        int failed = 0;
+        double due = 0.0;
+    };
+
     // A picture file, with the handle of its load until the load ends.
     struct File {
-        graphics::Texture texture;
-        std::string error;
+        graphics::Texture texture{};
+        Attempts attempts{};
         std::uint64_t frame = 0;
         std::optional<assets::Handle<graphics::Texture>> load{};
     };
@@ -109,7 +136,7 @@ class ImageLibrary final {
 
     struct Vector {
         graphics::VectorImage image;
-        std::string error{};
+        Attempts attempts{};
         std::optional<assets::Handle<graphics::VectorImage>> load{};
         std::map<int, Raster> rasters{};
         std::set<int> pending{};
@@ -123,6 +150,16 @@ class ImageLibrary final {
     };
 
     [[nodiscard]] File& requestFile(std::string_view path, graphics::Texture::Filter filter);
+    void load(const std::string& path, graphics::Texture::Filter filter, File& file);
+    void load(const std::string& path, Vector& vector);
+
+    // Keeps the reason and counts an arrival, and the log names the first failure of a row alone.
+    void fail(std::string_view path, Attempts& attempts, core::Failure failure);
+    [[nodiscard]] bool isDue(const Attempts& attempts) const noexcept {
+        return attempts.failure && now >= attempts.due;
+    }
+    // Finds when the next picture that failed is due after the time of the frame.
+    void scheduleRetry() noexcept;
     static void checkName(std::string_view name);
     [[nodiscard]] const graphics::Texture& requireTexture(std::string_view name) const;
     [[nodiscard]] Vector& requestVector(std::string_view path);
@@ -146,6 +183,14 @@ class ImageLibrary final {
     std::uint64_t waits = 0;
     std::uint64_t revision = 0;
     std::uint64_t arrivals = 0;
+
+    // The app time of the frame and the time at which the next picture that failed is due.
+    double now = 0.0;
+    double nextDue = std::numeric_limits<double>::infinity();
+
+    // The GUIs that wait for a picture since the count of the arrivals was `waitedArrivals`.
+    std::vector<const Gui*> waiting;
+    std::uint64_t waitedArrivals = 0;
 };
 
 } // namespace haylen::ui

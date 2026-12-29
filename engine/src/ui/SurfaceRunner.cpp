@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <tuple>
@@ -20,6 +21,7 @@
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/GuiHandover.hpp"
+#include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/viewport/ScalingPolicy.hpp"
 #include "ui/AccessibilityActions.hpp"
@@ -133,7 +135,7 @@ void SurfaceRunner::beginTree(bool describing) {
     tree.beginFrame();
 }
 
-void SurfaceRunner::layoutAhead(const GuiHost& host) {
+void SurfaceRunner::layoutAhead(const GuiHost& host, ImageLibrary& images) {
     if (!drawing) {
         return;
     }
@@ -149,7 +151,9 @@ void SurfaceRunner::layoutAhead(const GuiHost& host) {
         Gui& gui = *entry->gui;
         if (host.isMounted(gui) && gui.isVisible()) {
             gui.takeChanges();
+            const std::uint64_t waitsBefore = images.getWaits();
             gui.layoutAhead(*context, getArea(gui));
+            static_cast<void>(images.keepsWaiting(gui, waitsBefore));
         }
     }
 }
@@ -168,7 +172,7 @@ math::Rect2D SurfaceRunner::getArea(const Gui& gui) const {
 }
 
 // The target of an output goes away when the output closes, which a frame that began before may find. The scripts of the GUIs may unmount others or close the surface, so a GUI that is gone draws nothing.
-void SurfaceRunner::draw(const GuiHost& host, graphics2d::Renderer2D& renderer) {
+void SurfaceRunner::draw(const GuiHost& host, ImageLibrary& images, graphics2d::Renderer2D& renderer) {
     if (!drawing || !surface->getTarget().isValid()) {
         return;
     }
@@ -200,8 +204,10 @@ void SurfaceRunner::draw(const GuiHost& host, graphics2d::Renderer2D& renderer) 
 
         const math::Rect2D area = getArea(*entry->gui);
         context->pushId(entry->gui.get());
+        const std::uint64_t waitsBefore = images.getWaits();
         entry->gui->draw(*context, area);
         context->popId();
+        static_cast<void>(images.keepsWaiting(*entry->gui, waitsBefore));
         guiLayer->show(entry->gui, std::nullopt, false);
     }
 

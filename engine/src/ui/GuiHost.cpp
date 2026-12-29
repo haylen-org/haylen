@@ -64,6 +64,7 @@ std::shared_ptr<Gui> GuiHost::remove(const Gui& gui) {
     gui.checkNotWalked();
     std::shared_ptr<Gui> removed = (*found)->gui;
     guis.erase(found);
+    images.forget(*removed);
     return removed;
 }
 
@@ -126,7 +127,7 @@ void GuiHost::layoutAhead(const Mounted& entry) {
         gui.layoutAhead(context, *area, look.pose(area->width, backend.getDisplayRect().getBottom() - area->y, context.isRightToLeft()));
     }
 
-    if (images.getWaits() != waitsBefore) {
+    if (images.keepsWaiting(gui, waitsBefore)) {
         waitingAhead.push_back(&gui);
     }
 }
@@ -442,7 +443,7 @@ void GuiHost::drawScreenGui(const Mounted& entry, const Navigation::Look& look, 
     entry.gui->draw(context, area, pose);
     context.setKeyboardLift(0.0F);
     context.popId();
-    if (images.getWaits() != waitsBefore) {
+    if (images.keepsWaiting(*entry.gui, waitsBefore)) {
         waitingGuis.push_back(entry.gui.get());
     }
 

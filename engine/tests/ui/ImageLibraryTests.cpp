@@ -5,12 +5,19 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
+#include <vector>
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/assets/Source.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/platform/Event.hpp"
@@ -20,6 +27,8 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "support/FakeAssetSource.hpp"
+#include "support/LogListener.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -179,10 +188,56 @@ TEST_F(ImageLibraryTest, PlacesTheIconOfAButtonAboveItsLabelOrWithTheContentAtTh
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
-TEST_F(ImageLibraryTest, ReportsSvgDocumentsThatFailToLoad) {
-    mount(R"({"kind": "image", "image": "icons/broken.svg"})");
-    ASSERT_TRUE(getFixture().frameUntil([&] { return getEngine().getError() != nullptr; }));
-    EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The UI image \"icons/broken.svg\" could not be loaded."), std::string::npos);
+// A picture that fails leaves its place empty instead of ending the app, the log names it once however often it fails, and it shows once a later try brings it, such as a picture of the network that was away for a moment.
+TEST_F(ImageLibraryTest, LeavesThePlaceOfAPictureThatFailedEmptyUntilALaterTryBringsIt) {
+    std::size_t named = 0;
+    // clang-format off
+    const test::LogListener listener([&named](core::Log::Level, std::string_view line) {
+        named += line.find("The UI image \"icons/broken.svg\" could not be loaded") != std::string_view::npos ? 1U : 0U;
+    });
+    // clang-format on
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "image", "id": "broken", "image": "icons/broken.svg"}]})");
+    ImageLibrary& images = getUi().getImages();
+    const auto findFailure = [&images] { return images.findFailure("icons/broken.svg", graphics::Texture::Filter::Linear); };
+    ASSERT_TRUE(getFixture().frameUntil([&] { return findFailure() != nullptr; }));
+    frames(2);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+    EXPECT_TRUE(getEngine().isFrameComplete());
+    EXPECT_EQ(getBounds(*gui, "broken").width, 0.0F);
+
+    images.retryFailures();
+    frames(4);
+    EXPECT_NE(findFailure(), nullptr);
+    EXPECT_EQ(named, 1U);
+
+    getFixture().package().setFile("content/icons/broken.svg", {kBadge.begin(), kBadge.end()});
+    images.retryFailures();
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getBounds(*gui, "broken").width == 24.0F; }));
+    EXPECT_EQ(findFailure(), nullptr);
+}
+
+// While a picture of the network is on its way, the GUIs lay out once as it arrives and not in every frame before, and every one of those frames still counts as incomplete.
+TEST_F(ImageLibraryTest, LaysOutOnceForAPictureThatIsLongOnItsWay) {
+    assets::Source::Completion arrive;
+    // clang-format off
+    const auto source = std::make_shared<test::FakeAssetSource>([](std::string_view path) { return path != "icons/badge.svg"; }, [&arrive](const std::vector<std::string>&, const assets::Source::Progress&, assets::Source::Completion done) {
+        arrive = std::move(done);
+    });
+    // clang-format on
+    const core::ScopedConnection connection(getEngine().getAssets().addSource(source));
+    const auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "text": "Friends"}, {"kind": "image", "id": "late", "image": "icons/badge.svg"}]})");
+    ASSERT_TRUE(getFixture().frameUntil([&] { return arrive != nullptr; }));
+    frames(2);
+
+    for (int frame = 0; frame < 10; ++frame) {
+        frames(1);
+        EXPECT_EQ(getContext().getLayoutStats().roots.environment, 0U) << "in frame " << frame;
+        EXPECT_FALSE(getEngine().isFrameComplete()) << "in frame " << frame;
+    }
+
+    arrive({});
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getBounds(*gui, "late").width == 24.0F; }));
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getEngine().isFrameComplete(); }));
 }
 
 TEST_F(ImageLibraryTest, ReleasesThePicturesThatNothingShowsPastTheBudget) {
@@ -190,11 +245,13 @@ TEST_F(ImageLibraryTest, ReleasesThePicturesThatNothingShowsPastTheBudget) {
     static constexpr std::size_t kLarge = std::size_t{200} * 200U * 4U;
     ImageLibrary library(getEngine().getAssets(), getEngine().getGraphics(), getEngine().getJobs(), 64U * 1024U);
     const auto raster = [&](float scale) { return library.getTexture("icons/square.svg", graphics::Texture::Filter::Linear, scale); };
+    // clang-format off
     const auto look = [&] {
         for (std::uint64_t frame = 0; frame < ImageLibrary::kReleaseFrames; ++frame) {
-            library.beginFrame();
+            library.beginFrame(0.0);
         }
     };
+    // clang-format on
 
     // A picture that nothing shows stays for the next screen while it fits the budget.
     ASSERT_TRUE(getFixture().frameUntil([&] { return raster(1.0F).isValid(); }));
