@@ -32,13 +32,13 @@ class RecordingsService final : public RecordingsProvider {
     }
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const RecordingsClient::Options& options) override;
-    [[nodiscard]] HaylenHandle load(std::span<const std::byte> bytes, HaylenOwner owner) override;
+    [[nodiscard]] HaylenHandle decode(std::span<const std::byte> bytes, HaylenOwner owner) override;
     void release(HaylenHandle recording) override;
     [[nodiscard]] RecordingsClient::Description describe(HaylenHandle recording) override;
     void getButtons(HaylenHandle recording, HaylenSink buttons) override;
     void write(HaylenHandle recording, std::uint32_t player, std::uint32_t buttons) override;
     void advance(HaylenHandle recording, const RecordingsClient::Step& step) override;
-    [[nodiscard]] std::span<const std::byte> save(HaylenHandle recording) override;
+    [[nodiscard]] std::span<const std::byte> encode(HaylenHandle recording) override;
 
     // Returns the recording of the handle. Throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released.
     [[nodiscard]] const std::shared_ptr<Recording>& require(HaylenHandle recording) const;
@@ -49,8 +49,8 @@ class RecordingsService final : public RecordingsProvider {
   private:
     core::Engine* engine = nullptr;
 
-    // The bytes that `save` returned last, which the caller borrows until its next call.
-    std::vector<std::byte> saved;
+    // The bytes that `encode` returned last, which the caller borrows until its next call.
+    std::vector<std::byte> encoded;
     core::OwnedEntries<std::shared_ptr<Recording>> entries{[](const std::shared_ptr<Recording>&) {}};
 };
 

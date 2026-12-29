@@ -69,10 +69,10 @@ class EmbeddedRecording final {
     // The seconds that all the frames advanced.
     [[nodiscard]] double getDuration() const noexcept;
 
-    [[nodiscard]] std::string toBytes() const;
+    [[nodiscard]] std::string encode() const;
 
     // Throws `std::invalid_argument` for bytes that are no recording, with the value that is wrong.
-    [[nodiscard]] static EmbeddedRecording fromBytes(std::string_view bytes);
+    [[nodiscard]] static EmbeddedRecording decode(std::string_view bytes);
 
   private:
     static constexpr std::string_view kSubject = "recording of an embedded app";

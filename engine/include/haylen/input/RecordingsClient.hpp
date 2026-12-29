@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3852c2bee29178064da097a5b2974d6925911b188f2e28d63e0bc5bc22832496`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4bf44f380a8c451f13815dfc15aa31d3b0ff9b9ed33a9536ae9748caa4ef064a`.
 #pragma once
 
 #include <cstddef>
@@ -148,11 +148,11 @@ class RecordingsClient final {
         return result;
     }
 
-    [[nodiscard]] HaylenHandle load(std::span<const std::byte> bytes, HaylenOwner owner) const {
+    [[nodiscard]] HaylenHandle decode(std::span<const std::byte> bytes, HaylenOwner owner) const {
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->load(self, haylen::core::ContractValues::toC(bytes), owner, &result, failure.getError());
-        failure.check(code, kName, "load");
+        const HaylenResult code = table->decode(self, haylen::core::ContractValues::toC(bytes), owner, &result, failure.getError());
+        failure.check(code, kName, "decode");
         return result;
     }
 
@@ -189,11 +189,11 @@ class RecordingsClient final {
         failure.check(code, kName, "advance");
     }
 
-    [[nodiscard]] std::span<const std::byte> save(HaylenHandle recording) const {
+    [[nodiscard]] std::span<const std::byte> encode(HaylenHandle recording) const {
         HaylenBytes result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->save(self, recording, &result, failure.getError());
-        failure.check(code, kName, "save");
+        const HaylenResult code = table->encode(self, recording, &result, failure.getError());
+        failure.check(code, kName, "encode");
         return haylen::core::ContractValues::fromC(result);
     }
 

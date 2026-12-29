@@ -516,7 +516,7 @@ int EmbeddedRuntimeBinding::open(lua_State* L) {
         {"hosted", &lua::Binding::native<&hosted>},
         {"send", &lua::Binding::native<&sendToHost>},
         {"on", &lua::Binding::native<&onHost>},
-        {"loadRecording", &lua::Binding::native<&EmbeddedRecordingBinding::load>},
+        {"decodeRecording", &lua::Binding::native<&EmbeddedRecordingBinding::decode>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3f3c5e075f9f8c143efc6fc119e95b42e80c5c5225ea4cca98f2b73f932a085f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `88cfaa6ca776a25eb2d64ce8622491be73d95741873a0bd4b2412b3b08e7f951`.
 #pragma once
 
 #include <array>
@@ -24,13 +24,13 @@ class RecordingsClientBinding final {
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
         static constexpr std::array<luaL_Reg, 9> methods{{
             {"create", &create},
-            {"load", &load},
+            {"decode", &decode},
             {"release", &release},
             {"describe", &describe},
             {"getButtons", &getButtons},
             {"write", &write},
             {"advance", &advance},
-            {"save", &save},
+            {"encode", &encode},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -51,14 +51,14 @@ class RecordingsClientBinding final {
         // clang-format on
     }
 
-    static int load(lua_State* L) {
+    static int decode(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::input::RecordingsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto bytes = haylen::lua::ContractValues::readBytes(L, 2, storage);
             const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
-            const auto result = client.load(bytes, owner);
+            const auto result = client.decode(bytes, owner);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -126,12 +126,12 @@ class RecordingsClientBinding final {
         // clang-format on
     }
 
-    static int save(lua_State* L) {
+    static int encode(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::input::RecordingsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto recording = haylen::lua::Stack::read<HaylenHandle>(L, 2);
-            const auto result = client.save(recording);
+            const auto result = client.encode(recording);
             haylen::lua::ContractValues::pushBytes(L, result);
             return 1;
         });

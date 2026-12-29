@@ -1838,8 +1838,8 @@
           }
         },
         {
-          "name": "load",
-          "documentation": "Reads a recording from the bytes that `save` returned. It fails with `invalid` for bytes that are no recording and for a recording of another app or of another fixed rate, whose steps would go another way.",
+          "name": "decode",
+          "documentation": "Reads a recording from the bytes that `encode` returned. It fails with `invalid` for bytes that are no recording and for a recording of another app or of another fixed rate, whose steps would go another way.",
           "thread": "frame",
           "errors": [
             "invalid",
@@ -1965,8 +1965,8 @@
           ]
         },
         {
-          "name": "save",
-          "documentation": "Returns a recording as bytes for a file or a server, which `load` takes back. The bytes last until the next call of the service.",
+          "name": "encode",
+          "documentation": "Returns a recording as bytes for a file or a server, which `decode` takes back. The bytes last until the next call of the service.",
           "thread": "frame",
           "errors": [
             "stale"

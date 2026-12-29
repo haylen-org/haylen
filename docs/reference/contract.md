@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 598 of the contract.
+The engine follows version 599 of the contract.
 
 ## The context ai
 
@@ -9161,13 +9161,13 @@ In Lua: the module `haylen.input` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(owner: owner, options: struct<Options>)` | `handle<InputRecording>` | `frame` | `invalid`, `stale`, `unsupported` | Makes an empty recording for the app at its fixed rate, which lives until it is released or its owner ends. |
-| `load(bytes: bytes, owner: owner)` | `handle<InputRecording>` | `frame` | `invalid`, `stale` | Reads a recording from the bytes that `save` returned. It fails with `invalid` for bytes that are no recording and for a recording of another app or of another fixed rate, whose steps would go another way. |
+| `decode(bytes: bytes, owner: owner)` | `handle<InputRecording>` | `frame` | `invalid`, `stale` | Reads a recording from the bytes that `encode` returned. It fails with `invalid` for bytes that are no recording and for a recording of another app or of another fixed rate, whose steps would go another way. |
 | `release(recording: handle<InputRecording>)` | Nothing | `frame` | `stale` | Lets go of a recording. A playback of it goes on. |
 | `describe(recording: handle<InputRecording>)` | `struct<Description>` | `frame` | `stale` | Returns what a recording holds. |
 | `getButtons(recording: handle<InputRecording>, buttons: sink<Button>)` | Nothing | `frame` | `stale` | Writes the buttons of a recording into the sink, in the order of their bits. |
 | `write(recording: handle<InputRecording>, player: u32, buttons: u32)` | Nothing | `frame` | `invalid`, `stale` | Sets the buttons of a player for the step that `advance` closes, which are up until they are set. It fails with `invalid` for a player or a bit that the recording does not have. |
 | `advance(recording: handle<InputRecording>, step: struct<Step>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Closes the step with the buttons that were written for it. |
-| `save(recording: handle<InputRecording>)` | `bytes` | `frame` | `stale` | Returns a recording as bytes for a file or a server, which `load` takes back. The bytes last until the next call of the service. |
+| `encode(recording: handle<InputRecording>)` | `bytes` | `frame` | `stale` | Returns a recording as bytes for a file or a server, which `decode` takes back. The bytes last until the next call of the service. |
 
 #### The struct `Recordings.Options` of input
 

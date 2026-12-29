@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `98b56cbc531260e88d3772b800b8215dc82381551fd5e46b954be3a87767b990`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `fcd32c1065a7d54e018fc381621065a54c2da7a41cacda18fc2ec238e422b274`.
 #pragma once
 
 #include <cstddef>
@@ -52,13 +52,13 @@ class RecordingsProvider {
     }
 
     [[nodiscard]] virtual HaylenHandle create(HaylenOwner owner, const RecordingsClient::Options& options) = 0;
-    [[nodiscard]] virtual HaylenHandle load(std::span<const std::byte> bytes, HaylenOwner owner) = 0;
+    [[nodiscard]] virtual HaylenHandle decode(std::span<const std::byte> bytes, HaylenOwner owner) = 0;
     virtual void release(HaylenHandle recording) = 0;
     [[nodiscard]] virtual RecordingsClient::Description describe(HaylenHandle recording) = 0;
     virtual void getButtons(HaylenHandle recording, HaylenSink buttons) = 0;
     virtual void write(HaylenHandle recording, std::uint32_t player, std::uint32_t buttons) = 0;
     virtual void advance(HaylenHandle recording, const RecordingsClient::Step& step) = 0;
-    [[nodiscard]] virtual std::span<const std::byte> save(HaylenHandle recording) = 0;
+    [[nodiscard]] virtual std::span<const std::byte> encode(HaylenHandle recording) = 0;
 
   protected:
     RecordingsProvider() = default;
@@ -75,8 +75,8 @@ class RecordingsProvider {
         // clang-format on
     }
 
-    static HaylenResult loadEntry(void* self, HaylenBytes bytes, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecordingsClient::kName, "load", {}}, [&] { *result = static_cast<RecordingsProvider*>(self)->load(haylen::core::ContractValues::fromC(bytes), owner); });
+    static HaylenResult decodeEntry(void* self, HaylenBytes bytes, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecordingsClient::kName, "decode", {}}, [&] { *result = static_cast<RecordingsProvider*>(self)->decode(haylen::core::ContractValues::fromC(bytes), owner); });
     }
 
     static HaylenResult releaseEntry(void* self, HaylenHandle recording, HaylenError* error) noexcept {
@@ -104,12 +104,12 @@ class RecordingsProvider {
         // clang-format on
     }
 
-    static HaylenResult saveEntry(void* self, HaylenHandle recording, HaylenBytes* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecordingsClient::kName, "save", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<RecordingsProvider*>(self)->save(recording)); });
+    static HaylenResult encodeEntry(void* self, HaylenHandle recording, HaylenBytes* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecordingsClient::kName, "encode", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<RecordingsProvider*>(self)->encode(recording)); });
     }
 
     [[nodiscard]] static const HaylenInputRecordingsTable& getTable() noexcept {
-        static constexpr HaylenInputRecordingsTable table{.create = &RecordingsProvider::createEntry, .load = &RecordingsProvider::loadEntry, .release = &RecordingsProvider::releaseEntry, .describe = &RecordingsProvider::describeEntry, .getButtons = &RecordingsProvider::getButtonsEntry, .write = &RecordingsProvider::writeEntry, .advance = &RecordingsProvider::advanceEntry, .save = &RecordingsProvider::saveEntry};
+        static constexpr HaylenInputRecordingsTable table{.create = &RecordingsProvider::createEntry, .decode = &RecordingsProvider::decodeEntry, .release = &RecordingsProvider::releaseEntry, .describe = &RecordingsProvider::describeEntry, .getButtons = &RecordingsProvider::getButtonsEntry, .write = &RecordingsProvider::writeEntry, .advance = &RecordingsProvider::advanceEntry, .encode = &RecordingsProvider::encodeEntry};
         return table;
     }
 };

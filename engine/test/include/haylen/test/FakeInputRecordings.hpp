@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `7bb3cd91de27fe6f983b9501b8c5d181f3ccbf5b8f74d8e70c87ad44244036ce`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6598e13574384a262f8c3c3e278a5e7665154eb669d4911b154de7a0ac9a5098`.
 #pragma once
 
 #include <functional>
@@ -14,13 +14,13 @@ class FakeInputRecordings final : public haylen::input::RecordingsProvider {
   public:
     struct Answers {
         std::function<HaylenHandle(HaylenOwner owner, const haylen::input::RecordingsClient::Options& options)> create;
-        std::function<HaylenHandle(std::span<const std::byte> bytes, HaylenOwner owner)> load;
+        std::function<HaylenHandle(std::span<const std::byte> bytes, HaylenOwner owner)> decode;
         std::function<void(HaylenHandle recording)> release;
         std::function<haylen::input::RecordingsClient::Description(HaylenHandle recording)> describe;
         std::function<void(HaylenHandle recording, HaylenSink buttons)> getButtons;
         std::function<void(HaylenHandle recording, std::uint32_t player, std::uint32_t buttons)> write;
         std::function<void(HaylenHandle recording, const haylen::input::RecordingsClient::Step& step)> advance;
-        std::function<std::span<const std::byte>(HaylenHandle recording)> save;
+        std::function<std::span<const std::byte>(HaylenHandle recording)> encode;
     };
 
     Answers answers;
@@ -34,10 +34,10 @@ class FakeInputRecordings final : public haylen::input::RecordingsProvider {
         return {};
     }
 
-    [[nodiscard]] HaylenHandle load(std::span<const std::byte> bytes, HaylenOwner owner) override {
-        calls.emplace_back("load");
-        if (answers.load) {
-            return answers.load(bytes, owner);
+    [[nodiscard]] HaylenHandle decode(std::span<const std::byte> bytes, HaylenOwner owner) override {
+        calls.emplace_back("decode");
+        if (answers.decode) {
+            return answers.decode(bytes, owner);
         }
         return {};
     }
@@ -78,10 +78,10 @@ class FakeInputRecordings final : public haylen::input::RecordingsProvider {
         }
     }
 
-    [[nodiscard]] std::span<const std::byte> save(HaylenHandle recording) override {
-        calls.emplace_back("save");
-        if (answers.save) {
-            return answers.save(recording);
+    [[nodiscard]] std::span<const std::byte> encode(HaylenHandle recording) override {
+        calls.emplace_back("encode");
+        if (answers.encode) {
+            return answers.encode(recording);
         }
         return {};
     }

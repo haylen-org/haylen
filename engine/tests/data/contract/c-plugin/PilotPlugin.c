@@ -98,9 +98,9 @@ static HaylenResult pilotReplay(void* self, HaylenError* error) {
     HaylenInputPlaybacksOptions options;
     HaylenBytes bytes = {0};
     HaylenHandle loaded = 0;
-    HaylenResult result = recordings->save(state->recordings.self, state->recording, &bytes, error);
+    HaylenResult result = recordings->encode(state->recordings.self, state->recording, &bytes, error);
     if (result == HAYLEN_RESULT_OK) {
-        result = recordings->load(state->recordings.self, bytes, state->owner, &loaded, error);
+        result = recordings->decode(state->recordings.self, bytes, state->owner, &loaded, error);
     }
 
     memset(&options, 0, sizeof options);

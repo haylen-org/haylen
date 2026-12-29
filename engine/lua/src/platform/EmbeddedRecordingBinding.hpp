@@ -23,11 +23,11 @@ class EmbeddedRecordingBinding final {
   public:
     static void install(lua_State* L);
 
-    // Reads the bytes of a recording with `embedded.loadRecording(bytes)`.
-    static int load(lua_State* L);
+    // Reads the bytes of a recording with `embedded.decodeRecording(bytes)`.
+    static int decode(lua_State* L);
 
   private:
-    static int bytes(lua_State* L);
+    static int encode(lua_State* L);
     static int width(lua_State* L);
     static int height(lua_State* L);
     static int frames(lua_State* L);

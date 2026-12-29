@@ -21,7 +21,7 @@ class RecordingTest : public ::testing::Test {
 
     [[nodiscard]] static std::string malformed(const std::vector<std::byte>& bytes) {
         try {
-            static_cast<void>(Recording::fromBytes(bytes));
+            static_cast<void>(Recording::decode(bytes));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -38,8 +38,8 @@ TEST_F(RecordingTest, KeepsEveryStepThroughItsBytes) {
         recording.advance(step * 3U);
     }
 
-    const std::vector<std::byte> bytes = recording.toBytes();
-    const Recording loaded = Recording::fromBytes(bytes);
+    const std::vector<std::byte> bytes = recording.encode();
+    const Recording loaded = Recording::decode(bytes);
     EXPECT_EQ(loaded.getStepCount(), 10000U);
     EXPECT_EQ(loaded.getHeader().buttons, recording.getHeader().buttons);
     EXPECT_EQ(loaded.getHeader().players, 2U);
@@ -53,7 +53,7 @@ TEST_F(RecordingTest, KeepsEveryStepThroughItsBytes) {
         EXPECT_EQ(loaded.getHash(step), step * 3U);
     }
 
-    EXPECT_EQ(loaded.toBytes(), bytes);
+    EXPECT_EQ(loaded.encode(), bytes);
 
     // A button held for a long time costs one run, however many steps it lasts.
     Recording held({.buttons = {"jump"}});
@@ -62,7 +62,7 @@ TEST_F(RecordingTest, KeepsEveryStepThroughItsBytes) {
         held.advance();
     }
 
-    EXPECT_LT(held.toBytes().size(), 64U);
+    EXPECT_LT(held.encode().size(), 64U);
     EXPECT_FALSE(held.getHash(0).has_value());
     EXPECT_THROW(held.write(1, 0), std::out_of_range);
     EXPECT_THROW(static_cast<void>(held.getMask(100000, 0)), std::out_of_range);
@@ -95,7 +95,7 @@ TEST_F(RecordingTest, RefusesMalformedBytes) {
     Recording recording = makeRecording();
     recording.write(0, 3);
     recording.advance();
-    std::vector<std::byte> bytes = recording.toBytes();
+    std::vector<std::byte> bytes = recording.encode();
 
     EXPECT_EQ(malformed({}), "The input recording is malformed: it ends before its last number.");
     EXPECT_EQ(malformed({std::byte{1}}), "The input recording is malformed: it does not start like one.");
@@ -112,7 +112,7 @@ TEST_F(RecordingTest, RefusesMalformedBytes) {
     Recording single({.buttons = {"jump"}});
     single.write(0, 1);
     single.advance();
-    std::vector<std::byte> claimed = single.toBytes();
+    std::vector<std::byte> claimed = single.encode();
     const std::size_t header = claimed.size() - 4;
     claimed.resize(header);
     for (const std::uint64_t value : {std::uint64_t{Recording::kMaxSteps}, std::uint64_t{0}, std::uint64_t{Recording::kMaxSteps}, std::uint64_t{1}}) {
@@ -124,12 +124,12 @@ TEST_F(RecordingTest, RefusesMalformedBytes) {
         } while (rest != 0);
     }
 
-    const Recording huge = Recording::fromBytes(claimed);
+    const Recording huge = Recording::decode(claimed);
     EXPECT_EQ(huge.getStepCount(), Recording::kMaxSteps);
     EXPECT_EQ(huge.getMask(Recording::kMaxSteps - 1, 0), 1U);
 
     // A step that presses a button past the buttons of the recording would press an action that the recording does not name.
-    std::vector<std::byte> unnamed = single.toBytes();
+    std::vector<std::byte> unnamed = single.encode();
     unnamed.back() = std::byte{2};
     EXPECT_EQ(malformed(unnamed), "The input recording is malformed: a number is out of range.");
     EXPECT_THROW(single.write(0, 2), std::invalid_argument);

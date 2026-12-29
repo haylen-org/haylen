@@ -34,7 +34,7 @@ double EmbeddedRecording::getDuration() const noexcept {
     return seconds;
 }
 
-std::string EmbeddedRecording::toBytes() const {
+std::string EmbeddedRecording::encode() const {
     core::Json list = core::Json::array();
     for (const Frame& frame : frames) {
         core::Json item{{"seconds", frame.seconds}};
@@ -53,7 +53,7 @@ std::string EmbeddedRecording::toBytes() const {
     return document.dump();
 }
 
-EmbeddedRecording EmbeddedRecording::fromBytes(std::string_view bytes) {
+EmbeddedRecording EmbeddedRecording::decode(std::string_view bytes) {
     const core::Json document = core::JsonReader::parseSubject(bytes, kSubject);
     const core::JsonReader reader = core::JsonReader::fromSubject(document, std::string(kSubject));
     reader.requireObject({"version", "width", "height", "frames"});

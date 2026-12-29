@@ -34,15 +34,15 @@ local preview = embedded.newRuntime(storage.root() .. '/projects/racer', {width 
 preview:start()
 ```
 
-### embedded.loadRecording(bytes)
+### embedded.decodeRecording(bytes)
 
-Reads the bytes that [`recording:bytes()`](#recordingbytes) wrote and returns an [`EmbeddedRecording`](#embeddedrecording), which [`runtime:playAsync`](#runtimeplayasyncrecording-options) plays.
+Reads the bytes that [`recording:encode()`](#recordingencode) wrote and returns an [`EmbeddedRecording`](#embeddedrecording), which [`runtime:playAsync`](#runtimeplayasyncrecording-options) plays.
 
 ```lua
 local assets = require('haylen.assets')
 local embedded = require('haylen.embedded')
 
-local recording = embedded.loadRecording(assets.bytes('recordings/first-level.json'))
+local recording = embedded.decodeRecording(assets.bytes('recordings/first-level.json'))
 print(recording.frames .. ' frames of ' .. recording.duration .. ' seconds')
 ```
 
@@ -236,7 +236,7 @@ local storage = require('haylen.storage')
 
 local recording = runtime:stopRecording()
 haylen.spawn(function()
-    storage.writeTextAsync('recordings/first-level.json', recording:bytes()):await()
+    storage.writeTextAsync('recordings/first-level.json', recording:encode()):await()
     local reference = runtime:captureAsync({owner = self}):await()
     storage.writeTextAsync('recordings/first-level.png', reference:encodePng()):await()
 end, {owner = self})
@@ -313,14 +313,14 @@ An `EmbeddedRecording` holds the input that an embedded app heard in every frame
 print(string.format('%d frames of %.1f seconds at %dx%d', recording.frames, recording.duration, recording.width, recording.height))
 ```
 
-### recording:bytes()
+### recording:encode()
 
-Returns the recording as a string that holds a JSON document, for a file of a test or of a report of a defect, which [`embedded.loadRecording`](#embeddedloadrecordingbytes) reads.
+Returns the recording as a string that holds a JSON document, for a file of a test or of a report of a defect, which [`embedded.decodeRecording`](#embeddeddecoderecordingbytes) reads.
 
 ```lua
 local storage = require('haylen.storage')
 
-storage.writeText('recordings/first-level.json', recording:bytes())
+storage.writeText('recordings/first-level.json', recording:encode())
 ```
 
 ## Events
@@ -371,7 +371,7 @@ runtime:start()
 | `The embedded app plays a recording already. Stop it before playing another one.` | The method `runtime:playAsync` ran while a recording plays. |
 | `The embedded app records its input, so it plays no recording. End the recording first.` | The method `runtime:playAsync` ran while the app records. |
 | `The recording was made on a surface of <width> by <height> pixels, and the surface of the embedded app is <width> by <height>. Give the app the size and the pixel density of the recording.` | The recording of `runtime:playAsync` comes from another size. |
-| `The recording of an embedded app was made by another version of Haylen. Record the run again.` | The bytes of `embedded.loadRecording` hold another format. |
+| `The recording of an embedded app was made by another version of Haylen. Record the run again.` | The bytes of `embedded.decodeRecording` hold another format. |
 | `The embedded app does not run, so its console runs no line. Start it first.` | The method `runtime:runCommandAsync` ran while the app does not run. |
 | `The embedded app was destroyed, so it runs no more. Make another one.` | A method ran after `runtime:destroy`. |
 | `The embedded app has no event "<event>". Its events are "log", "error", "stateChanged", "message", "windowChanged" and "quit".` | The method `runtime:on` names another event. |

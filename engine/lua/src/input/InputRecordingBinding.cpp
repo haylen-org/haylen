@@ -34,10 +34,10 @@ std::size_t InputRecordingBinding::readPlayer(lua_State* L, int index, std::size
     return static_cast<std::size_t>(player - 1);
 }
 
-// Creates a recording with `newRecorder({buttons, players = 1, data = ''})`, which keeps the identifier and the fixed rate of the app.
-int InputRecordingBinding::newRecorder(lua_State* L) {
+// Creates a recording with `newRecording({buttons, players = 1, data = ''})`, which keeps the identifier and the fixed rate of the app.
+int InputRecordingBinding::newRecording(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    const lua::Options fields(L, 1, {kRecorderOptions});
+    const lua::Options fields(L, 1, {kRecordingOptions});
     const haylen::core::AppConfig& config = lua::Runtime::getEngine(L).getConfig();
     haylen::input::Recording::Header header{.identifier = config.identifier, .fixedRate = config.fixedRate};
     fields.read("buttons", header.buttons);
@@ -47,10 +47,10 @@ int InputRecordingBinding::newRecorder(lua_State* L) {
     return 1;
 }
 
-// Reads the bytes of `recording:bytes()`, which must come from this app at its fixed rate.
-int InputRecordingBinding::loadRecording(lua_State* L) {
+// Reads the bytes of `recording:encode()`, which must come from this app at its fixed rate.
+int InputRecordingBinding::decodeRecording(lua_State* L) {
     const std::string_view text = lua::Stack::read<std::string_view>(L, 1);
-    auto recording = std::make_shared<haylen::input::Recording>(haylen::input::Recording::fromBytes(std::as_bytes(std::span(text.data(), text.size()))));
+    auto recording = std::make_shared<haylen::input::Recording>(haylen::input::Recording::decode(std::as_bytes(std::span(text.data(), text.size()))));
     const haylen::core::AppConfig& config = lua::Runtime::getEngine(L).getConfig();
     recording->checkApp(config.identifier, config.fixedRate);
     lua::Userdata::emplace<haylen::input::Recording>(L, std::move(recording));
@@ -98,8 +98,8 @@ int InputRecordingBinding::advance(lua_State* L) {
     return 0;
 }
 
-int InputRecordingBinding::bytes(lua_State* L) {
-    const std::vector<std::byte> encoded = lua::Userdata::check<haylen::input::Recording>(L, 1).toBytes();
+int InputRecordingBinding::encode(lua_State* L) {
+    const std::vector<std::byte> encoded = lua::Userdata::check<haylen::input::Recording>(L, 1).encode();
     lua_pushlstring(L, reinterpret_cast<const char*>(encoded.data()), encoded.size());
     return 1;
 }
@@ -178,14 +178,14 @@ int InputRecordingBinding::playbackData(lua_State* L) {
 }
 
 void InputRecordingBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::input::Recording>(L).function("write", &lua::Binding::native<&write>).function("advance", &lua::Binding::native<&advance>).function("bytes", &lua::Binding::native<&bytes>).property("steps", &lua::Binding::native<&recordingSteps>).property("players", &lua::Binding::native<&recordingPlayers>).property("buttons", &lua::Binding::native<&recordingButtons>).property("data", &lua::Binding::native<&recordingData>).install();
+    lua::ClassBuilder<haylen::input::Recording>(L).function("write", &lua::Binding::native<&write>).function("advance", &lua::Binding::native<&advance>).function("encode", &lua::Binding::native<&encode>).property("steps", &lua::Binding::native<&recordingSteps>).property("players", &lua::Binding::native<&recordingPlayers>).property("buttons", &lua::Binding::native<&recordingButtons>).property("data", &lua::Binding::native<&recordingData>).install();
     lua::ClassBuilder<haylen::input::Playback>(L).function("mask", &lua::Binding::native<&mask>).function("hash", &lua::Binding::native<&hash>).function("advance", &lua::Binding::native<&play>).function("seek", &lua::Binding::native<&seek>).property("step", &lua::Binding::native<&playbackStep>).property("steps", &lua::Binding::native<&playbackSteps>).property("finished", &lua::Binding::native<&finished>).property("data", &lua::Binding::native<&playbackData>).install();
 }
 
 void InputRecordingBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"newRecorder", &lua::Binding::native<&newRecorder>},
-        {"loadRecording", &lua::Binding::native<&loadRecording>},
+        {"newRecording", &lua::Binding::native<&newRecording>},
+        {"decodeRecording", &lua::Binding::native<&decodeRecording>},
         {"newPlayback", &lua::Binding::native<&newPlayback>},
         {nullptr, nullptr},
     });

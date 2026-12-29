@@ -1381,9 +1381,9 @@ scene.push({
 
 ## Recording and replay
 
-A recorder keeps the buttons of every player on every fixed step. The function [`input.newRecorder({buttons, players, data})`](../lua-api/input.md#inputnewrecorderoptions) makes one. Each step writes the buttons as masks, or reads them from action maps. The recording also keeps the identifier and the fixed rate of the app, and a string of the app, such as `random:save()` of each seeded generator.
+A recording keeps the buttons of every player on every fixed step. The function [`input.newRecording({buttons, players, data})`](../lua-api/input.md#inputnewrecordingoptions) makes one. Each step writes the buttons as masks, or reads them from action maps. The recording also keeps the identifier and the fixed rate of the app, and a string of the app, such as `random:save()` of each seeded generator.
 
-The methods `recording:bytes()` and `input.loadRecording(bytes)` move a recording through files, saves and servers. The function `input.newPlayback(recording)` hands the steps back, so a replay feeds `playback:mask(player)` wherever the game read the masks of the players. The method [`map:play(playback, {player})`](../lua-api/input.md#mapplayplayback-options) plays the masks of a player into an action map in place of its bindings, so its step state, its buffered presses and its [sequences](#sequences-of-moves) replay exactly.
+The methods `recording:encode()` and `input.decodeRecording(bytes)` move a recording through files, saves and servers. The function `input.newPlayback(recording)` hands the steps back, so a replay feeds `playback:mask(player)` wherever the game read the masks of the players. The method [`map:play(playback, {player})`](../lua-api/input.md#mapplayplayback-options) plays the masks of a player into an action map in place of its bindings, so its step state, its buffered presses and its [sequences](#sequences-of-moves) replay exactly.
 
 A run replays exactly when the app follows three rules:
 
@@ -1400,7 +1400,7 @@ local scene = require('haylen.scene')
 
 local buttons = {'left', 'right', 'jump'}
 local random = m.random(7)
-local recorder = input.newRecorder({buttons = buttons, data = random:save()})
+local recording = input.newRecording({buttons = buttons, data = random:save()})
 local playback = nil
 
 scene.push({
@@ -1411,14 +1411,14 @@ scene.push({
             playback:advance()
         else
             mask = input.actions():stepButtons(buttons)
-            recorder:write(1, mask)
-            recorder:advance()
+            recording:write(1, mask)
+            recording:advance()
         end
         self.jumping = mask & 0x4 ~= 0
     end,
     -- Replays the run from its first step with the same random numbers.
     replay = function(self)
-        playback = input.newPlayback(input.loadRecording(recorder:bytes()))
+        playback = input.newPlayback(input.decodeRecording(recording:encode()))
         random:restore(playback.data)
     end,
 })
@@ -1439,17 +1439,17 @@ This function of C records one fixed step. The plugin calls it in its hook of th
 static HaylenResult recordStep(HaylenObject actions, HaylenObject recordings, HaylenHandle recording, HaylenError* error) {
     static const HaylenString names[3] = {{"left", 4}, {"right", 5}, {"jump", 4}};
     const HaylenInputActionMapsTable* maps = (const HaylenInputActionMapsTable*)actions.table;
-    const HaylenInputRecordingsTable* recorder = (const HaylenInputRecordingsTable*)recordings.table;
+    const HaylenInputRecordingsTable* table = (const HaylenInputRecordingsTable*)recordings.table;
     HaylenInputRecordingsStep step;
     uint32_t buttons = 0;
     memset(&step, 0, sizeof step);
     step.header.type = HAYLEN_INPUT_RECORDINGS_STEP_TYPE;
     HaylenResult result = maps->readStepButtons(actions.self, 0, names, 3, &buttons, error);
     if (result == HAYLEN_RESULT_OK) {
-        result = recorder->write(recordings.self, recording, 1, buttons, error);
+        result = table->write(recordings.self, recording, 1, buttons, error);
     }
 
-    return result == HAYLEN_RESULT_OK ? recorder->advance(recordings.self, recording, &step, error) : result;
+    return result == HAYLEN_RESULT_OK ? table->advance(recordings.self, recording, &step, error) : result;
 }
 ```
 

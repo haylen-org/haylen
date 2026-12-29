@@ -125,7 +125,7 @@ void Recording::putText(std::vector<std::byte>& bytes, const std::string& text) 
     }
 }
 
-std::vector<std::byte> Recording::toBytes() const {
+std::vector<std::byte> Recording::encode() const {
     std::vector<std::byte> bytes;
     putVarint(bytes, kMagic);
     putVarint(bytes, kVersion);
@@ -190,7 +190,7 @@ std::string Recording::takeText(std::span<const std::byte> bytes, std::size_t& o
     return text;
 }
 
-Recording Recording::fromBytes(std::span<const std::byte> bytes) {
+Recording Recording::decode(std::span<const std::byte> bytes) {
     std::size_t offset = 0;
     if (takeVarint(bytes, offset, std::numeric_limits<std::uint32_t>::max()) != kMagic) {
         throw std::invalid_argument("The input recording is malformed: it does not start like one.");

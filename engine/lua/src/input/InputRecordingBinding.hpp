@@ -27,7 +27,7 @@ template <> struct Type<haylen::input::Playback> {
 
 namespace haylen::lua::input {
 
-// Installs the `InputRecording` and `InputPlayback` classes of `haylen.input` with `input.newRecorder`, `input.loadRecording` and `input.newPlayback`. Players count from 1 in Lua.
+// Installs the `InputRecording` and `InputPlayback` classes of `haylen.input` with `input.newRecording`, `input.decodeRecording` and `input.newPlayback`. Players count from 1 in Lua.
 class InputRecordingBinding final {
   public:
     static void install(lua_State* L);
@@ -36,16 +36,16 @@ class InputRecordingBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 3> kRecorderOptions{"buttons", "players", "data"};
+    static constexpr std::array<std::string_view, 3> kRecordingOptions{"buttons", "players", "data"};
 
     [[nodiscard]] static std::size_t readPlayer(lua_State* L, int index, std::size_t players);
 
-    static int newRecorder(lua_State* L);
-    static int loadRecording(lua_State* L);
+    static int newRecording(lua_State* L);
+    static int decodeRecording(lua_State* L);
     static int newPlayback(lua_State* L);
     static int write(lua_State* L);
     static int advance(lua_State* L);
-    static int bytes(lua_State* L);
+    static int encode(lua_State* L);
     static int recordingSteps(lua_State* L);
     static int recordingPlayers(lua_State* L);
     static int recordingButtons(lua_State* L);

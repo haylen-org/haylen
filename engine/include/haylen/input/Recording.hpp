@@ -49,10 +49,10 @@ class Recording final {
     [[nodiscard]] std::optional<std::uint32_t> getHash(std::uint32_t step) const;
 
     // Encodes the recording with each run of equal steps as one entry, so the steps of a player who holds a button cost a few bytes.
-    [[nodiscard]] std::vector<std::byte> toBytes() const;
+    [[nodiscard]] std::vector<std::byte> encode() const;
 
     // Throws `std::invalid_argument` with `The input recording is malformed: <reason>.` for bytes that are not a whole recording of this format.
-    [[nodiscard]] static Recording fromBytes(std::span<const std::byte> bytes);
+    [[nodiscard]] static Recording decode(std::span<const std::byte> bytes);
 
   private:
     static constexpr std::uint8_t kVersion = 1;

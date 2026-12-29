@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a7306202e9c2576165ab938d16a8d60298602d320ef7cb642b5eefe58068d774`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2119507219f79e111bc7de41d260edfd329e3733cdb30483e77dc84eb8600bc6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -589,8 +589,8 @@ static const char HAYLEN_INPUT_RECORDINGS_SERVICE[] = "haylen.input.Recordings";
 typedef struct HaylenInputRecordingsTable {
     // Makes an empty recording for the app at its fixed rate, which lives until it is released or its owner ends.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenInputRecordingsOptions* options, HaylenHandle* result, HaylenError* error);
-    // Reads a recording from the bytes that `save` returned. It fails with `invalid` for bytes that are no recording and for a recording of another app or of another fixed rate, whose steps would go another way.
-    HaylenResult (*load)(void* self, HaylenBytes bytes, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Reads a recording from the bytes that `encode` returned. It fails with `invalid` for bytes that are no recording and for a recording of another app or of another fixed rate, whose steps would go another way.
+    HaylenResult (*decode)(void* self, HaylenBytes bytes, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Lets go of a recording. A playback of it goes on.
     HaylenResult (*release)(void* self, HaylenHandle recording, HaylenError* error);
     // Returns what a recording holds.
@@ -601,8 +601,8 @@ typedef struct HaylenInputRecordingsTable {
     HaylenResult (*write)(void* self, HaylenHandle recording, uint32_t player, uint32_t buttons, HaylenError* error);
     // Closes the step with the buttons that were written for it.
     HaylenResult (*advance)(void* self, HaylenHandle recording, const HaylenInputRecordingsStep* step, HaylenError* error);
-    // Returns a recording as bytes for a file or a server, which `load` takes back. The bytes last until the next call of the service.
-    HaylenResult (*save)(void* self, HaylenHandle recording, HaylenBytes* result, HaylenError* error);
+    // Returns a recording as bytes for a file or a server, which `decode` takes back. The bytes last until the next call of the service.
+    HaylenResult (*encode)(void* self, HaylenHandle recording, HaylenBytes* result, HaylenError* error);
 } HaylenInputRecordingsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputPlaybacksTable`.

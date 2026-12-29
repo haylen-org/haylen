@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8f6a2f3bed4bd2bc13996cb4e9731507dc12c5b241b8d90e8d84d8d8f9632d88`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a4ea4da75648d78ccde6b7718caee1bbc0fdd94b7790005b6eae13360dd2925d`.
 #pragma once
 
 #include <cstddef>
@@ -32,7 +32,7 @@ class ScriptedRecordingsProvider final : public haylen::input::RecordingsProvide
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"create", "load", "release", "describe", "getButtons", "write", "advance", "save"});
+        return nameMissing(L, index, {"create", "decode", "release", "describe", "getButtons", "write", "advance", "encode"});
     }
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const haylen::input::RecordingsClient::Options& options) override {
@@ -48,10 +48,10 @@ class ScriptedRecordingsProvider final : public haylen::input::RecordingsProvide
         return result;
     }
 
-    [[nodiscard]] HaylenHandle load(std::span<const std::byte> bytes, HaylenOwner owner) override {
+    [[nodiscard]] HaylenHandle decode(std::span<const std::byte> bytes, HaylenOwner owner) override {
         HaylenHandle result{};
         // clang-format off
-        runMethod("load", [&](lua_State* L) {
+        runMethod("decode", [&](lua_State* L) {
             haylen::lua::ContractValues::pushBytes(L, bytes);
             haylen::lua::ContractValues::pushOwner(L, owner);
             callMethod(L, 2, 1);
@@ -115,11 +115,11 @@ class ScriptedRecordingsProvider final : public haylen::input::RecordingsProvide
         // clang-format on
     }
 
-    [[nodiscard]] std::span<const std::byte> save(HaylenHandle recording) override {
+    [[nodiscard]] std::span<const std::byte> encode(HaylenHandle recording) override {
         results.clear();
         std::span<const std::byte> result{};
         // clang-format off
-        runMethod("save", [&](lua_State* L) {
+        runMethod("encode", [&](lua_State* L) {
             haylen::lua::Stack::push(L, recording);
             callMethod(L, 1, 1);
             result = haylen::lua::ContractValues::readBytes(L, -1, results);

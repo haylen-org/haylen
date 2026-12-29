@@ -21,7 +21,7 @@ class EmbeddedRecordingTest : public ::testing::Test {
   protected:
     // The recording after it became bytes and was read again.
     [[nodiscard]] static EmbeddedRecording copy(const EmbeddedRecording& recording) {
-        return EmbeddedRecording::fromBytes(recording.toBytes());
+        return EmbeddedRecording::decode(recording.encode());
     }
 };
 
@@ -130,7 +130,7 @@ TEST_F(EmbeddedRecordingTest, RefusesWhatIsNoRecording) {
     };
     // clang-format on
     for (const std::string_view bytes : damaged) {
-        EXPECT_THROW(static_cast<void>(EmbeddedRecording::fromBytes(bytes)), std::invalid_argument) << bytes;
+        EXPECT_THROW(static_cast<void>(EmbeddedRecording::decode(bytes)), std::invalid_argument) << bytes;
     }
 }
 

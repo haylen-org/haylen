@@ -198,12 +198,12 @@ TEST_F(EmbeddedTest, PlaysARecordingOfTheAppBack) {
     fixture.runLua("recording = runtime:stopRecording() count, recorded = #heard, heard[#heard]");
     EXPECT_EQ(fixture.lua("return recording.width .. 'x' .. recording.height .. ' ' .. recording.frames .. ' ' .. tostring(recording.duration > 0) .. ' ' .. tostring(runtime.recording)"), "64x32 4 true false");
 
-    fixture.runLua("runtime:restart() heard = {} recording = embedded.loadRecording(recording:bytes()) "
+    fixture.runLua("runtime:restart() heard = {} recording = embedded.decodeRecording(recording:encode()) "
                    "require('async').spawn(function() image = runtime:playAsync(recording, {capture = true}):await() end)");
     EXPECT_EQ(fixture.lua("return tostring(runtime.playing)"), "true");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(image ~= nil)") == "true"; }));
     EXPECT_EQ(fixture.lua("return tostring(count > 0 and heard[count] == recorded) .. ' ' .. image.width .. 'x' .. image.height .. ' ' .. tostring(runtime.playing)"), "true 64x32 false");
-    EXPECT_EQ(fixture.lua("return select(2, pcall(embedded.loadRecording, 'nothing'))").find("The recording of an embedded app"), 0U);
+    EXPECT_EQ(fixture.lua("return select(2, pcall(embedded.decodeRecording, 'nothing'))").find("The recording of an embedded app"), 0U);
 }
 
 TEST_F(EmbeddedTest, RejectsAPlaybackThatStops) {

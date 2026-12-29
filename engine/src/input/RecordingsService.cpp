@@ -25,14 +25,14 @@ HaylenHandle RecordingsService::create(HaylenOwner owner, const RecordingsClient
     return entries.add(core::ContractError::asInvalidResult([&] { return std::make_shared<Recording>(std::move(header)); }), lifetime);
 }
 
-HaylenHandle RecordingsService::load(std::span<const std::byte> bytes, HaylenOwner owner) {
+HaylenHandle RecordingsService::decode(std::span<const std::byte> bytes, HaylenOwner owner) {
     const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const core::AppConfig& config = engine->getConfig();
     // clang-format off
     auto recording = core::ContractError::asInvalidResult([&] {
-        auto loaded = std::make_shared<Recording>(Recording::fromBytes(bytes));
-        loaded->checkApp(config.identifier, config.fixedRate);
-        return loaded;
+        auto decoded = std::make_shared<Recording>(Recording::decode(bytes));
+        decoded->checkApp(config.identifier, config.fixedRate);
+        return decoded;
     });
     // clang-format on
     return entries.add(std::move(recording), lifetime);
@@ -73,9 +73,9 @@ void RecordingsService::advance(HaylenHandle recording, const RecordingsClient::
     require(recording)->advance(step.hashed ? std::optional(step.hash) : std::nullopt);
 }
 
-std::span<const std::byte> RecordingsService::save(HaylenHandle recording) {
-    saved = require(recording)->toBytes();
-    return saved;
+std::span<const std::byte> RecordingsService::encode(HaylenHandle recording) {
+    encoded = require(recording)->encode();
+    return encoded;
 }
 
 const std::shared_ptr<Recording>& RecordingsService::require(HaylenHandle recording) const {

@@ -2558,7 +2558,7 @@ local input = require('haylen.input')
 local scene = require('haylen.scene')
 
 local function replay(bytes)
-    local playback = input.newPlayback(input.loadRecording(bytes))
+    local playback = input.newPlayback(input.decodeRecording(bytes))
     local fighter = input.newActionMap({gamepad = false, actions = 'input/fight.json'})
     fighter:play(playback, {player = 1})
     scene.push({
@@ -2587,9 +2587,9 @@ fighter:stop()
 
 ## InputRecording
 
-An `InputRecording`, named `haylen.InputRecording` in messages, holds the masks of a run. Make one with [`input.newRecorder`](#inputnewrecorderoptions) to record, or with [`input.loadRecording`](#inputloadrecordingbytes) to read saved bytes.
+An `InputRecording`, named `haylen.InputRecording` in messages, holds the masks of a run. Make one with [`input.newRecording`](#inputnewrecordingoptions) to record, or with [`input.decodeRecording`](#inputdecoderecordingbytes) to read saved bytes.
 
-### input.newRecorder(options)
+### input.newRecording(options)
 
 Makes an empty recording for this app.
 
@@ -2607,26 +2607,26 @@ local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 local random = m.random(42)
-local recorder = input.newRecorder({buttons = {'left', 'right', 'jump'}, players = 1, data = random:save()})
+local recording = input.newRecording({buttons = {'left', 'right', 'jump'}, players = 1, data = random:save()})
 
 scene.push({
     fixedUpdate = function(self, step)
-        recorder:write(1, input.actions())
-        recorder:advance()
+        recording:write(1, input.actions())
+        recording:advance()
     end,
 })
 ```
 
-### input.loadRecording(bytes)
+### input.decodeRecording(bytes)
 
-Reads the bytes of `recording:bytes()` back into a recording. Bytes that are not a whole recording, or whose steps press a button that the recording does not name, raise `The input recording is malformed: <reason>.`. A recording of another app raises `The recording belongs to another app.`. A recording made at another fixed rate raises `The recording was made at <rate> fixed steps a second, and the app runs at <rate>.`, since its steps would mean other times.
+Reads the bytes of `recording:encode()` back into a recording. Bytes that are not a whole recording, or whose steps press a button that the recording does not name, raise `The input recording is malformed: <reason>.`. A recording of another app raises `The recording belongs to another app.`. A recording made at another fixed rate raises `The recording was made at <rate> fixed steps a second, and the app runs at <rate>.`, since its steps would mean other times.
 
 ```lua
 local input = require('haylen.input')
 
-local recorder = input.newRecorder({buttons = {'jump'}})
-recorder:advance()
-local copy = input.loadRecording(recorder:bytes())
+local recording = input.newRecording({buttons = {'jump'}})
+recording:advance()
+local copy = input.decodeRecording(recording:encode())
 print(copy.steps, copy.players, copy.buttons[1], copy.data)
 ```
 
@@ -2637,10 +2637,10 @@ Sets the buttons of a player, from `1`, for the step that the next `advance` clo
 ```lua
 local input = require('haylen.input')
 
-local recorder = input.newRecorder({buttons = {'left', 'right'}, players = 2})
-recorder:write(1, 0x1)
-recorder:write(2, input.actions())
-recorder:advance()
+local recording = input.newRecording({buttons = {'left', 'right'}, players = 2})
+recording:write(1, 0x1)
+recording:write(2, input.actions())
+recording:advance()
 ```
 
 ### recording:advance(hash)
@@ -2650,22 +2650,22 @@ Closes the step with the masks written for it, and `0` for a player without one.
 ```lua
 local input = require('haylen.input')
 
-local recorder = input.newRecorder({buttons = {'jump'}})
-recorder:write(1, 1)
-recorder:advance(12345)
-print(recorder.steps) -- 1
+local recording = input.newRecording({buttons = {'jump'}})
+recording:write(1, 1)
+recording:advance(12345)
+print(recording.steps) -- 1
 ```
 
-### recording:bytes()
+### recording:encode()
 
 Returns the recording as a string of bytes. Keep it in a file under [`storage.root()`](storage.md), in a save, or send it to a server.
 
 ```lua
 local input = require('haylen.input')
 
-local recorder = input.newRecorder({buttons = {'jump'}})
-recorder:advance()
-print(#recorder:bytes() .. ' bytes.')
+local recording = input.newRecording({buttons = {'jump'}})
+recording:advance()
+print(#recording:encode() .. ' bytes.')
 ```
 
 ### Properties
@@ -2682,8 +2682,8 @@ Every property of a recording is read-only.
 ```lua
 local input = require('haylen.input')
 
-local recorder = input.newRecorder({buttons = {'left', 'right'}, players = 2, data = 'level 3'})
-print(recorder.steps, recorder.players, #recorder.buttons, recorder.data) -- 0 2 2 level 3
+local recording = input.newRecording({buttons = {'left', 'right'}, players = 2, data = 'level 3'})
+print(recording.steps, recording.players, #recording.buttons, recording.data) -- 0 2 2 level 3
 ```
 
 ## InputPlayback
@@ -2700,7 +2700,7 @@ local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 local function replay(bytes)
-    local playback = input.newPlayback(input.loadRecording(bytes))
+    local playback = input.newPlayback(input.decodeRecording(bytes))
     local random = m.random(0)
     random:restore(playback.data)
     scene.push({
@@ -2724,10 +2724,10 @@ Returns the buttons of a player, from `1`, on the current step, or `0` once the 
 ```lua
 local input = require('haylen.input')
 
-local recorder = input.newRecorder({buttons = {'jump'}})
-recorder:write(1, 1)
-recorder:advance()
-local playback = input.newPlayback(recorder)
+local recording = input.newRecording({buttons = {'jump'}})
+recording:write(1, 1)
+recording:advance()
+local playback = input.newPlayback(recording)
 print(playback:mask(1)) -- 1
 ```
 
@@ -2738,9 +2738,9 @@ Returns the hash of the current step, or `nil` when the step has none or the pla
 ```lua
 local input = require('haylen.input')
 
-local recorder = input.newRecorder({buttons = {'jump'}})
-recorder:advance(777)
-local playback = input.newPlayback(recorder)
+local recording = input.newRecording({buttons = {'jump'}})
+recording:advance(777)
+local playback = input.newPlayback(recording)
 print(playback:hash()) -- 777
 ```
 
@@ -2751,9 +2751,9 @@ Moves to the next step. It does nothing once the playback finished.
 ```lua
 local input = require('haylen.input')
 
-local recorder = input.newRecorder({buttons = {'jump'}})
-recorder:advance()
-local playback = input.newPlayback(recorder)
+local recording = input.newRecording({buttons = {'jump'}})
+recording:advance()
+local playback = input.newPlayback(recording)
 playback:advance()
 print(playback.finished) -- true
 ```
@@ -2765,12 +2765,12 @@ Moves to a step, from `0` to the number of steps. Another step raises `The playb
 ```lua
 local input = require('haylen.input')
 
-local recorder = input.newRecorder({buttons = {'jump'}})
+local recording = input.newRecording({buttons = {'jump'}})
 for step = 1, 3 do
-    recorder:write(1, step % 2)
-    recorder:advance(step)
+    recording:write(1, step % 2)
+    recording:advance(step)
 end
-local playback = input.newPlayback(recorder)
+local playback = input.newPlayback(recording)
 playback:seek(2)
 print(playback:mask(1), playback:hash()) -- 1 3
 ```
@@ -2789,9 +2789,9 @@ Every property of a playback is read-only.
 ```lua
 local input = require('haylen.input')
 
-local recorder = input.newRecorder({buttons = {'jump'}, data = 'seed 9'})
-recorder:advance()
-local playback = input.newPlayback(recorder)
+local recording = input.newRecording({buttons = {'jump'}, data = 'seed 9'})
+recording:advance()
+local playback = input.newPlayback(recording)
 playback:advance()
 print(playback.step, playback.steps, playback.finished, playback.data) -- 1 1 true seed 9
 ```
@@ -2847,7 +2847,7 @@ scene.push({
 | --- | --- |
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis, stick or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
-| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.emit`, `input.addGamepad`, `gamepad:write`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.addGamepadMapping`, `input.addSettings`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecorder`. |
+| `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.emit`, `input.addGamepad`, `gamepad:write`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.addGamepadMapping`, `input.addSettings`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecording`. |
 | `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` or the `gamepadDeadzone` of `input.addSettings` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` or the `gestures` of `input.addSettings` got a distance or a time that is negative or not finite. |
 | `The settings of the gestures belong to the plugin "haylen.input.gestures", which the app removes. Keep that plugin in the "engine" section of "haylen.json".` | The function `input.setGestureSettings`, `input.gestureSettings` or `input.addSettings` with `gestures` ran in an app without the plugin `haylen.input.gestures`. |
@@ -2942,17 +2942,17 @@ scene.push({
 | `The list of the buttons of a step holds action names, and entry <n> is not one.` | The list of `map:stepButtons` holds something other than a string. |
 | `at most 32 actions fit in the buttons of a step` | The list of `map:stepButtons` is longer than 32. It comes inside a bad argument error. |
 | `the buttons of a step are an integer of 32 bits` | The mask of `recording:write` is negative or does not fit in 32 bits. It comes inside a bad argument error. |
-| `An input recording needs from 1 to 32 buttons.` | The `buttons` of `input.newRecorder` are empty or more than 32. |
-| `An input recording needs from 1 to 16 players.` | The `players` of `input.newRecorder` are out of range. |
-| `The names of an input recording have at most 255 bytes.` | A button name of `input.newRecorder` is longer. |
-| `The data of an input recording has at most 1048576 bytes.` | The `data` of `input.newRecorder` is longer. |
+| `An input recording needs from 1 to 32 buttons.` | The `buttons` of `input.newRecording` are empty or more than 32. |
+| `An input recording needs from 1 to 16 players.` | The `players` of `input.newRecording` are out of range. |
+| `The names of an input recording have at most 255 bytes.` | A button name of `input.newRecording` is longer. |
+| `The data of an input recording has at most 1048576 bytes.` | The `data` of `input.newRecording` is longer. |
 | `The input recording has players from 1 to <n>.` | The method `recording:write` or `playback:mask` got another player. |
 | `a step hash is an integer of 32 bits` | The hash of `recording:advance` is negative or does not fit in 32 bits. It comes inside a bad argument error. |
 | `The mask of a step presses a button that the input recording does not have.` | The mask of `recording:write` has a bit for a button past the last one of the recording. |
 | `An input recording holds at most 67108864 steps.` | The method `recording:advance` would close one step too many. |
-| `The input recording is malformed: <reason>.` | The bytes of `input.loadRecording` are not a whole recording, or a step presses a button that the recording does not name. |
-| `The recording belongs to another app.` | The function `input.loadRecording` got a recording of another app. |
-| `The recording was made at <rate> fixed steps a second, and the app runs at <rate>.` | The function `input.loadRecording` got a recording made at another fixed rate. |
+| `The input recording is malformed: <reason>.` | The bytes of `input.decodeRecording` are not a whole recording, or a step presses a button that the recording does not name. |
+| `The recording belongs to another app.` | The function `input.decodeRecording` got a recording of another app. |
+| `The recording was made at <rate> fixed steps a second, and the app runs at <rate>.` | The function `input.decodeRecording` got a recording made at another fixed rate. |
 | `The playback has steps from 0 to <n>.` | The method `playback:seek` got another step. |
 | `The field "touches" of an input is a list of fingers, such as {{id = 1, x = 100, y = 200}}.` | The `touches` of an input of `input.emit` are not a list. |
 | `The finger <n> of an input is no table. Name each finger as {id = 1, x = 100, y = 200}.` | The `touches` of an input of `input.emit` hold another value. |

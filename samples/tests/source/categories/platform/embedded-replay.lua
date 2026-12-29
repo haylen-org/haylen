@@ -100,7 +100,7 @@ function EmbeddedReplay:record()
 end
 
 function EmbeddedReplay:replay(recording)
-    self.results:set('record', 'pass', 'The input of the app records', string.format('The recording holds %d frames of %.2f seconds in %d bytes.', recording.frames, recording.duration, #recording:bytes()))
+    self.results:set('record', 'pass', 'The input of the app records', string.format('The recording holds %d frames of %.2f seconds in %d bytes.', recording.frames, recording.duration, #recording:encode()))
     haylen.spawn(function()
         self:compare(recording)
         self.gui:set('again', {enabled = true})
@@ -115,7 +115,7 @@ function EmbeddedReplay:compare(recording)
         return
     end
     self.app:restart()
-    local image, problem = self.app:playAsync(embedded.loadRecording(recording:bytes()), {capture = true, owner = self}):await()
+    local image, problem = self.app:playAsync(embedded.decodeRecording(recording:encode()), {capture = true, owner = self}):await()
     if not image then
         self.results:set('play', 'fail', 'The recording plays to its end', problem)
         return

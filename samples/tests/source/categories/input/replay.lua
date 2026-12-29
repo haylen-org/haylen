@@ -16,10 +16,10 @@ local touchLook = require('categories.input.touch-look')
 local Replay = haylen.class('Replay', Test)
 
 Replay.code = [[
-local recorder = input.newRecorder({buttons = {'left', 'right', 'jump'}, data = random:save()})
-recorder:write(1, input.actions())  -- Each fixed step records the buttons of player 1.
-recorder:advance(hash)
-local playback = input.newPlayback(input.loadRecording(recorder:bytes()))
+local recording = input.newRecording({buttons = {'left', 'right', 'jump'}, data = random:save()})
+recording:write(1, input.actions())  -- Each fixed step records the buttons of player 1.
+recording:advance(hash)
+local playback = input.newPlayback(input.decodeRecording(recording:encode()))
 local mask = playback:mask(1)  -- Bit 1 is `left`, bit 2 is `right` and bit 3 is `jump`.
 playback:advance()]]
 
@@ -86,14 +86,14 @@ end
 
 function Replay:startRecording()
     local seed = m.random(os.time()):save()
-    self.recorder = input.newRecorder({buttons = kButtons, data = seed})
+    self.recording = input.newRecording({buttons = kButtons, data = seed})
     self.playback = nil
     self.mismatches = 0
     self:resetWorld(seed)
 end
 
 function Replay:startReplay()
-    self.playback = input.newPlayback(input.loadRecording(self.recorder:bytes()))
+    self.playback = input.newPlayback(input.decodeRecording(self.recording:encode()))
     self.mismatches = 0
     self:resetWorld(self.playback.data)
 end
@@ -115,8 +115,8 @@ function Replay:fixedUpdate(step)
             return
         end
         mask = self.playback:mask(1)
-    elseif self.recorder.steps < kLimit then
-        self.recorder:write(1, input.actions())
+    elseif self.recording.steps < kLimit then
+        self.recording:write(1, input.actions())
         mask = input.actions():stepButtons(kButtons)
     else
         return
@@ -149,7 +149,7 @@ function Replay:fixedUpdate(step)
         end
     end
 
-    local index = self.playback and self.playback.step or self.recorder.steps
+    local index = self.playback and self.playback.step or self.recording.steps
     self.step, self.stepHash = index, self:hash(index)
     if self.playback then
         if self.playback:hash() ~= self.stepHash then
@@ -157,7 +157,7 @@ function Replay:fixedUpdate(step)
         end
         self.playback:advance()
     else
-        self.recorder:advance(self.stepHash)
+        self.recording:advance(self.stepHash)
     end
 end
 
@@ -165,8 +165,8 @@ function Replay:update(dt)
     Replay.super.update(self, dt)
     self.time = self.time + dt
     if self.statusTime >= Test.statusInterval then
-        local mode = self.playback and string.format('Replaying step %d of %d, and %d steps differ from the run', self.playback.step, self.playback.steps, self.mismatches) or string.format('Recording step %d of at most %d', self.recorder.steps, kLimit)
-        self:status(string.format('%s. The recording takes %d bytes.', mode, #self.recorder:bytes()))
+        local mode = self.playback and string.format('Replaying step %d of %d, and %d steps differ from the run', self.playback.step, self.playback.steps, self.mismatches) or string.format('Recording step %d of at most %d', self.recording.steps, kLimit)
+        self:status(string.format('%s. The recording takes %d bytes.', mode, #self.recording:encode()))
     end
 end
 

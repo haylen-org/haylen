@@ -168,7 +168,7 @@ The lines that the embedded app writes to the log on its frame thread reach the 
 
 ## Recording and replaying its input
 
-A runtime records what its app hears and plays it back later, so a test repeats the same run of an app and a report of a defect carries the steps that lead to it. The method `runtime:startRecording()` keeps the input of every frame with the seconds that the frame advanced, and `runtime:stopRecording()` returns the recording, whose `recording:bytes()` is a JSON document for a file. The method `runtime:playAsync(recording)` hands the app the same input in the same frames, one recorded frame in each frame of the host, while the input of the player stays outside.
+A runtime records what its app hears and plays it back later, so a test repeats the same run of an app and a report of a defect carries the steps that lead to it. The method `runtime:startRecording()` keeps the input of every frame with the seconds that the frame advanced, and `runtime:stopRecording()` returns the recording, whose `recording:encode()` is a JSON document for a file. The method `runtime:playAsync(recording)` hands the app the same input in the same frames, one recorded frame in each frame of the host, while the input of the player stays outside.
 
 An app plays the same frames again when it starts from the same place, so start the recording and the replay right after `runtime:start()` or `runtime:restart()`, and when nothing else that it reads changes: give its random numbers a seed, and let the time of the day, the storage and the network be the same in both runs. The positions of the input count in the pixels of the surface, so the app keeps its size while it records, and a recording plays only on a surface of the same size. Show such an app in a `runtimeView` with a `fit` other than `'resize'`.
 
@@ -183,7 +183,7 @@ local graphics = require('haylen.graphics')
 haylen.spawn(function()
     local app = embedded.newRuntime('/projects/racer', {width = 480, height = 320, pixelDensity = 2, owner = self})
     app:start()
-    local recording = embedded.loadRecording(assets.bytes('recordings/first-level.json'))
+    local recording = embedded.decodeRecording(assets.bytes('recordings/first-level.json'))
     local image = app:playAsync(recording, {capture = true, owner = self}):await()
     local reference = graphics.decodeImage(assets.bytes('recordings/first-level.png'))
     local result = image:compare(reference, {tolerance = 4, share = 0.001})

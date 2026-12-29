@@ -16,7 +16,7 @@ class RecordingTest : public ::testing::Test {
         test::LuaFixture fixture({{"haylen.json", manifest}});
         lua_pushlstring(fixture.lua(), bytes.data(), bytes.size());
         lua_setglobal(fixture.lua(), "bytes");
-        return fixture.lua("return require('haylen.input').loadRecording(bytes).steps");
+        return fixture.lua("return require('haylen.input').decodeRecording(bytes).steps");
     }
 };
 
@@ -30,20 +30,20 @@ TEST_F(RecordingTest, RecordsAndReplaysThePlayersWithTheirRandomNumbers) {
         local m = require('haylen.math')
         buttons = {'left', 'right', 'attack'}
         random = m.random(99)
-        recorder = input.newRecorder({buttons = buttons, players = 2, data = random:save()})
+        recording = input.newRecording({buttons = buttons, players = 2, data = random:save()})
         typed = {}
         local pattern = {2, 0, 2, 0, 0, 4, 0, 1, 1, 0}
         for step, mask in ipairs(pattern) do
-            recorder:write(1, mask)
-            recorder:write(2, step % 8)
+            recording:write(1, mask)
+            recording:write(2, step % 8)
             typed[#typed + 1] = mask .. ' ' .. random:integer(1, 100)
-            recorder:advance(step * 7)
+            recording:advance(step * 7)
         end
     )");
     // clang-format on
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
-        local recording = input.loadRecording(recorder:bytes())
+        local recording = input.decodeRecording(recording:encode())
         local playback = input.newPlayback(recording)
         local replayRandom = require('haylen.math').random(1)
         replayRandom:restore(playback.data)
@@ -60,16 +60,16 @@ TEST_F(RecordingTest, RecordsAndReplaysThePlayersWithTheirRandomNumbers) {
     )"), "true 10 1 10");
         // clang-format on
 
-        EXPECT_NE(fixture.lua("input.loadRecording('nonsense')").find("The input recording is malformed: "), std::string::npos);
-        EXPECT_NE(fixture.lua("recorder:write(3, 1)").find("The input recording has players from 1 to 2."), std::string::npos);
-        EXPECT_NE(fixture.lua("recorder:write(1, 1 << 31)").find("The mask of a step presses a button that the input recording does not have."), std::string::npos);
-        EXPECT_NE(fixture.lua("input.newRecorder({buttons = {}})").find("An input recording needs from 1 to 32 buttons."), std::string::npos);
-        EXPECT_NE(fixture.lua("input.newRecorder({buttons = {'a'}, size = 1})").find("Unknown option \"size\"."), std::string::npos);
-        EXPECT_NE(fixture.lua("input.newPlayback(recorder):seek(11)").find("The playback has steps from 0 to 10."), std::string::npos);
+        EXPECT_NE(fixture.lua("input.decodeRecording('nonsense')").find("The input recording is malformed: "), std::string::npos);
+        EXPECT_NE(fixture.lua("recording:write(3, 1)").find("The input recording has players from 1 to 2."), std::string::npos);
+        EXPECT_NE(fixture.lua("recording:write(1, 1 << 31)").find("The mask of a step presses a button that the input recording does not have."), std::string::npos);
+        EXPECT_NE(fixture.lua("input.newRecording({buttons = {}})").find("An input recording needs from 1 to 32 buttons."), std::string::npos);
+        EXPECT_NE(fixture.lua("input.newRecording({buttons = {'a'}, size = 1})").find("Unknown option \"size\"."), std::string::npos);
+        EXPECT_NE(fixture.lua("input.newPlayback(recording):seek(11)").find("The playback has steps from 0 to 10."), std::string::npos);
         EXPECT_NE(fixture.lua("random:restore('short')").find("A random state needs 32 bytes."), std::string::npos);
         EXPECT_NE(fixture.lua("random:restore(string.rep('\\0', 32))").find("A random state cannot be all zeros."), std::string::npos);
 
-        fixture.runLua("saved = recorder:bytes()");
+        fixture.runLua("saved = recording:encode()");
         lua_getglobal(fixture.lua(), "saved");
         std::size_t size = 0;
         const char* data = lua_tolstring(fixture.lua(), -1, &size);
@@ -87,12 +87,12 @@ TEST_F(RecordingTest, ReplaysSequencesThroughAnActionMap) {
     fixture.runLua(R"(
         input = require('haylen.input')
         local scene = require('haylen.scene')
-        local recorder = input.newRecorder({buttons = {'left', 'right'}})
+        local recording = input.newRecording({buttons = {'left', 'right'}})
         for _, mask in ipairs({2, 0, 2, 0, 0, 1, 0, 1}) do
-            recorder:write(1, mask)
-            recorder:advance()
+            recording:write(1, mask)
+            recording:advance()
         end
-        playback = input.newPlayback(input.loadRecording(recorder:bytes()))
+        playback = input.newPlayback(input.decodeRecording(recording:encode()))
         fighter = input.newActionMap({keyboard = false, mouse = false, gamepad = false, virtual = false, actions = {
             actions = {
                 {name = 'left', type = 'button'},
