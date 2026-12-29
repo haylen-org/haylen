@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `1239501bcbbdefca6cf2eb2eed43988fe5da00c78b81fc71be814c63ed016013`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `cdcb813ceae794c213b56678385b5eabcbe47ccd7d1bd7e8448d36034f0fdacb`.
 #pragma once
 
 #include <cstdint>
@@ -26,19 +26,19 @@ class TweensClient final {
         static constexpr std::uint64_t kType = HAYLEN_TWEENS_TWEENS_COMPLETION_TYPE;
         static constexpr std::string_view kTypeName = "haylen.tweens.Tweens.Completion";
 
-        bool withCallbacks{};
+        bool callbacks{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenTweensTweensCompletion toC(const Completion& value) noexcept {
             HaylenTweensTweensCompletion result{};
             result.header.type = kType;
             result.header.next = value.next;
-            result.withCallbacks = value.withCallbacks;
+            result.callbacks = value.callbacks;
             return result;
         }
         [[nodiscard]] static Completion fromC(const HaylenTweensTweensCompletion& value) noexcept {
             Completion result;
-            result.withCallbacks = value.withCallbacks;
+            result.callbacks = value.callbacks;
             result.next = value.header.next;
             return result;
         }
@@ -331,14 +331,14 @@ class TweensClient final {
         failure.check(code, kName, "cancelAll");
     }
 
-    void setTimeScale(std::string_view tag, float scale) const {
+    void setTagTimeScale(std::string_view tag, float scale) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setTimeScale(self, haylen::core::ContractValues::toC(tag), scale, failure.getError());
-        failure.check(code, kName, "setTimeScale");
+        const HaylenResult code = table->setTagTimeScale(self, haylen::core::ContractValues::toC(tag), scale, failure.getError());
+        failure.check(code, kName, "setTagTimeScale");
     }
 
-    [[nodiscard]] float getTimeScale(std::string_view tag) const noexcept {
-        return table->getTimeScale(self, haylen::core::ContractValues::toC(tag));
+    [[nodiscard]] float getTagTimeScale(std::string_view tag) const noexcept {
+        return table->getTagTimeScale(self, haylen::core::ContractValues::toC(tag));
     }
 
     [[nodiscard]] std::uint32_t getCount() const noexcept {

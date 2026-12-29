@@ -30,6 +30,11 @@ class TweenManager;
 // Anything that plays over time: a `PropertyTween` that animates values or a `Timeline` that plays other tweens. A tween has a delay, repeats a number of times or forever with restart, ping-pong or incremental loops and an optional pause between loops, and can play, pause, reverse, seek and complete. Times exclude the delay. The manager plays root tweens, and a timeline plays the tweens placed in it.
 class Tween : public Connection::Link, public std::enable_shared_from_this<Tween> {
   public:
+    // How `complete` moves a tween to its end. Without the callbacks, none of them hears the way there.
+    struct Completion {
+        bool callbacks = true;
+    };
+
     // The callback `start` runs when the tween starts playing forward after its delay, `update` after every render with the progress, `loop` with the number of the loop that begins, `step` with the index of a timeline step that ends, `complete` when the tween reaches its end in the direction it plays and `cancel` once when the tween ends before it completes.
     struct Callbacks {
         std::function<void()> start{};
@@ -115,7 +120,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
         return autoRemove;
     }
 
-    // Groups the tween with others for `TweenManager::cancelTag`, `pauseTag` and `setTimeScale`. It is fixed once the manager plays the tween.
+    // Groups the tween with others for `TweenManager::cancelTag`, `pauseTag` and `setTagTimeScale`. It is fixed once the manager plays the tween.
     void setTag(std::string value);
     [[nodiscard]] const std::string& getTag() const noexcept {
         return tag;
@@ -152,8 +157,9 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     void seek(double seconds);
     void setProgress(float value);
 
-    // Jumps to the end in the direction the tween plays, with or without the callbacks on the way. It has no effect on a tween that repeats forever.
-    void complete(bool withCallbacks = true);
+    // Jumps to the end in the direction the tween plays. It has no effect on a tween that repeats forever.
+    void complete();
+    void complete(const Completion& completion);
 
     // Stops the tween for good and emits `finished` with `false`, and a tween in a timeline leaves it. It runs the `cancel` callback unless the tween stands at the end that it completed at.
     void cancel();
@@ -173,7 +179,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     [[nodiscard]] bool isCompleted() const noexcept {
         return completed;
     }
-    [[nodiscard]] bool isAlive() const noexcept {
+    [[nodiscard]] bool isActive() const noexcept {
         return !cancelled;
     }
 

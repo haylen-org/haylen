@@ -59,8 +59,8 @@ class TweensService final : public TweensProvider {
     void pauseTag(std::string_view tag) override;
     void resumeTag(std::string_view tag) override;
     void cancelAll() override;
-    void setTimeScale(std::string_view tag, float scale) override;
-    [[nodiscard]] float getTimeScale(std::string_view tag) noexcept override;
+    void setTagTimeScale(std::string_view tag, float scale) override;
+    [[nodiscard]] float getTagTimeScale(std::string_view tag) noexcept override;
     [[nodiscard]] std::uint32_t getCount() noexcept override;
 
     // Forgets the tweens that ended, so their handles go stale.

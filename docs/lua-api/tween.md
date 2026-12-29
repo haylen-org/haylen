@@ -146,7 +146,7 @@ Every tween and timeline takes an optional `options` table as its last argument.
 | `loopMode` | string | `'restart'` | How each loop plays. The mode `'restart'` plays every loop from the start, `'pingPong'` plays every other loop backwards and `'incremental'` continues every loop from where the one before ended. A text starts over on every loop. |
 | `repeatDelay` | number | `0` | Seconds to wait between loops. A negative value raises `A tween repeat delay cannot be negative.` |
 | `timeScale` | number | `1` | The speed of this tween, which multiplies the time scale of its tag. A negative value or one that is not finite raises `A tween time scale must be a finite number of 0 or more.` |
-| `tag` | string | `''` | A group name for the [tag functions](#groups), such as `tween.cancelTag` and `tween.setTimeScale`. |
+| `tag` | string | `''` | A group name for the [tag functions](#groups), such as `tween.cancelTag` and `tween.setTagTimeScale`. |
 | `owner` | table or userdata | none | An object, such as a scene, whose end cancels the tween, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.` |
 | `processMode` | string | `'inherit'` | When the tween plays while the game is paused: `'inherit'`, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`. The default `'inherit'` follows the mode of the owner every frame, and without an owner it counts as `'pausable'`. The [lifecycle guide](../core/lifecycle.md#pause-and-process-modes) explains each mode. |
 | `reducedMotion` | string | `'keep'` | What the tween does while the system asks for [reduced motion](accessibility.md). The value `'keep'` plays it as it is, `'shorten'` plays it four times faster and `'skip'` completes it at once with its callbacks. Under `'skip'`, a tween that repeats forever holds still until the system no longer asks for reduced motion. |
@@ -542,9 +542,9 @@ tween.cancelTag('world')
 print(tween.size()) -- 0
 ```
 
-#### tween.completeTag(tag, withCallbacks)
+#### tween.completeTag(tag, options)
 
-Jumps every tween with the tag to its end. The argument `withCallbacks`, `true` when left out, runs the callbacks on the way, such as `onComplete`. Tweens that repeat forever do not complete.
+Jumps every tween with the tag to its end. The table `options` is optional. Its key `callbacks`, `true` by default, runs the callbacks on the way, such as `onComplete`, and `false` skips them. An unknown key raises `Unknown option "<key>".`. Tweens that repeat forever do not complete.
 
 ```lua
 local tween = require('haylen.tween')
@@ -582,7 +582,7 @@ tween.to(clouds, 30, {x = 1920}, {repeatCount = -1, tag = 'world', paused = true
 tween.resumeTag('world')
 ```
 
-#### tween.setTimeScale(tag, scale)
+#### tween.setTagTimeScale(tag, scale)
 
 Scales the time of every tween with the tag, also of tweens created later with that tag. The scale multiplies the own `timeScale` of each tween. A scale that is negative or not finite raises `A tween time scale must be a finite number of 0 or more.`.
 
@@ -593,18 +593,18 @@ local enemy = {x = 0}
 tween.to(enemy, 2, {x = 500}, {tag = 'enemies'})
 
 -- Bullet time for the enemies only.
-tween.setTimeScale('enemies', 0.25)
+tween.setTagTimeScale('enemies', 0.25)
 ```
 
-#### tween.timeScale(tag)
+#### tween.tagTimeScale(tag)
 
-Returns the time scale of the tag, which is `1` unless `tween.setTimeScale` changed it.
+Returns the time scale of the tag, which is `1` unless `tween.setTagTimeScale` changed it.
 
 ```lua
 local tween = require('haylen.tween')
 
-tween.setTimeScale('ui', 2)
-print(tween.timeScale('ui'), tween.timeScale('world')) -- 2.0 1.0
+tween.setTagTimeScale('ui', 2)
+print(tween.tagTimeScale('ui'), tween.tagTimeScale('world')) -- 2.0 1.0
 ```
 
 #### tween.cancelTarget(target)
@@ -766,9 +766,9 @@ growing:seek(0.5)
 print(bar.width) -- 100.0
 ```
 
-### handle:complete(withCallbacks)
+### handle:complete(options)
 
-Jumps to the end in the direction the tween plays, which is the start for a tween that plays backwards. The argument `withCallbacks`, `true` when left out, runs the callbacks on the way, such as `onComplete`, and `false` skips them. A tween with `autoRemove` then leaves the engine. It does nothing on a tween that repeats forever or that left the engine.
+Jumps to the end in the direction the tween plays, which is the start for a tween that plays backwards. The table `options` is optional. Its key `callbacks`, `true` by default, runs the callbacks on the way, such as `onComplete`, and `false` skips them. An unknown key raises `Unknown option "<key>".`. A tween with `autoRemove` then leaves the engine. It does nothing on a tween that repeats forever or that left the engine.
 
 ```lua
 local tween = require('haylen.tween')
@@ -790,7 +790,7 @@ local tween = require('haylen.tween')
 local spinner = {rotation = 0}
 local spinning = tween.rotate(spinner, 1, math.pi / 2, {repeatCount = -1, loopMode = 'incremental', onCancel = function() print('The spinner stopped.') end})
 spinning:cancel()
-print(spinning.alive) -- false
+print(spinning.active) -- false
 ```
 
 ### handle:waitAsync(options)
@@ -821,8 +821,8 @@ end)
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `alive` | boolean | read | It is `true` until the tween is cancelled, or leaves the engine after it completes. |
-| `playing` | boolean | read | It is `true` while the tween is alive, not paused and not completed. |
+| `active` | boolean | read | It is `true` until the tween is cancelled, or leaves the engine after it completes. |
+| `playing` | boolean | read | It is `true` while the tween is active, not paused and not completed. |
 | `paused` | boolean | read | It is `true` while the tween is paused. |
 | `reversed` | boolean | read | It is `true` while the tween plays backwards. |
 | `completed` | boolean | read | It is `true` once the tween reached its end in the direction it plays. It turns `false` again when the tween moves away from that end. |
@@ -1068,7 +1068,7 @@ These messages come from the functions and methods when they are called.
 | `The field "distance" of the motion "<name>" must be a function.` | The field `distance` of the table of `tween.addMotion` is another value. |
 | `A tween delay cannot be negative.` | The option `delay` is below `0`. |
 | `A tween repeat delay cannot be negative.` | The option `repeatDelay` is below `0`. |
-| `A tween time scale must be a finite number of 0 or more.` | The option or property `timeScale`, or the scale of `tween.setTimeScale`, is negative or not finite. |
+| `A tween time scale must be a finite number of 0 or more.` | The option or property `timeScale`, or the scale of `tween.setTagTimeScale`, is negative or not finite. |
 | `A jump tween needs a "Vec2" field, a "Vec3" field or a pair of number fields.` | A jump, a path or a Bézier curve has another field, with `path` or `Bézier` in place of `jump`. |
 | `A path needs at least one point.` | The list of points of `tween.path` is empty. |
 | `A Bézier tween needs one or two control points followed by the end point.` | The list of points of `tween.bezier` holds fewer than 2 or more than 3 points. |

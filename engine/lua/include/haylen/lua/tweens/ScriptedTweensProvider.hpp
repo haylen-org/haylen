@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `91134511b84b94d8524f123f0cf07aa1dad2a71c9702b5e8a49ee3b3c732e79a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ec3c193d41609b4412493084ff26e096825db10faea56daa369064aecb532ec7`.
 #pragma once
 
 #include <exception>
@@ -30,7 +30,7 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"animate", "animateTrack", "cancel", "complete", "pause", "resume", "restart", "reverse", "seek", "setProgress", "setTweenTimeScale", "getState", "cancelTag", "play", "overwrite", "completeTag", "pauseTag", "resumeTag", "cancelAll", "setTimeScale", "getTimeScale", "getCount"});
+        return nameMissing(L, index, {"animate", "animateTrack", "cancel", "complete", "pause", "resume", "restart", "reverse", "seek", "setProgress", "setTweenTimeScale", "getState", "cancelTag", "play", "overwrite", "completeTag", "pauseTag", "resumeTag", "cancelAll", "setTagTimeScale", "getTagTimeScale", "getCount"});
     }
 
     [[nodiscard]] HaylenHandle animate(HaylenInstance object, std::string_view property, HaylenCallback finished, const haylen::tweens::TweensClient::Options& options) override {
@@ -224,9 +224,9 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
         // clang-format on
     }
 
-    void setTimeScale(std::string_view tag, float scale) override {
+    void setTagTimeScale(std::string_view tag, float scale) override {
         // clang-format off
-        runMethod("setTimeScale", [&](lua_State* L) {
+        runMethod("setTagTimeScale", [&](lua_State* L) {
             haylen::lua::Stack::push(L, tag);
             haylen::lua::Stack::push(L, scale);
             callMethod(L, 2, 0);
@@ -234,11 +234,11 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
         // clang-format on
     }
 
-    [[nodiscard]] float getTimeScale(std::string_view tag) noexcept override {
+    [[nodiscard]] float getTagTimeScale(std::string_view tag) noexcept override {
         float result{};
         try {
             // clang-format off
-            runMethod("getTimeScale", [&](lua_State* L) {
+            runMethod("getTagTimeScale", [&](lua_State* L) {
                 haylen::lua::Stack::push(L, tag);
                 callMethod(L, 1, 1);
                 result = haylen::lua::Stack::read<float>(L, -1);
@@ -274,8 +274,8 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
 
     static void pushTweensTweensCompletion(lua_State* L, const haylen::tweens::TweensClient::Completion& value) {
         lua_createtable(L, 0, 1);
-        haylen::lua::Stack::push(L, value.withCallbacks);
-        lua_setfield(L, -2, "withCallbacks");
+        haylen::lua::Stack::push(L, value.callbacks);
+        lua_setfield(L, -2, "callbacks");
     }
 
     static void pushTweensTweensOptions(lua_State* L, const haylen::tweens::TweensClient::Options& value) {

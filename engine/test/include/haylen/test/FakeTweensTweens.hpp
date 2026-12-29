@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `df7172279e5e9c7a7e5fb11e8db9d8688442e9a27ba13478d63dc80bbbe7fdd8`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `ec83a500a3a49ef3bbd7e4bd82908c89bf782ad00d28ccdd90825e6e621dfdd9`.
 #pragma once
 
 #include <functional>
@@ -33,8 +33,8 @@ class FakeTweensTweens final : public haylen::tweens::TweensProvider {
         std::function<void(std::string_view tag)> pauseTag;
         std::function<void(std::string_view tag)> resumeTag;
         std::function<void()> cancelAll;
-        std::function<void(std::string_view tag, float scale)> setTimeScale;
-        std::function<float(std::string_view tag)> getTimeScale;
+        std::function<void(std::string_view tag, float scale)> setTagTimeScale;
+        std::function<float(std::string_view tag)> getTagTimeScale;
         std::function<std::uint32_t()> getCount;
     };
 
@@ -180,17 +180,17 @@ class FakeTweensTweens final : public haylen::tweens::TweensProvider {
         }
     }
 
-    void setTimeScale(std::string_view tag, float scale) override {
-        calls.emplace_back("setTimeScale");
-        if (answers.setTimeScale) {
-            answers.setTimeScale(tag, scale);
+    void setTagTimeScale(std::string_view tag, float scale) override {
+        calls.emplace_back("setTagTimeScale");
+        if (answers.setTagTimeScale) {
+            answers.setTagTimeScale(tag, scale);
         }
     }
 
-    [[nodiscard]] float getTimeScale(std::string_view tag) noexcept override {
-        calls.emplace_back("getTimeScale");
-        if (answers.getTimeScale) {
-            return answers.getTimeScale(tag);
+    [[nodiscard]] float getTagTimeScale(std::string_view tag) noexcept override {
+        calls.emplace_back("getTagTimeScale");
+        if (answers.getTagTimeScale) {
+            return answers.getTagTimeScale(tag);
         }
         return {};
     }

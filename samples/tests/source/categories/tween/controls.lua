@@ -77,7 +77,7 @@ end
 -- The state the tween is in, as the id of the button that puts it there.
 function Controls:current()
     local handle = self.handle
-    if not handle.alive then
+    if not handle.active then
         return 'cancel'
     end
     if handle.completed then
@@ -101,7 +101,7 @@ function Controls:update(dt)
             self:set(id, {variant = id == current and (id == 'cancel' and 'destructive' or 'primary') or 'default'})
         end
     end
-    local state = string.format('%s, %s, %s\nProgress %.2f, time %.2f s', handle.alive and 'Alive' or 'Cancelled', handle.playing and 'playing' or handle.paused and 'paused' or 'stopped', handle.reversed and 'backwards' or 'forward', handle.progress, handle.time)
+    local state = string.format('%s, %s, %s\nProgress %.2f, time %.2f s', handle.active and 'Alive' or 'Cancelled', handle.playing and 'playing' or handle.paused and 'paused' or 'stopped', handle.reversed and 'backwards' or 'forward', handle.progress, handle.time)
     local calls = self.calls
     self:set('state', {text = state})
     self:set('calls', {text = string.format('Calls of "onStart" %d and "onUpdate" %d\nCalls of "onComplete" %d and "onCancel" %d', calls.start, calls.update, calls.complete, calls.cancel)})
@@ -119,11 +119,11 @@ function Controls:draw(area)
         graphics2d.drawText(nil, string.format('Progress %g', mark), x, y + 44, {size = 22, color = Test.muted, anchor = {0.5, 0}})
     end
     local x = left + (right - left) * self.box.x / 1000
-    local alpha = self.handle.alive and 1 or 0.35
+    local alpha = self.handle.active and 1 or 0.35
     graphics2d.drawShape({x - 70, y - 64, 140, 140}, {radius = 30, rotation = self.box.angle, color = m.color(0, 0, 0, 0.3 * alpha), softness = 18, layer = 1})
     graphics2d.drawShape({x - 70, y - 70, 140, 140}, {radius = 30, rotation = self.box.angle, color = self.box.color:withAlpha(alpha), borderWidth = 5, borderColor = m.color('#FF1E1B33'):withAlpha(alpha), layer = 2})
     graphics2d.draw(self.star, x, y, {width = 84, height = 84, rotation = self.box.angle, color = m.color(1, 1, 1, alpha), layer = 3})
-    if not self.handle.alive then
+    if not self.handle.active then
         graphics2d.drawText(nil, 'Cancelled', x, y - 120, {size = 34, color = Test.red, anchor = {0.5, 0.5}})
     end
 end

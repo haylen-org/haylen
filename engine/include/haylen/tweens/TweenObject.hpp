@@ -41,10 +41,10 @@ class TweenObject final : public TweenProvider {
     [[nodiscard]] TweenClient::TimeSource getTimeSource() noexcept override;
     [[nodiscard]] core::MotionReduction getMotionReduction() noexcept override;
     [[nodiscard]] bool isPlaying() noexcept override;
-    [[nodiscard]] bool isAlive() noexcept override;
+    [[nodiscard]] bool isActive() noexcept override;
     [[nodiscard]] bool isOwnerEnded() noexcept override;
     void advance(float seconds) override;
-    void complete(bool withCallbacks) override;
+    void complete(bool callbacks) override;
     void cancel() override;
     void pause() noexcept override;
     void resume() noexcept override;

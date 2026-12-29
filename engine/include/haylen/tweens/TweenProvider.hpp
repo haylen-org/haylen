@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `09c0147adfc58121bf523a5570e35c167d6417b59105cfd618a8c6cb20fe3d34`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `f124df420c9594607a4ff9392d44ed27ffb4df6e042b02b47a79dcce0d22e721`.
 #pragma once
 
 #include <cstdint>
@@ -47,10 +47,10 @@ class TweenProvider {
     [[nodiscard]] virtual TweenClient::TimeSource getTimeSource() noexcept = 0;
     [[nodiscard]] virtual haylen::core::MotionReduction getMotionReduction() noexcept = 0;
     [[nodiscard]] virtual bool isPlaying() noexcept = 0;
-    [[nodiscard]] virtual bool isAlive() noexcept = 0;
+    [[nodiscard]] virtual bool isActive() noexcept = 0;
     [[nodiscard]] virtual bool isOwnerEnded() noexcept = 0;
     virtual void advance(float seconds) = 0;
-    virtual void complete(bool withCallbacks) = 0;
+    virtual void complete(bool callbacks) = 0;
     virtual void cancel() = 0;
     virtual void pause() noexcept = 0;
     virtual void resume() noexcept = 0;
@@ -80,8 +80,8 @@ class TweenProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TweenClient::kName, "isPlaying", {}}, [&]() noexcept { return static_cast<TweenProvider*>(self)->isPlaying(); });
     }
 
-    static bool isAliveEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TweenClient::kName, "isAlive", {}}, [&]() noexcept { return static_cast<TweenProvider*>(self)->isAlive(); });
+    static bool isActiveEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TweenClient::kName, "isActive", {}}, [&]() noexcept { return static_cast<TweenProvider*>(self)->isActive(); });
     }
 
     static bool isOwnerEndedEntry(void* self) noexcept {
@@ -92,8 +92,8 @@ class TweenProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweenClient::kName, "advance", {}}, [&] { static_cast<TweenProvider*>(self)->advance(seconds); });
     }
 
-    static HaylenResult completeEntry(void* self, bool withCallbacks, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweenClient::kName, "complete", {}}, [&] { static_cast<TweenProvider*>(self)->complete(withCallbacks); });
+    static HaylenResult completeEntry(void* self, bool callbacks, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweenClient::kName, "complete", {}}, [&] { static_cast<TweenProvider*>(self)->complete(callbacks); });
     }
 
     static HaylenResult cancelEntry(void* self, HaylenError* error) noexcept {
@@ -113,7 +113,7 @@ class TweenProvider {
     }
 
     [[nodiscard]] static const HaylenTweensTweenTable& getTable() noexcept {
-        static constexpr HaylenTweensTweenTable table{.getTag = &TweenProvider::getTagEntry, .getProcessMode = &TweenProvider::getProcessModeEntry, .getTimeSource = &TweenProvider::getTimeSourceEntry, .getMotionReduction = &TweenProvider::getMotionReductionEntry, .isPlaying = &TweenProvider::isPlayingEntry, .isAlive = &TweenProvider::isAliveEntry, .isOwnerEnded = &TweenProvider::isOwnerEndedEntry, .advance = &TweenProvider::advanceEntry, .complete = &TweenProvider::completeEntry, .cancel = &TweenProvider::cancelEntry, .pause = &TweenProvider::pauseEntry, .resume = &TweenProvider::resumeEntry, .release = &TweenProvider::releaseEntry};
+        static constexpr HaylenTweensTweenTable table{.getTag = &TweenProvider::getTagEntry, .getProcessMode = &TweenProvider::getProcessModeEntry, .getTimeSource = &TweenProvider::getTimeSourceEntry, .getMotionReduction = &TweenProvider::getMotionReductionEntry, .isPlaying = &TweenProvider::isPlayingEntry, .isActive = &TweenProvider::isActiveEntry, .isOwnerEnded = &TweenProvider::isOwnerEndedEntry, .advance = &TweenProvider::advanceEntry, .complete = &TweenProvider::completeEntry, .cancel = &TweenProvider::cancelEntry, .pause = &TweenProvider::pauseEntry, .resume = &TweenProvider::resumeEntry, .release = &TweenProvider::releaseEntry};
         return table;
     }
 };

@@ -86,7 +86,7 @@
           }
         },
         {
-          "name": "isAlive",
+          "name": "isActive",
           "documentation": "Tells whether the tween has not ended, or has ended and stays to play again.",
           "thread": "frame",
           "errors": [],
@@ -131,7 +131,7 @@
           ],
           "parameters": [
             {
-              "name": "withCallbacks",
+              "name": "callbacks",
               "type": "bool",
               "documentation": "Whether the callbacks of the tween hear the end."
             }
@@ -404,7 +404,7 @@
           "documentation": "How tweens move to their end at once.",
           "fields": [
             {
-              "name": "withCallbacks",
+              "name": "callbacks",
               "type": "bool",
               "documentation": "Whether the callbacks of the tweens hear the end."
             }
@@ -541,7 +541,7 @@
             {
               "name": "tag",
               "type": "string",
-              "documentation": "The tag that groups the tween with others for `cancelTag` and `setTimeScale`, or an empty text."
+              "documentation": "The tag that groups the tween with others for `cancelTag` and `setTagTimeScale`, or an empty text."
             },
             {
               "name": "target",
@@ -913,7 +913,7 @@
           "parameters": []
         },
         {
-          "name": "setTimeScale",
+          "name": "setTagTimeScale",
           "documentation": "Scales the time of every tween with the tag, including tweens that take the tag later.",
           "thread": "frame",
           "errors": [
@@ -933,7 +933,7 @@
           ]
         },
         {
-          "name": "getTimeScale",
+          "name": "getTagTimeScale",
           "documentation": "Returns the time scale of a tag, which is 1 for a tag that no one scaled.",
           "thread": "frame",
           "errors": [],

@@ -43,7 +43,7 @@ void Timeline::requireJoinable(const std::shared_ptr<Tween>& tween) const {
         throw std::invalid_argument("A timeline cannot hold an empty tween.");
     }
 
-    if (!tween->isAlive() || tween->isInTimeline() || tween->hasRendered()) {
+    if (!tween->isActive() || tween->isInTimeline() || tween->hasRendered()) {
         throw std::logic_error("Only a tween that has not started and is in no other timeline can join a timeline.");
     }
 
@@ -277,7 +277,7 @@ void Timeline::renderLoop(float loopTime, float previous, int, bool silent) {
     const std::size_t count = children.size();
 
     // Items render in time order when the playhead moves forward and in reverse order when it moves back, so later tweens win over earlier ones in both directions.
-    for (std::size_t visit = 0; visit < count && isAlive(); ++visit) {
+    for (std::size_t visit = 0; visit < count && isActive(); ++visit) {
         Child& child = children[forward ? visit : count - 1 - visit];
         if (child.removed) {
             continue;
@@ -313,7 +313,7 @@ void Timeline::renderLoop(float loopTime, float previous, int, bool silent) {
         return;
     }
 
-    for (std::size_t step = 0; step < stepEnds.size() && isAlive(); ++step) {
+    for (std::size_t step = 0; step < stepEnds.size() && isActive(); ++step) {
         if (previous < stepEnds[step] && stepEnds[step] <= loopTime) {
             events->step(static_cast<int>(step));
         }

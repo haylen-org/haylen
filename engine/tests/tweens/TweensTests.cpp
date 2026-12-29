@@ -164,7 +164,7 @@ class TweensTest : public ::testing::Test {
         [[nodiscard]] bool isPlaying() noexcept override {
             return true;
         }
-        [[nodiscard]] bool isAlive() noexcept override {
+        [[nodiscard]] bool isActive() noexcept override {
             return true;
         }
         [[nodiscard]] bool isOwnerEnded() noexcept override {
@@ -340,9 +340,9 @@ TEST_F(TweensTest, ScalesAndCancelsTheTweensOfATag) {
     TweensClient::Options options = optionsTo(8.0);
     options.tag = "lights";
     static_cast<void>(tweens.animate(instanceOf(lamp), "brightness", {}, options));
-    tweens.setTimeScale("lights", 0.5F);
-    EXPECT_FLOAT_EQ(tweens.getTimeScale("lights"), 0.5F);
-    EXPECT_FLOAT_EQ(tweens.getTimeScale("other"), 1.0F);
+    tweens.setTagTimeScale("lights", 0.5F);
+    EXPECT_FLOAT_EQ(tweens.getTagTimeScale("lights"), 0.5F);
+    EXPECT_FLOAT_EQ(tweens.getTagTimeScale("other"), 1.0F);
 
     fixture.frames(4, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
@@ -350,7 +350,7 @@ TEST_F(TweensTest, ScalesAndCancelsTheTweensOfATag) {
     fixture.frames(4, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 2.0);
     EXPECT_EQ(tweens.getCount(), 0U);
-    EXPECT_EQ(resultOf([&] { tweens.setTimeScale("lights", -1.0F); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { tweens.setTagTimeScale("lights", -1.0F); }), HAYLEN_RESULT_INVALID);
 }
 
 // The end of the owner of the object stops the tween before it writes again, as an object that is no longer usable does.
@@ -396,7 +396,7 @@ TEST_F(TweensTest, PlaysTheTweensOfTheEngineAndActsOnTheirTags) {
     static_cast<void>(tweens.play(TweenObject::lend(older)));
     const HaylenHandle newer = tweens.play(TweenObject::lend(makeTween(lamp, 16.0)));
     tweens.overwrite(newer);
-    EXPECT_FALSE(older->isAlive());
+    EXPECT_FALSE(older->isActive());
     EXPECT_EQ(tweens.getCount(), 1U);
 
     fixture.frames(4, 0.125);
@@ -405,13 +405,13 @@ TEST_F(TweensTest, PlaysTheTweensOfTheEngineAndActsOnTheirTags) {
     fixture.frames(2, 0.125);
     EXPECT_DOUBLE_EQ(lamp.brightness, 8.0);
     tweens.resumeTag("lights");
-    tweens.completeTag("lights", {.withCallbacks = true, .next = nullptr});
+    tweens.completeTag("lights", {.callbacks = true, .next = nullptr});
     EXPECT_DOUBLE_EQ(lamp.brightness, 16.0);
 
     const std::shared_ptr<core::PropertyTween> cancelled = makeTween(lamp, 0.0);
     static_cast<void>(tweens.play(TweenObject::lend(cancelled)));
     tweens.cancelAll();
-    EXPECT_FALSE(cancelled->isAlive());
+    EXPECT_FALSE(cancelled->isActive());
 
     const HaylenHandle timeline = tweens.play(TweenObject::lend(std::make_shared<core::Timeline>()));
     EXPECT_EQ(resultOf([&] { tweens.overwrite(timeline); }), HAYLEN_RESULT_UNSUPPORTED);

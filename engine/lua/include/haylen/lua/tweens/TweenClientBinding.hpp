@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c8906026c3c8085351b0500d86f68ea2ba0f8a064702d4589db60cda40b03f63`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4c751038024e4a15c5239550f3b986bb859b6d1989f786b2473e5576acebe7bc`.
 #pragma once
 
 #include <array>
@@ -24,7 +24,7 @@ class TweenClientBinding final {
             {"getTimeSource", &getTimeSource},
             {"getMotionReduction", &getMotionReduction},
             {"isPlaying", &isPlaying},
-            {"isAlive", &isAlive},
+            {"isActive", &isActive},
             {"isOwnerEnded", &isOwnerEnded},
             {"advance", &advance},
             {"complete", &complete},
@@ -93,11 +93,11 @@ class TweenClientBinding final {
         // clang-format on
     }
 
-    static int isAlive(lua_State* L) {
+    static int isActive(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::tweens::TweenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto result = client.isAlive();
+            const auto result = client.isActive();
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -130,8 +130,8 @@ class TweenClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::tweens::TweenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto withCallbacks = haylen::lua::Stack::read<bool>(L, 2);
-            client.complete(withCallbacks);
+            const auto callbacks = haylen::lua::Stack::read<bool>(L, 2);
+            client.complete(callbacks);
             return 0;
         });
         // clang-format on

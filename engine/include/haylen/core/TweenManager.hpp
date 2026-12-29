@@ -51,12 +51,12 @@ class TweenManager final {
 
     // Acts on every root tween with the tag.
     void cancelTag(std::string_view tag);
-    void completeTag(std::string_view tag, bool withCallbacks = true);
+    void completeTag(std::string_view tag, const Tween::Completion& completion = {});
     void pauseTag(std::string_view tag, bool paused);
 
     // Scales the time of every tween with the tag, including tweens added later.
-    void setTimeScale(std::string_view tag, float value);
-    [[nodiscard]] float getTimeScale(std::string_view tag) const noexcept;
+    void setTagTimeScale(std::string_view tag, float value);
+    [[nodiscard]] float getTagTimeScale(std::string_view tag) const noexcept;
 
     // Cancels every root tween, running their cancel callbacks.
     void cancelAll();

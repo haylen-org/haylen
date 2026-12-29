@@ -995,8 +995,17 @@ int TweenBinding::cancelTag(lua_State* L) {
     return 0;
 }
 
+haylen::core::Tween::Completion TweenBinding::readCompletion(lua_State* L, int index) {
+    haylen::core::Tween::Completion completion;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kCompletionFields})) {
+        fields->read("callbacks", completion.callbacks);
+    }
+
+    return completion;
+}
+
 int TweenBinding::completeTag(lua_State* L) {
-    getClient(L).completeTag(lua::Stack::read<std::string_view>(L, 1), {.withCallbacks = lua_isnoneornil(L, 2) || lua_toboolean(L, 2) != 0, .next = nullptr});
+    getClient(L).completeTag(lua::Stack::read<std::string_view>(L, 1), {.callbacks = readCompletion(L, 2).callbacks, .next = nullptr});
     return 0;
 }
 
@@ -1010,13 +1019,13 @@ int TweenBinding::resumeTag(lua_State* L) {
     return 0;
 }
 
-int TweenBinding::setTimeScale(lua_State* L) {
-    getClient(L).setTimeScale(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<float>(L, 2));
+int TweenBinding::setTagTimeScale(lua_State* L) {
+    getClient(L).setTagTimeScale(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<float>(L, 2));
     return 0;
 }
 
-int TweenBinding::getTimeScale(lua_State* L) {
-    lua::Stack::push(L, getClient(L).getTimeScale(lua::Stack::read<std::string_view>(L, 1)));
+int TweenBinding::getTagTimeScale(lua_State* L) {
+    lua::Stack::push(L, getClient(L).getTagTimeScale(lua::Stack::read<std::string_view>(L, 1)));
     return 1;
 }
 
@@ -1273,7 +1282,7 @@ int TweenBinding::stepActive(lua_State* L) {
 
 int TweenBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"cancelTag", &lua::Binding::native<&cancelTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTimeScale", &lua::Binding::native<&setTimeScale>}, {"timeScale", &lua::Binding::native<&getTimeScale>}, {"cancelTarget", &lua::Binding::native<&cancelTarget>}, {"cancelAll", &lua::Binding::native<&cancelAll>}, {"size", &lua::Binding::native<&size>}, {"addEasing", &lua::Binding::native<&addEasing>}, {"addInterpolator", &lua::Binding::native<&addInterpolator>}, {"addMotion", &lua::Binding::native<&addMotion>}, {"newScheduler", &lua::Binding::native<&newScheduler>}, {nullptr, nullptr},
+        {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"cancelTag", &lua::Binding::native<&cancelTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTagTimeScale", &lua::Binding::native<&setTagTimeScale>}, {"tagTimeScale", &lua::Binding::native<&getTagTimeScale>}, {"cancelTarget", &lua::Binding::native<&cancelTarget>}, {"cancelAll", &lua::Binding::native<&cancelAll>}, {"size", &lua::Binding::native<&size>}, {"addEasing", &lua::Binding::native<&addEasing>}, {"addInterpolator", &lua::Binding::native<&addInterpolator>}, {"addMotion", &lua::Binding::native<&addMotion>}, {"newScheduler", &lua::Binding::native<&newScheduler>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
     return 1;
@@ -1323,7 +1332,7 @@ int TweenBinding::handleSeek(lua_State* L) {
 }
 
 int TweenBinding::handleComplete(lua_State* L) {
-    check(L, 1)->complete(lua_isnoneornil(L, 2) || lua_toboolean(L, 2) != 0);
+    check(L, 1)->complete(readCompletion(L, 2));
     lua_settop(L, 1);
     return 1;
 }
@@ -1352,7 +1361,7 @@ int TweenBinding::handleWaitAsync(lua_State* L) {
     };
     // clang-format on
 
-    if (!tween->isAlive()) {
+    if (!tween->isActive()) {
         settle(tween->isCompleted());
     } else {
         static_cast<void>(tween->finished.connect(settle, {.once = true}));
@@ -1362,8 +1371,8 @@ int TweenBinding::handleWaitAsync(lua_State* L) {
     return 1;
 }
 
-int TweenBinding::handleAlive(lua_State* L) {
-    lua::Stack::push(L, check(L, 1)->isAlive());
+int TweenBinding::handleActive(lua_State* L) {
+    lua::Stack::push(L, check(L, 1)->isActive());
     return 1;
 }
 
@@ -1523,7 +1532,7 @@ int TweenBinding::timelineSize(lua_State* L) {
 template <typename T> void TweenBinding::installHandle(lua_State* L, bool withTimeline) {
     lua::ClassBuilder<T> builder(L);
     builder.function("play", &lua::Binding::native<&handlePlay>).function("pause", &lua::Binding::native<&handlePause>).function("resume", &lua::Binding::native<&handleResume>).function("restart", &lua::Binding::native<&handleRestart>).function("reverse", &lua::Binding::native<&handleReverse>).function("seek", &lua::Binding::native<&handleSeek>).function("complete", &lua::Binding::native<&handleComplete>).function("cancel", &lua::Binding::native<&handleCancel>).function("waitAsync", &lua::Binding::native<&handleWaitAsync>);
-    builder.property("alive", &lua::Binding::native<&handleAlive>).property("playing", &lua::Binding::native<&handlePlaying>).property("paused", &lua::Binding::native<&handlePaused>).property("reversed", &lua::Binding::native<&handleReversed>).property("completed", &lua::Binding::native<&handleCompleted>).property("progress", &lua::Binding::native<&handleProgress>, &lua::Binding::native<&handleSetProgress>).property("time", &lua::Binding::native<&handleTime>, &lua::Binding::native<&handleSetTime>).property("timeScale", &lua::Binding::native<&handleTimeScale>, &lua::Binding::native<&handleSetTimeScale>).property("duration", &lua::Binding::native<&handleDuration>).property("totalDuration", &lua::Binding::native<&handleTotalDuration>).property("delay", &lua::Binding::native<&handleDelay>).property("tag", &lua::Binding::native<&handleTag>);
+    builder.property("active", &lua::Binding::native<&handleActive>).property("playing", &lua::Binding::native<&handlePlaying>).property("paused", &lua::Binding::native<&handlePaused>).property("reversed", &lua::Binding::native<&handleReversed>).property("completed", &lua::Binding::native<&handleCompleted>).property("progress", &lua::Binding::native<&handleProgress>, &lua::Binding::native<&handleSetProgress>).property("time", &lua::Binding::native<&handleTime>, &lua::Binding::native<&handleSetTime>).property("timeScale", &lua::Binding::native<&handleTimeScale>, &lua::Binding::native<&handleSetTimeScale>).property("duration", &lua::Binding::native<&handleDuration>).property("totalDuration", &lua::Binding::native<&handleTotalDuration>).property("delay", &lua::Binding::native<&handleDelay>).property("tag", &lua::Binding::native<&handleTag>);
 
     if (withTimeline) {
         builder.function("append", &lua::Binding::native<&timelineAppend>).function("join", &lua::Binding::native<&timelineJoin>).function("insert", &lua::Binding::native<&timelineInsert>).function("addLabel", &lua::Binding::native<&timelineAddLabel>).property("size", &lua::Binding::native<&timelineSize>);

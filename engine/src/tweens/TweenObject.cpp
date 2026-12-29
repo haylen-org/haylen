@@ -54,8 +54,8 @@ bool TweenObject::isPlaying() noexcept {
     return tween->isPlaying();
 }
 
-bool TweenObject::isAlive() noexcept {
-    return tween->isAlive();
+bool TweenObject::isActive() noexcept {
+    return tween->isActive();
 }
 
 bool TweenObject::isOwnerEnded() noexcept {
@@ -66,8 +66,8 @@ void TweenObject::advance(float seconds) {
     tween->advance(seconds);
 }
 
-void TweenObject::complete(bool withCallbacks) {
-    tween->complete(withCallbacks);
+void TweenObject::complete(bool callbacks) {
+    tween->complete({.callbacks = callbacks});
 }
 
 void TweenObject::cancel() {

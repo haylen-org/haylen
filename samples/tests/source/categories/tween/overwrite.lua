@@ -62,7 +62,7 @@ function Overwrite:update(dt)
         self:send(self.pointer.worldX, self.pointer.worldY)
     end
     for index = #self.targets, 1, -1 do
-        if not self.targets[index].handle.alive then
+        if not self.targets[index].handle.active then
             table.remove(self.targets, index)
         end
     end

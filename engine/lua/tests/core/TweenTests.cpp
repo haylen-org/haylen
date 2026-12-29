@@ -145,7 +145,7 @@ TEST(TweenTest, RunsCallbacksAndControlsHandles) {
     fixture.frames(8, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. table.concat(log, ',')"), "50.0 start,0.00,0.12,0.25,0.38,0.50,0.62,0.75,0.88,loop 1,1.00,0.88,0.75,0.62,0.50");
     fixture.frames(4, 0.125);
-    EXPECT_EQ(fixture.lua("return box.x .. ' ' .. log[#log] .. ' ' .. tostring(handle.alive) .. ' ' .. tostring(handle.completed)"), "0.0 done false true");
+    EXPECT_EQ(fixture.lua("return box.x .. ' ' .. log[#log] .. ' ' .. tostring(handle.active) .. ' ' .. tostring(handle.completed)"), "0.0 done false true");
 
     // clang-format off
     fixture.runLua(R"(
@@ -165,14 +165,14 @@ TEST(TweenTest, RunsCallbacksAndControlsHandles) {
     EXPECT_EQ(fixture.lua("return box.x"), "5.0");
     fixture.runLua("toggle:complete()");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return box.x .. ' ' .. table.concat(results, ',') .. ' ' .. tostring(toggle.alive)"), "20.0 true true");
+    EXPECT_EQ(fixture.lua("return box.x .. ' ' .. table.concat(results, ',') .. ' ' .. tostring(toggle.active)"), "20.0 true true");
     fixture.runLua("toggle:reverse()");
     EXPECT_EQ(fixture.lua("return tostring(toggle.reversed)"), "true");
     fixture.frames(8, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. tostring(toggle.completed)"), "0.0 true");
     fixture.runLua("toggle:restart():pause() toggle:resume() stopped = toggle:waitAsync() toggle:cancel()");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return tostring(toggle.alive) .. ' ' .. tween.size()"), "false 0");
+    EXPECT_EQ(fixture.lua("return tostring(toggle.active) .. ' ' .. tween.size()"), "false 0");
 }
 
 TEST(TweenTest, AwaitsCompletionAndCancels) {
@@ -305,7 +305,7 @@ TEST(TweenTest, AStaggerThatFailsLeavesItsTweensPlaying) {
     EXPECT_EQ(fixture.lua("return tostring(refused) .. ' ' .. message"), "false A stagger cannot hold the same tween twice.");
     fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return box.x"), "5.0");
-    EXPECT_EQ(fixture.lua("shared:cancel() return tostring(shared.alive)"), "false");
+    EXPECT_EQ(fixture.lua("shared:cancel() return tostring(shared.active)"), "false");
 }
 
 // A function that a timeline calls belongs to the owner of the timeline, so it never keeps the owner alive.
@@ -329,7 +329,7 @@ TEST(TweenTest, TimelineFunctionsKeepNoOwnerAlive) {
     fixture.frames(4, 0.125);
     fixture.runLua("collectgarbage() collectgarbage()");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return tostring(next(owners)) .. ' ' .. tostring(looping.alive)"), "nil false");
+    EXPECT_EQ(fixture.lua("return tostring(next(owners)) .. ' ' .. tostring(looping.active)"), "nil false");
 }
 
 // An easing whose value is not a finite number stops the app with the reason instead of tweening to nowhere.
@@ -403,7 +403,7 @@ TEST(TweenTest, PlaysReadyMadeTweens) {
     // clang-format on
     fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return pair.px .. ',' .. pair.py .. ' ' .. sized.size.x .. ',' .. sized.size.y .. ' ' .. glow.alpha"), "2.5,5.0 1.5,2.0 0.25");
-    EXPECT_EQ(fixture.lua("return tostring(older.alive) .. ' ' .. runner.x .. ',' .. runner.y"), "false 0.0,25.0");
+    EXPECT_EQ(fixture.lua("return tostring(older.active) .. ' ' .. runner.x .. ',' .. runner.y"), "false 0.0,25.0");
 
     EXPECT_NE(fixture.lua("tween.path({v = 1}, 1, {{1, 1}}, {field = 'v'})").find("needs a \"Vec2\" field"), std::string::npos);
     EXPECT_NE(fixture.lua("tween.bezier({x = 0, y = 0}, 1, {{1, 1}})").find("one or two control points"), std::string::npos);
@@ -454,15 +454,15 @@ TEST(TweenTest, TiesTweensToTargetsOwnersAndTags) {
     )");
     // clang-format on
     fixture.frames(2, 0.125);
-    EXPECT_EQ(fixture.lua("return tween.size() .. ' ' .. tostring(owned.alive)"), "1 true");
+    EXPECT_EQ(fixture.lua("return tween.size() .. ' ' .. tostring(owned.active)"), "1 true");
     fixture.runLua("scene.pop()");
     fixture.frames(2, 0.125);
-    EXPECT_EQ(fixture.lua("return tostring(owned.alive) .. ' ' .. string.format('%.3f', box.x)"), "false 0.375");
+    EXPECT_EQ(fixture.lua("return tostring(owned.active) .. ' ' .. string.format('%.3f', box.x)"), "false 0.375");
 
     // An owner that is collected ends its tweens at the end of the frame, and the callbacks it held went away with it.
     fixture.runLua("local owner = {} held = tween.to(box, 10, {y = 10}, {owner = owner, onCancel = function() cancelled = true end}) owner = nil collectgarbage() collectgarbage()");
     fixture.frames(2, 0.125);
-    EXPECT_EQ(fixture.lua("return tostring(cancelled) .. ' ' .. tostring(held.alive)"), "nil false");
+    EXPECT_EQ(fixture.lua("return tostring(cancelled) .. ' ' .. tostring(held.active)"), "nil false");
 
     // clang-format off
     fixture.runLua(R"(
@@ -470,18 +470,20 @@ TEST(TweenTest, TiesTweensToTargetsOwnersAndTags) {
         second = tween.to(box, 1, {x = 9}, {overwrite = true})
         other = {v = 0}
         tagged = tween.to(other, 1, {v = 1}, {tag = 'hud'})
-        tween.setTimeScale('hud', 2)
+        tween.setTagTimeScale('hud', 2)
     )");
     // clang-format on
     fixture.frames(2, 0.125);
-    EXPECT_EQ(fixture.lua("return tostring(first.alive) .. ' ' .. other.v .. ' ' .. tween.timeScale('hud')"), "true 0.5 2.0");
+    EXPECT_EQ(fixture.lua("return tostring(first.active) .. ' ' .. other.v .. ' ' .. tween.tagTimeScale('hud')"), "true 0.5 2.0");
     fixture.runLua("tween.pauseTag('hud')");
     fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return other.v"), "0.5");
-    fixture.runLua("tween.resumeTag('hud') tween.completeTag('hud')");
-    EXPECT_EQ(fixture.lua("return other.v .. ' ' .. tostring(tagged.alive)"), "1.0 false");
+    EXPECT_EQ(fixture.lua("told = false local quiet = tween.to({x = 0}, 1, {x = 1}, {tag = 'quiet', autoRemove = false, onComplete = function() told = true end}) tween.completeTag('quiet', {callbacks = false}) quiet:restart() quiet:complete({callbacks = false}) return tostring(told) .. ' ' .. tostring(quiet.completed)"), "false true");
+    EXPECT_NE(fixture.lua("tween.to({x = 0}, 1, {x = 1}):complete(false)").find("table expected"), std::string::npos);
+    fixture.runLua("tween.cancelTag('quiet') tween.resumeTag('hud') tween.completeTag('hud')");
+    EXPECT_EQ(fixture.lua("return other.v .. ' ' .. tostring(tagged.active)"), "1.0 false");
     fixture.runLua("tween.cancelTag('none') tween.cancelTarget(box)");
-    EXPECT_EQ(fixture.lua("return tostring(first.alive) .. ' ' .. tostring(second.alive) .. ' ' .. tween.size()"), "false false 0");
+    EXPECT_EQ(fixture.lua("return tostring(first.active) .. ' ' .. tostring(second.active) .. ' ' .. tween.size()"), "false false 0");
 }
 
 TEST(TweenTest, EndedTweensLetGoOfCallbacksThatReferToThem) {
@@ -494,7 +496,7 @@ TEST(TweenTest, EndedTweensLetGoOfCallbacksThatReferToThem) {
             local completed
             completed = tween.to({x = 0}, 0.1, {x = 1}, {onComplete = function() finished = completed.completed end})
             local cancelled
-            cancelled = tween.to({x = 0}, 10, {x = 1}, {onUpdate = function() cancelled:cancel() end, onCancel = function() stopped = cancelled.alive end})
+            cancelled = tween.to({x = 0}, 10, {x = 1}, {onUpdate = function() cancelled:cancel() end, onCancel = function() stopped = cancelled.active end})
             tracker[completed] = true
             tracker[cancelled] = true
         end
@@ -529,7 +531,7 @@ TEST(TweenTest, EasingFunctionsKeepNoTweenAndNoOwnerAlive) {
     fixture.frames(10);
     fixture.runLua("collectgarbage() collectgarbage()");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return tostring(next(tweens)) .. ' ' .. tostring(next(owners)) .. ' ' .. tostring(looping.alive) .. ' ' .. box.x"), "nil nil false 0");
+    EXPECT_EQ(fixture.lua("return tostring(next(tweens)) .. ' ' .. tostring(next(owners)) .. ' ' .. tostring(looping.active) .. ' ' .. box.x"), "nil nil false 0");
 }
 
 TEST(TweenTest, RunsByProcessModeAndTime) {
@@ -739,10 +741,10 @@ TEST(TweenTest, AReleasedTargetStopsItsTweensAndTakesNewOnes) {
     lua_pop(L, 1);
     fixture.runLua("held = box.x");
     fixture.frames(2, 0.125);
-    EXPECT_EQ(fixture.lua("return tostring(before.alive) .. ' ' .. tostring(box.x == held and held > 0)"), "false true");
+    EXPECT_EQ(fixture.lua("return tostring(before.active) .. ' ' .. tostring(box.x == held and held > 0)"), "false true");
 
     fixture.runLua("after = tween.to(box, 1, {x = 0}) tween.cancelTarget(box) tween.cancelTarget(5)");
-    EXPECT_EQ(fixture.lua("return tostring(after.alive) .. ' ' .. tween.size()"), "false 0");
+    EXPECT_EQ(fixture.lua("return tostring(after.active) .. ' ' .. tween.size()"), "false 0");
 }
 
 } // namespace haylen::lua::core

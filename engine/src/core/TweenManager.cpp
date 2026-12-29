@@ -31,7 +31,7 @@ std::size_t TweenManager::getGroup(std::string_view tag) {
 }
 
 bool TweenManager::isManaged(const Tween& tween) const noexcept {
-    return tween.isAlive() && tween.manager == this;
+    return tween.isActive() && tween.manager == this;
 }
 
 void TweenManager::add(std::shared_ptr<Tween> tween) {
@@ -43,7 +43,7 @@ void TweenManager::add(std::shared_ptr<Tween> tween) {
         throw std::logic_error("The app stopped, so it plays no more tweens.");
     }
 
-    if (!tween->isAlive() || tween->manager != nullptr || tween->isInTimeline()) {
+    if (!tween->isActive() || tween->manager != nullptr || tween->isInTimeline()) {
         throw std::logic_error("A tween plays in one manager or timeline at a time, and a cancelled tween cannot play again.");
     }
 
@@ -75,7 +75,7 @@ void TweenManager::advanceAll(const FrameClock& clock, bool fixed) {
         const std::size_t count = tweens.size();
         for (std::size_t index = 0; index < count; ++index) {
             Tween& tween = *tweens[index];
-            if (tween.manager == this && tween.isAlive() && tween.getOwner().isEnded()) {
+            if (tween.manager == this && tween.isActive() && tween.getOwner().isEnded()) {
                 tween.cancel();
                 continue;
             }
@@ -137,7 +137,7 @@ void TweenManager::fixedUpdate(const FrameClock& clock) {
 
 void TweenManager::finishUpdate() {
     updating = false;
-    std::erase_if(tweens, [this](const std::shared_ptr<Tween>& tween) { return !tween->isAlive() || tween->manager != this; });
+    std::erase_if(tweens, [this](const std::shared_ptr<Tween>& tween) { return !tween->isActive() || tween->manager != this; });
     std::move(pending.begin(), pending.end(), std::back_inserter(tweens));
     pending.clear();
     releaseUnusedGroups();
@@ -167,7 +167,7 @@ void TweenManager::overwrite(const PropertyTween& tween) {
     for (const auto* list : {&tweens, &pending}) {
         const std::vector<std::shared_ptr<Tween>> snapshot = *list;
         for (const std::shared_ptr<Tween>& candidate : snapshot) {
-            if (candidate->isAlive()) {
+            if (candidate->isActive()) {
                 candidate->yieldTo(tween);
             }
         }
@@ -178,7 +178,7 @@ void TweenManager::cancelTarget(const Lifetime& target) {
     for (const auto* list : {&tweens, &pending}) {
         const std::vector<std::shared_ptr<Tween>> snapshot = *list;
         for (const std::shared_ptr<Tween>& candidate : snapshot) {
-            if (candidate->isAlive()) {
+            if (candidate->isActive()) {
                 static_cast<void>(candidate->cancelTarget(target));
             }
         }
@@ -200,9 +200,9 @@ void TweenManager::cancelTag(std::string_view tag) {
     }
 }
 
-void TweenManager::completeTag(std::string_view tag, bool withCallbacks) {
+void TweenManager::completeTag(std::string_view tag, const Tween::Completion& completion) {
     for (const std::shared_ptr<Tween>& tween : collectTagged(tag)) {
-        tween->complete(withCallbacks);
+        tween->complete(completion);
     }
 }
 
@@ -216,7 +216,7 @@ void TweenManager::pauseTag(std::string_view tag, bool paused) {
     }
 }
 
-void TweenManager::setTimeScale(std::string_view tag, float value) {
+void TweenManager::setTagTimeScale(std::string_view tag, float value) {
     if (!(value >= 0.0F && std::isfinite(value))) {
         throw std::invalid_argument("A tween time scale must be a finite number of 0 or more.");
     }
@@ -224,7 +224,7 @@ void TweenManager::setTimeScale(std::string_view tag, float value) {
     groups[getGroup(tag)].timeScale = value;
 }
 
-float TweenManager::getTimeScale(std::string_view tag) const noexcept {
+float TweenManager::getTagTimeScale(std::string_view tag) const noexcept {
     const auto found = std::find_if(groups.begin(), groups.end(), [tag](const Group& group) { return group.tag == tag; });
     return found != groups.end() ? found->timeScale : 1.0F;
 }

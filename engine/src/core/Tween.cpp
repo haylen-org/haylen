@@ -330,13 +330,17 @@ void Tween::setProgress(float value) {
     seek(std::isinf(total) ? 0.0 : static_cast<double>(clamped) * total);
 }
 
-void Tween::complete(bool withCallbacks) {
+void Tween::complete() {
+    complete(Completion{});
+}
+
+void Tween::complete(const Completion& completion) {
     if (cancelled || std::isinf(getTotalDuration())) {
         return;
     }
 
     delayLeft = 0.0;
-    render(reversed ? 0.0 : getTotalDuration(), !withCallbacks);
+    render(reversed ? 0.0 : getTotalDuration(), !completion.callbacks);
 }
 
 void Tween::cancel() {

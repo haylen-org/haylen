@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `ed7082bd3e51864067b99f37339242cd07a46928e59a1bb79b09af04ca90b297`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `05df2dd764f68f922d25358fbf86984c6ca53e804a4ea15570be4746df5fc7bf`.
 #pragma once
 
 #include <functional>
@@ -18,10 +18,10 @@ class FakeTweensTween final : public haylen::tweens::TweenProvider {
         std::function<haylen::tweens::TweenClient::TimeSource()> getTimeSource;
         std::function<haylen::core::MotionReduction()> getMotionReduction;
         std::function<bool()> isPlaying;
-        std::function<bool()> isAlive;
+        std::function<bool()> isActive;
         std::function<bool()> isOwnerEnded;
         std::function<void(float seconds)> advance;
-        std::function<void(bool withCallbacks)> complete;
+        std::function<void(bool callbacks)> complete;
         std::function<void()> cancel;
         std::function<void()> pause;
         std::function<void()> resume;
@@ -71,10 +71,10 @@ class FakeTweensTween final : public haylen::tweens::TweenProvider {
         return {};
     }
 
-    [[nodiscard]] bool isAlive() noexcept override {
-        calls.emplace_back("isAlive");
-        if (answers.isAlive) {
-            return answers.isAlive();
+    [[nodiscard]] bool isActive() noexcept override {
+        calls.emplace_back("isActive");
+        if (answers.isActive) {
+            return answers.isActive();
         }
         return {};
     }
@@ -94,10 +94,10 @@ class FakeTweensTween final : public haylen::tweens::TweenProvider {
         }
     }
 
-    void complete(bool withCallbacks) override {
+    void complete(bool callbacks) override {
         calls.emplace_back("complete");
         if (answers.complete) {
-            answers.complete(withCallbacks);
+            answers.complete(callbacks);
         }
     }
 

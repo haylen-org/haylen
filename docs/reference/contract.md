@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 549 of the contract.
+The engine follows version 550 of the contract.
 
 ## The context ai
 
@@ -21657,10 +21657,10 @@ In Lua: scripts call its objects and implement none. Scripts make their tweens w
 | `getTimeSource()` | `enum<TimeSource>` | `frame` | None | Returns the clock that advances the tween. |
 | `getMotionReduction()` | `enum<core.MotionReduction>` | `frame` | None | Returns what the tween does while the system asks for reduced motion. |
 | `isPlaying()` | `bool` | `frame` | None | Tells whether the tween plays, which it does not while it is paused or once it ended. |
-| `isAlive()` | `bool` | `frame` | None | Tells whether the tween has not ended, or has ended and stays to play again. |
+| `isActive()` | `bool` | `frame` | None | Tells whether the tween has not ended, or has ended and stays to play again. |
 | `isOwnerEnded()` | `bool` | `frame` | None | Tells whether the owner of the tween ended, which cancels the tween before it advances again. |
 | `advance(seconds: f32)` | Nothing | `frame` | `failed` | Advances the tween by the seconds, which the service scaled already. A callback of the tween that fails fails the call. |
-| `complete(withCallbacks: bool)` | Nothing | `frame` | `failed` | Moves the tween to its end at once. A callback of the tween that fails as it hears the end fails the call. |
+| `complete(callbacks: bool)` | Nothing | `frame` | `failed` | Moves the tween to its end at once. A callback of the tween that fails as it hears the end fails the call. |
 | `cancel()` | Nothing | `frame` | `failed` | Cancels the tween where it is. A callback of the tween that fails as it hears the end fails the call. |
 | `pause()` | Nothing | `frame` | None | Pauses the tween where it is. |
 | `resume()` | Nothing | `frame` | None | Lets the paused tween run again from where it stood. |
@@ -21759,8 +21759,8 @@ In Lua: the module `haylen.tween` reaches it.
 | `pauseTag(tag: string)` | Nothing | `frame` | `failed` | Pauses every tween with the tag where it is. |
 | `resumeTag(tag: string)` | Nothing | `frame` | `failed` | Lets every paused tween with the tag run again from where it stood. |
 | `cancelAll()` | Nothing | `frame` | `failed` | Cancels every tween. A callback of a tween that fails as it hears the end fails the call. |
-| `setTimeScale(tag: string, scale: f32)` | Nothing | `frame` | `invalid` | Scales the time of every tween with the tag, including tweens that take the tag later. |
-| `getTimeScale(tag: string)` | `f32` | `frame` | None | Returns the time scale of a tag, which is 1 for a tag that no one scaled. |
+| `setTagTimeScale(tag: string, scale: f32)` | Nothing | `frame` | `invalid` | Scales the time of every tween with the tag, including tweens that take the tag later. |
+| `getTagTimeScale(tag: string)` | `f32` | `frame` | None | Returns the time scale of a tag, which is 1 for a tag that no one scaled. |
 | `getCount()` | `u32` | `frame` | None | Counts the tweens that play or wait to play, which the statistics of the engine show. |
 
 #### The struct `Tweens.Completion` of tweens
@@ -21769,7 +21769,7 @@ How tweens move to their end at once.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `withCallbacks` | `bool` | Whether the callbacks of the tweens hear the end. |
+| `callbacks` | `bool` | Whether the callbacks of the tweens hear the end. |
 
 #### The struct `Tweens.Finished` of tweens
 
@@ -21813,7 +21813,7 @@ How a tween plays.
 | `processMode` | `enum<core.ProcessMode>` | How the tween behaves while the game is paused, where `inherit` counts as `pausable`. |
 | `parent` | `taken object<core.ProcessModeSource> or none` | The mode that a tween of the mode `inherit` follows, such as the mode of the scene that owns it, which the service releases once the tween ended, or none for a tween without a parent. |
 | `unscaled` | `bool` | Whether the tween plays in real time, ignoring the time scale. |
-| `tag` | `string` | The tag that groups the tween with others for `cancelTag` and `setTimeScale`, or an empty text. |
+| `tag` | `string` | The tag that groups the tween with others for `cancelTag` and `setTagTimeScale`, or an empty text. |
 | `target` | `owner` | The owner of the object, whose end cancels the tween before it writes into the object again. A value other than 0 is required. |
 | `owner` | `owner` | The owner whose end cancels the tween, or 0. |
 

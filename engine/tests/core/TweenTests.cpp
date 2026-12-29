@@ -89,7 +89,7 @@ TEST(TweenManagerTest, RejectsTimesThatAreNotNumbers) {
     EXPECT_THROW(tween->setTimeScale(nan), std::invalid_argument);
     EXPECT_THROW(tween->seek(nan), std::invalid_argument);
     EXPECT_THROW(PropertyTween{nan}, std::invalid_argument);
-    EXPECT_THROW(rig.tweens.setTimeScale("world", nan), std::invalid_argument);
+    EXPECT_THROW(rig.tweens.setTagTimeScale("world", nan), std::invalid_argument);
 
     auto timeline = std::make_shared<Timeline>();
     EXPECT_THROW(timeline->insert(nan, rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false)), std::invalid_argument);
@@ -296,7 +296,7 @@ TEST(TweenManagerTest, PlaysEasedProgressWithDelayAndCallbacks) {
     EXPECT_DOUBLE_EQ(box.x, 10.0);
     EXPECT_EQ(log, (std::vector<std::string>{"start", "25", "100", "complete"}));
     EXPECT_TRUE(finished);
-    EXPECT_FALSE(tween->isAlive());
+    EXPECT_FALSE(tween->isActive());
     EXPECT_EQ(rig.tweens.size(), 0U);
     EXPECT_THROW(rig.tweens.add(tween), std::logic_error);
     EXPECT_THROW(rig.tweens.add(nullptr), std::invalid_argument);
@@ -334,7 +334,7 @@ TEST(TweenManagerTest, ShortensOrSkipsTweensUnderReducedMotion) {
     EXPECT_DOUBLE_EQ(shortened.x, 6.25);
     EXPECT_DOUBLE_EQ(skipped.x, 10.0);
     EXPECT_TRUE(completed);
-    EXPECT_FALSE(skipping->isAlive());
+    EXPECT_FALSE(skipping->isActive());
 
     // A tween that repeats forever holds still until the system no longer asks for reduced motion.
     EXPECT_DOUBLE_EQ(forever.x, 1.25);
@@ -379,10 +379,10 @@ TEST(TweenManagerTest, RepeatsWithEveryLoopMode) {
     EXPECT_DOUBLE_EQ(restart.x, 10.0);
     EXPECT_DOUBLE_EQ(turning.x, 0.0);
     EXPECT_EQ(loops, (std::vector<int>{1, 2}));
-    EXPECT_FALSE(first->isAlive());
+    EXPECT_FALSE(first->isActive());
     EXPECT_TRUE(third->isPlaying());
     third->complete();
-    EXPECT_TRUE(third->isAlive());
+    EXPECT_TRUE(third->isActive());
 
     // Seeking a tween that repeats forever moves within its current loop, the twelfth one after 11.75 seconds.
     EXPECT_NEAR(incremental.x, 117.5, 1e-4);
@@ -515,11 +515,11 @@ TEST(TweenManagerTest, ControlsPlayback) {
     rig.step(3.0);
     EXPECT_DOUBLE_EQ(box.x, 20.0);
     EXPECT_EQ(completions, 2);
-    EXPECT_TRUE(tween->isAlive());
+    EXPECT_TRUE(tween->isActive());
 
     tween->restart();
     EXPECT_DOUBLE_EQ(box.x, 0.0);
-    tween->complete(false);
+    tween->complete({.callbacks = false});
     EXPECT_DOUBLE_EQ(box.x, 20.0);
     EXPECT_EQ(completions, 2);
     tween->cancel();
@@ -531,7 +531,7 @@ TEST(TweenManagerTest, ControlsPlayback) {
     tween->restart();
     tween->seek(0.5F);
     EXPECT_DOUBLE_EQ(box.x, 20.0);
-    EXPECT_FALSE(tween->isAlive());
+    EXPECT_FALSE(tween->isActive());
 }
 
 TEST(TweenManagerTest, CallbacksThatCancelTheTweenStopItWhereItIs) {
@@ -570,15 +570,15 @@ TEST(TweenManagerTest, CallbacksThatCancelTheTweenStopItWhereItIs) {
 
     rig.step(1.5);
     EXPECT_DOUBLE_EQ(looping.x, 10.0);
-    EXPECT_FALSE(tween->isAlive());
+    EXPECT_FALSE(tween->isActive());
     EXPECT_DOUBLE_EQ(abandoned.x, 10.0);
-    EXPECT_FALSE(releasing->isAlive());
+    EXPECT_FALSE(releasing->isActive());
     EXPECT_DOUBLE_EQ(timed.x, 10.0);
     EXPECT_EQ(loops, 0);
-    EXPECT_FALSE(timeline->isAlive());
+    EXPECT_FALSE(timeline->isActive());
     EXPECT_DOUBLE_EQ(finishing.x, 10.0);
     EXPECT_EQ(cancels, 1);
-    EXPECT_FALSE(completing->isAlive());
+    EXPECT_FALSE(completing->isActive());
     EXPECT_EQ(rig.tweens.size(), 0U);
 }
 
@@ -606,11 +606,11 @@ TEST(TweenManagerTest, RunsTheCancelCallbackOnlyBeforeTheTweenCompletes) {
     rig.tweens.add(timeline);
 
     rig.step(1.0);
-    EXPECT_FALSE(timeline->isAlive());
-    EXPECT_FALSE(held->isAlive());
+    EXPECT_FALSE(timeline->isActive());
+    EXPECT_FALSE(held->isActive());
     EXPECT_DOUBLE_EQ(inner.x, 0.0);
     staying->cancel();
-    EXPECT_FALSE(staying->isAlive());
+    EXPECT_FALSE(staying->isActive());
     EXPECT_EQ(cancels, 0);
 
     replayed->restart();
@@ -643,7 +643,7 @@ TEST(TweenManagerTest, LetsGoOfTheTracksOfAnEndedTween) {
     rig.step(0.5);
     EXPECT_GT(held.use_count(), 1);
     rig.step(0.6);
-    EXPECT_FALSE(tween->isAlive());
+    EXPECT_FALSE(tween->isActive());
     EXPECT_EQ(held.use_count(), 1);
     EXPECT_DOUBLE_EQ(*held, 10.0);
 
@@ -653,7 +653,7 @@ TEST(TweenManagerTest, LetsGoOfTheTracksOfAnEndedTween) {
     tween->addTrack(makeTrack("y", false));
     rig.tweens.add(tween);
     rig.step(0.5);
-    EXPECT_FALSE(tween->isAlive());
+    EXPECT_FALSE(tween->isActive());
     EXPECT_EQ(held.use_count(), 1);
 }
 
@@ -669,7 +669,7 @@ TEST(TweenManagerTest, EndsEvenWhenTheCancelCallbackFails) {
 
     EXPECT_THROW(tween->cancel(), std::runtime_error);
     EXPECT_EQ(finished, std::vector<bool>{false});
-    EXPECT_FALSE(tween->isAlive());
+    EXPECT_FALSE(tween->isActive());
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
     EXPECT_EQ(rig.tweens.size(), 0U);
@@ -703,7 +703,7 @@ TEST(TweenManagerTest, PlaysTweensThatProjectsDefine) {
     rig.tweens.cancelTarget(box.lifetime.getLifetime());
     rig.tweens.overwrite(*rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false));
     rig.step(0.5);
-    EXPECT_TRUE(custom->isAlive());
+    EXPECT_TRUE(custom->isActive());
     EXPECT_FLOAT_EQ(custom->playhead, 1.0F);
     EXPECT_EQ(progress, (std::vector<float>{0.25F, 0.5F}));
 }
@@ -745,9 +745,9 @@ TEST(TweenManagerTest, RunsByProcessModeTimeKindAndGroup) {
     tagged->setTag("world");
     rig.tweens.add(tagged);
     EXPECT_THROW(tagged->setTag("other"), std::logic_error);
-    rig.tweens.setTimeScale("world", 0.5F);
-    EXPECT_FLOAT_EQ(rig.tweens.getTimeScale("world"), 0.5F);
-    EXPECT_FLOAT_EQ(rig.tweens.getTimeScale("missing"), 1.0F);
+    rig.tweens.setTagTimeScale("world", 0.5F);
+    EXPECT_FLOAT_EQ(rig.tweens.getTagTimeScale("world"), 0.5F);
+    EXPECT_FLOAT_EQ(rig.tweens.getTagTimeScale("missing"), 1.0F);
 
     rig.clock.setPaused(true);
     rig.clock.setTimeScale(0.5);
@@ -765,14 +765,14 @@ TEST(TweenManagerTest, RunsByProcessModeTimeKindAndGroup) {
     EXPECT_DOUBLE_EQ(fixed.x, 0.0);
     rig.tweens.fixedUpdate(rig.clock);
     EXPECT_NEAR(fixed.x, 1.0 / 60.0, 1e-6);
-    EXPECT_THROW(rig.tweens.setTimeScale("world", -1.0F), std::invalid_argument);
+    EXPECT_THROW(rig.tweens.setTagTimeScale("world", -1.0F), std::invalid_argument);
 }
 
 // A tag keeps its time scale for the tweens that come later, while the tags that only tweens used leave no trace once those tweens end.
 TEST(TweenManagerTest, ForgetsTagsThatNoTweenUses) {
     TweenRig rig;
     TweenRig::Box box;
-    rig.tweens.setTimeScale("slow", 0.5F);
+    rig.tweens.setTagTimeScale("slow", 0.5F);
     // clang-format off
     const auto playTagged = [&rig, &box](const std::string& tag) {
         auto tween = rig.tweenX(box, 0.1F, TweenProperty::to(Variant::fromNumber(1.0)), false);
@@ -792,7 +792,7 @@ TEST(TweenManagerTest, ForgetsTagsThatNoTweenUses) {
     }
 
     EXPECT_LT(tracker.getLargest(), 4096U);
-    EXPECT_FLOAT_EQ(rig.tweens.getTimeScale("slow"), 0.5F);
+    EXPECT_FLOAT_EQ(rig.tweens.getTagTimeScale("slow"), 0.5F);
 
     box.x = 0.0;
     auto slow = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(1.0)), false);
@@ -849,21 +849,21 @@ TEST(TweenManagerTest, ActsOnTagsTargetsAndOverwrites) {
     auto newer = rig.tweenX(first, 1.0F, TweenProperty::to(Variant::fromNumber(50.0)), false);
     rig.tweens.overwrite(*newer);
     rig.tweens.add(newer);
-    EXPECT_FALSE(old->isAlive());
-    EXPECT_TRUE(other->isAlive());
+    EXPECT_FALSE(old->isActive());
+    EXPECT_TRUE(other->isActive());
 
     rig.tweens.cancelTarget(second.lifetime.getLifetime());
-    EXPECT_FALSE(other->isAlive());
+    EXPECT_FALSE(other->isActive());
     auto hud = rig.tweenX(second, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)), false);
     hud->setTag("hud");
     rig.tweens.add(hud);
     rig.tweens.cancelTag("missing");
-    EXPECT_TRUE(hud->isAlive());
+    EXPECT_TRUE(hud->isActive());
     rig.tweens.cancelTag("hud");
-    EXPECT_FALSE(hud->isAlive());
-    EXPECT_TRUE(newer->isAlive());
+    EXPECT_FALSE(hud->isActive());
+    EXPECT_TRUE(newer->isActive());
     rig.tweens.cancelAll();
-    EXPECT_FALSE(newer->isAlive());
+    EXPECT_FALSE(newer->isActive());
 }
 
 TEST(TweenManagerTest, StopsWhenTheTargetDies) {
@@ -877,7 +877,7 @@ TEST(TweenManagerTest, StopsWhenTheTargetDies) {
     box.lifetime.end();
     rig.step(0.25);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
-    EXPECT_FALSE(tween->isAlive());
+    EXPECT_FALSE(tween->isActive());
     EXPECT_THROW(tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(Variant::fromNumber(1.0)))), std::logic_error);
 }
 
@@ -897,7 +897,7 @@ TEST(TweenManagerTest, CancelsARootTweenWhoseOwnerEnded) {
     owner.end();
     rig.step(0.25);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
-    EXPECT_FALSE(tween->isAlive());
+    EXPECT_FALSE(tween->isActive());
     EXPECT_EQ(cancels, 1);
     EXPECT_EQ(rig.tweens.size(), 0U);
 }
@@ -932,7 +932,7 @@ TEST(TweenManagerTest, CallbacksMayChangeTweensWhileUpdating) {
     // clang-format on
 
     rig.step(0.25);
-    EXPECT_FALSE(victim->isAlive());
+    EXPECT_FALSE(victim->isActive());
     EXPECT_DOUBLE_EQ(other.x, 0.0);
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(other.x, -0.5);
@@ -940,7 +940,7 @@ TEST(TweenManagerTest, CallbacksMayChangeTweensWhileUpdating) {
     auto self = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(5.0)));
     self->getCallbacks().start = [&] { self->cancel(); };
     rig.step(0.5);
-    EXPECT_FALSE(self->isAlive());
+    EXPECT_FALSE(self->isActive());
 
     // A tween that a callback moves into a timeline leaves the manager before the update reaches it.
     TweenRig::Box moved;
@@ -993,7 +993,7 @@ TEST(TimelineTest, PlacesStepsJoinsInsertsAndLabels) {
     rig.step(1.0);
     EXPECT_DOUBLE_EQ(first.x, 0.0);
     EXPECT_EQ(log, (std::vector<std::string>{"early", "call 10", "step 0", "step 1", "step 2", "step 3"}));
-    EXPECT_FALSE(timeline->isAlive());
+    EXPECT_FALSE(timeline->isActive());
     EXPECT_THROW(static_cast<void>(timeline->getLabelTime("missing")), std::invalid_argument);
 }
 
@@ -1132,7 +1132,7 @@ TEST(TimelineTest, RejectsInvalidChildrenAndCancelsTheirTweens) {
     rig.tweens.add(timeline);
     rig.tweens.cancelTarget(box.lifetime.getLifetime());
     EXPECT_EQ(cancels, 2);
-    EXPECT_TRUE(timeline->isAlive());
+    EXPECT_TRUE(timeline->isActive());
     timeline->cancel();
     EXPECT_EQ(timeline->size(), 0U);
 }
@@ -1149,7 +1149,7 @@ TEST(TimelineTest, AStaggerThatFailsLeavesItsTweensWhereTheyWere) {
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(box.x, 5.0);
     playing->cancel();
-    EXPECT_FALSE(playing->isAlive());
+    EXPECT_FALSE(playing->isActive());
 }
 
 // A tween that outlives the timeline that held it belongs to no timeline anymore, and a cancelled timeline lets go of the timelines inside it.
@@ -1326,7 +1326,7 @@ TEST(TimelineTest, JoinsIntoTheFirstStepAndPlaysCallsAtOnce) {
     EXPECT_EQ(log, (std::vector<std::string>{"first", "joined", "next", "step 0", "step 1"}));
     EXPECT_FLOAT_EQ(callsProgress, 1.0F);
     EXPECT_TRUE(calls->isCompleted());
-    EXPECT_FALSE(calls->isAlive());
+    EXPECT_FALSE(calls->isActive());
 }
 
 TEST(TimelineTest, CallsMayChangeTheTimelineWhileItPlays) {
@@ -1354,14 +1354,14 @@ TEST(TimelineTest, CallsMayChangeTheTimelineWhileItPlays) {
 
     rig.step(0.6);
     EXPECT_FLOAT_EQ(duringCall, 1.0F);
-    EXPECT_FALSE(later->isAlive());
+    EXPECT_FALSE(later->isActive());
     EXPECT_DOUBLE_EQ(second.x, 0.0);
     EXPECT_EQ(timeline->size(), 3U);
     rig.step(0.2);
     EXPECT_EQ(log, std::vector<std::string>{"inserted"});
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(first.x, 10.0);
-    EXPECT_FALSE(timeline->isAlive());
+    EXPECT_FALSE(timeline->isActive());
 }
 
 TEST(TimelineTest, TweensInsideGiveUpTheFieldsThatANewerTweenOverwrites) {
@@ -1377,13 +1377,13 @@ TEST(TimelineTest, TweensInsideGiveUpTheFieldsThatANewerTweenOverwrites) {
     auto newer = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(-10.0)), false);
     rig.tweens.overwrite(*newer);
     rig.tweens.add(newer);
-    EXPECT_FALSE(inside->isAlive());
-    EXPECT_TRUE(timeline->isAlive());
+    EXPECT_FALSE(inside->isActive());
+    EXPECT_TRUE(timeline->isActive());
     EXPECT_EQ(timeline->size(), 1U);
 
     // A tween that overwrites again from the manager keeps its own fields.
     rig.tweens.overwrite(*newer);
-    EXPECT_TRUE(newer->isAlive());
+    EXPECT_TRUE(newer->isActive());
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(box.x, -2.5);
     EXPECT_DOUBLE_EQ(other.x, 10.0);
@@ -1398,7 +1398,7 @@ TEST(TweenManagerTest, OwnerScopesCancelTweens) {
         scope.add(tween->getConnection());
     }
 
-    EXPECT_FALSE(tween->isAlive());
+    EXPECT_FALSE(tween->isActive());
 }
 
 // Tweens animate the properties that a registered type marks with `animate`, by their names, as editors and data files name them.
@@ -1474,7 +1474,7 @@ TEST_F(PropertyTrackTest, StopsOnceTheObjectIsGone) {
     ended.lifetime.end();
     rig.step(0.5);
     EXPECT_DOUBLE_EQ(ended.brightness, 2.0);
-    EXPECT_FALSE(first->isAlive());
+    EXPECT_FALSE(first->isActive());
 
     Lamp unlit;
     auto second = std::make_shared<PropertyTween>(1.0F);
@@ -1487,7 +1487,7 @@ TEST_F(PropertyTrackTest, StopsOnceTheObjectIsGone) {
 
     // The write that found the object unusable ends the tween in its next step.
     rig.step(0.1);
-    EXPECT_FALSE(second->isAlive());
+    EXPECT_FALSE(second->isActive());
 }
 
 } // namespace haylen::core

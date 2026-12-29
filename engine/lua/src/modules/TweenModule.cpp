@@ -12,7 +12,7 @@ void TweenModule::install(haylen::core::Engine&, lua_State* L) {
 
 void TweenModule::keep(const std::shared_ptr<haylen::core::Tween>& tween) {
     if (played.size() >= pruneAt) {
-        std::erase_if(played, [](const std::weak_ptr<haylen::core::Tween>& entry) { return entry.expired() || !entry.lock()->isAlive(); });
+        std::erase_if(played, [](const std::weak_ptr<haylen::core::Tween>& entry) { return entry.expired() || !entry.lock()->isActive(); });
         pruneAt = std::max(kFirstPrune, played.size() * 2);
     }
 
@@ -24,13 +24,13 @@ void TweenModule::cancelTarget(const haylen::core::Lifetime& target) {
     std::vector<std::shared_ptr<haylen::core::Tween>> alive;
     alive.reserve(played.size());
     for (const std::weak_ptr<haylen::core::Tween>& entry : played) {
-        if (std::shared_ptr<haylen::core::Tween> tween = entry.lock(); tween && tween->isAlive()) {
+        if (std::shared_ptr<haylen::core::Tween> tween = entry.lock(); tween && tween->isActive()) {
             alive.push_back(std::move(tween));
         }
     }
 
     for (const std::shared_ptr<haylen::core::Tween>& tween : alive) {
-        if (tween->isAlive()) {
+        if (tween->isActive()) {
             static_cast<void>(tween->cancelTarget(target));
         }
     }

@@ -16,7 +16,7 @@ PropertyTween::PropertyTween(float length, bool perSecond) : duration(perSecond 
 
 PropertyTween::Walk::~Walk() {
     --tween.walks;
-    if (!tween.isAlive()) {
+    if (!tween.isActive()) {
         tween.releasePlayback();
     }
 }
@@ -68,7 +68,7 @@ void PropertyTween::prepare() {
 void PropertyTween::renderStart() {
     prepare();
 
-    if (isAlive()) {
+    if (isActive()) {
         renderLoop(0.0F, -1.0F, 0, true);
     }
 }
@@ -82,7 +82,7 @@ void PropertyTween::renderLoop(float loopTime, float, int loops, bool) {
     const Walk walk(*this);
     easedProgress = ease.apply(duration > 0.0F ? loopTime / duration : 1.0F);
 
-    if (!isAlive()) {
+    if (!isActive()) {
         return;
     }
 

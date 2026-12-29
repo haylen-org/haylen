@@ -57,6 +57,7 @@ class TweenBinding final {
     static constexpr std::array<std::string_view, 9> kStepFields{"delay", "repeatCount", "loopMode", "ease", "owner", "onComplete", "angles", "integers", "colorSpace"};
     static constexpr std::array<std::string_view, 3> kShapeFields{"interpolator", "motion", "motionParameters"};
     static constexpr std::array<std::string_view, 1> kEasingFields{"owner"};
+    static constexpr std::array<std::string_view, 1> kCompletionFields{"callbacks"};
     static constexpr std::array<std::string_view, 2> kMotionFunctions{"evaluate", "distance"};
     static constexpr std::array<std::string_view, 1> kStaggerFields{"origin"};
     static constexpr std::array<std::string_view, 1> kFieldFields{"field"};
@@ -172,11 +173,12 @@ class TweenBinding final {
     static int timeline(lua_State* L);
     static int stagger(lua_State* L);
     static int cancelTag(lua_State* L);
+    [[nodiscard]] static haylen::core::Tween::Completion readCompletion(lua_State* L, int index);
     static int completeTag(lua_State* L);
     static int pauseTag(lua_State* L);
     static int resumeTag(lua_State* L);
-    static int setTimeScale(lua_State* L);
-    static int getTimeScale(lua_State* L);
+    static int setTagTimeScale(lua_State* L);
+    static int getTagTimeScale(lua_State* L);
     static int cancelTarget(lua_State* L);
     static int cancelAll(lua_State* L);
     static int size(lua_State* L);
@@ -205,7 +207,7 @@ class TweenBinding final {
     static int handleComplete(lua_State* L);
     static int handleCancel(lua_State* L);
     static int handleWaitAsync(lua_State* L);
-    static int handleAlive(lua_State* L);
+    static int handleActive(lua_State* L);
     static int handlePlaying(lua_State* L);
     static int handlePaused(lua_State* L);
     static int handleReversed(lua_State* L);

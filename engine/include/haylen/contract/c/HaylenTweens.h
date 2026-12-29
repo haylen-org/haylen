@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `8280d8ecc56c350dd9ab51d99111a06f670b86f18d0ed41d38d6eb03d45a2a76`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `b00bf032c83fb6eb53c5080288386c4cbcdfcf76a6ff6172570a488895956b95`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -19,7 +19,7 @@ enum HaylenTweensTweenTimeSource { HAYLEN_TWEENS_TWEEN_TIME_SOURCE_SCALED = 0, H
 // How tweens move to their end at once.
 typedef struct HaylenTweensTweensCompletion {
     HaylenStruct header;
-    bool withCallbacks;
+    bool callbacks;
 } HaylenTweensTweensCompletion;
 
 // The id of the type of `HaylenTweensTweensCompletion`, the hash of `haylen.tweens.Tweens.Completion`.
@@ -87,13 +87,13 @@ typedef struct HaylenTweensTweenTable {
     // Tells whether the tween plays, which it does not while it is paused or once it ended.
     bool (*isPlaying)(void* self);
     // Tells whether the tween has not ended, or has ended and stays to play again.
-    bool (*isAlive)(void* self);
+    bool (*isActive)(void* self);
     // Tells whether the owner of the tween ended, which cancels the tween before it advances again.
     bool (*isOwnerEnded)(void* self);
     // Advances the tween by the seconds, which the service scaled already. A callback of the tween that fails fails the call.
     HaylenResult (*advance)(void* self, float seconds, HaylenError* error);
     // Moves the tween to its end at once. A callback of the tween that fails as it hears the end fails the call.
-    HaylenResult (*complete)(void* self, bool withCallbacks, HaylenError* error);
+    HaylenResult (*complete)(void* self, bool callbacks, HaylenError* error);
     // Cancels the tween where it is. A callback of the tween that fails as it hears the end fails the call.
     HaylenResult (*cancel)(void* self, HaylenError* error);
     // Pauses the tween where it is.
@@ -192,9 +192,9 @@ typedef struct HaylenTweensTweensTable {
     // Cancels every tween. A callback of a tween that fails as it hears the end fails the call.
     HaylenResult (*cancelAll)(void* self, HaylenError* error);
     // Scales the time of every tween with the tag, including tweens that take the tag later.
-    HaylenResult (*setTimeScale)(void* self, HaylenString tag, float scale, HaylenError* error);
+    HaylenResult (*setTagTimeScale)(void* self, HaylenString tag, float scale, HaylenError* error);
     // Returns the time scale of a tag, which is 1 for a tag that no one scaled.
-    float (*getTimeScale)(void* self, HaylenString tag);
+    float (*getTagTimeScale)(void* self, HaylenString tag);
     // Counts the tweens that play or wait to play, which the statistics of the engine show.
     uint32_t (*getCount)(void* self);
 } HaylenTweensTweensTable;

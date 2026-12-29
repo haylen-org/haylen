@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7028e7553dba4f24a5d78dab2218b9723bba6b679dd2e3f4572c0ee4538819ae`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `60cd6e4809d83a96a58696ae4b5b6085135691bd717d1a326c2af9dc71514f64`.
 #pragma once
 
 #include <array>
@@ -27,7 +27,7 @@ class TweensClientBinding final {
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
         static constexpr std::array<luaL_Reg, 23> methods{{
-            {"animate", &animate}, {"animateTrack", &animateTrack}, {"cancel", &cancel}, {"complete", &complete}, {"pause", &pause}, {"resume", &resume}, {"restart", &restart}, {"reverse", &reverse}, {"seek", &seek}, {"setProgress", &setProgress}, {"setTweenTimeScale", &setTweenTimeScale}, {"getState", &getState}, {"cancelTag", &cancelTag}, {"play", &play}, {"overwrite", &overwrite}, {"completeTag", &completeTag}, {"pauseTag", &pauseTag}, {"resumeTag", &resumeTag}, {"cancelAll", &cancelAll}, {"setTimeScale", &setTimeScale}, {"getTimeScale", &getTimeScale}, {"getCount", &getCount}, {nullptr, nullptr},
+            {"animate", &animate}, {"animateTrack", &animateTrack}, {"cancel", &cancel}, {"complete", &complete}, {"pause", &pause}, {"resume", &resume}, {"restart", &restart}, {"reverse", &reverse}, {"seek", &seek}, {"setProgress", &setProgress}, {"setTweenTimeScale", &setTweenTimeScale}, {"getState", &getState}, {"cancelTag", &cancelTag}, {"play", &play}, {"overwrite", &overwrite}, {"completeTag", &completeTag}, {"pauseTag", &pauseTag}, {"resumeTag", &resumeTag}, {"cancelAll", &cancelAll}, {"setTagTimeScale", &setTagTimeScale}, {"getTagTimeScale", &getTagTimeScale}, {"getCount", &getCount}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -266,26 +266,26 @@ class TweensClientBinding final {
         // clang-format on
     }
 
-    static int setTimeScale(lua_State* L) {
+    static int setTagTimeScale(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto tag = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto scale = haylen::lua::Stack::read<float>(L, 3);
-            client.setTimeScale(tag, scale);
+            client.setTagTimeScale(tag, scale);
             return 0;
         });
         // clang-format on
     }
 
-    static int getTimeScale(lua_State* L) {
+    static int getTagTimeScale(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::tweens::TweensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto tag = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto result = client.getTimeScale(tag);
+            const auto result = client.getTagTimeScale(tag);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -362,7 +362,7 @@ class TweensClientBinding final {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::tweens::TweensClient::Completion result;
-        haylen::lua::ContractValues::readField(L, table, "withCallbacks", [&] { result.withCallbacks = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "callbacks", [&] { result.callbacks = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

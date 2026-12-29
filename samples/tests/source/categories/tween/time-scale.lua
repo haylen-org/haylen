@@ -17,7 +17,7 @@ local kLanes = {
 }
 local kEnemies, kOwn = 0.25, 2
 local kCode = [[
-tween.setTimeScale('enemies', 0.25)  -- Every tween tagged "enemies", even new ones.
+tween.setTagTimeScale('enemies', 0.25)  -- Every tween tagged "enemies", even new ones.
 handle.timeScale = 2  -- One tween.
 haylen.setTimeScale(0.5)  -- The whole app, except tweens with "timeSource = 'unscaled'".]]
 
@@ -33,7 +33,7 @@ function TimeScale:enter()
         self.icons[index] = TweenTest.icon(lane.icon)
         self.handles[index] = tween.to(self.boxes[index], 2, {x = 1000}, {owner = self, ease = 'sineInOut', loopMode = 'pingPong', repeatCount = -1, tag = lane.tag, timeSource = lane.timeSource})
     end
-    tween.setTimeScale('enemies', kEnemies)
+    tween.setTagTimeScale('enemies', kEnemies)
     self.handles[4].timeScale = kOwn
     self:frame({
         hint = 'The enemies share a tag, the own scale belongs to one tween and the last one runs on real time, whatever the app scale says.',
@@ -41,7 +41,7 @@ function TimeScale:enter()
         controls = {
             ui.label{text = 'Each slider goes from 0 to 3 times the speed.', color = 'textMuted'},
             ui.column{gap = 28, align = 'stretch',
-                TimeScale.slider('enemies', 'Tag "enemies"', kEnemies, function(event) tween.setTimeScale('enemies', event.value) end),
+                TimeScale.slider('enemies', 'Tag "enemies"', kEnemies, function(event) tween.setTagTimeScale('enemies', event.value) end),
                 TimeScale.slider('own', 'Own scale', kOwn, function(event) self.handles[4].timeScale = event.value end),
                 TimeScale.slider('app', 'Whole app', 1, function(event) haylen.setTimeScale(event.value) end),
             },
@@ -53,7 +53,7 @@ end
 function TimeScale:exit()
     TimeScale.super.exit(self)
     haylen.setTimeScale(1)
-    tween.setTimeScale('enemies', 1)
+    tween.setTagTimeScale('enemies', 1)
 end
 
 -- The speed each lane runs at, from its own scale, its tag and the app.
@@ -64,7 +64,7 @@ function TimeScale:speed(index)
     end
     local app = haylen.timeScale()
     if lane.tag ~= '' then
-        return string.format('Tag "%s" %.2f, app %.2f', lane.tag, tween.timeScale(lane.tag), app)
+        return string.format('Tag "%s" %.2f, app %.2f', lane.tag, tween.tagTimeScale(lane.tag), app)
     end
     return string.format('Its own %.2f, app %.2f', self.handles[index].timeScale, app)
 end
@@ -74,7 +74,7 @@ function TimeScale:update(dt)
     for index, box in ipairs(self.boxes) do
         self.trails[index]:push(box.x)
     end
-    self:status(string.format('The enemies run at %.2f, the HUD at %.2f, the own scale at %.2f and the app at %.2f times the speed.', tween.timeScale('enemies'), tween.timeScale('hud'), self.handles[4].timeScale, haylen.timeScale()))
+    self:status(string.format('The enemies run at %.2f, the HUD at %.2f, the own scale at %.2f and the app at %.2f times the speed.', tween.tagTimeScale('enemies'), tween.tagTimeScale('hud'), self.handles[4].timeScale, haylen.timeScale()))
 end
 
 function TimeScale:draw(area)

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `8f8316b264142cbe4b0c3b74b6187867aa46925d4739ab0a212787fbb34326dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `3246c87ed1052a3fa53a62d1efd712cc14192a3654c47d763c7b129bd30feb7f`.
 #pragma once
 
 #include <cstdint>
@@ -67,8 +67,8 @@ class TweensProvider {
     virtual void pauseTag(std::string_view tag) = 0;
     virtual void resumeTag(std::string_view tag) = 0;
     virtual void cancelAll() = 0;
-    virtual void setTimeScale(std::string_view tag, float scale) = 0;
-    [[nodiscard]] virtual float getTimeScale(std::string_view tag) noexcept = 0;
+    virtual void setTagTimeScale(std::string_view tag, float scale) = 0;
+    [[nodiscard]] virtual float getTagTimeScale(std::string_view tag) noexcept = 0;
     [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;
 
   protected:
@@ -194,12 +194,12 @@ class TweensProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "cancelAll", {}}, [&] { static_cast<TweensProvider*>(self)->cancelAll(); });
     }
 
-    static HaylenResult setTimeScaleEntry(void* self, HaylenString tag, float scale, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "setTimeScale", {}}, [&] { static_cast<TweensProvider*>(self)->setTimeScale(haylen::core::ContractValues::fromC(tag), scale); });
+    static HaylenResult setTagTimeScaleEntry(void* self, HaylenString tag, float scale, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "setTagTimeScale", {}}, [&] { static_cast<TweensProvider*>(self)->setTagTimeScale(haylen::core::ContractValues::fromC(tag), scale); });
     }
 
-    static float getTimeScaleEntry(void* self, HaylenString tag) noexcept {
-        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "getTimeScale", {}}, [&]() noexcept { return static_cast<TweensProvider*>(self)->getTimeScale(haylen::core::ContractValues::fromC(tag)); });
+    static float getTagTimeScaleEntry(void* self, HaylenString tag) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "getTagTimeScale", {}}, [&]() noexcept { return static_cast<TweensProvider*>(self)->getTagTimeScale(haylen::core::ContractValues::fromC(tag)); });
     }
 
     static uint32_t getCountEntry(void* self) noexcept {
@@ -207,7 +207,7 @@ class TweensProvider {
     }
 
     [[nodiscard]] static const HaylenTweensTweensTable& getTable() noexcept {
-        static constexpr HaylenTweensTweensTable table{.animate = &TweensProvider::animateEntry, .animateTrack = &TweensProvider::animateTrackEntry, .cancel = &TweensProvider::cancelEntry, .complete = &TweensProvider::completeEntry, .pause = &TweensProvider::pauseEntry, .resume = &TweensProvider::resumeEntry, .restart = &TweensProvider::restartEntry, .reverse = &TweensProvider::reverseEntry, .seek = &TweensProvider::seekEntry, .setProgress = &TweensProvider::setProgressEntry, .setTweenTimeScale = &TweensProvider::setTweenTimeScaleEntry, .getState = &TweensProvider::getStateEntry, .cancelTag = &TweensProvider::cancelTagEntry, .play = &TweensProvider::playEntry, .overwrite = &TweensProvider::overwriteEntry, .completeTag = &TweensProvider::completeTagEntry, .pauseTag = &TweensProvider::pauseTagEntry, .resumeTag = &TweensProvider::resumeTagEntry, .cancelAll = &TweensProvider::cancelAllEntry, .setTimeScale = &TweensProvider::setTimeScaleEntry, .getTimeScale = &TweensProvider::getTimeScaleEntry, .getCount = &TweensProvider::getCountEntry};
+        static constexpr HaylenTweensTweensTable table{.animate = &TweensProvider::animateEntry, .animateTrack = &TweensProvider::animateTrackEntry, .cancel = &TweensProvider::cancelEntry, .complete = &TweensProvider::completeEntry, .pause = &TweensProvider::pauseEntry, .resume = &TweensProvider::resumeEntry, .restart = &TweensProvider::restartEntry, .reverse = &TweensProvider::reverseEntry, .seek = &TweensProvider::seekEntry, .setProgress = &TweensProvider::setProgressEntry, .setTweenTimeScale = &TweensProvider::setTweenTimeScaleEntry, .getState = &TweensProvider::getStateEntry, .cancelTag = &TweensProvider::cancelTagEntry, .play = &TweensProvider::playEntry, .overwrite = &TweensProvider::overwriteEntry, .completeTag = &TweensProvider::completeTagEntry, .pauseTag = &TweensProvider::pauseTagEntry, .resumeTag = &TweensProvider::resumeTagEntry, .cancelAll = &TweensProvider::cancelAllEntry, .setTagTimeScale = &TweensProvider::setTagTimeScaleEntry, .getTagTimeScale = &TweensProvider::getTagTimeScaleEntry, .getCount = &TweensProvider::getCountEntry};
         return table;
     }
 };

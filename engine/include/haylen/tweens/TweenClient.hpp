@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `681820835e09794ef34d2d2317293b2e5614f996f1b6a1f86a8186f2caeb03dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `fcb9584f93687218c971acfb1325e39701ede916dff315b40f0bdf39f4cdc5a5`.
 #pragma once
 
 #include <array>
@@ -54,8 +54,8 @@ class TweenClient final {
         if (table->isPlaying == nullptr) {
             return "the function \"isPlaying\"";
         }
-        if (table->isAlive == nullptr) {
-            return "the function \"isAlive\"";
+        if (table->isActive == nullptr) {
+            return "the function \"isActive\"";
         }
         if (table->isOwnerEnded == nullptr) {
             return "the function \"isOwnerEnded\"";
@@ -101,8 +101,8 @@ class TweenClient final {
         return table->isPlaying(self);
     }
 
-    [[nodiscard]] bool isAlive() const noexcept {
-        return table->isAlive(self);
+    [[nodiscard]] bool isActive() const noexcept {
+        return table->isActive(self);
     }
 
     [[nodiscard]] bool isOwnerEnded() const noexcept {
@@ -115,9 +115,9 @@ class TweenClient final {
         failure.check(code, kName, "advance");
     }
 
-    void complete(bool withCallbacks) const {
+    void complete(bool callbacks) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->complete(self, withCallbacks, failure.getError());
+        const HaylenResult code = table->complete(self, callbacks, failure.getError());
         failure.check(code, kName, "complete");
     }
 

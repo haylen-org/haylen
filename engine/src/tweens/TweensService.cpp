@@ -153,7 +153,7 @@ void TweensService::overwrite(HaylenHandle tween) {
 }
 
 void TweensService::completeTag(std::string_view tag, const TweensClient::Completion& options) {
-    tweens.completeTag(tag, options.withCallbacks);
+    tweens.completeTag(tag, {.callbacks = options.callbacks});
 }
 
 void TweensService::pauseTag(std::string_view tag) {
@@ -168,16 +168,16 @@ void TweensService::cancelAll() {
     tweens.cancelAll();
 }
 
-void TweensService::setTimeScale(std::string_view tag, float scale) {
+void TweensService::setTagTimeScale(std::string_view tag, float scale) {
     if (!std::isfinite(scale) || scale < 0.0F) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The time scale of a tag must be a finite number of 0 or more.");
     }
 
-    tweens.setTimeScale(tag, scale);
+    tweens.setTagTimeScale(tag, scale);
 }
 
-float TweensService::getTimeScale(std::string_view tag) noexcept {
-    return tweens.getTimeScale(tag);
+float TweensService::getTagTimeScale(std::string_view tag) noexcept {
+    return tweens.getTagTimeScale(tag);
 }
 
 std::uint32_t TweensService::getCount() noexcept {
@@ -185,7 +185,7 @@ std::uint32_t TweensService::getCount() noexcept {
 }
 
 void TweensService::forgetEnded() {
-    std::erase_if(started, [](const auto& entry) { return entry.second.tween.expired() || !entry.second.tween.lock()->isAlive(); });
+    std::erase_if(started, [](const auto& entry) { return entry.second.tween.expired() || !entry.second.tween.lock()->isActive(); });
 }
 
 HaylenHandle TweensService::keep(const std::shared_ptr<core::Tween>& tween, const std::shared_ptr<core::PropertyTween>& property) {
@@ -269,7 +269,7 @@ void TweensService::configure(core::PropertyTween& tween, const TweensClient::Op
 std::shared_ptr<core::Tween> TweensService::find(HaylenHandle tween) const {
     const auto found = started.find(tween);
     const std::shared_ptr<core::Tween> playing = found != started.end() ? found->second.tween.lock() : nullptr;
-    if (!playing || !playing->isAlive()) {
+    if (!playing || !playing->isActive()) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The tween {} ended or was never started.", tween));
     }
 
