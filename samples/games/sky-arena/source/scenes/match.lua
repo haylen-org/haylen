@@ -173,7 +173,7 @@ function Match:explain(dt)
     self.notice:set('title', {text = widgets.text('match.' .. (failure and 'failed' or state))})
     self.notice:set('code', {visible = state == 'invite', text = code or ''})
     local text = failure and 'failure.' .. failure or alone and 'match.waiting' or 'match.here'
-    self.notice:set('text', {visible = failure ~= nil or alone or companion ~= nil, text = widgets.text(text, {name = companion})})
+    self.notice:set('text', {visible = (failure or alone or companion) and true or false, text = widgets.text(text, {name = companion})})
     self.notice:set('busy', {visible = not failure})
     self.notice:command(failure and 'practice' or 'cancel', 'focus')
 end
