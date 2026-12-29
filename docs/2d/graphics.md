@@ -280,6 +280,17 @@ A pixel canvas, `graphics2d::PixelCanvas2D`, renders pixel art at a low resoluti
 
 A parallax layer, `graphics2d::Parallax2D`, scrolls a texture at its own rate as the camera moves, which suggests depth. It repeats its texture on either axis over the part of the world the camera sees, scrolls by itself over time and stops following the camera outside its limits. Its offset also moves static batches through `drawStatic`, so baked layers get parallax without baking again. The [camera](../lua-api/graphics2d.md#camera2d), [camera rig](../lua-api/graphics2d.md#camerarig2d), [pixel canvas](../lua-api/graphics2d.md#pixelcanvas2d) and [parallax](../lua-api/graphics2d.md#parallax2d) references describe every setting.
 
+A strip of scenery, such as hills whose top is clear, repeats across and never down, so its texture wraps on that axis alone:
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+
+-- With `wrap = 'repeat'` the bottom row of the picture would blend into its top edge and show as a thin line.
+local texture = assets.texture('scenery/hills.png', {filter = 'linear', wrapU = 'repeat'})
+local hills = graphics2d.newParallax(texture, {position = {0, -224}, scrollScale = {0.45, 1}, repeatX = true})
+```
+
 ## Draw order
 
 Every draw carries a `graphics2d::DrawOrder2D` with its `layer`, `depth`, `sortOffset`, `sortId`, `visibility` and `blend`. Inside a canvas, draws go by layer, lowest first. The function `pushLayerOffset` moves the layer of every draw of a scope, so a group of draws changes layer as one.

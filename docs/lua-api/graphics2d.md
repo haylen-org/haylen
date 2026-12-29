@@ -3134,7 +3134,7 @@ scene.push({
 | `position` | Vec2 | `{0, 0}` | Where the layer sits in the world while the camera shows the world origin. |
 | `size` | Vec2 | `{0, 0}` | The drawn size of one copy, or the size of the source when zero. |
 | `scrollScale` | Vec2 | `{1, 1}` | How much the layer follows the world on each axis. 1 moves with the world, 0 stays still on the screen, and values between look farther away. Values above 1 look closer than the world. |
-| `repeatX`, `repeatY` | boolean | `false` | Repeat the texture on that axis to fill the view. |
+| `repeatX`, `repeatY` | boolean | `false` | Repeat the texture on that axis to fill the view. A layer that repeats across alone takes a texture with `wrapU = 'repeat'`, never `wrap = 'repeat'`: a texture that wraps down too blends its bottom row into its top edge, which shows as a thin line over a strip of hills whose top is clear. A layer that repeats down alone takes `wrapV` for the same reason. |
 | `repeatSize` | Vec2 | `{0, 0}` | The distance between copies, or the drawn size when zero. |
 | `autoscroll` | Vec2 | `{0, 0}` | The world units per second that the layer scrolls by itself, such as drifting clouds. |
 | `limits` | Rect or nil | `nil` | The camera positions in world units where the layer scrolls. Outside them the layer stays as it was at the edge. |
