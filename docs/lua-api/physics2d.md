@@ -240,7 +240,7 @@ A world has many methods. This section describes those that step and read the wo
 
 | Topic | Members |
 | --- | --- |
-| Stepping and reading | [`world:step`](#worldstepdeltaseconds), [`world:wakeAll`](#worldwakeall), [`world:destroy`](#worlddestroy), [`world:newBodyList`](#worldnewbodylistbodies), [`world:readTransforms`](#worldreadtransformsbodies-buffer-first-interpolated), [`world:writeTransforms`](#worldwritetransformsbodies-buffer-first), [`world:stats`](#worldstats), [`world:stateHash`](#worldstatehash) and [`world:debugDraw`](#worlddebugdraworder) |
+| Stepping and reading | [`world:step`](#worldstepdeltaseconds), [`world:wakeAll`](#worldwakeall), [`world:destroy`](#worlddestroy), [`world:newBodyList`](#worldnewbodylistbodies), [`world:readTransforms`](#worldreadtransformsbodies-buffer-first-options), [`world:writeTransforms`](#worldwritetransformsbodies-buffer-first), [`world:stats`](#worldstats), [`world:stateHash`](#worldstatehash) and [`world:debugDraw`](#worlddebugdraworder) |
 | Bodies | [`world:addBody`](#worldaddbodyoptions) |
 | Joints | [`world:addJoint`](#worldaddjointtype-first-second-options) |
 | Characters | [`world:addCharacter`](#worldaddcharacteroptions) |
@@ -393,11 +393,11 @@ local crates = world:newBodyList()
 crates:add(world:addBody({shape = box, position = {0, 200}}))
 ```
 
-### world:readTransforms(bodies, buffer, first, interpolated)
+### world:readTransforms(bodies, buffer, first, options)
 
 Copies the `x`, `y` and `rotation` of every body of the [`BodyList2D`](#bodylist2d) `bodies` into a float buffer of [`haylen.collections`](collections.md#float-buffers). It writes three values for each body, in order, from the position `first`, which defaults to 1. Together with `SpriteBatch2D:writeFields` of [`haylen.graphics2d`](graphics2d.md), it keeps thousands of sprites on their bodies with two calls a frame, instead of one property read per body.
 
-With `interpolated` set to `true`, a world created with `interpolate` gives each body between its transforms of the last two steps. It blends them by [`haylen.interpolation()`](haylen.md#hayleninterpolation), like [`body:renderTransform()`](#bodyrendertransform).
+The table `options` is optional. With `interpolated` set to `true`, a world created with `interpolate` gives each body between its transforms of the last two steps. It blends them by [`haylen.interpolation()`](haylen.md#hayleninterpolation), like [`body:renderTransform()`](#bodyrendertransform).
 
 These errors can happen:
 
@@ -434,7 +434,7 @@ scene.push({
         world:step(step)
     end,
     update = function(self, dt)
-        world:readTransforms(crates, transforms, 1, true)
+        world:readTransforms(crates, transforms, 1, {interpolated = true})
         batch:writeFields(transforms, fields)
     end,
     render = function(self)

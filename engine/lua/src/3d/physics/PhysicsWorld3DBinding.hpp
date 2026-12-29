@@ -58,6 +58,8 @@ class PhysicsWorld3DBinding final {
     static void pushContact(lua_State* L, const haylen::physics3d::ContactEvent3D& contact);
 
   private:
+    static constexpr std::array<std::string_view, 1> kReadFields{"interpolated"};
+    [[nodiscard]] static bool readInterpolated(lua_State* L, int index);
     // The world objects of the state by the address of their world, held weakly, so a world that ended finds the object of its listeners.
     static constexpr const char* kWorlds = "haylen.physicsWorlds3D";
 

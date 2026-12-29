@@ -215,7 +215,7 @@ function ToyBin:sync()
     if #self.bodies == 0 then
         return
     end
-    self.world:readTransforms(self.bodies, self.transforms, 1, true)
+    self.world:readTransforms(self.bodies, self.transforms, 1, {interpolated = true})
     self.batch:writeFields(self.transforms, ToyBin.fields)
 end
 

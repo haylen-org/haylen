@@ -340,11 +340,20 @@ std::span<float> PhysicsWorld2DBinding::readTransformValues(lua_State* L, int in
     return values.subspan(static_cast<std::size_t>(first - 1));
 }
 
-// Copies `x`, `y` and `rotation` of every body of a list of the world into a float buffer with `readTransforms(bodies, buffer[, first[, interpolated]])`, blended between the last two steps by the interpolation of the frame clock when `interpolated` is `true`.
+bool PhysicsWorld2DBinding::readInterpolated(lua_State* L, int index) {
+    bool interpolated = false;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kReadFields})) {
+        fields->read("interpolated", interpolated);
+    }
+
+    return interpolated;
+}
+
+// Copies `x`, `y` and `rotation` of every body of a list of the world into a float buffer with `readTransforms(bodies, buffer[, first[, {interpolated = false}]])`, blended between the last two steps by the interpolation of the frame clock when `interpolated` is `true`.
 int PhysicsWorld2DBinding::readTransforms(lua_State* L) {
     const std::span<const haylen::physics2d::Body2D> bodies = readBodies(L, 2);
     std::optional<float> blend;
-    if (lua_toboolean(L, 5) != 0) {
+    if (readInterpolated(L, 5)) {
         blend = static_cast<float>(lua::Runtime::getEngine(L).getClock().getInterpolation());
     }
 

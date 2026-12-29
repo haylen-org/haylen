@@ -283,7 +283,7 @@ world.subSteps = 4
 
 A display that refreshes 120 or 144 times per second shows several frames for each fixed step of 60. A display at 50 frames per second skips steps. So bodies drawn where they are move in uneven jumps.
 
-Interpolation fixes this. A world created with `interpolate = true` records the transforms of the last two steps of every body that moved. It then draws each body between them, by the interpolation of the frame that [`haylen.interpolation()`](../lua-api/haylen.md#hayleninterpolation) returns. Read one body with [`body:renderTransform()`](../lua-api/physics2d.md#bodyrendertransform), which returns its blended `x`, `y` and `rotation`. Read thousands of bodies into a float buffer in one call with [`world:readTransforms(bodies, buffer, 1, true)`](../lua-api/physics2d.md#worldreadtransformsbodies-buffer-first-interpolated), whose bodies are a list of the world that [`world:newBodyList`](../lua-api/physics2d.md#worldnewbodylistbodies) makes and the engine reads in place.
+Interpolation fixes this. A world created with `interpolate = true` records the transforms of the last two steps of every body that moved. It then draws each body between them, by the interpolation of the frame that [`haylen.interpolation()`](../lua-api/haylen.md#hayleninterpolation) returns. Read one body with [`body:renderTransform()`](../lua-api/physics2d.md#bodyrendertransform), which returns its blended `x`, `y` and `rotation`. Read thousands of bodies into a float buffer in one call with [`world:readTransforms(bodies, buffer, 1, {interpolated = true})`](../lua-api/physics2d.md#worldreadtransformsbodies-buffer-first-options), whose bodies are a list of the world that [`world:newBodyList`](../lua-api/physics2d.md#worldnewbodylistbodies) makes and the engine reads in place.
 
 Slow motion needs interpolation on every display. The time scale never changes the length of a step, since steps of one length are what makes a simulation repeat exactly. So at a scale of `0.2`, a world of 60 steps per second steps 12 times in a second, and bodies drawn where they are move 12 times in it. With interpolation they glide between those steps.
 
@@ -314,7 +314,7 @@ scene.push({
         world:step(step)
     end,
     update = function(self, dt)
-        world:readTransforms(bodies, transforms, 1, true)
+        world:readTransforms(bodies, transforms, 1, {interpolated = true})
         batch:writeFields(transforms, {'x', 'y', 'rotation'})
     end,
     render = function(self)

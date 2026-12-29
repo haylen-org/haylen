@@ -458,7 +458,7 @@ end
 local places = collections.newFloatBuffer(7 * 64)
 
 function Scene:update()
-    physics:readTransforms(crates, places, 1, true)
+    physics:readTransforms(crates, places, 1, {interpolated = true})
     world:writeTransforms(meshes, places)
 end
 ```

@@ -478,7 +478,7 @@ TEST(Physics3DTest, ReadsAndWritesTheTransformsOfManyBodiesThroughABuffer) {
         buffer = collections.newFloatBuffer(22)
         world:readTransforms(bodies, buffer, 2)
         smooth = collections.newFloatBuffer(21)
-        world:readTransforms(bodies, smooth, 1, true)
+        world:readTransforms(bodies, smooth, 1, {interpolated = true})
         buffer[16] = 9
         world:writeTransforms(bodies, buffer, 2)
     )");

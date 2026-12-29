@@ -52,6 +52,8 @@ class PhysicsWorld2DBinding final {
     [[nodiscard]] static haylen::physics2d::PhysicsWorld2D& check(lua_State* L);
 
   private:
+    static constexpr std::array<std::string_view, 1> kReadFields{"interpolated"};
+    [[nodiscard]] static bool readInterpolated(lua_State* L, int index);
     static constexpr std::array<std::string_view, 21> kBodyFields{"type", "shape", "sensor", "contactEvents", "persistEvents", "hitEvents", "sensorEvents", "sleepEvents", "position", "rotation", "linearVelocity", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "locks", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepVelocity"};
     static void pushBodyOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Body2D& body);
     [[nodiscard]] static lua::ObjectEvents& getEvents(lua_State* L, int worldIndex);

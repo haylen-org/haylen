@@ -1044,7 +1044,7 @@ Slow motion needs `interpolate` on every display. The time scale never changes t
 local world = physics3d.world(scene.world(self), {interpolate = true})
 
 function Scene:render()
-    self.world:readTransforms(self.crates, self.transforms, 1, true)
+    self.world:readTransforms(self.crates, self.transforms, 1, {interpolated = true})
 end
 ```
 

@@ -478,7 +478,7 @@ TEST_F(RenderWorld3DTest, PlacesInstancesFromTheTransformsOfBodiesInFramesThatAl
         end
         places = collections.newFloatBuffer(7 * 100)
         require('haylen.scene').push({update = function()
-            physics:readTransforms(bodies, places, 1, true)
+            physics:readTransforms(bodies, places, 1, {interpolated = true})
             world:writeTransforms(meshes, places)
         end})
     )");

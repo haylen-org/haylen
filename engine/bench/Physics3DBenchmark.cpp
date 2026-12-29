@@ -353,7 +353,7 @@ class Physics3DBenchmark final {
             end
             handOverPlaces = collections.newFloatBuffer(7 * 4000)
             function handOver()
-                handOverWorld:readTransforms(handOverBodies, handOverPlaces, 1, true)
+                handOverWorld:readTransforms(handOverBodies, handOverPlaces, 1, {interpolated = true})
                 handOverView:writeTransforms(handOverMeshes, handOverPlaces)
             end
             function handOverWake()

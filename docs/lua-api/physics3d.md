@@ -426,9 +426,9 @@ local crates = world:newBodyList()
 crates:add(world:addBody({shape = box, position = {0, 2, 0}}))
 ```
 
-### world:readTransforms(bodies, buffer, first, interpolated)
+### world:readTransforms(bodies, buffer, first, options)
 
-Copies the position and rotation of every body of the [`BodyList3D`](#bodylist3d) `bodies` into the `FloatBuffer` `buffer`, seven floats for each body in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. With `interpolated` set to `true` in a world made with `interpolate`, the transforms lie between the last two steps by the interpolation of the frame clock. One call syncs thousands of models with their bodies, without a call of Lua for each body.
+Copies the position and rotation of every body of the [`BodyList3D`](#bodylist3d) `bodies` into the `FloatBuffer` `buffer`, seven floats for each body in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. The table `options` is optional. With `interpolated` set to `true` in a world made with `interpolate`, the transforms lie between the last two steps by the interpolation of the frame clock. One call syncs thousands of models with their bodies, without a call of Lua for each body.
 
 - A list of another world raises `This list of bodies belongs to another 3D physics world.`.
 - A body of the list that was destroyed raises `Body transforms need live bodies of this world.`.
@@ -439,7 +439,7 @@ Copies the position and rotation of every body of the [`BodyList3D`](#bodylist3d
 local transforms = collections.newFloatBuffer(#self.crates * 7)
 
 function Scene:update()
-    self.world:readTransforms(self.crates, transforms, 1, true)
+    self.world:readTransforms(self.crates, transforms, 1, {interpolated = true})
     self.view:writeTransforms(self.meshes, transforms)
 end
 ```

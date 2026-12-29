@@ -185,7 +185,7 @@ flock:add(tree:add({}))
 
 ### tree:writeTransforms(nodes, buffer, first)
 
-Sets the local position and rotation of every node of the [`NodeList3D`](#nodelist3d) `nodes` from the `FloatBuffer` `buffer`, seven floats for each node in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. A rotation is normalized. The layout is the one of [`world:readTransforms`](physics3d.md#worldreadtransformsbodies-buffer-first-interpolated) of 3D physics.
+Sets the local position and rotation of every node of the [`NodeList3D`](#nodelist3d) `nodes` from the `FloatBuffer` `buffer`, seven floats for each node in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. A rotation is normalized. The layout is the one of [`world:readTransforms`](physics3d.md#worldreadtransformsbodies-buffer-first-options) of 3D physics.
 
 - A list of another tree raises `This list of nodes belongs to another 3D node tree.`, a node of the list that was destroyed raises `The node was destroyed.`, and a place or a rotation that no node can hold raises the sentence of [Properties](#properties), before any node moves.
 - A buffer without seven values for each node from `first` raises `The transforms of 3D nodes take seven floats for each node.`.

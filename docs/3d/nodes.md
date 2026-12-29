@@ -488,7 +488,7 @@ print(spark.valid, crate.position.y, crate.data.coins)
 
 ## Moving many nodes at once
 
-Some apps simulate many objects themselves, such as a flock of birds. They can move all the nodes in one call. Write the position and the rotation of each node into a [float buffer](../lua-api/collections.md#float-buffers), seven values per node, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of the rotation, and call `tree:writeTransforms(nodes, buffer)` with a list of the nodes that `tree:newNodeList()` makes and the engine reads in place. To read where they ended up, `tree:readWorldTransforms(nodes, buffer)` fills a buffer with the world positions and rotations in the same layout. The layout is the one of [`world:readTransforms`](../lua-api/physics3d.md#worldreadtransformsbodies-buffer-first-interpolated) of 3D physics, so one buffer carries bodies to nodes.
+Some apps simulate many objects themselves, such as a flock of birds. They can move all the nodes in one call. Write the position and the rotation of each node into a [float buffer](../lua-api/collections.md#float-buffers), seven values per node, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of the rotation, and call `tree:writeTransforms(nodes, buffer)` with a list of the nodes that `tree:newNodeList()` makes and the engine reads in place. To read where they ended up, `tree:readWorldTransforms(nodes, buffer)` fills a buffer with the world positions and rotations in the same layout. The layout is the one of [`world:readTransforms`](../lua-api/physics3d.md#worldreadtransformsbodies-buffer-first-options) of 3D physics, so one buffer carries bodies to nodes.
 
 ```lua
 local collections = require('haylen.collections')

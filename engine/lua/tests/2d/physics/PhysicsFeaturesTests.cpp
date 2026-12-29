@@ -287,7 +287,7 @@ TEST_F(PhysicsFeatures2DTest, TunesWorldsAndReadsTheirState) {
     EXPECT_EQ(lua("local stats = tuned:stats() return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. tostring(stats.stepMilliseconds >= 0) .. ' ' .. tostring(stats.contacts >= 1) .. ' ' .. tuned.activeBodyCount"), "2 1 true true 1");
     EXPECT_EQ(lua("local hash = tuned:stateHash() return math.type(hash) .. ' ' .. tostring(hash == tuned:stateHash())"), "integer true");
     EXPECT_EQ(lua("local position, rotation = crate:renderTransform() return tostring(math.abs(position.y - crate.y) < 20) .. ' ' .. tostring(rotation ~= nil)"), "true true");
-    EXPECT_EQ(lua("local buffer = require('haylen.collections').newFloatBuffer(3) tuned:readTransforms(tuned:newBodyList({crate}), buffer, 1, true) return tostring(math.abs(buffer:get(2) - crate.y) < 20)"), "true");
+    EXPECT_EQ(lua("local buffer = require('haylen.collections').newFloatBuffer(3) tuned:readTransforms(tuned:newBodyList({crate}), buffer, 1, {interpolated = true}) return tostring(math.abs(buffer:get(2) - crate.y) < 20)"), "true");
     EXPECT_EQ(lua("tuned:wakeAll() return crate.awake"), "true");
 
     // A predicted throw ends at the floor it would hit.
@@ -313,7 +313,7 @@ TEST_F(PhysicsFeatures2DTest, TunesWorldsAndReadsTheirState) {
     EXPECT_NE(lua("physics2d.world(nodes.newWorld(), {threads = 0})").find("at least one thread"), std::string::npos);
     EXPECT_NE(lua("tuned.maxLinearSpeed = -1").find("A physics speed needs to be finite and zero or more."), std::string::npos);
     EXPECT_NE(lua("physics2d.world(nodes.newWorld(), {warp = 1})").find("Unknown option \"warp\""), std::string::npos);
-    EXPECT_NE(lua("local other = nodes.newWorld() local plain = physics2d.world(other) plain:readTransforms(plain:newBodyList(), require('haylen.collections').newFloatBuffer(3), 1, true)").find("interpolation"), std::string::npos);
+    EXPECT_NE(lua("local other = nodes.newWorld() local plain = physics2d.world(other) plain:readTransforms(plain:newBodyList(), require('haylen.collections').newFloatBuffer(3), 1, {interpolated = true})").find("interpolation"), std::string::npos);
 }
 
 TEST_F(PhysicsFeatures2DTest, ChangesBodiesAndJointsWhileRunning) {
