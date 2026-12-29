@@ -18,6 +18,8 @@ The headers of `engine/include/haylen/port/`, in the namespace `haylen::port`, a
 
 A name that a reference page or a guide documents is public. A name that no page documents is not public, even when Lua can reach it, such as a metatable in the registry.
 
+The promise holds for source code. A closed plugin that ships its engine part as a prebuilt binary names the version of the plugin contract that built it, and the preparation of an app takes the binary only with an engine of that version, so its author builds the same source again for a new version of the contract, as the [plugin guide](../platform/plugins.md) describes.
+
 ## What is internal
 
 Everything under `engine/src/` is internal. That includes the headers of the built-in plugins kept there, the launch stack of `engine/src/platform/`, the player and the service window of `engine/src/runtime/`, the SDL platform layer of `engine/src/runtime/sdl/`, the GPU devices of `engine/src/gpu/`, and the wire formats that only the engine and the content tool read. Internal code changes freely, and apps never include it or rely on it.
@@ -125,9 +127,9 @@ Each platform decides on its own when a person grants a capability, such as the 
 ### Value types
 
 - Enums cross into Lua as their `camelCase` string names, each the C++ value with a lowercase first letter, from the one table of names of the enum, its `core::EnumNames` specialization. So a new value is a new name, and the names keep their meaning. A string option that picks one of a set of values is such an enum.
-- One state is one property. When several setters or booleans describe states that exclude each other, so some of their combinations contradict each other or one of them is ignored while another is on, they are one property with an enum of the common names of its states, such as the `timeSource` of a tween, `'scaled'`, `'unscaled'` or `'fixedStep'`, instead of `unscaled` and `fixedStep`, which a tween on fixed steps would ignore. Options that combine freely stay separate booleans, such as `flipX` and `flipY`, and a choice between two states that nothing else touches stays one boolean, such as the `unscaled` of a timer.
+- One state is one property. When several setters or booleans describe states that exclude each other, so some of their combinations contradict each other or one of them is ignored while another is on, they are one property with an enum of the common names of its states, such as the `timeSource` of a tween, `'scaled'`, `'unscaled'` or `'fixedStep'`, instead of `unscaled` and `fixedStep`, which a tween on fixed steps would ignore. Options that combine freely stay separate booleans, such as `flipHorizontal` and `flipVertical`, and a choice between two states that nothing else touches stays one boolean, such as the `unscaled` of a timer.
 - Colors, vectors and rectangles take every form that the [math reference](../lua-api/math.md) lists, such as `'#AARRGGBB'`, `{x, y}` and `{x, y, width, height}`, everywhere a function takes one.
-- Numbers keep their units across modules: seconds for time, radians for angles, design units for positions on the screen and in 2D, meters for every distance, size and position of 3D, and pixels for textures. The pages of the conventions of [2D](../2d/coordinates.md) and [3D](../3d/coordinates.md) list the axes, the turns and the other units.
+- Numbers keep their units across modules: seconds for time, radians for angles and for the hue of a color, design units for positions on the screen and in 2D, meters for every distance, size and position of 3D, and pixels for textures. The pages of the conventions of [2D](../2d/coordinates.md) and [3D](../3d/coordinates.md) list the axes, the turns and the other units.
 - Names that cross into Lua are `camelCase`, and types are `PascalCase`. C++ accessors become Lua properties without their `get` and `set` prefixes, as the naming rules of `AGENTS.md` describe.
 
 ### Errors
@@ -181,13 +183,19 @@ No public name takes a word outside these, such as `registerType`, `init`, `onLo
 
 Only the engine takes the prefix `haylen.`. The plugin set refuses it for a plugin of an app with a sentence that names the plugin, and a plugin that replaces a part of the engine provides or wraps its `haylen.` service under an id of its own, as the [plugins guide](../core/plugins.md#ids) describes.
 
+What an app or a plugin adds by name to a registry of the engine keeps its name when a later version of the engine takes the same one:
+
+- An easing, a component type and a transition effect of an app answers its short name before a built-in one, until its connection ends. The built-in one always answers its full name, such as `haylen.quadOut` or `haylen.fade`.
+- An event, an asset type, an interpolator and a motion that a later version of the engine adds is known to scripts by its full name alone, `haylen.<name>`, so a short name that a script already uses keeps its meaning.
+- Nothing that an app or a plugin adds starts with `haylen.`, and two things that apps and plugins add under one name stay an error, which names it.
+
 ### The verbs of the Lua API
 
 | Meaning | Verb | Example |
 | --- | --- | --- |
 | Make a free object | `module.newX(options)` | `nodes.newWorld({owner = self})` |
 | Make a part of a parent | `parent:addX(options)` | `world:addBody{}` |
-| Make a value | a lowercase factory | `m.vec3(1, 2, 3)` |
+| Make a value | a lowercase factory. The constant directions, such as `m.up()`, the values read from another form, such as `m.fromAxisAngle` and `m.fromHex`, and the numbers of `m.random` are values too, so none of them takes `new` | `m.vec3(1, 2, 3)` |
 | End a free object | `destroy()` | `world:destroy()` |
 | End a part | `remove()` | `body:remove()` |
 | End a stream, a file, a socket or a window | `close()` | `socket:close()` |

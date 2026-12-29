@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "assets/ScriptedAsset.hpp"
+#include "haylen/core/BuiltInName.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -22,6 +23,7 @@ ScriptedType::ScriptedType(lua_State* L, int typeIndex, int ownerIndex, haylen::
     }
 
     name = lua::Stack::read<std::string>(L, -1);
+    haylen::core::BuiltInName::refuse(name);
     lua_pop(L, 1);
     extensions = readNames(L, table, "extensions");
     options = readNames(L, table, "options");

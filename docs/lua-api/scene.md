@@ -434,7 +434,9 @@ scene.push({name = 'title'})
 scene.replace({name = 'level'}, {duration = 0.6, effect = 'blinds', direction = 'up', color = '#FF203040'})
 ```
 
-Another effect that already has the name raises `Another transition effect already has the name "<name>". Give the effect another name.`, and a factory that returns no table raises `The factory of a transition effect must return the table of the effect.` when a change names the effect.
+An effect may take the name of a built-in one, such as `'fade'`. The changes that name `'fade'` then play yours until its connection ends, and `'haylen.fade'` always names the built-in one, which holds for the name of every built-in effect. A name of your own never starts with `haylen.`.
+
+Another effect of an app or a plugin that already has the name raises `Another transition effect already has the name "<name>". Give the effect another name.`, and a factory that returns no table raises `The factory of a transition effect must return the table of the effect.` when a change names the effect.
 
 ### Loading
 

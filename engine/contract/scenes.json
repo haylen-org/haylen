@@ -1398,7 +1398,7 @@
             {
               "name": "name",
               "type": "string",
-              "documentation": "The name of the effect, which no other effect holds."
+              "documentation": "The name of the effect, which no other effect of an app or a plugin holds and which never starts with `haylen.`. It answers before an effect of the engine with the same short name, which stays reachable as `haylen.<name>`."
             },
             {
               "name": "factory",

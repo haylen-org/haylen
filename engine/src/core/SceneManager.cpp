@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "core/NameSuccession.hpp"
+#include "haylen/core/BuiltInName.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/ExceptionText.hpp"
@@ -1463,7 +1464,11 @@ Connection SceneManager::addEffect(std::string name, EffectFactory factory, Life
 }
 
 std::shared_ptr<TransitionEffect> SceneManager::makeEffect(std::string_view name, const TransitionEffect::Options& options) const {
-    const auto found = effects.find(name);
+    auto found = effects.find(name);
+    if (found == effects.end() || !found->second->isConnected()) {
+        found = effects.find(BuiltInName::write(name));
+    }
+
     if (found == effects.end() || !found->second->isConnected() || found->second->blocked) {
         return nullptr;
     }

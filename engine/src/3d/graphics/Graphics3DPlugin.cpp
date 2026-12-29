@@ -93,6 +93,7 @@
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/BuiltInName.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
@@ -723,7 +724,7 @@ void Graphics3DPlugin::offerTransitions(core::Engine& engine) {
     const std::optional<gpu::Device::PixelFormat> depth = engine.getGraphics().getGpu().getCapabilities().getFormat(format).sample ? std::optional(format) : std::nullopt;
     for (const auto& [name, kind] : core::EnumNames<SceneTransition3D::Kind>::kNames) {
         // clang-format off
-        transitions.push_back(scenes->addEffect(std::string(name), [kind, depth](const core::TransitionEffect::Options& options) {
+        transitions.push_back(scenes->addEffect(core::BuiltInName::write(name), [kind, depth](const core::TransitionEffect::Options& options) {
             return std::make_shared<SceneTransition3D>(kind, options, depth);
         }));
         // clang-format on

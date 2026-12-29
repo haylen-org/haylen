@@ -25,6 +25,7 @@
 #include "haylen/2d/animation/SpriteAnimators2DClient.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/SceneTransition2D.hpp"
+#include "haylen/core/BuiltInName.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
@@ -118,7 +119,7 @@ void Graphics2DPlugin::offerEffects(core::Engine& engine) {
 
     for (const auto& named : core::EnumNames<SceneTransition2D::Kind>::kNames) {
         // clang-format off
-        effects.push_back(scenes->addEffect(std::string(named.first), [kind = named.second](const core::TransitionEffect::Options& options) {
+        effects.push_back(scenes->addEffect(core::BuiltInName::write(named.first), [kind = named.second](const core::TransitionEffect::Options& options) {
             return std::make_shared<SceneTransition2D>(kind, options);
         }));
         // clang-format on

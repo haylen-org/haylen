@@ -306,10 +306,10 @@ class SceneManager final {
 
     using EffectFactory = std::function<std::shared_ptr<TransitionEffect>(const TransitionEffect::Options& options)>;
 
-    // Names an effect that a renderer offers, such as `fade` of the 2D renderer, so a change asks for it by its name, as the transitions of Lua do. The name is taken until the connection or its owner ends. Throws `std::invalid_argument` for an empty name, a factory that is empty or a name that another effect holds.
+    // Names an effect that a renderer offers, such as `haylen.fade` of the 2D renderer, so a change asks for it by its name, as the transitions of Lua do. The renderers of the engine write their names in full, so an effect that an app names `fade` answers that name before them. The name is taken until the connection or its owner ends. Throws `std::invalid_argument` for an empty name, a factory that is empty or a name that another effect holds.
     Connection addEffect(std::string name, EffectFactory factory, Lifetime owner = {});
 
-    // Makes the effect of the name with the options, or returns nothing for a name that no effect holds or whose effect is blocked.
+    // Makes the effect of the name, or else the one of the engine with that short name, with the options, or returns nothing for a name that no effect holds or whose effect is blocked.
     [[nodiscard]] std::shared_ptr<TransitionEffect> makeEffect(std::string_view name, const TransitionEffect::Options& options) const;
 
     // Draws the effect of the transition for a view that has one. While the loading view fades out, the current view renders the view over the covered frame into an image of its own, and the effect blends that image over the covered frame of the screen.

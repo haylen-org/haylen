@@ -206,6 +206,7 @@ TEST_F(AssetsTest, LoadsAFileThatChangedWhileItLoadedAsItIsNow) {
 
 TEST_F(AssetsTest, ExplainsAssetTypesOfLuaThatCannotLoad) {
     EXPECT_NE(lua("assets.addType({name = 'texture', load = function() end})").find("The asset type \"texture\" belongs to the engine or to a plugin, so an asset type of Lua takes another name."), std::string::npos);
+    EXPECT_NE(lua("assets.addType({name = 'haylen.note', load = function() end})").find("which only the engine gives"), std::string::npos);
     EXPECT_NE(lua("assets.addType({name = 'note'})").find("The asset type \"note\" needs the function \"load\""), std::string::npos);
     EXPECT_NE(lua("assets.addType({load = function() end})").find("An asset type of Lua needs its \"name\""), std::string::npos);
     EXPECT_NE(lua("assets.addType({name = 'note', load = function() end, reload = 1})").find("The \"reload\" of the asset type \"note\" must be a function"), std::string::npos);

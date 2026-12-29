@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "core/kernel/LifetimesService.hpp"
+#include "haylen/core/BuiltInName.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/scenes/TransitionClient.hpp"
@@ -41,6 +42,7 @@ HaylenHandle EffectsService::add(std::string_view name, EffectFactoryClient fact
     const HaylenHandle handle = require().add(factory, owner);
     core::SceneManager::EffectFactory effects = [&drawing = *engine, factory](const core::TransitionEffect::Options& options) { return make(drawing, factory, options); };
     try {
+        core::BuiltInName::refuse(name);
         named.emplace(handle, stack.addEffect(std::string(name), std::move(effects), lifetimes->toLifetime(owner)));
     } catch (const std::invalid_argument& failure) {
         require().remove(handle);

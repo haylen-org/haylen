@@ -162,6 +162,34 @@ TEST(SceneTest, PlaysTheEffectsThatScriptsNameWithTheDirectionAndColorOfEachChan
     EXPECT_NE(fixture.lua("scene.pop({duration = 1, effect = 'blinds'})").find("unknown value 'blinds'"), std::string::npos);
 }
 
+// An effect that a script names after a built-in one answers the short name until its connection ends, and the full name always plays the built-in one.
+TEST(SceneTest, PlaysTheEffectOfAnAppBeforeTheBuiltInOneOfItsName) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        scene = require('haylen.scene')
+        made = 0
+        fade = scene.addEffect('fade', function()
+            made = made + 1
+            return {render = function() end}
+        end)
+        scene.push({})
+    )");
+    // clang-format on
+    fixture.frames(1);
+    fixture.runLua("scene.push({}, {duration = 0.1, effect = 'fade'})");
+    fixture.frames(4, 0.1);
+    EXPECT_EQ(fixture.lua("return made"), "1");
+
+    fixture.runLua("scene.push({}, {duration = 0.1, effect = 'haylen.fade'})");
+    fixture.frames(4, 0.1);
+    fixture.runLua("fade:disconnect() scene.push({}, {duration = 0.1, effect = 'fade'})");
+    fixture.frames(4, 0.1);
+    EXPECT_EQ(fixture.lua("return made"), "1");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("scene.addEffect('haylen.fade', function() end)").find("which only the engine gives"), std::string::npos);
+}
+
 TEST(SceneTest, PlaysBuiltInEffectsWithBothScenesAlive) {
     test::LuaFixture fixture;
     // clang-format off
