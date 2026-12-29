@@ -166,6 +166,7 @@ class TextInputTests : HaylenUiTestCase() {
 
         device.pressBack()
         assertTrue("The keyboard stays open after the back button.", poll { !isKeyboardShown() })
+        waitForRest()
         waitForDiary().click()
         waitForKeyboard()
         var area = 0
@@ -195,9 +196,13 @@ class TextInputTests : HaylenUiTestCase() {
         assertTrue("The system refused the key ${KeyEvent.keyCodeToString(key)}.", device.pressKeyCode(key, held))
     }
 
-    // The keyboard that goes leaves the test sinking back over the next frames, so the tap waits for the field to lie where a person sees it come to rest.
-    private fun startTyping() {
+    // The keyboard that goes leaves the test sinking back over the next frames, so a tap waits for the fields to lie where a person sees them come to rest.
+    private fun waitForRest() {
         assertTrue("The address field does not come back to its place after the keyboard hid.", poll { shownBounds(element(FIELD)) == rest })
+    }
+
+    private fun startTyping() {
+        waitForRest()
         waitFor(FIELD).click()
         waitForKeyboard()
     }
