@@ -271,6 +271,7 @@ void SurfaceDrawer3D::drawSurface(const ViewState3D& view, const DrawItem3D& dra
     const gpu::Device::Pipeline pipeline = choosePipeline(view, mesh, material, meshState, bits);
     if (pipeline != applied.pipeline) {
         if (shared.leavesOut(pipeline)) {
+            pipelines.reportRefusal(variants.getSurfaceShader(material), meshState, bits, pipeline);
             return;
         }
 

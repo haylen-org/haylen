@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 
 namespace haylen::graphics3d {
@@ -175,6 +176,15 @@ bool SurfacePipelines3D::compilesAhead(core::FunctionRef<gpu::Device::Pipeline()
     const gpu::Device::Pipeline pipeline = make();
     shared.pipelineWaits.setPatient(patient);
     return shared.device.getGpu().getPipelineState(pipeline) == gpu::Device::PipelineState::Compiling;
+}
+
+void SurfacePipelines3D::reportRefusal(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, gpu::Device::Pipeline pipeline) {
+    if (shared.device.getGpu().getPipelineState(pipeline) != gpu::Device::PipelineState::Failed || !refusals.insert(pipeline.id).second) {
+        return;
+    }
+
+    const std::string name = variants.getVariant(shader, bits & SurfaceBits3D::kMeshVariantBits, meshState.adds ? SurfaceVariants3D::Pass::Additive : SurfaceVariants3D::Pass::View);
+    core::Log::error("The graphics driver refused the surface shader \"{}\" in its variant \"{}\", so the surfaces that draw with it are missing from the picture. The error before this one gives the reason of the driver. Materials with fewer features, such as maps, blending or transmission, draw with smaller variants.", shader.getName(), name);
 }
 
 bool SurfacePipelines3D::isMeshPipelineReady(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const ViewState3D& view) {

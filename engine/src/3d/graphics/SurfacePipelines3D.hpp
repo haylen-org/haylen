@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 #include "3d/graphics/DrawBinder3D.hpp"
@@ -47,6 +48,8 @@ class SurfacePipelines3D final {
 
     // Whether the pipeline that a mesh would draw through was made before and is ready.
     [[nodiscard]] bool isMeshPipelineReady(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, const ViewState3D& view);
+    // Tells the developer once which surface shader and which variant of it the driver refused, after the reason that the device logged. Nothing happens for a pipeline that still compiles.
+    void reportRefusal(const graphics::Shader& shader, const MeshState3D& meshState, std::uint64_t bits, gpu::Device::Pipeline pipeline);
     [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint64_t bits, const Mesh3D& mesh, const ViewState3D& view, bool prepass, bool adds, const RenderState3D& render);
     [[nodiscard]] std::uint64_t getStateKey(std::uint64_t key, const RenderState3D& render);
     [[nodiscard]] gpu::Device::DepthStencil getDepthState(const RenderState3D& render) const noexcept;
@@ -101,6 +104,9 @@ class SurfacePipelines3D final {
 
     // The keys handed to the pipelines of render states that differ from the default.
     std::unordered_map<StateKey, std::uint64_t, StateKeyHash> stateKeys;
+
+    // The pipelines whose refusal the developer heard of.
+    std::unordered_set<std::uint64_t> refusals;
 };
 
 } // namespace haylen::graphics3d

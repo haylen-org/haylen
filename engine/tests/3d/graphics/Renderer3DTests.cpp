@@ -2858,8 +2858,14 @@ TEST_F(Renderer3DTest, ShowsNothingWhileThePipelinesOfItsSurfacesCompile) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// A driver that refuses the pipeline of a surface costs the draws of that surface alone: the view shows without them, no frame fails, and a surface with a pipeline of its own still draws.
+// A driver that refuses the pipeline of a surface costs the draws of that surface alone: the view shows without them, no frame fails, one line of the log names the shader, and a surface with a pipeline of its own still draws.
 TEST_F(Renderer3DTest, LeavesOutOnlyTheDrawsWhosePipelineTheDriverRefuses) {
+    int refusals = 0;
+    // clang-format off
+    test::LogListener listener([&refusals](core::Log::Level level, std::string_view line) {
+        refusals += level == core::Log::Level::Error && line.find("refused the surface shader \"mesh3d\"") != std::string_view::npos ? 1 : 0;
+    });
+    // clang-format on
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     getGpu().holdPipelines(true);
     renderWorldEachFrame();
@@ -2871,6 +2877,7 @@ TEST_F(Renderer3DTest, LeavesOutOnlyTheDrawsWhosePipelineTheDriverRefuses) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_FALSE(getRenderer().isCompilingPipelines());
     EXPECT_TRUE(fixture.engine().isFrameComplete());
+    EXPECT_EQ(refusals, 1);
     EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 0);
 
     static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.doubleSided = true})));
