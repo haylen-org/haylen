@@ -1,5 +1,6 @@
 package com.haylen.app.uitests
 
+import android.graphics.Rect
 import androidx.test.uiautomator.By
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,14 +28,16 @@ class NativeLayerTests : TestProjectCase() {
     @Test
     fun aViewFollowsItsNodeAndTakesTheFingerThatLandsOnIt() {
         expectCheck("The canvas of the plugin shows in its node")
+        val island = waitFor(ISLAND).visibleBounds
         tap("Over the view")
         expectCheck("A button over a view takes the pointer there")
 
         tap(ISLAND)
         expectCheck("A tap on a view reaches the plugin", containing = "\"video\"")
+        returnToStart(island)
 
         // The drag starts on the title of the lower card, a node of the GUI, so it scrolls the list.
-        val top = waitFor(ISLAND).visibleBounds.top
+        val top = island.top
         val title = waitFor(PAGE_TITLE).visibleBounds
         swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() - DRAG, DRAG_MILLISECONDS)
         val moved = poll {
@@ -48,16 +51,13 @@ class NativeLayerTests : TestProjectCase() {
     @Test
     fun aTapOnTheWebPageReachesThePlugin() {
         expectCheck("The page of the plugin shows in its node")
+        val island = waitFor(ISLAND).visibleBounds
         val title = waitFor(PAGE_TITLE).visibleBounds
         // The card with the code covers the button of the page on a small screen, where the web view still tells its place, so a drag brings the button above the card first.
         swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() - DRAG, DRAG_MILLISECONDS)
         reveal(PAGE_BUTTON, from = PAGE_TITLE).click()
 
-        // The checks leave a small screen together with the list, so the test drags the list back to read them.
-        waitUntil("The list does not come back to its start.") {
-            swipe(title.centerX(), title.centerY() - DRAG, title.centerX(), title.centerY(), DRAG_MILLISECONDS)
-            shownBounds(element(ISLAND_TITLE)) != null
-        }
+        returnToStart(island)
         expectCheck("A tap on a view reaches the plugin", containing = "\"page\"")
         saveScreenshot("native-layers-page")
     }
@@ -119,6 +119,17 @@ class NativeLayerTests : TestProjectCase() {
     private fun expectOrder(vararg expected: String) {
         waitUntil("The tree of the screen reader does not hold ${expected.joinToString { "\"$it\"" }} in the order of their cards.") {
             readingOrder().filter { it in expected }.distinct() == expected.toList()
+        }
+    }
+
+    // The checks and the views share one list, which a small screen shows in parts, so a test that read a check or went to the page drags the list back until the island lies where it lay as the test opened.
+    private fun returnToStart(island: Rect) {
+        waitUntil("The list does not come back to its start.") {
+            val returned = poll(REVEAL_TIMEOUT) { shownBounds(element(ISLAND)) == island }
+            if (!returned) {
+                swipe(island.centerX(), island.centerY(), island.centerX(), island.centerY() + DRAG, DRAG_MILLISECONDS)
+            }
+            returned
         }
     }
 
