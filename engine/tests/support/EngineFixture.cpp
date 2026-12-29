@@ -177,25 +177,56 @@ bool EngineFixture::frameUntil(const std::function<bool()>& condition, std::chro
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     const bool waitsPastErrors = development || engine().getError() != nullptr;
     while (!condition()) {
-        if (std::chrono::steady_clock::now() > deadline) {
+        if (std::chrono::steady_clock::now() > deadline || !playWaiting(waitsPastErrors)) {
             return false;
         }
-
-        const core::AppError* error = engine().getError();
-        if (error != nullptr && !waitsPastErrors) {
-            ADD_FAILURE() << "The app stopped with an error while the test waited: " << error->getMessage();
-            return false;
-        }
-
-        if (canTakeFrame()) {
-            play(1.0 / 60.0);
-        }
-
-        // The condition may read the engine that it holds, so a frame that ended the app throws before the condition runs again.
-        static_cast<void>(engine());
-        EventLoop::yield();
     }
 
+    return true;
+}
+
+bool EngineFixture::frameWithin(int most, const std::function<bool()>& condition) {
+    const bool waitsPastErrors = development || engine().getError() != nullptr;
+    auto deadline = std::chrono::steady_clock::now() + kCompileTimeout;
+    int completed = 0;
+    while (!condition()) {
+        if (completed >= most) {
+            return false;
+        }
+
+        if (std::chrono::steady_clock::now() > deadline) {
+            ADD_FAILURE() << "No frame completed within " << kCompileTimeout.count() << " seconds, after " << completed << " frames of the wait.";
+            return false;
+        }
+
+        waitUntilTheGpuTakesAFrame();
+        if (!playWaiting(waitsPastErrors)) {
+            return false;
+        }
+
+        if (engine().isFrameComplete()) {
+            ++completed;
+            deadline = std::chrono::steady_clock::now() + kCompileTimeout;
+        }
+    }
+
+    return true;
+}
+
+bool EngineFixture::playWaiting(bool waitsPastErrors) {
+    const core::AppError* error = engine().getError();
+    if (error != nullptr && !waitsPastErrors) {
+        ADD_FAILURE() << "The app stopped with an error while the test waited: " << error->getMessage();
+        return false;
+    }
+
+    if (canTakeFrame()) {
+        play(1.0 / 60.0);
+    }
+
+    // The condition of the wait may read the engine that it holds, so a frame that ended the app throws before the condition runs again.
+    static_cast<void>(engine());
+    EventLoop::yield();
     return true;
 }
 

@@ -672,7 +672,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         EXPECT_TRUE(fixture->frameUntil([this, &renderer] { return fixture->engine().isFrameComplete() && !renderer.isCapturing(); }, test::EngineFixture::kCompileTimeout)) << "The view never drew.";
     }
 
-    // The scene through the camera, captured in tiles of a size while the scene goes on drawing.
+    // The scene through the camera, captured in tiles of a size while the scene goes on drawing. Each tile draws until its effects hold still, at most `kMaxTileFrames` frames, and a capture that adapts its exposure draws the whole view before them.
     [[nodiscard]] graphics3d::Renderer3D::Capture captureScene(int width, int height, int tileSize) {
         std::optional<graphics3d::Renderer3D::Capture> captured;
         std::string failure;
@@ -686,7 +686,9 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
             }
         }, owner.getLifetime());
         // clang-format on
-        EXPECT_TRUE(fixture->frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); }, test::EngineFixture::kCompileTimeout)) << "The capture never finished.";
+        const int tiles = ((width + tileSize - 1) / tileSize) * ((height + tileSize - 1) / tileSize);
+        const int most = (tiles + 1) * graphics3d::Renderer3D::kMaxTileFrames;
+        EXPECT_TRUE(fixture->frameWithin(most, [&captured, &failure] { return captured.has_value() || !failure.empty(); })) << "The capture never finished within " << most << " frames.";
         EXPECT_TRUE(captured.has_value()) << failure;
         return captured.value_or(graphics3d::Renderer3D::Capture{.image = graphics::Image(width, height)});
     }

@@ -120,8 +120,11 @@ class EngineFixture {
     // The fixture plays frames through the player the way the platform does, and waits before each frame while the GPU still runs as many frames as the device keeps in flight.
     void frames(int count, double seconds = 1.0 / 60.0);
 
-    // Plays frames until the condition holds or the timeout passes. An app outside development that stops with an error while the test waits ends the wait at once with the message of the error as a failure, since nothing starts it again.
-    bool frameUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = std::chrono::seconds(10));
+    // Plays frames until the condition holds or the timeout passes, which by default leaves the time that the programs of a view take to compile. An app outside development that stops with an error while the test waits ends the wait at once with the message of the error as a failure, since nothing starts it again.
+    bool frameUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = kCompileTimeout);
+
+    // Plays frames until the condition holds, for work that ends after a count of frames, however long the machine takes for each. Returns false once that many frames completed without it. A frame that waits for a program completes nothing and counts for none, and the wait fails once no frame completed within `kCompileTimeout`.
+    bool frameWithin(int most, const std::function<bool()>& condition);
 
     // Plays frames on the engine itself until the condition holds or the timeout passes, so a restart or a launch that a frame asks for stays for the test to read instead of the player acting on it.
     bool frameEngineUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = std::chrono::seconds(10));
@@ -152,6 +155,9 @@ class EngineFixture {
     [[nodiscard]] std::unique_ptr<core::Application> createApplication();
     [[nodiscard]] static std::vector<std::string> getCommandLine(const Options& options);
     void play(double seconds);
+
+    // Plays a frame of a wait when the GPU takes one. Returns false when the app stopped with an error, which it reports as a failure unless the wait goes on past errors.
+    [[nodiscard]] bool playWaiting(bool waitsPastErrors);
     [[nodiscard]] bool canTakeFrame();
     void waitUntilTheGpuTakesAFrame();
 

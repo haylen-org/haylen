@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <vector>
@@ -90,12 +89,15 @@ class GpuLightProbeGrid3DTest : public test::Renderer3DFixture {
         static_cast<void>(into.add({.mesh = Mesh3D::create(fixture->engine().getGraphics(), Primitives3D::box({.size = size, .inward = inward})), .materials = {material}, .transform = placedAt(position)}));
     }
 
-    // Plays frames until the grids of every view rest and every surface draws. The light shows only once its programs compiled, which has a wait of its own, so the one for the light to settle says nothing of the compiler.
+    // The frames within which every grid of the tests rests. A pass of their rays fits a frame, and a grid rests after at most 448 passes, 400 that spread the light and 48 that average it.
+    static constexpr int kMostFrames = 500;
+
+    // Plays frames until the grids of every view rest and every surface draws. The light shows only once its programs compiled, which has a wait of its own, so the one for the light to settle says nothing of the compiler, and it counts frames, so a grid that never stops sending rays fails it on every machine and a slow machine does not.
     void rest() {
         fixture->frames(2);
         // clang-format off
         EXPECT_TRUE(fixture->frameUntil([this] { return !getRenderer().isAwaitingProbes() && fixture->engine().isFrameComplete(); }, test::EngineFixture::kCompileTimeout)) << "The light of the grids never showed.";
-        EXPECT_TRUE(fixture->frameUntil([this] { return !getRenderer().isCapturingProbes() && fixture->engine().isFrameComplete(); }, std::chrono::minutes(1))) << "The grids never came to rest.";
+        EXPECT_TRUE(fixture->frameWithin(kMostFrames, [this] { return !getRenderer().isCapturingProbes() && fixture->engine().isFrameComplete(); })) << "The grids never came to rest within " << kMostFrames << " frames.";
         // clang-format on
         fixture->frames(2);
         EXPECT_EQ(getRenderer().getStats().lightProbeRays, 0U);
