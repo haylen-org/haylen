@@ -203,14 +203,17 @@ class HaylenUiTestCase: XCTestCase {
     static let focusMoves = 24
     static let focusMoveTimeout: TimeInterval = 2
 
-    // Moves the focus of UIKit onto an element of the app, a control of a GUI or a native view, or of the system UI over it, pressing the arrow that points from the element that holds the focus toward it. An element that its area scrolled out of sight has no area, and the arrow goes down to it when a person reads it after the focused element and up otherwise.
+    // Moves the focus of UIKit onto an element of the app, a control of a GUI or a native view, or of the system UI over it, pressing the arrow that points from the element that holds the focus toward it. Where the focus comes back to an element, such as in a row above a target that is wider than its controls, the arrow of the other direction leaves that row. An element that its area scrolled out of sight has no area, and the arrow goes down to it when a person reads it after the focused element and up otherwise.
     func focus(_ target: XCUIElement, in root: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let remote = XCUIRemote.shared
+        var visited: [CGRect] = []
         for _ in 0..<Self.focusMoves where !target.hasFocus {
             let from = focusedFrame(in: root)
             let dx = target.frame.midX - from.midX
             let dy = target.frame.midY - from.midY
-            let across: XCUIRemote.Button = abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
+            let sideways = visited.contains(from) ? abs(dx) <= abs(dy) : abs(dx) > abs(dy)
+            visited.append(from)
+            let across: XCUIRemote.Button = sideways ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
             let direction = target.frame.isEmpty ? (isReadAfterFocus(target, in: root) ? .down : .up) : across
             remote.press(direction)
             let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in target.hasFocus || self.focusedFrame(in: root) != from }, object: nil)
