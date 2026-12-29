@@ -23831,12 +23831,13 @@ O Direct3D 12 recusa um passe de duas vistas quando o shader de pixel lê de que
 
 #### Description
 
-Numa placa lenta, o código que só está presente no shader já custa tempo, mesmo desligado por uma opção. No chão do Haylen Lanterns, na Apple TV, tirar o disfarce da repetição e a leitura das encostas baixa o custo de 20 para 12 ms por tela cheia no programa de medida.
+Numa placa lenta, o código que só está presente no shader já custa tempo, mesmo desligado por uma opção. No chão do Haylen Lanterns, na Apple TV, o disfarce da repetição e a leitura das encostas custam juntos uns 8 ms por tela cheia no programa de medida, mas hoje nenhuma opção do terreno desliga as encostas. Quanto um jogo ganha de verdade ainda não foi medido.
 
 A linguagem de shader ganha uma chave que não multiplica as variantes. No Metal, no Vulkan e no WebGPU, a parte desligada sai do programa quando ele é criado. No Direct3D e no OpenGL, o programa fica inteiro e lê a opção como hoje, com a mesma imagem.
 
 #### Acceptance criteria
 
+- [ ] Uma medida no jogo diz quanto a chave ganha, antes de a linguagem de shader mudar.
 - [ ] O compilador de shaders aceita a chave, e nenhum pacote cresce mais que alguns bytes.
 - [ ] O terreno liga e desliga as suas chaves pelas opções da superfície, e quem faz um app nunca dá nome a uma delas.
 - [ ] Um plugin faz o mesmo na sua superfície pela API pública.
