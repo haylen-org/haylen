@@ -429,6 +429,19 @@ Component* Gui::find(std::string_view id) const {
     return found != ids.end() ? found->second : nullptr;
 }
 
+bool Gui::isDisappearing(std::string_view id) const {
+    checkLiving();
+    return isDisappearingIn(*root, id);
+}
+
+bool Gui::isDisappearingIn(const Component& component, std::string_view id) {
+    if (std::ranges::any_of(component.departing, [id](const std::unique_ptr<Component>& child) { return child->id == id; })) {
+        return true;
+    }
+
+    return std::ranges::any_of(component.children, [id](const std::unique_ptr<Component>& child) { return isDisappearingIn(*child, id); });
+}
+
 std::optional<core::Json> Gui::getProperties(std::string_view id) const {
     const Component* component = find(id);
     if (component == nullptr) {
@@ -869,6 +882,7 @@ void Gui::draw(Context& context, const math::Rect2D& area, const Transform& pose
     context.getFocus().beginGui(*this);
     const math::Rect2D placed = area.translated(pose.offset);
     motions->advance(context);
+    motions->tellEnds(context);
     motions->setDrawnArea(placed);
 
     const StyleKey outerArea = setAreaConditions(context, placed);
@@ -890,6 +904,7 @@ void Gui::draw(Context& context, const math::Rect2D& area, const Transform& pose
         context.popReshape();
     }
 
+    motions->tellEnds(context);
     inspector.drawLayoutBounds(context, firstRecorded);
 
     root->noticeStoppedDrawing(context);

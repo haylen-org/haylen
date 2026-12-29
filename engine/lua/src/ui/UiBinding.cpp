@@ -376,9 +376,25 @@ void UiBinding::pruneHandlers(lua_State* L, int handlers, const haylen::ui::Gui&
     }
 
     for (const std::string& id : stale) {
+        keepLastHandler(L, handlers, id, gui);
+    }
+}
+
+// The table of a node that disappears keeps its handler of `transitionEnd`, which hears the end of the motion after the node left, and every other node that left loses its handlers.
+void UiBinding::keepLastHandler(lua_State* L, int handlers, const std::string& id, const haylen::ui::Gui& gui) {
+    if (!gui.isDisappearing(id)) {
         lua_pushnil(L);
         lua_setfield(L, handlers, id.c_str());
+        return;
     }
+
+    constexpr const char* kLast = haylen::ui::Component::TransitionEnded::kName.data();
+    lua_getfield(L, handlers, id.c_str());
+    lua_createtable(L, 0, 1);
+    lua_getfield(L, -2, kLast);
+    lua_setfield(L, -2, kLast);
+    lua_setfield(L, handlers, id.c_str());
+    lua_pop(L, 1);
 }
 
 // Makes the nodes of a table of handler tables by node id report the events every kind reports that their handlers answer, such as `press`.

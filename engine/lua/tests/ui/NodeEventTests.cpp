@@ -123,6 +123,32 @@ TEST_F(NodeEventTest, TellsTheEndOfADragWhoseSourceTheDropRemoves) {
     EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "drop:letter end:mail:letter:true");
 }
 
+// A node that leaves its GUI with a motion still hears its end, although its other handlers end with it, and a label that takes its place hears where the layout puts it.
+TEST_F(NodeEventTest, TellsThePlaceAndTheMotionsOfANodeToLua) {
+    // clang-format off
+    getFixture().lua(R"(
+        local ui = require('haylen.ui')
+        heard = {}
+        page = ui.mount(ui.column{id = 'list', padding = 20,
+            ui.label{id = 'leaving', text = 'Leaving', style = {transition = {duration = 0.1}, disappear = {opacity = 0}},
+                onHide = function() heard[#heard + 1] = 'hide' end,
+                onTransitionEnd = function(event) heard[#heard + 1] = event.property .. ':' .. tostring(event.cancelled) end},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(3);
+    // clang-format off
+    getFixture().lua(R"(
+        page:replaceChildren('list', {require('haylen.ui').card{id = 'fresh', width = 120, height = 40, onLayout = function(event)
+            local place = page:bounds('fresh')
+            heard[#heard + 1] = tostring(event.x == place.x and event.y == place.y) .. ':' .. event.width .. ':' .. event.height
+        end}})
+    )");
+    // clang-format on
+    frames(30);
+    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "true:120.0:40.0 opacity:false");
+}
+
 // A click reaches a C++ listener by its type and a Lua handler as the table of its fields, and once both heard a few clicks, a click costs no allocation more than a click on an empty spot.
 TEST_F(NodeEventTest, DeliversAClickWithoutAllocating) {
     // clang-format off

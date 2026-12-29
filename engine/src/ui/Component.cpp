@@ -157,6 +157,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<LongPressed>().event<ViewEntered>().event<ViewLeft>().event<Swiped>().event<PinchStarted>().event<Pinched>().event<PinchEnded>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
     builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>().event<DragEnded>();
     builder.event<LaidOut>();
+    builder.event<TransitionEnded>();
 }
 
 void Component::readAnchor(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -1344,6 +1345,7 @@ void Component::drawDeparting(Context& context) {
     }
 
     focus.suspendTargets(suspended);
+    motions->tellEnds(context);
     std::erase_if(departing, [this](const std::unique_ptr<Component>& child) { return motions->hasDeparted(*child); });
 }
 

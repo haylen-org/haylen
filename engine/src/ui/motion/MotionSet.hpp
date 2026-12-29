@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "haylen/math/Rect2D.hpp"
@@ -52,7 +53,7 @@ class MotionSet final {
     [[nodiscard]] const ResolvedStyle* findHeldStyle(const Component& node) const noexcept;
 
     // Ends the motion of the style of a node at its target, such as when the theme changes, which moves the whole UI by its own transition.
-    void stopStyle(Component& node) noexcept;
+    void stopStyle(Component& node);
 
     // Slides a node from where it drew, an offset and a scale from its new place, to its new place.
     void moveLayout(Component& node, math::Vec2 offset, math::Vec2 scale, const Transition& transition, bool reduced);
@@ -80,6 +81,9 @@ class MotionSet final {
     void advance(Context& context);
 
     [[nodiscard]] Visual getVisual(const Component& node) const noexcept;
+
+    // Hands the nodes that listen the ends of their motions since the last call, those that finished and those that a new motion or a change of the theme broke off.
+    void tellEnds(Context& context);
 
     // How many nodes move.
     [[nodiscard]] std::size_t getRunningCount() const noexcept;
@@ -156,6 +160,7 @@ class MotionSet final {
         std::vector<float> value;
         std::vector<float> velocity;
         std::vector<float> previousVelocity;
+        std::vector<float> previousEnd;
         LayoutMotion layout;
         std::optional<Flight> flight;
         bool styleMoving = false;
@@ -167,6 +172,22 @@ class MotionSet final {
         bool departed = false;
     };
 
+    // The end of a motion of a node that listens: the property that moved with its part, both named by the description of the kind, and whether it was broken off.
+    struct End {
+        Component* node = nullptr;
+        std::string_view property;
+        std::string_view part;
+        bool cancelled = false;
+    };
+
+    // The name of the slide of the layout among the names of the properties.
+    static constexpr std::string_view kLayoutName = "layout";
+
+    [[nodiscard]] static End describeEnd(Component& node, const Channel& channel, bool cancelled);
+
+    // Lists the motions of the style before the last change that the new ones do not carry on to the same target, before the ends that the change itself brought.
+    void addBrokenEnds(Slot& slot, std::size_t firstEnd);
+    [[nodiscard]] static bool carriesOn(const Slot& slot, const Channel& broken) noexcept;
     [[nodiscard]] Slot& acquire(Component& node);
     [[nodiscard]] Slot* findSlot(const Component& node) const noexcept;
     void addStyleChannels(Slot& slot, std::size_t part, bool reduced);
@@ -184,6 +205,7 @@ class MotionSet final {
 
     std::vector<std::unique_ptr<Slot>> slots;
     std::vector<std::uint32_t> freeSlots;
+    std::vector<End> ends;
     std::vector<float> fromNumbers;
     std::vector<float> toNumbers;
     math::Rect2D drawnArea;

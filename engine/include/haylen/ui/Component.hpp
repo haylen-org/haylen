@@ -223,6 +223,7 @@ class Component {
         EnterView,
         LeaveView,
         Layout,
+        TransitionEnd,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -602,6 +603,19 @@ class Component {
 
         static void describe(core::TypeBuilder<LaidOut>& type) {
             type.name("ComponentLaidOut").category(core::TypeDescriptor::Category::Event).field<&LaidOut::x>("x").field<&LaidOut::y>("y").field<&LaidOut::width>("width").field<&LaidOut::height>("height");
+        }
+    };
+
+    // A transition of the node ended: the property that moved, as `transition` of its style names it, or `layout` for the slide to a new place under `animateLayout`, with the part of the node that it belongs to, which is empty for the node itself. A transition that another one, a change of the theme or a style without it broke off before its end is cancelled.
+    struct TransitionEnded {
+        static constexpr std::string_view kName = "transitionEnd";
+
+        std::string property;
+        std::string part;
+        bool cancelled = false;
+
+        static void describe(core::TypeBuilder<TransitionEnded>& type) {
+            type.name("ComponentTransitionEnded").category(core::TypeDescriptor::Category::Event).field<&TransitionEnded::property>("property").field<&TransitionEnded::part>("part").field<&TransitionEnded::cancelled>("cancelled");
         }
     };
 
@@ -1517,7 +1531,7 @@ template <> struct EnumNames<ui::Component::Swiped::Direction> : EnumTable<ui::C
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 30> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}}};
+    static constexpr std::array<Entry, 31> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}, {"transitionEnd", Value::TransitionEnd}}};
 };
 
 } // namespace haylen::core

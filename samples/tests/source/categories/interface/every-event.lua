@@ -32,10 +32,11 @@ EveryEvent.events = {
     {name = 'open', how = 'Open the choice of the harbor.'},
     {name = 'close', how = 'Pick a harbor or press outside.'},
     {name = 'layout', how = 'Press Grow.'},
+    {name = 'transitionEnd', how = 'Press Grow and wait until it rests.'},
 }
 
 -- The values of an event that a row shows, in this order, where an event has them.
-EveryEvent.values = {'x', 'y', 'deltaX', 'deltaY', 'offset', 'maximum', 'scale', 'rotation', 'speed', 'direction', 'button', 'clicks', 'hovered', 'inside', 'width', 'height', 'cancelled', 'device'}
+EveryEvent.values = {'x', 'y', 'deltaX', 'deltaY', 'offset', 'maximum', 'scale', 'rotation', 'speed', 'direction', 'button', 'clicks', 'hovered', 'inside', 'width', 'height', 'property', 'cancelled', 'device'}
 
 function EveryEvent:enter()
     self:frame{
@@ -75,7 +76,7 @@ function EveryEvent:things()
             self:hearing(ui.combo{id = 'harbor', items = {{id = 'north', text = 'North harbor'}, {id = 'south', text = 'South harbor'}}, selected = 'north', accessibilityLabel = 'Harbor'}, {'open', 'close'}),
         }),
         layout.section('A button that grows', {
-            self:hearing(ui.button{id = 'grow', text = 'Grow', width = layout.grown(160), style = {transition = {duration = 0.3}}, onClick = function() self:grow() end}, {'layout'}),
+            self:hearing(ui.button{id = 'grow', text = 'Grow', width = layout.grown(160), style = {transition = {duration = 0.3}}, onClick = function() self:grow() end}, {'layout', 'transitionEnd'}),
         }),
     }
 end

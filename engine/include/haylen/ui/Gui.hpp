@@ -80,6 +80,9 @@ class Gui final {
     }
     [[nodiscard]] Component* find(std::string_view id) const;
 
+    // Whether a node of the id left the GUI and still moves to the look that its style disappears to, whose end it then reports as its last event.
+    [[nodiscard]] bool isDisappearing(std::string_view id) const;
+
     // The node of a handle, or nothing once the node left the GUI.
     [[nodiscard]] Component* findNode(NodeHandle handle) const {
         checkLiving();
@@ -263,6 +266,7 @@ class Gui final {
     static void collectIds(const Component& component, std::vector<std::string>& found);
     static void collectPreparations(Component& component, std::vector<Component*>& found);
     [[nodiscard]] static std::size_t countNodes(const Component& component);
+    [[nodiscard]] static bool isDisappearingIn(const Component& component, std::string_view id);
     [[nodiscard]] static std::optional<std::size_t> findDepth(const Component& component, const Component& target, std::size_t depth);
     [[nodiscard]] static math::Rect2D place(const Context& context, const Component& component, math::Vec2 size, const math::Rect2D& area);
 

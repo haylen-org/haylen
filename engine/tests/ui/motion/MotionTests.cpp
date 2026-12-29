@@ -151,6 +151,71 @@ TEST_F(MotionTest, KeepsADisappearingNodeUntilItsMotionEnds) {
     EXPECT_EQ(gui->getMotionCount(), 0U);
 }
 
+// Every transition of a node that somebody listens to tells its end once: finished, broken off by another target, or at once where reduced motion leaves it out. A transition that goes on to its target through another change of the style never ends in between.
+TEST_F(MotionTest, TellsTheEndOfEveryTransition) {
+    auto gui = mountButton(std::string(kLinear) + R"(, "pressed": {"opacity": 0.5}, "hovered": {"transform": {"scale": 1.2}})");
+    gui->listen("play", Component::Notice::TransitionEnd, true);
+    frames(2);
+    const math::Vec2 center = getBounds(*gui, "play").getCenter();
+    // clang-format off
+    const auto getEnds = [this] {
+        std::vector<std::string> ends;
+        for (const test::RecordedEvent& event : getEvents()) {
+            if (event.name == "transitionEnd") {
+                ends.push_back(event.value.at("property").get<std::string>() + (event.value.at("cancelled").get<bool>() ? ":cancelled" : ":finished"));
+            }
+        }
+
+        return ends;
+    };
+    // clang-format on
+
+    // The press changes the opacity while the scale of the hover still moves on to its target.
+    pointer(platform::Event::Type::MouseMove, center);
+    frames(4);
+    pointer(platform::Event::Type::MouseDown, center);
+    frames(4);
+    EXPECT_EQ(getEnds(), std::vector<std::string>{});
+    pointer(platform::Event::Type::MouseUp, center);
+    frames(2);
+    EXPECT_EQ(getEnds(), std::vector<std::string>{"opacity:cancelled"});
+    frames(kSettleFrames);
+    EXPECT_EQ(getEnds(), (std::vector<std::string>{"opacity:cancelled", "transform:finished", "opacity:finished"}));
+
+    clearEvents();
+    getFixture().device().setAccessibilitySettings({.reducedMotion = true});
+    frames(2);
+    pointer(platform::Event::Type::MouseMove, {20.0F, 20.0F});
+    frames(3);
+    EXPECT_EQ(getEnds(), std::vector<std::string>{"transform:finished"});
+}
+
+// A node that leaves its GUI tells the end of the motion that it disappears with as its last event, and a sibling the end of its slide to its new place.
+TEST_F(MotionTest, TellsTheEndOfADisappearanceAndOfASlide) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "id": "list", "padding": 200, "animateLayout": true, "children": [
+        {"kind": "label", "id": "leave", "text": "Leaving", "style": {)" + std::string(kLinear) + R"(, "disappear": {"opacity": 0}}},
+        {"kind": "label", "id": "stay", "text": "Stay"}
+    ]})");
+    // clang-format on
+    gui->listen("leave", Component::Notice::TransitionEnd, true);
+    frames(2);
+    gui->replaceChildren("list", core::Json::parse(R"([{"kind": "label", "id": "stay", "text": "Stay"}])"));
+    gui->listen("stay", Component::Notice::TransitionEnd, true);
+    EXPECT_TRUE(gui->isDisappearing("leave"));
+    frames(3);
+    EXPECT_EQ(countEvents("leave:transitionEnd"), 0U);
+
+    frames(kSettleFrames);
+    EXPECT_FALSE(gui->isDisappearing("leave"));
+    ASSERT_EQ(countEvents("leave:transitionEnd"), 1U);
+    ASSERT_EQ(countEvents("stay:transitionEnd"), 1U);
+    for (const test::RecordedEvent& event : getEvents()) {
+        const core::Json expected{{"property", event.id == "leave" ? "opacity" : "layout"}, {"part", ""}, {"cancelled", false}};
+        EXPECT_EQ(event.value, expected) << event.id;
+    }
+}
+
 // A node with a look to appear from moves from it to its style the first time it shows.
 TEST_F(MotionTest, MovesANewNodeFromItsLookToAppearFrom) {
     auto gui = mountButton(std::string(kLinear) + R"(, "appear": {"opacity": 0})");

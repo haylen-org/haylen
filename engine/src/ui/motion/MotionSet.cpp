@@ -4,6 +4,8 @@
 #include <cmath>
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 
 #include "haylen/math/Easing.hpp"
 #include "haylen/ui/Component.hpp"
@@ -29,6 +31,11 @@ bool MotionSet::moveStyle(Component& node, const ResolvedStyle& onScreen, const 
 
     slot.previous = slot.channels;
     slot.previousVelocity = slot.velocity;
+    const bool heard = node.isListening(Component::Notice::TransitionEnd);
+    if (heard) {
+        slot.previousEnd = slot.end;
+    }
+
     slot.channels.clear();
     slot.start.clear();
     slot.end.clear();
@@ -39,9 +46,14 @@ bool MotionSet::moveStyle(Component& node, const ResolvedStyle& onScreen, const 
         slot.target = target;
     }
 
+    const std::size_t firstEnd = ends.size();
     for (std::size_t part = 0; part < target.getParts().size(); ++part) {
         addStyleChannels(slot, part, reduced);
         addPropertyChannels(slot, part, reduced);
+    }
+
+    if (heard) {
+        addBrokenEnds(slot, firstEnd);
     }
 
     slot.held = false;
@@ -56,9 +68,45 @@ bool MotionSet::moveStyle(Component& node, const ResolvedStyle& onScreen, const 
     return slot.styleMoving;
 }
 
+MotionSet::End MotionSet::describeEnd(Component& node, const Channel& channel, bool cancelled) {
+    const KindDescriptor& kind = node.getKindDescriptor();
+    const std::string_view property = channel.styleProperty ? std::string_view(kind.getStyleProperties()[*channel.styleProperty].name) : core::EnumNames<Transition::Property>::name(channel.property);
+    const std::string_view part = channel.part > 0 ? std::string_view(kind.getParts()[channel.part - 1U]) : std::string_view();
+    return {.node = &node, .property = property, .part = part, .cancelled = cancelled};
+}
+
+bool MotionSet::carriesOn(const Slot& slot, const Channel& broken) noexcept {
+    const auto next = std::ranges::find_if(slot.channels, [&broken](const Channel& entry) { return entry.part == broken.part && entry.property == broken.property && entry.styleProperty == broken.styleProperty && entry.count == broken.count; });
+    if (next == slot.channels.end()) {
+        return false;
+    }
+
+    const std::span<const float> before = std::span<const float>(slot.previousEnd).subspan(broken.first, broken.count);
+    return std::ranges::equal(before, std::span<const float>(slot.end).subspan(next->first, next->count));
+}
+
+void MotionSet::addBrokenEnds(Slot& slot, std::size_t firstEnd) {
+    for (const Channel& broken : slot.previous) {
+        if (broken.progress.running && !carriesOn(slot, broken)) {
+            ends.insert(ends.begin() + static_cast<std::ptrdiff_t>(firstEnd), describeEnd(*slot.node, broken, true));
+            ++firstEnd;
+        }
+    }
+}
+
+void MotionSet::tellEnds(Context& context) {
+    for (const End& end : ends) {
+        context.emit(*end.node, Component::TransitionEnded{.property = std::string(end.property), .part = std::string(end.part), .cancelled = end.cancelled});
+    }
+
+    ends.clear();
+}
+
+// A property whose transition the reduced motion of the system leaves out takes its target at once, which ends its transition for a node that listens.
 void MotionSet::addStyleChannels(Slot& slot, std::size_t part, bool reduced) {
     ResolvedStyle::Part& from = slot.from.getParts()[part];
     ResolvedStyle::Part& to = slot.target.getParts()[part];
+    const bool heard = slot.node->isListening(Component::Notice::TransitionEnd);
     for (std::size_t index = 0; index < Transition::kPropertyCount; ++index) {
         const auto property = static_cast<Transition::Property>(index);
         const Transition* found = slot.target.findTransition(to, property);
@@ -67,7 +115,7 @@ void MotionSet::addStyleChannels(Slot& slot, std::size_t part, bool reduced) {
         }
 
         const Transition transition = reduced ? found->reduced(property) : *found;
-        if (transition.isInstant()) {
+        if (transition.isInstant() && !heard) {
             continue;
         }
 
@@ -81,6 +129,11 @@ void MotionSet::addStyleChannels(Slot& slot, std::size_t part, bool reduced) {
         }
 
         const Channel channel{.part = static_cast<std::uint16_t>(part), .property = property, .transition = transition};
+        if (transition.isInstant()) {
+            ends.push_back(describeEnd(*slot.node, channel, false));
+            continue;
+        }
+
         addChannel(slot, channel, fromNumbers, toNumbers);
 
         // The speed of the last morph ran along its own way, so the way of a new one starts at rest.
@@ -95,6 +148,7 @@ void MotionSet::addPropertyChannels(Slot& slot, std::size_t part, bool reduced) 
     const ResolvedStyle::Part& from = slot.from.getParts()[part];
     const ResolvedStyle::Part& to = slot.target.getParts()[part];
     const std::span<const StyleProperty> declared = slot.node->getKindDescriptor().getStyleProperties();
+    const bool heard = slot.node->isListening(Component::Notice::TransitionEnd);
     for (std::size_t index = 0; index < to.properties.size(); ++index) {
         const Transition* found = slot.target.findPropertyTransition(to, index);
         if (found == nullptr) {
@@ -102,7 +156,7 @@ void MotionSet::addPropertyChannels(Slot& slot, std::size_t part, bool reduced) 
         }
 
         const Transition transition = reduced ? found->reduced(Transition::Property::Color) : *found;
-        if (transition.isInstant()) {
+        if (transition.isInstant() && !heard) {
             continue;
         }
 
@@ -116,6 +170,11 @@ void MotionSet::addPropertyChannels(Slot& slot, std::size_t part, bool reduced) 
         }
 
         const Channel channel{.part = static_cast<std::uint16_t>(part), .styleProperty = static_cast<std::uint16_t>(index), .transition = transition};
+        if (transition.isInstant()) {
+            ends.push_back(describeEnd(*slot.node, channel, false));
+            continue;
+        }
+
         addChannel(slot, channel, fromNumbers, toNumbers);
     }
 }
@@ -162,10 +221,18 @@ const ResolvedStyle* MotionSet::findHeldStyle(const Component& node) const noexc
     return slot->heldMoving ? &slot->shown : &slot->from;
 }
 
-void MotionSet::stopStyle(Component& node) noexcept {
+void MotionSet::stopStyle(Component& node) {
     Slot* slot = findSlot(node);
     if (slot == nullptr) {
         return;
+    }
+
+    if (node.isListening(Component::Notice::TransitionEnd)) {
+        for (const Channel& channel : slot->channels) {
+            if (channel.progress.running) {
+                ends.push_back(describeEnd(node, channel, true));
+            }
+        }
     }
 
     slot->channels.clear();
@@ -182,11 +249,17 @@ void MotionSet::stopStyle(Component& node) noexcept {
 void MotionSet::moveLayout(Component& node, math::Vec2 offset, math::Vec2 scale, const Transition& transition, bool reduced) {
     Slot* existing = findSlot(node);
     const bool running = existing != nullptr && existing->layout.progress.running;
-    if (!running && offset == math::Vec2{} && scale == math::Vec2{1.0F, 1.0F}) {
+    const bool moved = offset != math::Vec2{} || scale != math::Vec2{1.0F, 1.0F};
+    if (!running && !moved) {
         return;
     }
 
-    if (reduced && transition.category == Transition::Category::Decorative) {
+    const bool leftOut = reduced && transition.category == Transition::Category::Decorative;
+    if (moved && (running || leftOut) && node.isListening(Component::Notice::TransitionEnd)) {
+        ends.push_back({.node = &node, .property = kLayoutName, .part = {}, .cancelled = running});
+    }
+
+    if (leftOut) {
         return;
     }
 
@@ -255,6 +328,7 @@ bool MotionSet::hasDeparted(const Component& node) const noexcept {
 }
 
 void MotionSet::release(Component& node) noexcept {
+    std::erase_if(ends, [&node](const End& end) { return end.node == &node; });
     if (Slot* slot = findSlot(node)) {
         releaseSlot(*slot);
     }
@@ -282,6 +356,7 @@ void MotionSet::advance(Context& context) {
 
 // A style that ends its motion draws its resolved style again, whose corners take their exact shapes, while a node that departs keeps the look it disappeared to until it leaves.
 void MotionSet::advanceSlot(Slot& slot, float delta) {
+    const bool heard = slot.node->isListening(Component::Notice::TransitionEnd);
     if (slot.styleMoving) {
         bool running = false;
         for (Channel& channel : slot.channels) {
@@ -295,6 +370,9 @@ void MotionSet::advanceSlot(Slot& slot, float delta) {
             scatterChannel(slot, channel);
             markNode(slot, channel);
             running = running || channel.progress.running;
+            if (heard && !channel.progress.running) {
+                ends.push_back(describeEnd(*slot.node, channel, false));
+            }
         }
 
         if (!running) {
@@ -307,6 +385,9 @@ void MotionSet::advanceSlot(Slot& slot, float delta) {
     if (slot.layout.progress.running) {
         LayoutMotion& layout = slot.layout;
         layout.progress = step(layout.transition, layout.elapsed, layout.start, layout.end, layout.value, layout.velocity, delta);
+        if (heard && !layout.progress.running) {
+            ends.push_back({.node = slot.node, .property = kLayoutName, .part = {}});
+        }
     }
 
     if (slot.departureStarted && !slot.styleMoving && !slot.layout.progress.running) {
