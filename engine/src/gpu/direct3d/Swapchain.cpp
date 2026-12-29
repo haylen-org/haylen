@@ -72,9 +72,6 @@ Swapchain::Swapchain(IDXGIFactory6& factory, IUnknown& presenter, const Surface&
     } else if (surface.transparent) {
         compose();
     }
-
-    // The first frame waits like every later one, so one frame at most waits to be shown from the start.
-    waitForFrame();
 }
 
 // The visual of a hosted surface belongs to the platform and outlives the swapchain, so it lets go of the buffers as the swapchain goes.

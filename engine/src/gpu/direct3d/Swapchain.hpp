@@ -21,7 +21,7 @@ class Swapchain final {
   public:
     static constexpr UINT kBufferCount = 3;
 
-    // The frames that wait to be shown at once, the fewest that DXGI allows, so input reaches the screen as soon as the display lets it.
+    // The frames that wait to be shown at once, the fewest that DXGI allows, so input reaches the screen as soon as the display lets it. The first frame takes no wait, so the place that it leaves free lets the CPU record a frame while the GPU finishes the one before it. With that place taken, a frame would begin only once the GPU finished the one before, and the time of both would add up.
     static constexpr UINT kFrameLatency = 1;
 
     // How long a frame waits for the display at most, the bound that the documentation of DXGI waits with, after which the frame goes on.
