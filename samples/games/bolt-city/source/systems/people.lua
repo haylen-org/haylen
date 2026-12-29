@@ -88,8 +88,10 @@ function People:update(dt)
             person:update(dt)
         end
     end
-    if self.city.player.car then
-        self:dodgeCar(self.city.player.car)
+    local car = self.city.player.car
+    if car then
+        local size = car.values.size
+        self:makeWay(car.position, car:forward(), size[1], size[3], math.max(0, car.ahead) * People.warning, car.speed > People.leapFrom)
     end
 end
 
@@ -101,22 +103,20 @@ function People:fearRobots()
     end
 end
 
--- Lets the people before a car leap to the side it leaves free, and keeps everybody out of it.
-function People:dodgeCar(car)
-    local forward = car:forward()
+-- Lets the people before a car at a place, of a width and a length, step to the side it leaves free, as far ahead as `sight` meters, and keeps everybody out of it. A fast car makes them leap and run.
+function People:makeWay(place, forward, width, length, sight, fast)
     local aside = m.vec3(-forward.z, 0, forward.x)
-    local reach = car.values.size[3] / 2 + math.max(0, car.ahead) * People.warning + 0.6
-    local half = car.values.size[1] / 2 + 0.55
-    self:eachNear(car.position, reach + 1, function(person)
-        local apart = person.position - car.position
+    local reach = length / 2 + sight + 0.6
+    local half = width / 2 + 0.55
+    self:eachNear(place, reach + 1, function(person)
+        local apart = person.position - place
         local ahead, side = apart:dot(forward), apart:dot(aside)
-        if ahead < -car.values.size[3] / 2 - 0.4 or ahead > reach or math.abs(side) > half then
+        if ahead < -length / 2 - 0.4 or ahead > reach or math.abs(side) > half then
             return
         end
-        local fast = car.speed > People.leapFrom
         person:dodge(aside * (side < 0 and -1 or 1), fast and 7 or 2.5)
         if fast and person.state ~= 'fleeing' then
-            person:startle(car.position)
+            person:startle(place)
         end
     end)
 end

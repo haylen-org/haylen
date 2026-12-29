@@ -70,7 +70,7 @@ function Traffic:isFree(place, reach)
     return self.city.player.position:distance(place) > reach
 end
 
--- The meters from the front of a car to the nearest thing on its way, and what that is when it may stand there for good: `parked` for a car that a person drives or left, and `traffic` for a driver who does not drive the same way or who needs room to go back.
+-- The meters from the front of a car to the nearest thing on its way, and what that is when it may stand there for good: `parked` for a car that a person drives or left, `traffic` for a driver who does not drive the same way or who needs room to go back, and `person` for somebody who walks.
 function Traffic:roomAhead(driver)
     return self:scan(driver, driver.position, driver.forward, config.traffic.sight)
 end
@@ -101,7 +101,7 @@ function Traffic:scan(driver, place, way, sight)
     if not self.city.player.car then
         self:measure(self.city.player.position, 0.4, 0.4)
     end
-    self.city.people:eachNear(place, sight + driver.length, function(person) self:measure(person.position, 0.3, 0.3) end)
+    self.city.people:eachNear(place, sight + driver.length, function(person) self:measure(person.position, 0.3, 0.3, nil, 'person') end)
     return self.room, self.blocker
 end
 

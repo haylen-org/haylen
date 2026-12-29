@@ -17,10 +17,11 @@ Driver.brake = 11
 -- How far before the end of a lane the car stops for a red light.
 Driver.line = 1.2
 
--- The seconds between two looks ahead, after which a driver that waits for somebody honks, and after which one that nobody sees leaves.
+-- The seconds between two looks ahead, after which a driver that waits for somebody honks, and after which one that nobody sees leaves, and the meters before the car that people leave free after the horn.
 Driver.look = 0.12
 Driver.patience = 5
 Driver.stuck = 12
+Driver.clear = 2
 
 -- How a driver gives way to a car that stands in the way for `after` seconds, longer than a red light lasts, or for `again` seconds once it gave way on the same lane, and up to `spread` more: it goes `back` meters back at a speed, and passes a car left on the lane on its other side, `aside` meters from its own line for `along` meters, when nobody comes within `sight` meters.
 Driver.yield = {after = 13, again = 4, spread = 5, back = 6, speed = 2.2, aside = 3.1, along = 24, sight = 30, slope = 0.6}
@@ -201,7 +202,7 @@ function Driver:update(dt)
     self:place(dt)
 end
 
--- Honks at who stands in the way for long, and gives way in the end.
+-- Honks at who stands in the way for long, and gives way in the end. Somebody on foot steps aside after the horn, so a person who stops to look around on the street holds no queue up.
 function Driver:complain(dt)
     if math.abs(self.speed) > 0.3 or not self.blocked and not self.yields then
         self.waited = 0
@@ -212,7 +213,11 @@ function Driver:complain(dt)
     if self.blocked and math.floor(before / Driver.patience) ~= math.floor(self.waited / Driver.patience) then
         sound.play('horn', self.position)
     end
-    if self.blocker and not self.yields and self.waited > self.patience then
+    if self.blocker == 'person' then
+        if self.waited > Driver.patience then
+            self.city.people:makeWay(self.position, self.forward, self.width, self.length, Driver.clear, false)
+        end
+    elseif self.blocker and not self.yields and self.waited > self.patience then
         self:giveWay()
     end
 end
