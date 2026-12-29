@@ -62,11 +62,11 @@ vec4 gradient_color() {
 // A glyph with a gradient has no outline of its own, so the glyph that `haylen_text` returns is the color of the draw with the coverage of the glyph in its alpha, which takes the gradient by multiplying it.
 void main() {
 #ifdef HAYLEN_TEXT_GRADIENT
-    vec4 glyph = haylen_text(uv);
+    vec4 glyph = haylen_draw_text();
     vec4 paint = gradient_color();
     haylen_output(vec4(glyph.rgb * paint.rgb, glyph.a * paint.a));
 #else
-    haylen_output(haylen_text(uv));
+    haylen_output(haylen_draw_text());
 #endif
 }
 @end
