@@ -10,13 +10,13 @@
 #include "haylen/input/Key.hpp"
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DragSession.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/InteractionState.hpp"
+#include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/OverlayCollector.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/UiFixture.hpp"
@@ -268,13 +268,13 @@ TEST_F(LongPressTest, PressesNothingWhenTheWindowLosesTheFocus) {
     EXPECT_EQ(countEvents("save:click") + countEvents("save:longPress"), 0U);
 }
 
-// A slider and a text field keep accept for themselves inside a card that listens, so a field starts to edit as accept goes down.
+// A text field keeps accept for itself inside a card that listens, so it starts to edit as accept goes down and the card hears nothing.
 TEST_F(LongPressTest, LeavesAcceptToTheControlsThatUseIt) {
     auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "card", "id": "card", "children": [{"kind": "textField", "id": "name", "autofocus": true}]}]})", {"card"});
     clearEvents();
     send(Type::KeyDown, input::Key::Enter);
     frames(2);
-    EXPECT_TRUE(getUi().getContext().getBackend().isEditingText());
+    EXPECT_NE(getUi().getContext().getItems().getActive(), 0U);
     rest();
     send(Type::KeyUp, input::Key::Enter);
     frames(2);

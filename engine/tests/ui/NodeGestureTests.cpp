@@ -92,6 +92,7 @@ TEST_F(NodeGestureTest, SwipesARowOfAList) {
     auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "scroll", "id": "page", "height": 300, "width": 600, "children": [{"kind": "column", "children": [{"kind": "card", "id": "row", "children": [{"kind": "button", "id": "open", "text": "Open", "width": 500}]}, )" + labels(40) + "]}]}]}", "row", {Notice::Swipe});
     const math::Vec2 center = getBounds(*gui, "open").getCenter();
     const float top = getBounds(*gui, "row").y;
+    // clang-format off
     const auto flick = [this, center](math::Vec2 way, int steps) {
         touch(Type::TouchBegan, 1, center);
         frames();
@@ -102,6 +103,7 @@ TEST_F(NodeGestureTest, SwipesARowOfAList) {
         touch(Type::TouchEnded, 1, center + way);
         frames(3);
     };
+    // clang-format on
 
     flick({-160.0F, 30.0F}, 6);
     ASSERT_EQ(countEvents("row:swipe"), 1U);
@@ -123,6 +125,7 @@ TEST_F(NodeGestureTest, SwipesARowOfAList) {
 TEST_F(NodeGestureTest, TellsAReleaseThatIsNoneOfThePerson) {
     auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "scroll", "height": 300, "width": 600, "children": [{"kind": "column", "children": [{"kind": "card", "id": "row", "width": 500, "height": 200}, )" + labels(40) + "]}]}]}", "row", {Notice::Press, Notice::Release});
     const math::Vec2 center = getBounds(*gui, "row").getCenter();
+    // clang-format off
     const auto release = [this, center](math::Vec2 way, Type end) {
         clearEvents();
         touch(Type::TouchBegan, 1, center);
@@ -132,6 +135,7 @@ TEST_F(NodeGestureTest, TellsAReleaseThatIsNoneOfThePerson) {
         frames(3);
         return findLastEvent("release").value.at("cancelled");
     };
+    // clang-format on
 
     EXPECT_EQ(release({}, Type::TouchEnded), false);
     EXPECT_EQ(release({400.0F, 0.0F}, Type::TouchEnded), false);
