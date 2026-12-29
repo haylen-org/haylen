@@ -25,7 +25,7 @@ NS_SWIFT_UI_ACTOR
 @property(nonatomic, readonly) UIView* view;
 #endif
 
-// Takes the parameters that the node holds now, every time the app changes them. A view that leaves it out fails then, so its node hears `failed`, since the app changed something that the view cannot show.
+// Takes the parameters that the node holds now, every time the app changes them. A view that leaves it out fails then, so its node hears `fail`, since the app changed something that the view cannot show.
 - (void)setParams:(NSDictionary<NSString*, id>*)params NS_SWIFT_NAME(setParams(_:));
 
 // Takes the focus of the keyboard at the first control of the view for `first`, or at its last control for `last`. Without it, the runtime moves the focus of the system into the view, which gives it to the control that the view prefers.
@@ -34,7 +34,7 @@ NS_SWIFT_UI_ACTOR
 // Hears that the view hides or shows again, such as when its node scrolls out of sight.
 - (void)setVisible:(BOOL)visible NS_SWIFT_NAME(setVisible(_:));
 
-// In the `stream` mode, takes a pointer that the node takes over the picture of the view, as `kind`, `device`, `id`, `x`, `y`, `button`, `scrollX`, `scrollY`, `precise`, `shift`, `control`, `alt` and `super`, with positions in framebuffer pixels from the top left of the view.
+// In the `stream` mode, takes a pointer that the node takes over the picture of the view, as `phase`, `device`, `id`, `x`, `y`, `button`, `scrollX`, `scrollY`, `precise`, `shift`, `control`, `alt` and `super`, with positions in framebuffer pixels from the top left of the view.
 - (void)pointer:(NSDictionary<NSString*, id>*)event NS_SWIFT_NAME(pointer(_:));
 
 // In the `stream` mode, takes a key that the node takes while it holds the focus, as `key`, `down`, `repeat`, `shift`, `control`, `alt` and `super`.
@@ -43,8 +43,8 @@ NS_SWIFT_UI_ACTOR
 // In the `stream` mode, takes the text that a key typed while the node holds the focus.
 - (void)text:(NSString*)text NS_SWIFT_NAME(text(_:));
 
-// Ends the view, once its node left the GUI. Swift calls it `release()`, a name that Objective-C keeps for reference counting.
-- (void)releaseView NS_SWIFT_NAME(release());
+// Ends the view, once its node left the GUI. It keeps this name in Swift too, since a class of Swift cannot write a method `release()`, a name that Objective-C keeps for reference counting.
+- (void)releaseView NS_SWIFT_NAME(releaseView());
 
 @end
 

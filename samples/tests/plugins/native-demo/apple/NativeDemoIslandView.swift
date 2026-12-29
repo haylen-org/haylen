@@ -68,7 +68,7 @@ final class NativeDemoIslandView: NSObject, HaylenView {
         }
     }
 
-    func release() {
+    func releaseView() {
         timer?.invalidate()
         timer = nil
         video?.stop()

@@ -1603,7 +1603,7 @@ Every member of `HaylenView` is optional, and the runtime calls them on the main
 | `focus:` | Takes the focus of the keyboard at the first control of the view for `first` or at its last control for `last`. Without it, the runtime moves the focus of the system into the view. |
 | `setVisible:` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer:`, `key:`, `text:` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
-| `releaseView`, `release()` in Swift | Ends the view, once its node left the GUI. |
+| `releaseView` | Ends the view, once its node left the GUI. |
 
 ```swift
 // Shows a web page in every node that names the view "page" of the plugin.

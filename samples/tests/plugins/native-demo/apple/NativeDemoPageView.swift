@@ -64,7 +64,7 @@ final class NativeDemoPageView: NSObject, HaylenView, WKScriptMessageHandler, WK
     }
     #endif
 
-    func release() {
+    func releaseView() {
         web.configuration.userContentController.removeScriptMessageHandler(forName: "tapped")
         web.navigationDelegate = nil
     }

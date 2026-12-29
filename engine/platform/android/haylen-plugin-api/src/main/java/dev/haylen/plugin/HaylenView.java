@@ -15,7 +15,7 @@ public interface HaylenView {
         return null;
     }
 
-    // Takes the parameters that the node holds now, every time the app changes them. A failure fails the view, whose node hears `failed` with its sentence, and a view that leaves it out fails too, since the app changed something that it cannot show.
+    // Takes the parameters that the node holds now, every time the app changes them. A failure fails the view, whose node hears `fail` with its sentence, and a view that leaves it out fails too, since the app changed something that it cannot show.
     default void setParams(JSONObject params) throws HaylenFailure {
         throw new HaylenFailure("The view takes no parameters once it is made.", "unsupported", null);
     }
@@ -28,7 +28,7 @@ public interface HaylenView {
     // Hears that the view hides or shows again, such as when its node scrolls out of sight.
     default void setVisible(boolean visible) {}
 
-    // In the `stream` mode, takes a pointer that the node takes over the picture of the view, as `kind`, `device`, `id`, `x`, `y`, `button`, `scrollX`, `scrollY`, `precise`, `shift`, `control`, `alt` and `super`, with positions in framebuffer pixels from the top left of the view.
+    // In the `stream` mode, takes a pointer that the node takes over the picture of the view, as `phase`, `device`, `id`, `x`, `y`, `button`, `scrollX`, `scrollY`, `precise`, `shift`, `control`, `alt` and `super`, with positions in framebuffer pixels from the top left of the view.
     default void pointer(JSONObject event) {}
 
     // In the `stream` mode, takes a key that the node takes while it holds the focus, as `key`, `down`, `repeat`, `shift`, `control`, `alt` and `super`.
