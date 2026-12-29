@@ -54,7 +54,7 @@ bool ControllerInput::isButtonDown() {
     int count = 0;
     const bool* states = SDL_GetKeyboardState(&count);
     const std::span<const bool> keys(states, static_cast<std::size_t>(count));
-    return platform::apple::Gamepads::isButtonDown() || std::ranges::any_of(kPressKeys, [keys](SDL_Scancode key) { return keys[static_cast<std::size_t>(key)]; });
+    return platform::Process::getCurrent().getCapabilities().get<platform::apple::Gamepads>().isButtonDown() || std::ranges::any_of(kPressKeys, [keys](SDL_Scancode key) { return keys[static_cast<std::size_t>(key)]; });
 }
 
 // The remote is the controller with the micro gamepad profile alone, and a gamepad keeps its buttons as the buttons of a gamepad.

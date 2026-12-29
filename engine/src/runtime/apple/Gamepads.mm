@@ -3,8 +3,7 @@
 #import <objc/runtime.h>
 
 #include <algorithm>
-#include <ranges>
-#include <vector>
+#include <utility>
 
 #include "haylen/math/Math.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
@@ -33,6 +32,21 @@
 
 namespace haylen::platform::apple {
 
+Gamepads::Gamepads() {
+    NSMutableArray<id<NSObject>>* added = [NSMutableArray array];
+    for (NSNotificationName name in @[ GCControllerDidConnectNotification, GCControllerDidDisconnectNotification, GCControllerUserCustomizationsDidChangeNotification ]) {
+        [added addObject:[NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification*) { changed = true; }]];
+    }
+
+    observers = added;
+}
+
+Gamepads::~Gamepads() {
+    for (id<NSObject> observer in observers) {
+        [NSNotificationCenter.defaultCenter removeObserver:observer];
+    }
+}
+
 #if !TARGET_OS_TV && !TARGET_OS_OSX
 void Gamepads::claim(UIView* view) {
     if (@available(iOS 18.0, visionOS 2.0, *)) {
@@ -43,71 +57,77 @@ void Gamepads::claim(UIView* view) {
 }
 #endif
 
-// GameController lists the connected controllers in no lasting order, so every controller stays in the slot it took when it connected. The list of the connected ones keeps its memory from frame to frame.
-void Gamepads::poll(std::span<input::GamepadState> states) {
-    NSArray<GCController*>* controllers = GCController.controllers;
-    connected.clear();
-    for (GCController* controller in controllers) {
-        if (controller.extendedGamepad != nil || controller.microGamepad != nil) {
-            connected.push_back((__bridge const void*)controller);
-        }
+void Gamepads::refresh() {
+    if (!std::exchange(changed, false)) {
+        return;
     }
 
+    NSArray<GCController*>* present = GCController.controllers;
+    std::erase_if(controllers, [present](const Controller& controller) { return ![present containsObject:controller.device]; });
+    for (GCController* device in present) {
+        if ((device.extendedGamepad == nil && device.microGamepad == nil) || find((__bridge const void*)device) != nullptr) {
+            continue;
+        }
+
+        NSString* vendor = device.vendorName;
+        Controller& controller = controllers.emplace_back(Controller{.device = device, .held = watch(device), .name = vendor != nil ? vendor.UTF8String : "Controller"});
+        controller.held->buttons.setMuted(muted);
+    }
+
+    connected.clear();
+    for (Controller& controller : controllers) {
+        controller.labels = getLabels(controller.device.extendedGamepad);
+        connected.push_back((__bridge const void*)controller.device);
+    }
+}
+
+// Every controller stays in the slot it took when it connected.
+void Gamepads::poll(std::span<input::GamepadState> states) {
+    refresh();
     slots.update(connected);
-    std::erase_if(buttons, [this](const auto& entry) { return std::ranges::find(connected, entry.first) == connected.end(); });
 
     for (std::size_t index = 0; index < states.size(); ++index) {
         input::GamepadState& state = states[index];
-        GCController* controller = find(controllers, slots.getController(index));
-        if (controller == nil) {
+        Controller* controller = find(slots.getController(index));
+        if (controller == nullptr) {
             state = {};
             continue;
         }
 
         state.connected = true;
-        NSString* vendor = controller.vendorName;
-        state.name = vendor != nil ? vendor.UTF8String : "Controller";
-        readMotion(controller, state);
-        readTouchpads(controller, state);
+        state.name = controller->name;
+        state.labels = controller->labels;
+        readMotion(controller->device, state);
+        readTouchpads(controller->device, state);
+        controller->held->buttons.copyTo(state);
+        state.axes = {};
+        controller->held->triggers.take(state);
 
-        std::shared_ptr<GamepadPresses>& followed = buttons[(__bridge const void*)controller];
-        if (followed == nullptr) {
-            followed = watch(controller);
-            followed->setMuted(muted);
+        if (controller->device.extendedGamepad == nil) {
+            Remote::read(controller->device.microGamepad, state);
+        } else {
+            readSticks(controller->device.extendedGamepad, state);
         }
 
-        if (controller.extendedGamepad == nil) {
-            followed->copyTo(state);
-            state.axes = {};
-            if (!muted) {
-                Remote::read(controller.microGamepad, state);
-            }
-
-            continue;
-        }
-
-        followed->copyTo(state);
-        read(controller.extendedGamepad, state);
         if (muted) {
             state.axes = {};
         }
-
-        state.labels = getLabels(controller.extendedGamepad);
     }
 }
 
 #if TARGET_OS_TV
 void Gamepads::setMuted(bool value) {
     muted = value;
-    for (const std::shared_ptr<GamepadPresses>& followed : buttons | std::views::values) {
-        followed->setMuted(value);
+    for (const Controller& controller : controllers) {
+        controller.held->buttons.setMuted(value);
     }
 }
 
 bool Gamepads::isButtonDown() {
-    for (GCController* controller in GCController.controllers) {
-        GCExtendedGamepad* pad = controller.extendedGamepad;
-        GCMicroGamepad* remote = controller.microGamepad;
+    refresh();
+    for (const Controller& controller : controllers) {
+        GCExtendedGamepad* pad = controller.device.extendedGamepad;
+        GCMicroGamepad* remote = controller.device.microGamepad;
         const bool padDown = pad.buttonA.pressed || pad.buttonB.pressed || pad.buttonX.pressed || pad.buttonY.pressed || pad.buttonMenu.pressed || pad.buttonOptions.pressed || pad.dpad.up.pressed || pad.dpad.down.pressed || pad.dpad.left.pressed || pad.dpad.right.pressed;
         if (padDown || remote.buttonA.pressed || remote.buttonX.pressed || remote.buttonMenu.pressed) {
             return true;
@@ -137,9 +157,10 @@ input::GamepadLabels Gamepads::getLabels(GCExtendedGamepad* pad) {
 }
 
 void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) {
-    GCController* controller = find(GCController.controllers, slots.getController(slot));
+    Controller* found = find(slots.getController(slot));
+    GCController* controller = found != nullptr ? found->device : nil;
     Class patternClass = NSClassFromString(@"CHHapticPattern");
-    if (controller == nil || controller.haptics == nil || patternClass == nil) {
+    if (controller.haptics == nil || patternClass == nil) {
         return;
     }
 
@@ -251,58 +272,61 @@ void Gamepads::readTouchpads(GCController* controller, input::GamepadState& stat
     }
 }
 
-GCController* Gamepads::find(NSArray<GCController*>* controllers, const void* identity) {
-    for (GCController* controller in controllers) {
-        if ((__bridge const void*)controller == identity) {
-            return controller;
-        }
-    }
-
-    return nil;
+Gamepads::Controller* Gamepads::find(const void* identity) {
+    const auto found = std::ranges::find_if(controllers, [identity](const Controller& controller) { return (__bridge const void*)controller.device == identity; });
+    return found != controllers.end() ? &*found : nullptr;
 }
 
-std::shared_ptr<GamepadPresses> Gamepads::watch(GCController* controller) {
-    auto followed = std::make_shared<GamepadPresses>();
+std::shared_ptr<Gamepads::Held> Gamepads::watch(GCController* controller) {
+    auto held = std::make_shared<Held>();
     GCExtendedGamepad* pad = controller.extendedGamepad;
     if (pad == nil) {
-        Remote::watch(controller.microGamepad, followed);
-        return followed;
+        Remote::watch(controller.microGamepad, std::shared_ptr<GamepadPresses>(held, &held->buttons));
+        return held;
     }
 
-    follow(pad.buttonA, input::GamepadButton::South, followed);
-    follow(pad.buttonB, input::GamepadButton::East, followed);
-    follow(pad.buttonX, input::GamepadButton::West, followed);
-    follow(pad.buttonY, input::GamepadButton::North, followed);
-    follow(pad.leftShoulder, input::GamepadButton::LeftShoulder, followed);
-    follow(pad.rightShoulder, input::GamepadButton::RightShoulder, followed);
-    follow(pad.buttonOptions, input::GamepadButton::Back, followed);
-    follow(pad.buttonMenu, input::GamepadButton::Start, followed);
-    follow(pad.buttonHome, input::GamepadButton::Guide, followed);
-    follow(pad.leftThumbstickButton, input::GamepadButton::LeftStick, followed);
-    follow(pad.rightThumbstickButton, input::GamepadButton::RightStick, followed);
+    follow(pad.buttonA, input::GamepadButton::South, held);
+    follow(pad.buttonB, input::GamepadButton::East, held);
+    follow(pad.buttonX, input::GamepadButton::West, held);
+    follow(pad.buttonY, input::GamepadButton::North, held);
+    follow(pad.leftShoulder, input::GamepadButton::LeftShoulder, held);
+    follow(pad.rightShoulder, input::GamepadButton::RightShoulder, held);
+    follow(pad.buttonOptions, input::GamepadButton::Back, held);
+    follow(pad.buttonMenu, input::GamepadButton::Start, held);
+    follow(pad.buttonHome, input::GamepadButton::Guide, held);
+    follow(pad.leftThumbstickButton, input::GamepadButton::LeftStick, held);
+    follow(pad.rightThumbstickButton, input::GamepadButton::RightStick, held);
 
-    follow(pad.dpad.up, input::GamepadButton::DpadUp, followed);
-    follow(pad.dpad.down, input::GamepadButton::DpadDown, followed);
-    follow(pad.dpad.left, input::GamepadButton::DpadLeft, followed);
-    follow(pad.dpad.right, input::GamepadButton::DpadRight, followed);
-    return followed;
+    follow(pad.dpad.up, input::GamepadButton::DpadUp, held);
+    follow(pad.dpad.down, input::GamepadButton::DpadDown, held);
+    follow(pad.dpad.left, input::GamepadButton::DpadLeft, held);
+    follow(pad.dpad.right, input::GamepadButton::DpadRight, held);
+
+    follow(pad.leftTrigger, GamepadTriggers::Side::Left, held);
+    follow(pad.rightTrigger, GamepadTriggers::Side::Right, held);
+    return held;
 }
 
-void Gamepads::follow(GCControllerButtonInput* element, input::GamepadButton button, const std::shared_ptr<GamepadPresses>& buttons) {
-    buttons->set(button, element.pressed);
+void Gamepads::follow(GCControllerButtonInput* element, input::GamepadButton button, const std::shared_ptr<Held>& held) {
+    held->buttons.set(button, element.pressed);
 
-    const std::shared_ptr<GamepadPresses> followed = buttons;
-    element.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { BoundaryGuard::run("a button of the gamepad", [&] { followed->set(button, pressed); }); };
+    const std::shared_ptr<Held> followed = held;
+    element.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { BoundaryGuard::run("a button of the gamepad", [&] { followed->buttons.set(button, pressed); }); };
 }
 
-void Gamepads::read(GCExtendedGamepad* pad, input::GamepadState& state) {
+void Gamepads::follow(GCControllerButtonInput* element, GamepadTriggers::Side side, const std::shared_ptr<Held>& held) {
+    held->triggers.set(side, element.value);
+
+    const std::shared_ptr<Held> followed = held;
+    element.valueChangedHandler = ^(GCControllerButtonInput*, float value, BOOL) { BoundaryGuard::run("a trigger of the gamepad", [&] { followed->triggers.set(side, value); }); };
+}
+
+void Gamepads::readSticks(GCExtendedGamepad* pad, input::GamepadState& state) {
     // GameController reports up as positive, while the engine follows the screen with down as positive.
     state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftX)] = pad.leftThumbstick.xAxis.value;
     state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftY)] = -pad.leftThumbstick.yAxis.value;
     state.axes[static_cast<std::size_t>(input::GamepadAxis::RightX)] = pad.rightThumbstick.xAxis.value;
     state.axes[static_cast<std::size_t>(input::GamepadAxis::RightY)] = -pad.rightThumbstick.yAxis.value;
-    state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftTrigger)] = pad.leftTrigger.value;
-    state.axes[static_cast<std::size_t>(input::GamepadAxis::RightTrigger)] = pad.rightTrigger.value;
 }
 
 } // namespace haylen::platform::apple
