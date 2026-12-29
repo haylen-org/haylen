@@ -6,7 +6,12 @@
 namespace haylen::gpu {
 
 std::optional<double> PassTimeline::addFrame(std::uint64_t frame, std::span<const std::uint64_t> times, std::span<double> passes) noexcept {
-    const bool follows = lastFrame && *lastFrame + 1U == frame;
+    std::uint64_t ended = 0;
+    for (std::size_t pass = 0; pass < times.size() / 2U; ++pass) {
+        ended = std::max(ended, times[pass * 2U + 1U]);
+    }
+
+    const bool follows = lastFrame && *lastFrame + 1U == frame && ended >= lastEnd;
     std::uint64_t reached = follows ? lastEnd : 0U;
     std::uint64_t busy = 0;
     bool written = true;

@@ -52,6 +52,21 @@ TEST(PassTimelineTest, BoundsTheFirstPassOnlyByTheFrameSubmittedBefore) {
     EXPECT_DOUBLE_EQ(*bounded, 0.000001);
 }
 
+// Once the counter of the GPU begins again, or after one timestamp that read too high, the frames from then on end before the last frame that the timeline measured. They keep their times, and bound each other as before.
+TEST(PassTimelineTest, GoesOnMeasuringOnceTheCounterBeginsAgain) {
+    PassTimeline timeline;
+    const std::array<std::uint64_t, 2> before{9'000'000, 9'500'000};
+    static_cast<void>(timeline.addFrame(1, before));
+    const std::array<std::uint64_t, 2> again{1'000, 3'000};
+    const std::optional<double> whole = timeline.addFrame(2, again);
+    ASSERT_TRUE(whole.has_value());
+    EXPECT_DOUBLE_EQ(*whole, 0.000002);
+    const std::array<std::uint64_t, 2> next{2'000, 6'000};
+    const std::optional<double> bounded = timeline.addFrame(3, next);
+    ASSERT_TRUE(bounded.has_value());
+    EXPECT_DOUBLE_EQ(*bounded, 0.000003);
+}
+
 // A timestamp that the queries never wrote reads zero, and one that runs backwards tells nothing either, so such a frame gives no time and bounds no frame after it.
 TEST(PassTimelineTest, GivesNoTimeForTimestampsThatCannotBeTrusted) {
     PassTimeline timeline;
