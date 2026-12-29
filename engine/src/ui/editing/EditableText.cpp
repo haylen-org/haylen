@@ -16,6 +16,7 @@
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollFade.hpp"
@@ -519,7 +520,7 @@ math::Vec2 EditableText::scrollText(Context& context, ItemStack::Id id, const ma
     return next;
 }
 
-// An empty field shows its placeholder where its text would start, in the muted color of its ink and on whole points across, and the caret keeps clear of the edge where it starts reading.
+// An empty field shows its placeholder where its text would start, in the muted color of its ink and on whole pixels across, and the caret keeps clear of the edge where it starts reading.
 bool EditableText::keepText(Context& context, std::string_view placeholder, bool centered, math::Vec2 offset) {
     std::vector<TextView::Block>& blocks = shownBlocks;
     const bool empty = view.empty();
@@ -531,7 +532,7 @@ bool EditableText::keepText(Context& context, std::string_view placeholder, bool
         ink.color = context.getColor(Theme::Color::TextMuted);
         const std::shared_ptr<const text::Layout> laid = Typography::layout(context, Theme::Font::Body, placeholder, ink);
         const math::Vec2 placed = getOrigin(laid->size, area, {}, rightToLeft, multiline, centered);
-        at = {std::floor(placed.x), placed.y};
+        at = {LayoutContext::roundTo(placed.x, context.getBackend().getDensity().x), placed.y};
         text = placeholder;
         blocks.clear();
         blocks.push_back({.begin = 0, .end = placeholder.size(), .top = 0.0F});

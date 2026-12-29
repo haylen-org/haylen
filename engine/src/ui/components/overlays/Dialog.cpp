@@ -51,7 +51,9 @@ math::Vec2 Dialog::measureContent(LayoutContext& layout, const Constraints& cons
 void Dialog::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
     const math::Insets padding = getCardPadding(context);
-    const math::Rect2D inner = bounds.inset(padding);
+
+    // The frame draws its title and clips its body from its rounded edges, so the children lie at their places in the same frame.
+    const math::Rect2D inner = layout.roundEdges(bounds).inset(padding);
     const float content = getContentHeight(layout, bounds.width - padding.getHorizontal()) + padding.getVertical();
     overflowing = content > bounds.height + 0.5F;
 

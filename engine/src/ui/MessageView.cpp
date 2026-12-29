@@ -18,6 +18,7 @@
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/PointerRegion.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/paint/Panes.hpp"
@@ -153,7 +154,8 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
     const float travel = reduced ? 0.0F : (style.travel == MessageStyle::Travel::Margin ? margin : layout.size.y + margin);
     const float slide = (1.0F - message.appear) * travel;
     const float y = bottom ? area.getBottom() - margin - message.offset - layout.size.y + slide : area.y + margin + message.offset - slide;
-    const math::Rect2D frame{std::floor(x + message.swipe), std::floor(y), layout.size.x, layout.size.y};
+    const math::Vec2 density = context.getBackend().getDensity();
+    const math::Rect2D frame{LayoutContext::roundTo(x + message.swipe, density.x), LayoutContext::roundTo(y, density.y), layout.size.x, layout.size.y};
     stack.cover(stacked, frame);
 
     const float scale = 1.0F - message.depth * kDeckShrink;

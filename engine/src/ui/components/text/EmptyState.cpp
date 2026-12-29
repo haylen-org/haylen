@@ -1,9 +1,9 @@
 #include "ui/components/text/EmptyState.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <string>
 
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
@@ -54,11 +54,12 @@ void EmptyState::paint(PaintContext& paintContext, Painter& painter) {
     const math::Rect2D& bounds = paintContext.getContent();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float width = std::min(bounds.width, context.getMetric(Theme::Metric::ReadingWidth));
-    const math::Rect2D column{std::floor(bounds.getCenter().x - width * 0.5F), bounds.y, width, bounds.height};
+    const float density = context.getBackend().getDensity().x;
+    const math::Rect2D column{LayoutContext::alignTo(Alignment::Center, bounds.x, bounds.width, width, density), bounds.y, width, bounds.height};
     float y = bounds.y;
     float gap = 0.0F;
     if (!image.empty()) {
-        painter.drawImage(context.getImage(image, {imageSize, imageSize}), {std::floor(bounds.getCenter().x - imageSize * 0.5F), y, imageSize, imageSize});
+        painter.drawImage(context.getImage(image, {imageSize, imageSize}), {LayoutContext::alignTo(Alignment::Center, bounds.x, bounds.width, imageSize, density), y, imageSize, imageSize});
         y += imageSize;
         gap = spacing;
     }

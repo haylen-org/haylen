@@ -133,16 +133,17 @@ void Scroll::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Component* child = visible.empty() ? nullptr : visible.front();
     math::Vec2 size = child != nullptr ? child->measure(layout, Constraints::forWidth(isHorizontal() ? Constraints::kUnbounded : bounds.width)) : math::Vec2{};
     overflowing = scrollbarShown && (isHorizontal() ? size.x > bounds.width : size.y > bounds.height);
-    contentBox = overflowing ? Scrollbar::getContentBox(context, bounds, bounds, isHorizontal()) : bounds;
+    const math::Rect2D content = overflowing ? Scrollbar::getContentBox(context, bounds, bounds, isHorizontal()) : bounds;
+    contentBox = layout.roundEdges(content);
     if (child == nullptr) {
         return;
     }
 
     if (overflowing && !isHorizontal()) {
-        size = child->measure(layout, Constraints::forWidth(contentBox.width));
+        size = child->measure(layout, Constraints::forWidth(content.width));
     }
 
-    child->arrange(layout, place(context, *child, size, contentBox));
+    child->arrange(layout, place(layout, *child, size, content));
 }
 
 GestureInterest Scroll::getGestureInterest(const PointerEvent&) const {
@@ -159,7 +160,8 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     auto visible = getLayoutChildren();
     Component* child = visible.empty() ? nullptr : visible.front();
     const math::Rect2D box = contentBox.translated(getBounds().getMin() - getLayoutBounds().getMin());
-    const math::Rect2D arranged = child != nullptr ? child->getArrangedRect() : math::Rect2D{};
+    const LayoutContext layout(context);
+    const math::Rect2D arranged = child != nullptr ? layout.roundEdges(child->getArrangedRect()) : math::Rect2D{};
     const bool mirrored = isMirrored(context);
     const float view = isHorizontal() ? box.width : box.height;
     const ItemStack::Id area = context.getId("##scroll");
@@ -214,7 +216,6 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
 
     // The content draws moved back by the offset on the pixels of the screen, so it moves smoothly and goes past an end or stretches there.
     const double offset = ScrollStretch::getShownOffset(scroller);
-    const LayoutContext layout(context);
     const float applied = isHorizontal() ? layout.roundX(static_cast<float>(offset)) : layout.roundY(static_cast<float>(offset));
     const math::Vec2 translation = isHorizontal() ? math::Vec2{mirrored ? applied : -applied, 0.0F} : math::Vec2{0.0F, -applied};
     const math::Vec2 origin = (mirrored ? math::Vec2{box.getRight(), box.y} : box.getMin()) + translation;
@@ -332,16 +333,16 @@ bool Scroll::isMirrored(const Context& context) const noexcept {
 }
 
 // The child spans the scrolling axis at its measured length, or at least the length of the area when the scroll fills, and stretches across the other axis within its size bounds, or sits there at the alignment it sets. A mirrored scroll places it from the right.
-math::Rect2D Scroll::place(Context& context, Component& child, math::Vec2 size, const math::Rect2D& view) const {
+math::Rect2D Scroll::place(const LayoutContext& layout, Component& child, math::Vec2 size, const math::Rect2D& view) const {
     const Alignment alignment = child.getCommon().align.value_or(Alignment::Stretch);
     if (isHorizontal()) {
         const float height = alignment == Alignment::Stretch ? std::min(child.clampHeight(view.height), view.height) : std::min(size.y, view.height);
         const float length = fill ? std::max(size.x, view.width) : size.x;
-        return {isMirrored(context) ? view.getRight() - length : view.x, std::floor(align(alignment, view.y, view.height, height)), length, height};
+        return {isMirrored(layout.getContext()) ? view.getRight() - length : view.x, layout.alignY(alignment, view.y, view.height, height), length, height};
     }
 
     const float width = alignment == Alignment::Stretch ? std::min(child.clampWidth(view.width), view.width) : std::min(size.x, view.width);
-    return {std::floor(context.alignHorizontally(alignment, view.x, view.width, width)), view.y, width, fill ? std::max(size.y, view.height) : size.y};
+    return {layout.alignX(alignment, view.x, view.width, width), view.y, width, fill ? std::max(size.y, view.height) : size.y};
 }
 
 // A node scrolls only as far as it needs to show whole with `nearest`, and aligns its start, middle or end with the view otherwise. The node counts from where the start of the content drew in this frame, at the place where the scrolls inside this one that still move toward it leave it, so this one moves no farther than the node needs at the end.

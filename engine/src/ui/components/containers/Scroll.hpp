@@ -98,7 +98,7 @@ class Scroll final : public Component {
 
     // Whether the scroll runs sideways in a right-to-left UI, where its content starts at the right end.
     [[nodiscard]] bool isMirrored(const Context& context) const noexcept;
-    [[nodiscard]] math::Rect2D place(Context& context, Component& child, math::Vec2 size, const math::Rect2D& view) const;
+    [[nodiscard]] math::Rect2D place(const LayoutContext& layout, Component& child, math::Vec2 size, const math::Rect2D& view) const;
 
     void followReveal(const Context& context);
     void settle();

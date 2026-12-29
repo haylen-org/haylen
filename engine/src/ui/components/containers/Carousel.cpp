@@ -53,6 +53,8 @@ void Carousel::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds)
     for (Component* child : getLayoutChildren()) {
         child->arrange(layout, area);
     }
+
+    pagesBox = layout.roundEdges(area);
 }
 
 GestureInterest Carousel::getGestureInterest(const PointerEvent&) const {
@@ -189,7 +191,7 @@ void Carousel::drawPages(Context& context, const math::Rect2D& area) {
 
     // The first page lies after the last one in a carousel that loops, and in one that turns by itself while nobody drags it.
     const bool ring = around > 1.0F && (loop || (interval > 0.0F && dragged == 0.0F));
-    context.pushClip(area);
+    context.pushClip(pagesBox.translated(getBounds().getMin() - getLayoutBounds().getMin()));
     std::size_t index = 0;
     for (Component* shownPage : getLayoutChildren()) {
         const float along = static_cast<float>(index) - position;
@@ -235,7 +237,8 @@ math::Rect2D Carousel::getDots(Context& context, const math::Rect2D& bounds, std
     const math::Rect2D row{bounds.x, getPageArea(context, bounds).getBottom(), bounds.width, getIndicatorHeight(context)};
     const float size = context.getMetric(Theme::Metric::PageIndicatorSize);
     const float width = size * (static_cast<float>(count) * 2.0F - 1.0F);
-    return {std::floor(row.getCenter().x - width * 0.5F), std::floor(row.getCenter().y - size * 0.5F), width, size};
+    const math::Vec2 density = context.getBackend().getDensity();
+    return {LayoutContext::alignTo(Alignment::Center, row.x, row.width, width, density.x), LayoutContext::alignTo(Alignment::Center, row.y, row.height, size, density.y), width, size};
 }
 
 math::Rect2D Carousel::getDot(Context& context, const math::Rect2D& dots, std::size_t index) const {

@@ -7,9 +7,11 @@
 #include <utility>
 
 #include "haylen/input/Input.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
@@ -133,7 +135,7 @@ void TouchButton::paintLabel(Painter& painter, Context& context, const math::Rec
     const float scale = natural > room ? std::max(kMinLabelScale, room / natural) : 1.0F;
     const std::string_view fitted = natural * scale > room ? Typography::elide(context, Theme::Font::Button, shown, room / scale) : shown;
     const float height = lineHeight * scale;
-    const math::Rect2D line{circle.x, std::floor(circle.getCenter().y - height * 0.5F), circle.width, height};
+    const math::Rect2D line{circle.x, LayoutContext::alignTo(Alignment::Center, circle.y, circle.height, height, context.getBackend().getDensity().y), circle.width, height};
     Typography::drawParagraph(painter, context, Theme::Font::Button, line, context.getColor(Theme::Color::OnAccent), fitted, Alignment::Center, {}, scale);
 }
 

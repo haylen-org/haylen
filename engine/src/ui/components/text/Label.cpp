@@ -1,10 +1,10 @@
 #include "ui/components/text/Label.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <string>
 #include <string_view>
 
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
@@ -71,7 +71,7 @@ void Label::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     const float height = Typography::measureParagraph(context, font, shown, -1.0F).y * scale;
-    const math::Rect2D block{bounds.x, std::floor(bounds.y + (bounds.height - height) * 0.5F), bounds.width, height};
+    const math::Rect2D block{bounds.x, LayoutContext::alignTo(Alignment::Center, bounds.y, bounds.height, height, context.getBackend().getDensity().y), bounds.width, height};
     Typography::drawParagraph(painter, context, font, block, context.getColor(color.value_or(Theme::Color::Text)), shown, textAlign, {.outline = outline, .outlineWidth = outlineWidth, .gradient = gradient}, scale);
 }
 

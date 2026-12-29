@@ -325,6 +325,31 @@ TEST_F(LayoutEngineTest, KeepsTheMarginsOfContainersInsideOneAnother) {
     }
 }
 
+// A scroll and a carousel clip their content on the very pixels that it starts and ends on, wherever they lie, so no edge of a control loses a pixel at a fractional scale.
+TEST_F(LayoutEngineTest, ClipsTheContentOfAnAreaOnThePixelsWhereItLies) {
+    for (const float scale : {0.8F, 1.25F, 1.5F, 2.625F}) {
+        getUi().setScaling({.mode = Scaling::Mode::Design, .factor = scale});
+        frames(2);
+        const float density = getUi().getBackend().getDensity().x;
+        for (const std::string_view kind : {"scroll", "carousel"}) {
+            for (const std::string_view align : {"stretch", "start", "center"}) {
+                for (const int padding : {11, 14, 17}) {
+                    const core::Json page{{"kind", "column"}, {"id", "page"}, {"align", align}, {"width", 200}, {"height", 100}, {"children", {{{"kind", "label"}, {"text", "Haylen"}}}}};
+                    core::Json area{{"kind", kind}, {"id", "area"}, {"padding", 3}, {"width", 206}, {"height", 106}, {"children", core::Json::array({page})}};
+                    if (kind == "carousel") {
+                        area["indicators"] = false;
+                    }
+
+                    const std::shared_ptr<Gui> gui = mount(core::Json{{"kind", "column"}, {"padding", padding}, {"children", core::Json::array({area})}}.dump());
+                    frames(2);
+                    EXPECT_TRUE(hasClip(getUi(), getBounds(*gui, "page"), 0.02F / density)) << "A page with the alignment " << align << " in a " << kind << " with the padding " << padding << " at the scale " << scale << ".";
+                    EXPECT_TRUE(getUi().unmount(*gui));
+                }
+            }
+        }
+    }
+}
+
 // Children that share the length of a row or a column by their growth, and the cells of a grid, start on the pixel where the one before them ends, and the last one ends at the edge of the container, however the pixels divide among them.
 TEST_F(LayoutEngineTest, SharesEveryPixelOfAContainerAmongItsChildren) {
     const std::array<float, 5> scales{1.0F, 1.5F, 2.0F, 2.625F, 3.0F};

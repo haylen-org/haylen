@@ -100,6 +100,9 @@ class Carousel final : public Component {
     float dragged = 0.0F;
     int followed = 1;
 
+    // The box that the layout gave the pages, on the pixels where they lie, which clips them.
+    math::Rect2D pagesBox;
+
     // How long the carousel waited for its next turn by itself, and the frame and the time of the UI that it last counted.
     float waited = 0.0F;
     std::uint64_t countedFrame = 0;
