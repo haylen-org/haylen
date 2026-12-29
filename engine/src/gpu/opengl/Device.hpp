@@ -42,7 +42,9 @@
 #include "gpu/opengl/VertexArray.hpp"
 #include "gpu/opengl/WindowFrames.hpp"
 #include "haylen/gpu/Devices.hpp"
-#if !defined(__EMSCRIPTEN__)
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/html5_webgl.h>
+#else
 #include "gpu/renderdoc/Capturer.hpp"
 #endif
 #include "haylen/gpu/Device.hpp"
@@ -463,6 +465,8 @@ class Device final : public gpu::Device {
     PassState pass;
 #if defined(__EMSCRIPTEN__)
     FrameCapture capture{nullptr, kMissingWebCaptureTool};
+    // The context that the device was made on, which it asks for its loss, since the end of another device of the page leaves no context current and Emscripten answers for none that it is lost.
+    EMSCRIPTEN_WEBGL_CONTEXT_HANDLE canvasContext = emscripten_webgl_get_current_context();
 #else
     // The captures of RenderDoc when RenderDoc launched the app, which names an OpenGL device by its context, so a capture covers every context of the app.
     FrameCapture capture{renderdoc::Capturer::find(nullptr), renderdoc::Capturer::kMissing};

@@ -30,10 +30,6 @@
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/GlContext.hpp"
 
-#if defined(__EMSCRIPTEN__)
-#include <emscripten/html5_webgl.h>
-#endif
-
 namespace haylen::gpu::opengl {
 
 std::unique_ptr<gpu::Device> Device::create(Api flavour, const std::optional<Surface>& surface, const DeviceOptions& options) {
@@ -2622,7 +2618,7 @@ void Device::takeFailure() {
 
 bool Device::queryContextLoss() const noexcept {
 #if defined(__EMSCRIPTEN__)
-    return emscripten_is_webgl_context_lost(emscripten_webgl_get_current_context()) != 0;
+    return emscripten_is_webgl_context_lost(canvasContext) != 0;
 #else
     return gl.getFeatures().robustness && gl.getGraphicsResetStatus() != Gl::kNoError;
 #endif

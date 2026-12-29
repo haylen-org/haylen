@@ -504,6 +504,21 @@ TEST_P(GpuLifetimeTest, ReleasesADeviceWithoutReportingItLost) {
     }
 }
 
+// The devices of one page draw on the one context of its canvas, and the end of one of them leaves no context current, so a device asks for the loss of the context that it was made on and reports none. A device of OpenGL elsewhere draws only while its own context is current, which the end of another device takes away.
+TEST_P(GpuLifetimeTest, ReportsNoLossOnceAnotherDeviceOfItsCanvasEnded) {
+    if (GetParam() != Api::WebGl2) {
+        GTEST_SKIP() << "Only the devices of WebGL2 share the one context of a canvas.";
+    }
+
+    {
+        std::unique_ptr<test::OffscreenSurface> canvas;
+        const std::unique_ptr<Device> ended = makeDevice(GetParam(), canvas);
+    }
+
+    device().commit();
+    EXPECT_FALSE(device().isLost());
+}
+
 // A device whose GPU goes away finds its loss as it commits frames, logs it once, and from then on hands out handles that name nothing on it, each of its own, fails its reads and draws and destroys without throwing, so the platform can replace it. The devices of Vulkan and OpenGL lose theirs in suites of their own.
 TEST_P(GpuLifetimeTest, StopsWithoutThrowingOnceItsGpuIsTakenAway) {
     const Device::Image target = makeTarget(kSize, kSize);
