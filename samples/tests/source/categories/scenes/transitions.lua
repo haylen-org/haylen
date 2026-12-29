@@ -22,7 +22,8 @@ Transitions.effects = {'fade', 'crossFade', 'moveIn', 'slideIn', 'push', 'shrink
 Transitions.barCount = 8
 function Transitions.bars(options)
     local sideways = options.direction == 'left' or options.direction == 'right'
-    return {render = function(_, progress, outgoing, incoming)
+    return {render = function(_, frame)
+        local progress, outgoing, incoming = frame.progress, frame.outgoing, frame.incoming
         graphics2d.beginScreen()
         local area = graphics2d.canvasBounds()
         graphics2d.draw(progress < 0.5 and outgoing or incoming, area.x, area.y, {pivotX = 0, pivotY = 0, width = area.width, height = area.height})

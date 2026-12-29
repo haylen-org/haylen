@@ -12,18 +12,19 @@ local Scenery = require('categories.effects.scenery')
 local CustomEffect = haylen.class('CustomEffect', SceneTest)
 
 CustomEffect.code = [[
-local blinds = {switchProgress = 0, exitProgress = 1, render = function(self, progress, outgoing, incoming)
+local blinds = {switchProgress = 0, exitProgress = 1, render = function(self, frame)
     graphics2d.beginScreen()
     local area = graphics2d.canvasBounds()
-    graphics2d.draw(outgoing, area.x, area.y, {pivotX = 0, pivotY = 0, width = area.width, height = area.height})
-end}  -- Draws the incoming image over it in bands that open with the progress.
+    graphics2d.draw(frame.outgoing, area.x, area.y, {pivotX = 0, pivotY = 0, width = area.width, height = area.height})
+end}  -- Draws "frame.incoming" over it in bands that open with "frame.progress".
 scene.push(card, {effect = blinds, duration = 1.1, ease = 'cubicInOut'})]]
 
 -- Blinds: the incoming scene opens in horizontal bands, from the top band to the bottom one.
 CustomEffect.blinds = {
     switchProgress = 0,
     exitProgress = 1,
-    render = function(self, progress, outgoing, incoming)
+    render = function(self, frame)
+        local progress, outgoing, incoming = frame.progress, frame.outgoing, frame.incoming
         graphics2d.beginScreen()
         local area = graphics2d.canvasBounds()
         graphics2d.draw(outgoing, area.x, area.y, {pivotX = 0, pivotY = 0, width = area.width, height = area.height})
@@ -43,7 +44,8 @@ CustomEffect.blinds = {
 CustomEffect.curtain = {
     switchProgress = 0,
     exitProgress = 1,
-    render = function(self, progress, outgoing, incoming)
+    render = function(self, frame)
+        local progress, outgoing, incoming = frame.progress, frame.outgoing, frame.incoming
         graphics2d.beginScreen()
         local area = graphics2d.canvasBounds()
         local scale = 0.85 + 0.15 * progress

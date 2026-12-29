@@ -44,17 +44,21 @@ ScriptedTransition::ScriptedTransition(lua_State* L, int index) : table(L, index
 }
 
 // The effect draws through `haylen.graphics2d`, which reaches the same renderer.
-// The script receives the textures of the outgoing and incoming images.
+// The script receives one table with the progress and the textures of the outgoing and incoming images.
 void ScriptedTransition::render(haylen::core::Engine&, const Frames& frames, float progress) {
     // clang-format off
     Runtime::protectedRun(table.getState(), [this, &frames, progress](lua_State* L) {
         table.push(L);
         lua_getfield(L, -1, "render");
         lua_insert(L, -2);
+        lua_createtable(L, 0, 3);
         lua_pushnumber(L, progress);
+        lua_setfield(L, -2, "progress");
         Stack::push(L, frames.outgoing.getTexture());
+        lua_setfield(L, -2, "outgoing");
         Stack::push(L, frames.incoming.getTexture());
-        lua_call(L, 4, 0);
+        lua_setfield(L, -2, "incoming");
+        lua_call(L, 2, 0);
     });
     // clang-format on
 }

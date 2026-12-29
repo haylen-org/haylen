@@ -373,7 +373,7 @@ The option `effect` also takes a table that draws the effect itself, which may b
 | `switchProgress` | `0.5` | The progress, from `0` to `1`, where the effect covers the whole screen. The stack changes there, and the effect holds there while the next scene loads. The value `0` makes an effect that shows both scenes from start to end, which starts once the next scene loaded. |
 | `exitProgress` | `1` | The progress, from `0` to `1`, where the leaving scenes exit. Only an effect with a `switchProgress` of `0` takes it, since an effect that covers the screen exits at its `switchProgress`. |
 
-The engine calls `effect:render(progress, outgoing, incoming)` every frame of the transition. The value `progress` is the eased progress, from `0` to `1`, and it stays at `switchProgress` while the screen is covered. The values `outgoing` and `incoming` are [textures](graphics.md#texture) that hold the scenes before and after the change, each with the pixel size of the viewport. The method draws over the whole frame, usually on a screen canvas of [`haylen.graphics2d`](graphics2d.md) that it begins itself, whose visible area covers each image exactly. The image `incoming` stays empty until the next scene enters. The image `outgoing` keeps the last frame of the scenes before the change once they stop rendering, such as during the hold of an effect that covers the screen or after the exit point.
+The engine calls `effect:render(frame)` every frame of the transition, with one table. Its `progress` is the eased progress, from `0` to `1`, and it stays at `switchProgress` while the screen is covered. Its `outgoing` and `incoming` are [textures](graphics.md#texture) that hold the scenes before and after the change, each with the pixel size of the viewport. The method draws over the whole frame, usually on a screen canvas of [`haylen.graphics2d`](graphics2d.md) that it begins itself, whose visible area covers each image exactly. The image `incoming` stays empty until the next scene enters. The image `outgoing` keeps the last frame of the scenes before the change once they stop rendering, such as during the hold of an effect that covers the screen or after the exit point.
 
 An effect that breaks these rules raises one of these messages when the change is asked for: `A transition effect needs a "render" method.`, `A transition effect needs a "switchProgress" between 0 and 1.`, `A transition effect that covers the screen at its "switchProgress" takes no "exitProgress".` or `A transition effect needs an "exitProgress" between 0 and 1.`. A change that gives a custom effect together with the option `color` or `direction` raises `A custom transition effect takes no color or direction.`, and an `effect` that is neither a string nor a table raises `The transition effect must be the name of a built-in effect or a table with a "render" method.`.
 
@@ -385,7 +385,8 @@ local scene = require('haylen.scene')
 local door = {
     switchProgress = 0,
     exitProgress = 1,
-    render = function(self, progress, outgoing, incoming)
+    render = function(self, frame)
+        local progress, outgoing, incoming = frame.progress, frame.outgoing, frame.incoming
         graphics2d.beginScreen()
         local area = graphics2d.canvasBounds()
         local shade = 1 - progress * 0.6
@@ -411,7 +412,8 @@ local scene = require('haylen.scene')
 local horizontal = {left = true, right = true}
 scene.addEffect('blinds', function(options)
     return {
-        render = function(self, progress, outgoing, incoming)
+        render = function(self, frame)
+            local progress, outgoing, incoming = frame.progress, frame.outgoing, frame.incoming
             graphics2d.beginScreen()
             local area = graphics2d.canvasBounds()
             local image = progress < 0.5 and outgoing or incoming

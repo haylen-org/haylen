@@ -81,7 +81,8 @@ TEST(SceneTest, DrawsCustomTransitionsAndHearsThePause) {
         local function note(text) return function() log[#log + 1] = text end end
         wipe = {
             switchProgress = 0.25,
-            render = function(self, progress, outgoing, incoming)
+            render = function(self, frame)
+                local progress, outgoing, incoming = frame.progress, frame.outgoing, frame.incoming
                 graphics2d.beginScreen()
                 graphics2d.draw(outgoing, 0, 0, {pivotX = 0, pivotY = 0})
                 graphics2d.draw(incoming, 0, 0, {pivotX = 0, pivotY = 0, width = 1920 * progress, height = 1080, source = {0, 0, incoming.width * progress, incoming.height}})
