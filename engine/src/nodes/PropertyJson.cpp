@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "core/JsonColor.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/math/Color.hpp"
 
@@ -126,15 +127,8 @@ core::Variant PropertyJson::readKind(const Subject& subject, core::Variant::Kind
         }
         break;
     case Kind::Color:
-        if (value.is_string()) {
-            const std::optional<math::Color> color = math::Color::parse(value.get<std::string>());
-            if (color.has_value()) {
-                return core::Variant::fromColor(*color);
-            }
-        }
-
-        if (value.is_array() && value.size() == 4) {
-            return core::Variant::fromColor({number(subject, value, 0), number(subject, value, 1), number(subject, value, 2), number(subject, value, 3)});
+        if (const std::optional<math::Color> color = core::JsonColor::read(value)) {
+            return core::Variant::fromColor(*color);
         }
         break;
     case Kind::List:
@@ -292,12 +286,11 @@ core::Json PropertyJson::writeValue(const core::TypeDescriptor::Property& proper
     }
     case Kind::Color: {
         const math::Color color = value.getColor();
-        std::string text = color.toHex();
-        if (math::Color::parse(text) == color) {
-            return text;
+        if (!color.isFinite()) {
+            refuseNotANumber(property);
         }
 
-        return core::Json::array({writeNumber(property, color.r), writeNumber(property, color.g), writeNumber(property, color.b), writeNumber(property, color.a)});
+        return core::JsonColor::write(color);
     }
     case Kind::List: {
         core::Json items = core::Json::array();

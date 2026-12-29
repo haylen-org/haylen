@@ -507,6 +507,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/InterpolatorRegistry.cpp
   src/core/JobSystem.cpp
   src/core/JsonBytes.cpp
+  src/core/JsonColor.cpp
   src/core/JsonNumber.cpp
   src/core/JsonReader.cpp
   src/core/JsonValidator.cpp

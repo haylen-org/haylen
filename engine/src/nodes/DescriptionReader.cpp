@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/JsonColor.hpp"
 #include "haylen/core/JsonNumber.hpp"
 
 namespace haylen::nodes {
@@ -89,7 +90,7 @@ math::Color DescriptionReader::color(const core::Json& description, std::string_
         return fallback;
     }
 
-    const std::optional<math::Color> parsed = found->is_string() ? math::Color::parse(found->get<std::string>()) : std::nullopt;
+    const std::optional<math::Color> parsed = core::JsonColor::read(*found);
     if (!parsed) {
         throw std::invalid_argument(describe(path, key) + " must be a color such as \"#FFFFFFFF\".");
     }

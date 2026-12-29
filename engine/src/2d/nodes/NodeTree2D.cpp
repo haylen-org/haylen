@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "core/JsonColor.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/math/Math.hpp"
 #include "nodes/DescriptionReader.hpp"
@@ -391,7 +392,7 @@ void NodeTree2D::writeLocal(std::uint32_t index, core::Json& description, const 
     put("scaleX", slot.scale.x, before.scale.x);
     put("scaleY", slot.scale.y, before.scale.y);
     if (slot.color != before.color) {
-        description["color"] = slot.color.toHex();
+        description["color"] = core::JsonColor::write(slot.color);
     }
 
     if (slot.visible != before.visible) {

@@ -16,6 +16,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodeSerializer.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -90,6 +91,16 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtreesWithTheirComponent
     EXPECT_FALSE(saved.contains("visible"));
     const Node copy = NodeSerializer::load(*tree, {}, saved, getNodes().getComponentTypes(), getNodes().getPrefabKinds());
     EXPECT_EQ(NodeSerializer::save(copy), saved);
+}
+
+// The color of a node multiplies those of everything under it, so its file may not cut one brighter than white to eight bits a channel.
+TEST_F(NodeSerializerTest, KeepsTheColorOfANodeBrighterThanWhite) {
+    const math::Color bright{.r = 6.5F, .g = 2.0F, .b = 0.3F, .a = 1.0F};
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D lamp = tree->add({.name = "lamp", .color = bright});
+    const Node copy = NodeSerializer::load(*tree, {}, core::Json::parse(NodeSerializer::save(lamp).dump()), getNodes().getComponentTypes(), getNodes().getPrefabKinds());
+    EXPECT_EQ(nodes2d::Node2D::from(copy).getColor(), bright);
 }
 
 TEST_F(NodeSerializerTest, LoadsAssetsByTheirIdsAndSavesTheIdOfEveryAssetThatHasOne) {
