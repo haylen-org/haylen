@@ -414,7 +414,7 @@ void Runtime::closeWindow() noexcept {
     window.close();
 }
 
-// A Metal layer whose drawables the system never gives back offers no other ones, neither to a new device nor to a new display link, so the platform puts a new one in its place.
+// A Metal layer whose drawables the system never gives back offers no other ones to a new device either, so the platform puts a new one in its place.
 void Runtime::renewContext() {
     if (window.getApi() == gpu::Api::Metal) {
         window.renewMetalLayer(getLayer().parts.renewMetalLayer);

@@ -7,7 +7,6 @@ set(haylen_gpu_metal_sources
   "${CMAKE_CURRENT_LIST_DIR}/EncoderState.mm"
   "${CMAKE_CURRENT_LIST_DIR}/Formats.mm"
   "${CMAKE_CURRENT_LIST_DIR}/FrameFence.mm"
-  "${CMAKE_CURRENT_LIST_DIR}/HaylenDisplayLinkDelegate.mm"
   "${CMAKE_CURRENT_LIST_DIR}/HaylenFrameHold.mm"
   "${CMAKE_CURRENT_LIST_DIR}/LibraryCache.mm"
   "${CMAKE_CURRENT_LIST_DIR}/PassCounters.mm"
@@ -15,6 +14,7 @@ set(haylen_gpu_metal_sources
   "${CMAKE_CURRENT_LIST_DIR}/Staging.mm"
   "${CMAKE_CURRENT_LIST_DIR}/Swapchain.mm"
   "${CMAKE_CURRENT_LIST_DIR}/UploadMemory.mm"
+  "${CMAKE_CURRENT_LIST_DIR}/WindowLayer.mm"
 )
 set_source_files_properties(${haylen_gpu_metal_sources} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 target_sources(haylen-gpu PRIVATE ${haylen_gpu_metal_sources})

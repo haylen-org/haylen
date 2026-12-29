@@ -65,7 +65,7 @@ class Application final {
     void prepareWindow(const core::AppConfig& config);
     void finishLaunching(Runtime& runtime);
 
-    // Lays a new Metal layer under everything else that covers the app, over the one of the view of SDL, which shows nothing from then on, or returns null while the layer of the window still offers drawables.
+    // Lays a new Metal layer under everything else that covers the app, over the one of the view of SDL, which shows nothing from then on, or returns null while the layer of the window still has its drawables.
     [[nodiscard]] void* renewMetalLayer(SDL_MetalView view);
 
     std::shared_ptr<platform::apple::Accessibility> accessibility;

@@ -1,14 +1,9 @@
 #include "gpu/metal/Swapchain.hpp"
 
-#import <QuartzCore/CAMetalDisplayLink.h>
-
-#include <algorithm>
 #include <chrono>
 #include <format>
 #include <stdexcept>
 #include <utility>
-
-#import "gpu/metal/HaylenDisplayLinkDelegate.h"
 
 namespace haylen::gpu::metal {
 
@@ -18,7 +13,6 @@ Swapchain::Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::u
 }
 
 Swapchain::~Swapchain() {
-    stopLink();
     retiredObjects.retire(drawable, recordingFrame);
     retiredObjects.retire(depth, recordingFrame);
     retiredObjects.retire(multisample, recordingFrame);
@@ -43,14 +37,9 @@ void Swapchain::attach(const Surface& surface) {
     }
 
     layer.framebufferOnly = YES;
-    layer.maximumDrawableCount = kDrawables;
     layer.opaque = surface.transparent ? NO : YES;
     setVsync(surface.vsync);
     resize(surface.size);
-
-    if (paced != nullptr) {
-        startLink();
-    }
 }
 
 #if TARGET_OS_TV
@@ -73,7 +62,6 @@ void Swapchain::setVsync(bool) noexcept {}
 // The frame that records may draw the drawable already, which then waits for the frame in the retire queue, while the next drawable takes a room of its own.
 void Swapchain::detach() {
     retiredObjects.hold().keep();
-    stopLink();
     retiredObjects.retire(drawable, recordingFrame);
     layer = nil;
     drawable = nil;
@@ -84,97 +72,17 @@ void Swapchain::detach() {
 void Swapchain::resize(const Surface::Size& size) noexcept {
     width = size.width;
     height = size.height;
-
-    // The display link offers drawables of the size of the layer, which takes the new size for the next one.
-    if (link != nil && width > 0 && height > 0) {
-        layer.drawableSize = CGSizeMake(width, height);
-    }
 }
 
-bool Swapchain::pace(int framesPerSecond, std::function<void()> due) {
-    if (@available(macOS 14.0, iOS 17.0, tvOS 17.0, *)) {
-        paced = due ? std::make_shared<const std::function<void()>>(std::move(due)) : nullptr;
-        pacedRate = framesPerSecond;
-        if (paced == nullptr) {
-            stopLink();
-            return true;
-        }
-
-        if (layer != nil) {
-            startLink();
-        }
-
+// The drawables of a layer are few and the display waits for them, so a frame takes one only as the first of its passes draws into the window, after everything that it draws elsewhere, and gives it back at its commit. The passes of one frame share its drawable.
+bool Swapchain::acquire() {
+    if (drawn) {
         return true;
     }
 
-    return false;
-}
-
-// The display link offers a drawable once the display took the frame before, at the latency of one frame, the least it allows, so the frame that the drawable comes with shows at the next refresh it makes. It runs in every mode of the run loop, so the frames of a live resize of a macOS window come at the refreshes too, each one played as it is offered, while its drawable still fits.
-void Swapchain::startLink() {
-    if (@available(macOS 14.0, iOS 17.0, tvOS 17.0, *)) {
-        if (link == nil) {
-            // clang-format off
-            HaylenDisplayLinkDelegate* delegate = [[HaylenDisplayLinkDelegate alloc] initWithUpdate:[this](id<CAMetalDrawable> offered) {
-                receive(offered);
-            }];
-            // clang-format on
-            layer.maximumDrawableCount = kPacedDrawables;
-            CAMetalDisplayLink* made = [[CAMetalDisplayLink alloc] initWithMetalLayer:layer];
-            made.delegate = delegate;
-            made.preferredFrameLatency = 1.0F;
-            [made addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
-            link = made;
-            linkDelegate = delegate;
-        }
-
-        if (width > 0 && height > 0) {
-            layer.drawableSize = CGSizeMake(width, height);
-        }
-
-        const auto rate = static_cast<float>(pacedRate);
-        CAMetalDisplayLink* current = link;
-        current.preferredFrameRateRange = pacedRate > 0 ? CAFrameRateRangeMake(rate, rate, rate) : CAFrameRateRangeDefault;
-    }
-}
-
-// A drawable that the display link offered and no frame drew goes back to the layer at once.
-void Swapchain::stopLink() noexcept {
-    if (link == nil) {
-        return;
-    }
-
-    [link invalidate];
-    link = nil;
-    linkDelegate = nil;
-    layer.maximumDrawableCount = kDrawables;
-
-    if (!drawn) {
-        drawable = nil;
-    }
-}
-
-// The drawable of an update that no frame drew goes back to the layer as the next one comes, so frames that draw nothing, such as those of an app under a native screen, never hold the drawables of the layer. A drawable that a frame drew and has not presented yet, as while the debugger holds the frame, stays with that frame, and the frame that the call plays then draws nothing into the window. That frame may replace a lost device and end this swapchain, so nothing here runs after the call.
-void Swapchain::receive(id<CAMetalDrawable> offered) {
-    if (!drawn) {
-        drawable = offered;
-    }
-
-    const std::shared_ptr<const std::function<void()>> due = paced;
-    (*due)();
-}
-
-// A drawable that no frame drew holds no command of the GPU, so one that the wait for the display or the display link took before the surface resized goes back to the layer at once, which keeps the layer from running out of drawables. A frame keeps the drawable it drew until it presents it. While the display link paces the window, the drawables come from it alone.
-void Swapchain::prepare() {
-    const bool fits = drawable != nil && static_cast<int>(drawable.texture.width) == width && static_cast<int>(drawable.texture.height) == height;
-    if (fits || drawn) {
-        return;
-    }
-
     drawable = nil;
-
-    if (link != nil || layer == nil || width <= 0 || height <= 0) {
-        return;
+    if (layer == nil || width <= 0 || height <= 0) {
+        return false;
     }
 
     const CGSize size = CGSizeMake(width, height);
@@ -182,19 +90,12 @@ void Swapchain::prepare() {
         layer.drawableSize = size;
     }
 
-    // A layer gives up on a drawable after a second, so the time in which something stops the process counts as one second at most.
-    constexpr std::chrono::seconds kLongestWait{1};
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     @autoreleasepool {
         drawable = [layer nextDrawable];
     }
 
-    withheld = drawable != nil ? std::chrono::steady_clock::duration::zero() : withheld + std::min<std::chrono::steady_clock::duration>(std::chrono::steady_clock::now() - start, kLongestWait);
-}
-
-// The attachments follow the drawable of the frame, also one that the display link offered.
-bool Swapchain::acquire() {
-    prepare();
+    waited = std::chrono::steady_clock::now() - start;
     drawn = drawable != nil;
     if (drawn) {
         makeAttachments(drawable.texture.width, drawable.texture.height);
@@ -203,7 +104,7 @@ bool Swapchain::acquire() {
     return drawn;
 }
 
-// A drawable that the frame did not draw stays for the next frame. A layer that presents with the transaction of Core Animation shows its drawable together with the changes of the other layers in the same transaction, such as the places of native views, so the frames that move them present that way, and every other frame presents as soon as the GPU drew it, without waiting for the GPU to schedule it. The command buffer keeps nothing that it draws into, so the texture of the drawable waits for the frame in the retire queue, also when the layer goes or takes another size meanwhile, while the drawable itself goes back to the layer.
+// A layer that presents with the transaction of Core Animation shows its drawable together with the changes of the other layers in the same transaction, such as the places of native views, so the frames that move them present that way, and every other frame presents as soon as the GPU drew it, without waiting for the GPU to schedule it. The command buffer keeps nothing that it draws into, so the texture of the drawable waits for the frame in the retire queue, also when the layer goes or takes another size meanwhile, while the drawable itself goes back to the layer.
 bool Swapchain::present(id<MTLCommandBuffer> commands, bool withWindow) {
     if (!drawn) {
         return false;

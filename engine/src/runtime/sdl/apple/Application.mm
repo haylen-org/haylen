@@ -3,6 +3,7 @@
 #include <memory>
 #include <utility>
 
+#include "gpu/metal/WindowLayer.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/sdl/Runtime.hpp"
@@ -87,11 +88,11 @@ void Application::coverContent(UIView* content) {
 // The view of SDL keeps its place, since the native views, the overlay, the gestures and the elements of screen readers hang on it on UIKit.
 #if TARGET_OS_OSX
 void* Application::renewMetalLayer(SDL_MetalView view) {
-    if (![pacer takeQuietLayer]) {
+    NSView* former = (__bridge NSView*)view;
+    if (gpu::metal::WindowLayer::offersDrawables((__bridge void*)(renewed != nil ? renewed.layer : former.layer))) {
         return nullptr;
     }
 
-    NSView* former = (__bridge NSView*)view;
     NSView* content = former.superview;
     former.hidden = YES;
     [renewed removeFromSuperview];
@@ -103,11 +104,11 @@ void* Application::renewMetalLayer(SDL_MetalView view) {
 }
 #else
 void* Application::renewMetalLayer(SDL_MetalView view) {
-    if (![pacer takeQuietLayer]) {
+    UIView* content = (__bridge UIView*)view;
+    if (gpu::metal::WindowLayer::offersDrawables((__bridge void*)(renewed != nil ? renewed.layer : content.layer))) {
         return nullptr;
     }
 
-    UIView* content = (__bridge UIView*)view;
     content.layer.contents = nil;
     [renewed removeFromSuperview];
     renewed = [[HaylenMetalLayerView alloc] initWithFrame:content.bounds];

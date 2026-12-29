@@ -364,8 +364,10 @@ struct Device::Native {
     // Whether the frame that records presents in the transaction of Core Animation with the changes of the window.
     bool withWindow = false;
 
-    // Whether a frame presented since the last wait for the display, and the host time in seconds when that wait returned, when the next frame reads its input.
-    bool presentedSinceWait = false;
+    // Whether a display shows the window, as far as the platform told.
+    bool windowShows = false;
+
+    // The host time in seconds when the frame started, right after the platform read its input.
     CFTimeInterval inputTime = 0.0;
     id<MTLCommandBuffer> commands = nil;
     id<MTLCommandBuffer> transfer = nil;
@@ -2070,11 +2072,13 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     endPendingPass();
     native->pendingSurface = desc.surface;
 
-    if (!chain.acquire()) {
-        if (chain.isWithheld()) {
-            native->lose(std::format("The system gave the app no image of the screen to draw into for {} seconds, so the app goes on with a new device.", kSilenceLimit.count()));
-        }
+    const bool acquired = chain.acquire();
+    const bool gpuIdle = native->signals->frames.getFinished() + 1 >= native->frameNumber;
+    if (chain.isWithheld(gpuIdle && native->windowShows)) {
+        native->lose(std::format("The system held back the images of the screen that the app draws into for {} seconds, so the app goes on with a new device.", kSilenceLimit.count()));
+    }
 
+    if (!acquired) {
         return;
     }
 
@@ -2788,8 +2792,6 @@ void Device::commit() {
         }
     }
 
-    native->presentedSinceWait = presented || native->presentedSinceWait;
-
     const std::shared_ptr<Native::Signals> signals = native->signals;
     const std::uint64_t frame = native->frameNumber;
     const CFTimeInterval committed = CACurrentMediaTime();
@@ -2826,23 +2828,14 @@ void Device::presentWithWindow() {
     native->withWindow = true;
 }
 
-bool Device::paceWindow(int framesPerSecond, std::function<void()> due) {
+// The platform plays the frames at the refreshes of its own display link, and the layer hands out its drawables on demand. A window that shows nothing asks for no pacing, which tells the device that its layer may hold drawables back for that reason alone.
+bool Device::paceWindow(int, std::function<void()> due) {
     native->rules.requireNoPass();
-
-    if (!due) {
-        return native->swapchain.pace(framesPerSecond, {});
-    }
-
-    Native* const state = native.get();
-    // clang-format off
-    return native->swapchain.pace(framesPerSecond, [state, offered = std::move(due)] {
-        state->inputTime = CACurrentMediaTime();
-        offered();
-    });
-    // clang-format on
+    native->windowShows = static_cast<bool>(due);
+    return false;
 }
 
-// A frame whose drawables wait to be shown keeps the next frame from taking a drawable until the display took the frame before, so the drawables come here, before the input of the next frame, instead of in its first swapchain pass. A layer that gives no drawable in time leaves the swapchain pass to ask again.
+// The frames come at the refreshes of the display, so only the slot of the next frame is waited for here. The drawable comes as late as the frame needs it, in its first pass into the window.
 void Device::waitForDisplay() {
     native->rules.requireNoPass();
 
@@ -2850,21 +2843,11 @@ void Device::waitForDisplay() {
     if (!native->frameOpen) {
         native->waitForSlot();
     }
-
-    if (std::exchange(native->presentedSinceWait, false)) {
-        native->swapchain.prepare();
-        for (const std::unique_ptr<Swapchain>& chain : native->surfaces) {
-            if (chain != nullptr) {
-                chain->prepare();
-            }
-        }
-    }
-
-    native->inputTime = CACurrentMediaTime();
 }
 
-// The device waits for its frames in flight as it opens a frame.
+// The player asks as a frame starts, right after the platform read the events of that frame, so the age of its input on the display counts from here.
 bool Device::canTakeFrame() const noexcept {
+    native->inputTime = CACurrentMediaTime();
     return true;
 }
 
