@@ -50,6 +50,8 @@ abstract class HaylenUiTestCase {
         const val LOCATION_INTERVAL = 500L
         // The longest that UI Automator waits for the screen to settle before a search or a tap.
         const val IDLE_TIMEOUT = 1_000L
+        // The milliseconds between two letters that a person types.
+        const val TYPING_PACE = 150L
         // The status of the report of the instrumentation that asks "haylen app test" to turn the emulator, with the key of the rotation of the display it asks for. The code differs from the codes of the test runner, which report the start and the end of each test.
         const val TURN_STATUS = 2
         const val TURN_KEY = "haylenTurn"
@@ -478,6 +480,23 @@ abstract class HaylenUiTestCase {
     fun type(text: String) {
         for (character in text) {
             if (character == ' ') pressKey("Space") else pressLetter(character)
+        }
+    }
+
+    // Types a word of lowercase letters at the pace of a person. It finds every key before the first tap, since looking for a key takes longer than the pause that ends a step of undo.
+    fun typeWord(word: String) {
+        val keys = word.map { letter ->
+            val either = Pattern.compile(Pattern.quote(letter.toString()), Pattern.CASE_INSENSITIVE)
+            waitFor(keyboardKey().desc(either), "the key \"$letter\" of the keyboard")
+        }
+        val places = keys.map { key -> key.visibleCenter }
+        if (labelOf(keys.first()) != word.take(1)) {
+            tapAtOnce(waitFor(keyboardKey("key_pos_shift"), "the shift key of the keyboard").visibleCenter)
+        }
+
+        for (place in places) {
+            tapAtOnce(place)
+            Thread.sleep(TYPING_PACE)
         }
     }
 

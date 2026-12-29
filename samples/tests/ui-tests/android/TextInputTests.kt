@@ -80,9 +80,9 @@ class TextInputTests : HaylenUiTestCase() {
         expectText("hello")
     }
 
-    // The text area takes autocorrection, so the keyboard composes each word there and one undo takes the whole word back. The keyboard then starts over on the text that the undo leaves and never types what it composed again.
+    // The text area takes autocorrection, so a keyboard may compose the word there or commit each letter as it comes, and one undo takes the whole word back either way. The keyboard then starts over on the text that the undo leaves and never types the word again.
     @Test
-    fun anUndoTakesBackTheWordThatTheKeyboardStillComposes() {
+    fun anUndoTakesBackAWordThatTheKeyboardOfTheSystemTyped() {
         device.pressBack()
         assertTrue("The keyboard stays open after the back button.", poll { !isKeyboardShown() })
         waitForRest()
@@ -90,13 +90,13 @@ class TextInputTests : HaylenUiTestCase() {
         waitForKeyboard()
         val before = labelOf(waitForDiary()) ?: ""
 
-        type("mar")
+        typeWord("mar")
         expectDiary("The diary does not take the word.") { text -> text.length == before.length + 3 }
         pressHardwareKey(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON)
-        expectDiary("The undo does not take back the word that the keyboard composes.") { text -> text == before }
+        expectDiary("The undo does not take back the word that the keyboard typed.") { text -> text == before }
         type("n")
         expectDiary("The letter after the undo does not come alone.") { text -> text.length == before.length + 1 }
-        saveScreenshot("composition-undone")
+        saveScreenshot("word-undone")
     }
 
     @Test
