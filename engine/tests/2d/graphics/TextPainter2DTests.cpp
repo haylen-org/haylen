@@ -118,7 +118,7 @@ TEST_F(TextPainter2DTest, PacksSyntheticStylesIntoTheGlyphParameters) {
     EXPECT_EQ(outline.flash, math::Color::fromHex(0xFF0000FFU).toRgba8());
     EXPECT_EQ(outline.color >> 24U, 0U);
     EXPECT_EQ(outlined.parameters[0], 0U);
-    EXPECT_EQ(outlined.flash, 0U);
+    EXPECT_EQ(outlined.flash >> 24U, 0U);
     EXPECT_FLOAT_EQ(outline.position[0], outlined.position[0]);
 }
 
@@ -160,7 +160,7 @@ TEST_F(TextPainter2DTest, DrawsEveryOutlineUnderEveryFill) {
         EXPECT_EQ(outline.flash, math::Color::black().toRgba8());
         EXPECT_EQ(fill.parameters[0], 0U);
         EXPECT_EQ(fill.color, math::Color::white().toRgba8());
-        EXPECT_EQ(fill.flash, 0U);
+        EXPECT_EQ(fill.flash, 8U) << "The fill of a glyph carries the spread of its field, which tells the vertex stage where its quad ends.";
         EXPECT_FLOAT_EQ(outline.position[0], fill.position[0]);
     }
 

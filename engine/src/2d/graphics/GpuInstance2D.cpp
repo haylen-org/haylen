@@ -91,6 +91,12 @@ GpuInstance2D GpuInstance2D::makeGlyph(const graphics::TextureResource& texture,
     packed.parameters[1] = unsignedByte(text.width > 0.0F ? text.weight * fit / text.width : 0.0F, kSpreadRange);
     packed.parameters[2] = signedByte(text.skew, kSkewScale);
     packed.parameters[3] = unsignedByte(text.softness * fit, kUnsignedRange);
+
+    // A plain glyph has no outline to color, so the first byte of that color carries the spread of its field, without any alpha.
+    if (text.spread > 0.0F && packed.isPlainGlyph()) {
+        packed.flash = static_cast<std::uint32_t>(std::clamp(std::lround(text.spread), 1L, 255L));
+    }
+
     return packed;
 }
 

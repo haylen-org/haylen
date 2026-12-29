@@ -206,7 +206,9 @@ void TextPainter2D::paintPlainGlyphs(const text::Layout& layout, const text::Sty
 }
 
 GpuInstance2D::TextParameters TextPainter2D::getParameters(const text::Layout::Look& look, const text::Layout::Glyph& glyph) noexcept {
-    return {.weight = look.font->toDistance(look.weight, look.size), .width = look.font->toDistance(glyph.size.x, look.size), .skew = look.skew};
+    // Half of the field spans its spread, so the share of the field that a texel takes gives the spread back.
+    const float share = look.font->toDistance(1.0F, look.font->getNativeSize());
+    return {.weight = look.font->toDistance(look.weight, look.size), .width = look.font->toDistance(glyph.size.x, look.size), .skew = look.skew, .spread = share > 0.0F ? 0.5F / share : 0.0F};
 }
 
 TextPainter2D::Frame TextPainter2D::getBlockFrame() const noexcept {

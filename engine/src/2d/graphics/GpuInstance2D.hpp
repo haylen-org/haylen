@@ -22,13 +22,14 @@ namespace haylen::graphics2d {
 
 // One sprite or glyph as the sprite and text shaders read it from the instance buffer. The four parameter bytes hold the flip bits of a sprite and the range of its texture coordinates in the first byte and how much its tilt shortens it in the fourth, and the outline, the spread of a synthetic bold and the softness of a glyph drawn by the text program, while the third byte is the skew of both. A shape fills a record of the same size with fields of its own.
 struct GpuInstance2D {
-    // How a glyph looks beyond its color: the outline, the weight and the softness in distance field units, the width of its quad in the same units, which turns the weight into the share of the quad that a synthetic bold spreads the glyph by on each side along its baseline, and the skew as a horizontal shift per unit of height above the baseline.
+    // How a glyph looks beyond its color: the outline, the weight and the softness in distance field units, the width of its quad in the same units, which turns the weight into the share of the quad that a synthetic bold spreads the glyph by on each side along its baseline, the skew as a horizontal shift per unit of height above the baseline, and the spread of its field in texels of the atlas, from which the vertex stage finds how far past its box a plain glyph reaches.
     struct TextParameters {
         float outline = 0.0F;
         float weight = 0.0F;
         float width = 0.0F;
         float skew = 0.0F;
         float softness = 0.0F;
+        float spread = 0.0F;
     };
 
     std::array<float, 2> position;

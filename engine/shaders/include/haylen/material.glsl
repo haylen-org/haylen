@@ -99,7 +99,7 @@ flat out vec4 haylen_shape_border;
 flat out float haylen_output_premultiply;
 out vec2 haylen_output_point;
 #ifdef HAYLEN_TEXT
-// The corner of the quad of a glyph from 0 to 1, which depends only on where the quad lies, so the fragment stage finds the same spot of the glyph wherever its atlas holds it.
+// The point of the quad of a glyph from 0 to 1 across its whole field, which depends only on where the quad lies, so the fragment stage finds the same spot of the glyph wherever its atlas holds it.
 out vec2 haylen_glyph_corner;
 // The texels of the glyph in its atlas, which hold across the quad.
 flat out vec4 haylen_glyph_rect;
@@ -165,12 +165,39 @@ void haylen_vertex_main() {
     bool uneven = flags > 0.5 && shape_half_size.x != shape_half_size.y;
     haylen_shape_core = shape_form.y < 1.0 || uneven ? vec2(-1.0) : core;
 #else
-    // The skew leans the quad around its pivot, which glyphs place on their baseline, before the rotation turns it.
     float angle = instance_rotation;
-    vec2 local = (corner - instance_pivot) * instance_size;
-    local.x -= haylen_signed_byte(instance_parameters.z) / 127.0 * local.y;
     float sine = sin(angle);
     float cosine = cos(angle);
+    vec2 placed = corner;
+#ifdef HAYLEN_TEXT
+    // The instance carries the source in 16 bits for each side of the atlas, which lands within a small part of a texel of the glyph, so rounding gives back its whole texels.
+    vec2 atlas_texel = haylen_half_texel * 2.0;
+    haylen_glyph_rect = floor(vec4(min(instance_uv.xy, instance_uv.zw), max(instance_uv.xy, instance_uv.zw)) / atlas_texel.xyxy + 0.5);
+
+    // The canvas places the quad without bending it, so the pixels that its sides cross give the step of every pixel.
+    vec2 side = vec2(cosine, sine) * instance_size.x;
+    vec2 rise = (vec2(-sine, cosine) - vec2(cosine, sine) * (haylen_signed_byte(instance_parameters.z) / 127.0)) * instance_size.y;
+    vec2 side_pixels = 0.5 * haylen_viewport * (view_projection[0].xy * side.x + view_projection[1].xy * side.y);
+    vec2 rise_pixels = 0.5 * haylen_viewport * (view_projection[0].xy * rise.x + view_projection[1].xy * rise.y);
+    float area = side_pixels.x * rise_pixels.y - side_pixels.y * rise_pixels.x;
+    vec2 half_texels = (haylen_glyph_rect.zw - haylen_glyph_rect.xy) * 0.5 / (abs(area) > 0.0000001 ? area : 0.0000001);
+    vec4 steps = vec4(rise_pixels.y, -side_pixels.y, -rise_pixels.x, side_pixels.x) * half_texels.xyxy;
+    vec2 stretch = haylen_glyph_stretch(steps);
+    haylen_glyph_steps = steps * stretch.xxyy;
+    haylen_glyph_scale = vec4(atlas_texel, stretch);
+
+#ifdef HAYLEN_TEXT_PLAIN
+    // The field reaches past the box of the glyph by its spread, which the first byte of the flash carries, for outlines, glows and shadows. A plain glyph needs only the pixel that its edge fades over, so its quad ends there.
+    float spread = instance_flash.x * 255.0;
+    vec2 reach = 2.0 * vec2(length(steps.xz), length(steps.yw));
+    vec2 inset = min(max(spread - reach, 0.0) / max(haylen_glyph_rect.zw - haylen_glyph_rect.xy, 1.0), 0.5);
+    placed = mix(inset, 1.0 - inset, corner);
+#endif
+#endif
+
+    // The skew leans the quad around its pivot, which glyphs place on their baseline, before the rotation turns it.
+    vec2 local = (placed - instance_pivot) * instance_size;
+    local.x -= haylen_signed_byte(instance_parameters.z) / 127.0 * local.y;
     vec2 turned = vec2(local.x * cosine - local.y * sine, local.x * sine + local.y * cosine);
 #ifndef HAYLEN_TEXT
     // The tilt lays the turned quad on a plane that leans away from the viewer, which shortens its height on the screen.
@@ -184,28 +211,12 @@ void haylen_vertex_main() {
 #ifdef HAYLEN_TEXT
     float flags = 0.0;
     haylen_text_style = vec3(instance_parameters.x * 0.5, instance_parameters.y * 0.25, instance_parameters.w * 0.5);
-    vec2 texel = corner;
+    vec2 texel = placed;
     vec4 source = instance_uv;
-    haylen_glyph_corner = corner;
-
-    // The instance carries the source in 16 bits for each side of the atlas, which lands within a small part of a texel of the glyph, so rounding gives back its whole texels.
-    vec2 atlas_texel = haylen_half_texel * 2.0;
-    haylen_glyph_rect = floor(vec4(min(source.xy, source.zw), max(source.xy, source.zw)) / atlas_texel.xyxy + 0.5);
-
-    // The canvas places the quad without bending it, so the pixels that its sides cross give the step of every pixel.
-    vec2 side = vec2(cosine, sine) * instance_size.x;
-    vec2 rise = (vec2(-sine, cosine) - vec2(cosine, sine) * (haylen_signed_byte(instance_parameters.z) / 127.0)) * instance_size.y;
-    vec2 side_pixels = 0.5 * haylen_viewport * (view_projection[0].xy * side.x + view_projection[1].xy * side.y);
-    vec2 rise_pixels = 0.5 * haylen_viewport * (view_projection[0].xy * rise.x + view_projection[1].xy * rise.y);
-    float area = side_pixels.x * rise_pixels.y - side_pixels.y * rise_pixels.x;
-    vec2 half_texels = (haylen_glyph_rect.zw - haylen_glyph_rect.xy) * 0.5 / (abs(area) > 0.0000001 ? area : 0.0000001);
-    vec4 steps = vec4(rise_pixels.y, -side_pixels.y, -rise_pixels.x, side_pixels.x) * half_texels.xyxy;
-    vec2 stretch = haylen_glyph_stretch(steps);
-    haylen_glyph_steps = steps * stretch.xxyy;
-    haylen_glyph_scale = vec4(atlas_texel, stretch);
+    haylen_glyph_corner = placed;
 #else
     float flags = floor(instance_parameters.x * 255.0 + 0.5);
-    vec2 texel = corner;
+    vec2 texel = placed;
     if (mod(flags, 2.0) >= 1.0) {
         texel.x = 1.0 - texel.x;
     }
