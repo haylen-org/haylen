@@ -106,25 +106,25 @@ jobs.spawn(function()
 end)
 ```
 
-### jobs.setBudget(milliseconds)
+### jobs.setBudget(seconds)
 
-Sets how many milliseconds of each frame all the jobs may use together. The default is `4`. Fractions are allowed and round to whole microseconds, with at least one microsecond. The value `math.huge` lets the jobs run without a limit. A budget of `0`, below `0` or `NaN` raises `The job budget must be a positive number of milliseconds.`.
+Sets how many seconds of each frame all the jobs may use together. The default is `0.004`. Fractions are allowed and round to whole microseconds, with at least one microsecond. The value `math.huge` lets the jobs run without a limit. A budget of `0`, below `0` or `NaN` raises `The job budget must be a positive number of seconds.`.
 
 ```lua
 local jobs = require('haylen.jobs')
 
 -- A loading screen can give the jobs most of the frame.
-jobs.setBudget(12)
+jobs.setBudget(0.012)
 ```
 
 ### jobs.budget()
 
-Returns the current budget in milliseconds. After `jobs.setBudget(math.huge)` it returns a very large number.
+Returns the current budget in seconds. After `jobs.setBudget(math.huge)` it returns a very large number.
 
 ```lua
 local jobs = require('haylen.jobs')
 
-print('The jobs may use ' .. jobs.budget() .. ' milliseconds of each frame.')
+print('The jobs may use ' .. jobs.budget() * 1000 .. ' milliseconds of each frame.')
 ```
 
 ### jobs.runningCount()
@@ -170,7 +170,7 @@ Every frame, during the engine update, the jobs take turns in the order they wer
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` is another type. |
 | `bad argument #<n> to '<function>' (<type> expected, got <type>)` | The first argument of `jobs.spawn` is not a function, its second one is not a table, or the budget of `jobs.setBudget` is not a number. |
 | `A "jobs.checkpoint" call only runs inside a job started with "jobs.spawn".` | The function `jobs.checkpoint` ran outside a job. |
-| `The job budget must be a positive number of milliseconds.` | The budget of `jobs.setBudget` is `0`, negative or `NaN`. |
+| `The job budget must be a positive number of seconds.` | The budget of `jobs.setBudget` is `0`, negative or `NaN`. |
 
 These messages reject the promise of a job.
 

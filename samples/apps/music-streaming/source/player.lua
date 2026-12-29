@@ -301,7 +301,7 @@ end
 function Player:update(dt)
     -- The jobs that make the songs take a quarter of the time between two frames, so a song is made as fast in the background and without a window, where the frames come ten times a second, as in the foreground.
     local frame = math.max(Player.shortestFrame, math.min(dt, Player.backgroundFrame))
-    jobs.setBudget(frame * 1000 * Player.jobShare)
+    jobs.setBudget(frame * Player.jobShare)
 
     local track = Player.current()
     if not track or not Player.playing or Player.loading then

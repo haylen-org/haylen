@@ -81,7 +81,7 @@ std::size_t Jobs::getRunningCount() const {
 
 void Jobs::setBudget(std::chrono::microseconds value) {
     if (value.count() <= 0) {
-        throw std::invalid_argument("The job budget must be a positive number of milliseconds.");
+        throw std::invalid_argument("The job budget must be a positive number of seconds.");
     }
 
     budget = value;

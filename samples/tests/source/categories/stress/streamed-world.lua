@@ -62,7 +62,7 @@ StreamedWorld.actions = {
 
 function StreamedWorld:enter()
     self.startedBudget = jobs.budget()
-    jobs.setBudget(StreamedWorld.startBudget)
+    jobs.setBudget(StreamedWorld.startBudget / 1000)
     self.orbit = OrbitView({owner = self, bounds = m.box3d(-StreamedWorld.followReach, StreamedWorld.followReach), yaw = StreamedWorld.yaw, pitch = StreamedWorld.pitch})
     local pane = self.orbit.panes[1]
     local world = pane.world
@@ -181,7 +181,7 @@ end
 
 function StreamedWorld:setBudget(milliseconds)
     self.budget = milliseconds
-    jobs.setBudget(milliseconds)
+    jobs.setBudget(milliseconds / 1000)
     self.readout:set('budget', 'selected', tostring(milliseconds))
     self:showCode()
 end

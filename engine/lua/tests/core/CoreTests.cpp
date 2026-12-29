@@ -711,7 +711,7 @@ TEST(JobsTest, SplitsLongWorkAcrossFrames) {
     fixture.runLua(R"(
         jobs = require('haylen.jobs')
         async = require('async')
-        jobs.setBudget(1)
+        jobs.setBudget(0.001)
         progress, other, result = 0, 0, nil
         local sum = jobs.spawn(function()
             local total = 0
@@ -726,7 +726,7 @@ TEST(JobsTest, SplitsLongWorkAcrossFrames) {
         async.spawn(function() result = sum:await() end)
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("return jobs.runningCount() .. ' ' .. jobs.budget()"), "2 1.0");
+    EXPECT_EQ(fixture.lua("return jobs.runningCount() .. ' ' .. jobs.budget()"), "2 0.001");
 
     // The first job uses the whole budget of the first frame, and the second one gets the next frame first.
     fixture.frames(1);
@@ -738,7 +738,7 @@ TEST(JobsTest, SplitsLongWorkAcrossFrames) {
     EXPECT_NE(fixture.lua("return other"), "0");
 
     // A budget that grows while the jobs run reaches their next frame.
-    fixture.runLua("jobs.setBudget(50)");
+    fixture.runLua("jobs.setBudget(0.05)");
 
     // The budget is time, which a loaded machine gives the jobs less of, so the jobs take as many frames as the machine needs. Each frame still moves a job on, so the jobs end within as many frames as they take steps.
     const long long steps = 600000;
@@ -791,7 +791,7 @@ TEST(JobsTest, RejectsFailuresAndMisuse) {
 
     EXPECT_NE(fixture.lua("jobs.checkpoint()").find("only runs inside a job"), std::string::npos);
     EXPECT_NE(fixture.lua("jobs.setBudget(0)").find("positive number"), std::string::npos);
-    EXPECT_EQ(fixture.lua("jobs.setBudget(0.0004) return jobs.budget()"), "0.001") << "A positive budget below a microsecond gets one.";
+    EXPECT_EQ(fixture.lua("jobs.setBudget(0.0000004) return jobs.budget()"), "1e-06") << "A positive budget below a microsecond gets one.";
 }
 
 TEST(JobsTest, CountsTheJobThatRuns) {
@@ -890,7 +890,7 @@ TEST(JobsTest, ClosesTheVariablesOfAJobThatEndsEarly) {
     lua_setglobal(L, "note");
     fixture.runLua(R"(
         jobs = require('haylen.jobs')
-        jobs.setBudget(0.001)
+        jobs.setBudget(0.000001)
         scene = require('haylen.scene')
         level = {}
         scene.push(level)

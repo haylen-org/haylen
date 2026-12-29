@@ -41,7 +41,7 @@ StreamedMap.actions = {actions = {
 function StreamedMap:enter()
     self.atlas = assets.texture('stress/terrain/terrain.png', {filter = 'linear'})
     self.startedBudget = jobs.budget()
-    jobs.setBudget(StreamedMap.startBudget)
+    jobs.setBudget(StreamedMap.startBudget / 1000)
     self.chunks = Chunks.new(self, self.atlas, StreamedMap.firstSeed)
     self.seed = StreamedMap.firstSeed
     local half = Chunks.extent * Terrain.chunkSize
@@ -122,7 +122,7 @@ function StreamedMap:zoomBy(factor)
 end
 
 function StreamedMap:setBudget(milliseconds)
-    jobs.setBudget(milliseconds)
+    jobs.setBudget(milliseconds / 1000)
     self.readout:set('budget', 'selected', tostring(milliseconds))
 end
 

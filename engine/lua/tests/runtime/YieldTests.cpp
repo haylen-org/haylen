@@ -137,7 +137,7 @@ TEST_F(YieldTest, PassesThroughJobCheckpoints) {
     fixture.runLua(R"(
         async = require('async')
         jobs = require('haylen.jobs')
-        jobs.setBudget(0.02)
+        jobs.setBudget(0.00002)
         async.spawn(function()
             local work = {}
             for round = 1, 10 do
