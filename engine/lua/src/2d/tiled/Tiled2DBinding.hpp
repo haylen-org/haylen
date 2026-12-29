@@ -114,8 +114,8 @@ class Tiled2DBinding final {
     static int mapInfinite(lua_State* L);
     static int mapRenderOrder(lua_State* L);
     static int mapHexSideLength(lua_State* L);
-    static int mapStaggerX(lua_State* L);
-    static int mapStaggerEven(lua_State* L);
+    static int mapStaggerAxis(lua_State* L);
+    static int mapStaggerIndex(lua_State* L);
     static int mapParallaxOrigin(lua_State* L);
     static int mapPath(lua_State* L);
     static int assetPath(lua_State* L);

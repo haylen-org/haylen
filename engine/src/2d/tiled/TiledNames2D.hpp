@@ -2,6 +2,7 @@
 
 #include <array>
 
+#include "haylen/2d/spatial/Stagger2D.hpp"
 #include "haylen/2d/tiled/AutoMapper2D.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object2D.hpp"
@@ -23,6 +24,17 @@ class TiledNames2D final {
     class RenderOrders final : public core::EnumTable<Map2D::RenderOrder, RenderOrders> {
       public:
         static constexpr std::array<Entry, 4> kNames{{{"right-down", Value::RightDown}, {"right-up", Value::RightUp}, {"left-down", Value::LeftDown}, {"left-up", Value::LeftUp}}};
+    };
+
+    // The `staggeraxis` and the `staggerindex` of staggered and hexagonal maps.
+    class StaggerAxes final : public core::EnumTable<spatial2d::Stagger2D::Axis, StaggerAxes> {
+      public:
+        static constexpr std::array<Entry, 2> kNames{{{"x", Value::X}, {"y", Value::Y}}};
+    };
+
+    class StaggerIndices final : public core::EnumTable<spatial2d::Stagger2D::Index, StaggerIndices> {
+      public:
+        static constexpr std::array<Entry, 2> kNames{{{"odd", Value::Odd}, {"even", Value::Even}}};
     };
 
     // The blend modes of layers, where Tiled has no premultiplied or opaque mode.

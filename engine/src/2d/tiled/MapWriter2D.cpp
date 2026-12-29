@@ -345,8 +345,8 @@ core::Json MapWriter2D::write(const Map2D& map, std::string_view file) {
     };
 
     if (map.orientation == Map2D::Orientation::Staggered || map.orientation == Map2D::Orientation::Hexagonal) {
-        document["staggeraxis"] = map.staggerX ? "x" : "y";
-        document["staggerindex"] = map.staggerEven ? "even" : "odd";
+        document["staggeraxis"] = TiledNames2D::StaggerAxes::name(map.staggerAxis);
+        document["staggerindex"] = TiledNames2D::StaggerIndices::name(map.staggerIndex);
     }
 
     if (map.orientation == Map2D::Orientation::Hexagonal) {

@@ -283,12 +283,12 @@ TEST_F(MapTest, ConvertsCellsForEveryOrientation) {
     EXPECT_EQ(map.objectToWorld({32.0F, 0.0F}), haylen::math::Vec2(352.0F, 16.0F));
     EXPECT_EQ(map.getPixelBounds(), (haylen::math::Rect2D{0.0F, 0.0F, 640.0F, 320.0F}));
 
-    for (const bool staggerX : {false, true}) {
-        for (const bool even : {false, true}) {
+    for (const spatial2d::Stagger2D::Axis axis : {spatial2d::Stagger2D::Axis::Y, spatial2d::Stagger2D::Axis::X}) {
+        for (const spatial2d::Stagger2D::Index index : {spatial2d::Stagger2D::Index::Odd, spatial2d::Stagger2D::Index::Even}) {
             for (const Map2D::Orientation orientation : {Map2D::Orientation::Staggered, Map2D::Orientation::Hexagonal}) {
                 map.orientation = orientation;
-                map.staggerX = staggerX;
-                map.staggerEven = even;
+                map.staggerAxis = axis;
+                map.staggerIndex = index;
                 map.hexSideLength = 16;
                 for (const auto& [column, row] : std::vector<std::pair<int, int>>{{0, 0}, {3, 4}, {4, 3}, {-1, 2}}) {
                     const haylen::math::Vec2 center = map.cellToWorld(column, row) + map.tileSize * 0.5F;

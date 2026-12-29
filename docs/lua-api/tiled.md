@@ -56,7 +56,7 @@ These errors can happen:
 - A width and height of more than 16777216 cells raise `A map holds at most 16777216 cells.`.
 - An unknown orientation or render order raises `A map has the orientation "orthogonal", "isometric", "staggered", "hexagonal" or "oblique" and the render order "rightDown", "rightUp", "leftDown" or "leftUp".`.
 - A negative `hexSideLength` raises `The "hexSideLength" of a map is 0 or more.`.
-- An unknown stagger axis or index raises `A map staggers along the axis "x" or "y" from the "odd" or "even" cells.`.
+- An unknown stagger axis or index raises `The option "<option>" of "newMap" is invalid: unknown value '<name>'.` with the values it takes.
 
 ```lua
 local tiled = require('haylen.tiled')
@@ -609,14 +609,16 @@ Adds a tileset after the tilesets of the map, and returns its first global tile 
 | `offsetX`, `offsetY` | number | `0` | The pixels that every tile image moves when it draws. |
 | `renderGridSize` | boolean | `false` | Draws every tile at the size of the map grid instead of the size of its image, so tiles painted in high definition fill the cells of a smaller grid. Their offsets and collision shapes scale with them. |
 | `preserveAspect` | boolean | `false` | Keeps the aspect ratio of tiles drawn at the size of the grid, which then fit inside their cells. |
-| `wangSets` | table | none | The terrain sets for `map:paintTerrain`, a list of `{name, type, colors, tiles}`. |
+| `wangSets` | table | none | The terrain sets for `map:paintTerrain`, a list of the tables that `map:tilesets()` gives back as `wangSets`. |
 
 Each Wang set of `wangSets` has these keys:
 
-- The key `name` is the name of the set.
-- The key `type` is `'corner'`, `'edge'` or `'mixed'`, and `'corner'` by default.
-- The key `colors` lists the names of the colors, counted from 1.
-- The key `tiles` lists `{tile, wangId}` tables, with the local tile id and the eight colors of its edges and corners, clockwise from the top edge, as Tiled stores them.
+- The key `name` is the name of the set, and `type` its class.
+- The key `kind` is `'corner'`, `'edge'` or `'mixed'`, and `'corner'` by default.
+- The key `tile` is the local id of the tile that stands for the set, or `-1`, the default, for none.
+- The key `colors` lists the colors, counted from 1, as `{name, type, color, tile, probability}` tables. The default color is white, the default tile `-1` and the default probability 1.
+- The key `tiles` lists `{tileId, wangId}` tables, with the local tile id and the eight colors of its edges and corners, clockwise from the top edge, as Tiled stores them.
+- The keys `properties` and `propertyTypes` of a set and of a color are its custom properties by their names and the names of their types. A file or an object that a property names comes back as plain text or a plain number.
 
 These errors can happen:
 
@@ -625,7 +627,7 @@ These errors can happen:
 - An image too small to hold one tile, or a `tileCount` of 0, raises `A tileset needs a positive tile size and at least one tile.`.
 - A `tileCount` above the tiles that the image holds raises `The image of the tileset "<name>" holds <count> tiles, fewer than its "tileCount" of <tileCount>.`.
 - A negative `margin` or `spacing` raises `The "margin" and the "spacing" of a tileset are 0 or more.`.
-- A Wang set of another type raises `The option "type" of "addTileset" is invalid: unknown value '<name>'. It takes "corner", "edge" or "mixed".`.
+- A Wang set of another type raises `The option "kind" of "addTileset" is invalid: unknown value '<name>'. It takes "corner", "edge" or "mixed".`.
 - A Wang tile without eight colors raises `A tile of a Wang set needs "wangId", the eight colors of its edges and corners from the top clockwise.`.
 - A Wang color that is not a whole number from 0 to 255 raises `The Wang set "<name>" gives the tile <tile> the color <color>, which is not a whole number from 0 to 255.`.
 
@@ -634,7 +636,7 @@ local tiled = require('haylen.tiled')
 
 local map = tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16})
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16, filter = 'nearest', wangSets = {
-    {name = 'rock', type = 'corner', colors = {'rock'}, tiles = {{tile = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}},
+    {name = 'rock', kind = 'corner', colors = {{name = 'rock'}}, tiles = {{tileId = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}},
 }})
 print(first) -- 1
 ```
@@ -743,7 +745,7 @@ local tiled = require('haylen.tiled')
 
 local map = tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16})
 map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16, wangSets = {
-    {name = 'rock', type = 'corner', colors = {'rock'}, tiles = {{tile = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}},
+    {name = 'rock', kind = 'corner', colors = {{name = 'rock'}}, tiles = {{tileId = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}},
 }})
 map:addLayer({name = 'ground'})
 map:paintTerrain('ground', 'rock', 10, 20, 1)
@@ -860,8 +862,8 @@ A `Map2D`, named `haylen.Map2D` in messages, is a map that the app reads and edi
 | `infinite` | boolean | read | The value is `true` for infinite maps, whose tile layers are stored in chunks. |
 | `renderOrder` | string | read | `'rightDown'`, `'rightUp'`, `'leftDown'` or `'leftUp'`, the render orders `right-down`, `right-up`, `left-down` and `left-up` of the Tiled file. |
 | `hexSideLength` | integer | read | The length of the flat side of hexagonal tiles, 0 on other maps. |
-| `staggerX` | boolean | read | The value is `true` when a staggered or hexagonal map shifts every other column, and `false` when it shifts every other row. |
-| `staggerEven` | boolean | read | The value is `true` when the even columns or rows are shifted, and `false` when the odd ones are. |
+| `staggerAxis` | string | read | What a staggered or hexagonal map shifts, `'x'` for every other column and `'y'` for every other row. |
+| `staggerIndex` | string | read | The columns or rows that shift, `'odd'` or `'even'`. |
 | `parallaxOrigin` | Vec2 | read | The point of the map that parallax layers are measured from. |
 | `type` | string | read | The class of the map. |
 | `properties` | table | read | The custom properties of the map, as [custom properties](#custom-properties) describes. |
@@ -874,7 +876,7 @@ local tiled = require('haylen.tiled')
 
 local map = tiled.newMap(assets.load('maps/island.tmj'))
 print(map.path, map.width, map.height, map.tileWidth, map.orientation, map.type)
-print(map.infinite, map.renderOrder, map.hexSideLength, map.staggerX, map.staggerEven, map.parallaxOrigin.x, map.skewX, map.skewY)
+print(map.infinite, map.renderOrder, map.hexSideLength, map.staggerAxis, map.staggerIndex, map.parallaxOrigin.x, map.skewX, map.skewY)
 print(map.backgroundColor, map.pixelBounds.width)
 ```
 
@@ -960,12 +962,12 @@ The functions and methods raise these errors:
 | `A map holds at most 16777216 cells.` | The function `tiled.newMap` got a width and height of more than 16777216 cells. |
 | `A map has the orientation "orthogonal", "isometric", "staggered", "hexagonal" or "oblique" and the render order "rightDown", "rightUp", "leftDown" or "leftUp".` | The function `tiled.newMap` got another orientation or render order. |
 | `The "hexSideLength" of a map is 0 or more.` | The function `tiled.newMap` got a negative `hexSideLength`. |
-| `A map staggers along the axis "x" or "y" from the "odd" or "even" cells.` | The function `tiled.newMap` got another stagger axis or index. |
+| `The option "<option>" of "newMap" is invalid: unknown value '<name>'.` | The function `tiled.newMap` got another stagger axis or index. The message goes on with the values that it takes. |
 | `A tileset needs a positive tile width and height.` | The method `map:addTileset` got a bad tile size. |
 | `The "margin" and the "spacing" of a tileset are 0 or more.` | The method `map:addTileset` got a negative `margin` or `spacing`. |
 | `The image of the tileset "<name>" holds <count> tiles, fewer than its "tileCount" of <tileCount>.` | The method `map:addTileset` got a `tileCount` above the tiles of the image. |
 | `A tileset needs the package path of its "image" or a "texture".` | The method `map:addTileset` got neither an image nor a texture. |
-| `The option "type" of "addTileset" is invalid: unknown value '<name>'. It takes "corner", "edge" or "mixed".` | A Wang set of `map:addTileset` has another type. |
+| `The option "kind" of "addTileset" is invalid: unknown value '<name>'. It takes "corner", "edge" or "mixed".` | A Wang set of `map:addTileset` has another type. |
 | `A tile of a Wang set needs "wangId", the eight colors of its edges and corners from the top clockwise.` | A Wang tile of `map:addTileset` lacks its eight colors. |
 | `The Wang set "<name>" gives the tile <tile> the color <color>, which is not a whole number from 0 to 255.` | A Wang tile of `map:addTileset` has a color outside 0 to 255. |
 | `A layer of a map needs a name of its own, and "<name>" is empty or taken.` | The method `map:addLayer` got an empty or taken name. |

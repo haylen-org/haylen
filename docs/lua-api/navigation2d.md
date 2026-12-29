@@ -67,8 +67,8 @@ A `NavGrid2D` is a grid of walkable cells with costs, which [`navigation2d.newGr
 | `width` | integer | read | The number of columns. |
 | `height` | integer | read | The number of rows. |
 | `topology` | string | read | `'square'`, `'hexagonal'` or `'staggered'`. |
-| `staggerX` | boolean | read | Whether the columns shift instead of the rows. |
-| `staggerEven` | boolean | read | Whether the even rows or columns shift. |
+| `staggerAxis` | string | read | What shifts, `'x'` for every other column and `'y'` for every other row. |
+| `staggerIndex` | string | read | The columns or rows that shift, `'odd'` or `'even'`. |
 | `uniformCost` | boolean | read | The value is `true` when every cell costs 1, which jump point search needs. |
 | `expandedCount` | integer | read | The cells that the last `grid:findPath` expanded. It shows how much work a heuristic, a weight or jump point search saves. |
 
@@ -79,8 +79,8 @@ Returns a [`NavGrid2D`](#navgrid2d) of `width` columns and `height` rows. Every 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `topology` | string | `'square'` | The value `'square'` stands for orthogonal, isometric and oblique maps, `'hexagonal'` for hexagonal maps and `'staggered'` for staggered isometric maps. |
-| `staggerX` | boolean | `false` | The columns shift instead of the rows, like a stagger axis of `x` in Tiled. |
-| `staggerEven` | boolean | `false` | The even rows or columns shift instead of the odd ones, like a stagger index of `even` in Tiled. |
+| `staggerAxis` | string | `'y'` | What hexagonal and staggered grids shift, `'x'` for every other column and `'y'` for every other row, as the stagger axis of Tiled. |
+| `staggerIndex` | string | `'odd'` | The columns or rows that shift, `'odd'` or `'even'`, as the stagger index of Tiled. |
 
 Square and staggered cells step through their four sides, and through their four corners when diagonal steps are on. Hexagonal cells step through their six sides. Every step costs the cost of the cell it enters.
 
@@ -88,8 +88,8 @@ Square and staggered cells step through their four sides, and through their four
 local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(40, 30)
-local hexes = navigation2d.newGrid(20, 20, {topology = 'hexagonal', staggerX = true})
-print(grid.width, grid.height, hexes.topology, hexes.staggerX) -- 40 30 hexagonal true
+local hexes = navigation2d.newGrid(20, 20, {topology = 'hexagonal', staggerAxis = 'x'})
+print(grid.width, grid.height, hexes.topology, hexes.staggerAxis) -- 40 30 hexagonal x
 ```
 
 ### grid:contains(cell)

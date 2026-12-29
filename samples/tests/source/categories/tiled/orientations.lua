@@ -11,7 +11,7 @@ local Orientations = haylen.class('Orientations', MapTest)
 Orientations.code = [[
 local map = tiled.newMap(assets.load('tiled/maps/' .. name .. '.tmj', nil, {filter = 'linear'}))
 print(map.orientation, map.width, map.height, map.tileWidth, map.tileHeight)
-print(map.staggerX, map.staggerEven, map.hexSideLength, map.skewX)  -- What staggered, hexagonal and oblique maps add.
+print(map.staggerAxis, map.staggerIndex, map.hexSideLength, map.skewX)  -- What staggered, hexagonal and oblique maps add.
 local column, row = map:worldToCell(x, y)  -- The nearest cell center on staggered and hexagonal maps.
 local cornerX, cornerY = map:cellToWorld(column, row)
 graphics2d.newTileMapRenderer(map):draw(camera)]]
@@ -58,7 +58,7 @@ function Orientations:describe()
     local map = self.map
     local lines = {string.format('Orientation "%s"', map.orientation), string.format('%d by %d cells of %d by %d', map.width, map.height, map.tileWidth, map.tileHeight)}
     if map.orientation == 'staggered' or map.orientation == 'hexagonal' then
-        lines[#lines + 1] = string.format('Staggered along %s, the %s rows shifted', map.staggerX and 'x' or 'y', map.staggerEven and 'even' or 'odd')
+        lines[#lines + 1] = string.format('Staggered along %s, the %s rows shifted', map.staggerAxis, map.staggerIndex)
     end
     if map.orientation == 'hexagonal' then
         lines[#lines + 1] = string.format('Hexagon sides of %d', map.hexSideLength)

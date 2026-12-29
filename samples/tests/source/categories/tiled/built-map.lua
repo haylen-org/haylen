@@ -32,7 +32,7 @@ function BuiltMap.shoreTiles()
         local function corner(bit)
             return (tile & bit) ~= 0 and 1 or 0
         end
-        tiles[#tiles + 1] = {tile = tile, wangId = {0, corner(1), 0, corner(2), 0, corner(4), 0, corner(8)}}
+        tiles[#tiles + 1] = {tileId = tile, wangId = {0, corner(1), 0, corner(2), 0, corner(4), 0, corner(8)}}
     end
     return tiles
 end
@@ -44,7 +44,7 @@ function BuiltMap.pathTiles()
         local function corner(bit)
             return (mask & bit) ~= 0 and 1 or 0
         end
-        tiles[#tiles + 1] = {tile = BuiltMap.pathRow * 16 + mask, wangId = {0, corner(2), 0, corner(4), 0, corner(8), 0, corner(1)}}
+        tiles[#tiles + 1] = {tileId = BuiltMap.pathRow * 16 + mask, wangId = {0, corner(2), 0, corner(4), 0, corner(8), 0, corner(1)}}
     end
     return tiles
 end
@@ -77,10 +77,10 @@ function BuiltMap:build()
     self.renderer = graphics2d.newTileMapRenderer(self.map)
     self.terrain = self.map:addTileset(BuiltMap.painted('terrain'))
     self.map:addTileset(BuiltMap.painted('transitions', {
-        {name = 'path', type = 'corner', colors = {'path'}, tiles = BuiltMap.pathTiles()},
+        {name = 'path', kind = 'corner', colors = {{name = 'path'}}, tiles = BuiltMap.pathTiles()},
     }))
     self.map:addTileset(BuiltMap.painted('shore', {
-        {name = 'water', type = 'corner', colors = {'water'}, tiles = BuiltMap.shoreTiles()},
+        {name = 'water', kind = 'corner', colors = {{name = 'water'}}, tiles = BuiltMap.shoreTiles()},
     }))
     self.map:addLayer({name = kGround})
     self.map:addLayer({name = kPaths})

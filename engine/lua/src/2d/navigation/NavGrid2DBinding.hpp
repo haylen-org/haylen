@@ -30,7 +30,7 @@ class NavGrid2DBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 3> kGridFields{"topology", "staggerX", "staggerEven"};
+    static constexpr std::array<std::string_view, 3> kGridFields{"topology", "staggerAxis", "staggerIndex"};
     static constexpr std::array<std::string_view, 5> kPathFields{"diagonal", "smooth", "heuristic", "weight", "jumpPoint"};
     static constexpr std::array<std::string_view, 1> kMapFields{"diagonal"};
     static constexpr std::array<std::string_view, 2> kHierarchyFields{"clusterSize", "diagonal"};
@@ -61,8 +61,8 @@ class NavGrid2DBinding final {
     static int getWidth(lua_State* L);
     static int getHeight(lua_State* L);
     static int getTopology(lua_State* L);
-    static int isStaggerX(lua_State* L);
-    static int isStaggerEven(lua_State* L);
+    static int getStaggerAxis(lua_State* L);
+    static int getStaggerIndex(lua_State* L);
     static int hasUniformCost(lua_State* L);
     static int getExpandedCount(lua_State* L);
     static int contains(lua_State* L);

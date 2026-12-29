@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/2d/spatial/Cell2D.hpp"
+#include "haylen/2d/spatial/Stagger2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::navigation2d {
@@ -30,11 +31,11 @@ class NavGrid2D final {
         Staggered,
     };
 
-    // The stagger fields follow the map properties of Tiled: the axis whose rows or columns shift, and whether the even ones shift instead of the odd ones.
+    // The stagger fields are the map properties of Tiled of the same names.
     struct Layout {
         Topology topology = Topology::Square;
-        bool staggerX = false;
-        bool staggerEven = false;
+        spatial2d::Stagger2D::Axis staggerAxis = spatial2d::Stagger2D::Axis::Y;
+        spatial2d::Stagger2D::Index staggerIndex = spatial2d::Stagger2D::Index::Odd;
     };
 
     // How a search estimates the distance left. Octile is exact on open ground with diagonal steps and Manhattan without them, Euclidean and Chebyshev underestimate more, and hexagonal grids always count hex steps. Manhattan overestimates walks with diagonal steps, so its path may not be the cheapest one.

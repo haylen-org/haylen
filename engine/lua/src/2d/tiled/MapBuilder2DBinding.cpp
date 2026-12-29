@@ -9,14 +9,18 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "2d/spatial/CellGrid2DBinding.hpp"
 #include "2d/tiled/Tiled2DBinding.hpp"
 #include "haylen/2d/tiled/AutoMapper2D.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
+#include "haylen/2d/tiled/Property2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -42,8 +46,6 @@ int MapBuilder2DBinding::newMap(lua_State* L) {
     auto map = std::make_shared<haylen::tiled::Map2D>();
     std::string orientation = "orthogonal";
     std::string renderOrder = "rightDown";
-    std::string staggerAxis = "y";
-    std::string staggerIndex = "odd";
     fields.read("orientation", orientation);
     fields.read("renderOrder", renderOrder);
     fields.read("width", map->width);
@@ -51,8 +53,8 @@ int MapBuilder2DBinding::newMap(lua_State* L) {
     fields.read("tileWidth", map->tileSize.x);
     fields.read("tileHeight", map->tileSize.y);
     fields.read("infinite", map->infinite);
-    fields.read("staggerAxis", staggerAxis);
-    fields.read("staggerIndex", staggerIndex);
+    fields.read("staggerAxis", map->staggerAxis);
+    fields.read("staggerIndex", map->staggerIndex);
     fields.read("hexSideLength", map->hexSideLength);
     if (lua_getfield(L, 1, "backgroundColor") != LUA_TNIL) {
         map->backgroundColor = lua::Stack::read<haylen::math::Color>(L, -1);
@@ -78,14 +80,8 @@ int MapBuilder2DBinding::newMap(lua_State* L) {
         throw std::runtime_error(std::format("A map holds at most {} cells.", haylen::tiled::Map2D::kMaxCells));
     }
 
-    if ((staggerAxis != "x" && staggerAxis != "y") || (staggerIndex != "odd" && staggerIndex != "even")) {
-        throw std::runtime_error("A map staggers along the axis \"x\" or \"y\" from the \"odd\" or \"even\" cells.");
-    }
-
     map->orientation = *parsedOrientation;
     map->renderOrder = *parsedOrder;
-    map->staggerX = staggerAxis == "x";
-    map->staggerEven = staggerIndex == "even";
     lua::Userdata::emplace<haylen::tiled::Map2D>(L, std::move(map));
     return 1;
 }
@@ -151,15 +147,22 @@ int MapBuilder2DBinding::addTileset(lua_State* L) {
             const lua::Options entryFields(L, entry, {kWangSetFields});
             haylen::tiled::WangSet2D set;
             entryFields.read("name", set.name);
-            entryFields.read("type", set.kind);
+            entryFields.read("type", set.type);
+            entryFields.read("kind", set.kind);
+            entryFields.read("tile", set.tile);
+            set.properties = readProperties(L, entry);
 
-            std::vector<std::string> colors;
-            entryFields.read("colors", colors);
-
-            for (std::string& color : colors) {
-                set.colors.push_back({.name = std::move(color)});
+            if (lua_getfield(L, entry, "colors") != LUA_TNIL) {
+                lua::Table::requireType(L, "colors", LUA_TTABLE);
+                const int colors = lua_gettop(L);
+                for (lua_Integer place = 1; place <= static_cast<lua_Integer>(luaL_len(L, colors)); ++place) {
+                    lua_rawgeti(L, colors, place);
+                    set.colors.push_back(readWangColor(L, lua_gettop(L)));
+                    lua_pop(L, 1);
+                }
             }
 
+            lua_pop(L, 1);
             if (lua_getfield(L, entry, "tiles") != LUA_TNIL) {
                 const int tiles = lua_gettop(L);
                 for (lua_Integer place = 1; place <= static_cast<lua_Integer>(luaL_len(L, tiles)); ++place) {
@@ -167,7 +170,7 @@ int MapBuilder2DBinding::addTileset(lua_State* L) {
                     const lua::Options topFields(L, -1, {kWangTileFields});
                     std::uint32_t tile = 0;
                     std::vector<int> wangId;
-                    topFields.read("tile", tile);
+                    topFields.read("tileId", tile);
                     topFields.read("wangId", wangId);
                     if (wangId.size() != 8) {
                         throw std::runtime_error("A tile of a Wang set needs \"wangId\", the eight colors of its edges and corners from the top clockwise.");
@@ -192,6 +195,92 @@ int MapBuilder2DBinding::addTileset(lua_State* L) {
     lua_pop(L, 1);
     lua::Stack::push(L, map.addTileset(std::move(tileset)));
     return 1;
+}
+
+haylen::tiled::WangSet2D::Color MapBuilder2DBinding::readWangColor(lua_State* L, int index) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    const lua::Options fields(L, index, {kWangColorFields});
+    haylen::tiled::WangSet2D::Color color;
+    color.color = haylen::math::Color::white();
+    fields.read("name", color.name);
+    fields.read("type", color.type);
+    fields.read("color", color.color);
+    fields.read("tile", color.tile);
+    fields.read("probability", color.probability);
+    color.properties = readProperties(L, index);
+    return color;
+}
+
+// Reads the `properties` and the `propertyTypes` of the table, in the order of their names, since a table of Lua has no order.
+haylen::tiled::Properties2D MapBuilder2DBinding::readProperties(lua_State* L, int index) {
+    const int top = lua_gettop(L);
+    std::vector<haylen::tiled::Property2D> items;
+    if (lua_getfield(L, index, "properties") == LUA_TNIL) {
+        lua_settop(L, top);
+        return {};
+    }
+
+    lua::Table::requireType(L, "properties", LUA_TTABLE);
+    const int values = lua_gettop(L);
+    const bool typed = lua_getfield(L, index, "propertyTypes") != LUA_TNIL;
+    if (typed) {
+        lua::Table::requireType(L, "propertyTypes", LUA_TTABLE);
+    }
+
+    const int types = lua_gettop(L);
+    for (lua_pushnil(L); lua_next(L, values) != 0; lua_pop(L, 1)) {
+        if (lua_type(L, -2) != LUA_TSTRING) {
+            throw std::runtime_error("The names of the custom properties of a Wang set are strings.");
+        }
+
+        haylen::tiled::Property2D& item = items.emplace_back();
+        item.name = lua::Stack::read<std::string>(L, -2);
+        std::tie(item.type, item.value) = readPropertyValue(L, lua_gettop(L));
+        if (typed && lua_getfield(L, types, item.name.c_str()) != LUA_TNIL) {
+            item.propertyType = lua::Stack::read<std::string>(L, -1);
+        }
+
+        lua_settop(L, types + 2);
+    }
+
+    lua_settop(L, top);
+    std::ranges::sort(items, {}, &haylen::tiled::Property2D::name);
+    return haylen::tiled::Properties2D(std::move(items));
+}
+
+// Returns the Tiled type of a value with its JSON, where a list of Lua becomes a list of Tiled and any other table a class.
+std::pair<std::string, haylen::core::Json> MapBuilder2DBinding::readPropertyValue(lua_State* L, int index) {
+    if (const haylen::math::Color* color = lua::Userdata::test<haylen::math::Color>(L, index)) {
+        return {"color", color->toHex()};
+    }
+
+    if (lua_type(L, index) == LUA_TNUMBER) {
+        return {lua_isinteger(L, index) != 0 ? "int" : "float", lua::JsonConverter::read(L, index)};
+    }
+
+    if (lua_type(L, index) == LUA_TBOOLEAN) {
+        return {"bool", lua::JsonConverter::read(L, index)};
+    }
+
+    if (lua_type(L, index) != LUA_TTABLE) {
+        return {"string", lua::Stack::read<std::string>(L, index)};
+    }
+
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, index));
+    if (count == 0) {
+        return {"class", lua::JsonConverter::read(L, index)};
+    }
+
+    luaL_checkstack(L, LUA_MINSTACK, "the custom properties are nested too deeply");
+    haylen::core::Json list = haylen::core::Json::array();
+    for (lua_Integer place = 1; place <= count; ++place) {
+        lua_rawgeti(L, index, place);
+        auto [type, value] = readPropertyValue(L, lua_gettop(L));
+        list.push_back({{"type", std::move(type)}, {"value", std::move(value)}});
+        lua_pop(L, 1);
+    }
+
+    return {"list", std::move(list)};
 }
 
 // Adds a layer on top with `map:addLayer({name, kind = 'tile', ...})`.

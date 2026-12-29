@@ -150,15 +150,15 @@ template <typename T> void NavGrid2DBinding::settleOwned(const lua::Promise& pro
     // clang-format on
 }
 
-// Creates a grid with `newGrid(width, height[, {topology = 'square', staggerX = false, staggerEven = false}])`.
+// Creates a grid with `newGrid(width, height[, {topology = 'square', staggerAxis = 'y', staggerIndex = 'odd'}])`.
 int NavGrid2DBinding::newGrid(lua_State* L) {
     haylen::navigation2d::NavGrid2D::Layout layout;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         const lua::Options fields(L, 3, {kGridFields});
         fields.read("topology", layout.topology);
-        fields.read("staggerX", layout.staggerX);
-        fields.read("staggerEven", layout.staggerEven);
+        fields.read("staggerAxis", layout.staggerAxis);
+        fields.read("staggerIndex", layout.staggerIndex);
     }
 
     lua::Userdata::emplace<ScriptedNavGrid2D>(L, ScriptedNavGrid2D{.grid = haylen::navigation2d::NavGrid2D(lua::Stack::read<int>(L, 1), lua::Stack::read<int>(L, 2), layout), .search = {}});
@@ -180,13 +180,13 @@ int NavGrid2DBinding::getTopology(lua_State* L) {
     return 1;
 }
 
-int NavGrid2DBinding::isStaggerX(lua_State* L) {
-    lua::Stack::push(L, check(L).getLayout().staggerX);
+int NavGrid2DBinding::getStaggerAxis(lua_State* L) {
+    lua::Stack::push(L, check(L).getLayout().staggerAxis);
     return 1;
 }
 
-int NavGrid2DBinding::isStaggerEven(lua_State* L) {
-    lua::Stack::push(L, check(L).getLayout().staggerEven);
+int NavGrid2DBinding::getStaggerIndex(lua_State* L) {
+    lua::Stack::push(L, check(L).getLayout().staggerIndex);
     return 1;
 }
 
@@ -532,7 +532,7 @@ void NavGrid2DBinding::addFunctions(lua_State* L) {
 }
 
 void NavGrid2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedNavGrid2D>(L).property("width", &lua::Binding::native<&getWidth>).property("height", &lua::Binding::native<&getHeight>).property("topology", &lua::Binding::native<&getTopology>).property("staggerX", &lua::Binding::native<&isStaggerX>).property("staggerEven", &lua::Binding::native<&isStaggerEven>).property("uniformCost", &lua::Binding::native<&hasUniformCost>).property("expandedCount", &lua::Binding::native<&getExpandedCount>).function("contains", &lua::Binding::native<&contains>).function("setWalkable", &lua::Binding::native<&setWalkable>).function("walkable", &lua::Binding::native<&isWalkable>).function("setCost", &lua::Binding::native<&setCost>).function("cost", &lua::Binding::native<&getCost>).function("estimate", &lua::Binding::native<&estimate>).function("findPath", &lua::Binding::native<&findPath>).function("findPathAsync", &lua::Binding::native<&findPathAsync>).function("lineOfSight", &lua::Binding::native<&lineOfSight>).function("smoothPath", &lua::Binding::native<&smoothPath>).function("raycast", &lua::Binding::native<&raycast>).function("dijkstraMap", &lua::Binding::native<&dijkstraMap>).function("dijkstraMapAsync", &lua::Binding::native<&dijkstraMapAsync>).function("flowField", &lua::Binding::native<&flowField>).function("flowFieldAsync", &lua::Binding::native<&flowFieldAsync>).function("hierarchicalPathfinder", &lua::Binding::native<&hierarchicalPathfinder>).function("hierarchicalPathfinderAsync", &lua::Binding::native<&hierarchicalPathfinderAsync>).install();
+    lua::ClassBuilder<ScriptedNavGrid2D>(L).property("width", &lua::Binding::native<&getWidth>).property("height", &lua::Binding::native<&getHeight>).property("topology", &lua::Binding::native<&getTopology>).property("staggerAxis", &lua::Binding::native<&getStaggerAxis>).property("staggerIndex", &lua::Binding::native<&getStaggerIndex>).property("uniformCost", &lua::Binding::native<&hasUniformCost>).property("expandedCount", &lua::Binding::native<&getExpandedCount>).function("contains", &lua::Binding::native<&contains>).function("setWalkable", &lua::Binding::native<&setWalkable>).function("walkable", &lua::Binding::native<&isWalkable>).function("setCost", &lua::Binding::native<&setCost>).function("cost", &lua::Binding::native<&getCost>).function("estimate", &lua::Binding::native<&estimate>).function("findPath", &lua::Binding::native<&findPath>).function("findPathAsync", &lua::Binding::native<&findPathAsync>).function("lineOfSight", &lua::Binding::native<&lineOfSight>).function("smoothPath", &lua::Binding::native<&smoothPath>).function("raycast", &lua::Binding::native<&raycast>).function("dijkstraMap", &lua::Binding::native<&dijkstraMap>).function("dijkstraMapAsync", &lua::Binding::native<&dijkstraMapAsync>).function("flowField", &lua::Binding::native<&flowField>).function("flowFieldAsync", &lua::Binding::native<&flowFieldAsync>).function("hierarchicalPathfinder", &lua::Binding::native<&hierarchicalPathfinder>).function("hierarchicalPathfinderAsync", &lua::Binding::native<&hierarchicalPathfinderAsync>).install();
     lua::ClassBuilder<haylen::navigation2d::DijkstraMap2D>(L).function("value", &lua::Binding::native<&mapValue>).function("next", &lua::Binding::native<&mapNext>).function("flee", &lua::Binding::native<&mapFlee>).function("values", &lua::Binding::native<&mapValues>).property("width", &lua::Binding::native<&mapWidth>).property("height", &lua::Binding::native<&mapHeight>).install();
     lua::ClassBuilder<haylen::navigation2d::FlowField2D>(L).function("next", &lua::Binding::native<&fieldNext>).function("direction", &lua::Binding::native<&fieldDirection>).function("distance", &lua::Binding::native<&fieldDistance>).property("width", &lua::Binding::native<&fieldWidth>).property("height", &lua::Binding::native<&fieldHeight>).install();
     lua::ClassBuilder<haylen::navigation2d::HierarchicalPathfinder2D>(L).function("findPath", &lua::Binding::native<&hierarchyFindPath>).function("update", &lua::Binding::native<&hierarchyUpdate>).function("rebuild", &lua::Binding::native<&hierarchyRebuild>).property("nodeCount", &lua::Binding::native<&hierarchyNodeCount>).property("clusterSize", &lua::Binding::native<&hierarchyClusterSize>).property("diagonal", &lua::Binding::native<&hierarchyDiagonal>).install();

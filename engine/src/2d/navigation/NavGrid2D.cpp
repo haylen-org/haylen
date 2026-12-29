@@ -66,8 +66,8 @@ float NavGrid2D::getCost(spatial2d::Cell2D cell) const {
 }
 
 spatial2d::Cell2D NavGrid2D::toAxial(spatial2d::Cell2D cell) const noexcept {
-    const int parity = layout.staggerEven ? 1 : -1;
-    if (layout.staggerX) {
+    const int parity = layout.staggerIndex == spatial2d::Stagger2D::Index::Even ? 1 : -1;
+    if (layout.staggerAxis == spatial2d::Stagger2D::Axis::X) {
         return {cell.x, cell.y - (cell.x + parity * (cell.x & 1)) / 2};
     }
 
@@ -75,8 +75,8 @@ spatial2d::Cell2D NavGrid2D::toAxial(spatial2d::Cell2D cell) const noexcept {
 }
 
 spatial2d::Cell2D NavGrid2D::fromAxial(spatial2d::Cell2D axial) const noexcept {
-    const int parity = layout.staggerEven ? 1 : -1;
-    if (layout.staggerX) {
+    const int parity = layout.staggerIndex == spatial2d::Stagger2D::Index::Even ? 1 : -1;
+    if (layout.staggerAxis == spatial2d::Stagger2D::Axis::X) {
         return {axial.x, axial.y + (axial.x + parity * (axial.x & 1)) / 2};
     }
 
@@ -85,14 +85,14 @@ spatial2d::Cell2D NavGrid2D::fromAxial(spatial2d::Cell2D axial) const noexcept {
 
 // A staggered cell sits half a cell further along when its row shifts. The lattice turns the diamonds by 45 degrees: u grows toward the lower right neighbor and v toward the lower left one, and the offset keeps every cell on whole lattice points.
 spatial2d::Cell2D NavGrid2D::staggeredToLattice(int along, int row) const noexcept {
-    const int shiftedParity = layout.staggerEven ? 0 : 1;
+    const int shiftedParity = layout.staggerIndex == spatial2d::Stagger2D::Index::Even ? 0 : 1;
     const int shift = positiveModulo(row, 2) == shiftedParity ? 1 : 0;
     const int offset = 1 - shiftedParity;
     return {(2 * along + shift + row - offset) / 2, (row - 2 * along - shift - offset) / 2};
 }
 
 spatial2d::Cell2D NavGrid2D::staggeredFromLattice(spatial2d::Cell2D point) const noexcept {
-    const int shiftedParity = layout.staggerEven ? 0 : 1;
+    const int shiftedParity = layout.staggerIndex == spatial2d::Stagger2D::Index::Even ? 0 : 1;
     const int row = point.x + point.y + 1 - shiftedParity;
     const int shift = positiveModulo(row, 2) == shiftedParity ? 1 : 0;
     return {(point.x - point.y - shift) / 2, row};
@@ -103,7 +103,7 @@ spatial2d::Cell2D NavGrid2D::toLattice(spatial2d::Cell2D cell) const noexcept {
         return cell;
     }
 
-    if (layout.staggerX) {
+    if (layout.staggerAxis == spatial2d::Stagger2D::Axis::X) {
         const spatial2d::Cell2D point = staggeredToLattice(cell.y, cell.x);
         return {point.y, point.x};
     }
@@ -116,7 +116,7 @@ spatial2d::Cell2D NavGrid2D::fromLattice(spatial2d::Cell2D point) const noexcept
         return point;
     }
 
-    if (layout.staggerX) {
+    if (layout.staggerAxis == spatial2d::Stagger2D::Axis::X) {
         const spatial2d::Cell2D cell = staggeredFromLattice({point.y, point.x});
         return {cell.y, cell.x};
     }

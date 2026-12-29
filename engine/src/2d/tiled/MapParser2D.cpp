@@ -75,8 +75,14 @@ Map2D MapParser2D::parse(const core::Json& document, std::string_view file, cons
         throw std::invalid_argument("The Tiled map \"" + result.path + "\" has a negative \"hexsidelength\".");
     }
 
-    result.staggerX = source.readText("staggeraxis", "y") == "x";
-    result.staggerEven = source.readText("staggerindex", "odd") == "even";
+    if (const std::optional<core::JsonReader> axis = source.find("staggeraxis")) {
+        result.staggerAxis = readTiledName<TiledNames2D::StaggerAxes>(*axis);
+    }
+
+    if (const std::optional<core::JsonReader> index = source.find("staggerindex")) {
+        result.staggerIndex = readTiledName<TiledNames2D::StaggerIndices>(*index);
+    }
+
     result.skew = {source.readFloat("skewx", 0.0F), source.readFloat("skewy", 0.0F)};
     if (result.orientation == Map2D::Orientation::Oblique && result.skew.x * result.skew.y == result.tileSize.x * result.tileSize.y) {
         throw std::invalid_argument("The skew of the oblique map \"" + result.path + "\" folds its grid onto a line.");

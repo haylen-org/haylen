@@ -15,7 +15,7 @@ local HexIso = haylen.class('HexIso', AlgorithmTest)
 
 HexIso.code = [[
 local hexes = navigation2d.newGrid(18, 12, {topology = 'hexagonal'})  -- Shifted rows.
-local columns = navigation2d.newGrid(20, 9, {topology = 'hexagonal', staggerX = true})
+local columns = navigation2d.newGrid(20, 9, {topology = 'hexagonal', staggerAxis = 'x'})
 local diamonds = navigation2d.newGrid(12, 24, {topology = 'staggered'})
 local isometric = navigation2d.newGrid(14, 14)  -- Isometric maps step like square ones.
 local path, cost = hexes:findPath({0, 0}, {17, 11})  -- Steps through the six sides.
@@ -48,7 +48,7 @@ local kLayouts = {
     hexRows = {columns = 18, rows = 12, layout = {topology = 'hexagonal'}, tiles = kHexTiles, tileWidth = kSqrt3 * kRadius, tileHeight = kRadius * 2, center = function(column, row)
         return column * kSqrt3 * kRadius + (row % 2) * kSqrt3 * kRadius / 2, row * 1.5 * kRadius
     end, corner = function(index) return math.cos(math.rad(60 * index - 90)) * kRadius, math.sin(math.rad(60 * index - 90)) * kRadius end},
-    hexColumns = {columns = 20, rows = 9, layout = {topology = 'hexagonal', staggerX = true}, tiles = kHexTiles, tileWidth = kSqrt3 * kRadius, tileHeight = kRadius * 2, turn = math.pi / 2, center = function(column, row)
+    hexColumns = {columns = 20, rows = 9, layout = {topology = 'hexagonal', staggerAxis = 'x'}, tiles = kHexTiles, tileWidth = kSqrt3 * kRadius, tileHeight = kRadius * 2, turn = math.pi / 2, center = function(column, row)
         return column * 1.5 * kRadius, row * kSqrt3 * kRadius + (column % 2) * kSqrt3 * kRadius / 2
     end, corner = function(index) return math.cos(math.rad(60 * index)) * kRadius, math.sin(math.rad(60 * index)) * kRadius end},
     isometric = {columns = 14, rows = 14, layout = {topology = 'square'}, tiles = kDiamondTiles, tileWidth = kTile, tileHeight = kTile / 2, center = function(column, row)
@@ -180,7 +180,7 @@ function HexIso:update(dt)
         end
     end
     self.runner:update(dt)
-    local layout = self.grid.topology == 'square' and 'keeps its rows straight' or self.grid.staggerX and 'shifts every other column' or 'shifts every other row'
+    local layout = self.grid.topology == 'square' and 'keeps its rows straight' or self.grid.staggerAxis == 'x' and 'shifts every other column' or 'shifts every other row'
     self:status(string.format('The topology "%s" %s, %s.', self.grid.topology, layout, self.path and string.format('with a path of %d cells and a cost of %.1f', #self.path, self.cost) or 'with no path between the flags'))
 end
 

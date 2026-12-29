@@ -102,7 +102,7 @@ TEST(TiledTest, ExposesMapTilesetLayerAndPropertyDetails) {
     test::LuaFixture fixture(test::TiledMaps::packageFiles());
     fixture.runLua("tiled = require('haylen.tiled') assets = require('haylen.assets') map = tiled.newMap(assets.load('maps/island.tmj')) endless = tiled.newMap(assets.load('maps/infinite.tmj'))");
 
-    EXPECT_EQ(fixture.lua("return tostring(map.infinite) .. ' ' .. map.renderOrder .. ' ' .. map.hexSideLength .. ' ' .. tostring(map.staggerX) .. ' ' .. tostring(map.staggerEven) .. ' ' .. map.parallaxOrigin.x .. ' ' .. tostring(endless.infinite)"), "false rightDown 0 false false 0.0 true");
+    EXPECT_EQ(fixture.lua("return tostring(map.infinite) .. ' ' .. map.renderOrder .. ' ' .. map.hexSideLength .. ' ' .. map.staggerAxis .. ' ' .. map.staggerIndex .. ' ' .. map.parallaxOrigin.x .. ' ' .. tostring(endless.infinite)"), "false rightDown 0 y odd 0.0 true");
     EXPECT_EQ(fixture.lua("local types = map.propertyTypes return types.spawn .. ' ' .. tostring(types.title)"), "Spawn nil");
     EXPECT_EQ(fixture.lua("local loot = map.properties.loot return #loot .. ' ' .. loot[1] .. ' ' .. loot[2]:toHex() .. ' ' .. loot[3] .. ' ' .. tostring(loot[4][1]) .. ' ' .. loot[4][2] .. ' ' .. loot[5].kind"), "5 3 #FF00FF00 audio/coin.ogg true maps/gem.png bat");
 
@@ -145,12 +145,12 @@ TEST(TiledTest, BuildsMapsAtRunTime) {
         map = tiled.newMap({width = 8, height = 4, tileWidth = 16, tileHeight = 16, backgroundColor = '#FF203040'})
         drawing = graphics2d.newTileMapRenderer(map)
         first = map:addTileset({name = 'terrain', image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, wangSets = {
-            {name = 'grass', type = 'corner', colors = {'grass'}, tiles = {
-                {tile = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}},
-                {tile = 1, wangId = {0, 0, 0, 1, 0, 0, 0, 0}},
-                {tile = 2, wangId = {0, 0, 0, 0, 0, 1, 0, 0}},
-                {tile = 3, wangId = {0, 1, 0, 0, 0, 0, 0, 0}},
-                {tile = 4, wangId = {0, 0, 0, 0, 0, 0, 0, 1}},
+            {name = 'grass', type = 'shore', kind = 'corner', tile = 2, properties = {depth = 3, wet = true, label = 'deep', tint = require('haylen.math').color(1, 0, 0, 1), steps = {1, 'two'}, spawn = {kind = 'bat'}}, propertyTypes = {spawn = 'Spawn'}, colors = {{name = 'grass', type = 'ground', color = '#FF00FF00', probability = 0.5}}, tiles = {
+                {tileId = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}},
+                {tileId = 1, wangId = {0, 0, 0, 1, 0, 0, 0, 0}},
+                {tileId = 2, wangId = {0, 0, 0, 0, 0, 1, 0, 0}},
+                {tileId = 3, wangId = {0, 1, 0, 0, 0, 0, 0, 0}},
+                {tileId = 4, wangId = {0, 0, 0, 0, 0, 0, 0, 1}},
             }},
         }})
         map:addLayer({name = 'ground'})
@@ -179,13 +179,15 @@ TEST(TiledTest, BuildsMapsAtRunTime) {
     EXPECT_EQ(fixture.lua("map:paintTerrain('ground', 'grass', 0, 0, 1) local painted = map:tile('ground', 0, 0) map:paintTerrain('ground', 'grass', 0, 0, 0) return painted .. ' ' .. map:tile('ground', 1, 1)"), "1 0");
 
     EXPECT_EQ(fixture.lua("map:paintTerrain('ground', 'grass', 0, 0, 1, {seed = 7}) local painted = map:tile('ground', 0, 0) map:paintTerrain('ground', 'grass', 0, 0, 0, {}) return painted"), "1");
+    // The Wang sets that a map gives back are the ones that a tileset takes.
+    EXPECT_EQ(fixture.lua("local read = map:tilesets()[1].wangSets local other = tiled.newMap({width = 2, height = 2, tileWidth = 16, tileHeight = 16}) other:addTileset({name = 'terrain', image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, wangSets = read}) local set = other:tilesets()[1].wangSets[1] local json = require('json') return tostring(json.encode(other:toJson('maps/a.tmj').tilesets[1].wangsets) == json.encode(map:toJson('maps/a.tmj').tilesets[1].wangsets)) .. ' ' .. set.type .. ' ' .. set.kind .. ' ' .. set.tile .. ' ' .. set.properties.steps[2] .. ' ' .. set.properties.spawn.kind .. ' ' .. set.propertyTypes.spawn .. ' ' .. set.properties.tint:toHex() .. ' ' .. set.colors[1].name .. ' ' .. set.colors[1].color:toHex() .. ' ' .. set.tiles[2].tileId"), "true shore corner 2 two bat Spawn #FFFF0000 grass #FF00FF00 1");
     EXPECT_NE(fixture.lua("map:paintTerrain('ground', 'grass', 0, 0, 1, {sed = 7})").find("Unknown option \"sed\"."), std::string::npos);
 
     // The JSON of the map holds the tileset with its path relative to the file and the cells row by row.
     EXPECT_EQ(fixture.lua("local j = map:toJson('maps/built.tmj') return j.tilesets[1].image .. ' ' .. j.layers[1].name .. ' ' .. j.layers[1].data[23] .. ' ' .. j.layers[2].type .. ' ' .. j.width"), "images/terrain.png ground 4 objectgroup 8");
 
     // A Wang color is a whole number from 0 to 255, never cut to its low bits.
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(map.addTileset, map, {name = 'wide', image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, wangSets = {{name = 'cliff', tiles = {{tile = 2, wangId = {0, 256, 0, 1, 0, 1, 0, 1}}}}}}) return message:match('The Wang.*')"), "The Wang set \"cliff\" gives the tile 2 the color 256, which is not a whole number from 0 to 255.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(map.addTileset, map, {name = 'wide', image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, wangSets = {{name = 'cliff', tiles = {{tileId = 2, wangId = {0, 256, 0, 1, 0, 1, 0, 1}}}}}}) return message:match('The Wang.*')"), "The Wang set \"cliff\" gives the tile 2 the color 256, which is not a whole number from 0 to 255.");
 
     // A tileset painted larger than the grid draws its tiles at the size of the grid, as Tiled calls it.
     EXPECT_EQ(fixture.lua("map:addTileset({name = 'painted', image = 'maps/images/terrain.png', tileWidth = 32, tileHeight = 32, renderGridSize = true, preserveAspect = true}) local t, j = map:tilesets()[2], map:toJson('maps/built.tmj') return tostring(t.renderGridSize) .. ' ' .. tostring(t.preserveAspect) .. ' ' .. j.tilesets[2].tilerendersize .. ' ' .. j.tilesets[2].fillmode"), "true true grid preserve-aspect-fit");
@@ -227,7 +229,7 @@ TEST(TiledTest, BuildsMapsAtRunTime) {
     EXPECT_NE(fixture.lua("map:addTileset({name = 'huge', image = 'maps/images/terrain.png', tileWidth = 128, tileHeight = 128, tileCount = 4})").find("The image of the tileset \"huge\" holds 0 tiles, fewer than its \"tileCount\" of 4."), std::string::npos);
     EXPECT_NE(fixture.lua("map:addTileset({image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, spacing = -16})").find("The \"margin\" and the \"spacing\" of a tileset are 0 or more."), std::string::npos);
     EXPECT_NE(fixture.lua("tiled.newMap({width = 4, height = 4, tileWidth = 16, tileHeight = 16, orientation = 'hexagonal', hexSideLength = -16})").find("The \"hexSideLength\" of a map is 0 or more."), std::string::npos);
-    EXPECT_NE(fixture.lua("map:addTileset({image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, wangSets = {{name = 'w', type = 'round'}}})").find("The option \"type\" of \"addTileset\" is invalid: unknown value 'round'. It takes \"corner\", \"edge\" or \"mixed\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("map:addTileset({image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, wangSets = {{name = 'w', kind = 'round'}}})").find("The option \"kind\" of \"addTileset\" is invalid: unknown value 'round'. It takes \"corner\", \"edge\" or \"mixed\"."), std::string::npos);
     EXPECT_NE(fixture.lua("map:addLayer({name = 'ground'})").find("A layer of a map needs a name of its own, and \"ground\" is empty or taken."), std::string::npos);
     EXPECT_NE(fixture.lua("map:addLayer({name = 'sky', kind = 'image'})").find("A layer built in code has the kind \"tile\" or \"object\"."), std::string::npos);
     EXPECT_NE(fixture.lua("map:fill('ground', spatial2d.newCellGrid(1, 1, 100), first)").find("The tile \"101\" belongs to no tileset of the map."), std::string::npos);

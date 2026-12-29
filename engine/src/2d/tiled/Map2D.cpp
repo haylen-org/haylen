@@ -185,8 +185,8 @@ math::Vec2 Map2D::cellToWorld(int column, int row) const noexcept {
     }
 
     const auto side = static_cast<float>(orientation == Orientation::Hexagonal ? hexSideLength : 0);
-    const int staggeredParity = staggerEven ? 0 : 1;
-    if (staggerX) {
+    const int staggeredParity = staggerIndex == spatial2d::Stagger2D::Index::Even ? 0 : 1;
+    if (staggerAxis == spatial2d::Stagger2D::Axis::X) {
         const float columnWidth = (tileWidth + side) * 0.5F;
         const bool shifted = positiveModulo(column, 2) == staggeredParity;
         return {static_cast<float>(column) * columnWidth, static_cast<float>(row) * tileHeight + (shifted ? tileHeight * 0.5F : 0.0F)};
@@ -222,8 +222,9 @@ std::array<int, 2> Map2D::worldToCell(math::Vec2 position) const noexcept {
     // Staggered and hexagonal cells are found by the nearest cell center, measured with the vertical axis scaled to match the horizontal one.
     const float aspect = tileWidth / tileHeight;
     const auto side = static_cast<float>(orientation == Orientation::Hexagonal ? hexSideLength : 0);
-    const float columnStep = staggerX ? (tileWidth + side) * 0.5F : tileWidth;
-    const float rowStep = staggerX ? tileHeight : (tileHeight + side) * 0.5F;
+    const bool columnsShift = staggerAxis == spatial2d::Stagger2D::Axis::X;
+    const float columnStep = columnsShift ? (tileWidth + side) * 0.5F : tileWidth;
+    const float rowStep = columnsShift ? tileHeight : (tileHeight + side) * 0.5F;
     const int guessColumn = static_cast<int>(std::floor(position.x / columnStep));
     const int guessRow = static_cast<int>(std::floor(position.y / rowStep));
     std::array<int, 2> best{guessColumn, guessRow};
@@ -280,7 +281,7 @@ math::Rect2D Map2D::getPixelBounds() const noexcept {
     }
 
     const auto side = static_cast<float>(orientation == Orientation::Hexagonal ? hexSideLength : 0);
-    if (staggerX) {
+    if (staggerAxis == spatial2d::Stagger2D::Axis::X) {
         const float columnWidth = (tileSize.x + side) * 0.5F;
         return {0.0F, 0.0F, columns * columnWidth + (tileSize.x - columnWidth), rows * tileSize.y + tileSize.y * 0.5F};
     }

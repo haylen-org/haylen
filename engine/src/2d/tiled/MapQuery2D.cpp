@@ -19,26 +19,26 @@ math::Vec2 MapQuery2D::rotateAround(math::Vec2 point, math::Vec2 origin, float a
 math::Vec2 MapQuery2D::alignmentPivot(Tileset2D::ObjectAlignment alignment, Map2D::Orientation orientation) noexcept {
     using Alignment = Tileset2D::ObjectAlignment;
     switch (alignment) {
-        case Alignment::TopLeft:
-            return {0.0F, 0.0F};
-        case Alignment::Top:
-            return {0.5F, 0.0F};
-        case Alignment::TopRight:
-            return {1.0F, 0.0F};
-        case Alignment::Left:
-            return {0.0F, 0.5F};
-        case Alignment::Center:
-            return {0.5F, 0.5F};
-        case Alignment::Right:
-            return {1.0F, 0.5F};
-        case Alignment::BottomLeft:
-            return {0.0F, 1.0F};
-        case Alignment::Bottom:
-            return {0.5F, 1.0F};
-        case Alignment::BottomRight:
-            return {1.0F, 1.0F};
-        case Alignment::Unspecified:
-            break;
+    case Alignment::TopLeft:
+        return {0.0F, 0.0F};
+    case Alignment::Top:
+        return {0.5F, 0.0F};
+    case Alignment::TopRight:
+        return {1.0F, 0.0F};
+    case Alignment::Left:
+        return {0.0F, 0.5F};
+    case Alignment::Center:
+        return {0.5F, 0.5F};
+    case Alignment::Right:
+        return {1.0F, 0.5F};
+    case Alignment::BottomLeft:
+        return {0.0F, 1.0F};
+    case Alignment::Bottom:
+        return {0.5F, 1.0F};
+    case Alignment::BottomRight:
+        return {1.0F, 1.0F};
+    case Alignment::Unspecified:
+        break;
     }
 
     return orientation == Map2D::Orientation::Isometric ? math::Vec2{0.5F, 1.0F} : math::Vec2{0.0F, 1.0F};

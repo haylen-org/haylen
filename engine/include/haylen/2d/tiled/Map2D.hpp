@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/spatial/Stagger2D.hpp"
 #include "haylen/2d/tiled/Layer2D.hpp"
 #include "haylen/2d/tiled/Properties2D.hpp"
 #include "haylen/2d/tiled/PropertyTypes2D.hpp"
@@ -230,8 +231,8 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     math::Vec2 tileSize{};
     bool infinite = false;
     int hexSideLength = 0;
-    bool staggerX = false;
-    bool staggerEven = false;
+    spatial2d::Stagger2D::Axis staggerAxis = spatial2d::Stagger2D::Axis::Y;
+    spatial2d::Stagger2D::Index staggerIndex = spatial2d::Stagger2D::Index::Odd;
     math::Vec2 skew{};
     math::Vec2 parallaxOrigin{};
     std::optional<math::Color> backgroundColor;

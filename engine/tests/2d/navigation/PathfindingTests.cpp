@@ -154,9 +154,9 @@ TEST_F(GridSearch2DTest, JumpPointSearchMatchesAStar) {
 }
 
 TEST_F(GridSearch2DTest, WalksHexagonalGrids) {
-    for (const bool staggerX : {false, true}) {
-        for (const bool staggerEven : {false, true}) {
-            navigation2d::NavGrid2D grid(9, 9, {.topology = navigation2d::NavGrid2D::Topology::Hexagonal, .staggerX = staggerX, .staggerEven = staggerEven});
+    for (const spatial2d::Stagger2D::Axis axis : {spatial2d::Stagger2D::Axis::Y, spatial2d::Stagger2D::Axis::X}) {
+        for (const spatial2d::Stagger2D::Index parity : {spatial2d::Stagger2D::Index::Odd, spatial2d::Stagger2D::Index::Even}) {
+            navigation2d::NavGrid2D grid(9, 9, {.topology = navigation2d::NavGrid2D::Topology::Hexagonal, .staggerAxis = axis, .staggerIndex = parity});
             int neighbors = 0;
             float lengths = 0.0F;
             // clang-format off
@@ -196,9 +196,9 @@ TEST_F(GridSearch2DTest, WalksHexagonalGrids) {
 }
 
 TEST_F(GridSearch2DTest, WalksStaggeredGridsAsTurnedSquares) {
-    for (const bool staggerX : {false, true}) {
-        for (const bool staggerEven : {false, true}) {
-            const navigation2d::NavGrid2D grid(12, 12, {.topology = navigation2d::NavGrid2D::Topology::Staggered, .staggerX = staggerX, .staggerEven = staggerEven});
+    for (const spatial2d::Stagger2D::Axis axis : {spatial2d::Stagger2D::Axis::Y, spatial2d::Stagger2D::Axis::X}) {
+        for (const spatial2d::Stagger2D::Index parity : {spatial2d::Stagger2D::Index::Odd, spatial2d::Stagger2D::Index::Even}) {
+            const navigation2d::NavGrid2D grid(12, 12, {.topology = navigation2d::NavGrid2D::Topology::Staggered, .staggerAxis = axis, .staggerIndex = parity});
             for (int y = 0; y < 12; ++y) {
                 for (int x = 0; x < 12; ++x) {
                     EXPECT_EQ(grid.fromLattice(grid.toLattice({x, y})), (Cell{x, y}));

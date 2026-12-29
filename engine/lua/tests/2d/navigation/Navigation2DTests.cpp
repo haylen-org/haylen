@@ -85,11 +85,11 @@ TEST_F(Navigation2DTest, SearchesGridsOfEveryLayout) {
     fixture.runLua(R"(
         grid = navigation2d.newGrid(12, 8)
         for y = 0, 6 do grid:setWalkable({5, y}, false) end
-        hexes = navigation2d.newGrid(6, 6, {topology = 'hexagonal', staggerX = true, staggerEven = true})
+        hexes = navigation2d.newGrid(6, 6, {topology = 'hexagonal', staggerAxis = 'x', staggerIndex = 'even'})
     )");
     // clang-format on
 
-    EXPECT_EQ(lua("return grid.topology .. ' ' .. hexes.topology .. ' ' .. tostring(hexes.staggerX) .. tostring(hexes.staggerEven) .. tostring(grid.staggerX)"), "square hexagonal truetruefalse");
+    EXPECT_EQ(lua("return grid.topology .. ' ' .. hexes.topology .. ' ' .. hexes.staggerAxis .. ' ' .. hexes.staggerIndex .. ' ' .. grid.staggerAxis"), "square hexagonal x even y");
     EXPECT_EQ(lua("local path, cost = grid:findPath({0, 7}, {4, 7}) return #path .. ' ' .. cost"), "5 4.0");
     EXPECT_EQ(lua("local _, a = grid:findPath({0, 0}, {11, 0}) local _, b = grid:findPath({0, 0}, {11, 0}, {jumpPoint = true}) return tostring(math.abs(a - b) < 1e-4)"), "true");
     EXPECT_EQ(lua("local _, a = grid:findPath({0, 0}, {11, 0}) local _, b = grid:findPath({0, 0}, {11, 0}, {heuristic = 'euclidean'}) return tostring(math.abs(a - b) < 1e-4)"), "true");
