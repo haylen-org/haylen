@@ -876,12 +876,12 @@ Result: `files`, `checked`, `lambdas`, the lambdas without markers, and `rawStri
 ### engine tidy
 
 ```sh
-haylen engine tidy [<path> ...] [--llvm <folder>]
+haylen engine tidy [<path> ...] [--llvm <folder>] [--shard <index>/<count>]
 ```
 
-Checks the sources of the engine, of its Lua layer and of its host tools, with the headers they include, against the rules of the file `.clang-tidy`, such as the names of types and members, with clang-tidy. Every finding is an error. Without a path it checks every source that this machine compiles, and with paths the ones in those files and folders. The option `--llvm`, or the variable `HAYLEN_LLVM`, names the `bin` folder of the LLVM whose `clang-tidy` runs. The [testing guide](../tools/testing.md#the-rules-of-the-code) lists the rules.
+Checks the sources of the engine, of its Lua layer and of its host tools, with the headers they include, against the rules of the file `.clang-tidy`, such as the names of types and members, with clang-tidy. Every finding is an error. Without a path it checks every source that this machine compiles, and with paths the ones in those files and folders. The option `--llvm`, or the variable `HAYLEN_LLVM`, names the `bin` folder of the LLVM whose `clang-tidy` runs. The option `--shard` checks one of the equal parts of the sources, such as `2/4`, so several machines check them side by side and together check each one once. The [testing guide](../tools/testing.md#the-rules-of-the-code) lists the rules.
 
-Result: `tree` and `sources`, the number of checked sources.
+Result: `tree`, `sources`, the number of checked sources, and `shard`, the part that `--shard` named.
 
 ### engine contract
 

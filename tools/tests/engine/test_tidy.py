@@ -8,6 +8,7 @@ from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
+from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.tidy import Tidy
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.llvm import Llvm
@@ -37,7 +38,7 @@ class TidyTest:
     def test_the_check_runs_every_source_of_the_engine_after_the_files_it_needs(self, tmp_path, tree):
         recorded = RecordedCommands(tmp_path)
 
-        assert Tidy(recorded.context).run([], None) == {"tree": str(tree), "sources": 2}, "The tests and the generated sources stay out of the check."
+        assert Tidy(recorded.context).run([], None) == {"tree": str(tree), "sources": 2, "shard": None}, "The tests and the generated sources stay out of the check."
 
         assert recorded.commands == [
             [str(Path("/usr/bin/ninja")), "-C", str(tree), "build.ninja"],
@@ -56,6 +57,14 @@ class TidyTest:
             f"  source = {tmp_path.resolve() / 'engine/src/core/Log.cpp'}",
             "build haylen-tidy: phony haylen-tidy-0 haylen-tidy-1",
         ]
+
+    def test_the_shards_together_check_each_source_once(self, tmp_path, tree):
+        checked = []
+        for index in (1, 2):
+            assert Tidy(RecordedCommands(tmp_path).context).run([], None, SuiteShard(index, 2))["sources"] == 1
+            checked += [line for line in (tree / "tidy.ninja").read_text(encoding="utf-8").splitlines() if line.startswith("  source = ")]
+
+        assert len(set(checked)) == 2
 
     def test_the_check_takes_the_chosen_files_and_folders_alone(self, tmp_path, tree):
         assert Tidy(RecordedCommands(tmp_path).context).run([str(tmp_path / "engine/src/core")], None)["sources"] == 1

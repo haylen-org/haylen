@@ -7,6 +7,7 @@ from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
+from haylen.engine.suite_shard import SuiteShard
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.llvm import Llvm
 
@@ -23,7 +24,7 @@ class Tidy:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, paths: Sequence[str], llvm: str | None) -> dict[str, object]:
+    def run(self, paths: Sequence[str], llvm: str | None, shard: SuiteShard | None = None) -> dict[str, object]:
         clang_tidy = Llvm.clang_tidy(llvm, self.context.environment)
         tree = EngineTree(self.context, EngineTree.host_name("Debug"))
         tree.ensure(tree.command("Debug", *EngineTree.host_options()))
@@ -33,13 +34,15 @@ class Tidy:
         sources = Tidy.sources(tree.folder, [Path(path).resolve() for path in paths])
         if not sources:
             raise InvalidOptionError('No source that this machine compiles lies in the given paths. Name files or folders of "engine/src", "engine/lua/src" or "engine/tools".')
+        if shard is not None:
+            sources = [source for place, source in enumerate(sources) if shard.takes(place)]
         (tree.folder / Tidy.BUILD).write_text(Tidy.ninja_file(tree.folder, clang_tidy, sources), encoding="utf-8")
 
         self.context.terminal.step(f"Checking {len(sources)} sources of the engine with clang-tidy")
         # The check goes on after a finding, so one run reports every finding of a change.
         self.context.process.run([ninja, "-C", tree.folder, "-f", Tidy.BUILD, "-j", str(self.context.jobs), "-k", "0", Tidy.TARGET])
         self.context.terminal.success(f"The {len(sources)} sources follow the rules of the code.")
-        return {"tree": str(tree.folder), "sources": len(sources)}
+        return {"tree": str(tree.folder), "sources": len(sources), "shard": shard.describe() if shard else None}
 
     @staticmethod
     def sources(folder: Path, chosen: Sequence[Path]) -> list[Path]:

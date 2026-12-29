@@ -541,12 +541,16 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The compilers check no names and no ownership, so clang-tidy checks every source of the engine against the rules of `.clang-tidy`, without compiling it.
+  # The compilers check no names and no ownership, so clang-tidy checks every source of the engine against the rules of `.clang-tidy`, without compiling it. No cache holds its findings, so the sources go to shards that together check each one once.
   tidy:
     if: inputs.platform == 'linux' || inputs.platform == 'all'
     name: Clang-Tidy Rules
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/4, 2/4, 3/4, 4/4]
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 90
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -558,7 +562,7 @@ jobs:
           engine-packages: "true"
           packages: clang-tidy
       - name: Check the rules of the code
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine tidy
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine tidy --shard ${{ matrix.shard }}
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
