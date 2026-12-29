@@ -4,16 +4,20 @@
 #include <cctype>
 #include <format>
 #include <limits>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
 
+#include "haylen/core/BuiltInName.hpp"
+
 namespace haylen::core {
 
 const TypeDescriptor& TypeRegistry::add(TypeDescriptor::Definition definition) {
     requireTypeName(definition.name);
-    if (byName.contains(definition.name)) {
+    const bool scripted = definition.origin == TypeDescriptor::Origin::Script;
+    if ((scripted ? byScriptName : byName).contains(definition.name)) {
         throw std::invalid_argument(std::format("The type \"{}\" is registered already.", definition.name));
     }
 
@@ -45,13 +49,13 @@ const TypeDescriptor& TypeRegistry::add(TypeDescriptor::Definition definition) {
     const TypeDescriptor& added = *descriptor;
     descriptors.push_back(std::move(descriptor));
 
-    byName.emplace(added.getName(), &added);
+    (scripted ? byScriptName : byName).emplace(added.getName(), &added);
     if (type != nullptr) {
         byType.emplace(std::type_index(*type), &added);
     }
 
     if (added.getCategory() == TypeDescriptor::Category::Event) {
-        byEventName.emplace(added.getEventName(), &added);
+        (scripted ? byScriptEventName : byEventName).emplace(added.getEventName(), &added);
     }
 
     return added;
@@ -72,13 +76,26 @@ const TypeDescriptor& TypeRegistry::get(const std::type_info& type) const {
 }
 
 const TypeDescriptor* TypeRegistry::find(std::string_view name) const noexcept {
-    const auto found = byName.find(name);
-    return found != byName.end() ? found->second : nullptr;
+    const TypeDescriptor* found = findNamed(byName, name);
+    return found != nullptr ? found : findScripted(name);
+}
+
+const TypeDescriptor* TypeRegistry::findScripted(std::string_view name) const noexcept {
+    return findNamed(byScriptName, name);
+}
+
+const TypeDescriptor* TypeRegistry::findNamed(const Names& names, std::string_view name) noexcept {
+    const auto found = names.find(name);
+    return found != names.end() ? found->second : nullptr;
 }
 
 const TypeDescriptor* TypeRegistry::findEvent(std::string_view eventName) const noexcept {
-    const auto found = byEventName.find(eventName);
-    return found != byEventName.end() ? found->second : nullptr;
+    if (const std::optional<std::string_view> full = BuiltInName::read(eventName)) {
+        return findNamed(byEventName, *full);
+    }
+
+    const TypeDescriptor* scripted = findNamed(byScriptEventName, eventName);
+    return scripted != nullptr ? scripted : findNamed(byEventName, eventName);
 }
 
 const TypeDescriptor& TypeRegistry::at(TypeDescriptor::Id id) const {

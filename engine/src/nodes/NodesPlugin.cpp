@@ -265,7 +265,7 @@ core::Connection NodesPlugin::addComponentType(std::shared_ptr<ComponentType> ty
 }
 
 void NodesPlugin::addEntry(const std::shared_ptr<ComponentType>& type) {
-    types.add(type);
+    types.addExtension(type);
 }
 
 void NodesPlugin::removeEntry(const ComponentType& type) {

@@ -234,13 +234,13 @@ tween.to(card, 0.6, {scale = 2}, {ease = function(t) return math.sin(t * math.pi
 
 #### tween.addEasing(name, curve, options)
 
-Adds an easing curve under a name, so tweens, [`m.ease`](math.md#measecurve-t) and the transitions of scenes take it by its name like a standard curve. The `curve` takes any form of the table above, and the curve stays until its owner ends or the [`Connection`](signal.md#connection) that the function returns is disconnected. A tween that already eases with the curve keeps it after the connection is disconnected, while the end of the owner takes the function of the curve away and leaves such a tween linear. Give the curves of an app names with a prefix of their own, such as `game.`, since a plugin adds its curves under its id.
+Adds an easing curve under a name, so tweens, [`m.ease`](math.md#measecurve-t) and the transitions of scenes take it by its name like a standard curve. The `curve` takes any form of the table above, and the curve stays until its owner ends or the [`Connection`](signal.md#connection) that the function returns is disconnected. A tween that already eases with the curve keeps it after the connection is disconnected, while the end of the owner takes the function of the curve away and leaves such a tween linear. Give the curves of an app names with a prefix of their own, such as `game.`, since a plugin adds its curves under its id. A curve that takes the name of a standard one answers it, and the full name, such as `haylen.quadOut`, always means the standard one.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `owner` | table or userdata | the [default owner](../core/lifecycle.md#subscription-scopes) | An object whose end removes the curve and lets go of its function. |
 
-An empty name raises `An easing curve needs a name.`, the name of a standard curve raises `The easing curve "<name>" is a standard curve. Give the curve another name.`, and a name that a curve already has raises `An easing curve named "<name>" was already added. Give the curve another name.`.
+An empty name raises `An easing curve needs a name.`, a name that starts with `haylen.` raises `The name "<name>" starts with "haylen.", which only the engine gives. Use another name.`, and a name that a curve already has raises `An easing curve named "<name>" was already added. Give the curve another name.`.
 
 ```lua
 local tween = require('haylen.tween')

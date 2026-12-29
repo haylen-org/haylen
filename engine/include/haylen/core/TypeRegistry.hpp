@@ -32,7 +32,7 @@ class TypeRegistry final {
         return add(builder.take());
     }
 
-    // Registers a type from its definition, such as an event that a script declares, which has no C++ type. Throws `std::invalid_argument` for a name that is not the name of a type, such as one that starts with a lowercase letter, a name or a C++ type that another type has, a base that is not registered and a member name that the type or its bases have twice.
+    // Registers a type from its definition, such as an event that a script declares, which has no C++ type. The types that scripts declare have names apart from those of the engine and its plugins, so neither takes a name from the other. Throws `std::invalid_argument` for a name that is not the name of a type, such as one that starts with a lowercase letter, a name or a C++ type that another type has, a base that is not registered and a member name that the type or its bases have twice.
     const TypeDescriptor& add(TypeDescriptor::Definition definition);
 
     template <typename T> [[nodiscard]] const TypeDescriptor* find() const noexcept {
@@ -48,7 +48,10 @@ class TypeRegistry final {
     [[nodiscard]] const TypeDescriptor& get(const std::type_info& type) const;
     [[nodiscard]] const TypeDescriptor* find(std::string_view name) const noexcept;
 
-    // Returns the event whose scripts listen to it by the name, such as `windowResized`, or null.
+    // Returns the type that a script declared under the name, or null.
+    [[nodiscard]] const TypeDescriptor* findScripted(std::string_view name) const noexcept;
+
+    // Returns the event whose scripts listen to it by the name, such as `windowResized`, or null. An event that a script declared answers its name first, and the full name of `BuiltInName`, such as `haylen.windowResized`, always means the event of the engine or a plugin.
     [[nodiscard]] const TypeDescriptor* findEvent(std::string_view eventName) const noexcept;
 
     // Returns the descriptor of an id, which every id below `size` has.
@@ -67,8 +70,14 @@ class TypeRegistry final {
 
     std::vector<std::unique_ptr<TypeDescriptor>> descriptors;
     std::unordered_map<std::type_index, const TypeDescriptor*> byType;
-    std::map<std::string, const TypeDescriptor*, std::less<>> byName;
-    std::map<std::string, const TypeDescriptor*, std::less<>> byEventName;
+    using Names = std::map<std::string, const TypeDescriptor*, std::less<>>;
+
+    [[nodiscard]] static const TypeDescriptor* findNamed(const Names& names, std::string_view name) noexcept;
+
+    Names byName;
+    Names byEventName;
+    Names byScriptName;
+    Names byScriptEventName;
 };
 
 } // namespace haylen::core

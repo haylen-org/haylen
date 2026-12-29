@@ -424,6 +424,5 @@ end)
 | `The option "<key>" of "on" is invalid: <reason>.` | An option has a value of the wrong type, such as a `priority` that is not an integer, a `once` that is not a boolean or a `filter` that is not a function. |
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` is another type. |
 | `The name "<name>" is not the name of an event. Name an event in camelCase with letters and digits, such as "scoreChanged".` | The name of an event starts with an uppercase letter or holds something other than letters and digits, such as `'player.died'`. |
-| `The name "<name>" belongs to a type of the engine that is not an event. Give the event another name.` | The name of an event is the name of a registered type that is not an event. |
 | `The event "<name>" belongs to the engine or a plugin, so only they publish it. Emit an event of the app under a name of its own.` | The functions `events.emit`, `events.emitTo`, `events.post` or `events.postTo` named an event of the engine or of a plugin. |
 | `bad argument #<n> to '<function>' (<type> expected, got <type>)` | An argument has the wrong type, such as a name or a channel that is not a string, a listener that is not a function, or options that are not a table. |

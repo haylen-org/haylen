@@ -457,9 +457,17 @@ TEST_F(TweensTest, EasesWithTheCurvesThatPluginsAdd) {
     fixture.frames(4, 0.125);
 
     EXPECT_EQ(resultOf([&] { easings.add("test.square", square.getClient(), owner); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { easings.add("quadOut", square.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { easings.add("haylen.square", square.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+
+    // A curve of the name of a standard one answers it until it leaves, while the full name keeps the standard one.
+    const auto quarter = [this](std::string_view name) { return engine->getService<core::EasingRegistry>().resolve(name).apply(0.25F); };
+    const HaylenHandle covering = easings.add("cubicIn", square.getClient(), owner);
+    EXPECT_FLOAT_EQ(quarter("cubicIn"), 0.0625F);
+    EXPECT_FLOAT_EQ(quarter("haylen.cubicIn"), 0.015625F);
+    easings.remove(covering);
+    EXPECT_FLOAT_EQ(quarter("cubicIn"), 0.015625F);
     easings.remove(curve);
-    EXPECT_EQ(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
+    EXPECT_FALSE(engine->getService<core::EasingRegistry>().find("test.square").has_value());
     EXPECT_EQ(resultOf([&] { easings.remove(curve); }), HAYLEN_RESULT_STALE);
 
     // An owner that retires gives the name on, and the handle of its curve removes that curve alone.
@@ -469,9 +477,9 @@ TEST_F(TweensTest, EasesWithTheCurvesThatPluginsAdd) {
     easings.add("test.square", square.getClient(), next);
     easings.remove(old);
     lifetimes.end(owner);
-    EXPECT_NE(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
+    EXPECT_TRUE(engine->getService<core::EasingRegistry>().find("test.square").has_value());
     lifetimes.end(next);
-    EXPECT_EQ(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
+    EXPECT_FALSE(engine->getService<core::EasingRegistry>().find("test.square").has_value());
 }
 
 // An interpolator that a plugin adds blends the values of the tweens that name it in place of the blend of their kind, and goes with its owner.

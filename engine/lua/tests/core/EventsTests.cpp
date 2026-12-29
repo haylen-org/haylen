@@ -80,6 +80,26 @@ TEST(EventsTest, ReceivesEngineLifecycleEvents) {
     EXPECT_EQ(fixture.lua("return haylen.appState()"), "active");
 }
 
+// The events of an app keep their names whatever types the engine holds, and the full name of an event of the engine always hears that one.
+TEST(EventsTest, NamesTheEventsOfTheAppApartFromTheTypesOfTheEngine) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        haylen = require('haylen')
+        events = require('haylen.events')
+        log = {}
+        events.on('world', function(name) log[#log + 1] = 'world ' .. name end)
+        events.on('haylen.paused', function() log[#log + 1] = 'paused' end)
+        events.emit('world', 'moon')
+        haylen.setPaused(true)
+    )");
+    // clang-format on
+    ASSERT_NE(fixture.engine().getTypes().find("World"), nullptr);
+    EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "world moon, paused");
+    EXPECT_NE(fixture.lua("events.on('haylen.nothing', function() end)").find("The name \"haylen.nothing\" is not the name of an event."), std::string::npos);
+    EXPECT_NE(fixture.lua("events.emit('haylen.paused')").find("belongs to the engine or a plugin, so only they publish it."), std::string::npos);
+}
+
 // An event of the engine reaches Lua as one table of the registered fields of its type, with enums by their names and without the fields that hold nothing.
 TEST(EventsTest, ReceivesTheRegisteredFieldsOfEngineEvents) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}});

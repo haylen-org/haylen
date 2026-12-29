@@ -135,14 +135,14 @@ bool PropertySlots::areSame(const TypeDescriptor& known, std::span<const Propert
 }
 
 bool PropertySlots::changes(const haylen::core::TypeRegistry& registry, std::string_view name, std::span<const Property> properties) {
-    const TypeDescriptor* known = registry.find(name);
-    return known != nullptr && known->getOrigin() == TypeDescriptor::Origin::Script && !areSame(*known, properties);
+    const TypeDescriptor* known = registry.findScripted(name);
+    return known != nullptr && !areSame(*known, properties);
 }
 
 const TypeDescriptor& PropertySlots::describe(haylen::core::TypeRegistry& registry, std::string name, std::span<const Property> properties, const Owner& owner) {
-    if (const TypeDescriptor* known = registry.find(name)) {
-        if (known->getOrigin() != TypeDescriptor::Origin::Script || !areSame(*known, properties)) {
-            throw std::invalid_argument(std::format("The {} \"{}\" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a {}.", owner.noun, owner.name, owner.noun));
+    if (const TypeDescriptor* known = registry.findScripted(name)) {
+        if (!areSame(*known, properties)) {
+            throw std::invalid_argument(std::format("The {} \"{}\" holds other properties than the type of the name that the app added before. Restart the app to change the properties of a {}.", owner.noun, owner.name, owner.noun));
         }
 
         return *known;

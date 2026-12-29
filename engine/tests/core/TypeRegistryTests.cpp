@@ -324,6 +324,24 @@ TEST_F(TypeRegistryTest, FindsTypesByTypeNameAndEventName) {
     EXPECT_EQ(event.read(&resized, *height), Variant::fromNumber(480.0));
 }
 
+// The names of what scripts declare stand apart, so a type that the engine gains later never collides with one of an app, whichever registers first.
+TEST_F(TypeRegistryTest, KeepsTheTypesOfScriptsApartFromThoseOfTheEngine) {
+    const auto declare = [this](std::string name) -> const TypeDescriptor& { return registry.add(TypeDescriptor::Definition{.name = std::move(name), .category = TypeDescriptor::Category::Event, .origin = TypeDescriptor::Origin::Script}); };
+    const TypeDescriptor& early = declare("TestResized");
+    const TypeDescriptor& native = registry.add<Resized>();
+    EXPECT_EQ(registry.find("TestResized"), &native);
+    EXPECT_EQ(registry.findScripted("TestResized"), &early);
+    EXPECT_EQ(registry.findEvent("testResized"), &early);
+    EXPECT_EQ(registry.findEvent("haylen.testResized"), &native);
+
+    // An event of the name of a type that is no event is the one of the script.
+    const TypeDescriptor& marker = declare("TestMarker");
+    EXPECT_EQ(registry.findEvent("testMarker"), &marker);
+    EXPECT_EQ(registry.find("TestMarker"), registry.find<Marker>());
+    EXPECT_EQ(registry.findEvent("haylen.testMarker"), nullptr);
+    EXPECT_EQ(messageOf([&declare] { declare("TestMarker"); }), "The type \"TestMarker\" is registered already.");
+}
+
 TEST_F(TypeRegistryTest, RefusesTypesThatCannotRegister) {
     EXPECT_EQ(messageOf([this] { registry.add<Marker>(); }), "The type \"TestMarker\" is registered already.");
     const std::string_view refusal = "is not the name of a type. Name a type after its C++ class, such as \"Camera2D\", with the id of its plugin and a dot in front for the type of a plugin, such as \"maps.MapView\".";

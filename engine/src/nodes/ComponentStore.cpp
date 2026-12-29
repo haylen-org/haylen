@@ -216,7 +216,7 @@ core::Json ComponentStore::save(const Node& node) const {
     core::Json saved = core::Json::object();
     for (const Pool& pool : pools) {
         if (indexOf(pool, node) != kAbsent) {
-            saved[std::string(pool.type->getName())] = save(node, *pool.type);
+            saved[pool.type->getKey()] = save(node, *pool.type);
         }
     }
 
@@ -283,7 +283,7 @@ void ComponentStore::load(const Node& node, const core::Json& components, const 
     }
 
     for (const std::shared_ptr<const ComponentType>& type : types) {
-        add(node, type, components.at(std::string(type->getName())));
+        add(node, type, *type->findIn(components));
     }
 }
 

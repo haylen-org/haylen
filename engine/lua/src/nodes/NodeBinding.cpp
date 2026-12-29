@@ -281,7 +281,7 @@ Node NodeBinding::addNode(lua_State* L, NodeTree& tree, const Node& parent, int 
         lua_pushnil(L);
         while (lua_next(L, types) != 0) {
             const std::shared_ptr<const haylen::nodes::ComponentType> type = ComponentBinding::checkType(L, -2);
-            components[std::string(type->getName())] = ComponentBinding::readOptions(L, -1, *type);
+            components[type->getKey()] = ComponentBinding::readOptions(L, -1, *type);
             lua_pop(L, 1);
         }
     }

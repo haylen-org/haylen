@@ -115,6 +115,33 @@ TEST(NodeComponentTest, RunsComponentTypesOfLuaOncePerPhase) {
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'still', properties = {list = {}}, run = wobble})").find("takes a boolean, a number, a string, a vector, a quaternion or a color"), std::string::npos);
 }
 
+// A type of the app answers its name before the type of the engine that has the same one, and the full name keeps the one of the engine, also in what a node saves and takes back.
+TEST(NodeComponentTest, AnswersWithTheTypeOfTheAppBeforeTheOneOfTheEngine) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        nodes = require('haylen.nodes')
+        nodes3d = require('haylen.nodes3d')
+        world = nodes.newWorld()
+        tree = nodes3d.tree(world)
+        before = tree:add({name = 'before'})
+        before:addComponent('marker3d')
+        own = nodes.addComponentType({name = 'marker3d', dimensions = {3}, properties = {speed = 2}, start = function() end})
+        node = tree:add({name = 'node'})
+        node:addComponent('marker3d', {speed = 5})
+        node:addComponent('haylen.marker3d')
+        copy = tree:add({name = 'copy'})
+        copy:loadComponents(node:saveComponents())
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return tostring(before:component('marker3d')) .. ' ' .. before:component('haylen.marker3d').type"), "nil haylen.marker3d");
+    EXPECT_EQ(fixture.lua("local saved = node:saveComponents() return saved.marker3d.speed .. ' ' .. type(saved['haylen.marker3d'])"), "5.0 table");
+    EXPECT_EQ(fixture.lua("return copy:component('marker3d'):get('speed') .. ' ' .. tostring(copy:component('haylen.marker3d') ~= nil)"), "5.0 true");
+
+    fixture.runLua("own:disconnect()");
+    EXPECT_EQ(fixture.lua("return before:component('marker3d').type .. ' ' .. node:component('marker3d').type .. ' ' .. tostring(node:component('marker3d') == node:component('haylen.marker3d'))"), "marker3d marker3d true");
+}
+
 // Turning a node off rests every component under it, also when a listener that hears of it raises an error.
 TEST(NodeComponentTest, RestsTheComponentsOfANodeThatGoesOffWhenAListenerFails) {
     test::LuaFixture fixture;

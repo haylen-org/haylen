@@ -183,7 +183,7 @@ int ComponentBinding::types(lua_State* L) {
     for (std::size_t index = 0; index < registered.size(); ++index) {
         const haylen::nodes::ComponentType& componentType = *registered[index];
         lua_createtable(L, 0, 5);
-        lua::Stack::push(L, componentType.getName());
+        lua::Stack::push(L, componentType.getKey());
         lua_setfield(L, -2, "name");
         lua::Stack::push(L, std::vector<std::string>(componentType.getEvents().begin(), componentType.getEvents().end()));
         lua_setfield(L, -2, "events");
@@ -300,7 +300,7 @@ int ComponentBinding::remove(lua_State* L) {
 int ComponentBinding::on(lua_State* L) {
     lua_settop(L, 4);
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
-    if (ComponentEvents::push(L, 1, std::string(component.getType()->getName()))) {
+    if (component.getType()->isBuiltIn() && ComponentEvents::push(L, 1, std::string(component.getType()->getName()))) {
         const int source = lua_gettop(L);
         lua_getfield(L, source, "on");
         for (const int argument : {source, 2, 3, 4}) {
@@ -341,7 +341,7 @@ int ComponentBinding::emit(lua_State* L) {
 }
 
 int ComponentBinding::type(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::nodes::Component>(L, 1).getType()->getName());
+    lua::Stack::push(L, lua::Userdata::check<haylen::nodes::Component>(L, 1).getType()->getKey());
     return 1;
 }
 

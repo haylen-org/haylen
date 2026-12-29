@@ -312,14 +312,14 @@ void PrefabLoader::changeKeys(const Node& live, const core::Json& keys, const co
 void PrefabLoader::changeComponents(const Node& live, const core::Json& components, const core::Json& built) {
     ComponentStore& store = tree->getComponents();
     for (const std::shared_ptr<const ComponentType>& type : store.getTypes(live)) {
-        if (built.contains(type->getName()) && !components.contains(type->getName())) {
+        if (type->findIn(built) != built.end() && type->findIn(components) == components.end()) {
             store.remove(live, *type);
         }
     }
 
     for (const auto& [name, options] : components.items()) {
         const std::shared_ptr<const ComponentType> type = types.find(name);
-        const auto held = built.find(name);
+        const auto held = type->findIn(built);
         if (held == built.end()) {
             store.add(live, type, options);
             continue;

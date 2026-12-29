@@ -415,12 +415,8 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::readFunction(lua
 // A name is a standard curve or a curve that an app or a plugin added to the easings of the engine.
 haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::readName(lua_State* L, int index) {
     const char* name = lua_tostring(L, index);
-    if (const std::optional<haylen::math::Easing::Type> standard = haylen::math::Easing::parse(name)) {
-        return haylen::math::EasingCurve(*standard);
-    }
-
-    if (const haylen::math::EasingCurve* added = Runtime::getEngine(L).getService<haylen::core::EasingRegistry>().find(name)) {
-        return *added;
+    if (std::optional<haylen::math::EasingCurve> curve = Runtime::getEngine(L).getService<haylen::core::EasingRegistry>().find(name)) {
+        return *std::move(curve);
     }
 
     throw std::runtime_error(std::format("There is no easing curve named \"{}\". Use a standard curve, such as \"quadOut\", or add the curve with \"tween.addEasing\" first.", name));

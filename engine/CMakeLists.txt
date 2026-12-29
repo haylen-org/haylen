@@ -478,6 +478,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/AppError.cpp
   src/core/BackgroundTasks.cpp
   src/core/Base64.cpp
+  src/core/BuiltInName.cpp
   src/core/Application.cpp
   src/core/Applications.cpp
   src/core/ByteReader.cpp

@@ -310,7 +310,7 @@ void WorldCells3D::update(std::span<const math::Vec3> viewers, float deltaSecond
             localViewers.push_back(root.toLocal(viewer));
         }
 
-        levelsType = plugin.getComponentTypes().find("lodGroup3d");
+        levelsType = plugin.getComponentTypes().find("haylen.lodGroup3d");
         pending = 0;
         for (const std::unique_ptr<Entry>& entry : entries) {
             advance(*entry, deltaSeconds);

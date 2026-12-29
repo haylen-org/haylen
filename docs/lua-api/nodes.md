@@ -369,8 +369,9 @@ A type added again under the name of an earlier one takes properties of the same
 - The key `phases` of a type without `run` raises `The "phases" of the component type "<name>" call its function "run", which it lacks. A hook runs in the phase that it is named after.`.
 - An empty list of `dimensions` raises `The component type "<name>" needs at least one dimension.`.
 - A default of another kind raises `The property "<property>" of the component type "<name>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.`.
-- A type whose properties differ from those of a type of the name added before raises `The component type "<name>" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component type.`.
-- A name that a registered type has raises `A component type named "<name>" is registered already.`, an event without a name or one named twice raises `The component type "<name>" names the event "<event>". Give every event a name of its own.`, and an unknown key raises `Unknown option "<key>".`.
+- A type whose properties differ from those of a type of the name added before raises `The component type "<name>" holds other properties than the type of the name that the app added before. Restart the app to change the properties of a component type.`.
+- A name that another added type has raises `A component type named "<name>" is registered already.`. A type that takes the name of a type of the engine answers it, in the calls, the saves and the prefabs of the app, and the full name, such as `haylen.sprite2d`, always means the type of the engine. What a node saves writes that full name while a type of the app covers it.
+- An event without a name or one named twice raises `The component type "<name>" names the event "<event>". Give every event a name of its own.`, and an unknown key raises `Unknown option "<key>".`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -654,7 +655,7 @@ Takes the component off its node.
 | `The "range" of the property "<property>" of the component type "<name>" goes from "min" to "max" around a default value that is a number.` | Raised by [Properties of a type](#properties-of-a-type), as its section explains. |
 | `The property "<property>" of the component type "<name>" holds no text, and only a text takes "options" and "asset".` | Raised by [Properties of a type](#properties-of-a-type), as its section explains. |
 | `The default value "<value>" of the property "<property>" of the component type "<name>" is none of its "options".` | Raised by [Properties of a type](#properties-of-a-type), as its section explains. |
-| `The component type "<name>" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component type.` | Raised by `nodes.addComponentType`, as its section explains. |
+| `The component type "<name>" holds other properties than the type of the name that the app added before. Restart the app to change the properties of a component type.` | Raised by `nodes.addComponentType`, as its section explains. |
 | `A component type named "<name>" is registered already.` | Raised by `nodes.addComponentType`, as its section explains. |
 | `Unknown option "<key>".` | Raised by `nodes.addComponentType`, as its section explains. |
 | `No component type is named "<type>". Register it in the component types of the nodes plugin.` | Raised by `node:addComponent`, as its section explains. |

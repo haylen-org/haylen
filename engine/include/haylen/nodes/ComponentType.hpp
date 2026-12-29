@@ -43,6 +43,17 @@ class ComponentType {
 
     // The name that apps find the type by, with the dimension of a type of one dimension, such as `sprite2d`.
     [[nodiscard]] virtual std::string_view getName() const noexcept = 0;
+
+    // The name that saved components, prefabs and scripts write for the type, which is its name, or the full one of `core::BuiltInName` while an added type answers the name of a type of the engine.
+    [[nodiscard]] std::string getKey() const;
+
+    // Whether the engine registered the type, and no app or plugin.
+    [[nodiscard]] bool isBuiltIn() const noexcept {
+        return builtIn;
+    }
+
+    // Returns the options that an object of components by the names of their types holds for this type, or its end.
+    [[nodiscard]] core::Json::const_iterator findIn(const core::Json& components) const;
     [[nodiscard]] virtual std::span<const Dimension> getDimensions() const noexcept = 0;
     [[nodiscard]] virtual std::span<const Phase> getPhases() const noexcept = 0;
 
@@ -87,7 +98,13 @@ class ComponentType {
     void readOptions(void* object, const core::Json& options) const;
 
   private:
+    friend class ComponentTypes;
+
     const core::TypeDescriptor& values;
+
+    // Whether the type is one of the engine and whether an added type answers its name, which the registry tells.
+    mutable bool covered = false;
+    mutable bool builtIn = false;
 };
 
 } // namespace haylen::nodes

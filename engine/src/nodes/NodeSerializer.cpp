@@ -292,8 +292,8 @@ void NodeSerializer::saveComponents(const Node& node, const core::Json& base, co
     }
 
     for (const std::shared_ptr<const ComponentType>& type : store.getTypes(node)) {
-        const std::string name(type->getName());
-        const auto built = base.find(name);
+        const auto built = type->findIn(base);
+        const std::string name = built != base.end() ? built.key() : type->getKey();
         core::Json options = built != base.end() ? store.saveChanges(node, *type, *built) : store.save(node, *type);
         if (built != base.end() && options.empty()) {
             components.erase(name);

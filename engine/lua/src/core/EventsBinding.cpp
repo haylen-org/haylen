@@ -44,10 +44,6 @@ const haylen::core::TypeDescriptor& EventsBinding::findEvent(lua_State* L, std::
 
     std::string typeName(name);
     typeName.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(typeName.front())));
-    if (types.find(typeName) != nullptr) {
-        throw std::invalid_argument(std::format("The name \"{}\" belongs to a type of the engine that is not an event. Give the event another name.", name));
-    }
-
     const haylen::core::TypeDescriptor& declared = types.add(haylen::core::TypeDescriptor::Definition{.name = std::move(typeName), .category = haylen::core::TypeDescriptor::Category::Event, .origin = haylen::core::TypeDescriptor::Origin::Script});
     lua_rawgetp(L, LUA_REGISTRYINDEX, &kScriptEvents);
     lua_pushboolean(L, 1);

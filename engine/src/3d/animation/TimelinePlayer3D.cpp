@@ -11,6 +11,7 @@
 
 #include "3d/nodes/SoundComponent3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
+#include "haylen/core/BuiltInName.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FrameThread.hpp"
 #include "haylen/core/Log.hpp"
@@ -115,7 +116,7 @@ nodes3d::Node3D TimelinePlayer3D::findNode(const std::string& path) const {
 }
 
 nodes::Component TimelinePlayer3D::findComponent(const nodes3d::Node3D& node, std::string_view type, std::string_view use) const {
-    const std::shared_ptr<const nodes::ComponentType> found = types->find(type);
+    const std::shared_ptr<const nodes::ComponentType> found = types->find(core::BuiltInName::write(type));
     if (!found) {
         throw std::invalid_argument("The timeline moves the component type \"" + std::string(type) + "\", which no plugin of the app adds.");
     }

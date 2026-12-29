@@ -605,7 +605,8 @@ TEST(TweenTest, EasesWithTheCurvesThatTheAppAdds) {
     EXPECT_EQ(fixture.lua("return box.x"), "2.0");
 
     EXPECT_NE(fixture.lua("tween.addEasing('game.square', function(t) return t end)").find("An easing curve named \"game.square\" was already added."), std::string::npos);
-    EXPECT_NE(fixture.lua("tween.addEasing('quadOut', function(t) return t end)").find("The easing curve \"quadOut\" is a standard curve."), std::string::npos);
+    EXPECT_EQ(fixture.lua("local own = tween.addEasing('quadIn', function(t) return t end) local during = m.ease('quadIn', 0.5) .. ' ' .. m.ease('haylen.quadIn', 0.5) own:disconnect() return during .. ' ' .. m.ease('quadIn', 0.5)"), "0.5 0.25 0.25");
+    EXPECT_NE(fixture.lua("tween.addEasing('haylen.soft', function(t) return t end)").find("The name \"haylen.soft\" starts with \"haylen.\", which only the engine gives."), std::string::npos);
     EXPECT_NE(fixture.lua("tween.addEasing('game.other', function(t) return t end, {after = 1})").find("Unknown option \"after\""), std::string::npos);
 
     fixture.runLua("square:disconnect()");
