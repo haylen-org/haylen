@@ -99,13 +99,14 @@ class NativeLayerTests : TestProjectCase() {
         }
         assertTrue("The directional pad does not reach the island. ${describeScreen()}", device.hasObject(focused))
         device.pressDPadCenter()
-        expectCheck("A tap on a view reaches the plugin", containing = "\"video\"")
-
         device.pressDPadUp()
         waitUntil("The focus does not go back from the island to a control of the GUI.") {
-            !device.hasObject(focused) && !focusedLabel().isNullOrEmpty()
+            !device.hasObject(focused) && focusedLabel() != null
         }
         saveScreenshot("native-layers-focus-back")
+
+        // The check comes last, since the test may drag the list to find it, and a finger takes the focus from the pad.
+        expectCheck("A tap on a view reaches the plugin", containing = "\"video\"")
     }
 
     @Test
@@ -133,7 +134,8 @@ class NativeLayerTests : TestProjectCase() {
         }
     }
 
-    private fun focusedLabel(): String? = labelOf(device.findObject(By.focused(true)))
+    // The label of the control that holds the focus. The surface that the GUI draws on and a web view read as focused too while the focus is inside them, without a label.
+    private fun focusedLabel(): String? = device.findObjects(By.focused(true)).firstNotNullOfOrNull { node -> labelOf(node)?.ifEmpty { null } }
 
     // The labels of the nodes of the window of the app in the order in which a screen reader walks through them, each node before its children.
     private fun readingOrder(): List<String> {
