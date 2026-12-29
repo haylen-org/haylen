@@ -41,7 +41,6 @@ class CoreBinding final {
     static constexpr std::array<std::string_view, 5> kReturnOverlayFields{"panel", "border", "text", "track", "progress"};
     static constexpr std::array<std::string_view, 5> kReturnHoldFields{"escape", "playPause", "gamepad", "fingers", "back"};
     static constexpr std::array<std::string_view, 2> kLifecycleFields{"halt", "muteOnFocusLoss"};
-    static constexpr std::array<std::string_view, 1> kFinishFields{"succeeded"};
 
     [[nodiscard]] static PackageInfo readPackageInfo(const std::filesystem::path& path);
     static void pushPackageInfo(lua_State* L, const PackageInfo& info);
@@ -79,8 +78,6 @@ class CoreBinding final {
     static int rootLifecycle(lua_State* L);
     static int rootSetLifecycle(lua_State* L);
     static int rootAutoload(lua_State* L);
-    static int rootBackgroundTasks(lua_State* L);
-    static int rootFinishBackgroundTask(lua_State* L);
     static int openRoot(lua_State* L);
 };
 

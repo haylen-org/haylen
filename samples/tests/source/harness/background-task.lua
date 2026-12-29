@@ -10,7 +10,7 @@ local backgroundTask = {processMode = 'always'}
 function backgroundTask:start()
     events.on('backgroundTaskStarted', function(event)
         preferences.set('harness.backgroundTask', {name = event.name, script = 'main.lua'})
-        haylen.finishBackgroundTask(event.task)
+        event.task:finish()
     end, {owner = self})
     demo.onBackgroundTaskFinished(function(result)
         self:show(result)

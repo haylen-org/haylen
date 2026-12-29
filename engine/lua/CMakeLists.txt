@@ -100,6 +100,7 @@ set(HAYLEN_LUA_SOURCES
   src/content/ScriptedPackSource.cpp
   src/conversation/ConversationBinding.cpp
   src/core/BytesBinding.cpp
+  src/core/BackgroundTaskBinding.cpp
   src/core/CancellationBinding.cpp
   src/core/ClassBinding.cpp
   src/core/CollectionsBinding.cpp

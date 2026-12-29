@@ -871,31 +871,33 @@ A plugin that schedules work of the system in the background, such as a refresh 
 
 #### haylen.backgroundTasks()
 
-Returns the background tasks that run now as a new list, each a table with the number `task`, the string `name` that the system knows it by and the number `seconds` that it has left. The list is empty on platforms whose system wakes no app for a task.
+Returns the background tasks that run now as a new list of [`BackgroundTask`](#backgroundtask). The list is empty on platforms whose system wakes no app for a task.
 
 ```lua
 local haylen = require('haylen')
 
-for _, running in ipairs(haylen.backgroundTasks()) do
-    print('The task "' .. running.name .. '" has ' .. running.seconds .. ' seconds left.')
+for _, task in ipairs(haylen.backgroundTasks()) do
+    print('The task "' .. task.name .. '" has ' .. task.seconds .. ' seconds left.')
 end
 ```
 
-#### haylen.finishBackgroundTask(task, options)
+#### BackgroundTask
 
-Tells the system that the app finished the background task `task`, the number of its `backgroundTaskStarted` event, and returns `true`. The plugin of the task tells the system whether the work succeeded, so the system schedules the next one as its rules say. It returns `false` for a task that ended already, such as one whose time the system took back while the app worked, whose end the app hears as `backgroundTaskEnded`.
+A `BackgroundTask`, named `haylen.BackgroundTask` in messages, is one of these tasks, which `haylen.backgroundTasks()` and the `task` of the events `backgroundTaskStarted` and `backgroundTaskEnded` hand out. Two values of the same task are equal.
 
-| Option | Default | Meaning |
+| Member | Type | Meaning |
 | --- | --- | --- |
-| `succeeded` | `true` | Whether the work of the task succeeded. |
+| `task:finish(options)` | method | Tells the system that the app finished the task, and returns `true`. The optional table `options` takes `succeeded`, whether the work of the task succeeded, `true` by default, and any other key raises `Unknown option "<key>".`. The plugin of the task hands it to the system, which schedules the next task as its rules say. It returns `false` for a task that ended already, such as one whose time the system took back while the app worked, whose end the app hears as `backgroundTaskEnded`. |
+| `task.name` | string | The name that the system knows the task by. It is read-only. |
+| `task.seconds` | number | The seconds that the task has left, and `0` once it ended. It is read-only. |
+| `task.active` | boolean | Whether the task still runs. It is read-only. |
 
 ```lua
 local events = require('haylen.events')
-local haylen = require('haylen')
 
 events.on('backgroundTaskStarted', function(event)
     local saved = require('save').flush()
-    haylen.finishBackgroundTask(event.task, {succeeded = saved})
+    event.task:finish({succeeded = saved})
 end)
 
 events.on('backgroundTaskEnded', function(event)
@@ -973,7 +975,7 @@ These messages are raised by the functions of the module.
 | Message | Cause |
 | --- | --- |
 | `The time scale must be a finite number.` | The scale of `haylen.setTimeScale` is not finite. |
-| `Unknown option "<key>".` | The table of `haylen.setLifecycle`, `haylen.quit`, `haylen.launch`, `haylen.packageInfoAsync`, `haylen.spawn` or `haylen.finishBackgroundTask` has a key that the function does not take. |
+| `Unknown option "<key>".` | The table of `haylen.setLifecycle`, `haylen.quit`, `haylen.launch`, `haylen.packageInfoAsync`, `haylen.spawn` or `task:finish` has a key that the function does not take. |
 | `The option "status" of "quit" is invalid: <reason>.` | The `status` of `haylen.quit` is not an integer from `0` to `255`. |
 | `No app package is at "<path>". Launch a folder or a zip file that holds "haylen.json".` | Nothing is at the path of `haylen.launch`. |
 | `The address "<address>" of the launch holds no "://". Name the address that the package came from, such as "https://example.com/apps/garden.zip".` | The option `address` of `haylen.launch` is not an address. |

@@ -369,7 +369,7 @@ A system can wake an app in the background to do a short piece of work, such as 
 - **The engine.** A task holds the engine for the reason `'backgroundTask'` until it ends, so it starts an engine without a window when none runs, as [the engine without a window](#the-engine-without-a-window) describes. A hold of any other reason, such as the car display, names the reason of the engine before the tasks do.
 - **The script.** An engine that a task started runs `source/background.lua` instead of `source/main.lua` and the autoloads, where the app has that file, so the work of the task runs without loading the app that people see. Once the app comes to the foreground, such as when its window opens, the engine starts again as the app with `source/main.lua`. An app without `source/background.lua` runs `source/main.lua` and reads [`haylen.launchReason()`](../lua-api/haylen.md#haylenlaunchreason) to tell.
 - **The events.** The app hears `backgroundTaskStarted` with the `task`, its `name` and the `seconds` that it has left, also in an app that runs already, and every app that starts again while a task lasts hears it once more. It hears `backgroundTaskEnded` with the `task`, its `name` and the `reason`, `'finished'`, `'failed'` or `'expired'`. The function [`haylen.backgroundTasks()`](../lua-api/haylen.md#haylenbackgroundtasks) lists the tasks that run.
-- **The finish.** The app calls [`haylen.finishBackgroundTask(task, {succeeded})`](../lua-api/haylen.md#haylenfinishbackgroundtasktask-options) once its work is done, which tells the system through the plugin whether it succeeded. A task whose seconds pass ends as a failure in the next frame, with the reason in the log, before the system would stop the app. A task whose time the system takes back first ends as `'expired'`, which the log also tells.
+- **The finish.** The app calls [`task:finish({succeeded})`](../lua-api/haylen.md#backgroundtask) once its work is done, which tells the system through the plugin whether it succeeded. A task whose seconds pass ends as a failure in the next frame, with the reason in the log, before the system would stop the app. A task whose time the system takes back first ends as `'expired'`, which the log also tells.
 - **The frames.** On iOS, iPadOS, tvOS and visionOS the frames of an app in the background run from a timer while a task lasts, and on Android the frames of an engine without an activity run anyway, so the event loop, the timers and the network go on until the app finishes.
 - **The platforms.** macOS, Windows, Linux and the web have no background tasks that wake an app, since their apps keep running while they are open, so no task ever starts there and `haylen.backgroundTasks()` stays empty. A plugin answers `unsupported` with the reason for its own calls on those platforms.
 
@@ -391,7 +391,7 @@ function Background.refresh(event)
         if succeeded then
             preferences.set('news', response.body)
         end
-        haylen.finishBackgroundTask(event.task, {succeeded = succeeded})
+        event.task:finish({succeeded = succeeded})
     end)
 end
 

@@ -188,9 +188,13 @@ TEST(CoreTest, RunsTheBackgroundScriptForATaskAndTheAppOnceTheWindowComes) {
         local haylen = require('haylen')
         script = 'background'
         require('haylen.events').on('backgroundTaskStarted', function(event)
-            heard = event.name .. ' ' .. #haylen.backgroundTasks()
-            finished = haylen.finishBackgroundTask(event.task, {succeeded = false})
-            again = haylen.finishBackgroundTask(event.task)
+            local task = haylen.backgroundTasks()[1]
+            assert(task == event.task and task.active and task.seconds > 0)
+            heard = event.name .. ' ' .. task.name .. ' ' .. #haylen.backgroundTasks()
+            finished = task:finish({succeeded = false})
+            again = event.task:finish()
+            left = tostring(task.active) .. ' ' .. task.seconds
+            refused = select(2, pcall(task.finish, task, {done = true}))
         end)
     )"}});
     // clang-format on
@@ -202,11 +206,11 @@ TEST(CoreTest, RunsTheBackgroundScriptForATaskAndTheAppOnceTheWindowComes) {
     haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowDetached});
     fixture.restart();
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return script .. ' ' .. heard .. ' ' .. tostring(finished) .. ' ' .. tostring(again)"), "background refresh 1 true false");
+    EXPECT_EQ(fixture.lua("return script .. ' ' .. heard .. ' ' .. tostring(finished) .. ' ' .. tostring(again) .. ' ' .. left"), "background refresh refresh 1 true false false 0.0");
+    EXPECT_NE(fixture.lua("return refused").find("Unknown option \"done\"."), std::string::npos);
     EXPECT_EQ(told, false);
     fixture.engine().getClient<haylen::platform::NativeRepliesClient>().emit({.name = "push.opened", .payload = "\"reef\"", .retain = true});
     fixture.frames(1);
-    EXPECT_NE(fixture.lua("require('haylen').finishBackgroundTask(1, {done = true})").find("Unknown option \"done\"."), std::string::npos);
 
     haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowAttached});
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().getLaunchReason() == "window"; }));

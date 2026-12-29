@@ -7,7 +7,7 @@ local Background = {}
 
 function Background.finish(event)
     preferences.set('harness.backgroundTask', {name = event.name, script = 'background.lua'})
-    haylen.finishBackgroundTask(event.task)
+    event.task:finish()
 end
 
 preferences.set('harness.backgroundScript', haylen.launchReason())
