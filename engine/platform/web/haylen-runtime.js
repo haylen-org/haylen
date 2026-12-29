@@ -1242,7 +1242,7 @@ class HaylenDownloads {
         return response;
     }
 
-    // Downloads a file, following its progress, and returns what `read` makes of it, by default its bytes. One that starts once every earlier download ended counts from the start again, so a bar that reached its end fills anew.
+    // Downloads a file, following its progress, and returns what `read` makes of it, by default its bytes. One that starts once every earlier download ended counts from the start again, without the bytes of those before it.
     async fetch(url, read = (response) => response.arrayBuffer()) {
         if ([...this.downloads.values()].every((download) => download.ended)) {
             this.downloads.clear();

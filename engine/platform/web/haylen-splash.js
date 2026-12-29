@@ -23,6 +23,7 @@ class HaylenSplash {
         this.turnCaption = page.getElementById("turn-caption");
         page.getElementById("turn-play")?.addEventListener("click", () => this.haylen.playAnyway());
         this.started = false;
+        this.reached = null;
         this.retry?.addEventListener("click", () => location.reload());
         if (this.turnIcon !== null) {
             this.turnIcon.innerHTML = HaylenSplash.kTurnIcon;
@@ -53,9 +54,14 @@ class HaylenSplash {
         this.splash.classList.remove("starting");
     }
 
-    // Shows how much of the start downloaded, as `{loaded, total}` in bytes, with a total of 0 while a size is unknown, which turns the bar into a sweep without a percentage.
+    // Shows how much of the start downloaded, as `{loaded, total}` in bytes, with a total of 0 while a size is unknown, which turns the bar into a sweep without a percentage. A file whose connection dropped starts over, and the runtime may ask for more files once the first ones arrived, so the bar stays at the furthest place it reached until the start passes it.
     progress({ loaded, total }) {
         const percent = total > 0 ? Math.min(100, Math.round((loaded * 100) / total)) : null;
+        if (this.reached !== null && (percent === null || percent <= this.reached)) {
+            return;
+        }
+
+        this.reached = percent;
         this.track.classList.toggle("indeterminate", percent === null);
         this.bar.style.width = percent === null ? "" : percent + "%";
         this.percent.textContent = percent === null ? "" : percent + "%";

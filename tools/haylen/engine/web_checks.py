@@ -380,6 +380,14 @@ class WebChecks:
         "started": ["named the start of the engine", "named the steps of the loader in order", "ended every wait of the start before the engine started"],
         "heldRuntime": ["named the download", "stopped at the download"],
         "busyServer": ["named the start of the engine", "named the steps of the loader in order", "ended every wait of the start before the engine started"],
+        "droppedConnection": [
+            "dropped the connection in the middle",
+            "started over the connection that dropped",
+            "only grew over the connection that dropped",
+            "started from the cache of the browser",
+            "only grew from the cache of the browser",
+            "took the runtime from the cache",
+        ],
         "failedConfiguration": ["logged the failure", "offered to try again"],
         "unreadableRuntime": ["logged the failure", "offered to try again"],
     }
@@ -387,6 +395,7 @@ class WebChecks:
         "started": "lets the app start",
         "heldRuntime": "never answers the download of the runtime",
         "busyServer": "refuses the first download of the package",
+        "droppedConnection": "loses its slow connection in the middle of the downloads and opens the page again from its cache",
         "failedConfiguration": "fails the download of the configuration",
         "unreadableRuntime": "cannot read the runtime script",
     }
@@ -568,7 +577,7 @@ class WebChecks:
             site = self.release_site(WebChecks.DATA / app) if app == WebChecks.START_STEPS_APP else self.site(WebChecks.DATA / app)
             config = json.loads((site / WebSiteFiles.CONFIG).read_text(encoding="utf-8"))
             page = f'The page of the loading check {splash} on "{each}"'
-            with ServedSite(site) as served:
+            with ServedSite(site, CachingHandler) as served:
                 self.context.terminal.step(f'Running the loading check of the web {splash} on "{each}" in a headless browser')
                 report = self.drive(
                     WebStartReport.DRIVER,
@@ -585,11 +594,11 @@ class WebChecks:
             WebStartReport.check_splash(report, page)
         self.loading_shell(each)
         self.context.terminal.success(
-            "The percentage of the splash grew to 100% before the splash ended, the logo started to download before the runtime and the package, a page without a logo showed the bar alone, the page of the template and the default shell of the web player showed the splash of the engine with its variables, and the console of the page named each step of its start, the download that a page stopped at the failure of a configuration that did not download and the one of a runtime script that the browser could not read."
+            "The percentage of the splash grew to 100% before the splash ended, the logo started to download before the runtime and the package, a page without a logo showed the bar alone, the page of the template and the default shell of the web player showed the splash of the engine with its variables, the bar never went back over a slow connection that dropped or from the cache of the browser, and the console of the page named each step of its start, the download that a page stopped at, the failure of a configuration that did not download and the one of a runtime script that the browser could not read."
         )
 
     def start_steps(self, served: ServedSite, api: str) -> None:
-        """Opens the page of the template in a browser that lets the app start, in one that never answers the download of the runtime, in one that refuses the first download of the package, in one that fails the download of the configuration and in one that cannot read the runtime script, and follows the steps of the start that its console names."""
+        """Opens the page of the template in a browser that lets the app start, in one that never answers the download of the runtime, in one that refuses the first download of the package, in one that loses its slow connection in the middle of the downloads and then opens the page again from its cache, in one that fails the download of the configuration and in one that cannot read the runtime script, and follows the steps of the start that its console names."""
         for mode, steps in WebChecks.START_STEPS.items():
             browser = WebChecks.START_STEPS_BROWSERS[mode]
             self.context.terminal.step(f"Running the start steps check of the web in a headless browser that {browser}")
