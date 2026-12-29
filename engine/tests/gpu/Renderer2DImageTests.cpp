@@ -1615,6 +1615,39 @@ TEST_P(GpuRenderer2DTest, BlursPartsOfGroupsAsWholeGroups) {
     EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
 }
 
+// Small groups that blur alike lie in one image, and none of them reads what the one beside it drew, also where a clip cuts a group in its middle, where one covers another and at the corner of that image, while one that the edge of the canvas cuts keeps its shadow full up to that edge. The same groups draw into an image each while a transparent rectangle makes them hold the whole pass.
+TEST_P(GpuRenderer2DTest, BlursGroupsBesideEachOtherAsAlone) {
+    graphics2d::Filter2D::Function shadow{.kind = graphics2d::Filter2D::Kind::DropShadow};
+    shadow.shadow = {.offset = {3.0F, 4.0F}, .blur = 1.0F, .color = math::Color(0.0F, 0.0F, 0.0F, 0.7F)};
+    const std::array<graphics2d::Filter2D::Function, 2> functions{graphics2d::Filter2D::Function{.kind = graphics2d::Filter2D::Kind::Blur, .amount = 1.5F}, shadow};
+    const graphics2d::Filter2D filter = graphics2d::Filter2D::fold(functions);
+    const std::array<math::Color, 6> colors{math::Color::fromHex(0xE63946FFU), math::Color::fromHex(0xFFB703FFU), math::Color::fromHex(0x2A9D8FFFU), math::Color::fromHex(0xF1FAEEFFU), math::Color::fromHex(0x1D3557FFU), math::Color::fromHex(0xE63946FFU)};
+    const std::array<math::Vec2, 6> places{math::Vec2{32.3F, 31.7F}, math::Vec2{92.3F, 31.7F}, math::Vec2{38.3F, 36.7F}, math::Vec2{64.0F, 91.0F}, math::Vec2{71.5F, 95.0F}, math::Vec2{1.5F, 80.0F}};
+
+    std::array<std::optional<graphics::Image>, 2> images;
+    for (const bool whole : {false, true}) {
+        // clang-format off
+        readScene("blurred neighbors", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x457B9DFFU)});
+            for (std::size_t index = 0; index < colors.size(); ++index) {
+                const math::Vec2 place = places[index];
+                renderer.pushClip({place.x - 30.0F, place.y - 30.0F, index == 1 ? 31.0F : 60.0F, 60.0F});
+                renderer.beginGroup({.filter = filter});
+                renderer.drawRect({place.x - 4.0F, place.y - 4.0F, 8.0F, 8.0F}, colors[index]);
+                if (whole) {
+                    renderer.drawRect({-400.0F, -400.0F, 800.0F, 800.0F}, math::Color::transparent());
+                }
+                renderer.endGroup();
+                renderer.popClip();
+            }
+        }, images[whole ? 1 : 0]);
+        // clang-format on
+    }
+
+    ASSERT_TRUE(images[0] && images[1]);
+    EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
+}
+
 // A group faded by a dither and masks whose soft circles turn into patterns of whole cells, which stay put on the canvas, over stripes.
 TEST_P(GpuRenderer2DTest, DithersGroupsAndMasks) {
     // clang-format off

@@ -16,9 +16,11 @@
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/RoundedPolygon2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -111,6 +113,52 @@ TEST_F(PolygonPainter2DTest, TakesImagesOnlyForGradientsAndBlurs) {
     dashed.border.style = Box2D::BorderStyle::Dashed;
     dashed.outline = {.width = 2.0F, .color = math::Color::white(), .style = Box2D::BorderStyle::Dotted, .offset = 3.0F};
     EXPECT_EQ(renderBox(dashed).passes, 0U);
+}
+
+// The shadows of a grid of cards blur alike, so they share one image and its blur, while a shadow with another blur takes passes of its own.
+TEST_F(PolygonPainter2DTest, BlursEqualShadowsAtOnce) {
+    Box2D card = makeBox();
+    card.shadows = {{.offset = {0.0F, 4.0F}, .blur = 12.0F, .color = math::Color::black()}};
+    // clang-format off
+    const auto renderCards = [&](int count) {
+        return render([&card, count](Renderer2D& renderer) {
+            for (int index = 0; index < count; ++index) {
+                renderer.drawBox({20.0F + static_cast<float>(index % 10) * 60.0F, 20.0F + static_cast<float>(index / 10) * 60.0F, 40.0F, 40.0F}, card);
+            }
+        });
+    };
+    // clang-format on
+    const std::size_t alone = renderCards(1).passes;
+    EXPECT_EQ(alone, 6U);
+    EXPECT_EQ(renderCards(50).passes, alone);
+    EXPECT_LE(fixture.device().getGpu().getLastFrame().passes.size(), 8U);
+
+    // A list that scrolls under a clip shares them all, and one that runs past both ends of the screen draws the two cards that the screen cuts in images of their own.
+    // clang-format off
+    const auto renderList = [&](math::Rect2D area) {
+        return render([&card, area](Renderer2D& renderer) {
+            renderer.pushClip(area);
+            const float step = area.height / 6.0F;
+            for (int index = 0; index <= 6; ++index) {
+                renderer.drawBox({area.x + 40.0F, area.y + step * static_cast<float>(index) - 20.0F, 40.0F, 40.0F}, card);
+            }
+            renderer.popClip();
+        });
+    };
+    // clang-format on
+    const math::Vec2 screen = fixture.engine().getService<graphics::Viewport>().getDesignSize();
+    EXPECT_EQ(renderList({100.0F, 100.0F, 300.0F, 400.0F}).passes, alone);
+    EXPECT_EQ(renderList({0.0F, 0.0F, screen.x, screen.y}).passes, alone * 3U);
+
+    // clang-format off
+    const Renderer2D::Stats mixed = render([&card](Renderer2D& renderer) {
+        renderer.drawBox(kArea, card);
+        Box2D other = card;
+        other.shadows.front().blur = 14.0F;
+        renderer.drawBox(kArea.translated({80.0F, 0.0F}), other);
+    });
+    // clang-format on
+    EXPECT_GT(mixed.passes, alone);
 }
 
 // The glass of a polygon takes the passes of any other glass.

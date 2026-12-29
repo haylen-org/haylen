@@ -7,6 +7,7 @@
 #include <numeric>
 #include <optional>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 
 #include "2d/graphics/BoxInstance2D.hpp"
@@ -535,10 +536,11 @@ std::size_t FrameSubmitter2D::showGroup(const Canvas2D& canvas, const Command2D&
     return std::max(image.level, shape.level) + 1;
 }
 
-// The groups of a level draw no group of the same level, so those that need no more than their own pixels share images. A group that blurs, or that holds one that reads a copy of what lies below it, takes an image of its own.
+// The groups of a level draw no group of the same level, so those that need no more than their own pixels share images, and so do those that blur alike. A group with a progressive blur, one that holds one that reads a copy of what lies below it, and one with a blur that draws up to the edge of its pass take an image of their own.
 void FrameSubmitter2D::addGroups(std::size_t firstGroup, std::size_t end, std::size_t level) {
     std::vector<std::size_t>& order = state.groupOrder;
     order.clear();
+    state.blurOrder.clear();
     for (std::size_t index = firstGroup; index < end; ++index) {
         Canvas2D& canvas = state.canvases[index];
         GroupImage2D& image = state.groupImages[canvas.groupImage];
@@ -553,6 +555,10 @@ void FrameSubmitter2D::addGroups(std::size_t firstGroup, std::size_t end, std::s
 
         if (!image.whole) {
             holdGroup(canvas, image);
+            if (!canvas.backdrop && !canvas.progressive && liesInside(image)) {
+                FrameStorage2D::append(state.blurOrder, index);
+                continue;
+            }
         }
 
         image.image = addCanvas(canvas);
@@ -563,6 +569,84 @@ void FrameSubmitter2D::addGroups(std::size_t firstGroup, std::size_t end, std::s
         placeGroups();
         addAtlases();
     }
+
+    if (!state.blurOrder.empty()) {
+        addBlurredGroups();
+    }
+}
+
+// A blur goes on past the edge of an image with the pixels at that edge, so a group that the edge of its pass cuts keeps that edge as the edge of its image, and its blur does not fade there.
+bool FrameSubmitter2D::liesInside(const GroupImage2D& image) noexcept {
+    return image.drawn.x > 0.0F && image.drawn.y > 0.0F && image.drawn.getRight() < image.pass.x && image.drawn.getBottom() < image.pass.y;
+}
+
+bool FrameSubmitter2D::blursAlike(std::size_t lhs, std::size_t rhs) const noexcept {
+    const Canvas2D& left = state.canvases[lhs];
+    const Canvas2D& right = state.canvases[rhs];
+    return left.blurPixels == right.blurPixels && left.shadowPixels == right.shadowPixels && left.getColorFormat() == right.getColorFormat();
+}
+
+void FrameSubmitter2D::addBlurredGroups() {
+    std::vector<std::size_t>& order = state.blurOrder;
+    // clang-format off
+    std::ranges::sort(order, [this](std::size_t lhs, std::size_t rhs) {
+        const Canvas2D& left = state.canvases[lhs];
+        const Canvas2D& right = state.canvases[rhs];
+        const auto leftKey = std::tuple(left.getColorFormat(), left.blurPixels, left.shadowPixels, -getGroupImage(left).part.height, lhs);
+        return leftKey < std::tuple(right.getColorFormat(), right.blurPixels, right.shadowPixels, -getGroupImage(right).part.height, rhs);
+    });
+    // clang-format on
+    std::span<const std::size_t> rest = order;
+    while (!rest.empty()) {
+        std::size_t count = 1;
+        while (count < rest.size() && blursAlike(rest.front(), rest[count])) {
+            ++count;
+        }
+
+        placeBlurredGroups(rest.first(count));
+        for (std::span<const std::size_t> left = rest.first(count); !left.empty();) {
+            left = left.subspan(addBlurredPage(left));
+        }
+
+        rest = rest.subspan(count);
+    }
+}
+
+// Every place starts where every size of the blurs starts a texel, as the part of the pass that lies there does, so a group looks the same wherever it lies.
+void FrameSubmitter2D::placeBlurredGroups(std::span<const std::size_t> alike) {
+    const GroupImage2D& first = getGroupImage(state.canvases[alike.front()]);
+    state.groupAtlas.begin(first.pass, {.gap = first.reach, .step = std::ldexp(1.0F, static_cast<int>(first.blurLevels))});
+    for (const std::size_t index : alike) {
+        GroupImage2D& image = getGroupImage(state.canvases[index]);
+        const GroupAtlas2D::Place place = state.groupAtlas.add(image.part.getSize());
+        image.place = place.position;
+        image.page = place.page;
+    }
+}
+
+// The passes of the groups draw into one image and none of them reads it, so the graph runs them in one pass of the device.
+std::size_t FrameSubmitter2D::addBlurredPage(std::span<const std::size_t> groups) {
+    const GroupImage2D& first = getGroupImage(state.canvases[groups.front()]);
+    std::size_t count = 1;
+    while (count < groups.size() && getGroupImage(state.canvases[groups[count]]).page == first.page) {
+        ++count;
+    }
+
+    const std::span<const std::size_t> page = groups.first(count);
+    GraphImage2D image = createImage("haylen-groups2d", math::Vec2::max(state.groupAtlas.getPageSize(first.page), first.size), state.canvases[page.front()].getColorFormat());
+    gpu::Device::Load load = gpu::Device::Load::Clear;
+    for (const std::size_t index : page) {
+        const Canvas2D& canvas = state.canvases[index];
+        addCommands(canvas, {.begin = canvas.sceneBegin, .end = canvas.sceneEnd, .pass = PassTarget2D::Offscreen, .rect = state.getPassRect(canvas)}, image, {.load = load});
+        load = gpu::Device::Load::Keep;
+    }
+
+    for (const std::size_t index : page) {
+        getGroupImage(state.canvases[index]).image = image;
+    }
+
+    addSharedBlurs(page, image);
+    return count;
 }
 
 // The image holds every pixel that the blurs of what shows read, and starts where every size of the blurs starts a texel in the image of a whole pass too, so a group that moves keeps the look of its blur. Its size grows in coarse steps, which leave the blurs as many sizes as the whole pass does.
@@ -583,7 +667,7 @@ void FrameSubmitter2D::placeGroups() {
         return left != right ? left > right : lhs < rhs;
     });
     // clang-format on
-    state.groupAtlas.begin(getGroupImage(state.canvases[state.groupOrder.front()]).pass);
+    state.groupAtlas.begin(getGroupImage(state.canvases[state.groupOrder.front()]).pass, {});
     for (const std::size_t index : state.groupOrder) {
         Canvas2D& canvas = state.canvases[index];
         GroupImage2D& image = getGroupImage(canvas);
@@ -1324,7 +1408,7 @@ void FrameSubmitter2D::addGroupBlurs(const Canvas2D& canvas, const GraphImage2D&
     }
 
     GroupImage2D& group = getGroupImage(canvas);
-    const math::Rect2D held = group.drawn.intersection(group.part).translated(-group.part.getMin());
+    const math::Rect2D held = getHeldPixels(group);
     const bool everywhere = held.isEmpty() || held.getSize() == image.getSize();
     const std::optional<math::Rect2D> region = everywhere ? std::nullopt : std::optional(held);
     const std::span<const math::Rect2D> regions = everywhere ? std::span<const math::Rect2D>{} : std::span(&held, 1);
@@ -1336,6 +1420,28 @@ void FrameSubmitter2D::addGroupBlurs(const Canvas2D& canvas, const GraphImage2D&
 
     if (canvas.shadowPixels > 0.0F) {
         group.shadow = addBlur(image, -1.0F, canvas.shadowPixels, regions, gpu::Device::Load::Clear);
+    }
+}
+
+math::Rect2D FrameSubmitter2D::getHeldPixels(const GroupImage2D& group) noexcept {
+    return group.drawn.intersection(group.part).translated(group.place - group.part.getMin());
+}
+
+// The blur writes around the pixels of each group alone, so a page costs what its groups cover, and it runs each of its steps in one pass of the device for all of them.
+void FrameSubmitter2D::addSharedBlurs(std::span<const std::size_t> groups, const GraphImage2D& image) {
+    std::vector<math::Rect2D>& regions = state.blurRegions;
+    regions.clear();
+    for (const std::size_t index : groups) {
+        FrameStorage2D::append(regions, getHeldPixels(getGroupImage(state.canvases[index])));
+    }
+
+    const Canvas2D& first = state.canvases[groups.front()];
+    const GraphImage2D blur = first.blurPixels > 0.0F ? addBlur(image, -1.0F, first.blurPixels, regions, gpu::Device::Load::Clear) : GraphImage2D{};
+    const GraphImage2D shadow = first.shadowPixels > 0.0F ? addBlur(image, -1.0F, first.shadowPixels, regions, gpu::Device::Load::Clear) : GraphImage2D{};
+    for (const std::size_t index : groups) {
+        GroupImage2D& group = getGroupImage(state.canvases[index]);
+        group.blur = blur;
+        group.shadow = shadow;
     }
 }
 

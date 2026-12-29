@@ -27,7 +27,7 @@ struct GroupImage2D {
     // The groups that must render before this one: 0 for a group that draws no other.
     std::size_t level = 0;
 
-    // The part of the pass that the image holds, the whole pass until the frame places it, the size of an image of its own, where the part lies in the image, and the page of the atlas that holds it.
+    // The part of the pass that the image holds, the whole pass until the frame places it, the size of an image that holds this group alone, where the part lies in the image, and the page of the atlas that holds it.
     math::Rect2D part{};
     math::Vec2 size{};
     math::Vec2 place{};

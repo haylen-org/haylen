@@ -374,16 +374,29 @@ class FrameSubmitter2D final {
     // Lets the groups inside the groups that nothing shows draw nothing.
     void hideGroups(std::size_t firstGroup, std::size_t canvasIndex) noexcept;
 
-    // Gives a group with a blur the part of its pass that its image holds, and the size of that image.
+    // Gives a group with a blur the part of its pass that its image holds, and the size of an image for it alone.
     static void holdGroup(Canvas2D& canvas, GroupImage2D& image) noexcept;
 
     // Finds the part of its images that the composite of a group shows, and returns the level of a canvas that draws it, which is 0 for every other command.
     [[nodiscard]] std::size_t showGroup(const Canvas2D& canvas, const Command2D& command);
 
-    // Adds the passes of the groups of a level that show a pixel: the ones that need their whole pass alone, and the others beside each other in the images of the atlas.
+    // Adds the passes of the groups of a level that show a pixel: the ones that need their whole pass alone, the ones that blur alike beside each other with the room of the blur between them, and the others beside each other in the images of the atlas.
     void addGroups(std::size_t firstGroup, std::size_t end, std::size_t level);
     void placeGroups();
     void addAtlases();
+    void addBlurredGroups();
+
+    // Whether nothing that a group draws reaches the edge of its pass.
+    [[nodiscard]] static bool liesInside(const GroupImage2D& image) noexcept;
+
+    // Whether the blurs of the filters of two groups take the same steps, so one image blurs both.
+    [[nodiscard]] bool blursAlike(std::size_t lhs, std::size_t rhs) const noexcept;
+
+    // Places groups that blur alike on the pages of the atlas, no two of them within the reach of the blur of each other.
+    void placeBlurredGroups(std::span<const std::size_t> alike);
+
+    // Renders the groups that share the first page into one image, blurs all of them at once and returns how many they are.
+    std::size_t addBlurredPage(std::span<const std::size_t> groups);
     [[nodiscard]] GroupImage2D& getGroupImage(const Canvas2D& canvas) const noexcept;
 
     // Returns the image that a render target canvas or the canvas of a group draws into.
@@ -463,8 +476,12 @@ class FrameSubmitter2D final {
     // Returns the pixels that the upright box around an area covers, whose shares the placement takes to pixels, rounded to whole ones.
     [[nodiscard]] static math::Rect2D getAreaPixels(const math::Transform2D& placement) noexcept;
 
-    // Blurs the image of a group whose filter blurs it or blurs its drop shadow, over the pixels its draws cover.
+    // Blurs the image of a group that takes one of its own, and the image that groups with the same blur share, over the pixels their draws cover.
     void addGroupBlurs(const Canvas2D& canvas, const GraphImage2D& image);
+    void addSharedBlurs(std::span<const std::size_t> groups, const GraphImage2D& image);
+
+    // Returns the pixels of its image that the draws of a group cover.
+    [[nodiscard]] static math::Rect2D getHeldPixels(const GroupImage2D& group) noexcept;
     [[nodiscard]] GraphImage2D addProgressiveGroupBlur(const Canvas2D& canvas, const GraphImage2D& image, const std::optional<math::Rect2D>& region);
     [[nodiscard]] math::Rect2D getDrawnPixels(const Canvas2D& canvas, const math::Rect2D& passRect) const;
 

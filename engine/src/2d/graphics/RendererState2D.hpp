@@ -245,6 +245,8 @@ struct RendererState2D {
     std::vector<GroupImage2D> groupImages;
     GroupAtlas2D groupAtlas;
     std::vector<std::size_t> groupOrder;
+    std::vector<std::size_t> blurOrder;
+    std::vector<math::Rect2D> blurRegions;
 
     // What a canvas drew since it copied what lies below its groups or behind its glasses, and the pixels that the glasses of one blur read.
     DrawnBoxes2D drawnBoxes;
