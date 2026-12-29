@@ -50,10 +50,11 @@ class CarDisplayTests : HaylenUiTestCase() {
         launchApp(emptyList())
         waitForApp()
         device.executeShellCommand("am start -n $identifier/$CAR_ACTIVITY")
-        val map = waitFor(By.clazz("android.view.SurfaceView").pkg(identifier), "the map of the car display")
-        val area = map.visibleBounds
         waitFor(ROUTES)
         waitUntil("The window of the app does not stop behind the car display.") { isStopped("dev.haylen.HaylenActivity") }
+
+        // The window of the app draws into a surface view of its own, so the only one left once that window stopped is the map.
+        val area = waitFor(By.clazz("android.view.SurfaceView").pkg(identifier), "the map of the car display").visibleBounds
 
         val car = settledYellow(area, "The map of the car display does not show the car.")
         saveScreenshot("car-display")
