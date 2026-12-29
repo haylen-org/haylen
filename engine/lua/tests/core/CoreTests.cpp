@@ -1031,6 +1031,23 @@ TEST(SignalTest, DeliversADeferredCallWithManyValues) {
     EXPECT_EQ(fixture.lua("return received"), "100000 100000");
 }
 
+TEST(SignalTest, DeliversADeferredCallOfASignalThatNothingElseHolds) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        do
+            local spark = require('haylen.signal').newSignal('spark')
+            spark:connect(function(value) received = value end, {deferred = true})
+            spark:emit('lit')
+        end
+        collectgarbage()
+        collectgarbage()
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return received"), "lit");
+}
+
 TEST(SignalTest, ListenersDoNotKeepTheirSignalAlive) {
     test::LuaFixture fixture;
     // clang-format off

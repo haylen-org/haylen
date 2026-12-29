@@ -119,7 +119,7 @@ SignalBinding::Slot SignalBinding::makeSlot(std::shared_ptr<lua::Owners::Functio
     // clang-format on
 }
 
-// A deferred listener runs at the end of the frame with the values packed at emit time, and not at all once it disconnects before then. A once listener disconnects as it is called, so its queued call keeps it.
+// A deferred listener runs at the end of the frame with the values packed at emit time, and not at all once it disconnects before then. A once listener disconnects as it is called, so its queued call keeps it. The queued call keeps the signal too, so it runs whether or not the scripts let go of the signal and the collector freed it before the end of the frame.
 SignalBinding::Slot SignalBinding::makeDeferredSlot(std::shared_ptr<lua::Owners::Function> callback, bool once, haylen::core::FrameQueue& queue) {
     // clang-format off
     return [callback = std::move(callback), once, &queue](const ScriptedSignal::Arguments& arguments) {
@@ -133,12 +133,15 @@ SignalBinding::Slot SignalBinding::makeDeferredSlot(std::shared_ptr<lua::Owners:
 
 std::shared_ptr<lua::Reference> SignalBinding::packArguments(const ScriptedSignal::Arguments& arguments) {
     lua_State* source = arguments.state;
-    lua_createtable(source, arguments.count, 0);
+    lua_createtable(source, arguments.count + 1, 0);
 
     for (int index = 0; index < arguments.count; ++index) {
         lua_pushvalue(source, arguments.first + index);
         lua_rawseti(source, -2, index + 1);
     }
+
+    lua_pushvalue(source, arguments.signal);
+    lua_rawseti(source, -2, arguments.count + 1);
 
     auto packed = std::make_shared<lua::Reference>(source, -1);
     lua_pop(source, 1);
@@ -175,7 +178,7 @@ int SignalBinding::connectFunction(lua_State* L) {
 // Calls every connected function with the values of `signal:emit(...)`. Errors reach the caller and skip the remaining listeners.
 int SignalBinding::emit(lua_State* L) {
     ScriptedSignal& target = lua::Userdata::check<ScriptedSignal>(L, 1);
-    target.signal.emit({.state = L, .first = 2, .count = lua_gettop(L) - 1});
+    target.signal.emit({.state = L, .signal = 1, .first = 2, .count = lua_gettop(L) - 1});
     return 0;
 }
 

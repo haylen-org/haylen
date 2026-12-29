@@ -76,7 +76,7 @@ Connects the function `fn` to the signal and returns a [`Connection`](#connectio
 | --- | --- | --- | --- |
 | `priority` | integer | `0` | Listeners with a higher priority run first. |
 | `once` | boolean | `false` | Disconnects the listener right before its first call. |
-| `deferred` | boolean | `false` | Calls the listener at the end of the frame, once for each emit, with the values of that emit. A call is skipped when the listener disconnects before then. A deferred `once` listener disconnects at its first emit and still runs at the end of that frame. |
+| `deferred` | boolean | `false` | Calls the listener at the end of the frame, once for each emit, with the values of that emit. A call is skipped when the listener disconnects before then, and an emit keeps its signal until its calls ran. A deferred `once` listener disconnects at its first emit and still runs at the end of that frame. |
 | `owner` | table or userdata | the default owner | Disconnects the listener when the owner ends, as the [owners](events.md#owners) of `haylen.events` describe. |
 
 An unknown key raises `Unknown option "<key>".`, and the [errors](#errors) section lists the other mistakes.

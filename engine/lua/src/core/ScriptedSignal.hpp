@@ -12,6 +12,9 @@ namespace haylen::lua::core {
 struct ScriptedSignal {
     struct Arguments {
         lua_State* state = nullptr;
+
+        // The place of the signal itself, which the queued call of a deferred listener keeps.
+        int signal = 0;
         int first = 0;
         int count = 0;
     };
