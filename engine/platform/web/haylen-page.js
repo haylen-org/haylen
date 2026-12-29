@@ -2803,6 +2803,9 @@ class HaylenTextFields {
         this.active = null;
         this.tapped = null;
         this.composition = null;
+
+        // The selection of the active element that the engine knows, as the page reported it or wrote it last.
+        this.known = { start: 0, end: 0 };
         this.finishing = false;
         this.keyboard = [0, 0, 0, 0];
         this.keyboardHeight = 0;
@@ -2877,8 +2880,16 @@ class HaylenTextFields {
         const toCodePoints = HaylenTextFields.toCodePoints;
         const start = composition ? toCodePoints(value, composition.start) : -1;
         const end = composition ? toCodePoints(value, Math.min(value.length, composition.start + composition.length)) : -1;
+        this.known = { start: target.selectionStart, end: target.selectionEnd };
         const values = [field.id, field.revision, value, toCodePoints(value, target.selectionStart), toCodePoints(value, target.selectionEnd), start, end];
         this.page.callEngine("haylen_web_text_edited", ["number", "number", "string", "number", "number", "number", "number"], values);
+    }
+
+    // The browser moves the caret with the key and tells of it only in a later task, so a frame of the engine may come in between. The move then reaches the engine before the text of the engine takes its place, on the revision that the person saw, and no key gets lost.
+    reportUntoldMove(target) {
+        if (target === this.active && (target.selectionStart !== this.known.start || target.selectionEnd !== this.known.end)) {
+            this.report(target);
+        }
     }
 
     // Actions are 0 for submit, 1 for next, 2 for cancel, 3 for a keyboard the user closed, and, while the field chooses in the list at its caret, 4 and 5 for the arrows that move up and down in it and 6 for the return and tab keys that accept the chosen choice. Tab with Shift is 23, for the field before, and `readHistoryStep` reads the undo and the redo. A field whose UI moves the caret between the rows sends the moves of `readRowMove`.
@@ -3170,6 +3181,7 @@ class HaylenTextFields {
     // Starts editing a field, or follows it. The text and the selection change only with a new revision, so an open composition survives. What the person typed into the element since a tap handed it to the field goes in place of the selection of the field, with its composition, and reaches the engine with the revision of the editing, and so does an action of a key typed meanwhile.
     edit(field) {
         const target = this.element(HaylenTextFields.kindOf(field));
+        this.reportUntoldMove(target);
         const keyboardOpen = this.isElement(document.activeElement);
         if (this.active !== target) {
             this.blurActive();
@@ -3222,6 +3234,7 @@ class HaylenTextFields {
             target.setSelectionRange(start + typed.length, start + typed.length);
         } else {
             target.setSelectionRange(start, end, field.selectionBackward ? "backward" : "forward");
+            this.known = { start: target.selectionStart, end: target.selectionEnd };
         }
     }
 

@@ -104,6 +104,7 @@ class WebChecks:
             "the second text field took the keys",
             "the secret field took the keys",
             "the field of the page selects its text",
+            "the engine heard a move of the caret before it wrote over it",
             "the text area took a tap and the keys",
             "the text area scrolled",
             "the text area keeps editing after it scrolled",
@@ -117,6 +118,7 @@ class WebChecks:
             "the second text field took the keys",
             "the secret field took the keys",
             "the field of the page selects its text",
+            "the engine heard a move of the caret before it wrote over it",
             "the text area took a tap and the keys",
             "the text area scrolled",
             "the text area keeps editing after it scrolled",
@@ -678,7 +680,7 @@ class WebChecks:
                     report = self.drive("text-input-check.mjs", (), "the text input check of the web", served.page(query), mode)
                     WebChecks.check_steps(report, WebChecks.TEXT_INPUT_STEPS[mode], f"The page of the text input check{place} in a browser that {browser}")
         self.context.terminal.success(
-            "A field that the app focused on its own gave its text field of the page no focus on a phone, under the turn screen, before a tap or right after a tap on a button, and gave it the focus at once on a desktop, and a tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited through the same text field of the page or another one, and the keys typed right after them reached that field, whose text field of the page held the text and selected it, and a text area kept editing and taking the keys after a finger or the wheel scrolled it, on the page and in the Worker mode."
+            "A field that the app focused on its own gave its text field of the page no focus on a phone, under the turn screen, before a tap or right after a tap on a button, and gave it the focus at once on a desktop, and a tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited through the same text field of the page or another one, and the keys typed right after them reached that field, whose text field of the page held the text and selected it and told the engine of a moved caret before the engine wrote over it, and a text area kept editing and taking the keys after a finger or the wheel scrolled it, on the page and in the Worker mode."
         )
 
     def gestures(self, api: str | None) -> None:

@@ -10,6 +10,9 @@ class TextInputCheck {
     // The text field of the page that edits a field: whether it holds the text typed into the field, lets the person select text and selects all of it.
     static kSelection = '(() => { const field = document.activeElement; if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) { return false; } const style = getComputedStyle(field); field.setSelectionRange(0, field.value.length); return field.value.includes("pw") && style.userSelect !== "none" && style.webkitUserSelect !== "none" && field.selectionEnd - field.selectionStart === field.value.length; })()';
 
+    // Whether the page tells the engine of a caret that the browser moved and did not report yet, on the revision that the person saw, before the engine writes its own text and caret over it, as a frame that takes the End key does right after an arrow.
+    static kUntoldMove = '(() => { const page = Module.haylenPage; const fields = page.textFields; const field = fields.field; const target = fields.active; if (!field || !target || target.value.length < 2) { return false; } const told = []; page.callEngine = (name, types, values) => told.push({ name, values }); try { target.setSelectionRange(1, 1); fields.edit({ ...field, revision: field.revision + 1, text: target.value, selectionStart: 2, selectionEnd: 2 }); } finally { delete page.callEngine; fields.field = field; } const first = told[0]; return first !== undefined && first.name === "haylen_web_text_edited" && first.values[1] === field.revision && first.values[3] === 1 && first.values[4] === 1 && target.selectionStart === 2; })()';
+
     // Whether a text field of the page has the focus, whether the engine edits a field through the page and whether the turn screen shows.
     static kFocus = '(() => { const field = document.activeElement; const turn = document.getElementById("turn"); return { field: field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement, editing: (Module.haylenPage?.textFields?.field ?? null) !== null, turn: turn !== null && !turn.hidden }; })()';
 
@@ -199,6 +202,7 @@ class TextInputCheck {
                 await check.typeInto("the second text field took the keys", place, rest, "isle", 'The fields hold "ana", "isle" and "".');
                 await check.typeInto("the secret field took the keys", secret, rest, "pw", 'The fields hold "ana", "isle" and "pw".');
                 session.step("the field of the page selects its text", (await session.evaluate(TextInputCheck.kSelection)) === true);
+                session.step("the engine heard a move of the caret before it wrote over it", (await session.evaluate(TextInputCheck.kUntoldMove)) === true);
 
                 const started = /The text area starts with (\d+) characters/.exec(session.log.join("\n"));
                 const length = started === null ? 0 : Number(started[1]);
