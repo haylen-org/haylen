@@ -62,22 +62,28 @@ out vec4 color;
 #else
 flat out vec4 color;
 #endif
+// Every GPU links at most 15 locations between the stages, so each kind of draw hands over only the values that differ between its instances, and the fragment stage knows the others.
+#if !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
 flat out vec4 haylen_flash;
-flat out vec3 haylen_text_style;
-flat out vec2 haylen_transform;
 flat out vec4 haylen_source;
-flat out vec4 haylen_data;
+#endif
+#ifndef HAYLEN_MESH
+flat out vec2 haylen_transform;
+#endif
+#ifdef HAYLEN_TEXT
+flat out vec3 haylen_text_style;
+#endif
 #if defined(HAYLEN_DIRECT) && !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
 // The texels of the source, half a texel in from its sides, which hold across the quad.
 flat out vec4 haylen_inset;
 #endif
 #ifdef HAYLEN_BATCH
+flat out vec4 haylen_data;
 flat out float haylen_texture_index;
 #endif
 #ifdef HAYLEN_SHAPE
 out vec4 haylen_shape_frame;
-out vec2 haylen_shape_sector_point;
-flat out vec2 haylen_shape_sector_side;
+out vec4 haylen_shape_sweep;
 flat out vec2 haylen_shape_core;
 flat out vec4 haylen_shape_form;
 flat out vec4 haylen_shape_radii;
@@ -118,11 +124,6 @@ void haylen_vertex_main() {
     haylen_output_point = position;
     uv = texcoord;
     color = color0;
-    haylen_flash = vec4(0.0);
-    haylen_text_style = vec3(0.0);
-    haylen_transform = vec2(0.0);
-    haylen_source = vec4(0.0, 0.0, 1.0, 1.0);
-    haylen_data = vec4(0.0);
 #elif defined(HAYLEN_SHAPE)
     // The quad reaches past the edge by the margin, where the edge fades out, and turns with the shape around its center, while the texture coordinates go from 0 to 1 across the rectangle of the shape. The flags of the form say whether the shape is an ellipse. The fragment stage measures from the center in the frame of the shape, where the border and the radii of the corners take their shares of the shorter half side, and from the same point turned so the sector lies around the x axis. The edge fades over the softness, or over one pixel, the mean of how far the point of the shape moves from one pixel to the next across and down, which the canvas fixes for the whole shape since it maps the canvas to the pixels without bending it.
     vec2 local = (corner * 2.0 - 1.0) * (shape_half_size + shape_reach.y);
@@ -134,16 +135,12 @@ void haylen_vertex_main() {
     float flags = floor(shape_form.w * 65535.0 + 0.5);
     uv = local / shape_half_size * 0.5 + 0.5;
     color = shape_color;
-    haylen_flash = vec4(0.0);
-    haylen_text_style = vec3(0.0);
     haylen_transform = vec2(shape_rotation, 0.0);
-    haylen_source = vec4(0.0, 0.0, 1.0, 1.0);
-    haylen_data = vec4(0.0);
     float shorter = min(shape_half_size.x, shape_half_size.y);
     float middle = (shape_form.z + shape_form.y * 0.5) * 6.28318531;
     haylen_shape_frame = vec4(local, shape_half_size);
-    haylen_shape_sector_point = vec2(local.x * cos(middle) + local.y * sin(middle), local.y * cos(middle) - local.x * sin(middle));
-    haylen_shape_sector_side = shape_form.y >= 1.0 ? vec2(2.0) : vec2(cos(shape_form.y * 3.14159265), sin(shape_form.y * 3.14159265));
+    vec2 side = shape_form.y >= 1.0 ? vec2(2.0) : vec2(cos(shape_form.y * 3.14159265), sin(shape_form.y * 3.14159265));
+    haylen_shape_sweep = vec4(local.x * cos(middle) + local.y * sin(middle), local.y * cos(middle) - local.x * sin(middle), side);
     vec2 across = 0.5 * haylen_viewport.x * vec2(view_projection[0].x, view_projection[1].x);
     vec2 down = 0.5 * haylen_viewport.y * vec2(view_projection[0].y, view_projection[1].y);
     float pixel = 0.5 * (length(across) + length(down)) / max(abs(across.x * down.y - across.y * down.x), 0.000001);
@@ -195,7 +192,6 @@ void haylen_vertex_main() {
     haylen_glyph_steps = vec4(rise_pixels.y, -side_pixels.y, -rise_pixels.x, side_pixels.x) * half_texels.xyxy;
 #else
     float flags = floor(instance_parameters.x * 255.0 + 0.5);
-    haylen_text_style = vec3(0.0);
     vec2 texel = corner;
     if (mod(flags, 2.0) >= 1.0) {
         texel.x = 1.0 - texel.x;
@@ -221,8 +217,6 @@ void haylen_vertex_main() {
 #ifdef HAYLEN_BATCH
     haylen_data = instance_data;
     haylen_texture_index = instance_texture;
-#else
-    haylen_data = vec4(0.0);
 #endif
 #endif
 }
@@ -260,16 +254,31 @@ in vec4 color;
 #else
 flat in vec4 color;
 #endif
+#if !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
 flat in vec4 haylen_flash;
-flat in vec3 haylen_text_style;
-flat in vec2 haylen_transform;
 flat in vec4 haylen_source;
-flat in vec4 haylen_data;
+#else
+const vec4 haylen_flash = vec4(0.0);
+const vec4 haylen_source = vec4(0.0, 0.0, 1.0, 1.0);
+#endif
+#ifndef HAYLEN_MESH
+flat in vec2 haylen_transform;
+#else
+const vec2 haylen_transform = vec2(0.0);
+#endif
+#ifdef HAYLEN_TEXT
+flat in vec3 haylen_text_style;
+#else
+const vec3 haylen_text_style = vec3(0.0);
+#endif
 #if defined(HAYLEN_DIRECT) && !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
 flat in vec4 haylen_inset;
 #endif
 #ifdef HAYLEN_BATCH
+flat in vec4 haylen_data;
 flat in float haylen_texture_index;
+#else
+const vec4 haylen_data = vec4(0.0);
 #endif
 #ifdef HAYLEN_TEXT
 in vec2 haylen_glyph_corner;
@@ -280,9 +289,8 @@ flat in vec4 haylen_glyph_steps;
 
 #ifdef HAYLEN_SHAPE
 in vec4 haylen_shape_frame;
-in vec2 haylen_shape_sector_point;
-// The cosine and the sine of half the sweep, or 2 for a full turn.
-flat in vec2 haylen_shape_sector_side;
+// The point turned so the sector lies around the x axis, and the cosine and the sine of half the sweep, or 2 for a full turn, which hold across the quad.
+in vec4 haylen_shape_sweep;
 flat in vec2 haylen_shape_core;
 flat in vec4 haylen_shape_form;
 flat in vec4 haylen_shape_radii;
@@ -348,10 +356,10 @@ float haylen_shape_box(vec2 point) {
 
 // The signed distance to the sides of the sector the sweep keeps, from the point turned so the sector lies around the x axis, where the distance to the nearer side follows from its angle, while a full turn keeps every point.
 float haylen_shape_sector() {
-    if (haylen_shape_sector_side.x > 1.5) {
+    if (haylen_shape_sweep.z > 1.5) {
         return -haylen_shape_form.z;
     }
-    return abs(haylen_shape_sector_point.y) * haylen_shape_sector_side.x - haylen_shape_sector_point.x * haylen_shape_sector_side.y;
+    return abs(haylen_shape_sweep.y) * haylen_shape_sweep.z - haylen_shape_sweep.x * haylen_shape_sweep.w;
 }
 
 // The signed distance from the center of the pixel to the edge of the shape, which its coverage and a material such as glass both read, so each pixel measures it once.
@@ -399,7 +407,7 @@ mediump vec2 haylen_shape_cover() {
 
 #ifdef HAYLEN_SHAPE
 // Paints the fill inside the border and the border color in the band along the edge, as one color for the whole shape in the form that the blend of the draw takes, which `haylen_output` fades by the coverage of the shape. Premultiplied colors keep the light of a texel without alpha, such as a glow that a render target holds.
-mediump vec4 haylen_shape_paint(mediump vec4 fill) {
+mediump vec4 haylen_shape_paint(vec4 fill) {
     mediump vec2 cover = haylen_shape_cover();
     mediump vec4 border = haylen_shape_border;
     if (haylen_output_premultiply > 1.5) {
@@ -556,7 +564,7 @@ vec2 haylen_draw_point(vec2 size) {
 }
 
 // A texel of the draw multiplied by the draw color and mixed toward the flash color by its alpha, which a shape paints with its border, since shapes never flash.
-mediump vec4 haylen_tint(mediump vec4 texel) {
+mediump vec4 haylen_tint(vec4 texel) {
     mediump vec4 tone = color;
 #ifdef HAYLEN_SHAPE
     return haylen_shape_paint(texel * tone);

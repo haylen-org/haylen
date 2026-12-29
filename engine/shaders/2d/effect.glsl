@@ -44,7 +44,6 @@ void main() {
     haylen_source = vec4(min(source.xy, source.zw), max(source.xy, source.zw));
     color = instance_color;
     haylen_flash = instance_flash;
-    haylen_text_style = vec3(0.0);
     haylen_transform = vec2(instance_rotation, flags);
 
     dissolve_color = effect_dissolve_color;

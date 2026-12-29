@@ -567,6 +567,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/ImagePaletteTests.cpp
   graphics/MemoryTrimTests.cpp
   graphics/PipelineWritesTests.cpp
+  graphics/ShaderLocationsTests.cpp
   graphics/ShaderTests.cpp
   graphics/WebpImageTests.cpp
   input/ActionMapTests.cpp

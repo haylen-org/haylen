@@ -41,8 +41,8 @@ mediump float haylen_fade() {
 @include_block haylen_draw
 flat in float haylen_output_premultiply;
 
-// Tints the result, and fades it by the coverage of a shape and by the fade of the draw. Colors and coverages take the medium precision that a modest GPU computes twice as fast, while points and distances keep the full one.
-mediump vec4 haylen_output_shade(mediump vec4 result) {
+// Tints the result, and fades it by the coverage of a shape and by the fade of the draw. Colors and coverages take the medium precision that a modest GPU computes twice as fast, while points and distances keep the full one. No parameter of a function takes it, since the Vulkan driver of the Adreno 610 links no program that has one.
+mediump vec4 haylen_output_shade(vec4 result) {
     mediump vec4 shade = haylen_draw_tint;
     mediump float share = haylen_fade();
 #ifdef HAYLEN_SHAPE
@@ -55,7 +55,7 @@ mediump vec4 haylen_output_shade(mediump vec4 result) {
     return vec4(tinted.rgb, tinted.a * share);
 }
 
-mediump vec3 haylen_output_color(mediump vec4 result) {
+mediump vec3 haylen_output_color(vec4 result) {
     bool premultiply = haylen_output_premultiply > 0.5 && haylen_output_premultiply < 1.5;
     return premultiply ? result.rgb * result.a : result.rgb;
 }
@@ -99,7 +99,7 @@ void haylen_output(vec4 result) {
 #else
 out vec4 frag_color;
 
-void haylen_output(mediump vec4 result) {
+void haylen_output(vec4 result) {
     mediump vec4 shaded = haylen_output_shade(result);
     frag_color = vec4(haylen_output_color(shaded), shaded.a);
 }

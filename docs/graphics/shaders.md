@@ -80,6 +80,17 @@ A uniform block that the vertex stage and the fragment stage both declare, with 
 
 Some compilers of OpenGL ES compile a `continue` or a `return` inside a loop wrong, as the [driver issues](rhi.md#driver-issues) describe. So for `glsl300es` and `glsl310es` the compiler rewrites each one into a flag and a `break` with the same meaning, and a shader keeps every form of loop that GLSL has.
 
+A modest GPU computes a color of medium precision twice as fast, so a shader may mark one with `mediump`. Never write `mediump` or `lowp` on a parameter of a function. The Vulkan driver of the Adreno 610, the GPU of many modest phones, refuses the whole program and gives no reason, and only a draw on such a phone shows it. Copy the value into a local instead:
+
+```glsl
+mediump vec4 shade(vec4 color, float share) {
+    mediump vec4 tone = color;
+    return tone * share;
+}
+```
+
+Every GPU links at most 15 locations between the vertex stage and the fragment stage, where each input and output takes one, whatever its size. A program that hands over more fails on some GPUs, so join small values in one vector.
+
 ### Storage buffers
 
 A storage buffer is a buffer that a stage reads as an array of records, far larger than a uniform block, such as the lights of a view. A stage declares it as a `readonly buffer` whose binding is its slot from 0 to 7, with the members of the std430 layout and an array without a size at its end. OpenGL ES 3.0 and WebGL2 have none, so the compiler compiles every stage that reads one twice: with `HAYLEN_STORAGE_BUFFERS` defined for the languages that read storage buffers, and without it for `glsl300es`, where the stage reads the same data another way, such as from a texture of data with `texelFetch`:
