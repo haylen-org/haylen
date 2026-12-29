@@ -45,6 +45,9 @@ class PolygonPainter2D final {
         math::Transform2D placement{};
         float pixel = 1.0F;
         float standing = 0.0F;
+
+        // The part of its texture that the fill shows, in texture coordinates.
+        math::Rect2D part{0.0F, 0.0F, 1.0F, 1.0F};
     };
 
     // The line of a border or an outline: its width, its color or its gradient, how it breaks into dashes, and how far its outer edge lies outside the polygon.

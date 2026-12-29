@@ -88,8 +88,9 @@ class FrameSubmitter2D final {
         float premultiply = 0.0F;
         float padding = 0.0F;
         std::array<float, 2> viewport{};
-        std::array<float, 2> halfTexel{};
-        std::array<float, 2> unused{};
+
+        // Half a texel in the first two numbers, or for shapes the start and the size of the part of the texture that they show.
+        std::array<float, 4> texels{};
     };
 
     // The parameters of the fragment stage of a draw as the shader library reads them: the slopes along x, the slopes along y and the offsets of the first four edges of its fade, then of the next four, where the slots past the last edge cover every point, the tint that multiplies its result, the count of its edges and the form of its texture.
@@ -459,7 +460,11 @@ class FrameSubmitter2D final {
     void drawDistanceField(const Command2D& command, const Matrix& matrix);
 
     // Applies the vertex block of a draw, whose texture has a size in texels.
-    void applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport, math::Vec2 textureSize);
+    void applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport, const std::array<float, 4>& texels);
+    [[nodiscard]] static std::array<float, 4> getHalfTexel(math::Vec2 textureSize) noexcept;
+
+    // What the vertex stage of a command reads of its texture.
+    [[nodiscard]] std::array<float, 4> getTexels(const Command2D& command, math::Vec2 textureSize) const noexcept;
     void applyTurn();
 
     // Applies the edges of a fade of the frame, or of none for 0, taken to the coordinates of the draw through its transform, the form of its texture and its tint.

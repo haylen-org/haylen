@@ -80,6 +80,9 @@ struct MaterialResource2D;
 
 // Everything a renderer records during a frame, and the GPU objects it keeps across frames.
 struct RendererState2D {
+    // A texture from end to end, in texture coordinates.
+    static constexpr math::Rect2D kWholeTexture{0.0F, 0.0F, 1.0F, 1.0F};
+
     // Batches this large convert their instances on the worker pool while the frame thread takes its own share.
     static constexpr std::size_t kParallelThreshold = 8192;
     static constexpr std::size_t kParallelGrain = 4096;
@@ -202,6 +205,9 @@ struct RendererState2D {
     // The canvas of each entry that the canvases gave the frame composer, which moves as a group closes before the canvas it draws over.
     std::vector<std::size_t> entryCanvases;
     std::vector<math::Rect2D> clips;
+
+    // The parts of their textures that shapes show, in texture coordinates, which the draws name by their place from 1.
+    std::vector<math::Rect2D> parts;
     std::vector<std::uint32_t> clipStack;
 
     // The edges of the open fades from the outermost and how many of them the fades below each open fade hold. The fades that draws take are ranges of the fade edges of the frame, each the open edges that reach into the clip of its draws, and the last one is kept for the clip it was taken for until the open fades change.
@@ -420,6 +426,12 @@ struct RendererState2D {
     // Records a shape whose quad reaches a pixel of the destination past its edge, where the edge fades out, and half its softness further. A shape stands on the lowest point of its turned rectangle.
     void addShape(const Shape2D& shape, const DrawOrder2D& order);
 
+    // The part of its texture that a shape shows, in texture coordinates.
+    [[nodiscard]] static math::Rect2D getTexturePart(const Shape2D& shape) noexcept;
+
+    // The place of the part that a shape shows in the parts of the frame, from 1, or 0 for a whole texture.
+    [[nodiscard]] std::uint32_t getPart(const Shape2D& shape);
+
     // Records a box: its outer shadows from the last one up, its body, its inner shadows from the last one up and its outline, each with the shape program where it can and otherwise with the variant of the box program of its features. Every part stands on the bottom of the body.
     void addBox(const math::Rect2D& rect, const Box2D& box, const DrawOrder2D& order);
 
@@ -439,7 +451,7 @@ struct RendererState2D {
     void addMesh(const graphics::Texture& texture, std::span<const GpuVertex2D> meshVertices, std::span<const std::uint32_t> meshIndices, const DrawOrder2D& order, std::optional<float> standingY = std::nullopt);
 
     // Adds a mesh placed by the transform, which stands on the y.
-    void addPlacedMesh(const graphics::Texture& texture, std::span<const GpuVertex2D> meshVertices, std::span<const std::uint32_t> meshIndices, const math::Transform2D& placement, const DrawOrder2D& order, float standingY);
+    void addPlacedMesh(const graphics::Texture& texture, std::span<const GpuVertex2D> meshVertices, std::span<const std::uint32_t> meshIndices, const math::Transform2D& placement, const DrawOrder2D& order, float standingY, const math::Rect2D& part = kWholeTexture);
 
     // Adds a mesh of white vertices whose alpha holds their coverage, tinted by the color and placed by the transform.
     void addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex2D> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color color, const math::Transform2D& placement, const DrawOrder2D& order);

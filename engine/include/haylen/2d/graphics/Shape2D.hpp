@@ -45,6 +45,9 @@ struct Shape2D {
     // An image stretched over the bounds under the fill color, such as a portrait in a circle or a gradient, white when empty.
     graphics::Texture texture{};
 
+    // The part of the image that stretches over the bounds, in its pixels, such as the middle of a wide photo in a square card, or the whole image when empty. The shape draws the part as fast as a whole image, without a clip.
+    math::Rect2D source{};
+
     // The border runs inside the edge, at most half the shorter side wide, over the fill.
     float borderWidth = 0.0F;
     math::Color borderColor = math::Color::transparent();

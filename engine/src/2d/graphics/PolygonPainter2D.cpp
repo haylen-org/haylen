@@ -30,6 +30,7 @@ PolygonPainter2D::Place PolygonPainter2D::placeShape(const Shape2D& shape) const
         .placement = math::Transform2D::translation(center) * math::Transform2D::rotation(shape.rotation) * math::Transform2D::translation(half * -1.0F),
         .pixel = state.getPixelSize(),
         .standing = center.y + std::fabs(std::sin(shape.rotation)) * half.x + std::fabs(std::cos(shape.rotation)) * half.y,
+        .part = RendererState2D::getTexturePart(shape),
     };
 }
 
@@ -76,7 +77,7 @@ void PolygonPainter2D::paintBody(const Place& place, float distance, float width
 
 void PolygonPainter2D::paint(const Place& place, const PolygonTessellation2D::Bands& bands, const graphics::Texture& texture, const DrawOrder2D& order) {
     const PathTessellation2D::Triangles& triangles = place.polygon.getTessellation().getBands(place.polygon, place.size, place.pixel, bands);
-    state.addPlacedMesh(texture, triangles.vertices, triangles.indices, place.placement, order, place.standing);
+    state.addPlacedMesh(texture, triangles.vertices, triangles.indices, place.placement, order, place.standing, place.part);
 }
 
 // The fill and the border of a shape without a texture are one mesh. The fill of one with a texture draws apart, and reaches under an opaque border as far as its middle, so nothing shows between them.

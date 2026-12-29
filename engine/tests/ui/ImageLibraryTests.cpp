@@ -154,6 +154,21 @@ TEST_F(ImageLibraryTest, RoundsTheCornersOfImages) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A photo that fills a card with rounded corners shows only a part of itself, which costs one draw in the pass of the GUI and no image as large as the screen.
+TEST_F(ImageLibraryTest, RoundsAPartOfAPictureInThePassOfTheGui) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "image", "id": "photo", "image": "icons/square.svg", "width": 200, "height": 120, "fit": "cover", "radius": 24}]})");
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getContext().getImage("icons/square.svg", {200.0F, 200.0F}).isValid(); }));
+    frames(2);
+
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
+    const auto photo = std::ranges::find_if(drawn.shapes, [](const graphics2d::Shape2D& shape) { return shape.radii[0] == 24.0F; });
+    ASSERT_NE(photo, drawn.shapes.end());
+    const math::Vec2 size = photo->texture.getSize();
+    EXPECT_NEAR(photo->source.width, size.x, 0.01F);
+    EXPECT_NEAR(photo->source.height, size.y * 0.6F, 0.01F);
+    EXPECT_EQ(getFixture().device().getGpu().getLastFrame().passes.size(), 1U);
+}
+
 TEST_F(ImageLibraryTest, PlacesTheIconOfAButtonAboveItsLabelOrWithTheContentAtTheStart) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "alignItems": "start", "children": [

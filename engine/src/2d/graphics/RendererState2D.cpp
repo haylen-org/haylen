@@ -532,6 +532,7 @@ void RendererState2D::resetFrame() {
     clearFades();
     fadeEdges.clear();
     fades.clear();
+    parts.clear();
     layerOffsets.clear();
     shades.clear();
     uniformBytes.clear();
@@ -956,7 +957,30 @@ void RendererState2D::addShape(const Shape2D& shape, const DrawOrder2D& order) {
     const GpuInstance2D packed = GpuInstance2D::makeShape(shape, getPixelSize() + shape.softness * 0.5F);
     const math::Vec2 half = shape.bounds.getSize() * 0.5F;
     const float lowest = shape.bounds.getCenter().y + std::fabs(std::sin(shape.rotation)) * half.x + std::fabs(std::cos(shape.rotation)) * half.y;
-    addInstances(Program2D::Shape, order, texture, std::span(&packed, 1), lowest);
+    addInstances(Program2D::Shape, order, texture, std::span(&packed, 1), lowest).part = getPart(shape);
+}
+
+math::Rect2D RendererState2D::getTexturePart(const Shape2D& shape) noexcept {
+    if (!shape.texture.isValid() || shape.source.isEmpty()) {
+        return kWholeTexture;
+    }
+
+    const math::Vec2 size = shape.texture.getSize();
+    return {shape.source.x / size.x, shape.source.y / size.y, shape.source.width / size.x, shape.source.height / size.y};
+}
+
+// Shapes that show the same part one after the other share its index, so they can share a draw call.
+std::uint32_t RendererState2D::getPart(const Shape2D& shape) {
+    const math::Rect2D part = getTexturePart(shape);
+    if (part == kWholeTexture) {
+        return 0;
+    }
+
+    if (parts.empty() || !(parts.back() == part)) {
+        FrameStorage2D::append(parts, part);
+    }
+
+    return static_cast<std::uint32_t>(parts.size());
 }
 
 void RendererState2D::addBox(const math::Rect2D& rect, const Box2D& box, const DrawOrder2D& order) {
@@ -1144,13 +1168,14 @@ void RendererState2D::addMesh(const graphics::Texture& texture, std::span<const 
     }
 }
 
-void RendererState2D::addPlacedMesh(const graphics::Texture& texture, std::span<const GpuVertex2D> meshVertices, std::span<const std::uint32_t> meshIndices, const math::Transform2D& placement, const DrawOrder2D& order, float standingY) {
+void RendererState2D::addPlacedMesh(const graphics::Texture& texture, std::span<const GpuVertex2D> meshVertices, std::span<const std::uint32_t> meshIndices, const math::Transform2D& placement, const DrawOrder2D& order, float standingY, const math::Rect2D& part) {
     std::vector<GpuVertex2D>& packed = scratchVertices;
     packed.assign(meshVertices.begin(), meshVertices.end());
     for (GpuVertex2D& vertex : packed) {
         const math::Vec2 position = placement.apply({vertex.position[0], vertex.position[1]});
         vertex.position[0] = position.x;
         vertex.position[1] = position.y;
+        vertex.uv = {part.x + vertex.uv[0] * part.width, part.y + vertex.uv[1] * part.height};
     }
 
     addMesh(texture, packed, meshIndices, order, standingY);

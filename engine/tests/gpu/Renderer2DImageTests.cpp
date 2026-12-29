@@ -1871,6 +1871,62 @@ TEST_P(GpuRenderer2DTest, ClipsByRoundedShapes) {
     // clang-format on
 }
 
+// A shape that shows a part of its texture draws the picture that a sprite of that part draws inside a clip of the shape, up to its round corners at the densities of a desktop, a tablet and a phone, and a circle, which keeps its proportions in the middle of the area, shows the same part inside its edge.
+TEST_P(GpuRenderer2DTest, DrawsAPartOfATextureInAShape) {
+    graphics::Image bands(64, 32);
+    for (int y = 0; y < 32; ++y) {
+        for (int x = 0; x < 64; ++x) {
+            bands.setPixel(x, y, {x < 24 ? 0.9F : (x < 32 ? 0.2F : (x < 40 ? 0.6F : 0.1F)), y < 10 ? 0.8F : (y < 20 ? 0.1F : 0.5F), x < 32 ? 0.1F : 0.7F, 1.0F});
+        }
+    }
+
+    // The area starts and ends between two pixels at every density, where the clip and the shape cover the same pixels.
+    const math::Rect2D area{8.0F, 8.0F, 40.0F, 32.0F};
+    const math::Rect2D source{16.0F, 4.0F, 32.0F, 24.0F};
+    const auto circle = std::make_shared<graphics2d::PolygonShape2D>(math::RoundedPolygon2D({.kind = math::RoundedPolygon2D::Kind::Circle}));
+    for (const float density : {1.0F, 2.0F, 2.625F}) {
+        SCOPED_TRACE(density);
+        std::optional<graphics::Image> shaped;
+        std::optional<graphics::Image> clipped;
+        std::optional<graphics::Image> polygon;
+        const auto draw = [&](std::string_view name, const std::function<void(graphics2d::Renderer2D&, const graphics::Texture&)>& paint, std::optional<graphics::Image>& image) {
+            // clang-format off
+            readScene(name, [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+                graphics2d::Camera2D camera = topLeft();
+                camera.setZoom({density, density});
+                renderer.beginTarget(into, camera, {.clear = math::Color::black()});
+                paint(renderer, engine.getGraphics().createTexture(bands, {.filter = graphics::Texture::Filter::Linear}));
+            }, image);
+            // clang-format on
+        };
+
+        // clang-format off
+        draw("shape of a part", [&](graphics2d::Renderer2D& renderer, const graphics::Texture& texture) {
+            renderer.drawShape({.bounds = area, .radii = {12.0F, 12.0F, 12.0F, 12.0F}, .texture = texture, .source = source});
+        }, shaped);
+        draw("clip of a part", [&](graphics2d::Renderer2D& renderer, const graphics::Texture& texture) {
+            renderer.pushClip(area, 12.0F);
+            renderer.draw({.texture = texture, .source = source, .position = area.getMin(), .size = area.getSize(), .pivot = {0.0F, 0.0F}});
+            renderer.popClip();
+        }, clipped);
+        draw("polygon of a part", [&](graphics2d::Renderer2D& renderer, const graphics::Texture& texture) {
+            renderer.drawShape({.bounds = area, .polygon = circle, .texture = texture, .source = source});
+        }, polygon);
+        // clang-format on
+        ASSERT_TRUE(shaped && clipped && polygon);
+        EXPECT_EQ(countStrays(*shaped, *clipped), 0);
+
+        for (const math::Vec2 point : {math::Vec2{15.0F, 24.0F}, math::Vec2{23.0F, 18.0F}, math::Vec2{33.0F, 24.0F}, math::Vec2{40.0F, 27.0F}}) {
+            const math::Vec2 pixel = point * density;
+            const math::Color wanted = clipped->getPixel(static_cast<int>(pixel.x), static_cast<int>(pixel.y));
+            const math::Color drawn = polygon->getPixel(static_cast<int>(pixel.x), static_cast<int>(pixel.y));
+            EXPECT_NEAR(drawn.r, wanted.r, 0.02F) << point.x << ", " << point.y;
+            EXPECT_NEAR(drawn.g, wanted.g, 0.02F) << point.x << ", " << point.y;
+            EXPECT_NEAR(drawn.b, wanted.b, 0.02F) << point.x << ", " << point.y;
+        }
+    }
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer2DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer2DTest);
 

@@ -219,6 +219,8 @@ void TypeConverter2D::readShapeField(lua_State* L, std::string_view key, haylen:
         Table::readValue(L, key, shape.color);
     } else if (key == "texture") {
         Table::readValue(L, key, shape.texture);
+    } else if (key == "source") {
+        Table::readValue(L, key, shape.source);
     } else if (key == "borderWidth") {
         Table::readValue(L, key, shape.borderWidth);
     } else if (key == "borderColor") {

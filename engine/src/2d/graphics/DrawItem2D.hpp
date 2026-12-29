@@ -27,6 +27,9 @@ struct DrawItem2D {
     std::uint32_t clip = 0;
     std::uint32_t fade = 0;
     std::uint32_t shade = 0;
+
+    // The part of its texture that a shape shows, counted from 1 in the parts of the frame, or 0 for the whole texture.
+    std::uint32_t part = 0;
     graphics::TextureResource* texture = nullptr;
     StaticBatchResource2D* batch = nullptr;
 

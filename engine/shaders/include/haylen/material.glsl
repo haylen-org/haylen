@@ -27,8 +27,13 @@ layout(binding=0) uniform haylen_vs_params {
     float haylen_premultiply;
     // The size of the viewport of the pass in pixels, which turns lengths of the canvas into pixels.
     vec2 haylen_viewport;
+#ifdef HAYLEN_SHAPE
+    // Where the part of the texture that the shapes of the draw show starts, in `xy`, and how large it is, in `zw`, in texture coordinates.
+    vec4 haylen_texture_part;
+#else
     // Half a texel of the texture of the draw in texture coordinates, or 0 for a program that reads the size of its texture itself.
     vec2 haylen_half_texel;
+#endif
 };
 
 #ifdef HAYLEN_MESH
@@ -135,7 +140,7 @@ void haylen_vertex_main() {
     uv = texcoord;
     color = color0;
 #elif defined(HAYLEN_SHAPE)
-    // The quad reaches past the edge by the margin, where the edge fades out, and turns with the shape around its center, while the texture coordinates go from 0 to 1 across the rectangle of the shape. The flags of the form say whether the shape is an ellipse. The fragment stage measures from the center in the frame of the shape, where the border and the radii of the corners take their shares of the shorter half side, and from the same point turned so the sector lies around the x axis. The edge fades over the softness, or over one pixel, the mean of how far the point of the shape moves from one pixel to the next across and down, which the canvas fixes for the whole shape since it maps the canvas to the pixels without bending it.
+    // The quad reaches past the edge by the margin, where the edge fades out, and turns with the shape around its center, while the texture coordinates go across the part of the texture that the shape shows, from 0 to 1 for a whole texture, over the rectangle of the shape. The flags of the form say whether the shape is an ellipse. The fragment stage measures from the center in the frame of the shape, where the border and the radii of the corners take their shares of the shorter half side, and from the same point turned so the sector lies around the x axis. The edge fades over the softness, or over one pixel, the mean of how far the point of the shape moves from one pixel to the next across and down, which the canvas fixes for the whole shape since it maps the canvas to the pixels without bending it.
     vec2 local = (corner * 2.0 - 1.0) * (shape_half_size + shape_reach.y);
     float sine = sin(shape_rotation);
     float cosine = cos(shape_rotation);
@@ -143,7 +148,7 @@ void haylen_vertex_main() {
     gl_Position = view_projection * vec4(world, 0.0, 1.0);
     haylen_output_point = world;
     float flags = floor(shape_form.w * 65535.0 + 0.5);
-    uv = local / shape_half_size * 0.5 + 0.5;
+    uv = haylen_texture_part.xy + (local / shape_half_size * 0.5 + 0.5) * haylen_texture_part.zw;
     color = shape_color;
     haylen_transform = vec2(shape_rotation, 0.0);
     float shorter = min(shape_half_size.x, shape_half_size.y);

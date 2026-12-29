@@ -153,7 +153,7 @@ void Painter::drawRichText(std::shared_ptr<text::RichText> richText, math::Vec2 
     recorded.tint = applyOpacity(tint);
 }
 
-// A picture with rounded corners that shows its whole texture draws as a shape that the texture fills, whose edge fades over one pixel, and one that shows a part of its texture draws inside a clip of the rounded shape. The picture of a render target holds colors premultiplied by their alpha, so its soft edges and its glows blend as the canvases drew them.
+// A picture with rounded corners draws as a shape that its texture, or the part of it that shows, fills, whose edge fades over one pixel. The picture of a render target holds colors premultiplied by their alpha, so its soft edges and its glows blend as the canvases drew them.
 void Painter::drawImage(const graphics::Texture& texture, const math::Rect2D& area, math::Color tint, math::Rect2D source, float radius) {
     if (!texture.isValid() || area.width <= 0.0F || area.height <= 0.0F) {
         return;
@@ -165,14 +165,10 @@ void Painter::drawImage(const graphics::Texture& texture, const math::Rect2D& ar
         return;
     }
 
-    if (radius > 0.0F && shown == whole) {
-        const bool premultiplied = texture.getResource()->isPremultiplied();
-        recordShape({.bounds = area, .radii = {radius, radius, radius, radius}, .color = tint, .texture = texture}, premultiplied ? graphics::BlendMode::Type::Premultiplied : graphics::BlendMode::Type::Alpha);
-        return;
-    }
-
     if (radius > 0.0F) {
-        pushClip(area, radius);
+        const bool premultiplied = texture.getResource()->isPremultiplied();
+        recordShape({.bounds = area, .radii = {radius, radius, radius, radius}, .color = tint, .texture = texture, .source = shown}, premultiplied ? graphics::BlendMode::Type::Premultiplied : graphics::BlendMode::Type::Alpha);
+        return;
     }
 
     graphics2d::DrawList2D::Image& recorded = list.getDraws().add<graphics2d::DrawList2D::Image>();
@@ -180,9 +176,6 @@ void Painter::drawImage(const graphics::Texture& texture, const math::Rect2D& ar
     recorded.area = area;
     recorded.source = shown;
     recorded.tint = applyOpacity(tint);
-    if (radius > 0.0F) {
-        popClip();
-    }
 }
 
 void Painter::drawNineSlice(const graphics2d::NineSlice2D& slice, const math::Rect2D& area, math::Color color, float borderScale) {

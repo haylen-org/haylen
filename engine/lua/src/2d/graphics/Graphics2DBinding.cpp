@@ -593,7 +593,7 @@ int Graphics2DBinding::drawArc(lua_State* L) {
     return 0;
 }
 
-// Draws a rounded rectangle, an ellipse, a circle, a capsule, a ring or an arc with `drawShape(rect, {kind, polygon, radius, rotation, startAngle, sweep, color, texture, borderWidth, borderColor, softness, layer, depth, ...})`.
+// Draws a rounded rectangle, an ellipse, a circle, a capsule, a ring or an arc with `drawShape(rect, {kind, polygon, radius, rotation, startAngle, sweep, color, texture, source, borderWidth, borderColor, softness, layer, depth, ...})`.
 int Graphics2DBinding::drawShape(lua_State* L) {
     haylen::graphics2d::Shape2D shape{.bounds = lua::Stack::read<haylen::math::Rect2D>(L, 1)};
     if (!lua_isnoneornil(L, 2)) {

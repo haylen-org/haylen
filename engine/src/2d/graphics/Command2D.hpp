@@ -22,6 +22,7 @@ struct Command2D {
     std::uint32_t clip = 0;
     std::uint32_t fade = 0;
     std::uint32_t shade = 0;
+    std::uint32_t part = 0;
     graphics::TextureResource* texture = nullptr;
     StaticBatchResource2D* batch = nullptr;
     std::int32_t bufferDraw = -1;

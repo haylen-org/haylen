@@ -42,7 +42,7 @@ class TypeConverter2D final {
     static constexpr std::array<std::string_view, 8> kSpriteEffectFields{"dissolve", "dissolveEdge", "dissolveSize", "dissolveColor", "outlineWidth", "outlineColor", "glowSize", "glowColor"};
     static constexpr std::array<std::string_view, 14> kSpriteInstanceFields{"x", "y", "width", "height", "source", "pivotX", "pivotY", "rotation", "tilt", "color", "flash", "flipHorizontal", "flipVertical", "flipDiagonal"};
     static constexpr std::array<std::string_view, 4> kPartColorFields{"red", "green", "blue", "yellow"};
-    static constexpr std::array<std::string_view, 11> kShapeFields{"kind", "polygon", "radius", "rotation", "startAngle", "sweep", "color", "texture", "borderWidth", "borderColor", "softness"};
+    static constexpr std::array<std::string_view, 12> kShapeFields{"kind", "polygon", "radius", "rotation", "startAngle", "sweep", "color", "texture", "source", "borderWidth", "borderColor", "softness"};
 
     // Option readers accept `nil` for the defaults and reject keys outside their own fields and the extra fields the caller reads from the same table.
     [[nodiscard]] static haylen::graphics2d::DrawOrder2D readDrawOrder(lua_State* L, int index, std::initializer_list<Table::FieldNames> extraFields = {});
