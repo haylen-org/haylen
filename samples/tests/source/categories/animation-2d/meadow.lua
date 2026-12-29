@@ -26,7 +26,7 @@ function Meadow:init(rect, cell, clear, flowerShare)
 end
 
 function Meadow:draw()
-    self.layer:draw({layer = -30})
+    self.layer:draw(0, 0, {layer = -30})
 end
 
 return Meadow

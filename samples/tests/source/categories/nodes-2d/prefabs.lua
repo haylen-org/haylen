@@ -130,7 +130,7 @@ function Prefabs:update(dt)
 end
 
 function Prefabs:draw()
-    self.ground:draw({layer = -20})
+    self.ground:draw(0, 0, {layer = -20})
     self.tree:draw()
 end
 

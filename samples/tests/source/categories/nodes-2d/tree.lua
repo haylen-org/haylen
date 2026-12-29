@@ -301,8 +301,8 @@ function NodeTree:update(dt)
 end
 
 function NodeTree:draw(area)
-    self.grass:draw({layer = -20})
-    self.roads:draw({layer = -19})
+    self.grass:draw(0, 0, {layer = -20})
+    self.roads:draw(0, 0, {layer = -19})
     self.drawn, self.culled = self.tree:draw()
 end
 
