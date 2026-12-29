@@ -137,7 +137,7 @@ TEST_F(DrawLists2DTest, DrawsWithTheMaterialsOfPlugins) {
         renderer.beginScreen();
         renderer.drawShape({.bounds = kArea});
         renderer.drawShape({.bounds = kArea}, {.material = tint});
-        renderer.drawMesh({}, vertices, indices, {.material = tint}, true);
+        renderer.drawMesh({}, vertices, indices, {.order = {.material = tint}});
     });
     // clang-format on
     const Recorded drawn = record();

@@ -446,7 +446,7 @@ TEST(Renderer2DTest, RejectsInvalidUse) {
     EXPECT_THROW(renderer.draw({}), std::invalid_argument);
     EXPECT_THROW(renderer.drawBatch({}, std::vector<SpriteInstance2D>(1)), std::invalid_argument);
     EXPECT_THROW(renderer.drawNineSlice({}, {}), std::invalid_argument);
-    EXPECT_THROW(renderer.drawNineSlice({.texture = texture, .fill = NineSlice2D::Fill::Tile}, {0.0F, 0.0F, 100.0F, 40.0F}, math::Color::white(), {}, 0.0F), std::invalid_argument);
+    EXPECT_THROW(renderer.drawNineSlice({.texture = texture, .fill = NineSlice2D::Fill::Tile}, {0.0F, 0.0F, 100.0F, 40.0F}, math::Color::white(), {.borderScale = 0.0F}), std::invalid_argument);
     EXPECT_THROW(renderer.drawMesh(texture, std::vector<MeshVertex2D>(1), std::vector<std::uint32_t>{0, 0, 3}), std::invalid_argument);
     EXPECT_THROW(renderer.drawMesh(texture, std::vector<MeshVertex2D>(4), std::vector<std::uint32_t>{0, 1, 2, 3}), std::invalid_argument);
     EXPECT_THROW(renderer.drawLight({}), std::logic_error);
@@ -1278,7 +1278,7 @@ TEST(Renderer2DTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&vertices, &indices, &quads](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginScreen();
-        renderer.drawMesh({}, std::span(vertices).first(quads * 4), std::span(indices).first(quads * 6), {}, false);
+        renderer.drawMesh({}, std::span(vertices).first(quads * 4), std::span(indices).first(quads * 6), {.fadeEdges = false});
     }));
     const auto measure = [&fixture, &quads](std::size_t growth) {
         const test::AllocationTracker tracker;
@@ -1378,7 +1378,7 @@ TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
 
         renderer.beginTarget(target, camera, {.clear = math::Color::transparent()});
         batch.draw(renderer);
-        renderer.drawStatic(baked, {}, {4.0F, 0.0F});
+        renderer.drawStatic(baked, {.offset = {4.0F, 0.0F}});
 
         renderer.beginWorld(camera, {.sort = Renderer2D::SortMode::Y, .ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}, .postProcess = PostProcess2D{.blur = 2.0F, .bloomStrength = 0.5F}});
         renderer.pushFade({-50.0F, -50.0F, 100.0F, 100.0F}, {.length = 20.0F, .left = 1.0F, .bottom = 0.5F});

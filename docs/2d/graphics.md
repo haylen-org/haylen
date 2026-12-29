@@ -739,7 +739,7 @@ class RingScene final : public haylen::core::Scene {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         const haylen::math::Transform2D place = haylen::math::Transform2D::compose({400.0F, 300.0F}, 0.0F, {1.5F, 1.5F});
         renderer.beginScreen();
-        renderer.fillPath(ring, {.color = haylen::math::Color::fromHex(0xFF3A7BD5U), .rule = haylen::math::Polygon2D::FillRule::EvenOdd}, {}, place);
+        renderer.fillPath(ring, {.color = haylen::math::Color::fromHex(0xFF3A7BD5U), .rule = haylen::math::Polygon2D::FillRule::EvenOdd}, {.transform = place});
         renderer.strokePath(ring, {.width = 2.0F, .color = haylen::math::Color::white()}, {}, place);
     }
 

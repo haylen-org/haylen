@@ -173,7 +173,7 @@ int Mesh2DBinding::draw(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawMesh(mesh, lua::TypeConverter2D::readDrawOrder(L, 4, {kDrawFields}), haylen::math::Transform2D::compose(position, rotation, scale), fadeEdges);
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawMesh(mesh, {.order = lua::TypeConverter2D::readDrawOrder(L, 4, {kDrawFields}), .transform = haylen::math::Transform2D::compose(position, rotation, scale), .fadeEdges = fadeEdges});
     return 0;
 }
 

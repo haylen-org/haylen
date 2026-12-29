@@ -1548,7 +1548,7 @@ void ParticleEmitter2D::draw(graphics2d::Renderer2D& renderer) const {
             instances.push_back(spriteAt(newestFirst ? getCount() - 1 - drawn : drawn));
         }
 
-        renderer.drawBatch(config.texture, instances, config.order);
+        renderer.drawBatch(config.texture, instances, {.order = config.order});
         drawTrails(renderer);
         drawLights(renderer);
     }

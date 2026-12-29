@@ -105,10 +105,10 @@ TEST_F(SpriteData2DTest, RejectsTexturesThatCannotShareABatch) {
     EXPECT_THROW(renderer.drawBatch(std::vector<graphics::Texture>{}, sprites, {}), std::invalid_argument);
     const std::vector<graphics::Texture> pair{nearest, makeTexture()};
     EXPECT_THROW(renderer.drawBatch(pair, sprites, std::vector<SpriteData2D>{{.texture = 2}}), std::invalid_argument);
-    EXPECT_THROW(renderer.drawBatch(pair, sprites, {}, {.partMask = nearest}), std::invalid_argument);
+    EXPECT_THROW(renderer.drawBatch(pair, sprites, {}, {.order = {.partMask = nearest}}), std::invalid_argument);
     renderer.beginWorld(Camera2D{}, {.ambientLight = math::Color::white()});
-    EXPECT_THROW(renderer.drawBatch(pair, sprites, {}, {.normalMap = nearest}), std::invalid_argument);
-    EXPECT_THROW(renderer.drawBatch(pair, sprites, {}, {.distortion = 1.0F}), std::invalid_argument);
+    EXPECT_THROW(renderer.drawBatch(pair, sprites, {}, {.order = {.normalMap = nearest}}), std::invalid_argument);
+    EXPECT_THROW(renderer.drawBatch(pair, sprites, {}, {.order = {.distortion = 1.0F}}), std::invalid_argument);
     fixture.frames(1);
 }
 

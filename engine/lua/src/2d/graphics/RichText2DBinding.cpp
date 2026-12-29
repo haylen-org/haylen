@@ -160,7 +160,7 @@ haylen::text::RichText& RichText2DBinding::getDrawnText(lua_State* L, int option
 // Draws markup with `drawRichText(markup, x, y, options)`, where the options also take the tint and the draw order, and effects follow the time the app has run.
 int RichText2DBinding::drawRichText(lua_State* L) {
     haylen::text::RichText& richText = getDrawnText(L, 4);
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawRichText(richText, {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::TypeConverter2D::readDrawOrder(L, 4, {kOptionFields, kTintFields}), {1.0F, 1.0F}, readTint(L, 4));
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawRichText(richText, {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, {.order = lua::TypeConverter2D::readDrawOrder(L, 4, {kOptionFields, kTintFields}), .tint = readTint(L, 4)});
     return 0;
 }
 
@@ -168,7 +168,7 @@ int RichText2DBinding::drawRichText(lua_State* L) {
 int RichText2DBinding::drawRichTextOnPath(lua_State* L) {
     haylen::text::RichText& richText = getDrawnText(L, 3);
     const haylen::graphics2d::TextPath2D& path = lua::Userdata::check<haylen::graphics2d::TextPath2D>(L, 2);
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawRichTextOnPath(richText, path, lua::TypeConverter2D::readDrawOrder(L, 3, {kOptionFields, kTintFields}), {1.0F, 1.0F}, readTint(L, 3));
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawRichTextOnPath(richText, path, {.order = lua::TypeConverter2D::readDrawOrder(L, 3, {kOptionFields, kTintFields}), .tint = readTint(L, 3)});
     return 0;
 }
 
@@ -382,7 +382,7 @@ int RichText2DBinding::draw(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawRichText(lua::Userdata::check<haylen::text::RichText>(L, 1), {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, order, scale, tint);
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawRichText(lua::Userdata::check<haylen::text::RichText>(L, 1), {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, {.order = order, .scale = scale, .tint = tint});
     return 0;
 }
 

@@ -50,6 +50,13 @@ namespace haylen::graphics2d {
 
 const Renderer2D::CanvasOptions Renderer2D::kDefaultCanvas{};
 
+const Renderer2D::BatchDraw Renderer2D::kDefaultBatch{};
+const Renderer2D::StaticDraw Renderer2D::kDefaultStatic{};
+const Renderer2D::NineSliceDraw Renderer2D::kDefaultNineSlice{};
+const Renderer2D::RichTextDraw Renderer2D::kDefaultRichText{};
+const Renderer2D::TrianglesDraw Renderer2D::kDefaultTriangles{};
+const Renderer2D::MeshDraw Renderer2D::kDefaultMesh{};
+const Renderer2D::PathDraw Renderer2D::kDefaultPath{};
 const Renderer2D::MetaballStyle Renderer2D::kDefaultMetaballs{};
 const Renderer2D::DistanceFieldStyle Renderer2D::kDefaultDistanceField{};
 
@@ -380,17 +387,17 @@ void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Polyline>) {
                 drawStroke(drawn.points, {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap, .closed = drawn.closed});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PathFill>) {
-                fillPath(*drawn.path, drawn.fill, {.blend = drawn.blend, .material = drawn.material}, drawn.transform);
+                fillPath(*drawn.path, drawn.fill, {.order = {.blend = drawn.blend, .material = drawn.material}, .transform = drawn.transform});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PathStroke>) {
                 Stroke2D stroke = drawn.stroke;
                 stroke.dashes = drawn.dashes;
-                strokePath(*drawn.path, stroke, {.blend = drawn.blend, .material = drawn.material}, drawn.transform);
+                strokePath(*drawn.path, stroke, {.order = {.blend = drawn.blend, .material = drawn.material}, .transform = drawn.transform});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Text>) {
                 drawText(*drawn.layout, drawn.position, drawn.style, drawn.colors);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::RichText>) {
-                drawRichText(*drawn.richText, drawn.position, {}, drawn.scale, drawn.tint);
+                drawRichText(*drawn.richText, drawn.position, {.scale = drawn.scale, .tint = drawn.tint});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::NineSlice>) {
-                drawNineSlice(drawn.slice, drawn.area, drawn.color, {}, drawn.borderScale);
+                drawNineSlice(drawn.slice, drawn.area, drawn.color, {.borderScale = drawn.borderScale});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Image>) {
                 const math::Vec2 size = drawn.texture.getSize();
                 if (size.x > 0.0F && size.y > 0.0F) {
@@ -400,7 +407,7 @@ void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t
                     draw(Sprite2D{.texture = drawn.texture, .source = drawn.source, .position = drawn.area.getMin(), .size = drawn.area.getSize(), .pivot = {}, .color = color, .order = {.blend = blend, .material = drawn.material}});
                 }
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Mesh>) {
-                drawMesh(drawn.texture, drawn.vertices, drawn.indices, {.blend = drawn.blend, .material = drawn.material}, drawn.fadeEdges);
+                drawMesh(drawn.texture, drawn.vertices, drawn.indices, {.order = {.blend = drawn.blend, .material = drawn.material}, .fadeEdges = drawn.fadeEdges});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PushClip>) {
                 pushClip(drawn.rect, drawn.radius);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PopClip>) {
@@ -565,19 +572,19 @@ template <typename SpriteAt, typename PartsAt, typename DataAt> void Renderer2D:
     state->stats.sprites += count;
 }
 
-void Renderer2D::drawBatch(const graphics::Texture& texture, std::span<const SpriteInstance2D> sprites, const DrawOrder2D& order, std::span<const PartColors2D> partColors) {
-    drawBatch(std::span(&texture, 1), sprites, {}, order, partColors);
+void Renderer2D::drawBatch(const graphics::Texture& texture, std::span<const SpriteInstance2D> sprites, const BatchDraw& draw) {
+    drawBatch(std::span(&texture, 1), sprites, {}, draw);
 }
 
 void Renderer2D::drawBatch(const graphics::Texture& texture, std::span<const float> values, const SpriteLayout2D& layout, const DrawOrder2D& order) {
     drawBatch(std::span(&texture, 1), values, layout, order);
 }
 
-void Renderer2D::drawBatch(std::span<const graphics::Texture> textures, std::span<const SpriteInstance2D> sprites, std::span<const SpriteData2D> data, const DrawOrder2D& order, std::span<const PartColors2D> partColors) {
+void Renderer2D::drawBatch(std::span<const graphics::Texture> textures, std::span<const SpriteInstance2D> sprites, std::span<const SpriteData2D> data, const BatchDraw& draw) {
     const auto spriteAt = [sprites](std::size_t index) -> const SpriteInstance2D& { return sprites[index]; };
-    const auto partsAt = [partColors](std::size_t index) { return index < partColors.size() ? partColors[index] : PartColors2D{}; };
+    const auto partsAt = [partColors = draw.partColors](std::size_t index) { return index < partColors.size() ? partColors[index] : PartColors2D{}; };
     const auto dataAt = [data](std::size_t index) { return index < data.size() ? data[index] : SpriteData2D{}; };
-    addBatch(textures, sprites.size(), order, spriteAt, partsAt, dataAt, !data.empty());
+    addBatch(textures, sprites.size(), draw.order, spriteAt, partsAt, dataAt, !data.empty());
 }
 
 void Renderer2D::drawBatch(std::span<const graphics::Texture> textures, std::span<const float> values, const SpriteLayout2D& layout, const DrawOrder2D& order) {
@@ -587,7 +594,8 @@ void Renderer2D::drawBatch(std::span<const graphics::Texture> textures, std::spa
     addBatch(textures, layout.getCount(values), order, spriteAt, partsAt, dataAt, layout.hasData());
 }
 
-void Renderer2D::drawStatic(const StaticSpriteBatch2D& batch, const DrawOrder2D& order, math::Vec2 offset) {
+void Renderer2D::drawStatic(const StaticSpriteBatch2D& batch, const StaticDraw& draw) {
+    const DrawOrder2D& order = draw.order;
     if (order.partMask.isValid()) {
         throw std::invalid_argument("A baked sprite batch draws without a part mask. Draw a sprite batch to recolor its sprites.");
     }
@@ -603,9 +611,9 @@ void Renderer2D::drawStatic(const StaticSpriteBatch2D& batch, const DrawOrder2D&
     state->retain(batch.getTexture());
     state->retain(batch.getResource());
 
-    DrawItem2D& item = state->addItem(Program2D::Sprite, order, batch.getTexture().getResource().get(), batch.getBounds().getBottom() + offset.y);
+    DrawItem2D& item = state->addItem(Program2D::Sprite, order, batch.getTexture().getResource().get(), batch.getBounds().getBottom() + draw.offset.y);
     item.batch = batch.getResource().get();
-    item.transform = state->transform * math::Transform2D::translation(offset);
+    item.transform = state->transform * math::Transform2D::translation(draw.offset);
     item.count = static_cast<std::uint32_t>(batch.size());
     state->stats.sprites += batch.size();
 }
@@ -669,18 +677,18 @@ std::int32_t Renderer2D::addBufferDraw(graphics::Buffer vertices, graphics::Buff
     return place;
 }
 
-void Renderer2D::drawNineSlice(const NineSlice2D& slice, const math::Rect2D& area, math::Color color, const DrawOrder2D& order, float borderScale) {
+void Renderer2D::drawNineSlice(const NineSlice2D& slice, const math::Rect2D& area, math::Color color, const NineSliceDraw& draw) {
     if (!slice.isValid()) {
         throw std::invalid_argument("Cannot draw a nine-slice without a texture.");
     }
 
-    if (!state->accepts(order)) {
+    if (!state->accepts(draw.order)) {
         return;
     }
 
     std::vector<NineSlice2D::Patch>& patches = state->patches;
     patches.clear();
-    slice.layout(area, borderScale, patches);
+    slice.layout(area, draw.borderScale, patches);
 
     if (patches.empty()) {
         return;
@@ -694,7 +702,7 @@ void Renderer2D::drawNineSlice(const NineSlice2D& slice, const math::Rect2D& are
         quads.push_back(GpuInstance2D::make(resource, {.position = patch.area.getMin(), .size = patch.area.getSize(), .source = patch.source, .pivot = {}, .color = color}));
     }
 
-    state->addInstances(Program2D::Sprite, order, slice.texture, quads, area.getBottom());
+    state->addInstances(Program2D::Sprite, draw.order, slice.texture, quads, area.getBottom());
 }
 
 void Renderer2D::drawVector(const graphics::VectorImage& image, const Sprite2D& sprite) {
@@ -778,15 +786,15 @@ void Renderer2D::drawTextOnPath(const text::Layout& layout, const TextPath2D& pa
 }
 
 // Rich text draws the frame of this moment, with its effects and reveal, along the path.
-void Renderer2D::drawRichTextOnPath(text::RichText& richText, const TextPath2D& path, const DrawOrder2D& order, math::Vec2 scale, math::Color tint) {
-    if (!state->accepts(order)) {
+void Renderer2D::drawRichTextOnPath(text::RichText& richText, const TextPath2D& path, const RichTextDraw& draw) {
+    if (!state->accepts(draw.order)) {
         return;
     }
 
     const text::Layout& frame = richText.getFrame();
     frame.syncFonts(state->isKeptImage());
-    state->painter.paintRichTextOnPath(frame, path, state->getTextTarget(), scale, tint);
-    state->addText(order, getPathMiddle(frame, path, scale).y);
+    state->painter.paintRichTextOnPath(frame, path, state->getTextTarget(), draw.scale, draw.tint);
+    state->addText(draw.order, getPathMiddle(frame, path, draw.scale).y);
 }
 
 void Renderer2D::requirePathStyle(const text::Style& style) {
@@ -801,24 +809,24 @@ math::Vec2 Renderer2D::getPathMiddle(const text::Layout& layout, const TextPath2
 }
 
 // Rich text draws the frame of this moment, with its effects and reveal, and uploads the glyphs its fonts added.
-void Renderer2D::drawRichText(text::RichText& richText, math::Vec2 position, const DrawOrder2D& order, math::Vec2 scale, math::Color tint) {
-    if (!state->accepts(order)) {
+void Renderer2D::drawRichText(text::RichText& richText, math::Vec2 position, const RichTextDraw& draw) {
+    if (!state->accepts(draw.order)) {
         return;
     }
 
     const text::Layout& frame = richText.getFrame();
     frame.syncFonts(state->isKeptImage());
-    state->painter.paintRichText(frame, position, state->getTextTarget(), scale, tint, richText.getOptions().pixelSnap ? state->getPixelGrid() : std::nullopt);
-    state->addText(order, position.y + frame.size.y * scale.y);
+    state->painter.paintRichText(frame, position, state->getTextTarget(), draw.scale, draw.tint, richText.getOptions().pixelSnap ? state->getPixelGrid() : std::nullopt);
+    state->addText(draw.order, position.y + frame.size.y * draw.scale.y);
 }
 
-void Renderer2D::drawMesh(const graphics::Texture& texture, std::span<const MeshVertex2D> vertices, std::span<const std::uint32_t> indices, const DrawOrder2D& order, bool fadeEdges) {
+void Renderer2D::drawMesh(const graphics::Texture& texture, std::span<const MeshVertex2D> vertices, std::span<const std::uint32_t> indices, const TrianglesDraw& draw) {
     Mesh2D::checkIndices(vertices.size(), indices);
-    addMesh(texture, vertices, indices, order, nullptr, fadeEdges);
+    addMesh(texture, vertices, indices, draw.order, nullptr, draw.fadeEdges);
 }
 
-void Renderer2D::drawMesh(const Mesh2D& mesh, const DrawOrder2D& order, const math::Transform2D& transform, bool fadeEdges) {
-    addMesh(mesh.getTexture(), mesh.getVertices(), mesh.getIndices(), order, &transform, fadeEdges);
+void Renderer2D::drawMesh(const Mesh2D& mesh, const MeshDraw& draw) {
+    addMesh(mesh.getTexture(), mesh.getVertices(), mesh.getIndices(), draw.order, &draw.transform, draw.fadeEdges);
 }
 
 void Renderer2D::addMesh(const graphics::Texture& texture, std::span<const MeshVertex2D> vertices, std::span<const std::uint32_t> indices, const DrawOrder2D& order, const math::Transform2D* transform, bool fadeEdges) {
@@ -1233,9 +1241,9 @@ float Renderer2D::getLeastScale(const math::Transform2D& transform) noexcept {
 }
 
 // A path builds its triangles in its own units, where a pixel of the destination spans the pixel of the canvas over the scale of the transform.
-void Renderer2D::fillPath(const Path2D& path, const Path2D::Fill& fill, const DrawOrder2D& order, const math::Transform2D& transform) {
-    const float scale = getLeastScale(transform);
-    if (path.empty() || !(scale > 0.0F && std::isfinite(scale)) || !state->accepts(order) || !state->coversPixels()) {
+void Renderer2D::fillPath(const Path2D& path, const Path2D::Fill& fill, const PathDraw& draw) {
+    const float scale = getLeastScale(draw.transform);
+    if (path.empty() || !(scale > 0.0F && std::isfinite(scale)) || !state->accepts(draw.order) || !state->coversPixels()) {
         return;
     }
 
@@ -1243,12 +1251,12 @@ void Renderer2D::fillPath(const Path2D& path, const Path2D::Fill& fill, const Dr
     const std::uint64_t built = tessellation.getBuildCount();
     const PathTessellation2D::Triangles& triangles = tessellation.getFill(path, fill.rule, state->getPixelSize() / scale, state->polygons);
     state->stats.pathBuilds += static_cast<std::size_t>(tessellation.getBuildCount() - built);
-    state->addTintedMesh(fill.texture.isValid() ? fill.texture : state->white, triangles.vertices, triangles.indices, fill.color, transform, order);
+    state->addTintedMesh(fill.texture.isValid() ? fill.texture : state->white, triangles.vertices, triangles.indices, fill.color, draw.transform, draw.order);
 }
 
-void Renderer2D::strokePath(const Path2D& path, const Stroke2D& stroke, const DrawOrder2D& order, const math::Transform2D& transform) {
-    const float scale = getLeastScale(transform);
-    if (path.empty() || !(scale > 0.0F && std::isfinite(scale)) || !state->accepts(order) || !state->coversPixels()) {
+void Renderer2D::strokePath(const Path2D& path, const Stroke2D& stroke, const PathDraw& draw) {
+    const float scale = getLeastScale(draw.transform);
+    if (path.empty() || !(scale > 0.0F && std::isfinite(scale)) || !state->accepts(draw.order) || !state->coversPixels()) {
         return;
     }
 
@@ -1257,7 +1265,7 @@ void Renderer2D::strokePath(const Path2D& path, const Stroke2D& stroke, const Dr
     const std::uint64_t built = tessellation.getBuildCount();
     const PathTessellation2D::Triangles& triangles = tessellation.getStroke(path, stroke, state->getPixelSize() / scale, used.getSize(), state->strokes);
     state->stats.pathBuilds += static_cast<std::size_t>(tessellation.getBuildCount() - built);
-    state->addTintedMesh(used, triangles.vertices, triangles.indices, stroke.color, transform, order);
+    state->addTintedMesh(used, triangles.vertices, triangles.indices, stroke.color, draw.transform, draw.order);
 }
 
 core::Connection Renderer2D::addCanvasOverlay(CanvasOverlay overlay, core::Lifetime owner) {
@@ -1503,7 +1511,7 @@ void Renderer2D::drawGroupMask(const GroupMask& mask) {
             {.position = max, .uv = {1.0F, 1.0F}, .color = math::Color::white()},
             {.position = {min.x, max.y}, .uv = {0.0F, 1.0F}, .color = math::Color::white()},
         }};
-        drawMesh(mask.image, vertices, kIndices, {}, false);
+        drawMesh(mask.image, vertices, kIndices, {.fadeEdges = false});
     }
 
     state->tint = tint;

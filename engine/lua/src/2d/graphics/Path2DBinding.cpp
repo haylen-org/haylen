@@ -104,7 +104,7 @@ int Path2DBinding::fill(lua_State* L) {
         // clang-format on
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().fillPath(path, style, order, haylen::math::Transform2D::compose(position, rotation, scale));
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().fillPath(path, style, {.order = order, .transform = haylen::math::Transform2D::compose(position, rotation, scale)});
     return 0;
 }
 
@@ -153,7 +153,7 @@ int Path2DBinding::stroke(lua_State* L) {
     }
 
     style.dashes = dashes;
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().strokePath(path, style, order, haylen::math::Transform2D::compose(position, rotation, scale));
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().strokePath(path, style, {.order = order, .transform = haylen::math::Transform2D::compose(position, rotation, scale)});
     return 0;
 }
 

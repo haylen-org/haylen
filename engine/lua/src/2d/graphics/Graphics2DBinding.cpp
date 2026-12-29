@@ -503,7 +503,7 @@ int Graphics2DBinding::drawBatch(lua_State* L) {
         lua_pop(L, 2);
     }
 
-    getRenderer(L).drawBatch(textures, sprites, data, lua::TypeConverter2D::readDrawOrder(L, 3), partColors);
+    getRenderer(L).drawBatch(textures, sprites, data, {.order = lua::TypeConverter2D::readDrawOrder(L, 3), .partColors = partColors});
     return 0;
 }
 
@@ -525,7 +525,7 @@ int Graphics2DBinding::drawBufferBatch(lua_State* L, std::span<const haylen::gra
 // Draws a baked batch with `drawStatic(batch[, x, y[, order]])`, where `x` and `y` shift the whole batch without rebaking it.
 int Graphics2DBinding::drawStatic(lua_State* L) {
     const haylen::math::Vec2 offset{lua::Converter<float>::readOr(L, 2, 0.0), lua::Converter<float>::readOr(L, 3, 0.0)};
-    getRenderer(L).drawStatic(lua::Userdata::check<haylen::graphics2d::StaticSpriteBatch2D>(L, 1), lua::TypeConverter2D::readDrawOrder(L, 4), offset);
+    getRenderer(L).drawStatic(lua::Userdata::check<haylen::graphics2d::StaticSpriteBatch2D>(L, 1), {.order = lua::TypeConverter2D::readDrawOrder(L, 4), .offset = offset});
     return 0;
 }
 
@@ -670,7 +670,7 @@ int Graphics2DBinding::drawMesh(lua_State* L) {
         // clang-format on
     }
 
-    getRenderer(L).drawMesh(texture, vertices, indices, lua::TypeConverter2D::readDrawOrder(L, 4, {kMeshFields}), fadeEdges);
+    getRenderer(L).drawMesh(texture, vertices, indices, {.order = lua::TypeConverter2D::readDrawOrder(L, 4, {kMeshFields}), .fadeEdges = fadeEdges});
     return 0;
 }
 
@@ -742,7 +742,7 @@ int Graphics2DBinding::drawNineSlice(lua_State* L) {
         // clang-format on
     }
 
-    getRenderer(L).drawNineSlice(lua::Userdata::check<haylen::graphics2d::NineSlice2D>(L, 1), lua::Stack::read<haylen::math::Rect2D>(L, 2), color, lua::TypeConverter2D::readDrawOrder(L, 4, {kNineSliceDrawFields}), borderScale);
+    getRenderer(L).drawNineSlice(lua::Userdata::check<haylen::graphics2d::NineSlice2D>(L, 1), lua::Stack::read<haylen::math::Rect2D>(L, 2), color, {.order = lua::TypeConverter2D::readDrawOrder(L, 4, {kNineSliceDrawFields}), .borderScale = borderScale});
     return 0;
 }
 

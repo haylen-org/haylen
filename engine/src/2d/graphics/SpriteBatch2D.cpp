@@ -189,7 +189,7 @@ void SpriteBatch2D::readFields(std::span<float> values, const SpriteLayout2D& la
 }
 
 void SpriteBatch2D::draw(Renderer2D& renderer, const DrawOrder2D& order) const {
-    renderer.drawBatch(textures, sprites, data, order, partColors);
+    renderer.drawBatch(textures, sprites, data, {.order = order, .partColors = partColors});
 }
 
 StaticSpriteBatch2D SpriteBatch2D::bake(Renderer2D& renderer) const {

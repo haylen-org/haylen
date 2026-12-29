@@ -198,7 +198,7 @@ void SpriteComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, cons
 // The run lets go of its texture and order as it draws, so a texture that the app drops is not held until the next draw.
 void SpriteComponent2D::Pool::flush(Renderer2D& renderer) {
     if (!runSprites.empty()) {
-        renderer.drawBatch(runTexture, runSprites, runOrder);
+        renderer.drawBatch(runTexture, runSprites, {.order = runOrder});
         runSprites.clear();
     }
 

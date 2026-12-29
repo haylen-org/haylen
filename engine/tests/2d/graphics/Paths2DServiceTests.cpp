@@ -93,8 +93,8 @@ TEST_F(Paths2DServiceTest, APluginDrawsAPathAsTheRendererDoes) {
         const math::Transform2D place = math::Transform2D::translation({40.0F, 30.0F});
         Renderer2D& renderer = engine.getService<Renderer2D>();
         renderer.beginScreen();
-        renderer.fillPath(plate, {.color = {0.4F, 0.5F, 0.6F, 1.0F}, .rule = math::Polygon2D::FillRule::EvenOdd}, {}, place);
-        renderer.strokePath(plate, {.width = 3.0F, .join = Stroke2D::Join::Round, .cap = Stroke2D::Cap::Round, .dashes = kDashes}, {}, place);
+        renderer.fillPath(plate, {.color = {0.4F, 0.5F, 0.6F, 1.0F}, .rule = math::Polygon2D::FillRule::EvenOdd}, {.transform = place});
+        renderer.strokePath(plate, {.width = 3.0F, .join = Stroke2D::Join::Round, .cap = Stroke2D::Cap::Round, .dashes = kDashes}, {.transform = place});
     });
     // clang-format on
     EXPECT_GT(sent.vertices, 0U);

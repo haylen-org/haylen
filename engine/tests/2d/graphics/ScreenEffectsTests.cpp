@@ -60,7 +60,7 @@ TEST(ScreenEffects2DTest, DistortionDrawsGoIntoTheMapOfCompositedCanvases) {
         renderer.beginWorld(Camera2D{}, {.postProcess = PostProcess2D{.distortion = 32.0F}});
         renderer.draw({.texture = texture});
         renderer.draw({.texture = texture, .order = bending});
-        renderer.drawBatch(texture, std::vector<SpriteInstance2D>(3, SpriteInstance2D{.size = {8.0F, 8.0F}}), bending);
+        renderer.drawBatch(texture, std::vector<SpriteInstance2D>(3, SpriteInstance2D{.size = {8.0F, 8.0F}}), {.order = bending});
         renderer.drawCircle({}, 20.0F, math::Color::white(), bending);
         renderer.visitDrawn([&](const Renderer2D::Drawn&) { ++visible; });
     });
@@ -91,7 +91,7 @@ TEST(ScreenEffects2DTest, DistortionDrawsGoIntoTheMapOfCompositedCanvases) {
     Renderer2D& renderer = fixture.engine().getService<Renderer2D>();
     renderer.beginWorld(Camera2D{}, {.ambientLight = math::Color::white()});
     const StaticSpriteBatch2D baked = renderer.createStaticBatch(texture, std::vector<SpriteInstance2D>(1, SpriteInstance2D{.size = {4.0F, 4.0F}}));
-    EXPECT_THROW(renderer.drawStatic(baked, bending), std::invalid_argument);
+    EXPECT_THROW(renderer.drawStatic(baked, {.order = bending}), std::invalid_argument);
     EXPECT_THROW(renderer.drawText(*fixture.engine().getService<text::FontLibrary>().getDefaultFont(), "Bent", {}, {}, bending), std::invalid_argument);
     fixture.frames(1);
 }

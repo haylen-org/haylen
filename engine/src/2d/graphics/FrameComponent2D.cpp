@@ -155,7 +155,7 @@ void FrameComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const
         pieces.push_back({.position = world.transform.apply(patch.area.getCenter()), .size = patch.area.getSize() * placement.scale, .source = patch.source, .rotation = placement.rotation, .color = settings.color * world.color});
     }
 
-    renderer.drawBatch(entry.slice.texture, pieces, {.layer = settings.layer + world.layer, .depth = world.depth, .sortOffset = world.sortOffset});
+    renderer.drawBatch(entry.slice.texture, pieces, {.order = {.layer = settings.layer + world.layer, .depth = world.depth, .sortOffset = world.sortOffset}});
 }
 
 } // namespace haylen::graphics2d

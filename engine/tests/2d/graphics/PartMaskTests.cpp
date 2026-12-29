@@ -51,7 +51,7 @@ TEST_F(PartMask2DTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
         Renderer2D& renderer = engine.getService<Renderer2D>();
         renderer.beginScreen();
         renderer.draw({.texture = texture, .partColors = {.green = math::Color::black()}, .order = {.partMask = mask}});
-        renderer.drawBatch(texture, sprites, {.partMask = mask}, colors);
+        renderer.drawBatch(texture, sprites, {.order = {.partMask = mask}, .partColors = colors});
         renderer.draw({.texture = texture});
     });
     // clang-format on
@@ -65,7 +65,7 @@ TEST_F(PartMask2DTest, DrawsRecoloredSpritesAndBatchesInOneCall) {
     const Renderer2D::Stats sorted = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Camera2D camera;
         engine.getService<Renderer2D>().beginWorld(camera, {.sort = Renderer2D::SortMode::Y});
-        engine.getService<Renderer2D>().drawBatch(texture, sprites, {.partMask = mask});
+        engine.getService<Renderer2D>().drawBatch(texture, sprites, {.order = {.partMask = mask}});
     });
     // clang-format on
     EXPECT_EQ(sorted.sprites, 5U);
@@ -81,7 +81,7 @@ TEST_F(PartMask2DTest, RejectsMaterialsBakedBatchesAndTheirOwnTarget) {
     const StaticSpriteBatch2D baked = renderer.createStaticBatch(texture, sprites);
 
     renderer.beginScreen();
-    EXPECT_THROW(renderer.drawStatic(baked, {.partMask = texture}), std::invalid_argument);
+    EXPECT_THROW(renderer.drawStatic(baked, {.order = {.partMask = texture}}), std::invalid_argument);
     Camera2D camera;
     renderer.beginTarget(target, camera);
     EXPECT_THROW(renderer.draw({.texture = texture, .order = {.partMask = target.getTexture()}}), std::invalid_argument);

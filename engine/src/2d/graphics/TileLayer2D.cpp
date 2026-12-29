@@ -241,7 +241,7 @@ void TileLayer2D::draw(Renderer2D& renderer, math::Vec2 offset, const DrawOrder2
         }
 
         for (const StaticSpriteBatch2D& batch : chunk.batches) {
-            renderer.drawStatic(batch, order, offset);
+            renderer.drawStatic(batch, {.order = order, .offset = offset});
         }
     }
 }

@@ -441,7 +441,7 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& la
         for (const Run& run : region.runs) {
             if (run.batch.isValid()) {
                 const float standing = run.batch.getBounds().getBottom() + shift.y;
-                renderer.drawStatic(run.batch, options.ySort ? groundOrder(options.order, ground, standing) : options.order, shift);
+                renderer.drawStatic(run.batch, {.order = options.ySort ? groundOrder(options.order, ground, standing) : options.order, .offset = shift});
                 continue;
             }
 
@@ -451,7 +451,7 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& la
                 SpriteInstance2D instance = animated.instance;
                 instance.source = animated.tileset->getSource(frame);
                 instance.position += shift;
-                renderer.drawBatch(animated.tileset->getTexture(frame), std::span(&instance, 1), options.ySort ? groundOrder(options.order, ground, instance.position.y) : options.order);
+                renderer.drawBatch(animated.tileset->getTexture(frame), std::span(&instance, 1), {.order = options.ySort ? groundOrder(options.order, ground, instance.position.y) : options.order});
             }
         }
     }
@@ -527,7 +527,7 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer2D& 
 
         if (!view.visible || instanceBounds(instance).intersects(*view.visible)) {
             const float ground = instance.position.y + instance.size.y * (1.0F - instance.pivot.y);
-            renderer.drawBatch(tileset.getTexture(localId), std::span(&instance, 1), options.ySort ? groundOrder(options.order, ground, instance.position.y) : options.order);
+            renderer.drawBatch(tileset.getTexture(localId), std::span(&instance, 1), {.order = options.ySort ? groundOrder(options.order, ground, instance.position.y) : options.order});
         }
     }
 }
@@ -566,7 +566,7 @@ void TileMapRenderer2D::drawImage(Renderer2D& renderer, const tiled::Layer2D& la
         }
     }
 
-    renderer.drawBatch(layer.texture, imageCopies, order);
+    renderer.drawBatch(layer.texture, imageCopies, {.order = order});
 }
 
 void TileMapRenderer2D::followMap() {

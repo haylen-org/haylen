@@ -24,7 +24,7 @@ void SkeletonRenderer2D::draw(Renderer2D& renderer, const animation2d::Pose2D& p
 
         const graphics::BlendMode::Type blend = skeleton.getSlots()[slot].blend == graphics::BlendMode::Type::Alpha ? order.blend : skeleton.getSlots()[slot].blend;
         if (!indices.empty() && blend != run.blend) {
-            renderer.drawMesh(texture, vertices, indices, run, false);
+            renderer.drawMesh(texture, vertices, indices, {.order = run, .fadeEdges = false});
             vertices.clear();
             indices.clear();
         }
@@ -34,7 +34,7 @@ void SkeletonRenderer2D::draw(Renderer2D& renderer, const animation2d::Pose2D& p
     }
 
     if (!indices.empty()) {
-        renderer.drawMesh(texture, vertices, indices, run, false);
+        renderer.drawMesh(texture, vertices, indices, {.order = run, .fadeEdges = false});
     }
 }
 

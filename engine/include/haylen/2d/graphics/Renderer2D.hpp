@@ -187,6 +187,44 @@ class Renderer2D final : public graphics::FrameSource {
         float bottom = 0.0F;
     };
 
+    // What a draw takes beside its place among the other draws of the canvas, one struct for each draw that takes more than its order. A sprite batch takes the part colors of each sprite, which recolor its parts through the part mask of the order.
+    struct BatchDraw {
+        DrawOrder2D order{};
+        std::span<const PartColors2D> partColors{};
+    };
+
+    struct StaticDraw {
+        DrawOrder2D order{};
+        math::Vec2 offset{};
+    };
+
+    struct NineSliceDraw {
+        DrawOrder2D order{};
+        float borderScale = 1.0F;
+    };
+
+    struct RichTextDraw {
+        DrawOrder2D order{};
+        math::Vec2 scale{1.0F, 1.0F};
+        math::Color tint = math::Color::white();
+    };
+
+    struct TrianglesDraw {
+        DrawOrder2D order{};
+        bool fadeEdges = true;
+    };
+
+    struct MeshDraw {
+        DrawOrder2D order{};
+        math::Transform2D transform{};
+        bool fadeEdges = true;
+    };
+
+    struct PathDraw {
+        DrawOrder2D order{};
+        math::Transform2D transform{};
+    };
+
     // How `drawMetaballs` shows the surface where its soft circles meet: the fill color, and an outline in the band of the field just above the threshold. The field adds up to 1 at the center of a lone circle, whose surface reaches the radius at the default threshold.
     struct MetaballStyle {
         math::Color color = math::Color::white();
@@ -254,24 +292,24 @@ class Renderer2D final : public graphics::FrameSource {
 
     // A sprite or a batch whose order has a part mask recolors its parts with the part colors of each sprite, where a batch gives white to the sprites past the end of its part colors.
     void draw(const Sprite2D& sprite);
-    void drawBatch(const graphics::Texture& texture, std::span<const SpriteInstance2D> sprites, const DrawOrder2D& order = {}, std::span<const PartColors2D> partColors = {});
+    void drawBatch(const graphics::Texture& texture, std::span<const SpriteInstance2D> sprites, const BatchDraw& draw = kDefaultBatch);
 
     // Draws the sprites a buffer of floats holds, each one the template of the layout with the fields the values give it, without a sprite list in between.
     void drawBatch(const graphics::Texture& texture, std::span<const float> values, const SpriteLayout2D& layout, const DrawOrder2D& order = {});
 
     // Draws sprites that pick their texture by their data among up to `SpriteData2D::kMaxTextures` textures with the same filter, wrap and mipmaps, in one draw call, and hand the material of the order the numbers of their data, where sprites past the end of the data take the first texture and zeros. A batch with several textures draws without a part mask, a normal map or a distortion.
-    void drawBatch(std::span<const graphics::Texture> textures, std::span<const SpriteInstance2D> sprites, std::span<const SpriteData2D> data, const DrawOrder2D& order = {}, std::span<const PartColors2D> partColors = {});
+    void drawBatch(std::span<const graphics::Texture> textures, std::span<const SpriteInstance2D> sprites, std::span<const SpriteData2D> data, const BatchDraw& draw = kDefaultBatch);
     void drawBatch(std::span<const graphics::Texture> textures, std::span<const float> values, const SpriteLayout2D& layout, const DrawOrder2D& order = {});
 
     // Draws a baked batch shifted by an offset in world units, which lets parallax layers reuse one batch. A baked batch takes no part mask.
-    void drawStatic(const StaticSpriteBatch2D& batch, const DrawOrder2D& order = {}, math::Vec2 offset = {});
+    void drawStatic(const StaticSpriteBatch2D& batch, const StaticDraw& draw = kDefaultStatic);
 
     // Draws the sprites that the GPU wrote into the buffers on the texture in one draw call, whose count the draw record of the buffers holds. A buffer draw takes no part mask and no distortion, and covers the whole canvas for what reads behind it, such as glass. Throws `std::invalid_argument` for buffers of the wrong usage or a record past the end of the arguments.
     void drawSpriteBuffer(const graphics::Texture& texture, const SpriteBuffer2D& sprites, const DrawOrder2D& order = {});
 
     // Draws the mesh that the GPU wrote into the buffers on the texture, or in plain colors without one, in one draw call, as `drawSpriteBuffer` draws sprites.
     void drawMeshBuffer(const graphics::Texture& texture, const MeshBuffer2D& mesh, const DrawOrder2D& order = {});
-    void drawNineSlice(const NineSlice2D& slice, const math::Rect2D& area, math::Color color = math::Color::white(), const DrawOrder2D& order = {}, float borderScale = 1.0F);
+    void drawNineSlice(const NineSlice2D& slice, const math::Rect2D& area, math::Color color = math::Color::white(), const NineSliceDraw& draw = kDefaultNineSlice);
 
     // Draws a vector image in the place, size and look of the sprite, whose texture and source come from the raster of the image at the scale it covers on the screen, made on the task pool and kept in the vector atlas of the renderer. A sprite without a size takes the size of the image. A vector image draws without a part mask.
     void drawVector(const graphics::VectorImage& image, const Sprite2D& sprite);
@@ -284,7 +322,7 @@ class Renderer2D final : public graphics::FrameSource {
     void drawText(const text::Layout& layout, math::Vec2 position, const text::Style& style = {}, std::span<const text::ColorRun> colors = {}, const DrawOrder2D& order = {});
 
     // Draws rich text with the top-left of its block at the position, scaled from that corner and with its colors multiplied by the tint. A y-sorted canvas sorts it by the bottom of the block.
-    void drawRichText(text::RichText& richText, math::Vec2 position, const DrawOrder2D& order = {}, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white());
+    void drawRichText(text::RichText& richText, math::Vec2 position, const RichTextDraw& draw = kDefaultRichText);
 
     // Draw text along a path, whose alignment, offset and distance place it, with the baseline of its first line on the path and every glyph turned by the direction of the path at its middle, so no glyph bends. The scale of the style stretches the text along the path and away from it, and its anchor and rotation must stay at their defaults, since the path places and turns the text. A y-sorted canvas sorts the text by the point of the path at its middle. Throw `std::invalid_argument` for a style with an anchor or a rotation, and for runs of colors as `drawText` does.
     void drawTextOnPath(text::Font& font, std::string_view content, const TextPath2D& path, const text::Style& style = {}, const DrawOrder2D& order = {});
@@ -292,13 +330,13 @@ class Renderer2D final : public graphics::FrameSource {
     void drawTextOnPath(const text::Layout& layout, const TextPath2D& path, const text::Style& style = {}, std::span<const text::ColorRun> colors = {}, const DrawOrder2D& order = {});
 
     // Draws rich text along a path as `drawTextOnPath` draws plain text, scaled along the path and away from it and with its colors multiplied by the tint.
-    void drawRichTextOnPath(text::RichText& richText, const TextPath2D& path, const DrawOrder2D& order = {}, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white());
+    void drawRichTextOnPath(text::RichText& richText, const TextPath2D& path, const RichTextDraw& draw = kDefaultRichText);
 
     // Draws triangles of a texture, or of white without one, whose outline, the edges that only one triangle holds, fades over one pixel of the destination like the edges of every other shape, unless `fadeEdges` is off, which suits triangles that already fade their own edges or that meet other meshes edge to edge. Throws `std::invalid_argument` for a count of indices that is not a multiple of three or an index past the last vertex.
-    void drawMesh(const graphics::Texture& texture, std::span<const MeshVertex2D> vertices, std::span<const std::uint32_t> indices, const DrawOrder2D& order = {}, bool fadeEdges = true);
+    void drawMesh(const graphics::Texture& texture, std::span<const MeshVertex2D> vertices, std::span<const std::uint32_t> indices, const TrianglesDraw& draw = kDefaultTriangles);
 
     // Draws a kept mesh with its vertices placed by the transform.
-    void drawMesh(const Mesh2D& mesh, const DrawOrder2D& order = {}, const math::Transform2D& transform = {}, bool fadeEdges = true);
+    void drawMesh(const Mesh2D& mesh, const MeshDraw& draw = kDefaultMesh);
 
     // Draws a line through the points with the joins, caps, widths, colors, texture and dashes of the stroke, whose edges fade over one pixel of the destination. Throws `std::invalid_argument` for a stroke whose values cannot draw.
     void drawStroke(std::span<const math::Vec2> points, const Stroke2D& stroke, const DrawOrder2D& order = {});
@@ -355,8 +393,8 @@ class Renderer2D final : public graphics::FrameSource {
     void drawPolygon(std::span<const math::Vec2> points, std::span<const std::uint32_t> counts, math::Color color, const DrawOrder2D& order = {});
 
     // Fills a path by its rule and strokes its outlines, each closed where the path closes it, with the points of the path placed by the transform, which also scales the width of the stroke. The curves stay within a quarter pixel of the destination and the edges fade over one pixel at any scale, and a path that draws again unchanged at the same scale reuses its triangles. A stroke throws `std::invalid_argument` for widths or colors for each point, which a path does not have, or for values that cannot draw.
-    void fillPath(const Path2D& path, const Path2D::Fill& fill = {}, const DrawOrder2D& order = {}, const math::Transform2D& transform = {});
-    void strokePath(const Path2D& path, const Stroke2D& stroke, const DrawOrder2D& order = {}, const math::Transform2D& transform = {});
+    void fillPath(const Path2D& path, const Path2D::Fill& fill = {}, const PathDraw& draw = kDefaultPath);
+    void strokePath(const Path2D& path, const Stroke2D& stroke, const PathDraw& draw = kDefaultPath);
 
     // Outlines every textured quad and text block the open canvas holds so far, in the color, and names each sprite after the path of its texture with the font, at a size in units of the destination: sprites, batches, nine-slice pieces, baked batches and glyphs drawn together.
     void drawBounds(text::Font& font, math::Color color, float labelSize);
@@ -492,6 +530,13 @@ class Renderer2D final : public graphics::FrameSource {
     [[nodiscard]] std::uint64_t getFrame() const noexcept;
 
     static const CanvasOptions kDefaultCanvas;
+    static const BatchDraw kDefaultBatch;
+    static const StaticDraw kDefaultStatic;
+    static const NineSliceDraw kDefaultNineSlice;
+    static const RichTextDraw kDefaultRichText;
+    static const TrianglesDraw kDefaultTriangles;
+    static const MeshDraw kDefaultMesh;
+    static const PathDraw kDefaultPath;
     static const MetaballStyle kDefaultMetaballs;
     static const DistanceFieldStyle kDefaultDistanceField;
 

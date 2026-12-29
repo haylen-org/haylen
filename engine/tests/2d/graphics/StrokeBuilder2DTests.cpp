@@ -290,7 +290,7 @@ TEST(Mesh2DTest, DeformsKeptVerticesAndDrawsThemWithoutAllocating) {
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         engine.getService<haylen::graphics2d::Renderer2D>().beginWorld(camera);
-        engine.getService<haylen::graphics2d::Renderer2D>().drawMesh(grid, {}, math::Transform2D::compose({5.0F, 5.0F}, 0.5F, {2.0F, 2.0F}));
+        engine.getService<haylen::graphics2d::Renderer2D>().drawMesh(grid, {.transform = math::Transform2D::compose({5.0F, 5.0F}, 0.5F, {2.0F, 2.0F})});
         engine.getService<haylen::graphics2d::Renderer2D>().drawStroke(path, {.width = 12.0F, .join = Stroke2D::Join::Round, .cap = Stroke2D::Cap::Round, .dashes = pattern});
     }));
     // clang-format on

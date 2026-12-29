@@ -21,7 +21,7 @@ TEST(MeshFringe2DTest, DrawsMeshesWithFadedOutlines) {
         return test::FrameRenderer::renderOnce(fixture, [&](haylen::core::Engine& engine) {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginWorld(haylen::graphics2d::Camera2D{});
-            renderer.drawMesh({}, quad, triangles, {}, fadeEdges);
+            renderer.drawMesh({}, quad, triangles, {.fadeEdges = fadeEdges});
         }).vertices;
     };
     // clang-format on

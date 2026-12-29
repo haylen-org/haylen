@@ -151,8 +151,8 @@ TEST_F(Material2DTest, DrawsEveryKindOfDrawAndPostProcessesCanvases) {
         for (const bool lit : {false, true}) {
             renderer.beginWorld(graphics2d::Camera2D{}, {.ambientLight = lit ? std::optional(math::Color::white()) : std::nullopt, .postProcess = graphics2d::PostProcess2D{.materials = {post, post}}});
             renderer.draw({.texture = texture, .order = order});
-            renderer.drawBatch(textures, sprites, data, order);
-            renderer.drawBatch(std::span(textures).first(1), sprites, std::span(data).first(1), order);
+            renderer.drawBatch(textures, sprites, data, {.order = order});
+            renderer.drawBatch(std::span(textures).first(1), sprites, std::span(data).first(1), {.order = order});
             material.set("strength", 0.5F);
             renderer.draw({.texture = texture, .order = order});
             renderer.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, math::Color::white(), order);

@@ -122,7 +122,7 @@ class Sprites2DBenchmark final : public core::Application {
             renderer.beginWorld(camera);
 
             if (kPhases[phaseIndex].baked) {
-                renderer.drawStatic(baked, {}, {std::sin(elapsed) * 8.0F, 0.0F});
+                renderer.drawStatic(baked, {.offset = {std::sin(elapsed) * 8.0F, 0.0F}});
             } else {
                 renderer.drawBatch(texture, sprites);
             }

@@ -46,13 +46,13 @@ class EdgeColor2DTest : public ::testing::Test {
                     vertices.push_back({.position = point, .color = color});
                 }
 
-                renderer.drawMesh({}, vertices, triangles, order, true);
+                renderer.drawMesh({}, vertices, triangles, {.order = order});
             }},
             {"polygon", [this](Renderer2D& renderer, const DrawOrder2D& order) { renderer.drawPolygon(square, color, order); }},
             {"line", [this](Renderer2D& renderer, const DrawOrder2D& order) { renderer.drawStroke(square, {.width = 6.0F, .color = color}, order); }},
             {"thin line", [this](Renderer2D& renderer, const DrawOrder2D& order) { renderer.drawStroke(square, {.width = 0.4F, .color = color}, order); }},
-            {"path", [this](Renderer2D& renderer, const DrawOrder2D& order) { renderer.fillPath(path, {.color = color}, order); }},
-            {"line of a path", [this](Renderer2D& renderer, const DrawOrder2D& order) { renderer.strokePath(path, {.width = 4.0F, .color = color}, order); }},
+            {"path", [this](Renderer2D& renderer, const DrawOrder2D& order) { renderer.fillPath(path, {.color = color}, {.order = order}); }},
+            {"line of a path", [this](Renderer2D& renderer, const DrawOrder2D& order) { renderer.strokePath(path, {.width = 4.0F, .color = color}, {.order = order}); }},
             {"rounded polygon", [this](Renderer2D& renderer, const DrawOrder2D& order) { renderer.drawShape({.bounds = {10.0F, 10.0F, 50.0F, 50.0F}, .polygon = star, .color = color}, order); }},
             {"rounded polygon with a thin border", [this](Renderer2D& renderer, const DrawOrder2D& order) { renderer.drawShape({.bounds = {10.0F, 10.0F, 50.0F, 50.0F}, .polygon = star, .color = math::Color::transparent(), .borderWidth = 0.4F, .borderColor = color}, order); }},
         };

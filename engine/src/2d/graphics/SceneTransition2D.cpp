@@ -253,7 +253,7 @@ void SceneTransition2D::drawTurn(Renderer2D& renderer, const math::Rect2D& area,
     }
 
     // The captured scene reaches the edges of the screen, so its pieces keep hard edges.
-    renderer.drawMesh(texture, vertices, indices, kCapturedOrder, false);
+    renderer.drawMesh(texture, vertices, indices, {.order = kCapturedOrder, .fadeEdges = false});
 }
 
 void SceneTransition2D::drawRegion(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, math::Vec2 normal, float limit) {
@@ -286,7 +286,7 @@ void SceneTransition2D::drawRegion(Renderer2D& renderer, const math::Rect2D& are
     }
 
     // The captured scene reaches the edges of the screen, so its pieces keep hard edges.
-    renderer.drawMesh(texture, vertices, indices, kCapturedOrder, false);
+    renderer.drawMesh(texture, vertices, indices, {.order = kCapturedOrder, .fadeEdges = false});
 }
 
 // Tiles turn off in random order, or shrink in a wave that crosses the screen toward the direction.
@@ -319,7 +319,7 @@ void SceneTransition2D::drawGrid(Renderer2D& renderer, const math::Rect2D& area,
         }
     }
 
-    renderer.drawBatch(texture, pieces, kCapturedOrder);
+    renderer.drawBatch(texture, pieces, {.order = kCapturedOrder});
 }
 
 // The outgoing strips leave in alternating directions and the incoming strips come back the same way.
@@ -341,7 +341,7 @@ void SceneTransition2D::drawSplit(Renderer2D& renderer, const math::Rect2D& area
     }
 
     renderer.drawRect(area, options.color);
-    renderer.drawBatch(texture, pieces, kCapturedOrder);
+    renderer.drawBatch(texture, pieces, {.order = kCapturedOrder});
 }
 
 // A quarter to shrink the outgoing scene, a quarter for it to jump out, a quarter for the incoming scene to jump in and a quarter to grow it.
