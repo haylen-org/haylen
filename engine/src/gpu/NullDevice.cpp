@@ -177,6 +177,10 @@ Device::Buffer NullDevice::makeBuffer(const BufferDesc& desc) {
     }
 
     const BufferRules::Description description = BufferRules::check(desc, features);
+    if (buffersRefused) {
+        throw std::runtime_error(std::format("The graphics device has no memory for the buffer \"{}\".", desc.label));
+    }
+
     requireRoom(buffers.size(), kBufferPoolSize, "The graphics device has no room for another buffer. At most {} baked sprite batches and draw buffers can exist at once.");
     return {buffers.add(BufferState{.description = description}, desc.kept.id)};
 }

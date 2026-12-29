@@ -1636,17 +1636,17 @@ gpu::Device::Pipeline RendererState2D::getMaterialPipeline(MaterialResource2D& m
     return shader.keepPipeline(key, makePipeline(shader, programName, made.program.get(), program, blend, target, layout));
 }
 
-// The buffer it grows from goes to the graveyard of the device, since the frames in flight may still read it.
+// The buffer it grows from goes to the graveyard of the device, since the frames in flight may still read it. It keeps its size until the device made the new one, so a frame that asked for more than the device has leaves the next frames a buffer that holds what its size says.
 void RendererState2D::ensureBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffer, std::size_t& capacity, std::size_t needed, std::size_t elementSize, bool isIndexBuffer) {
     if (needed <= capacity) {
         return;
     }
 
     const std::size_t grown = std::max<std::size_t>(needed + needed / 2, 1024);
+    buffer = device.makeBuffer({.size = grown * elementSize, .usage = {.vertex = !isIndexBuffer, .index = isIndexBuffer}, .update = gpu::Device::BufferUpdate::Stream, .label = isIndexBuffer ? "haylen-index-buffer" : "haylen-vertex-buffer"});
     bufferBytes += (grown - capacity) * elementSize;
     buffersTracked.setBytes(bufferBytes);
     capacity = grown;
-    buffer = device.makeBuffer({.size = capacity * elementSize, .usage = {.vertex = !isIndexBuffer, .index = isIndexBuffer}, .update = gpu::Device::BufferUpdate::Stream, .label = isIndexBuffer ? "haylen-index-buffer" : "haylen-vertex-buffer"});
 }
 
 } // namespace haylen::graphics2d

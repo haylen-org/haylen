@@ -92,6 +92,35 @@ TEST(Renderer2DTest, BatchesSpritesByTextureAndLayer) {
     EXPECT_EQ(stats.canvases, 1U);
 }
 
+// A frame that asks for more sprites than the memory of the GPU holds fails alone: the frames after it draw as before, and the same sprites draw once the memory is there.
+TEST(Renderer2DTest, DrawsAgainAfterAFrameThatFoundNoMemory) {
+    test::EngineFixture fixture;
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
+    std::size_t sprites = 10;
+    // clang-format off
+    const auto draw = [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginScreen();
+        for (std::size_t index = 0; index < sprites; ++index) {
+            renderer.draw({.texture = texture});
+        }
+    };
+    // clang-format on
+    EXPECT_EQ(test::FrameRenderer::renderOnce(fixture, draw).instances, 10U);
+
+    sprites = 5000;
+    fixture.device().getGpu().refuseBuffers(true);
+    fixture.frames(1);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("no memory for the buffer"), std::string_view::npos) << fixture.engine().getError()->what();
+    fixture.device().getGpu().refuseBuffers(false);
+
+    ASSERT_TRUE(fixture.engine().clearError());
+    fixture.frames(2);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().instances, 5000U);
+}
+
 TEST(Renderer2DTest, SortsByDepthInsideLayers) {
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));

@@ -441,6 +441,11 @@ class NullDevice final : public Device {
         pipelinesRefused = value;
     }
 
+    // Refuses every buffer from now on with `std::runtime_error`, as a device whose memory ran out does.
+    void refuseBuffers(bool value) noexcept {
+        buffersRefused = value;
+    }
+
     // Gives the device the capability `passTiming` and every pass that it measures from now on the seconds.
     void measurePasses(double seconds) noexcept {
         features.passTiming = true;
@@ -586,6 +591,7 @@ class NullDevice final : public Device {
     bool framesHeld = false;
     Held pipelinesHeld = Held::None;
     bool pipelinesRefused = false;
+    bool buffersRefused = false;
     std::shared_ptr<bool> stagesHeld = std::make_shared<bool>(false);
     PipelineCounts pipelineCounts;
 
