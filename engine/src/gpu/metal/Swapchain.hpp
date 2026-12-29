@@ -27,7 +27,10 @@ class Swapchain final {
     static constexpr bool kExtendedLayers = true;
 #endif
 
-    // The drawables a layer keeps, the one that the display shows and the one that the next frame draws, so no frame waits to be shown behind another and its input reaches the screen at the next refresh it makes.
+    // The drawables of a layer whose display link paces the frames, the default of the system: the one that the display shows, the one that the next frame draws and one that lies free between them, so a frame never draws into the picture that the display just let go of. The link offers one drawable for each refresh, so no frame waits to be shown behind another.
+    static constexpr NSUInteger kPacedDrawables = 3;
+
+    // The drawables of a layer without a display link, where the wait for the next drawable is what paces the frames: only two let it wait until the display took the frame before, so the input of a frame reaches the screen at the next refresh it makes.
     static constexpr NSUInteger kDrawables = 2;
 
     // The objects that the swapchain lets go of wait in the retire queue of the device for the frame that the device records, which `frame` names.

@@ -117,6 +117,7 @@ void Swapchain::startLink() {
                 receive(offered);
             }];
             // clang-format on
+            layer.maximumDrawableCount = kPacedDrawables;
             CAMetalDisplayLink* made = [[CAMetalDisplayLink alloc] initWithMetalLayer:layer];
             made.delegate = delegate;
             made.preferredFrameLatency = 1.0F;
@@ -144,6 +145,7 @@ void Swapchain::stopLink() noexcept {
     [link invalidate];
     link = nil;
     linkDelegate = nil;
+    layer.maximumDrawableCount = kDrawables;
 
     if (!drawn) {
         drawable = nil;
