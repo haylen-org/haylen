@@ -24919,7 +24919,7 @@ Achado pela leitura do código, ainda sem uma medida: as linhas do texto rico da
 - **Type:** bug
 - **Priority:** medium
 - **Complexity:** 2
-- **Progress:** O clique duplo e o apagar por palavra param nas aspas curvas, no travessão e na pontuação do chinês e do japonês, provado por um teste. Falta o teste de andar por palavra com essa pontuação.
+- **Progress:** Andar, apagar e selecionar por palavra param nas aspas curvas, nos traços e na pontuação do chinês e do japonês, cada um com um teste. Um apóstrofo, como em "don't", continua dentro da palavra. O teste de andar por palavra passou e entra no próximo lote.
 - **Parent:** [KB-010](#kb-010)
 
 #### Description
@@ -24928,7 +24928,7 @@ Achado pela leitura do código, ainda sem uma medida: só o espaço e a pontuaç
 
 #### Acceptance criteria
 
-- [ ] Andar, apagar e selecionar por palavra param nas aspas, nos traços e na pontuação do chinês e do japonês, com um teste.
+- [x] Andar, apagar e selecionar por palavra param nas aspas, nos traços e na pontuação do chinês e do japonês, com um teste.
 
 ### KB-897
 
