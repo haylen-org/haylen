@@ -221,22 +221,22 @@ TEST_F(PhysicsFeatures2DTest, FluidsExposePositionsInBulk) {
         spawned = water:spawn({0, -50}, {0, 10})
         run(1)
         buffer = {}
-        water:positions(buffer)
-        velocities = water:velocities()
-        floats = require('haylen.collections').newFloatBuffer(water.size * 2 + 2)
-        water:positions(floats, 3)
+        water:readPositions(buffer)
+        velocities = water:readVelocities()
+        floats = require('haylen.collections').newFloatBuffer(water.count * 2 + 2)
+        water:readPositions(floats, 3)
     )");
     // clang-format on
-    EXPECT_EQ(lua("return added .. ' ' .. tostring(spawned) .. ' ' .. water.size .. ' ' .. water.radius .. ' ' .. #buffer .. ' ' .. #velocities .. ' ' .. tostring(water.stepMilliseconds >= 0)"), "50 true 51 4.0 102 102 true");
+    EXPECT_EQ(lua("return added .. ' ' .. tostring(spawned) .. ' ' .. water.count .. ' ' .. water.radius .. ' ' .. #buffer .. ' ' .. #velocities .. ' ' .. tostring(water.stepMilliseconds >= 0)"), "50 true 51 4.0 102 102 true");
     EXPECT_EQ(lua("return tostring(floats:get(3) == buffer[1]) .. ' ' .. tostring(floats:get(4) == buffer[2]) .. ' ' .. tostring(buffer[2] < 200)"), "true true true");
-    EXPECT_EQ(lua("water:remove(1) water:positions(buffer) return water.size .. ' ' .. #buffer .. ' ' .. tostring(buffer[101])"), "50 100 nil");
-    EXPECT_NE(lua("water:positions(require('haylen.collections').newFloatBuffer(1))").find("the buffer needs two values for each particle"), std::string::npos);
+    EXPECT_EQ(lua("water:remove(1) water:readPositions(buffer) return water.count .. ' ' .. #buffer .. ' ' .. tostring(buffer[101])"), "50 100 nil");
+    EXPECT_NE(lua("water:readPositions(require('haylen.collections').newFloatBuffer(1))").find("the buffer needs two values for each particle"), std::string::npos);
 
     // The particles draw as metaballs straight from the fluid.
     fixture.runLua("require('haylen.scene').push({render = function() require('haylen.graphics2d').beginWorld(require('haylen.graphics2d').newCamera()) water:draw({color = '#FF4FA3F7', threshold = 0.5, layer = 2}) end})");
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(lua("water:clear() return water.size .. ' ' .. world.bodyCount"), "0 1");
+    EXPECT_EQ(lua("water:clear() return water.count .. ' ' .. world.bodyCount"), "0 1");
     EXPECT_NE(lua("water:remove(0)").find("particles count from 1"), std::string::npos);
     EXPECT_NE(lua("water:draw({size = 2})").find("Unknown option \"size\""), std::string::npos);
     EXPECT_NE(lua("world:addFluid({radius = 4, smoothingRadius = 3})").find("larger smoothing radius"), std::string::npos);

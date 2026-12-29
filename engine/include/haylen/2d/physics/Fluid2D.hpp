@@ -52,7 +52,7 @@ class Fluid2D final : public WorldHelper2D {
     void remove(std::size_t index);
     void clear();
 
-    [[nodiscard]] std::size_t size() const noexcept {
+    [[nodiscard]] std::size_t getCount() const noexcept {
         return positions.size();
     }
     [[nodiscard]] std::span<const math::Vec2> getPositions() const noexcept {

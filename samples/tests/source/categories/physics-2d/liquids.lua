@@ -92,7 +92,7 @@ function Liquids:update(dt)
             self.water:spawn({pointer.worldX + self.random:range(-12, 12), pointer.worldY + self.random:range(-12, 12)}, {self.random:range(-40, 40), 120})
         end
     end
-    self:status(string.format('%d drops of water of %d, simulated in %.1f ms of a physics step of %.1f ms.', self.water.size, Liquids.maxParticles, self.water.stepMilliseconds, self:stepTime()))
+    self:status(string.format('%d drops of water of %d, simulated in %.1f ms of a physics step of %.1f ms.', self.water.count, Liquids.maxParticles, self.water.stepMilliseconds, self:stepTime()))
 end
 
 function Liquids:fixedUpdate(step)
@@ -120,7 +120,7 @@ function Liquids:draw(area)
     Look.drawAll(self.crates, {layer = 5})
     Look.drawAll(self.statics, {layer = 6})
     if self.showParticles then
-        self.buffer = self.water:positions(self.buffer)
+        self.buffer = self.water:readPositions(self.buffer)
         for index = 1, #self.buffer, 2 do
             graphics2d.drawCircle(self.buffer[index], self.buffer[index + 1], Liquids.radius, '#FFFFFFFF', {layer = 7})
         end

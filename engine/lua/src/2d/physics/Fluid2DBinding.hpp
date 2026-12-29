@@ -35,10 +35,10 @@ class Fluid2DBinding final {
     static int fill(lua_State* L);
     static int remove(lua_State* L);
     static int clear(lua_State* L);
-    static int positions(lua_State* L);
-    static int velocities(lua_State* L);
+    static int readPositions(lua_State* L);
+    static int readVelocities(lua_State* L);
     static int draw(lua_State* L);
-    static int size(lua_State* L);
+    static int count(lua_State* L);
     static int radius(lua_State* L);
     static int stepMilliseconds(lua_State* L);
 };

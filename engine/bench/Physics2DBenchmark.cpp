@@ -344,7 +344,7 @@ class Physics2DBenchmark final {
             passes.push_back(fluid.getStepMilliseconds());
         }
 
-        const std::string name = "Fluid of " + std::to_string(fluid.size()) + " particles";
+        const std::string name = "Fluid of " + std::to_string(fluid.getCount()) + " particles";
         BenchmarkTable::addRow(name + ", fluid pass", passes);
         BenchmarkTable::addRow(name + ", whole step", milliseconds);
     }

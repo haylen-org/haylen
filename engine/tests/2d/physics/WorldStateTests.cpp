@@ -464,7 +464,7 @@ TEST_F(PhysicsWorldState2DTest, BringsTheHelpersBackWithTheBodies) {
     PhysicsWorld2D::State state;
     scene.world.save(state);
     const std::uint64_t saved = scene.world.computeStateHash();
-    const std::size_t drops = water.size();
+    const std::size_t drops = water.getCount();
 
     change();
     play(60);
@@ -475,7 +475,7 @@ TEST_F(PhysicsWorldState2DTest, BringsTheHelpersBackWithTheBodies) {
     EXPECT_EQ(scene.world.computeStateHash(), saved);
     EXPECT_EQ(car.getForward(), 0.0F);
     EXPECT_EQ(fan.getOptions().strength, 50.0F);
-    EXPECT_EQ(water.size(), drops);
+    EXPECT_EQ(water.getCount(), drops);
 
     change();
     play(60);

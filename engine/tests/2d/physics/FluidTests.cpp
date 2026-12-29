@@ -63,13 +63,13 @@ TEST_F(Fluid2DTest, SpreadsAndSettlesInsideItsContainer) {
     Fluid2D fluid(world, {.radius = 4.0F, .smoothingRadius = 16.0F, .maxParticles = 300});
     EXPECT_EQ(fluid.fill({-190.0F, -200.0F, 160.0F, 200.0F}), 300U);
     EXPECT_FALSE(fluid.spawn({0.0F, 0.0F}));
-    EXPECT_EQ(fluid.size(), 300U);
+    EXPECT_EQ(fluid.getCount(), 300U);
     simulate(6.0F);
 
     // The block collapses over the floor between the walls and comes to rest, without passing the floor.
     float left = 1e9F;
     float right = -1e9F;
-    for (std::size_t index = 0; index < fluid.size(); ++index) {
+    for (std::size_t index = 0; index < fluid.getCount(); ++index) {
         const math::Vec2 position = fluid.getPositions()[index];
         EXPECT_GT(position.x, -200.0F);
         EXPECT_LT(position.x, 200.0F);
@@ -92,10 +92,10 @@ TEST_F(Fluid2DTest, SpreadsAndSettlesInsideItsContainer) {
     EXPECT_GT(fluid.getStepMilliseconds(), 0.0F);
 
     fluid.remove(0);
-    EXPECT_EQ(fluid.size(), 299U);
+    EXPECT_EQ(fluid.getCount(), 299U);
     EXPECT_THROW(fluid.remove(500), std::out_of_range);
     fluid.clear();
-    EXPECT_EQ(fluid.size(), 0U);
+    EXPECT_EQ(fluid.getCount(), 0U);
     simulate(0.1F);
     EXPECT_THROW(Fluid2D(world, {.radius = 4.0F, .smoothingRadius = 2.0F}), std::invalid_argument);
     EXPECT_THROW(Fluid2D(world, {.friction = -1.0F}), std::invalid_argument);
@@ -111,7 +111,7 @@ TEST_F(Fluid2DTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
         still.step(1.0F / 60.0F);
     }
 
-    ASSERT_EQ(fluid.size(), 1U);
+    ASSERT_EQ(fluid.getCount(), 1U);
     EXPECT_TRUE(std::isfinite(fluid.getPositions()[0].x) && std::isfinite(fluid.getPositions()[0].y));
 }
 
@@ -127,8 +127,8 @@ TEST_F(Fluid2DTest, ParticlesSpawnedAtOnePointSpreadApart) {
         still.step(1.0F / 60.0F);
     }
 
-    for (std::size_t index = 0; index < fluid.size(); ++index) {
-        for (std::size_t other = index + 1; other < fluid.size(); ++other) {
+    for (std::size_t index = 0; index < fluid.getCount(); ++index) {
+        for (std::size_t other = index + 1; other < fluid.getCount(); ++other) {
             EXPECT_GT(math::Vec2::distance(fluid.getPositions()[index], fluid.getPositions()[other]), 1.0F) << index << " and " << other;
         }
     }

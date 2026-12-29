@@ -133,11 +133,11 @@ int Fluid2DBinding::pushPairs(lua_State* L, bool velocities) {
     return 1;
 }
 
-int Fluid2DBinding::positions(lua_State* L) {
+int Fluid2DBinding::readPositions(lua_State* L) {
     return pushPairs(L, false);
 }
 
-int Fluid2DBinding::velocities(lua_State* L) {
+int Fluid2DBinding::readVelocities(lua_State* L) {
     return pushPairs(L, true);
 }
 
@@ -156,15 +156,15 @@ int Fluid2DBinding::draw(lua_State* L) {
         fields.read("threshold", style.threshold);
     }
 
-    if (fluid.size() > 0) {
+    if (fluid.getCount() > 0) {
         lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>().drawMetaballs(fluid.getPositions(), ball, style, lua::TypeConverter2D::readDrawOrder(L, 2, {kDrawFields}));
     }
 
     return 0;
 }
 
-int Fluid2DBinding::size(lua_State* L) {
-    lua::Stack::push(L, check(L).size());
+int Fluid2DBinding::count(lua_State* L) {
+    lua::Stack::push(L, check(L).getCount());
     return 1;
 }
 
@@ -179,7 +179,7 @@ int Fluid2DBinding::stepMilliseconds(lua_State* L) {
 }
 
 void Fluid2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<lua::physics::SharedHelper<haylen::physics2d::PhysicsWorld2D, haylen::physics2d::Fluid2D>>(L).function("destroy", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Fluid2D>::destroy>).property("valid", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Fluid2D>::isValid>).function("spawn", &lua::Binding::native<&spawn>).function("fill", &lua::Binding::native<&fill>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("positions", &lua::Binding::native<&positions>).function("velocities", &lua::Binding::native<&velocities>).function("draw", &lua::Binding::native<&draw>).property("size", &lua::Binding::native<&size>).property("radius", &lua::Binding::native<&radius>).property("stepMilliseconds", &lua::Binding::native<&stepMilliseconds>).install();
+    lua::ClassBuilder<lua::physics::SharedHelper<haylen::physics2d::PhysicsWorld2D, haylen::physics2d::Fluid2D>>(L).function("destroy", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Fluid2D>::destroy>).property("valid", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Fluid2D>::isValid>).function("spawn", &lua::Binding::native<&spawn>).function("fill", &lua::Binding::native<&fill>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("readPositions", &lua::Binding::native<&readPositions>).function("readVelocities", &lua::Binding::native<&readVelocities>).function("draw", &lua::Binding::native<&draw>).property("count", &lua::Binding::native<&count>).property("radius", &lua::Binding::native<&radius>).property("stepMilliseconds", &lua::Binding::native<&stepMilliseconds>).install();
 }
 
 } // namespace haylen::lua::physics2d

@@ -4142,7 +4142,7 @@ local world = physics2d.world(nodesWorld)
 local water = world:addFluid()
 water:fill({0, 0, 80, 80})
 water:remove(1)
-print(water.size)
+print(water.count)
 ```
 
 ### fluid:clear()
@@ -4158,10 +4158,10 @@ local world = physics2d.world(nodesWorld)
 local water = world:addFluid()
 water:fill({0, 0, 80, 80})
 water:clear()
-print(water.size) -- 0
+print(water.count) -- 0
 ```
 
-### fluid:positions(buffer, first)
+### fluid:readPositions(buffer, first)
 
 Writes the positions of the particles, two numbers per particle, `x` then `y`, and returns what it wrote into.
 
@@ -4191,7 +4191,7 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        water:positions(positions)
+        water:readPositions(positions)
         for index = 1, #positions, 2 do
             graphics2d.drawCircle(positions[index], positions[index + 1], water.radius, '#804FC3F7')
         end
@@ -4199,9 +4199,9 @@ scene.push({
 })
 ```
 
-### fluid:velocities(buffer, first)
+### fluid:readVelocities(buffer, first)
 
-Writes the velocities of the particles, two numbers per particle, like [`fluid:positions`](#fluidpositionsbuffer-first), and returns what it wrote into.
+Writes the velocities of the particles, two numbers per particle, like [`fluid:readPositions`](#fluidreadpositionsbuffer-first), and returns what it wrote into.
 
 ```lua
 local collections = require('haylen.collections')
@@ -4212,8 +4212,8 @@ local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local water = world:addFluid()
 water:fill({0, 0, 80, 80}, {30, 0})
-local velocities = collections.newFloatBuffer(water.size * 2)
-water:velocities(velocities)
+local velocities = collections.newFloatBuffer(water.count * 2)
+water:readVelocities(velocities)
 print(velocities:get(1)) -- 30.0
 ```
 
@@ -4263,7 +4263,7 @@ print(water.valid) -- false
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `size` | integer | read | Number of particles. |
+| `count` | integer | read | Number of particles. |
 | `radius` | number | read | Radius of the particles. |
 | `stepMilliseconds` | number | read | Time the fluid took in the last step, in milliseconds. The [guide](../2d/physics.md#the-physics-benchmark) lists what fluids of several sizes cost. |
 | `valid` | boolean | read | The value is `false` once the fluid was destroyed. |
@@ -4279,7 +4279,7 @@ local world = physics2d.world(nodesWorld)
 local water = world:addFluid({radius = 5})
 water:fill({0, 0, 80, 80})
 world:step(1 / 60)
-print(water.size, water.radius, water.stepMilliseconds)
+print(water.count, water.radius, water.stepMilliseconds)
 ```
 
 ## Grabber2D
@@ -5078,7 +5078,7 @@ Invalid input raises Lua errors with these messages.
 | `A fluid holds at most 1048576 particles.` | The function `world:addFluid()` got a `maxParticles` above 1048576. |
 | `particles count from 1` | The method `fluid:remove()` got a position below 1. It comes inside a bad argument error. |
 | `The fluid has no such particle.` | The method `fluid:remove()` got a position past the last particle. |
-| `the buffer needs two values for each particle` | The float buffer of `fluid:positions()` or `fluid:velocities()` is too short. It comes inside a bad argument error. |
+| `the buffer needs two values for each particle` | The float buffer of `fluid:readPositions()` or `fluid:readVelocities()` is too short. It comes inside a bad argument error. |
 | `The collision property "<name>" of the Tiled layer "<layer>" needs a whole number of 32 bits, from 0 to 4294967295.` | The property `category` or `mask` of a layer of a map of `world:addTileCollision` is not a whole number of 32 bits. |
 | `The collision object <id> of the Tiled map has no usable shape. <reason>` | A collision object of a map of `world:addTileCollision` has no area, such as a rectangle of size zero, or a polyline repeats a point. The number is the one that Tiled shows for the object. |
 | `A tile object uses the tile "<id>", which no tileset of the map holds.` | A collision object of a map of `world:addTileCollision` uses a tile of no tileset. |
