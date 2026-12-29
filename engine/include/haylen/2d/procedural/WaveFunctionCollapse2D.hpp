@@ -33,14 +33,19 @@ class WaveFunctionCollapse2D final {
         Up,
     };
 
+    // How a sample teaches its rules. A periodic sample also pairs the cells across opposite edges.
+    struct Learning {
+        bool periodic = false;
+    };
+
     // Which tiles may sit next to which, and how often each tile appears. Tiles are numbered from 0.
     class Rules final {
       public:
         // Starts with no allowed neighbors and a weight of 1 for every tile. Throws `std::invalid_argument` without tiles.
         explicit Rules(std::size_t tiles);
 
-        // Learns the neighbors and the tile frequencies of a sample whose cells hold tile numbers. Periodic samples also pair the cells across opposite edges. Throws `std::invalid_argument` for negative cells.
-        [[nodiscard]] static Rules fromSample(const spatial2d::CellGrid2D& sample, bool periodic = false);
+        // Learns the neighbors and the tile frequencies of a sample whose cells hold tile numbers. Throws `std::invalid_argument` for negative cells.
+        [[nodiscard]] static Rules fromSample(const spatial2d::CellGrid2D& sample, const Learning& learning);
 
         // Lets `second` sit on the given side of `first`, which also lets `first` sit on the opposite side of `second`. Throws `std::out_of_range` for unknown tiles.
         void allow(std::size_t first, std::size_t second, Direction direction);
@@ -70,11 +75,19 @@ class WaveFunctionCollapse2D final {
         std::optional<spatial2d::CellGrid2D> fixed{};
     };
 
+    // Whether a check also looks at the pairs of neighbors across opposite edges.
+    struct CheckOptions {
+        bool periodic = false;
+    };
+
     // Returns the tile of every cell, or nothing when every attempt ran into a contradiction. Throws `std::invalid_argument` when the fixed grid does not match the size.
     [[nodiscard]] static std::optional<spatial2d::CellGrid2D> generate(const Rules& rules, const Options& options, math::Random& random);
 
     // Tells whether every pair of neighbors in the grid follows the rules. Cells that hold no tile of the rules break them.
-    [[nodiscard]] static bool isValid(const spatial2d::CellGrid2D& tiles, const Rules& rules, bool periodic = false) noexcept;
+    [[nodiscard]] static bool isValid(const spatial2d::CellGrid2D& tiles, const Rules& rules, const CheckOptions& options = kDefaultCheck) noexcept;
+
+  private:
+    static const CheckOptions kDefaultCheck;
 };
 
 } // namespace haylen::procedural2d

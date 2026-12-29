@@ -88,7 +88,7 @@ Generators2DClient::Grid Generators2DService::collapse(const Generators2DClient:
     math::Random random(options.seed);
     std::optional<spatial2d::CellGrid2D> filled;
     try {
-        const WaveFunctionCollapse2D::Rules rules = WaveFunctionCollapse2D::Rules::fromSample(tiles, options.periodic);
+        const WaveFunctionCollapse2D::Rules rules = WaveFunctionCollapse2D::Rules::fromSample(tiles, {.periodic = options.periodic});
         filled = WaveFunctionCollapse2D::generate(rules, {.width = options.width, .height = options.height, .periodic = options.periodic, .attempts = options.attempts, .fixed = std::nullopt}, random);
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
@@ -103,7 +103,7 @@ Generators2DClient::Grid Generators2DService::collapse(const Generators2DClient:
 
 Generators2DClient::Grid Generators2DService::autotile(const Generators2DClient::Grid& terrain, const Generators2DClient::AutotileOptions& options) {
     const spatial2d::CellGrid2D cells = read(terrain, "terrain of an autotile");
-    return keep(options.corners ? Autotile2D::apply8(cells, options.value, options.edgesMatch) : Autotile2D::apply4(cells, options.value, options.edgesMatch));
+    return keep(options.corners ? Autotile2D::apply8(cells, options.value, {.edgesMatch = options.edgesMatch}) : Autotile2D::apply4(cells, options.value, {.edgesMatch = options.edgesMatch}));
 }
 
 Generators2DClient::Grid Generators2DService::keep(spatial2d::CellGrid2D grid) {

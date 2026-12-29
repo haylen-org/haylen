@@ -8,18 +8,20 @@
 namespace haylen::procedural2d {
 
 constexpr std::array<std::int8_t, 256> Autotile2D::kBlobIndices = makeBlobIndices();
+const Autotile2D::Options Autotile2D::kDefaultOptions{};
+const Autotile2D::WangOptions Autotile2D::kDefaultWangOptions{};
 
 bool Autotile2D::matches(const spatial2d::CellGrid2D& terrain, spatial2d::Cell2D cell, std::int32_t value, bool edgesMatch) noexcept {
     return terrain.contains(cell) ? terrain[cell] == value : edgesMatch;
 }
 
-std::uint8_t Autotile2D::getMask4(const spatial2d::CellGrid2D& terrain, spatial2d::Cell2D cell, bool edgesMatch) noexcept {
+std::uint8_t Autotile2D::getMask4(const spatial2d::CellGrid2D& terrain, spatial2d::Cell2D cell, const Options& options) noexcept {
     const std::int32_t value = terrain[cell];
     unsigned mask = 0;
     for (std::size_t side = 0; side < 4; ++side) {
         const spatial2d::Cell2D offset = kOffsets[side * 2];
 
-        if (matches(terrain, {cell.x + offset.x, cell.y + offset.y}, value, edgesMatch)) {
+        if (matches(terrain, {cell.x + offset.x, cell.y + offset.y}, value, options.edgesMatch)) {
             mask |= 1U << side;
         }
     }
@@ -27,11 +29,11 @@ std::uint8_t Autotile2D::getMask4(const spatial2d::CellGrid2D& terrain, spatial2
     return static_cast<std::uint8_t>(mask);
 }
 
-std::uint8_t Autotile2D::getMask8(const spatial2d::CellGrid2D& terrain, spatial2d::Cell2D cell, bool edgesMatch) noexcept {
+std::uint8_t Autotile2D::getMask8(const spatial2d::CellGrid2D& terrain, spatial2d::Cell2D cell, const Options& options) noexcept {
     const std::int32_t value = terrain[cell];
     unsigned mask = 0;
     for (std::size_t bit = 0; bit < kOffsets.size(); ++bit) {
-        if (matches(terrain, {cell.x + kOffsets[bit].x, cell.y + kOffsets[bit].y}, value, edgesMatch)) {
+        if (matches(terrain, {cell.x + kOffsets[bit].x, cell.y + kOffsets[bit].y}, value, options.edgesMatch)) {
             mask |= 1U << bit;
         }
     }
@@ -43,12 +45,12 @@ int Autotile2D::getBlobIndex(std::uint8_t mask) noexcept {
     return kBlobIndices[mask];
 }
 
-spatial2d::CellGrid2D Autotile2D::apply4(const spatial2d::CellGrid2D& terrain, std::int32_t value, bool edgesMatch) {
+spatial2d::CellGrid2D Autotile2D::apply4(const spatial2d::CellGrid2D& terrain, std::int32_t value, const Options& options) {
     spatial2d::CellGrid2D result(terrain.getWidth(), terrain.getHeight(), -1);
     for (int y = 0; y < terrain.getHeight(); ++y) {
         for (int x = 0; x < terrain.getWidth(); ++x) {
             if (terrain[{x, y}] == value) {
-                result.set({x, y}, getMask4(terrain, {x, y}, edgesMatch));
+                result.set({x, y}, getMask4(terrain, {x, y}, options));
             }
         }
     }
@@ -56,12 +58,12 @@ spatial2d::CellGrid2D Autotile2D::apply4(const spatial2d::CellGrid2D& terrain, s
     return result;
 }
 
-spatial2d::CellGrid2D Autotile2D::apply8(const spatial2d::CellGrid2D& terrain, std::int32_t value, bool edgesMatch) {
+spatial2d::CellGrid2D Autotile2D::apply8(const spatial2d::CellGrid2D& terrain, std::int32_t value, const Options& options) {
     spatial2d::CellGrid2D result(terrain.getWidth(), terrain.getHeight(), -1);
     for (int y = 0; y < terrain.getHeight(); ++y) {
         for (int x = 0; x < terrain.getWidth(); ++x) {
             if (terrain[{x, y}] == value) {
-                result.set({x, y}, getBlobIndex(getMask8(terrain, {x, y}, edgesMatch)));
+                result.set({x, y}, getBlobIndex(getMask8(terrain, {x, y}, options)));
             }
         }
     }
@@ -99,7 +101,7 @@ std::int32_t Autotile2D::pickWangTile(const tiled::WangSet2D& set, const std::ar
     return chosen;
 }
 
-spatial2d::CellGrid2D Autotile2D::applyWang(const spatial2d::CellGrid2D& colors, const tiled::WangSet2D& set, std::uint64_t seed) {
+spatial2d::CellGrid2D Autotile2D::applyWang(const spatial2d::CellGrid2D& colors, const tiled::WangSet2D& set, const WangOptions& options) {
     const bool corners = set.kind == "corner" || set.kind == "mixed";
     if (!corners && set.kind != "edge") {
         throw std::invalid_argument("Wang sets must be of the \"corner\", \"edge\" or \"mixed\" kind.");
@@ -135,7 +137,7 @@ spatial2d::CellGrid2D Autotile2D::applyWang(const spatial2d::CellGrid2D& colors,
                 wanted[6] = colorAt(colors, {x - 1, y}) == color ? color : std::uint8_t{0};
             }
 
-            result.set({x, y}, pickWangTile(set, wanted, x, y, seed));
+            result.set({x, y}, pickWangTile(set, wanted, x, y, options.seed));
         }
     }
 

@@ -197,12 +197,16 @@ int WaveFunctionCollapse3DBinding::tileCount(lua_State* L) {
     return 1;
 }
 
-// Tells whether every pair of neighbors of a grid follows the rules with `rules:valid(grid[, periodic])`.
+// Tells whether every pair of neighbors of a grid follows the rules with `rules:valid(grid[, {periodic}])`.
 int WaveFunctionCollapse3DBinding::valid(lua_State* L) {
     const auto& rules = lua::Userdata::check<WaveFunctionCollapse3D::Rules>(L, 1);
     const TileGrid3D& grid = lua::Userdata::check<TileGrid3D>(L, 2);
-    const std::array<bool, 3> periodic = lua_isnoneornil(L, 3) ? std::array<bool, 3>{} : readAxes(L, 3);
-    lua::Stack::push(L, WaveFunctionCollapse3D::isValid(grid, rules, periodic));
+    WaveFunctionCollapse3D::CheckOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kCheckFields})) {
+        readAxes(L, *fields, "periodic", options.periodic);
+    }
+
+    lua::Stack::push(L, WaveFunctionCollapse3D::isValid(grid, rules, options));
     return 1;
 }
 

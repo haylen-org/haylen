@@ -397,9 +397,9 @@ The point that `mesh:findNearest` returns is also the Voronoi cell under the cur
 
 A tile map looks right when each tile matches its neighbors: a wall tile shows an edge where it meets the floor and a corner where two edges meet. Autotiling picks those tiles from the map itself.
 
-- A 4-neighbor mask records which of the four sides share the value of the cell. It has 16 values, so a tile set of 16 tiles covers every case. Use [`procedural2d.autotile4`](../lua-api/procedural2d.md#procedural2dautotile4grid-value-edgesmatch) for walls, fences and pipes.
-- An 8-neighbor mask also records the corners. Corners count only when both sides next to them match, which leaves 47 cases, the blob tile set. Use [`procedural2d.autotile8`](../lua-api/procedural2d.md#procedural2dautotile8grid-value-edgesmatch) for terrain with inner and outer corners, such as cliffs and shores.
-- A Wang set of Tiled gives each tile colors on its corners or edges. Use [`procedural2d.autotileWang`](../lua-api/procedural2d.md#procedural2dautotilewangcolors-wangset-seed) when the tiles were set up as terrain in the Tiled editor.
+- A 4-neighbor mask records which of the four sides share the value of the cell. It has 16 values, so a tile set of 16 tiles covers every case. Use [`procedural2d.autotile4`](../lua-api/procedural2d.md#procedural2dautotile4grid-value-options) for walls, fences and pipes.
+- An 8-neighbor mask also records the corners. Corners count only when both sides next to them match, which leaves 47 cases, the blob tile set. Use [`procedural2d.autotile8`](../lua-api/procedural2d.md#procedural2dautotile8grid-value-options) for terrain with inner and outer corners, such as cliffs and shores.
+- A Wang set of Tiled gives each tile colors on its corners or edges. Use [`procedural2d.autotileWang`](../lua-api/procedural2d.md#procedural2dautotilewangcolors-wangset-options) when the tiles were set up as terrain in the Tiled editor.
 
 Lay the tiles of a 16 tile set out in the order of the mask, and the tiles of a blob set in the order of [`procedural2d.blobIndex`](../lua-api/procedural2d.md#procedural2dblobindexmask). The value of each cell is then the local id of its tile, ready for `map:fill`.
 

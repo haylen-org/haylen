@@ -46,7 +46,7 @@ TEST(Tiling2DTest, WaveFunctionCollapseFollowsTheRules) {
     const spatial2d::CellGrid2D& island = *constrained;
     EXPECT_EQ((island[{0, 0}]), 2);
     EXPECT_EQ((island[{9, 9}]), 0);
-    EXPECT_TRUE(WaveFunctionCollapse2D::isValid(*constrained, rules, true));
+    EXPECT_TRUE(WaveFunctionCollapse2D::isValid(*constrained, rules, {.periodic = true}));
 
     // Land fixed right next to sea can never work.
     fixed.set({1, 0}, 0);
@@ -78,7 +78,7 @@ TEST(Tiling2DTest, WaveFunctionCollapseLearnsFromASample) {
         }
     }
 
-    const WaveFunctionCollapse2D::Rules rules = WaveFunctionCollapse2D::Rules::fromSample(sample, true);
+    const WaveFunctionCollapse2D::Rules rules = WaveFunctionCollapse2D::Rules::fromSample(sample, {.periodic = true});
     EXPECT_EQ(rules.getTileCount(), 3U);
     EXPECT_TRUE(rules.isAllowed(2, 0, WaveFunctionCollapse2D::Direction::Right));
     EXPECT_FALSE(rules.isAllowed(0, 2, WaveFunctionCollapse2D::Direction::Right));
@@ -87,7 +87,7 @@ TEST(Tiling2DTest, WaveFunctionCollapseLearnsFromASample) {
     math::Random random(2);
     const std::optional<spatial2d::CellGrid2D> output = WaveFunctionCollapse2D::generate(rules, {.width = 12, .height = 5, .periodic = true}, random);
     ASSERT_TRUE(output.has_value());
-    EXPECT_TRUE(WaveFunctionCollapse2D::isValid(*output, rules, true));
+    EXPECT_TRUE(WaveFunctionCollapse2D::isValid(*output, rules, {.periodic = true}));
     const spatial2d::CellGrid2D& stripes = *output;
     for (int x = 1; x < 12; ++x) {
         EXPECT_EQ((stripes[{x, 0}]), (stripes[{x - 1, 0}] + 1) % 3);
@@ -96,7 +96,7 @@ TEST(Tiling2DTest, WaveFunctionCollapseLearnsFromASample) {
     EXPECT_FALSE(WaveFunctionCollapse2D::isValid(sample, WaveFunctionCollapse2D::Rules(2)));
 
     spatial2d::CellGrid2D negative(1, 1, -1);
-    EXPECT_THROW(static_cast<void>(WaveFunctionCollapse2D::Rules::fromSample(negative)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WaveFunctionCollapse2D::Rules::fromSample(negative, {})), std::invalid_argument);
 }
 
 TEST(Tiling2DTest, AutotileMasksFollowTheNeighbors) {
@@ -108,13 +108,13 @@ TEST(Tiling2DTest, AutotileMasksFollowTheNeighbors) {
 
     EXPECT_EQ(Autotile2D::getMask4(terrain, {1, 1}), 15);
     EXPECT_EQ(Autotile2D::getMask4(terrain, {1, 0}), 1 | 4);
-    EXPECT_EQ(Autotile2D::getMask4(terrain, {1, 0}, false), 4);
+    EXPECT_EQ(Autotile2D::getMask4(terrain, {1, 0}, {.edgesMatch = false}), 4);
     // Diagonal neighbors of the center are 0, so only the four sides count.
     EXPECT_EQ(Autotile2D::getMask8(terrain, {1, 1}), 1 | 4 | 16 | 64);
     EXPECT_EQ(Autotile2D::getMask8(spatial2d::CellGrid2D(3, 3, 1), {1, 1}), 255);
-    EXPECT_EQ(Autotile2D::getMask8(terrain, {0, 0}, false), 0);
+    EXPECT_EQ(Autotile2D::getMask8(terrain, {0, 0}, {.edgesMatch = false}), 0);
 
-    const spatial2d::CellGrid2D masks = Autotile2D::apply4(terrain, 1, false);
+    const spatial2d::CellGrid2D masks = Autotile2D::apply4(terrain, 1, {.edgesMatch = false});
     EXPECT_EQ((masks[{0, 0}]), -1);
     EXPECT_EQ((masks[{0, 1}]), 2);
 
@@ -139,11 +139,11 @@ TEST(Tiling2DTest, WangSetsPickTilesByCornersAndEdges) {
     corners.tiles = {{0, {0, 1, 0, 1, 0, 1, 0, 1}}, {1, {0, 2, 0, 2, 0, 2, 0, 2}}, {2, {0, 1, 0, 2, 0, 1, 0, 1}}, {7, {0, 1, 0, 2, 0, 1, 0, 1}}};
     spatial2d::CellGrid2D colors(3, 3, 1);
     colors.set({2, 2}, 2);
-    const spatial2d::CellGrid2D tiles = Autotile2D::applyWang(colors, corners, 4);
+    const spatial2d::CellGrid2D tiles = Autotile2D::applyWang(colors, corners, {.seed = 4});
     EXPECT_EQ(tiles.getWidth(), 2);
     EXPECT_EQ((tiles[{0, 0}]), 0);
     EXPECT_TRUE((tiles[{1, 1}]) == 2 || (tiles[{1, 1}]) == 7);
-    EXPECT_EQ((tiles[{1, 1}]), (Autotile2D::applyWang(colors, corners, 4)[{1, 1}]));
+    EXPECT_EQ((tiles[{1, 1}]), (Autotile2D::applyWang(colors, corners, {.seed = 4})[{1, 1}]));
 
     colors.set({0, 0}, 2);
     EXPECT_EQ((Autotile2D::applyWang(colors, corners)[{0, 0}]), -1);

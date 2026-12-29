@@ -132,16 +132,23 @@ class WaveFunctionCollapse3D final {
         std::array<std::string, kSides> border{};
     };
 
+    // Along which axes a check also looks at the pairs of neighbors across opposite edges.
+    struct CheckOptions {
+        std::array<bool, 3> periodic{};
+    };
+
     // Returns the tile of every cell, or nothing when every attempt ran into a contradiction. The same generator state always gives the same tiles. Throws `std::invalid_argument` for a fixed grid of another size, a border without rules from sides or a border across a periodic side, and as `procedural::TileSolver::solve` does.
     [[nodiscard]] static std::optional<TileGrid3D> generate(const Rules& rules, const Options& options, math::Random& random);
 
     // Tells whether every pair of neighbors in the grid follows the rules. Cells that hold no tile of the rules break them.
-    [[nodiscard]] static bool isValid(const TileGrid3D& tiles, const Rules& rules, const std::array<bool, 3>& periodic = {});
+    [[nodiscard]] static bool isValid(const TileGrid3D& tiles, const Rules& rules, const CheckOptions& options = kDefaultCheck);
 
     // The direction after some quarter turns around `y`.
     [[nodiscard]] static Direction turn(Direction direction, int turns) noexcept;
 
   private:
+    static const CheckOptions kDefaultCheck;
+
     // Tells for every side of every tile of the solver whether its name keeps it from the border of the box on that side.
     [[nodiscard]] static std::vector<bool> findClosedSides(const Rules& rules, const Options& options);
 };

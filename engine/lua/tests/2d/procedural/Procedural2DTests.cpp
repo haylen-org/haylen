@@ -164,7 +164,7 @@ TEST_F(Procedural2DTest, CollapsesWavesFromRulesAndSamples) {
     // Rules objects answer what the rules allow and check maps against them.
     fixture.runLua("coastRules = procedural2d.waveFunctionCollapseRules({tiles = 3, allow = coast, weights = {1, 2, 1}}) learned = procedural2d.waveFunctionCollapseRules({sample = sample, periodicSample = true})");
     EXPECT_EQ(lua("return coastRules.tileCount .. ' ' .. tostring(coastRules:allowed(1, 0, 'left')) .. ' ' .. tostring(coastRules:allowed(0, 2, 'up')) .. ' ' .. coastRules:weight(1)"), "3 true false 2.0");
-    EXPECT_EQ(lua("return tostring(coastRules:valid(tiles)) .. ' ' .. tostring(learned:valid(stripes, true)) .. ' ' .. tostring(learned:valid(tiles))"), "true true false");
+    EXPECT_EQ(lua("return tostring(coastRules:valid(tiles)) .. ' ' .. tostring(learned:valid(stripes, {periodic = true})) .. ' ' .. tostring(learned:valid(tiles))"), "true true false");
     EXPECT_EQ(lua("return learned.tileCount .. ' ' .. learned:weight(0) .. ' ' .. tostring(learned:allowed(1, 0, 'right'))"), "2 2.0 true");
     EXPECT_NE(lua("procedural2d.waveFunctionCollapseRules({tiles = 2, width = 4})").find("Unknown option \"width\""), std::string::npos);
 
@@ -247,7 +247,7 @@ TEST_F(Procedural2DTest, AutotilesByNeighborsAndWangSets) {
         set = {kind = 'corner', tiles = {{tileId = 4, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}, {tileId = 9, wangId = {0, 1, 0, 2, 0, 1, 0, 1}}}}
     )");
     // clang-format on
-    EXPECT_EQ(lua("return procedural2d.mask4(ground, 1, 1) .. ' ' .. procedural2d.mask4(ground, 1, 0, false) .. ' ' .. procedural2d.mask8(ground, 1, 1)"), "15 4 85");
+    EXPECT_EQ(lua("return procedural2d.mask4(ground, 1, 1) .. ' ' .. procedural2d.mask4(ground, 1, 0, {edgesMatch = false}) .. ' ' .. procedural2d.mask8(ground, 1, 1)"), "15 4 85");
     EXPECT_EQ(lua("return procedural2d.blobIndex(0) .. ' ' .. procedural2d.blobIndex(255) .. ' ' .. procedural2d.blobIndex(2)"), "0 46 -1");
     EXPECT_EQ(lua("local masks = procedural2d.autotile4(ground, 1) return masks:get(0, 0) .. ' ' .. masks:get(1, 1)"), "-1 15");
     EXPECT_EQ(lua("local blobs = procedural2d.autotile8(ground, 1) return blobs:get(1, 1) == procedural2d.blobIndex(85)"), "true");

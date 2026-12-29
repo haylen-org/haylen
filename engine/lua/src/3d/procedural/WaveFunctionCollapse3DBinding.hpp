@@ -41,6 +41,7 @@ class WaveFunctionCollapse3DBinding final {
     static constexpr std::array<std::string_view, 9> kFillFields{"width", "height", "depth", "periodic", "attempts", "fixed", "border", "seed", "random"};
     static constexpr std::array<std::string_view, 3> kTileFields{"sides", "turns", "weight"};
     static constexpr std::array<std::string_view, 6> kSideFields{"right", "up", "back", "left", "down", "forward"};
+    static constexpr std::array<std::string_view, 1> kCheckFields{"periodic"};
     static constexpr std::array<std::string_view, 3> kAxisFields{"x", "y", "z"};
 
     // Reads `true` for every axis or a table with the axes that repeat, such as `{x = true, z = true}`.

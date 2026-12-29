@@ -8,6 +8,8 @@
 
 namespace haylen::procedural3d {
 
+const WaveFunctionCollapse3D::CheckOptions WaveFunctionCollapse3D::kDefaultCheck{};
+
 WaveFunctionCollapse3D::Rules::Rules(std::span<const int> turns) : firsts(countTurns(turns)), rules(firsts.back(), 3) {
     for (std::size_t tile = 0; tile < turns.size(); ++tile) {
         setWeight(tile, 1.0F);
@@ -308,7 +310,7 @@ std::optional<TileGrid3D> WaveFunctionCollapse3D::generate(const Rules& rules, c
     return grid;
 }
 
-bool WaveFunctionCollapse3D::isValid(const TileGrid3D& tiles, const Rules& rules, const std::array<bool, 3>& periodic) {
+bool WaveFunctionCollapse3D::isValid(const TileGrid3D& tiles, const Rules& rules, const CheckOptions& options) {
     std::vector<std::int32_t> placed;
     placed.reserve(tiles.getTiles().size());
     for (const TileGrid3D::Tile& tile : tiles.getTiles()) {
@@ -316,7 +318,7 @@ bool WaveFunctionCollapse3D::isValid(const TileGrid3D& tiles, const Rules& rules
         placed.push_back(found ? static_cast<std::int32_t>(*found) : TileGrid3D::kEmpty);
     }
 
-    return procedural::TileSolver::isValid(placed, rules.rules, {tiles.getWidth(), tiles.getHeight(), tiles.getDepth()}, periodic);
+    return procedural::TileSolver::isValid(placed, rules.rules, {tiles.getWidth(), tiles.getHeight(), tiles.getDepth()}, options.periodic);
 }
 
 } // namespace haylen::procedural3d

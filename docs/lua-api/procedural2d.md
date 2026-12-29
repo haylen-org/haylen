@@ -35,12 +35,12 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural2d.voronoiAsync(points, bounds, options)`](#procedural2dvoronoiasyncpoints-bounds-options) | A promise of Voronoi cells | [Triangulation and Voronoi](#triangulation-and-voronoi) |
 | [`procedural2d.relax(points, bounds, iterations)`](#procedural2drelaxpoints-bounds-iterations) | The relaxed points | [Triangulation and Voronoi](#triangulation-and-voronoi) |
 | [`procedural2d.relaxAsync(points, bounds, iterations, options)`](#procedural2drelaxasyncpoints-bounds-iterations-options) | A promise of relaxed points | [Triangulation and Voronoi](#triangulation-and-voronoi) |
-| [`procedural2d.mask4(grid, x, y, edgesMatch)`](#procedural2dmask4grid-x-y-edgesmatch) | The mask of the four sides of a cell | [Autotiling](#autotiling) |
-| [`procedural2d.mask8(grid, x, y, edgesMatch)`](#procedural2dmask8grid-x-y-edgesmatch) | The mask of the eight neighbors of a cell | [Autotiling](#autotiling) |
+| [`procedural2d.mask4(grid, x, y, options)`](#procedural2dmask4grid-x-y-options) | The mask of the four sides of a cell | [Autotiling](#autotiling) |
+| [`procedural2d.mask8(grid, x, y, options)`](#procedural2dmask8grid-x-y-options) | The mask of the eight neighbors of a cell | [Autotiling](#autotiling) |
 | [`procedural2d.blobIndex(mask)`](#procedural2dblobindexmask) | The blob index of a mask | [Autotiling](#autotiling) |
-| [`procedural2d.autotile4(grid, value, edgesMatch)`](#procedural2dautotile4grid-value-edgesmatch) | A grid of the masks of four sides | [Autotiling](#autotiling) |
-| [`procedural2d.autotile8(grid, value, edgesMatch)`](#procedural2dautotile8grid-value-edgesmatch) | A grid of blob indexes | [Autotiling](#autotiling) |
-| [`procedural2d.autotileWang(colors, wangSet, seed)`](#procedural2dautotilewangcolors-wangset-seed) | A grid of the tile ids of a Wang set | [Autotiling](#autotiling) |
+| [`procedural2d.autotile4(grid, value, options)`](#procedural2dautotile4grid-value-options) | A grid of the masks of four sides | [Autotiling](#autotiling) |
+| [`procedural2d.autotile8(grid, value, options)`](#procedural2dautotile8grid-value-options) | A grid of blob indexes | [Autotiling](#autotiling) |
+| [`procedural2d.autotileWang(colors, wangSet, options)`](#procedural2dautotilewangcolors-wangset-options) | A grid of the tile ids of a Wang set | [Autotiling](#autotiling) |
 
 The fields `procedural2d.north`, `procedural2d.east`, `procedural2d.south` and `procedural2d.west` are the [sides of a maze cell](#procedural2dnorth-procedural2deast-procedural2dsouth-procedural2dwest).
 
@@ -628,9 +628,9 @@ end)
 
 Autotiling picks the tile of each cell from its neighbors, so painted or generated maps get borders and corners without placing them by hand.
 
-#### procedural2d.mask4(grid, x, y, edgesMatch)
+#### procedural2d.mask4(grid, x, y, options)
 
-Returns the sides of a cell whose neighbor holds the same value, as a mask: north `1`, east `2`, south `4` and west `8`. Cells beyond the grid match, unless `edgesMatch` is `false`. A cell outside the grid raises `bad argument #2 to 'mask4' (the cell is outside the grid)`.
+Returns the sides of a cell whose neighbor holds the same value, as a mask: north `1`, east `2`, south `4` and west `8`. Cells beyond the grid match, unless the optional table `options` holds `edgesMatch = false`. A cell outside the grid raises `bad argument #2 to 'mask4' (the cell is outside the grid)`.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -638,12 +638,12 @@ local spatial2d = require('haylen.spatial2d')
 
 local water = spatial2d.newCellGrid(3, 3, 1)
 water:set(1, 0, 0)
-print(procedural2d.mask4(water, 1, 1), procedural2d.mask4(water, 0, 0, false)) -- 14 4
+print(procedural2d.mask4(water, 1, 1), procedural2d.mask4(water, 0, 0, {edgesMatch = false})) -- 14 4
 ```
 
-#### procedural2d.mask8(grid, x, y, edgesMatch)
+#### procedural2d.mask8(grid, x, y, options)
 
-Returns the neighbors of a cell that hold the same value, clockwise from north: north `1`, north-east `2`, east `4`, south-east `8`, south `16`, south-west `32`, west `64` and north-west `128`. A corner counts only when both sides next to it match too. That leaves the 47 masks of a blob tile set. Cells beyond the grid match, unless `edgesMatch` is `false`. A cell outside the grid raises `bad argument #2 to 'mask8' (the cell is outside the grid)`.
+Returns the neighbors of a cell that hold the same value, clockwise from north: north `1`, north-east `2`, east `4`, south-east `8`, south `16`, south-west `32`, west `64` and north-west `128`. A corner counts only when both sides next to it match too. That leaves the 47 masks of a blob tile set. Cells beyond the grid match, unless the optional table `options` holds `edgesMatch = false`. A cell outside the grid raises `bad argument #2 to 'mask8' (the cell is outside the grid)`.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -656,7 +656,7 @@ print(procedural2d.mask4(water, 1, 1), procedural2d.mask8(water, 1, 1)) -- 15 12
 
 #### procedural2d.blobIndex(mask)
 
-Numbers the 47 masks of [`procedural2d.mask8`](#procedural2dmask8grid-x-y-edgesmatch) from 0, in increasing order of the mask. It returns `-1` for a mask that `mask8` never returns. Lay a blob tile set out in this order to find a tile by its index.
+Numbers the 47 masks of [`procedural2d.mask8`](#procedural2dmask8grid-x-y-options) from 0, in increasing order of the mask. It returns `-1` for a mask that `mask8` never returns. Lay a blob tile set out in this order to find a tile by its index.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -664,9 +664,9 @@ local procedural2d = require('haylen.procedural2d')
 print(procedural2d.blobIndex(0), procedural2d.blobIndex(255), procedural2d.blobIndex(2)) -- 0 46 -1
 ```
 
-#### procedural2d.autotile4(grid, value, edgesMatch)
+#### procedural2d.autotile4(grid, value, options)
 
-Returns a new `CellGrid2D` of the size of `grid`. Each cell that holds `value` gets its [`procedural2d.mask4`](#procedural2dmask4grid-x-y-edgesmatch), and every other cell gets `-1`.
+Returns a new `CellGrid2D` of the size of `grid`. Each cell that holds `value` gets its [`procedural2d.mask4`](#procedural2dmask4grid-x-y-options), and every other cell gets `-1`. The optional table `options` takes `edgesMatch`, as `mask4` does.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -676,9 +676,9 @@ local walls = procedural2d.autotile4(maze, 1)
 print(walls:get(0, 0), walls:get(1, 1)) -- 15 -1
 ```
 
-#### procedural2d.autotile8(grid, value, edgesMatch)
+#### procedural2d.autotile8(grid, value, options)
 
-Returns a new `CellGrid2D` of the size of `grid`. Each cell that holds `value` gets the [`procedural2d.blobIndex`](#procedural2dblobindexmask) of its mask, and every other cell gets `-1`.
+Returns a new `CellGrid2D` of the size of `grid`. Each cell that holds `value` gets the [`procedural2d.blobIndex`](#procedural2dblobindexmask) of its mask, and every other cell gets `-1`. The optional table `options` takes `edgesMatch`, as `mask8` does.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -688,13 +688,13 @@ local walls = procedural2d.autotile8(cave, 1)
 print(walls:get(0, 0))
 ```
 
-#### procedural2d.autotileWang(colors, wangSet, seed)
+#### procedural2d.autotileWang(colors, wangSet, options)
 
 Picks the tiles of a Wang set of Tiled and returns a `CellGrid2D` of the tile ids of the tileset, or `-1` where no tile matches. A Wang set gives each tile a color on its corners, its edges or both, and the tiles of a map match where their colors meet.
 
 - The argument `colors` is a `CellGrid2D` of the Wang color numbers of Tiled, from 1, with 0 for no color.
 - The argument `wangSet` is one of the `wangSets` of a tileset of [`haylen.tiled`](tiled.md#maptilesets), or a table like it: `{kind = 'corner', tiles = {{tileId = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}}`. A Wang id lists 8 colors, clockwise from the top edge.
-- The integer `seed`, `0` by default, picks among several tiles that match. A hash of the cell and the seed makes the choice, so a cell keeps its tile.
+- The optional table `options` takes `seed`, an integer that is `0` by default, which picks among several tiles that match. A hash of the cell and the seed makes the choice, so a cell keeps its tile.
 
 A `'corner'` or `'mixed'` set reads the colors at the corners of the cells from `colors`, which is one cell wider and taller than the result. Cell `(x, y)` has its corners at `(x, y)`, `(x + 1, y)`, `(x + 1, y + 1)` and `(x, y + 1)`. A mixed set colors an edge when both of its corners agree, and accepts any color on it otherwise. An `'edge'` set reads one color per cell and colors each side whose neighbor shares that color, which suits paths and fences. Another kind raises `Wang sets must be of the "corner", "edge" or "mixed" kind.`
 
@@ -710,7 +710,7 @@ local corners = spatial2d.newCellGrid(33, 33, 1)
 for i = 10, 20 do
     corners:set(i, i, 2)
 end
-local tiles = procedural2d.autotileWang(corners, terrain, 7)
+local tiles = procedural2d.autotileWang(corners, terrain, {seed = 7})
 print(tiles.width, tiles:get(10, 10))
 ```
 
@@ -873,9 +873,9 @@ local rules = procedural2d.waveFunctionCollapseRules({tiles = 3, weights = {5, 1
 print(rules:weight(0), rules:weight(2), rules:weight(7)) -- 5.0 0.0 0.0
 ```
 
-### rules:valid(grid, periodic)
+### rules:valid(grid, options)
 
-Returns `true` when every pair of neighbors of the `CellGrid2D` follows the rules. With `periodic` set to `true`, it also checks the pairs across opposite edges. A cell that holds no tile of the rules makes it `false`.
+Returns `true` when every pair of neighbors of the `CellGrid2D` follows the rules. With `periodic = true` in the optional table `options`, it also checks the pairs across opposite edges. A cell that holds no tile of the rules makes it `false`.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
@@ -892,7 +892,7 @@ for x = 0, 5 do
     painted:set(x, 0, x % 2)
     painted:set(x, 1, x % 2)
 end
-print(rules:valid(painted), rules:valid(sample, true)) -- true true
+print(rules:valid(painted), rules:valid(sample, {periodic = true})) -- true true
 ```
 
 ## Delaunay2D

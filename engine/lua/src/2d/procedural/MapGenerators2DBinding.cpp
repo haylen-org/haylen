@@ -96,9 +96,9 @@ haylen::procedural2d::Dungeon2D::Options MapGenerators2DBinding::readDungeon(lua
 haylen::procedural2d::WaveFunctionCollapse2D::Rules MapGenerators2DBinding::readRules(lua_State* L, int index, const lua::Options& fields) {
     std::optional<haylen::procedural2d::WaveFunctionCollapse2D::Rules> rules;
     if (lua_getfield(L, index, "sample") != LUA_TNIL) {
-        bool periodic = false;
-        fields.read("periodicSample", periodic);
-        rules.emplace(haylen::procedural2d::WaveFunctionCollapse2D::Rules::fromSample(lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, -1), periodic));
+        haylen::procedural2d::WaveFunctionCollapse2D::Learning learning;
+        fields.read("periodicSample", learning.periodic);
+        rules.emplace(haylen::procedural2d::WaveFunctionCollapse2D::Rules::fromSample(lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, -1), learning));
     } else {
         std::size_t tiles = 0;
         fields.read("tiles", tiles);
@@ -352,11 +352,16 @@ int MapGenerators2DBinding::rulesTileCount(lua_State* L) {
     return 1;
 }
 
-// Tells whether every pair of neighbors of a tile map follows the rules with `rules:valid(grid[, periodic])`.
+// Tells whether every pair of neighbors of a tile map follows the rules with `rules:valid(grid[, {periodic}])`.
 int MapGenerators2DBinding::rulesValid(lua_State* L) {
     const auto& rules = lua::Userdata::check<haylen::procedural2d::WaveFunctionCollapse2D::Rules>(L, 1);
     const auto& tiles = lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, 2);
-    lua::Stack::push(L, haylen::procedural2d::WaveFunctionCollapse2D::isValid(tiles, rules, !lua_isnoneornil(L, 3) && lua::Stack::read<bool>(L, 3)));
+    haylen::procedural2d::WaveFunctionCollapse2D::CheckOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kCheckFields})) {
+        fields->read("periodic", options.periodic);
+    }
+
+    lua::Stack::push(L, haylen::procedural2d::WaveFunctionCollapse2D::isValid(tiles, rules, options));
     return 1;
 }
 
@@ -390,11 +395,20 @@ int MapGenerators2DBinding::mazePassageCount(lua_State* L) {
     return 1;
 }
 
+haylen::procedural2d::Autotile2D::Options MapGenerators2DBinding::readAutotile(lua_State* L, int index) {
+    haylen::procedural2d::Autotile2D::Options options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kAutotileFields})) {
+        fields->read("edgesMatch", options.edgesMatch);
+    }
+
+    return options;
+}
+
 int MapGenerators2DBinding::mask4(lua_State* L) {
     const auto& terrain = lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, 1);
     const haylen::spatial2d::Cell2D cell{lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3)};
     luaL_argcheck(L, terrain.contains(cell), 2, "the cell is outside the grid");
-    lua::Stack::push(L, haylen::procedural2d::Autotile2D::getMask4(terrain, cell, lua_isnoneornil(L, 4) || lua::Stack::read<bool>(L, 4)));
+    lua::Stack::push(L, haylen::procedural2d::Autotile2D::getMask4(terrain, cell, readAutotile(L, 4)));
     return 1;
 }
 
@@ -402,7 +416,7 @@ int MapGenerators2DBinding::mask8(lua_State* L) {
     const auto& terrain = lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, 1);
     const haylen::spatial2d::Cell2D cell{lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3)};
     luaL_argcheck(L, terrain.contains(cell), 2, "the cell is outside the grid");
-    lua::Stack::push(L, haylen::procedural2d::Autotile2D::getMask8(terrain, cell, lua_isnoneornil(L, 4) || lua::Stack::read<bool>(L, 4)));
+    lua::Stack::push(L, haylen::procedural2d::Autotile2D::getMask8(terrain, cell, readAutotile(L, 4)));
     return 1;
 }
 
@@ -413,21 +427,25 @@ int MapGenerators2DBinding::blobIndex(lua_State* L) {
 
 int MapGenerators2DBinding::autotile4(lua_State* L) {
     const auto& terrain = lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, 1);
-    lua::Userdata::emplace<haylen::spatial2d::CellGrid2D>(L, haylen::procedural2d::Autotile2D::apply4(terrain, lua::Stack::read<std::int32_t>(L, 2), lua_isnoneornil(L, 3) || lua::Stack::read<bool>(L, 3)));
+    lua::Userdata::emplace<haylen::spatial2d::CellGrid2D>(L, haylen::procedural2d::Autotile2D::apply4(terrain, lua::Stack::read<std::int32_t>(L, 2), readAutotile(L, 3)));
     return 1;
 }
 
 int MapGenerators2DBinding::autotile8(lua_State* L) {
     const auto& terrain = lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, 1);
-    lua::Userdata::emplace<haylen::spatial2d::CellGrid2D>(L, haylen::procedural2d::Autotile2D::apply8(terrain, lua::Stack::read<std::int32_t>(L, 2), lua_isnoneornil(L, 3) || lua::Stack::read<bool>(L, 3)));
+    lua::Userdata::emplace<haylen::spatial2d::CellGrid2D>(L, haylen::procedural2d::Autotile2D::apply8(terrain, lua::Stack::read<std::int32_t>(L, 2), readAutotile(L, 3)));
     return 1;
 }
 
-// Picks Wang tiles with `autotileWang(colors, wangSet, seed)`, where `wangSet` is a table of `haylen.tiled` tilesets with `kind` and `tiles = {{tileId, wangId}}`.
+// Picks Wang tiles with `autotileWang(colors, wangSet[, {seed}])`, where `wangSet` is a table of `haylen.tiled` tilesets with `kind` and `tiles = {{tileId, wangId}}`.
 int MapGenerators2DBinding::autotileWang(lua_State* L) {
     const auto& colors = lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    const auto seed = static_cast<std::uint64_t>(luaL_optinteger(L, 3, 0));
+    haylen::procedural2d::Autotile2D::WangOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kWangFields})) {
+        fields->read("seed", options.seed);
+    }
+
     haylen::tiled::WangSet2D set;
     lua::Options::unchecked(L, 2).read("kind", set.kind);
     lua_getfield(L, 2, "tiles");
@@ -444,7 +462,7 @@ int MapGenerators2DBinding::autotileWang(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Userdata::emplace<haylen::spatial2d::CellGrid2D>(L, haylen::procedural2d::Autotile2D::applyWang(colors, set, seed));
+    lua::Userdata::emplace<haylen::spatial2d::CellGrid2D>(L, haylen::procedural2d::Autotile2D::applyWang(colors, set, options));
     return 1;
 }
 

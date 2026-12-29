@@ -1051,9 +1051,9 @@ Tells whether the tile `second` may sit on `side` of the tile `first`, each with
 
 Return the weight of a tile and how many quarter turns it knows apart, both `0` for an unknown tile.
 
-### rules:valid(grid, periodic)
+### rules:valid(grid, options)
 
-Tells whether every pair of neighbors of a [`TileGrid3D`](#tilegrid3d) follows the rules. An empty cell breaks them. The optional `periodic` also checks the pairs across opposite edges, as the option of the same name does.
+Tells whether every pair of neighbors of a [`TileGrid3D`](#tilegrid3d) follows the rules. An empty cell breaks them. The `periodic` of the optional table `options` also checks the pairs across opposite edges, as the option of the same name does.
 
 ```lua
 local procedural3d = require('haylen.procedural3d')

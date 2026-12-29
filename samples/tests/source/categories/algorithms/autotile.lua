@@ -17,7 +17,7 @@ Autotile.code = [[
 local sides = procedural2d.autotile4(cells, 1)  -- The 4-bit mask of every cell that holds 1.
 local blobs = procedural2d.autotile8(cells, 1)  -- One of the 47 blob tiles, or -1.
 local set = {kind = 'corner', tiles = {{tileId = 5, wangId = {0, 1, 0, 2, 0, 1, 0, 2}}}}  -- Or a set of Tiled.
-local tiles = procedural2d.autotileWang(corners, set, 3)  -- Corners sit on a grid one cell wider and taller.]]
+local tiles = procedural2d.autotileWang(corners, set, {seed = 3})  -- Corners sit on a grid one cell wider and taller.]]
 
 local kColumns, kRows, kCell = 38, 21, 38
 -- The shapes of the tiles draw in white into the masks of the painted beach and grass.
@@ -97,7 +97,7 @@ function Autotile:retile()
     elseif self.mode == 'blob' then
         self.tiles = procedural2d.autotile8(self.cells, 1)
     else
-        self.tiles = procedural2d.autotileWang(self.corners, self.tileSet, 3)
+        self.tiles = procedural2d.autotileWang(self.corners, self.tileSet, {seed = 3})
     end
 end
 
