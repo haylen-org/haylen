@@ -86,7 +86,7 @@ TEST(TiledTest, UsesMapsFromLua) {
         return map.revision - before .. ' ' .. first.kind .. ' ' .. first.layer .. ' ' .. first.x .. ',' .. first.y .. ' ' .. first.width .. 'x' .. first.height .. ' ' .. second.kind .. ' ' .. third.kind .. ' ' .. third.revision .. ' ' .. #map:changesSince(map.revision) .. ' ' .. tostring(map:changesSince(map.revision + 1))
     )"), "3 cells 1 2,1 1x1 layer removed 4 0 nil");
     // clang-format on
-    EXPECT_EQ(fixture.lua("for edit = 1, 300 do map:setTile('ground', 0, 0, 3) end return tostring(map:changesSince(0)) .. ' ' .. #map:changesSince(map.revision - 1)"), "nil 1");
+    EXPECT_EQ(fixture.lua("for edit = 1, 5000 do map:setTile('ground', 0, 0, 3) end return tostring(map:changesSince(0)) .. ' ' .. #map:changesSince(map.revision - 1)"), "nil 1");
     EXPECT_EQ(fixture.lua("local w = assets.load('maps/world/level.world') return #w .. ' ' .. w[1].path .. ' ' .. w[3].x .. ' ' .. w[3].width"), "3 maps/island.tmj 64.0 64.0");
 
     EXPECT_NE(fixture.lua("map:layer('missing')").find("The map has no layer named \"missing\"."), std::string::npos);
@@ -177,6 +177,9 @@ TEST(TiledTest, BuildsMapsAtRunTime) {
     fixture.runLua("map:paintTerrain('ground', 'grass', 2, 1, 0)");
     EXPECT_EQ(fixture.lua("return map:tile('ground', 2, 1) .. ' ' .. map:tile('ground', 1, 0) .. ' ' .. map:tile('ground', 3, 2)"), "0 0 0");
     EXPECT_EQ(fixture.lua("map:paintTerrain('ground', 'grass', 0, 0, 1) local painted = map:tile('ground', 0, 0) map:paintTerrain('ground', 'grass', 0, 0, 0) return painted .. ' ' .. map:tile('ground', 1, 1)"), "1 0");
+
+    EXPECT_EQ(fixture.lua("map:paintTerrain('ground', 'grass', 0, 0, 1, {seed = 7}) local painted = map:tile('ground', 0, 0) map:paintTerrain('ground', 'grass', 0, 0, 0, {}) return painted"), "1");
+    EXPECT_NE(fixture.lua("map:paintTerrain('ground', 'grass', 0, 0, 1, {sed = 7})").find("Unknown option \"sed\"."), std::string::npos);
 
     // The JSON of the map holds the tileset with its path relative to the file and the cells row by row.
     EXPECT_EQ(fixture.lua("local j = map:toJson('maps/built.tmj') return j.tilesets[1].image .. ' ' .. j.layers[1].name .. ' ' .. j.layers[1].data[23] .. ' ' .. j.layers[2].type .. ' ' .. j.width"), "images/terrain.png ground 4 objectgroup 8");

@@ -236,27 +236,35 @@ int MapBuilder2DBinding::fill(lua_State* L) {
     return 0;
 }
 
-// Applies loaded automapping rules with `automap(rules, {seed})`, and returns how many times rules matched. Without a seed the random outputs differ from call to call.
-int MapBuilder2DBinding::automap(lua_State* L) {
-    haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
-    const haylen::tiled::AutoMapper2D& rules = lua::Userdata::check<haylen::tiled::AutoMapper2D>(L, 2);
+std::optional<std::uint64_t> MapBuilder2DBinding::readSeed(lua_State* L, int index) {
     std::optional<std::uint64_t> seed;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
+    if (!lua_isnoneornil(L, index)) {
+        luaL_checktype(L, index, LUA_TTABLE);
         // clang-format off
-        lua::Table::readFields(L, 3, kAutomapFields, {}, [L, &seed](std::string_view key) {
+        lua::Table::readFields(L, index, kSeedFields, {}, [L, &seed](std::string_view key) {
             lua::Table::readValue(L, key, seed.emplace());
         });
         // clang-format on
     }
 
+    return seed;
+}
+
+// Applies loaded automapping rules with `automap(rules, {seed})`, and returns how many times rules matched. Without a seed the random outputs differ from call to call.
+int MapBuilder2DBinding::automap(lua_State* L) {
+    haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
+    const haylen::tiled::AutoMapper2D& rules = lua::Userdata::check<haylen::tiled::AutoMapper2D>(L, 2);
+    const std::optional<std::uint64_t> seed = readSeed(L, 3);
     haylen::math::Random random(seed.value_or(std::random_device{}()));
     lua::Stack::push(L, static_cast<lua_Integer>(rules.apply(map, random).matches));
     return 1;
 }
 
+// Paints a cell with `map:paintTerrain(layer, wangSet, column, row, color, {seed})`.
 int MapBuilder2DBinding::paintTerrain(lua_State* L) {
-    lua::Userdata::check<haylen::tiled::Map2D>(L, 1).paintTerrain(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<std::string_view>(L, 3), lua::Stack::read<int>(L, 4), lua::Stack::read<int>(L, 5), lua::Stack::read<int>(L, 6));
+    haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
+    const haylen::tiled::Map2D::PaintOptions options{.seed = readSeed(L, 7).value_or(0)};
+    map.paintTerrain(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<std::string_view>(L, 3), lua::Stack::read<int>(L, 4), lua::Stack::read<int>(L, 5), lua::Stack::read<int>(L, 6), options);
     return 0;
 }
 

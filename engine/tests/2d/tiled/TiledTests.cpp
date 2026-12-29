@@ -20,6 +20,7 @@
 #include "haylen/2d/tiled/ObjectFactories2D.hpp"
 #include "haylen/2d/tiled/PropertyTypes2D.hpp"
 #include "haylen/2d/tiled/TiledWorld2D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Math.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/Failure.hpp"
@@ -510,7 +511,7 @@ TEST_F(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
     map.width = 3;
     map.height = 3;
     map.tileSize = {16.0F, 16.0F};
-    map.addTileset(std::make_shared<Tileset2D>(Tileset2D{.image = "cave.png", .tileSize = {16.0F, 16.0F}, .columns = 8, .tileCount = 64, .wangSets = {paths}}));
+    map.addTileset(std::make_shared<Tileset2D>(Tileset2D{.image = "cave.png", .tileSize = {16.0F, 16.0F}, .columns = 8, .tileCount = 64, .tiles = {{20, {.id = 20, .probability = 0.0F}}}, .wangSets = {paths}}));
     map.addLayer({.name = "ground"});
     map.fill("ground", spatial2d::CellGrid2D(3, 3, 40), 1);
 
@@ -524,6 +525,59 @@ TEST_F(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
     map.setTile("ground", 1, 1, 21);
     map.paintTerrain("ground", "path", 1, 1, 1);
     EXPECT_EQ(map.getTile("ground", 1, 1), 21U);
+}
+
+// Tiles with the same colors come out mixed by their probabilities, the same for the same seed, and a turned tile counts with the colors that it shows.
+TEST_F(MapTest, PaintsTheVariantsOfATerrainAndReadsTurnedTiles) {
+    WangSet2D rock{.name = "rock", .kind = "corner", .colors = {{.name = "rock"}}};
+    for (std::uint32_t id = 0; id < 16; ++id) {
+        WangSet2D::Tile tile{.tileId = id};
+        for (std::uint32_t corner = 0; corner < 4; ++corner) {
+            tile.wangId[corner * 2 + 1] = static_cast<std::uint8_t>((id >> corner) & 1U);
+        }
+
+        rock.tiles.push_back(tile);
+    }
+
+    // The tile 16 has rock on every corner as the tile 15 has, and comes three times as often.
+    rock.tiles.push_back({.tileId = 16, .wangId = {0, 1, 0, 1, 0, 1, 0, 1}});
+    Map2D map;
+    map.width = 40;
+    map.height = 40;
+    map.tileSize = {16.0F, 16.0F};
+    map.addTileset(std::make_shared<Tileset2D>(Tileset2D{.image = "cave.png", .tileSize = {16.0F, 16.0F}, .columns = 8, .tileCount = 64, .tiles = {{16, {.id = 16, .probability = 3.0F}}}, .wangSets = {rock}}));
+    map.addLayer({.name = "ground"});
+    Map2D again = map;
+    for (Map2D* painted : {&map, &again}) {
+        for (int cell = 0; cell < 1600; ++cell) {
+            painted->paintTerrain("ground", "rock", cell % 40, cell / 40, 1, {.seed = 7});
+        }
+    }
+
+    int common = 0;
+    core::Fnv1a<std::uint64_t> tiles;
+    for (int cell = 0; cell < 1600; ++cell) {
+        const std::uint32_t gid = map.getTile("ground", cell % 40, cell / 40);
+        tiles.mix(std::uint64_t{gid});
+        ASSERT_TRUE(gid == 16U || gid == 17U) << gid;
+        EXPECT_EQ(again.getTile("ground", cell % 40, cell / 40), gid);
+        common += gid == 17U ? 1 : 0;
+    }
+    EXPECT_NEAR(static_cast<float>(common) / 1600.0F, 0.75F, 0.05F);
+
+    // The players of a match paint the same ground on every platform.
+    EXPECT_EQ(tiles.getValue(), 0x5b52d2b1e7782ea4ULL);
+
+    // The tile 1 has rock on its top right corner alone. Turned by a quarter it shows it on its bottom right corner, and the paint beside it adds the top right one.
+    Map2D turned;
+    turned.width = 3;
+    turned.height = 3;
+    turned.tileSize = {16.0F, 16.0F};
+    turned.tilesets = map.tilesets;
+    turned.addLayer({.name = "ground"});
+    turned.setTile("ground", 0, 1, 2U | Map2D::kFlipDiagonal | Map2D::kFlipHorizontal);
+    turned.paintTerrain("ground", "rock", 1, 0, 1);
+    EXPECT_EQ(turned.getTile("ground", 0, 1), 4U);
 }
 
 // The flags of a hexagonal map turn a tile by 60 and by 120 degrees, and its collision shapes turn with the image.

@@ -558,7 +558,7 @@ print(path.status, #path.points)
 
 ### Revisions
 
-Every edit of a map makes a revision, and the property `map.revision` counts them. A change of a cell, a fill, a chunk or a terrain paints a rectangle of cells, a layer that joins, a layer whose objects change and automapping change a layer as a whole, and a layer that leaves the map is removed. The renderers and the collision of a map read the changes since the revision they saw last, so they update only what the edits touched. The map keeps the last 256 changes, and whatever falls further behind reads the whole map again.
+Every edit of a map makes a revision, and the property `map.revision` counts them. A change of a cell, a fill, a chunk or a terrain paints a rectangle of cells, a layer that joins, a layer whose objects change and automapping change a layer as a whole, and a layer that leaves the map is removed. The renderers and the collision of a map read the changes since the revision they saw last, so they update only what the edits touched. The map keeps the last 2048 changes or more, and whatever falls further behind reads the whole map again.
 
 #### map:changesSince(revision)
 
@@ -730,9 +730,11 @@ map:removeChunk('ground', 0, 0)
 print(#map:layer('ground').chunks) -- 0
 ```
 
-#### map:paintTerrain(layer, wangSet, column, row, color)
+#### map:paintTerrain(layer, wangSet, column, row, color, options)
 
-Paints the color `color` of the Wang set named `wangSet` on a cell. The colors count from 1, and 0 erases. The cell takes the color on all its corners and edges. Its eight neighbors take it on the corners and edges they share with the cell. Each of the nine cells then takes the tile of the set that matches its new colors best. A `'corner'` set matches the corners, an `'edge'` set the edges, and a `'mixed'` set both. A cell left with no color becomes empty, and neighbors outside the layer are left out. A tile whose colors the paint does not change stays, such as a variant or a neighbor of another set. Only the painted cell always loses a tile of another set, also when it is erased.
+Paints the color `color` of the Wang set named `wangSet` on a cell. The colors count from 1, and 0 erases. The cell takes the color on all its corners and edges. Its eight neighbors take it on the corners and edges they share with the cell. Each of the nine cells then takes the tile of the set that matches its new colors best. A `'corner'` set matches the corners, an `'edge'` set the edges, and a `'mixed'` set both. Where several tiles match alike, such as the variants of a floor, each cell picks one of them by the `probability` of the tiles, from its place and a seed, so the same paint always gives the same tiles on every machine. A tile with the probability 0 comes only where no other matches. A tile that was flipped or turned counts with the colors that it shows. A cell left with no color becomes empty, and neighbors outside the layer are left out. A tile whose colors the paint does not change stays, such as a variant or a neighbor of another set. Only the painted cell always loses a tile of another set, also when it is erased.
+
+The table `options` is optional. Its only key, the integer `seed`, 0 by default, gives another mix of the variants. An unknown key raises `Unknown option "<key>".`.
 
 An unknown set raises `No tileset of the map has the Wang set "<name>".`. A color outside the set raises `The Wang set "<name>" has the colors 1 to <count>, and 0 erases.`.
 
@@ -745,6 +747,7 @@ map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, t
 }})
 map:addLayer({name = 'ground'})
 map:paintTerrain('ground', 'rock', 10, 20, 1)
+map:paintTerrain('ground', 'rock', 11, 20, 1, {seed = 7})
 ```
 
 #### map:toJson(path)
@@ -840,7 +843,7 @@ A `Map2D`, named `haylen.Map2D` in messages, is a map that the app reads and edi
 | [Layers and objects](#layers-and-objects) | [`map:layer`](#maplayername), [`map:layers`](#maplayers), [`map:objects`](#mapobjectslayer), [`map:spawn`](#mapspawnfactories-layer) and [`map:setLayerVisible`](#mapsetlayervisiblename-visible) |
 | [Ray casts and outlines](#ray-casts-and-outlines) | [`map:raycastTiles`](#mapraycasttileslayer-from-to-solid), [`map:raycastObjects`](#mapraycastobjectslayer-from-to) and [`map:objectOutlines`](#mapobjectoutlineslayer) |
 | [Revisions](#revisions) | [`map.revision`](#map2d-properties) and [`map:changesSince`](#mapchangessincerevision) |
-| [Building maps at run time](#building-maps-at-run-time) | [`map:addTileset`](#mapaddtilesetoptions), [`map:addLayer`](#mapaddlayeroptions), [`map:removeLayer`](#mapremovelayername), [`map:fill`](#mapfilllayer-grid-firstgid-column-row), [`map:setChunk`](#mapsetchunklayer-column-row-grid-firstgid), [`map:removeChunk`](#mapremovechunklayer-column-row), [`map:paintTerrain`](#mappaintterrainlayer-wangset-column-row-color) and [`map:toJson`](#maptojsonpath) |
+| [Building maps at run time](#building-maps-at-run-time) | [`map:addTileset`](#mapaddtilesetoptions), [`map:addLayer`](#mapaddlayeroptions), [`map:removeLayer`](#mapremovelayername), [`map:fill`](#mapfilllayer-grid-firstgid-column-row), [`map:setChunk`](#mapsetchunklayer-column-row-grid-firstgid), [`map:removeChunk`](#mapremovechunklayer-column-row), [`map:paintTerrain`](#mappaintterrainlayer-wangset-column-row-color-options) and [`map:toJson`](#maptojsonpath) |
 | [Automapping](#automapping) | [`map:automap`](#mapautomaprules-options) |
 
 ### Map2D properties

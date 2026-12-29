@@ -19,8 +19,8 @@ struct Tile2D {
     };
 
     std::uint32_t id = 0;
-    std::string type;
-    Properties2D properties;
+    std::string type{};
+    Properties2D properties{};
     std::vector<AnimationFrame> animation{};
     std::vector<Object2D> collision{};
     std::string image{};

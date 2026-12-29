@@ -555,6 +555,10 @@ std::shared_ptr<Tileset2D> MapParser2D::readTileset(const core::JsonReader& docu
 
 Tile2D MapParser2D::readTile(const core::JsonReader& entry, std::string_view directory) const {
     Tile2D tile{.id = entry.at("id").read<std::uint32_t>(), .type = entry.readText("type", ""), .properties = readProperties(entry, directory), .probability = entry.readFloat("probability", 1.0F)};
+    if (tile.probability < 0.0F) {
+        entry.at("probability").fail("a number of 0 or more");
+    }
+
     for (const core::JsonReader& frame : listItems(entry, "animation")) {
         tile.animation.push_back({.tileId = frame.at("tileid").read<std::uint32_t>(), .duration = frame.at("duration").readFloat() / 1000.0F});
     }

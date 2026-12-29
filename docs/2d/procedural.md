@@ -414,7 +414,7 @@ map:addLayer({name = 'cliffs'})
 map:fill('cliffs', procedural2d.autotile8(cave, 1), firstGid)
 ```
 
-A map that the player paints while the app runs can call [`map:paintTerrain`](../lua-api/tiled.md#mappaintterrainlayer-wangset-column-row-color) of `haylen.tiled` instead, which updates one cell and its neighbors.
+A map that the player paints while the app runs can call [`map:paintTerrain`](../lua-api/tiled.md#mappaintterrainlayer-wangset-column-row-color-options) of `haylen.tiled` instead, which updates one cell and its neighbors.
 
 ## Off the frame
 

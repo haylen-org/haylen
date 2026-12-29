@@ -269,8 +269,10 @@ A game can build a map in code, such as a generated dungeon or the map of a leve
 2. [`map:addTileset`](../lua-api/tiled.md#mapaddtilesetoptions) adds a tileset cut from an image, with optional Wang sets.
 3. [`map:addLayer`](../lua-api/tiled.md#mapaddlayeroptions) adds a tile or object layer.
 4. [`map:fill`](../lua-api/tiled.md#mapfilllayer-grid-firstgid-column-row) writes a whole grid of cells at once, from a `CellGrid2D` of [`haylen.spatial2d`](../lua-api/spatial2d.md). On infinite maps, `map:setChunk` and `map:removeChunk` stream chunks in and out.
-5. [`map:paintTerrain`](../lua-api/tiled.md#mappaintterrainlayer-wangset-column-row-color) paints with a Wang set, like the terrain brush of the editor.
+5. [`map:paintTerrain`](../lua-api/tiled.md#mappaintterrainlayer-wangset-column-row-color-options) paints with a Wang set, like the terrain brush of the editor.
 6. [`map:toJson`](../lua-api/tiled.md#maptojsonpath) returns the map as a table of Tiled JSON, which the `json` module of Varn turns into text.
+
+Several tiles of a Wang set may show the same terrain, such as four floors with other stones. The method `map:paintTerrain` mixes them by the `Probability` that the author of the tileset gave each tile in the editor, 1 by default, so a tile with 3 comes three times as often as one with 1. Each cell picks by its place and the option `seed` alone, so the same map, cell and seed give the same tile on every machine, and the players of a match paint the same ground without sending it to each other. Another `seed` gives another mix. For one fixed tile, give the other tiles of that terrain the `Probability` 0, or write the cell with [`map:setTile`](../lua-api/tiled.md#mapsettilelayer-column-row-gid).
 
 Every change makes a revision, so the renderers of the map bake the regions it changed again on their next draw, and its collision traces them again before the next step. For a grid that changes every frame and needs none of the features of Tiled, a [`TileLayer2D`](../lua-api/graphics2d.md#tilelayer2d) of `haylen.graphics2d` is lighter, because it bakes only the chunks that change.
 

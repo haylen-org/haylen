@@ -1,18 +1,24 @@
 #include "haylen/2d/tiled/Map2D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "2d/tiled/MapParser2D.hpp"
 #include "haylen/2d/spatial/CellGrid2D.hpp"
 #include "haylen/2d/tiled/MapQuery2D.hpp"
 #include "haylen/2d/tiled/MapWriter2D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Random.hpp"
 
 namespace haylen::tiled {
 
@@ -330,8 +336,9 @@ std::optional<std::span<const Map2D::Change>> Map2D::getChangesSince(std::uint64
 }
 
 void Map2D::recordChange(Change::Kind kind, std::uint32_t layer, int column, int row, int columns, int rows) {
+    // The older half goes at once, so a map that changes in every frame moves the list once in a while.
     if (changes.size() == kMaxChanges) {
-        changes.erase(changes.begin());
+        changes.erase(changes.begin(), changes.begin() + static_cast<std::ptrdiff_t>(kMaxChanges / 2));
     }
 
     ++revision;
@@ -541,8 +548,49 @@ void Map2D::removeChunk(std::string_view name, int column, int row) {
     recordChange(Change::Kind::Cells, layer.id, removed.x, removed.y, removed.width, removed.height);
 }
 
-// The cell takes the color on every corner and edge, its neighbors on the corners and edges they share with it, and each of the nine cells takes the tile of the set whose colors match the most, among the corners for a corner set, the edges for an edge set and both for a mixed one.
+// The colors of a tile stand from its top edge around to its top left corner. The diagonal flag swaps the axes of the tile before the others mirror it.
+std::array<std::uint8_t, 8> Map2D::turnColors(const std::array<std::uint8_t, 8>& colors, std::uint32_t gid) noexcept {
+    constexpr std::array<std::array<int, 2>, 8> kPlaces{{{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}}};
+    std::array<std::uint8_t, 8> turned{};
+    for (std::size_t index = 0; index < colors.size(); ++index) {
+        std::array<int, 2> place = kPlaces[index];
+        if ((gid & kFlipDiagonal) != 0) {
+            std::swap(place[0], place[1]);
+        }
+
+        place[0] = (gid & kFlipHorizontal) != 0 ? -place[0] : place[0];
+        place[1] = (gid & kFlipVertical) != 0 ? -place[1] : place[1];
+        turned[static_cast<std::size_t>(std::ranges::find(kPlaces, place) - kPlaces.begin())] = colors[index];
+    }
+
+    return turned;
+}
+
+std::uint32_t Map2D::pickVariant(const Tileset2D& tileset, std::span<const std::uint32_t> variants, int column, int row, std::uint64_t seed) {
+    std::vector<float> weights;
+    weights.reserve(variants.size());
+    for (const std::uint32_t variant : variants) {
+        const Tile2D* tile = tileset.findTile(variant);
+        weights.push_back(tile != nullptr ? tile->probability : 1.0F);
+    }
+
+    // Tiles that all have the probability 0 leave nothing to choose by, so the first one stands for them.
+    if (std::ranges::none_of(weights, [](float weight) { return weight > 0.0F; })) {
+        return variants.front();
+    }
+
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(seed);
+    hash.mix(std::uint64_t{static_cast<std::uint32_t>(column)} << 32U | static_cast<std::uint32_t>(row));
+    return variants[math::Random(hash.getValue()).weightedIndex(weights)];
+}
+
 void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int column, int row, int color) {
+    paintTerrain(name, wangSet, column, row, color, PaintOptions{});
+}
+
+// The cell takes the color on every corner and edge, its neighbors on the corners and edges they share with it, and each of the nine cells takes the tile of the set whose colors match the most, among the corners for a corner set, the edges for an edge set and both for a mixed one.
+void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int column, int row, int color, const PaintOptions& options) {
     Layer2D& layer = requireTileLayer(name);
     const TilesetReference* owner = nullptr;
     const WangSet2D* set = nullptr;
@@ -565,6 +613,7 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
 
     const bool corners = set->kind != "edge";
     const bool edges = set->kind != "corner";
+    std::vector<std::uint32_t> variants;
     const auto paintedVertex = [column, row](int x, int y) { return (x == column || x == column + 1) && (y == row || y == row + 1); };
 
     for (int dy = -1; dy <= 1; ++dy) {
@@ -578,11 +627,12 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
             const bool center = dx == 0 && dy == 0;
             bool inSet = false;
             std::array<std::uint8_t, 8> wang{};
-            const std::uint32_t gid = tileId(layer.getGid(x, y));
+            const std::uint32_t held = layer.getGid(x, y);
+            const std::uint32_t gid = tileId(held);
             if (gid >= owner->firstGid) {
                 const auto known = std::ranges::find(set->tiles, gid - owner->firstGid, &WangSet2D::Tile::tileId);
                 if (known != set->tiles.end()) {
-                    wang = known->wangId;
+                    wang = turnColors(known->wangId, held);
                     inSet = true;
                 }
             }
@@ -612,7 +662,7 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
                 continue;
             }
 
-            std::uint32_t chosen = 0;
+            variants.clear();
             int best = -1;
             for (const WangSet2D::Tile& tile : set->tiles) {
                 int score = 0;
@@ -623,12 +673,15 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
 
                 if (score > best) {
                     best = score;
-                    chosen = owner->firstGid + tile.tileId;
+                    variants.clear();
+                }
+                if (score == best) {
+                    variants.push_back(tile.tileId);
                 }
             }
 
             const bool empty = std::ranges::all_of(wang, [](std::uint8_t entry) { return entry == 0; });
-            setTile(name, x, y, empty ? 0U : chosen);
+            setTile(name, x, y, empty || variants.empty() ? 0U : owner->firstGid + pickVariant(*owner->tileset, variants, x, y, options.seed));
         }
     }
 }

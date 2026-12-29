@@ -109,8 +109,8 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     using TextureLoader = std::function<graphics::Texture(const std::string& path)>;
     using ObjectVisitor = std::function<void(const Object2D& object, math::Vec2 position)>;
 
-    // The most changes a map keeps, so what falls further behind builds everything again.
-    static constexpr std::size_t kMaxChanges = 256;
+    // The most changes a map keeps, half of which it lets go once it is full, so what falls further behind builds everything again.
+    static constexpr std::size_t kMaxChanges = 4096;
 
     static constexpr std::uint32_t kFlipHorizontal = 0x80000000U;
     static constexpr std::uint32_t kFlipVertical = 0x40000000U;
@@ -166,8 +166,14 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     void setChunk(std::string_view layer, int column, int row, const spatial2d::CellGrid2D& grid, std::uint32_t firstGid);
     void removeChunk(std::string_view layer, int column, int row);
 
-    // Paints the terrain color of a Wang set, counted from 1 or 0 to erase, on a cell, and gives the cell and its eight neighbors the tiles of the set whose corners and edges match their new colors best. A cell whose colors stay the same keeps its tile. The painted cell alone also loses a tile outside the set, even when it is erased.
+    // The seed gives another mix of the tiles that match a cell alike.
+    struct PaintOptions {
+        std::uint64_t seed = 0;
+    };
+
+    // Paints the terrain color of a Wang set, counted from 1 or 0 to erase, on a cell, and gives the cell and its eight neighbors the tiles of the set whose corners and edges match their new colors best. Among tiles that match alike the cell and the seed pick one by the probabilities of the tiles, so a set with variants paints them mixed and the same paint gives the same tiles. A flipped or turned tile counts with the colors that it shows. A cell whose colors stay the same keeps its tile. The painted cell alone also loses a tile outside the set, even when it is erased.
     void paintTerrain(std::string_view layer, std::string_view wangSet, int column, int row, int color);
+    void paintTerrain(std::string_view layer, std::string_view wangSet, int column, int row, int color, const PaintOptions& options);
 
     // Describes the map as the Tiled JSON of a file at the package path, which the loader and the Tiled editor read back.
     [[nodiscard]] core::Json toJson(std::string_view file) const;
@@ -247,6 +253,12 @@ class Map2D final : public assets::SharedAsset<Map2D> {
 
     // Empties the cells of a chunk that another chunk covers.
     static void clearCovered(Layer2D::Chunk& chunk, const Layer2D::Chunk& cover);
+
+    // The colors of a tile as its flags turn it.
+    [[nodiscard]] static std::array<std::uint8_t, 8> turnColors(const std::array<std::uint8_t, 8>& colors, std::uint32_t gid) noexcept;
+
+    // The tile of a cell among tiles that match it alike, by their probabilities.
+    [[nodiscard]] static std::uint32_t pickVariant(const Tileset2D& tileset, std::span<const std::uint32_t> variants, int column, int row, std::uint64_t seed);
     static void collectImages(const Layer2D& layer, std::vector<Image>& images);
     static void attachLayer(Layer2D& layer, const TextureLoader& load);
     static void applyToLayer(Layer2D& layer, const PropertyTypes2D& types);
