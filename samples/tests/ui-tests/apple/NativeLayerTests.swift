@@ -3,6 +3,10 @@ import XCTest
 #if os(iOS) || os(macOS)
 // PLG-033: a view of the plugin "native-demo" in a node of the layered mode lies where its node lies, a button of the GUI over its corner takes the pointer there, a tap on the view reaches the plugin, a screen reader reaches the view inside the element of its node, and the view follows its node as the list scrolls.
 class NativeLayerTests: TestProjectCase {
+    // The most drags that bring the second card of the list into view on the smallest screen, and the share of the height of the window that the list covers on every screen, above the card with the code.
+    static let scrolls = 3
+    static let listEnd = 0.6
+
     override var code: String {
         "PLG-033"
     }
@@ -32,14 +36,17 @@ class NativeLayerTests: TestProjectCase {
     func testATapOnTheWebPageReachesThePlugin() throws {
         expectCheck("The page of the plugin shows in its node")
         let button = waitFor(app.webViews.buttons["Tap the page"])
-        // A small screen shows only the first card of the list, so the test scrolls to the page as a person does.
-        if !button.isHittable {
+        // A small screen shows only the first card of the list, whose clip UIKit does not count as it tells what a tap reaches, so the test scrolls until the page lies above the end of the list, as a person does.
+        let page = app.webViews.firstMatch
+        for _ in 0..<Self.scrolls where page.frame.midY > app.windows.firstMatch.frame.height * Self.listEnd {
             scrollList()
         }
 #if os(macOS)
         button.click()
 #else
-        button.tap()
+        // iOS leaves the elements of a web page where the page lay before code moved its view, so the test taps the place that the button has in the view.
+        let content = app.webViews.otherElements["A page of the native demo"]
+        page.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: button.frame.midX - content.frame.minX, dy: button.frame.midY - content.frame.minY)).tap()
 #endif
         expectCheck("A tap on a view reaches the plugin", containing: "\"page\"")
         try saveScreenshot("native-layers-page")

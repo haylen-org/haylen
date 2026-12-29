@@ -86,7 +86,7 @@ The camera, the microphone, the location, Bluetooth, contacts, the photo library
 
 ### Maps, web views and other native views
 
-A plugin that shows a native view, such as a map or a web page, places it in the layout of a GUI through the service `haylen.platform.NativeViews`, so the view moves, clips and hides with its node, or by a rectangle of the window outside any GUI. tvOS offers no web view to apps, so a web view plugin leaves `tvos` out of its `platforms`. A native view sits above or below everything that the engine draws, never between two layers of it, and the engine never draws its pixels.
+A plugin that shows a native view, such as a map or a web page, places it in the layout of a GUI through the service `haylen.platform.NativeViews`, so the view moves, clips and hides with its node, or by a rectangle of the window outside any GUI. tvOS offers no web view to apps, so a web view plugin leaves `tvos` out of its `platforms`. A native view sits above or below everything that the engine draws, never between two layers of it, and the engine never draws its pixels. On iOS and iPadOS, the elements of a web page that screen readers and UI tests read follow a finger that scrolls a `UIScrollView` around the page, but not a view that code moves, as a scroll of the GUI does. They stay where the page lay until its size changes, in every app of UIKit.
 
 ### Video players and protected video
 
