@@ -27,8 +27,8 @@ class OffscreenGlContext::Drawable final : public gpu::GlContext {
         }
     }
 
-    Drawable(EGLDisplay owner, EGLConfig windowConfig, EGLContext shared, EGLNativeWindowType window) : display(owner), context(shared) {
-        surface = eglCreateWindowSurface(display, windowConfig, window, nullptr);
+    Drawable(EGLDisplay owner, EGLConfig windowConfig, EGLContext shared, EGLNativeWindowType native) : display(owner), context(shared), window(true) {
+        surface = eglCreateWindowSurface(display, windowConfig, native, nullptr);
         if (surface == EGL_NO_SURFACE) {
             throw std::runtime_error(std::format("EGL could not make a surface of the context over the native window, with the error 0x{:X}.", eglGetError()));
         }
@@ -47,7 +47,9 @@ class OffscreenGlContext::Drawable final : public gpu::GlContext {
     }
 
     void setSwapInterval(int value) override {
-        OffscreenGlContext::check(eglSwapInterval(display, value) == EGL_TRUE, "set the swap interval of another pixel buffer of the context");
+        if (window) {
+            OffscreenGlContext::check(eglSwapInterval(display, value) == EGL_TRUE, "set the swap interval of a native window of the context");
+        }
     }
 
     void* getProcAddress(const char* name) override {
@@ -58,6 +60,7 @@ class OffscreenGlContext::Drawable final : public gpu::GlContext {
     EGLDisplay display;
     EGLContext context;
     EGLSurface surface = EGL_NO_SURFACE;
+    bool window = false;
 };
 
 // Mesa without a display server draws through its surfaceless platform, and Android has one display.
@@ -141,9 +144,8 @@ void OffscreenGlContext::swapBuffers() {
     check(eglSwapBuffers(display, surface) == EGL_TRUE, "swap the pixel buffer of the context");
 }
 
-void OffscreenGlContext::setSwapInterval(int value) {
-    check(eglSwapInterval(display, value) == EGL_TRUE, "set the swap interval of the context");
-}
+// A pixel buffer shows nothing, so a swap interval changes nothing for it, and the driver of the Adreno 610 refuses one.
+void OffscreenGlContext::setSwapInterval(int) {}
 
 void OffscreenGlContext::check(bool succeeded, std::string_view action) {
     if (!succeeded) {
