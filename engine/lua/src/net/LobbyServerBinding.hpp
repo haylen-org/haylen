@@ -50,7 +50,7 @@ class LobbyServerBinding final {
         std::shared_ptr<haylen::net::LobbyServer> server;
     };
 
-    static constexpr std::array<std::string_view, 8> kOptions{"maxLobbies", "maxMembers", "maxLobbiesPerPlayer", "maxRequestsPerSecond", "maxBytesPerSecond", "maxFailedJoinsPerMinute", "maxAddressFailedJoinsPerMinute", "owner"};
+    static constexpr std::array<std::string_view, 9> kOptions{"maxLobbies", "maxMembers", "maxLobbiesPerPlayer", "maxRequestsPerSecond", "maxBytesPerSecond", "maxFailedJoinsPerMinute", "maxAddressFailedJoinsPerMinute", "greetingTimeout", "owner"};
 
     static int newLobbyServer(lua_State* L);
     static int addPeer(lua_State* L);

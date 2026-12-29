@@ -641,6 +641,7 @@ Makes a [`LobbyServer`](#lobbyserver), the meeting place of the players of a gam
 | `maxBytesPerSecond` | number | `1048576` | The bytes that the server carries for one player in a second, `262144` or more. A message and a signal of a direct connection count their bytes, and new data of a lobby counts its bytes once for each member. The peers of the players keep to them by themselves: a reliable message waits for its turn and an unreliable one is lost, and once more than 4 MB wait, `peer:send` fails with the code `busy`. New data has no such brake, so an owner that changes it for seconds on end beyond them leaves its lobby. |
 | `maxFailedJoinsPerMinute` | number | `10` | The joins of one player that name no lobby, `1` or more, at once and then in each minute. Beyond them the server refuses every join of the player until time makes room. |
 | `maxAddressFailedJoinsPerMinute` | number | `60` | The same limit for all the players of one address together, so nobody tries invite codes over many connections. The addresses of one IPv6 network count as one, and players behind one router or one proxy share an address. |
+| `greetingTimeout` | number | `5` | The seconds that a new connection has to greet the server as a player, above `0`. `net.connectLobbies` greets by itself as soon as its peer joined, so only connections that never become a player end, and they cannot fill the `maxConnections` of the server. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the server. |
 
 ```lua
@@ -2804,6 +2805,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The option "maxBytesPerSecond" of a lobby server is a number of 262144 or more.` | The option is below the largest message or not finite. |
 | `The option "timeout" of a lobby connection is a number of seconds above 0.` | The option is not above `0` or not finite. |
 | `The options "maxFailedJoinsPerMinute" and "maxAddressFailedJoinsPerMinute" of a lobby server are numbers of 1 or more.` | One of the options is below `1` or not finite. |
+| `The option "greetingTimeout" of a lobby server is a number of seconds above 0.` | The option is `0`, negative or not finite. |
 | `A lobby server serves its lobbies on the peer of a server, such as the one of "net.newWebSocketServer".` | The method `server:addPeer` of a lobby server got a peer with another role. |
 | `A lobby server needs a peer with a "maxMessageSize" of 109407 or more, which the answer of a search takes at most, and this one has <size>.` | The session of the peer of `server:addPeer` takes smaller messages. |
 | `The peers of one lobby server need the same "maxMessageSize", and this one has <size> while the others have <size>.` | The session of the peer of `server:addPeer` takes a different largest message than the ones before it. |

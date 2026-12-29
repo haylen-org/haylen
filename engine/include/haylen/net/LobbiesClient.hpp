@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `fa1c67cf8ec07f1261e030344136d5166b611b52edb6aa7879d15dca34758fbb`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `128b32f77c05dbc9eef015d5d5115b2640856cfd9b6799c8c2c514657b5d536a`.
 #pragma once
 
 #include <cstdint>
@@ -67,6 +67,7 @@ class LobbiesClient final {
         double maxBytesPerSecond{};
         double maxFailedJoinsPerMinute{};
         double maxAddressFailedJoinsPerMinute{};
+        double greetingTimeout{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetLobbiesServerOptions toC(const ServerOptions& value) noexcept {
@@ -80,6 +81,7 @@ class LobbiesClient final {
             result.maxBytesPerSecond = value.maxBytesPerSecond;
             result.maxFailedJoinsPerMinute = value.maxFailedJoinsPerMinute;
             result.maxAddressFailedJoinsPerMinute = value.maxAddressFailedJoinsPerMinute;
+            result.greetingTimeout = value.greetingTimeout;
             return result;
         }
         [[nodiscard]] static ServerOptions fromC(const HaylenNetLobbiesServerOptions& value) noexcept {
@@ -91,6 +93,7 @@ class LobbiesClient final {
             result.maxBytesPerSecond = value.maxBytesPerSecond;
             result.maxFailedJoinsPerMinute = value.maxFailedJoinsPerMinute;
             result.maxAddressFailedJoinsPerMinute = value.maxAddressFailedJoinsPerMinute;
+            result.greetingTimeout = value.greetingTimeout;
             result.next = value.header.next;
             return result;
         }

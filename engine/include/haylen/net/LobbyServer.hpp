@@ -26,6 +26,7 @@ class LobbyServer final {
   public:
     // What one server takes: its lobbies, the members of each lobby, the lobbies that one player is in at once, the requests that a player makes in a second, where a search counts as ten, and the bytes that the server carries for a player in a second. A message or a signal counts its bytes and the data of a lobby its bytes for each member. The connections of the players keep to those bytes by themselves. A player that passes them for longer than a few seconds loses its signals and its messages without a guarantee, and leaves its lobby with a reliable message or new data.
     // The joins that name no lobby are counted for each player and for each address, so nobody finds a private lobby by trying invite codes over many connections. Both are the joins at once and those of a minute after, and the server then refuses every join until time makes room. The players behind one router or one proxy share an address.
+    // A connection that does not greet the server as a player within `greetingTimeout` seconds ends, so silent ones never fill the places of the peers.
     struct Options {
         std::uint32_t maxLobbies = 1000;
         std::uint32_t maxMembers = 64;
@@ -34,6 +35,7 @@ class LobbyServer final {
         double maxBytesPerSecond = 1048576.0;
         double maxFailedJoinsPerMinute = 10.0;
         double maxAddressFailedJoinsPerMinute = 60.0;
+        double greetingTimeout = 5.0;
     };
 
     // The players that are connected, the lobbies with all their members, and the bytes of the messages that the server carried between players since it started.
@@ -108,6 +110,9 @@ class LobbyServer final {
         std::unique_ptr<RateLimit> requests;
         std::unique_ptr<RateLimit> bytes;
         std::unique_ptr<RateLimit> failedJoins;
+
+        // When the server ends a player that has not greeted it yet or that it refused, which closes the connection itself once it read why.
+        double deadline = 0.0;
         bool greeted = false;
         bool refused = false;
         bool ended = false;
@@ -143,6 +148,7 @@ class LobbyServer final {
     void leave(ClientKey key, Client& client, std::uint32_t place);
     void refuse(ClientKey key, std::uint32_t place, LobbyRefusal refusal);
     void closeStation(Lobby& lobby, Member& member);
+    void endOverdue() noexcept;
     void removeEnded();
     void disconnect(ClientKey key) const;
 

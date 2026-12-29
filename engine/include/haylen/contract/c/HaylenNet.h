@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `db7b0438047059c9f4e1684ed716839b9907048c0bd31d532e997d113f3ee9f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `87b9a8093ee878f77a1e94d3d4893143bbcb32805a27095107d6f622444d0e3c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -467,6 +467,7 @@ typedef struct HaylenNetLobbiesServerOptions {
     double maxBytesPerSecond;
     double maxFailedJoinsPerMinute;
     double maxAddressFailedJoinsPerMinute;
+    double greetingTimeout;
 } HaylenNetLobbiesServerOptions;
 
 // The id of the type of `HaylenNetLobbiesServerOptions`, the hash of `haylen.net.Lobbies.ServerOptions`.

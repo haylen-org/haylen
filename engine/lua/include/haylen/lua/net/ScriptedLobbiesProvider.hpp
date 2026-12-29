@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d73cabda093a1c1ebcb26e8ce666d1464611c413891d866161bbaa8673e358d9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `039f83114c319ad56df768d9f6f61bdd43a7522d8041101eb464a490b0fe3904`.
 #pragma once
 
 #include <cstddef>
@@ -88,7 +88,7 @@ class ScriptedLobbiesProvider final : public haylen::net::LobbiesProvider, publi
     }
 
     static void pushNetLobbiesServerOptions(lua_State* L, const haylen::net::LobbiesClient::ServerOptions& value) {
-        lua_createtable(L, 0, 7);
+        lua_createtable(L, 0, 8);
         haylen::lua::Stack::push(L, value.maxLobbies);
         lua_setfield(L, -2, "maxLobbies");
         haylen::lua::Stack::push(L, value.maxMembers);
@@ -103,6 +103,8 @@ class ScriptedLobbiesProvider final : public haylen::net::LobbiesProvider, publi
         lua_setfield(L, -2, "maxFailedJoinsPerMinute");
         haylen::lua::Stack::push(L, value.maxAddressFailedJoinsPerMinute);
         lua_setfield(L, -2, "maxAddressFailedJoinsPerMinute");
+        haylen::lua::Stack::push(L, value.greetingTimeout);
+        lua_setfield(L, -2, "greetingTimeout");
     }
 
     static void pushNetSessionsIceServer(lua_State* L, const haylen::net::SessionsClient::IceServer& value) {

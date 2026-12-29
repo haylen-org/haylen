@@ -1687,7 +1687,8 @@
             {"name": "maxRequestsPerSecond", "type": "f64", "documentation": "The requests of one player in a second, 10 or more, where a search counts as ten, and 100 by default."},
             {"name": "maxBytesPerSecond", "type": "f64", "documentation": "The bytes that the server carries for one player in a second, 262144 or more, and 1048576 by default."},
             {"name": "maxFailedJoinsPerMinute", "type": "f64", "documentation": "The joins of one player that name no lobby, at once and then in each minute, 1 or more, and 10 by default."},
-            {"name": "maxAddressFailedJoinsPerMinute", "type": "f64", "documentation": "The same limit for all the players of one address together, 60 by default."}
+            {"name": "maxAddressFailedJoinsPerMinute", "type": "f64", "documentation": "The same limit for all the players of one address together, 60 by default."},
+            {"name": "greetingTimeout", "type": "f64", "documentation": "The seconds that a connection has to greet the server as a player before it ends, 5 for 0."}
           ]
         }
       ],

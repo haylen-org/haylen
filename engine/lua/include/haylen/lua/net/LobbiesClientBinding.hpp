@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f8029d24db277e42b7e712d42811beb600acca60e194b758d97f80a7922fcbe0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `da2c5f399fafacacac3bedcbd5798e415732726363ef2d1dcdaf4a6f88d8b5f3`.
 #pragma once
 
 #include <array>
@@ -87,6 +87,7 @@ class LobbiesClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "maxBytesPerSecond", [&] { result.maxBytesPerSecond = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "maxFailedJoinsPerMinute", [&] { result.maxFailedJoinsPerMinute = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "maxAddressFailedJoinsPerMinute", [&] { result.maxAddressFailedJoinsPerMinute = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "greetingTimeout", [&] { result.greetingTimeout = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }
 

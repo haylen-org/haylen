@@ -18,7 +18,7 @@
 
 namespace haylen::lua::net {
 
-// Makes a lobby server with `newLobbyServer({maxLobbies = count, maxMembers = count, maxLobbiesPerPlayer = count, maxRequestsPerSecond = number, maxBytesPerSecond = bytes, maxFailedJoinsPerMinute = number, maxAddressFailedJoinsPerMinute = number, owner = owner})`, which serves the peers that it is given until it closes or its owner ends, or the scripts of the app without one, whether or not a script holds it.
+// Makes a lobby server with `newLobbyServer({maxLobbies = count, maxMembers = count, maxLobbiesPerPlayer = count, maxRequestsPerSecond = number, maxBytesPerSecond = bytes, maxFailedJoinsPerMinute = number, maxAddressFailedJoinsPerMinute = number, greetingTimeout = seconds, owner = owner})`, which serves the peers that it is given until it closes or its owner ends, or the scripts of the app without one, whether or not a script holds it.
 int LobbyServerBinding::newLobbyServer(lua_State* L) {
     haylen::net::LobbyServer::Options options;
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kOptions});
@@ -30,6 +30,7 @@ int LobbyServerBinding::newLobbyServer(lua_State* L) {
         fields->read("maxBytesPerSecond", options.maxBytesPerSecond);
         fields->read("maxFailedJoinsPerMinute", options.maxFailedJoinsPerMinute);
         fields->read("maxAddressFailedJoinsPerMinute", options.maxAddressFailedJoinsPerMinute);
+        fields->read("greetingTimeout", options.greetingTimeout);
     }
 
     const int owner = lua::Owners::pushOwner(L, fields);

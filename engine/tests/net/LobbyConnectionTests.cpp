@@ -419,6 +419,28 @@ TEST_F(LobbyConnectionTest, DropsAPlayerThatBreaksTheProtocolAndKeepsTheOthers) 
     EXPECT_EQ(lobby->getState(), Lobby::State::Entered);
 }
 
+// Connections that never greet the server leave their places to the players, who stay however long they say nothing.
+TEST_F(LobbyConnectionTest, EndsTheConnectionsThatNeverGreet) {
+    Venue venue({});
+    LobbyConnection& connection = *venue.connect("Ana", false);
+    const Peer silent = venue.addClient();
+    const Peer refused = venue.addClient();
+    venue.run(10);
+    refused.send(1, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf(std::string_view("\x01\x00\x7F\x00", 4)));
+    venue.run(400);
+    EXPECT_EQ(venue.getServer().getStats().players, 3U);
+
+    venue.run(200);
+    EXPECT_EQ(venue.getServer().getStats().players, 1U);
+    EXPECT_EQ(connection.getState(), LobbyConnection::State::Connected);
+    for (const Peer* peer : {&silent, &refused}) {
+        std::vector<PeerHarness::Received> events;
+        PeerHarness::take(*peer, events);
+        ASSERT_FALSE(events.empty());
+        EXPECT_EQ(events.back().kind, Peer::EventKind::Left);
+    }
+}
+
 // The connection keeps to the rate of the server by itself, through what waits after a call that is refused too, and nothing is lost.
 TEST_F(LobbyConnectionTest, CarriesAllThatItTookAtTheRateOfTheServer) {
     Venue venue({.maxBytesPerSecond = LobbyServer::kMinBytesPerSecond});

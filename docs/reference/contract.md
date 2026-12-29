@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 525 of the contract.
+The engine follows version 526 of the contract.
 
 ## The context ai
 
@@ -11737,6 +11737,7 @@ What a server takes. A field of 0 takes the default that it names.
 | `maxBytesPerSecond` | `f64` | The bytes that the server carries for one player in a second, 262144 or more, and 1048576 by default. |
 | `maxFailedJoinsPerMinute` | `f64` | The joins of one player that name no lobby, at once and then in each minute, 1 or more, and 10 by default. |
 | `maxAddressFailedJoinsPerMinute` | `f64` | The same limit for all the players of one address together, 60 by default. |
+| `greetingTimeout` | `f64` | The seconds that a connection has to greet the server as a player before it ends, 5 for 0. |
 
 ### `haylen.net.Peers`
 

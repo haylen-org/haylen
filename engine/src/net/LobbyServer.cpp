@@ -37,6 +37,10 @@ std::shared_ptr<LobbyServer> LobbyServer::create(const Options& options) {
         throw std::invalid_argument("The options \"maxFailedJoinsPerMinute\" and \"maxAddressFailedJoinsPerMinute\" of a lobby server are numbers of 1 or more.");
     }
 
+    if (!std::isfinite(options.greetingTimeout) || options.greetingTimeout <= 0.0) {
+        throw std::invalid_argument("The option \"greetingTimeout\" of a lobby server is a number of seconds above 0.");
+    }
+
     return std::shared_ptr<LobbyServer>(new LobbyServer(options));
 }
 
@@ -79,6 +83,7 @@ bool LobbyServer::update(double time) {
         // clang-format on
     }
 
+    endOverdue();
     removeEnded();
     return heard;
 }
@@ -108,6 +113,7 @@ void LobbyServer::hear(ClientKey key, const Peer::Event& event) {
         client.bytes = std::make_unique<RateLimit>(RateLimit::withBurst(options.maxBytesPerSecond, options.maxBytesPerSecond * kBurstSeconds, now));
         client.failedJoins = std::make_unique<RateLimit>(RateLimit::withBurst(options.maxFailedJoinsPerMinute / kSecondsPerMinute, options.maxFailedJoinsPerMinute, now));
         client.address = event.address;
+        client.deadline = now + options.greetingTimeout;
         return;
     }
 
@@ -193,6 +199,7 @@ void LobbyServer::greet(ClientKey key, Client& client, std::uint32_t version, st
     client.name = std::move(name);
     if (version != LobbyProtocol::kVersion) {
         client.refused = true;
+        client.deadline = now + options.greetingTimeout;
         refuse(key, 0, LobbyRefusal::Version);
     }
 }
@@ -520,6 +527,13 @@ void LobbyServer::send(ClientKey key, Peer::Channel channel) {
 // The players keep to the rate by themselves, so the message that enters one tells it.
 std::uint32_t LobbyServer::getRate() const noexcept {
     return static_cast<std::uint32_t>(std::min(options.maxBytesPerSecond, static_cast<double>(std::numeric_limits<std::uint32_t>::max())));
+}
+
+void LobbyServer::endOverdue() noexcept {
+    for (auto& [key, client] : clients) {
+        const bool waits = !client.greeted || client.refused;
+        client.ended = client.ended || (waits && now >= client.deadline);
+    }
 }
 
 // A player that leaves tells the members of its lobbies, whose connections may turn out to have ended too, so the walk repeats until none ended.

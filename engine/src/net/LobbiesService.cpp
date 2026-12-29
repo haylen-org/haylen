@@ -88,6 +88,7 @@ LobbyServerClient LobbiesService::openServer(const LobbiesClient::ServerOptions&
     ContractArguments::set(settings.maxBytesPerSecond, options.maxBytesPerSecond);
     ContractArguments::set(settings.maxFailedJoinsPerMinute, options.maxFailedJoinsPerMinute);
     ContractArguments::set(settings.maxAddressFailedJoinsPerMinute, options.maxAddressFailedJoinsPerMinute);
+    ContractArguments::set(settings.greetingTimeout, options.greetingTimeout);
     std::shared_ptr<LobbyServer> server = ContractArguments::checked([&] { return plugin.createLobbyServer(settings); });
     servers.push_back(std::make_unique<HeldServer>(*this, std::move(server)));
     return servers.back()->getClient();
