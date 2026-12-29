@@ -233,7 +233,7 @@ TEST_F(ContractAssetsTest, AReplacementLoadsInThePlaceOfATypeOfAPluginUntilItIsR
     EXPECT_EQ(getLines(assets.load<std::shared_ptr<ContractAsset>>("c-notes.note", "notes/two.note")->getValue()), 2);
 }
 
-TEST_F(ContractAssetsTest, RefusesAReplacementOfATypeOfTheEngineOrOfNoType) {
+TEST_F(ContractAssetsTest, RefusesAReplacementThatMakesAnotherKindOfObjectOrOfNoType) {
     fixture.frames(1);
     const auto types = fixture.engine().getClient<TypesClient>();
     for (const std::string_view name : {"json", "c-notes.memo"}) {
