@@ -637,6 +637,23 @@ bool RendererState2D::reachesInto(const FadeEdge2D& edge, const math::Rect2D& ar
     return least < 1.0F;
 }
 
+bool RendererState2D::isFaded(const DrawItem2D& item, std::span<const GpuInstance2D> data) const noexcept {
+    const bool shape = item.program == Program2D::Shape;
+    if (!shape && item.program != Program2D::Sprite) {
+        return true;
+    }
+
+    const auto [begin, count] = fades[item.fade - 1U];
+    for (const FadeEdge2D& edge : std::span(fadeEdges).subspan(begin, count)) {
+        const FadeEdge2D local = edge.through(item.transform);
+        if (std::ranges::any_of(data, [&local, shape](const GpuInstance2D& instance) { return reachesInto(local, shape ? instance.getShapeBounds() : instance.getBounds()); })) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 std::uint32_t RendererState2D::getShade(Program2D program, const DrawOrder2D& order, std::span<const graphics::Texture> textures) {
     if (!(order.specular >= 0.0F && order.emission >= 0.0F)) {
         throw std::invalid_argument("A draw needs a specular strength and an emission of zero or more.");
@@ -848,6 +865,9 @@ DrawItem2D& RendererState2D::addInstances(Program2D program, const DrawOrder2D& 
     }
 
     item.even = program == Program2D::Shape && std::ranges::all_of(data, &GpuInstance2D::isEvenShape);
+    if (item.fade != 0 && !isFaded(item, data)) {
+        item.fade = 0;
+    }
 
     if (program != Program2D::Shape && program != Program2D::Box && program != Program2D::BoxShadow) {
         stats.sprites += program == Program2D::Recolor || program == Program2D::Effect || program == Program2D::GradientText ? data.size() / 2 : data.size();

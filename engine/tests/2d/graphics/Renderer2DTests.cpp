@@ -1381,6 +1381,27 @@ TEST(Renderer2DTest, FadesDrawsAlongTheEdgesThatReachIntoTheirClip) {
     EXPECT_THROW(state.pushFade({}, {.length = -1.0F}), std::invalid_argument);
 }
 
+// Content in the middle of an area that scrolls lies where the fade of its edges keeps everything, so it draws without the fade, wherever its transform moves it from, and only what an edge reaches fades.
+TEST(Renderer2DTest, FadesOnlyTheDrawsThatAnEdgeReaches) {
+    test::EngineFixture fixture;
+    RendererState2D state(fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::graphics2d::Renderer2D>());
+    state.pushFade({0.0F, 0.0F, 100.0F, 200.0F}, {.length = 20.0F, .top = 1.0F, .bottom = 1.0F});
+
+    DrawItem2D item{.program = Program2D::Shape, .fade = state.getFade(0)};
+    const auto fades = [&state, &item](float top) {
+        const std::array<GpuInstance2D, 1> data{GpuInstance2D::makeShape({.bounds = {10.0F, top, 80.0F, 40.0F}}, 1.0F)};
+        return state.isFaded(item, data);
+    };
+    EXPECT_FALSE(fades(80.0F));
+    EXPECT_TRUE(fades(0.0F));
+    EXPECT_TRUE(fades(15.0F));
+    EXPECT_TRUE(fades(150.0F));
+
+    item.transform = math::Transform2D::translation({0.0F, 100.0F});
+    EXPECT_FALSE(fades(-40.0F));
+    EXPECT_TRUE(fades(80.0F));
+}
+
 // Nested fades multiply, so a draw inside a horizontal list on a vertical page takes the edges of both, and goes back to the edges of the page once the list ends. A draw takes at most the edges the GPU holds.
 TEST(Renderer2DTest, CombinesTheEdgesOfNestedFades) {
     test::EngineFixture fixture;

@@ -399,6 +399,9 @@ struct RendererState2D {
     // Returns the fade that a draw with the clip takes, 0 when no open edge reaches into the clip, which throws `std::length_error` when more than `Renderer2D::kMaxFadeEdges` do.
     [[nodiscard]] std::uint32_t getFade(std::uint32_t clip);
 
+    // Tells whether an edge of the fade of a draw reaches into one of its quads. A draw of sprites or shapes that lies where the fade keeps everything, such as the content in the middle of an area that scrolls, takes no fade and draws with the small programs.
+    [[nodiscard]] bool isFaded(const DrawItem2D& item, std::span<const GpuInstance2D> data) const noexcept;
+
     // The standing y is the point a y-sorted canvas sorts the draw by, which the transform of the draw moves, and a draw of the batch program names every texture of its batch, the first one being the texture of the draw.
     DrawItem2D& addItem(Program2D program, const DrawOrder2D& order, graphics::TextureResource* texture, float standingY, std::span<const graphics::Texture> textures = {});
 
