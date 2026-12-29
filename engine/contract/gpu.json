@@ -351,10 +351,10 @@
       "name": "Wrap",
       "documentation": "How a sampler reads coordinates outside the image.",
       "values": [
-        {"name": "clampToEdge", "documentation": "The texel at the edge."},
+        {"name": "clamp", "documentation": "The texel at the edge."},
         {"name": "repeat", "documentation": "The image again."},
-        {"name": "mirroredRepeat", "documentation": "The image again, mirrored every other time."},
-        {"name": "clampToBorder", "documentation": "The border color of the sampler, on a device with `borderColors`."}
+        {"name": "mirror", "documentation": "The image again, mirrored every other time."},
+        {"name": "border", "documentation": "The border color of the sampler, on a device with `borderColors`."}
       ]
     },
     {
@@ -461,8 +461,8 @@
       ]
     },
     {
-      "name": "ReadbackLayout",
-      "documentation": "The layout of the pixels of a copy of an image, red, green, blue and alpha in that order.",
+      "name": "PixelLayout",
+      "documentation": "The layout of pixels in memory, red, green, blue and alpha in that order.",
       "values": [
         {"name": "rgba8", "documentation": "Four bytes a pixel, which clamp each channel to the range from 0 to 1."},
         {"name": "rgbaFloat", "documentation": "Four floats of 32 bits a pixel, which keep each channel as the format stores it."}
@@ -970,7 +970,7 @@
             {"name": "maxAnisotropy", "type": "i32", "documentation": "The most samples of anisotropic filtering, 1 for none."},
             {"name": "compares", "type": "bool", "documentation": "Whether it compares a depth."},
             {"name": "compare", "type": "enum<CompareFunction>", "documentation": "The comparison of a sampler that compares."},
-            {"name": "borderColor", "type": "enum<BorderColor>", "documentation": "The color that `clampToBorder` reads."},
+            {"name": "borderColor", "type": "enum<BorderColor>", "documentation": "The color that `border` reads."},
             {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
             {"name": "kept", "type": "handle<Sampler>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
           ]
@@ -2175,7 +2175,7 @@
             {"name": "image", "type": "handle<Image>", "documentation": "The image."},
             {"name": "width", "type": "i32", "documentation": "The width of the region."},
             {"name": "height", "type": "i32", "documentation": "The height of the region."},
-            {"name": "layout", "type": "enum<ReadbackLayout>", "documentation": "The layout of the pixels."}
+            {"name": "layout", "type": "enum<PixelLayout>", "documentation": "The layout of the pixels."}
           ],
           "returns": {"type": "object<GraphicsReadback>", "documentation": "The copy, which the caller releases."}
         },

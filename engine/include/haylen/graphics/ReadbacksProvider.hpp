@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `343c5b561ebaf42433bcf3a94ed2d267593924994d81d06353fde8d6ec731093`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `ba7ea9c4ec890b5171ae7adebd204c75990ff04e790dd6347bf953118c39b4d8`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/gpu/PixelLayout.hpp"
 #include "haylen/graphics/ReadbacksClient.hpp"
 
 namespace haylen::graphics {
@@ -44,7 +45,7 @@ class ReadbacksProvider {
     virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
     virtual void readTexture(HaylenHandle texture, const ReadbacksClient::Layer& layer, HaylenOwner owner, HaylenCallback read) = 0;
-    virtual void readTarget(HaylenHandle target, ReadbacksClient::Values values, HaylenOwner owner, HaylenCallback read) = 0;
+    virtual void readTarget(HaylenHandle target, haylen::gpu::PixelLayout layout, HaylenOwner owner, HaylenCallback read) = 0;
 
   protected:
     ReadbacksProvider() = default;
@@ -66,13 +67,13 @@ class ReadbacksProvider {
         // clang-format on
     }
 
-    static HaylenResult readTargetEntry(void* self, HaylenHandle target, uint32_t values, HaylenOwner owner, HaylenCallback read, HaylenError* error) noexcept {
+    static HaylenResult readTargetEntry(void* self, HaylenHandle target, uint32_t layout, HaylenOwner owner, HaylenCallback read, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ReadbacksClient::kName, "readTarget", {}}, [&]() noexcept {
             haylen::core::ContractArguments::release(read);
         }, [&](auto& handed) {
             handed.pass();
-            static_cast<ReadbacksProvider*>(self)->readTarget(target, static_cast<ReadbacksClient::Values>(values), owner, read);
+            static_cast<ReadbacksProvider*>(self)->readTarget(target, static_cast<haylen::gpu::PixelLayout>(layout), owner, read);
         });
         // clang-format on
     }

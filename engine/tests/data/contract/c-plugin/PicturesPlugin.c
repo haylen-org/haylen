@@ -147,7 +147,7 @@ static HaylenResult picturesReadTarget(void* self, HaylenError* error) {
     PicturesState* state = (PicturesState*)self;
     const HaylenGraphicsReadbacksTable* readbacks = (const HaylenGraphicsReadbacksTable*)state->readbacks.table;
     const HaylenCallback receive = {picturesReceive, state, NULL};
-    return readbacks->readTarget(state->readbacks.self, state->target, HAYLEN_GRAPHICS_READBACKS_VALUES_BYTES, state->owner, receive, error);
+    return readbacks->readTarget(state->readbacks.self, state->target, HAYLEN_GPU_PIXEL_LAYOUT_RGBA8, state->owner, receive, error);
 }
 
 static uint32_t picturesGetReads(void* self) {

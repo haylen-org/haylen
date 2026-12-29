@@ -35,7 +35,7 @@ void SamplerRules::checkBound(const Description& sampler, Device::SamplerType sl
 }
 
 bool SamplerRules::readsBorder(const Device::SamplerDesc& desc) noexcept {
-    return desc.wrapU == Device::Wrap::ClampToBorder || desc.wrapV == Device::Wrap::ClampToBorder || desc.wrapW == Device::Wrap::ClampToBorder;
+    return desc.wrapU == Device::Wrap::Border || desc.wrapV == Device::Wrap::Border || desc.wrapW == Device::Wrap::Border;
 }
 
 } // namespace haylen::gpu

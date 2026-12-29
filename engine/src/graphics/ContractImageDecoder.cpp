@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractStruct.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "varn/dataview/DataView.h"
@@ -35,13 +36,12 @@ bool ContractImageDecoder::recognizes(std::span<const std::uint8_t> encoded) con
 
 ImageDecoder::Size ContractImageDecoder::measure(std::span<const std::uint8_t> encoded, std::string_view) const {
     const ImageDecoderClient::Size size = calls->run([&] { return client.measure(std::as_bytes(encoded)); });
-    const Pixels pixels = size.pixels == ImageDecoderClient::Pixels::RgbaFloat ? Pixels::RgbaFloat : Pixels::Rgba8;
-    return {.width = size.width, .height = size.height, .pixels = pixels};
+    return {.width = size.width, .height = size.height, .layout = core::ContractEnums::convert<gpu::PixelLayout>(size.layout, "layout of pixels")};
 }
 
 ImageDecoder::Decoded ContractImageDecoder::decode(std::span<const std::uint8_t> encoded, const Size& size, std::string_view) const {
     const std::size_t values = static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height) * 4U;
-    if (size.pixels == Pixels::RgbaFloat) {
+    if (size.layout == gpu::PixelLayout::RgbaFloat) {
         std::vector<float> light(values);
         const varn::dataview::DataView view = varn::dataview::DataView::wrap(light.data(), light.size() * sizeof(float), {});
         calls->run([&] { client.decode(std::as_bytes(encoded), view.handle()); });

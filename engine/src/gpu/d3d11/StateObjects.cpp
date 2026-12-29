@@ -234,13 +234,13 @@ D3D11_DEPTH_STENCILOP_DESC StateObjects::toStencilFace(const Device::StencilFace
 
 D3D11_TEXTURE_ADDRESS_MODE StateObjects::toAddress(Device::Wrap wrap) noexcept {
     switch (wrap) {
-    case Device::Wrap::ClampToEdge:
+    case Device::Wrap::Clamp:
         return D3D11_TEXTURE_ADDRESS_CLAMP;
     case Device::Wrap::Repeat:
         return D3D11_TEXTURE_ADDRESS_WRAP;
-    case Device::Wrap::MirroredRepeat:
+    case Device::Wrap::Mirror:
         return D3D11_TEXTURE_ADDRESS_MIRROR;
-    case Device::Wrap::ClampToBorder:
+    case Device::Wrap::Border:
         return D3D11_TEXTURE_ADDRESS_BORDER;
     }
 

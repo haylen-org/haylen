@@ -455,7 +455,7 @@ void ContractDevice::removeSurface(int surface) {
     surfaces.erase(surface);
 }
 
-std::unique_ptr<Device::Readback> ContractDevice::readImage(Image image, int width, int height, ReadbackLayout layout) {
+std::unique_ptr<Device::Readback> ContractDevice::readImage(Image image, int width, int height, PixelLayout layout) {
     const std::size_t bytes = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * PixelConverter::getPixelBytes(layout);
     return std::make_unique<ContractReadback>(client.readImage(image.id, width, height, layout), bytes);
 }

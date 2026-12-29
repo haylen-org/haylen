@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 564 of the contract.
+The engine follows version 565 of the contract.
 
 ## The context ai
 
@@ -4460,10 +4460,10 @@ How a sampler reads coordinates outside the image.
 
 | Value | Description |
 | --- | --- |
-| `clampToEdge` | The texel at the edge. |
+| `clamp` | The texel at the edge. |
 | `repeat` | The image again. |
-| `mirroredRepeat` | The image again, mirrored every other time. |
-| `clampToBorder` | The border color of the sampler, on a device with `borderColors`. |
+| `mirror` | The image again, mirrored every other time. |
+| `border` | The border color of the sampler, on a device with `borderColors`. |
 
 #### The enum `BorderColor` of gpu
 
@@ -4579,9 +4579,9 @@ How far a device came with a pipeline.
 | `compiling` | It compiles in the background. |
 | `failed` | Its compilation failed, after the device logged why. |
 
-#### The enum `ReadbackLayout` of gpu
+#### The enum `PixelLayout` of gpu
 
-The layout of the pixels of a copy of an image, red, green, blue and alpha in that order.
+The layout of pixels in memory, red, green, blue and alpha in that order.
 
 | Value | Description |
 | --- | --- |
@@ -4869,7 +4869,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `attachSurface(surface: struct<Surface>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Takes the new window after `detachSurface`. A device of OpenGL, OpenGL ES or WebGL2 keeps its objects in the context of the first window, so the new one names the same context. |
 | `addSurface(surface: struct<Surface>)` | `i32` | `frame` | `failed`, `invalid`, `unsupported` | Makes a swapchain on a surface beyond the window, such as a window on another display, with the formats and samples of the swapchain of the window. |
 | `removeSurface(surface: i32)` | Nothing | `frame` | `failed`, `invalid` | Lets go of a surface that `addSurface` made. |
-| `readImage(image: handle<Image>, width: i32, height: i32, layout: enum<ReadbackLayout>)` | `object<GraphicsReadback>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Starts copying a region of the first mip level and layer of a render target, from its top row and its first column, after the frame that renders it was committed. |
+| `readImage(image: handle<Image>, width: i32, height: i32, layout: enum<PixelLayout>)` | `object<GraphicsReadback>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Starts copying a region of the first mip level and layer of a render target, from its top row and its first column, after the frame that renders it was committed. |
 | `readBuffer(buffer: handle<Buffer>, offset: u64, size: u64)` | `object<GraphicsReadback>` | `frame` | `failed`, `invalid`, `stale` | Starts copying a range of a buffer that is a copy source, outside a pass and after the frame that wrote it was committed. |
 | `getCaptureSupport()` | `struct<CaptureSupport>` | `frame` | `failed` | Returns the tool that captures the frames of the device, which the process loads before the device exists. |
 | `getDynamicRange()` | `struct<DynamicRange>` | `frame` | `failed` | Returns the range of the swapchains of the device. |
@@ -5016,7 +5016,7 @@ A sampler to make.
 | `maxAnisotropy` | `i32` | The most samples of anisotropic filtering, 1 for none. |
 | `compares` | `bool` | Whether it compares a depth. |
 | `compare` | `enum<CompareFunction>` | The comparison of a sampler that compares. |
-| `borderColor` | `enum<BorderColor>` | The color that `clampToBorder` reads. |
+| `borderColor` | `enum<BorderColor>` | The color that `border` reads. |
 | `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
 | `kept` | `handle<Sampler>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
 
@@ -5838,15 +5838,6 @@ In Lua: Decoders read files on the threads of the workers, where Lua never runs,
 | `measure(file: bytes)` | `struct<Size>` | `any` | `failed` | Reads the size that the header of a file that the decoder recognized declares, without decoding a pixel, failing with `failed` for a header that does not read. |
 | `decode(file: bytes, target: view)` | Nothing | `any` | `failed` | Decodes a file whose size `measure` read into the view, from the top row and the left pixel, failing with `failed` for data that does not decode. The engine calls it only once it checked the size against the largest side that the caller of the decode allows. |
 
-#### The enum `ImageDecoder.Pixels` of graphics
-
-What the pixels of a decoded image hold.
-
-| Value | Description |
-| --- | --- |
-| `rgba8` | Colors of sRGB with straight alpha, four bytes for each pixel. |
-| `rgbaFloat` | The linear light of an image of high dynamic range, four 32-bit floats for each pixel, which only a texture keeps. |
-
 #### The struct `ImageDecoder.Extension` of graphics
 
 One extension of the files of the format.
@@ -5863,7 +5854,7 @@ The size of the image that the header of a file declares.
 | --- | --- | --- |
 | `width` | `i32` | The width in pixels. |
 | `height` | `i32` | The height in pixels. |
-| `pixels` | `enum<Pixels>` | What the pixels of the image hold. |
+| `layout` | `enum<gpu.PixelLayout>` | What the pixels of the image hold. |
 
 ### `haylen.graphics.OutputTap`
 
@@ -6085,17 +6076,6 @@ How a lookup reads a texture between its pixels.
 | `nearest` | The nearest pixel, which keeps hard pixels. |
 | `linear` | A blend of the pixels around it. |
 
-#### The enum `Textures.Wrap` of graphics
-
-What a lookup reads outside a texture along an axis.
-
-| Value | Description |
-| --- | --- |
-| `clamp` | The pixels of the edge. |
-| `repeat` | The texture again. |
-| `mirror` | The texture again, mirrored in every other repeat. |
-| `border` | The border color, on a device that has border colors. |
-
 #### The enum `Textures.ColorSpace` of graphics
 
 What the values of a texture are.
@@ -6153,9 +6133,9 @@ How a texture samples and what the engine keeps of it. A struct of zeros is the 
 | `filter` | `enum<Filter>` | The filter of a texture drawn at its size or larger, `nearest` for `automatic`. |
 | `minFilter` | `enum<Filter>` | The filter of a texture drawn smaller than its size, the one of `filter` for `automatic`. |
 | `mipFilter` | `enum<Filter>` | The filter between two mip levels, the one of `filter` for `automatic`. |
-| `wrapU` | `enum<Wrap>` | What a lookup reads past the left and the right edge. |
-| `wrapV` | `enum<Wrap>` | What a lookup reads past the top and the bottom edge. |
-| `wrapW` | `enum<Wrap>` | What a lookup reads past the first and the last slice of a volume. |
+| `wrapU` | `enum<gpu.Wrap>` | What a lookup reads past the left and the right edge. |
+| `wrapV` | `enum<gpu.Wrap>` | What a lookup reads past the top and the bottom edge. |
+| `wrapW` | `enum<gpu.Wrap>` | What a lookup reads past the first and the last slice of a volume. |
 | `borderColor` | `enum<gpu.BorderColor>` | The color of the wrap `border`. |
 | `mipmaps` | `enum<Mipmaps>` | Whether the texture keeps smaller levels. |
 | `anisotropy` | `u32` | The most samples along the longer side of a texture that tilts away, or 0 for the most of the device where every filter is linear and the texture keeps mipmaps, and one otherwise. |
@@ -6279,16 +6259,7 @@ In Lua: Scripts read pixels with `graphics.readTextureAsync` and `graphics.readT
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `readTexture(texture: handle<Textures.Texture>, layer: struct<Layer>, owner: owner, read: callback<Pixels>)` | Nothing | `frame` | `invalid`, `unsupported`, `stale` | Reads one layer of one mip level of a texture. It fails with `invalid` for a level or a layer that the texture lacks and for a format that has no colors to read. |
-| `readTarget(target: handle<RenderTargets.RenderTarget>, values: enum<Values>, owner: owner, read: callback<Pixels>)` | Nothing | `frame` | `invalid`, `stale` | Reads the first color of a render target. It fails with `invalid` for a target of `importImages`. |
-
-#### The enum `Readbacks.Values` of graphics
-
-The values that a read returns.
-
-| Value | Description |
-| --- | --- |
-| `bytes` | Colors of four bytes, red, green, blue and alpha. The colors of a render target come out straight, without the alpha that canvases multiply into them. |
-| `light` | Four floats of 32 bits for each pixel as the format holds them, such as light above 1. |
+| `readTarget(target: handle<RenderTargets.RenderTarget>, layout: enum<gpu.PixelLayout>, owner: owner, read: callback<Pixels>)` | Nothing | `frame` | `invalid`, `stale` | Reads the first color of a render target. It fails with `invalid` for a target of `importImages`. |
 
 #### The enum `Readbacks.Outcome` of graphics
 
@@ -6307,7 +6278,7 @@ The part of a texture that a read copies.
 | --- | --- | --- |
 | `mipLevel` | `u32` | The mip level. |
 | `layer` | `u32` | The layer of an array, the face of a cube or the slice of a volume. |
-| `values` | `enum<Values>` | The values that the callback receives. |
+| `layout` | `enum<gpu.PixelLayout>` | The layout of the pixels that the callback receives: `rgba8` gives colors of four bytes, and `rgbaFloat` the values as the format holds them, such as light above 1. |
 
 #### The struct `Readbacks.Pixels` of graphics
 
@@ -6318,7 +6289,7 @@ How a read ended, with the pixels that it brought.
 | `outcome` | `enum<Outcome>` | How it ended. |
 | `width` | `u32` | The width in pixels. |
 | `height` | `u32` | The height in pixels. |
-| `values` | `enum<Values>` | What the pixels hold. |
+| `layout` | `enum<gpu.PixelLayout>` | The layout of the pixels. |
 | `pixels` | `bytes` | The pixels, the rows from the top without a gap between them, which stay valid while the callback runs. |
 | `message` | `string` | The sentence of a read that did not complete, or an empty text. |
 
@@ -16349,18 +16320,6 @@ What the pointer is.
 | `touch` | A finger. |
 | `pen` | A pen. |
 
-#### The enum `NativeView.PointerButton` of platform
-
-The button of the mouse that a press or a release names.
-
-| Value | Description |
-| --- | --- |
-| `left` | The left button, which a finger and a pen also press. |
-| `right` | The right button. |
-| `middle` | The middle button. |
-| `back` | The back button at the side of a mouse. |
-| `forward` | The forward button at the side of a mouse. |
-
 #### The enum `NativeView.FocusEntry` of platform
 
 Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.
@@ -16391,7 +16350,7 @@ A pointer over the node of a view, in framebuffer pixels from the top left of th
 | `device` | `enum<PointerDevice>` | What the pointer is. |
 | `id` | `u64` | The id of the pointer among those of its device, which is 0 for the mouse. |
 | `position` | `vec2` | Where the pointer is. |
-| `button` | `enum<PointerButton>` | The button that went down or up. |
+| `button` | `enum<EventQueue.MouseButton>` | The button that went down or up, `left` for a finger and a pen. |
 | `scroll` | `vec2` | How far a wheel scrolled in steps, or a trackpad in points of the screen, with positive values toward the top and the left. |
 | `precise` | `bool` | Whether the scroll comes from a trackpad or another precise device. |
 | `modifiers` | `struct<Modifiers>` | The modifier keys held down. |
@@ -17140,22 +17099,13 @@ In Lua: The engine shows the turn screen of the platform by itself while the win
 | `show(request: struct<Request>)` | Nothing | `frame` | `unsupported` | Covers the window with the screen, which takes the input of the pointer and the touches until it hides, or replaces what it shows. |
 | `hide()` | Nothing | `frame` | None | Removes the screen from the window. |
 
-#### The enum `TurnScreen.Orientation` of platform
-
-The orientation that the person turns the device to.
-
-| Value | Description |
-| --- | --- |
-| `landscape` | The device lies on its long side. |
-| `portrait` | The device stands upright. |
-
 #### The struct `TurnScreen.Request` of platform
 
 What the screen shows.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `orientation` | `enum<Orientation>` | The orientation of the app, which the person turns the device to. |
+| `orientation` | `enum<DeviceScreen.Orientation>` | The orientation of the app, which the person turns the device to, `landscape` or `portrait`. |
 | `background` | `color` | The background of the splash of the app. |
 | `darkBackground` | `color` | The background while the system uses dark colors, which is the background for an app without one of its own. |
 

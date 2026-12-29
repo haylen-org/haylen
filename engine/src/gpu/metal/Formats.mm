@@ -447,13 +447,13 @@ MTLSamplerMipFilter Formats::toMipFilter(gpu::Device::Filter filter) noexcept {
 MTLSamplerAddressMode Formats::toAddressMode(gpu::Device::Wrap wrap) noexcept {
     using Wrap = gpu::Device::Wrap;
     switch (wrap) {
-    case Wrap::ClampToEdge:
+    case Wrap::Clamp:
         return MTLSamplerAddressModeClampToEdge;
     case Wrap::Repeat:
         return MTLSamplerAddressModeRepeat;
-    case Wrap::MirroredRepeat:
+    case Wrap::Mirror:
         return MTLSamplerAddressModeMirrorRepeat;
-    case Wrap::ClampToBorder:
+    case Wrap::Border:
         return MTLSamplerAddressModeClampToBorderColor;
     }
 

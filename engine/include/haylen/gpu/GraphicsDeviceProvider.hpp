@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `dcd68e385107d96267ae3719033d9be2618cce19df87d0c1af298473527180d1`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `5d1e885fa24c6475b27f6081af45891e61e5cdf827c8d77c5dea7dc137c5d27b`.
 #pragma once
 
 #include <cstddef>
@@ -24,7 +24,7 @@
 #include "haylen/gpu/NativeInteropClient.hpp"
 #include "haylen/gpu/PipelineState.hpp"
 #include "haylen/gpu/PixelFormat.hpp"
-#include "haylen/gpu/ReadbackLayout.hpp"
+#include "haylen/gpu/PixelLayout.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 
@@ -143,7 +143,7 @@ class GraphicsDeviceProvider {
     virtual void attachSurface(const GraphicsDeviceClient::Surface& surface) = 0;
     [[nodiscard]] virtual std::int32_t addSurface(const GraphicsDeviceClient::Surface& surface) = 0;
     virtual void removeSurface(std::int32_t surface) = 0;
-    [[nodiscard]] virtual GraphicsReadbackClient readImage(HaylenHandle image, std::int32_t width, std::int32_t height, ReadbackLayout layout) = 0;
+    [[nodiscard]] virtual GraphicsReadbackClient readImage(HaylenHandle image, std::int32_t width, std::int32_t height, PixelLayout layout) = 0;
     [[nodiscard]] virtual GraphicsReadbackClient readBuffer(HaylenHandle buffer, std::uint64_t offset, std::uint64_t size) = 0;
     [[nodiscard]] virtual GraphicsDeviceClient::CaptureSupport getCaptureSupport() = 0;
     [[nodiscard]] virtual GraphicsDeviceClient::DynamicRange getDynamicRange() = 0;
@@ -597,7 +597,7 @@ class GraphicsDeviceProvider {
     }
 
     static HaylenResult readImageEntry(void* self, HaylenHandle image, int32_t width, int32_t height, uint32_t layout, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GraphicsDeviceClient::kName, "readImage", {}}, [&] { *result = static_cast<GraphicsDeviceProvider*>(self)->readImage(image, width, height, static_cast<ReadbackLayout>(layout)).getObject(); });
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GraphicsDeviceClient::kName, "readImage", {}}, [&] { *result = static_cast<GraphicsDeviceProvider*>(self)->readImage(image, width, height, static_cast<PixelLayout>(layout)).getObject(); });
     }
 
     static HaylenResult readBufferEntry(void* self, HaylenHandle buffer, uint64_t offset, uint64_t size, HaylenObject* result, HaylenError* error) noexcept {

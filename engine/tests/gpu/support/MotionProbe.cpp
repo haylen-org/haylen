@@ -27,7 +27,7 @@ std::vector<float> MotionProbe::read(EngineFixture& fixture) const {
     }
 
     const std::size_t count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
-    const std::unique_ptr<gpu::Device::Readback> copy = fixture.engine().getGraphics().getGpu().readImage(motion, width, height, gpu::Device::ReadbackLayout::RgbaFloat);
+    const std::unique_ptr<gpu::Device::Readback> copy = fixture.engine().getGraphics().getGpu().readImage(motion, width, height, gpu::Device::PixelLayout::RgbaFloat);
     std::optional<std::vector<std::uint8_t>> bytes;
     // clang-format off
     const bool finished = fixture.frameUntil([&copy, &bytes] {

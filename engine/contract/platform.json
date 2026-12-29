@@ -295,17 +295,6 @@
           ]
         },
         {
-          "name": "PointerButton",
-          "documentation": "The button of the mouse that a press or a release names.",
-          "values": [
-            {"name": "left", "documentation": "The left button, which a finger and a pen also press."},
-            {"name": "right", "documentation": "The right button."},
-            {"name": "middle", "documentation": "The middle button."},
-            {"name": "back", "documentation": "The back button at the side of a mouse."},
-            {"name": "forward", "documentation": "The forward button at the side of a mouse."}
-          ]
-        },
-        {
           "name": "FocusEntry",
           "documentation": "Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.",
           "values": [
@@ -333,7 +322,7 @@
             {"name": "device", "type": "enum<PointerDevice>", "documentation": "What the pointer is."},
             {"name": "id", "type": "u64", "documentation": "The id of the pointer among those of its device, which is 0 for the mouse."},
             {"name": "position", "type": "vec2", "documentation": "Where the pointer is."},
-            {"name": "button", "type": "enum<PointerButton>", "documentation": "The button that went down or up."},
+            {"name": "button", "type": "enum<EventQueue.MouseButton>", "documentation": "The button that went down or up, `left` for a finger and a pen."},
             {"name": "scroll", "type": "vec2", "documentation": "How far a wheel scrolled in steps, or a trackpad in points of the screen, with positive values toward the top and the left."},
             {"name": "precise", "type": "bool", "documentation": "Whether the scroll comes from a trackpad or another precise device."},
             {"name": "modifiers", "type": "struct<Modifiers>", "documentation": "The modifier keys held down."}
@@ -1532,22 +1521,12 @@
       "documentation": "The screen that asks the person to turn the device, on a platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS always does and Android does on large screens. While the system leaves the shape of the window free, the engine fits the design of an app of one orientation into a window of the other shape, and covers the window with this screen while such a window fills its screen, where only turning the device gives the app its shape.",
       "lua": {"reason": "The engine shows the turn screen of the platform by itself while the window of an app of one orientation takes the other shape, and scripts read the orientation and the shape of the window through `haylen.window`."},
       "absent": "The windows of this platform take the orientations of the app, as the windows of phones do, so the person never turns the device to give a window the shape of the app.",
-      "enums": [
-        {
-          "name": "Orientation",
-          "documentation": "The orientation that the person turns the device to.",
-          "values": [
-            {"name": "landscape", "documentation": "The device lies on its long side."},
-            {"name": "portrait", "documentation": "The device stands upright."}
-          ]
-        }
-      ],
       "structs": [
         {
           "name": "Request",
           "documentation": "What the screen shows.",
           "fields": [
-            {"name": "orientation", "type": "enum<Orientation>", "documentation": "The orientation of the app, which the person turns the device to."},
+            {"name": "orientation", "type": "enum<DeviceScreen.Orientation>", "documentation": "The orientation of the app, which the person turns the device to, `landscape` or `portrait`."},
             {"name": "background", "type": "color", "documentation": "The background of the splash of the app."},
             {"name": "darkBackground", "type": "color", "documentation": "The background while the system uses dark colors, which is the background for an app without one of its own."}
           ]

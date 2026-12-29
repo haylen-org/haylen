@@ -23,7 +23,7 @@ bool TurnScreen::isWindowFillingScreen() noexcept {
 // The text takes black or white, whichever reads better on each background.
 void TurnScreen::show(const TurnScreenClient::Request& value) {
     const math::Color& dark = value.darkBackground;
-    const jint orientation = value.orientation == TurnScreenClient::Orientation::Portrait ? 1 : 0;
+    const jint orientation = value.orientation == DeviceScreenClient::Orientation::Portrait ? 1 : 0;
     jni->call(showMethod, {{.i = orientation}, {.i = toArgb(value.background)}, {.i = toArgb(value.background.getContrastingColor())}, {.i = toArgb(dark)}, {.i = toArgb(dark.getContrastingColor())}});
 }
 

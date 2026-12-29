@@ -149,9 +149,9 @@ std::size_t Readbacks::countCopies(const PendingRead& read) noexcept {
     return read.pixels == Pixels::FloatBits ? kChannels : 1;
 }
 
-gpu::Device::ReadbackLayout Readbacks::getLayout(const PendingRead& read) noexcept {
+gpu::Device::PixelLayout Readbacks::getLayout(const PendingRead& read) noexcept {
     const bool floats = read.pixels != Pixels::FloatBits && std::holds_alternative<Device::LightReadCallback>(read.done);
-    return floats ? gpu::Device::ReadbackLayout::RgbaFloat : gpu::Device::ReadbackLayout::Rgba8;
+    return floats ? gpu::Device::PixelLayout::RgbaFloat : gpu::Device::PixelLayout::Rgba8;
 }
 
 // Pixels become an image of straight colors, and light keeps its floats as they are, each with its top row first. The workers take the bytes alone, since a copy is an object of the device, which ends on the frame thread.

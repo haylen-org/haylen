@@ -10,18 +10,18 @@
 
 namespace haylen::gpu {
 
-std::size_t PixelConverter::getPixelBytes(Device::ReadbackLayout layout) noexcept {
-    return layout == Device::ReadbackLayout::RgbaFloat ? sizeof(Channels) : 4;
+std::size_t PixelConverter::getPixelBytes(Device::PixelLayout layout) noexcept {
+    return layout == Device::PixelLayout::RgbaFloat ? sizeof(Channels) : 4;
 }
 
-void PixelConverter::convertRow(Device::PixelFormat format, Device::ReadbackLayout layout, std::span<const std::byte> row, std::span<std::uint8_t> pixels) noexcept {
+void PixelConverter::convertRow(Device::PixelFormat format, Device::PixelLayout layout, std::span<const std::byte> row, std::span<std::uint8_t> pixels) noexcept {
     const std::size_t size = ImageInfo::getRowBytes(format, 1);
     const std::size_t pixelBytes = getPixelBytes(layout);
     const std::size_t count = std::min(row.size() / size, pixels.size() / pixelBytes);
 
     // The formats whose channels already lie in the order and the size of the result copy whole rows.
-    const bool bytesAsTheyAre = layout == Device::ReadbackLayout::Rgba8 && (format == Device::PixelFormat::Rgba8 || format == Device::PixelFormat::Rgba8Srgb);
-    const bool floatsAsTheyAre = layout == Device::ReadbackLayout::RgbaFloat && format == Device::PixelFormat::Rgba32Float;
+    const bool bytesAsTheyAre = layout == Device::PixelLayout::Rgba8 && (format == Device::PixelFormat::Rgba8 || format == Device::PixelFormat::Rgba8Srgb);
+    const bool floatsAsTheyAre = layout == Device::PixelLayout::RgbaFloat && format == Device::PixelFormat::Rgba32Float;
     if (bytesAsTheyAre || floatsAsTheyAre) {
         std::memcpy(pixels.data(), row.data(), count * pixelBytes);
         return;
@@ -29,7 +29,7 @@ void PixelConverter::convertRow(Device::PixelFormat format, Device::ReadbackLayo
 
     for (std::size_t index = 0; index < count; ++index) {
         const Channels channels = read(format, row.data() + index * size);
-        if (layout == Device::ReadbackLayout::RgbaFloat) {
+        if (layout == Device::PixelLayout::RgbaFloat) {
             std::memcpy(pixels.data() + index * pixelBytes, channels.data(), pixelBytes);
             continue;
         }
@@ -40,7 +40,7 @@ void PixelConverter::convertRow(Device::PixelFormat format, Device::ReadbackLayo
     }
 }
 
-void PixelConverter::convertImage(Device::PixelFormat format, Device::ReadbackLayout layout, int width, int height, std::span<const std::byte> rows, std::size_t rowPitch, std::span<std::uint8_t> pixels) noexcept {
+void PixelConverter::convertImage(Device::PixelFormat format, Device::PixelLayout layout, int width, int height, std::span<const std::byte> rows, std::size_t rowPitch, std::span<std::uint8_t> pixels) noexcept {
     const std::size_t rowBytes = ImageInfo::getRowBytes(format, width);
     const std::size_t pixelRow = static_cast<std::size_t>(width) * getPixelBytes(layout);
     for (std::size_t row = 0; row < static_cast<std::size_t>(height); ++row) {

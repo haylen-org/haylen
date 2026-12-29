@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a8f14f8c1be85154452def46654c471a3dad155166515b258617f149b628bef4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `261dbdc837796166298d44cb47359c36cf5bab28869bba84635f792fd33c3f89`.
 #pragma once
 
 #include <array>
@@ -12,18 +12,13 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/PixelLayout.hpp"
 
 namespace haylen::graphics {
 
 // The client of the service `haylen.graphics.Readbacks`, which calls the table of its provider. The pixels of textures and render targets back on the CPU, such as for a file, a test or a network stream. A read copies what the frame that asks for it leaves in the image, and its callback runs on the frame thread in a later frame, once the GPU finished the copy, so no read holds a frame up.
 class ReadbacksClient final {
   public:
-    // The values that a read returns.
-    enum class Values : std::uint32_t {
-        Bytes,
-        Light,
-    };
-
     // How a read ended.
     enum class Outcome : std::uint32_t {
         Completed,
@@ -37,7 +32,7 @@ class ReadbacksClient final {
 
         std::uint32_t mipLevel{};
         std::uint32_t layer{};
-        ReadbacksClient::Values values{};
+        haylen::gpu::PixelLayout layout{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsReadbacksLayer toC(const Layer& value) noexcept {
@@ -46,14 +41,14 @@ class ReadbacksClient final {
             result.header.next = value.next;
             result.mipLevel = value.mipLevel;
             result.layer = value.layer;
-            result.values = static_cast<std::uint32_t>(value.values);
+            result.layout = static_cast<std::uint32_t>(value.layout);
             return result;
         }
         [[nodiscard]] static Layer fromC(const HaylenGraphicsReadbacksLayer& value) noexcept {
             Layer result;
             result.mipLevel = value.mipLevel;
             result.layer = value.layer;
-            result.values = static_cast<ReadbacksClient::Values>(value.values);
+            result.layout = static_cast<haylen::gpu::PixelLayout>(value.layout);
             result.next = value.header.next;
             return result;
         }
@@ -67,7 +62,7 @@ class ReadbacksClient final {
         ReadbacksClient::Outcome outcome{};
         std::uint32_t width{};
         std::uint32_t height{};
-        ReadbacksClient::Values values{};
+        haylen::gpu::PixelLayout layout{};
         std::span<const std::byte> pixels{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
@@ -79,7 +74,7 @@ class ReadbacksClient final {
             result.outcome = static_cast<std::uint32_t>(value.outcome);
             result.width = value.width;
             result.height = value.height;
-            result.values = static_cast<std::uint32_t>(value.values);
+            result.layout = static_cast<std::uint32_t>(value.layout);
             result.pixels = haylen::core::ContractValues::toC(value.pixels);
             result.message = haylen::core::ContractValues::toC(value.message);
             return result;
@@ -89,7 +84,7 @@ class ReadbacksClient final {
             result.outcome = static_cast<ReadbacksClient::Outcome>(value.outcome);
             result.width = value.width;
             result.height = value.height;
-            result.values = static_cast<ReadbacksClient::Values>(value.values);
+            result.layout = static_cast<haylen::gpu::PixelLayout>(value.layout);
             result.pixels = haylen::core::ContractValues::fromC(value.pixels);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
@@ -116,9 +111,9 @@ class ReadbacksClient final {
         failure.check(code, kName, "readTexture");
     }
 
-    void readTarget(HaylenHandle target, ReadbacksClient::Values values, HaylenOwner owner, HaylenCallback read) const {
+    void readTarget(HaylenHandle target, haylen::gpu::PixelLayout layout, HaylenOwner owner, HaylenCallback read) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->readTarget(self, target, static_cast<std::uint32_t>(values), owner, read, failure.getError());
+        const HaylenResult code = table->readTarget(self, target, static_cast<std::uint32_t>(layout), owner, read, failure.getError());
         failure.check(code, kName, "readTarget");
     }
 
@@ -130,10 +125,6 @@ class ReadbacksClient final {
 } // namespace haylen::graphics
 
 namespace haylen::core {
-
-template <> struct EnumNames<haylen::graphics::ReadbacksClient::Values> : EnumTable<haylen::graphics::ReadbacksClient::Values> {
-    static constexpr std::array<Entry, 2> kNames{{{"bytes", Value::Bytes}, {"light", Value::Light}}};
-};
 
 template <> struct EnumNames<haylen::graphics::ReadbacksClient::Outcome> : EnumTable<haylen::graphics::ReadbacksClient::Outcome> {
     static constexpr std::array<Entry, 2> kNames{{{"completed", Value::Completed}, {"failed", Value::Failed}}};

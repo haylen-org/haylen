@@ -357,13 +357,13 @@ Gl::Enum Conversions::toMagnification(Device::Filter magnification) noexcept {
 
 Gl::Enum Conversions::toWrap(Device::Wrap wrap) noexcept {
     switch (wrap) {
-    case Device::Wrap::ClampToEdge:
+    case Device::Wrap::Clamp:
         return Gl::kClampToEdge;
     case Device::Wrap::Repeat:
         return Gl::kRepeat;
-    case Device::Wrap::MirroredRepeat:
+    case Device::Wrap::Mirror:
         return Gl::kMirroredRepeat;
-    case Device::Wrap::ClampToBorder:
+    case Device::Wrap::Border:
         return Gl::kClampToBorder;
     }
 

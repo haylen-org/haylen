@@ -411,7 +411,7 @@ A plugin adds an image format, such as JPEG XL, or reads a format of the engine 
 
 - The method `getExtensions` names the extensions of the files of the format, such as `.jxl`.
 - The method `recognizes` reads the first bytes of a file and tells whether the file belongs to the format.
-- The method `measure` reads the size that the header declares and what the pixels hold, `ImageDecoder::Pixels::Rgba8` for colors of sRGB with straight alpha or `RgbaFloat` for the linear light of an image of high dynamic range, which only a texture keeps.
+- The method `measure` reads the size that the header declares and the layout of the pixels, `gpu::PixelLayout::Rgba8` for colors of sRGB with straight alpha or `RgbaFloat` for the linear light of an image of high dynamic range, which only a texture keeps.
 - The method `decode` decodes the pixels of that size, which the decoders call only once the size passed the largest side of the caller, and which they check against the size before the pixels reach a texture or an image. Worker threads call it, so a decoder keeps no state of a file.
 
 The decoders are the service `haylen.graphics.ImageFormats` in C++, whose method `add` adds a decoder with an owner. The method `assets::Manager::addExtensions` makes the files of its extensions load as `texture` when a load names no type, which [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) does from Lua.

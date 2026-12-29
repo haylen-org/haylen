@@ -4,6 +4,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/gpu/PixelLayout.hpp"
 #include "haylen/graphics/ReadbacksProvider.hpp"
 
 namespace haylen::core {
@@ -26,7 +27,7 @@ class ReadbacksService final : public ReadbacksProvider {
     void stop();
 
     void readTexture(HaylenHandle texture, const ReadbacksClient::Layer& layer, HaylenOwner owner, HaylenCallback read) override;
-    void readTarget(HaylenHandle target, ReadbacksClient::Values values, HaylenOwner owner, HaylenCallback read) override;
+    void readTarget(HaylenHandle target, gpu::PixelLayout layout, HaylenOwner owner, HaylenCallback read) override;
 
   private:
     [[nodiscard]] Device::ReadCallback receiveBytes(HaylenHandle callback);

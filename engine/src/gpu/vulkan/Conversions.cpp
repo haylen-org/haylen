@@ -379,13 +379,13 @@ VkSamplerMipmapMode Conversions::toMipmapMode(Device::Filter filter) noexcept {
 
 VkSamplerAddressMode Conversions::toAddressMode(Device::Wrap wrap) noexcept {
     switch (wrap) {
-    case Device::Wrap::ClampToEdge:
+    case Device::Wrap::Clamp:
         return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     case Device::Wrap::Repeat:
         return VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    case Device::Wrap::MirroredRepeat:
+    case Device::Wrap::Mirror:
         return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
-    case Device::Wrap::ClampToBorder:
+    case Device::Wrap::Border:
         return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
     }
 

@@ -134,7 +134,7 @@ void TurnScreen::drawArrow(CGContextRef context, CGFloat turn) {
 
 // The symbol shows a phone in the orientation that the app takes between arrows that turn it, and the caption says it in words, which Dynamic Type scales.
 UIView* TurnScreen::makeContent(const Request& value) {
-    const bool landscape = value.orientation == TurnScreenClient::Orientation::Landscape;
+    const bool landscape = value.orientation == DeviceScreenClient::Orientation::Landscape;
     UIColor* textColor = toDynamicColor(value, true);
 
     UIImageView* symbol = [[UIImageView alloc] initWithImage:makeSymbol(landscape)];

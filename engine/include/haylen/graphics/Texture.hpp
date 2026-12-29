@@ -10,6 +10,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/BorderColor.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/Wrap.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::core {
@@ -31,12 +32,7 @@ class Texture final {
     };
 
     // How the texture reads coordinates outside it, along each axis. `Border` reads the border color, on a device whose capabilities have border colors.
-    enum class Wrap : std::uint8_t {
-        Clamp,
-        Repeat,
-        Mirror,
-        Border,
-    };
+    using Wrap = haylen::gpu::Wrap;
 
     using BorderColor = haylen::gpu::BorderColor;
 
@@ -198,10 +194,6 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics::Texture::Filter> : EnumTable<haylen::graphics::Texture::Filter> {
     static constexpr std::array<Entry, 3> kNames{{{"nearest", Value::Nearest}, {"linear", Value::Linear}, {"pixelArt", Value::PixelArt}}};
-};
-
-template <> struct EnumNames<haylen::graphics::Texture::Wrap> : EnumTable<haylen::graphics::Texture::Wrap> {
-    static constexpr std::array<Entry, 4> kNames{{{"clamp", Value::Clamp}, {"repeat", Value::Repeat}, {"mirror", Value::Mirror}, {"border", Value::Border}}};
 };
 
 template <> struct EnumNames<haylen::graphics::Texture::ColorSpace> : EnumTable<haylen::graphics::Texture::ColorSpace> {

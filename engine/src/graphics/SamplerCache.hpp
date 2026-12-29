@@ -34,7 +34,6 @@ class SamplerCache final {
   private:
     [[nodiscard]] static gpu::Device::SamplerDesc describe(const Texture::Options& options) noexcept;
     [[nodiscard]] static gpu::Device::Filter toFilter(Texture::Filter filter) noexcept;
-    [[nodiscard]] static gpu::Device::Wrap toWrap(Texture::Wrap wrap) noexcept;
 
     gpu::Device* gpu;
     std::vector<std::pair<Texture::Options, gpu::Device::Sampler>> samplers;

@@ -38,7 +38,7 @@ class OpenGlDeviceTest : public OpenGlTest {
         opened->gl.readPixels(0, 0, kSide, kSide, Gl::kRgba, Gl::kUnsignedByte, nullptr);
         opened->state.bindBuffer(Gl::kPixelPackBuffer, 0);
         staging->fence(*opened);
-        return {std::move(staging), MappedReadback::Pixels{.format = Device::PixelFormat::Rgba8, .layout = Device::ReadbackLayout::Rgba8, .width = kSide, .height = kSide}};
+        return {std::move(staging), MappedReadback::Pixels{.format = Device::PixelFormat::Rgba8, .layout = Device::PixelLayout::Rgba8, .width = kSide, .height = kSide}};
     }
 
     // A drawable of the context that writes into a log, which the drawables of a test share, when the device makes it current and swaps it.
@@ -326,7 +326,7 @@ class OpenGlDeviceTest : public OpenGlTest {
         device->endPass();
         device->commit();
 
-        const std::unique_ptr<Device::Readback> copy = device->readImage(half, 16, 16, Device::ReadbackLayout::Rgba8);
+        const std::unique_ptr<Device::Readback> copy = device->readImage(half, 16, 16, Device::PixelLayout::Rgba8);
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::nanoseconds(kCopyTimeout);
         std::optional<std::vector<std::uint8_t>> pixels = copy->poll();
         while (!pixels && std::chrono::steady_clock::now() < deadline) {

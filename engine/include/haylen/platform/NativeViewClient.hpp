@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b40f547cd55a44256091bd39a64ac379accfda08387bdb200b5c1b4d83f276be`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8e1c50931e3ba3cd8284f4e715002a0f522516fd652ee2a390d37b154fff9a36`.
 #pragma once
 
 #include <array>
@@ -15,6 +15,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 
 namespace haylen::platform {
 
@@ -37,15 +38,6 @@ class NativeViewClient final {
         Mouse,
         Touch,
         Pen,
-    };
-
-    // The button of the mouse that a press or a release names.
-    enum class PointerButton : std::uint32_t {
-        Left,
-        Right,
-        Middle,
-        Back,
-        Forward,
     };
 
     // Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.
@@ -95,7 +87,7 @@ class NativeViewClient final {
         NativeViewClient::PointerDevice device{};
         std::uint64_t id{};
         haylen::math::Vec2 position{};
-        NativeViewClient::PointerButton button{};
+        EventQueueClient::MouseButton button{};
         haylen::math::Vec2 scroll{};
         bool precise{};
         NativeViewClient::Modifiers modifiers{};
@@ -121,7 +113,7 @@ class NativeViewClient final {
             result.device = static_cast<NativeViewClient::PointerDevice>(value.device);
             result.id = value.id;
             result.position = haylen::core::ContractValues::fromC(value.position);
-            result.button = static_cast<NativeViewClient::PointerButton>(value.button);
+            result.button = static_cast<EventQueueClient::MouseButton>(value.button);
             result.scroll = haylen::core::ContractValues::fromC(value.scroll);
             result.precise = value.precise;
             result.modifiers = NativeViewClient::Modifiers::fromC(value.modifiers);
@@ -318,10 +310,6 @@ template <> struct EnumNames<haylen::platform::NativeViewClient::PointerKind> : 
 
 template <> struct EnumNames<haylen::platform::NativeViewClient::PointerDevice> : EnumTable<haylen::platform::NativeViewClient::PointerDevice> {
     static constexpr std::array<Entry, 3> kNames{{{"mouse", Value::Mouse}, {"touch", Value::Touch}, {"pen", Value::Pen}}};
-};
-
-template <> struct EnumNames<haylen::platform::NativeViewClient::PointerButton> : EnumTable<haylen::platform::NativeViewClient::PointerButton> {
-    static constexpr std::array<Entry, 5> kNames{{{"left", Value::Left}, {"right", Value::Right}, {"middle", Value::Middle}, {"back", Value::Back}, {"forward", Value::Forward}}};
 };
 
 template <> struct EnumNames<haylen::platform::NativeViewClient::FocusEntry> : EnumTable<haylen::platform::NativeViewClient::FocusEntry> {

@@ -3130,7 +3130,7 @@ void Device::attachSurface(const Surface& target) try {
     takeFailure(failure);
 }
 
-std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) try {
+std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, PixelLayout layout) try {
     if (isLost()) {
         return MappedReadback::lostImage();
     }

@@ -235,7 +235,7 @@ TEST_P(GpuCloth3DTest, TellsTheViewsHowFarItsVerticesMoved) {
             cloth->setPose({side, 0.0F, 0.0F}, cloth->getRotation());
             cloth->update(Cloth3D::kStep);
             fixture->frames(1);
-            colors = fixture->engine().getGraphics().getGpu().readImage(target.getColorAttachment(0), kSide, kSide, gpu::Device::ReadbackLayout::Rgba8);
+            colors = fixture->engine().getGraphics().getGpu().readImage(target.getColorAttachment(0), kSide, kSide, gpu::Device::PixelLayout::Rgba8);
             moving = measure(probe->read(*fixture));
             return moving.farthest > kStill && side > 0.0F;
         });

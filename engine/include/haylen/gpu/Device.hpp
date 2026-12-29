@@ -42,7 +42,7 @@
 #include "haylen/gpu/PipelineState.hpp"
 #include "haylen/gpu/PixelFormat.hpp"
 #include "haylen/gpu/Primitive.hpp"
-#include "haylen/gpu/ReadbackLayout.hpp"
+#include "haylen/gpu/PixelLayout.hpp"
 #include "haylen/gpu/SampleType.hpp"
 #include "haylen/gpu/SamplerType.hpp"
 #include "haylen/gpu/Stage.hpp"
@@ -385,7 +385,7 @@ class Device {
         // The largest bias of the level of detail that a sampler adds, in either direction, 0 on a device whose samplers take no bias.
         float maxLodBias = 0.0F;
 
-        // Whether samplers read a border color outside the image, through `Wrap::ClampToBorder`.
+        // Whether samplers read a border color outside the image, through `Wrap::Border`.
         bool borderColors = false;
 
         // The most bytes of one buffer of any usage, which also bounds the bytes of a texture that fills with a color. A buffer within it still needs the memory.
@@ -513,14 +513,14 @@ class Device {
         Image kept{};
     };
 
-    // The filters, the wrap of each axis with the border color that `Wrap::ClampToBorder` reads, the levels of detail that lookups stay within with the bias they add, the most samples of anisotropic filtering and an optional compare function, within the capabilities of the device and with linear filters for anisotropy.
+    // The filters, the wrap of each axis with the border color that `Wrap::Border` reads, the levels of detail that lookups stay within with the bias they add, the most samples of anisotropic filtering and an optional compare function, within the capabilities of the device and with linear filters for anisotropy.
     struct SamplerDesc {
         Filter minification = Filter::Linear;
         Filter magnification = Filter::Linear;
         Filter mipmap = Filter::Nearest;
-        Wrap wrapU = Wrap::ClampToEdge;
-        Wrap wrapV = Wrap::ClampToEdge;
-        Wrap wrapW = Wrap::ClampToEdge;
+        Wrap wrapU = Wrap::Clamp;
+        Wrap wrapV = Wrap::Clamp;
+        Wrap wrapW = Wrap::Clamp;
         float minLod = 0.0F;
         float maxLod = 1000.0F;
         float lodBias = 0.0F;
@@ -992,9 +992,9 @@ class Device {
     };
 
     // The layout of the pixels that the copy of a render target hands over, whatever the format of the image: four bytes a pixel, which clamp each channel to the range from 0 to 1, or four floats of 32 bits a pixel in the byte order of the machine, which keep each channel as the format stores it, above 1, below 0, infinite or not a number. Both give red, green, blue and alpha in that order, and a channel the format lacks reads as a sampler reads it, zero for color and one for alpha.
-    using ReadbackLayout = haylen::gpu::ReadbackLayout;
+    using PixelLayout = haylen::gpu::PixelLayout;
 
-    // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. For a copy that the GPU never finishes, as on a lost device, `poll` throws `std::runtime_error` once. The holder may destroy it at any time, also before the GPU finished it, and one that outlives its device hands over what had finished by then or throws the same way. The pixels of a render target come in the `ReadbackLayout` that the read names, from its top row, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
+    // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. For a copy that the GPU never finishes, as on a lost device, `poll` throws `std::runtime_error` once. The holder may destroy it at any time, also before the GPU finished it, and one that outlives its device hands over what had finished by then or throws the same way. The pixels of a render target come in the `PixelLayout` that the read names, from its top row, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
     class Readback {
       public:
         virtual ~Readback() = default;
@@ -1191,7 +1191,7 @@ class Device {
     virtual void removeSurface(int surface) = 0;
 
     // Starts copying a region of the pixels of the first mip level and layer of a render target, the first slice of a volume, of the width and the height from its top row and its first column, in the layout that names how the copy hands them over, which must come after the frame that renders it was committed.
-    [[nodiscard]] virtual std::unique_ptr<Readback> readImage(Image image, int width, int height, ReadbackLayout layout) = 0;
+    [[nodiscard]] virtual std::unique_ptr<Readback> readImage(Image image, int width, int height, PixelLayout layout) = 0;
 
     // Starts copying a range of a buffer that is a copy source, at an offset that is a multiple of 4 and of a size that is a positive one, outside a pass. The copy reads what the committed frames left in the buffer, so it comes after the frame that wrote it was committed.
     [[nodiscard]] virtual std::unique_ptr<Readback> readBuffer(Buffer buffer, std::size_t offset, std::size_t size) = 0;

@@ -409,7 +409,7 @@ void LentDevice::removeSurface(std::int32_t surface) {
     surfaces.erase(surface);
 }
 
-GraphicsReadbackClient LentDevice::readImage(HaylenHandle image, std::int32_t width, std::int32_t height, ReadbackLayout layout) {
+GraphicsReadbackClient LentDevice::readImage(HaylenHandle image, std::int32_t width, std::int32_t height, PixelLayout layout) {
     return LentReadback::lend(LentCalls::run([&]() { return getDevice().readImage({image}, width, height, core::ContractEnums::check(layout, "layout of a copy")); }));
 }
 

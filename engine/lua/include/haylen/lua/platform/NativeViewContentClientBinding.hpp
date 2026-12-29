@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fdba0608e6aaa5e09cd3e6b0bb0698b145a840d012c5e3baa72582992627c6b0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6ce1b04f71ba5c47885fbcd1ea3ebc788f5983430b91d3a61b632961147ddeb7`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewContentClient.hpp"
 
@@ -168,7 +169,7 @@ class NativeViewContentClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::platform::NativeViewClient::PointerDevice>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "button", [&] { result.button = haylen::lua::Stack::read<haylen::platform::NativeViewClient::PointerButton>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "button", [&] { result.button = haylen::lua::Stack::read<haylen::platform::EventQueueClient::MouseButton>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "scroll", [&] { result.scroll = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "precise", [&] { result.precise = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "modifiers", [&] { result.modifiers = readPlatformNativeViewModifiers(L, -1); });

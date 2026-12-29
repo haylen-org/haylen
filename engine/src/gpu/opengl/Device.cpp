@@ -921,7 +921,7 @@ Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
         gl.samplerParameterf(name, Gl::kTextureLodBias, desc.lodBias);
     }
 
-    if (desc.wrapU == Wrap::ClampToBorder || desc.wrapV == Wrap::ClampToBorder || desc.wrapW == Wrap::ClampToBorder) {
+    if (desc.wrapU == Wrap::Border || desc.wrapV == Wrap::Border || desc.wrapW == Wrap::Border) {
         const std::array<float, 4> border = Conversions::toBorderColor(desc.borderColor);
         gl.samplerParameterfv(name, Gl::kTextureBorderColor, border.data());
     }
@@ -2590,7 +2590,7 @@ void Device::attachSurface(const Surface& surface) {
     configureWindowFrames();
 }
 
-std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) try {
+std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int height, PixelLayout layout) try {
     if (isLost()) {
         return MappedReadback::lostImage();
     }

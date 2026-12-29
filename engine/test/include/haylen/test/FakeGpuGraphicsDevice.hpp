@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `787433c1f3c3d64d16c88392d1cf11d312126e2b66f9a47b64eafd853830027d`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `1eff9a187282eddb7c68f0965e61adfe7145b98776368796f4266aed7fda1f4f`.
 #pragma once
 
 #include <functional>
@@ -96,7 +96,7 @@ class FakeGpuGraphicsDevice final : public haylen::gpu::GraphicsDeviceProvider {
         std::function<void(const haylen::gpu::GraphicsDeviceClient::Surface& surface)> attachSurface;
         std::function<std::int32_t(const haylen::gpu::GraphicsDeviceClient::Surface& surface)> addSurface;
         std::function<void(std::int32_t surface)> removeSurface;
-        std::function<haylen::gpu::GraphicsReadbackClient(HaylenHandle image, std::int32_t width, std::int32_t height, haylen::gpu::ReadbackLayout layout)> readImage;
+        std::function<haylen::gpu::GraphicsReadbackClient(HaylenHandle image, std::int32_t width, std::int32_t height, haylen::gpu::PixelLayout layout)> readImage;
         std::function<haylen::gpu::GraphicsReadbackClient(HaylenHandle buffer, std::uint64_t offset, std::uint64_t size)> readBuffer;
         std::function<haylen::gpu::GraphicsDeviceClient::CaptureSupport()> getCaptureSupport;
         std::function<haylen::gpu::GraphicsDeviceClient::DynamicRange()> getDynamicRange;
@@ -723,7 +723,7 @@ class FakeGpuGraphicsDevice final : public haylen::gpu::GraphicsDeviceProvider {
         }
     }
 
-    [[nodiscard]] haylen::gpu::GraphicsReadbackClient readImage(HaylenHandle image, std::int32_t width, std::int32_t height, haylen::gpu::ReadbackLayout layout) override {
+    [[nodiscard]] haylen::gpu::GraphicsReadbackClient readImage(HaylenHandle image, std::int32_t width, std::int32_t height, haylen::gpu::PixelLayout layout) override {
         calls.emplace_back("readImage");
         if (answers.readImage) {
             return answers.readImage(image, width, height, layout);

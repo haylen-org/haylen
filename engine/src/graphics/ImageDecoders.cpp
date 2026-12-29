@@ -98,8 +98,8 @@ ImageDecoder::Decoded ImageDecoders::decodePixels(std::span<const std::uint8_t> 
 void ImageDecoders::checkDecoded(const ImageDecoder::Decoded& decoded, const ImageDecoder::Size& size, std::string_view file) {
     const auto pixels = static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height);
     const bool sized = decoded.width == size.width && decoded.height == size.height;
-    const bool colors = size.pixels == ImageDecoder::Pixels::Rgba8 && decoded.light.empty() && decoded.image.getWidth() == size.width && decoded.image.getHeight() == size.height;
-    const bool light = size.pixels == ImageDecoder::Pixels::RgbaFloat && decoded.image.isEmpty() && decoded.light.size() == pixels * 4U;
+    const bool colors = size.layout == gpu::PixelLayout::Rgba8 && decoded.light.empty() && decoded.image.getWidth() == size.width && decoded.image.getHeight() == size.height;
+    const bool light = size.layout == gpu::PixelLayout::RgbaFloat && decoded.image.isEmpty() && decoded.light.size() == pixels * 4U;
     if (!sized || !(colors || light)) {
         throw std::runtime_error(Image::describe(file) + " did not decode into the pixels of the image of " + std::to_string(size.width) + " by " + std::to_string(size.height) + " pixels that its header declares. Report it to the author of the decoder of its format.");
     }

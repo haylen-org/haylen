@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `1ed00817f1e0583646ffc652874d83a09659b80c955ffc3b91c2cc8f4b8eadb7`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `1711263cf5629567a4a7721aaeb758ad38793d56157aeb3ed395591925832b38`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -76,7 +76,7 @@ enum HaylenGpuFrontFace { HAYLEN_GPU_FRONT_FACE_COUNTER_CLOCKWISE = 0, HAYLEN_GP
 enum HaylenGpuFilter { HAYLEN_GPU_FILTER_NEAREST = 0, HAYLEN_GPU_FILTER_LINEAR = 1 };
 
 // How a sampler reads coordinates outside the image.
-enum HaylenGpuWrap { HAYLEN_GPU_WRAP_CLAMP_TO_EDGE = 0, HAYLEN_GPU_WRAP_REPEAT = 1, HAYLEN_GPU_WRAP_MIRRORED_REPEAT = 2, HAYLEN_GPU_WRAP_CLAMP_TO_BORDER = 3 };
+enum HaylenGpuWrap { HAYLEN_GPU_WRAP_CLAMP = 0, HAYLEN_GPU_WRAP_REPEAT = 1, HAYLEN_GPU_WRAP_MIRROR = 2, HAYLEN_GPU_WRAP_BORDER = 3 };
 
 // The border colors that every graphics API with border colors has.
 enum HaylenGpuBorderColor { HAYLEN_GPU_BORDER_COLOR_TRANSPARENT_BLACK = 0, HAYLEN_GPU_BORDER_COLOR_OPAQUE_BLACK = 1, HAYLEN_GPU_BORDER_COLOR_OPAQUE_WHITE = 2 };
@@ -111,8 +111,8 @@ enum HaylenGpuDepthResolve { HAYLEN_GPU_DEPTH_RESOLVE_SAMPLE_ZERO = 0, HAYLEN_GP
 // How far a device came with a pipeline.
 enum HaylenGpuPipelineState { HAYLEN_GPU_PIPELINE_STATE_READY = 0, HAYLEN_GPU_PIPELINE_STATE_COMPILING = 1, HAYLEN_GPU_PIPELINE_STATE_FAILED = 2 };
 
-// The layout of the pixels of a copy of an image, red, green, blue and alpha in that order.
-enum HaylenGpuReadbackLayout { HAYLEN_GPU_READBACK_LAYOUT_RGBA8 = 0, HAYLEN_GPU_READBACK_LAYOUT_RGBA_FLOAT = 1 };
+// The layout of pixels in memory, red, green, blue and alpha in that order.
+enum HaylenGpuPixelLayout { HAYLEN_GPU_PIXEL_LAYOUT_RGBA8 = 0, HAYLEN_GPU_PIXEL_LAYOUT_RGBA_FLOAT = 1 };
 
 // What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
 typedef struct HaylenGpuDeviceCapabilities {

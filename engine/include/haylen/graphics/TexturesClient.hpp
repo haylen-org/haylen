@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `13c8ec21fff77d6200f565e1822f5040118508e262ecc3a5ef78ce7b93513cdf`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `6f715ffd1d452dbbbd5bfaf67b5277e5a827f7f81e45c0f1e7a318f06ad8eecf`.
 #pragma once
 
 #include <array>
@@ -16,6 +16,7 @@
 #include "haylen/gpu/PixelFormat.hpp"
 #include "haylen/gpu/PlatformFrame.hpp"
 #include "haylen/gpu/TextureType.hpp"
+#include "haylen/gpu/Wrap.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::graphics {
@@ -35,14 +36,6 @@ class TexturesClient final {
         Automatic,
         Nearest,
         Linear,
-    };
-
-    // What a lookup reads outside a texture along an axis.
-    enum class Wrap : std::uint32_t {
-        Clamp,
-        Repeat,
-        Mirror,
-        Border,
     };
 
     // What the values of a texture are.
@@ -86,9 +79,9 @@ class TexturesClient final {
         TexturesClient::Filter filter{};
         TexturesClient::Filter minFilter{};
         TexturesClient::Filter mipFilter{};
-        TexturesClient::Wrap wrapU{};
-        TexturesClient::Wrap wrapV{};
-        TexturesClient::Wrap wrapW{};
+        haylen::gpu::Wrap wrapU{};
+        haylen::gpu::Wrap wrapV{};
+        haylen::gpu::Wrap wrapW{};
         haylen::gpu::BorderColor borderColor{};
         TexturesClient::Mipmaps mipmaps{};
         std::uint32_t anisotropy{};
@@ -126,9 +119,9 @@ class TexturesClient final {
             result.filter = static_cast<TexturesClient::Filter>(value.filter);
             result.minFilter = static_cast<TexturesClient::Filter>(value.minFilter);
             result.mipFilter = static_cast<TexturesClient::Filter>(value.mipFilter);
-            result.wrapU = static_cast<TexturesClient::Wrap>(value.wrapU);
-            result.wrapV = static_cast<TexturesClient::Wrap>(value.wrapV);
-            result.wrapW = static_cast<TexturesClient::Wrap>(value.wrapW);
+            result.wrapU = static_cast<haylen::gpu::Wrap>(value.wrapU);
+            result.wrapV = static_cast<haylen::gpu::Wrap>(value.wrapV);
+            result.wrapW = static_cast<haylen::gpu::Wrap>(value.wrapW);
             result.borderColor = static_cast<haylen::gpu::BorderColor>(value.borderColor);
             result.mipmaps = static_cast<TexturesClient::Mipmaps>(value.mipmaps);
             result.anisotropy = value.anisotropy;
@@ -567,10 +560,6 @@ template <> struct EnumNames<haylen::graphics::TexturesClient::Usage> : EnumTabl
 
 template <> struct EnumNames<haylen::graphics::TexturesClient::Filter> : EnumTable<haylen::graphics::TexturesClient::Filter> {
     static constexpr std::array<Entry, 3> kNames{{{"automatic", Value::Automatic}, {"nearest", Value::Nearest}, {"linear", Value::Linear}}};
-};
-
-template <> struct EnumNames<haylen::graphics::TexturesClient::Wrap> : EnumTable<haylen::graphics::TexturesClient::Wrap> {
-    static constexpr std::array<Entry, 4> kNames{{{"clamp", Value::Clamp}, {"repeat", Value::Repeat}, {"mirror", Value::Mirror}, {"border", Value::Border}}};
 };
 
 template <> struct EnumNames<haylen::graphics::TexturesClient::ColorSpace> : EnumTable<haylen::graphics::TexturesClient::ColorSpace> {

@@ -281,7 +281,7 @@ static HaylenResult sceneRead(void* self, HaylenError* error) {
     SceneState* state = (SceneState*)self;
     const HaylenGraphicsReadbacksTable* readbacks = (const HaylenGraphicsReadbacksTable*)state->readbacks.table;
     const HaylenCallback receive = {sceneReceive, state, NULL};
-    return readbacks->readTarget(state->readbacks.self, state->target, HAYLEN_GRAPHICS_READBACKS_VALUES_BYTES, state->owner, receive, error);
+    return readbacks->readTarget(state->readbacks.self, state->target, HAYLEN_GPU_PIXEL_LAYOUT_RGBA8, state->owner, receive, error);
 }
 
 static uint32_t sceneGetReads(void* self) {

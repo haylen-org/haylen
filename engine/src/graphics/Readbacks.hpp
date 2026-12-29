@@ -98,7 +98,7 @@ class Readbacks final {
     // Starts the copies of a read, or takes the ones that finished, and tells whether it has every one.
     [[nodiscard]] static bool advance(gpu::Device& gpu, PendingRead& read);
     [[nodiscard]] static std::size_t countCopies(const PendingRead& read) noexcept;
-    [[nodiscard]] static gpu::Device::ReadbackLayout getLayout(const PendingRead& read) noexcept;
+    [[nodiscard]] static gpu::Device::PixelLayout getLayout(const PendingRead& read) noexcept;
     static void deliver(core::JobSystem& jobs, PendingRead read);
     [[nodiscard]] static Device::TargetLight makeLight(const std::array<std::vector<std::uint8_t>, kChannels>& colors, int width, int height, Pixels pixels);
 

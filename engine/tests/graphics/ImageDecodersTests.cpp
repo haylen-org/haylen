@@ -19,6 +19,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/gpu/PixelLayout.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoder.hpp"
 #include "haylen/graphics/ImageDecoderClient.hpp"
@@ -48,7 +49,7 @@ class ImageDecodersTest : public ::testing::Test {
             return Image::hasSignature(encoded, 0, "TINY");
         }
         [[nodiscard]] Size measure(std::span<const std::uint8_t> encoded, std::string_view) const override {
-            return {.width = encoded[4], .height = encoded[5], .pixels = Pixels::Rgba8};
+            return {.width = encoded[4], .height = encoded[5], .layout = gpu::PixelLayout::Rgba8};
         }
         [[nodiscard]] Decoded decode(std::span<const std::uint8_t>, const Size& size, std::string_view) const override {
             ++decodes;
@@ -99,7 +100,7 @@ class ImageDecodersTest : public ::testing::Test {
         };
         fake.answers.recognizes = [](std::span<const std::byte> file) { return file.size() >= 4 && std::string_view(reinterpret_cast<const char*>(file.data()), 4) == "TINY"; };
         fake.answers.measure = [](std::span<const std::byte> file) {
-            return ImageDecoderClient::Size{.width = std::to_integer<int>(file[4]), .height = std::to_integer<int>(file[5]), .pixels = ImageDecoderClient::Pixels::Rgba8, .next = nullptr};
+            return ImageDecoderClient::Size{.width = std::to_integer<int>(file[4]), .height = std::to_integer<int>(file[5]), .layout = gpu::PixelLayout::Rgba8, .next = nullptr};
         };
         fake.answers.decode = [](std::span<const std::byte>, varn_dataview* target) {
             const varn::dataview::DataView view = varn::dataview::DataView::share(target);
@@ -150,7 +151,7 @@ TEST_F(ImageDecodersTest, HandsTheLightOfARadianceImageOnlyToTheCallersOfItsPixe
     EXPECT_EQ(decoded.width, 1);
     EXPECT_EQ(decoded.light.size(), 4U);
     EXPECT_TRUE(decoded.image.isEmpty());
-    EXPECT_EQ(decoders.measure(bytes).pixels, ImageDecoder::Pixels::RgbaFloat);
+    EXPECT_EQ(decoders.measure(bytes).layout, gpu::PixelLayout::RgbaFloat);
 }
 
 TEST_F(ImageDecodersTest, DecodesThroughADecoderOfAPluginOfAnyLanguageWhileItsOwnerLasts) {

@@ -1116,7 +1116,7 @@ void NullDevice::removeSurface(int surface) {
     addedSurfaces.erase(found);
 }
 
-std::unique_ptr<Device::Readback> NullDevice::readImage(Image image, int width, int height, ReadbackLayout layout) {
+std::unique_ptr<Device::Readback> NullDevice::readImage(Image image, int width, int height, PixelLayout layout) {
     if (isLost()) {
         return MappedReadback::lostImage();
     }

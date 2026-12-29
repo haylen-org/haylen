@@ -1,7 +1,6 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b08c38ff454da55ccb82497f65aad4a410cad99a678fd050da876799a1f68d51`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `f7e982b8097b3818b93cfde56b86145462524a5d44edfb0ea392f0d0b354489d`.
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -11,19 +10,13 @@
 #include "haylen/contract/c/HaylenGraphics.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/gpu/PixelLayout.hpp"
 
 namespace haylen::graphics {
 
 // The client of the interface `haylen.graphics.ImageDecoder`, which calls the table of its provider. Decodes the files of one image format, such as a format that a plugin adds or reads in its own way, which `ImageDecoders` holds. Any thread calls a decoder, so it keeps no state of a file.
 class ImageDecoderClient final {
   public:
-    // What the pixels of a decoded image hold.
-    enum class Pixels : std::uint32_t {
-        Rgba8,
-        RgbaFloat,
-    };
-
     // One extension of the files of the format.
     struct Extension {
         static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_IMAGE_DECODER_EXTENSION_TYPE;
@@ -54,7 +47,7 @@ class ImageDecoderClient final {
 
         std::int32_t width{};
         std::int32_t height{};
-        ImageDecoderClient::Pixels pixels{};
+        haylen::gpu::PixelLayout layout{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsImageDecoderSize toC(const Size& value) noexcept {
@@ -63,14 +56,14 @@ class ImageDecoderClient final {
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
-            result.pixels = static_cast<std::uint32_t>(value.pixels);
+            result.layout = static_cast<std::uint32_t>(value.layout);
             return result;
         }
         [[nodiscard]] static Size fromC(const HaylenGraphicsImageDecoderSize& value) noexcept {
             Size result;
             result.width = value.width;
             result.height = value.height;
-            result.pixels = static_cast<ImageDecoderClient::Pixels>(value.pixels);
+            result.layout = static_cast<haylen::gpu::PixelLayout>(value.layout);
             result.next = value.header.next;
             return result;
         }
@@ -137,11 +130,3 @@ class ImageDecoderClient final {
 };
 
 } // namespace haylen::graphics
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::graphics::ImageDecoderClient::Pixels> : EnumTable<haylen::graphics::ImageDecoderClient::Pixels> {
-    static constexpr std::array<Entry, 2> kNames{{{"rgba8", Value::Rgba8}, {"rgbaFloat", Value::RgbaFloat}}};
-};
-
-} // namespace haylen::core

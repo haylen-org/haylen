@@ -18,8 +18,8 @@ class PixelConverterTest : public ::testing::Test {
   protected:
     // Converts one row of the stored values into floats, four for each pixel.
     template <typename Stored, std::size_t Count> [[nodiscard]] static std::vector<float> readFloats(Device::PixelFormat format, const std::array<Stored, Count>& stored, std::size_t pixelCount) {
-        std::vector<std::uint8_t> pixels(pixelCount * PixelConverter::getPixelBytes(Device::ReadbackLayout::RgbaFloat));
-        PixelConverter::convertRow(format, Device::ReadbackLayout::RgbaFloat, std::as_bytes(std::span(stored)), pixels);
+        std::vector<std::uint8_t> pixels(pixelCount * PixelConverter::getPixelBytes(Device::PixelLayout::RgbaFloat));
+        PixelConverter::convertRow(format, Device::PixelLayout::RgbaFloat, std::as_bytes(std::span(stored)), pixels);
 
         std::vector<float> values(pixelCount * 4);
         std::memcpy(values.data(), pixels.data(), pixels.size());
@@ -28,8 +28,8 @@ class PixelConverterTest : public ::testing::Test {
 
     // Converts one row of the stored values into bytes, four for each pixel.
     template <typename Stored, std::size_t Count> [[nodiscard]] static std::vector<std::uint8_t> readBytes(Device::PixelFormat format, const std::array<Stored, Count>& stored, std::size_t pixelCount) {
-        std::vector<std::uint8_t> pixels(pixelCount * PixelConverter::getPixelBytes(Device::ReadbackLayout::Rgba8));
-        PixelConverter::convertRow(format, Device::ReadbackLayout::Rgba8, std::as_bytes(std::span(stored)), pixels);
+        std::vector<std::uint8_t> pixels(pixelCount * PixelConverter::getPixelBytes(Device::PixelLayout::Rgba8));
+        PixelConverter::convertRow(format, Device::PixelLayout::Rgba8, std::as_bytes(std::span(stored)), pixels);
         return pixels;
     }
 };

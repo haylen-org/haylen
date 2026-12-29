@@ -265,7 +265,7 @@ TEST_P(GpuSurfaceTest, ReadsTheInputOfAFrameBehindOneFrameAtMost) {
         device().endPass();
         drawInto(board, {0.3F, 0.2F, 0.1F, 1.0F});
         device().commit();
-        copies.push_back(device().readImage(target, 4, 4, Device::ReadbackLayout::Rgba8));
+        copies.push_back(device().readImage(target, 4, 4, Device::PixelLayout::Rgba8));
         device().waitForDisplay();
 
         if (frame >= 2) {

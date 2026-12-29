@@ -45,7 +45,7 @@ class MappedReadback final : public Device::Readback {
     // The pixels that the copy of a render target holds.
     struct Pixels {
         Device::PixelFormat format = Device::PixelFormat::Rgba8;
-        Device::ReadbackLayout layout = Device::ReadbackLayout::Rgba8;
+        Device::PixelLayout layout = Device::PixelLayout::Rgba8;
         int width = 0;
         int height = 0;
     };

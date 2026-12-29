@@ -701,14 +701,14 @@ TEST_P(GpuPassTest, OpensNoPassWhenAPassFailsToBegin) {
 // A readback copies only a region inside its render target, and hands its pixels over once.
 TEST_P(GpuPassTest, ReadsBackRegionsOfTheTargetOnce) {
     const Device::Image target = makeTarget(kSize, kSize);
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().readImage(target, kSize + 1, kSize, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().readImage(target, kSize, 0, Device::ReadbackLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().readImage(target, kSize + 1, kSize, Device::PixelLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().readImage(target, kSize, 0, Device::PixelLayout::Rgba8)); }), gpu::ContractError::Rule::Readback);
 
     const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::white()}}};
     device().beginPass({.colors = colors});
     device().endPass();
     device().commit();
-    const std::unique_ptr<Device::Readback> copy = device().readImage(target, kSize, kSize, Device::ReadbackLayout::Rgba8);
+    const std::unique_ptr<Device::Readback> copy = device().readImage(target, kSize, kSize, Device::PixelLayout::Rgba8);
     EXPECT_EQ(finishCopy(*copy).size(), static_cast<std::size_t>(kSize * kSize * 4));
     device().commit();
     EXPECT_FALSE(copy->poll().has_value());
@@ -727,7 +727,7 @@ TEST_P(GpuPassTest, ReadsTheLightOfAFloatTargetAsItIs) {
     device().endPass();
     device().commit();
 
-    const std::unique_ptr<Device::Readback> floats = device().readImage(target, 4, 2, Device::ReadbackLayout::RgbaFloat);
+    const std::unique_ptr<Device::Readback> floats = device().readImage(target, 4, 2, Device::PixelLayout::RgbaFloat);
     const std::vector<std::uint8_t> read = finishCopy(*floats);
     ASSERT_EQ(read.size(), std::size_t{4 * 2 * 16});
     std::array<float, 4 * 2 * 4> values{};
@@ -739,7 +739,7 @@ TEST_P(GpuPassTest, ReadsTheLightOfAFloatTargetAsItIs) {
         EXPECT_EQ(values[pixel * 4 + 3], 1.0F) << pixel;
     }
 
-    const std::unique_ptr<Device::Readback> bytes = device().readImage(target, 4, 2, Device::ReadbackLayout::Rgba8);
+    const std::unique_ptr<Device::Readback> bytes = device().readImage(target, 4, 2, Device::PixelLayout::Rgba8);
     const std::vector<std::uint8_t> clamped = finishCopy(*bytes);
     ASSERT_EQ(clamped.size(), std::size_t{4 * 2 * 4});
     EXPECT_EQ(clamped[0], 255);
@@ -756,7 +756,7 @@ TEST_P(GpuPassTest, WaitsForTheDisplayOutsidePassesAfterReadbacksAndUploads) {
     EXPECT_EQ(test::ContractRule::of([&] { device().waitForDisplay(); }), gpu::ContractError::Rule::PassOrder);
     device().endPass();
     device().commit();
-    const std::unique_ptr<Device::Readback> copy = device().readImage(target, 4, 4, Device::ReadbackLayout::Rgba8);
+    const std::unique_ptr<Device::Readback> copy = device().readImage(target, 4, 4, Device::PixelLayout::Rgba8);
     device().waitForDisplay();
 
     const std::array<std::byte, 16> pixels{};

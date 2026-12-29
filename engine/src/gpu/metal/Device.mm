@@ -2940,7 +2940,7 @@ void Device::removeSurface(int surface) {
     native->requireAddedSurface(surface).reset();
 }
 
-std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, PixelLayout layout) {
     if (isLost()) {
         return MappedReadback::lostImage();
     }

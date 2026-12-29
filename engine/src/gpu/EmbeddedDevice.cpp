@@ -386,7 +386,7 @@ void EmbeddedDevice::removeSurface(int) {
     throw std::runtime_error("An embedded app has no surface beyond its own.");
 }
 
-std::unique_ptr<Device::Readback> EmbeddedDevice::readImage(Image image, int width, int height, ReadbackLayout layout) {
+std::unique_ptr<Device::Readback> EmbeddedDevice::readImage(Image image, int width, int height, PixelLayout layout) {
     return host->readImage(image, width, height, layout);
 }
 

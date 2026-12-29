@@ -62,16 +62,6 @@
       "name": "ImageDecoder",
       "documentation": "Decodes the files of one image format, such as a format that a plugin adds or reads in its own way, which `ImageDecoders` holds. Any thread calls a decoder, so it keeps no state of a file.",
       "lua": {"reason": "Decoders read files on the threads of the workers, where Lua never runs, and scripts decode the images of every format through `graphics.decodeImage` and load them as `texture` and `image` assets through `haylen.assets`."},
-      "enums": [
-        {
-          "name": "Pixels",
-          "documentation": "What the pixels of a decoded image hold.",
-          "values": [
-            {"name": "rgba8", "documentation": "Colors of sRGB with straight alpha, four bytes for each pixel."},
-            {"name": "rgbaFloat", "documentation": "The linear light of an image of high dynamic range, four 32-bit floats for each pixel, which only a texture keeps."}
-          ]
-        }
-      ],
       "structs": [
         {
           "name": "Extension",
@@ -86,7 +76,7 @@
           "fields": [
             {"name": "width", "type": "i32", "documentation": "The width in pixels."},
             {"name": "height", "type": "i32", "documentation": "The height in pixels."},
-            {"name": "pixels", "type": "enum<Pixels>", "documentation": "What the pixels of the image hold."}
+            {"name": "layout", "type": "enum<gpu.PixelLayout>", "documentation": "What the pixels of the image hold."}
           ]
         }
       ],
@@ -619,16 +609,6 @@
           ]
         },
         {
-          "name": "Wrap",
-          "documentation": "What a lookup reads outside a texture along an axis.",
-          "values": [
-            {"name": "clamp", "documentation": "The pixels of the edge."},
-            {"name": "repeat", "documentation": "The texture again."},
-            {"name": "mirror", "documentation": "The texture again, mirrored in every other repeat."},
-            {"name": "border", "documentation": "The border color, on a device that has border colors."}
-          ]
-        },
-        {
           "name": "ColorSpace",
           "documentation": "What the values of a texture are.",
           "values": [
@@ -680,9 +660,9 @@
             {"name": "filter", "type": "enum<Filter>", "documentation": "The filter of a texture drawn at its size or larger, `nearest` for `automatic`."},
             {"name": "minFilter", "type": "enum<Filter>", "documentation": "The filter of a texture drawn smaller than its size, the one of `filter` for `automatic`."},
             {"name": "mipFilter", "type": "enum<Filter>", "documentation": "The filter between two mip levels, the one of `filter` for `automatic`."},
-            {"name": "wrapU", "type": "enum<Wrap>", "documentation": "What a lookup reads past the left and the right edge."},
-            {"name": "wrapV", "type": "enum<Wrap>", "documentation": "What a lookup reads past the top and the bottom edge."},
-            {"name": "wrapW", "type": "enum<Wrap>", "documentation": "What a lookup reads past the first and the last slice of a volume."},
+            {"name": "wrapU", "type": "enum<gpu.Wrap>", "documentation": "What a lookup reads past the left and the right edge."},
+            {"name": "wrapV", "type": "enum<gpu.Wrap>", "documentation": "What a lookup reads past the top and the bottom edge."},
+            {"name": "wrapW", "type": "enum<gpu.Wrap>", "documentation": "What a lookup reads past the first and the last slice of a volume."},
             {"name": "borderColor", "type": "enum<gpu.BorderColor>", "documentation": "The color of the wrap `border`."},
             {"name": "mipmaps", "type": "enum<Mipmaps>", "documentation": "Whether the texture keeps smaller levels."},
             {"name": "anisotropy", "type": "u32", "documentation": "The most samples along the longer side of a texture that tilts away, or 0 for the most of the device where every filter is linear and the texture keeps mipmaps, and one otherwise."},
@@ -929,14 +909,6 @@
       "lua": {"reason": "Scripts read pixels with `graphics.readTextureAsync` and `graphics.readTargetAsync`, whose promises resolve with an image."},
       "enums": [
         {
-          "name": "Values",
-          "documentation": "The values that a read returns.",
-          "values": [
-            {"name": "bytes", "documentation": "Colors of four bytes, red, green, blue and alpha. The colors of a render target come out straight, without the alpha that canvases multiply into them."},
-            {"name": "light", "documentation": "Four floats of 32 bits for each pixel as the format holds them, such as light above 1."}
-          ]
-        },
-        {
           "name": "Outcome",
           "documentation": "How a read ended.",
           "values": [
@@ -952,7 +924,7 @@
           "fields": [
             {"name": "mipLevel", "type": "u32", "documentation": "The mip level."},
             {"name": "layer", "type": "u32", "documentation": "The layer of an array, the face of a cube or the slice of a volume."},
-            {"name": "values", "type": "enum<Values>", "documentation": "The values that the callback receives."}
+            {"name": "layout", "type": "enum<gpu.PixelLayout>", "documentation": "The layout of the pixels that the callback receives: `rgba8` gives colors of four bytes, and `rgbaFloat` the values as the format holds them, such as light above 1."}
           ]
         },
         {
@@ -963,7 +935,7 @@
             {"name": "outcome", "type": "enum<Outcome>", "documentation": "How it ended."},
             {"name": "width", "type": "u32", "documentation": "The width in pixels."},
             {"name": "height", "type": "u32", "documentation": "The height in pixels."},
-            {"name": "values", "type": "enum<Values>", "documentation": "What the pixels hold."},
+            {"name": "layout", "type": "enum<gpu.PixelLayout>", "documentation": "The layout of the pixels."},
             {"name": "pixels", "type": "bytes", "documentation": "The pixels, the rows from the top without a gap between them, which stay valid while the callback runs."},
             {"name": "message", "type": "string", "documentation": "The sentence of a read that did not complete, or an empty text."}
           ]
@@ -989,7 +961,7 @@
           "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "target", "type": "handle<RenderTargets.RenderTarget>", "documentation": "The handle of the target."},
-            {"name": "values", "type": "enum<Values>", "documentation": "The values that the callback receives."},
+            {"name": "layout", "type": "enum<gpu.PixelLayout>", "documentation": "The layout of the pixels that the callback receives: `rgba8` gives colors of four bytes, and `rgbaFloat` the values as the format holds them, such as light above 1."},
             {"name": "owner", "type": "owner", "documentation": "The owner whose end drops the callback, or 0 for none."},
             {"name": "read", "type": "callback<Pixels>", "documentation": "The callback that receives the pixels."}
           ]

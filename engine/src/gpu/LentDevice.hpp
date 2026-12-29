@@ -111,7 +111,7 @@ class LentDevice : public GraphicsDeviceProvider {
     [[nodiscard]] std::int32_t addSurface(const GraphicsDeviceClient::Surface& surface) override;
     void removeSurface(std::int32_t surface) override;
 
-    [[nodiscard]] GraphicsReadbackClient readImage(HaylenHandle image, std::int32_t width, std::int32_t height, ReadbackLayout layout) override;
+    [[nodiscard]] GraphicsReadbackClient readImage(HaylenHandle image, std::int32_t width, std::int32_t height, PixelLayout layout) override;
     [[nodiscard]] GraphicsReadbackClient readBuffer(HaylenHandle buffer, std::uint64_t offset, std::uint64_t size) override;
     [[nodiscard]] GraphicsDeviceClient::CaptureSupport getCaptureSupport() override;
     [[nodiscard]] GraphicsDeviceClient::DynamicRange getDynamicRange() override;

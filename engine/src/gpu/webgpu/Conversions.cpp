@@ -416,14 +416,14 @@ WGPUMipmapFilterMode Conversions::toMipmapFilter(Device::Filter filter) noexcept
 
 WGPUAddressMode Conversions::toAddressMode(Device::Wrap wrap) noexcept {
     switch (wrap) {
-    case Device::Wrap::ClampToEdge:
+    case Device::Wrap::Clamp:
         return WGPUAddressMode_ClampToEdge;
     case Device::Wrap::Repeat:
         return WGPUAddressMode_Repeat;
-    case Device::Wrap::MirroredRepeat:
+    case Device::Wrap::Mirror:
         return WGPUAddressMode_MirrorRepeat;
     // WebGPU reads no border color, which its capabilities never offer.
-    case Device::Wrap::ClampToBorder:
+    case Device::Wrap::Border:
         return WGPUAddressMode_Undefined;
     }
 

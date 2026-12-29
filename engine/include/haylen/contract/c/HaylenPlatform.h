@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0152571ddac75a89367ab7682cdcaea6151e9c16a0b3af2fe796bbb563bbaa6a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a71323e20b39344d2443886387dbccc34d0e7ab112d11780eb7ae3262667f8ba`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -88,9 +88,6 @@ enum HaylenPlatformNativeViewPointerKind { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_K
 
 // What the pointer is.
 enum HaylenPlatformNativeViewPointerDevice { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_DEVICE_MOUSE = 0, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_DEVICE_TOUCH = 1, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_DEVICE_PEN = 2 };
-
-// The button of the mouse that a press or a release names.
-enum HaylenPlatformNativeViewPointerButton { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_LEFT = 0, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_RIGHT = 1, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_MIDDLE = 2, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_BACK = 3, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_BUTTON_FORWARD = 4 };
 
 // Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.
 enum HaylenPlatformNativeViewFocusEntry { HAYLEN_PLATFORM_NATIVE_VIEW_FOCUS_ENTRY_FIRST = 0, HAYLEN_PLATFORM_NATIVE_VIEW_FOCUS_ENTRY_LAST = 1 };
@@ -486,9 +483,6 @@ typedef struct HaylenPlatformNativeViewsEvent {
 
 // The id of the type of `HaylenPlatformNativeViewsEvent`, the hash of `haylen.platform.NativeViews.Event`.
 static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_TYPE = 0x462E3875F54CB856ULL;
-
-// The orientation that the person turns the device to.
-enum HaylenPlatformTurnScreenOrientation { HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_LANDSCAPE = 0, HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_PORTRAIT = 1 };
 
 // What the screen shows.
 typedef struct HaylenPlatformTurnScreenRequest {

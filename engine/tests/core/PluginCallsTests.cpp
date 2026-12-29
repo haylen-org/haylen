@@ -22,6 +22,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/PluginCalls.hpp"
+#include "haylen/gpu/PixelLayout.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoderProvider.hpp"
 #include "haylen/graphics/ImageDecodersClient.hpp"
@@ -45,7 +46,7 @@ class PluginCallsTest : public ::testing::Test {
             return file.size() == 4 && file.front() == std::byte{'H'};
         }
         [[nodiscard]] graphics::ImageDecoderClient::Size measure(std::span<const std::byte>) override {
-            return {.width = 1, .height = 1, .pixels = graphics::ImageDecoderClient::Pixels::Rgba8};
+            return {.width = 1, .height = 1, .layout = gpu::PixelLayout::Rgba8};
         }
         void decode(std::span<const std::byte>, varn_dataview* target) override {
             entered.set_value();

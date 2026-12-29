@@ -124,7 +124,7 @@ std::string NativeViews::describe(const NativeViewClient::Pointer& pointer) cons
     event["id"] = pointer.id;
     event["x"] = pointer.position.x;
     event["y"] = pointer.position.y;
-    event["button"] = core::EnumNames<NativeViewClient::PointerButton>::name(pointer.button);
+    event["button"] = core::EnumNames<EventQueueClient::MouseButton>::name(pointer.button);
     event["scrollX"] = pointer.scroll.x;
     event["scrollY"] = pointer.scroll.y;
     event["precise"] = pointer.precise;

@@ -653,8 +653,8 @@ TEST_P(GpuTextureTest, FiltersAndWrapsAsTheSamplerSays) {
 
     const std::array<std::pair<Device::Wrap, std::array<math::Color, 2>>, 3> wraps{{
         {Device::Wrap::Repeat, {math::Color::black(), math::Color::white()}},
-        {Device::Wrap::MirroredRepeat, {math::Color::white(), math::Color::black()}},
-        {Device::Wrap::ClampToEdge, {math::Color::white(), math::Color::white()}},
+        {Device::Wrap::Mirror, {math::Color::white(), math::Color::black()}},
+        {Device::Wrap::Clamp, {math::Color::white(), math::Color::white()}},
     }};
 
     for (const auto& [wrap, expected] : wraps) {
@@ -717,7 +717,7 @@ TEST_P(GpuTextureTest, ReadsTheBorderColorOutsideTheImage) {
              {Device::BorderColor::OpaqueBlack, math::Color::black()},
              {Device::BorderColor::TransparentBlack, math::Color::transparent()},
          }}) {
-        const Device::Sampler sampler = makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest, .wrapU = Device::Wrap::ClampToBorder, .borderColor = border});
+        const Device::Sampler sampler = makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest, .wrapU = Device::Wrap::Border, .borderColor = border});
         const Pixels pixels = sample("implicit", texture, sampler, {0.0F, 1.0F, 0.0F, 2.0F}, 8, 1);
         EXPECT_TRUE(isNear(pixels.at(1, 0), math::Color{1.0F, 0.0F, 0.0F, 1.0F})) << static_cast<int>(border);
         EXPECT_TRUE(isNear(pixels.at(6, 0), expected)) << static_cast<int>(border);
@@ -736,7 +736,7 @@ TEST_P(GpuTextureTest, WrapsEachAxisApart) {
 
     const std::array<std::span<const std::byte>, 1> levels{texels};
     const Device::Image texture = makeTexture(2, 2, levels);
-    const Device::Sampler sampler = makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest, .wrapU = Device::Wrap::Repeat, .wrapV = Device::Wrap::ClampToEdge});
+    const Device::Sampler sampler = makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest, .wrapU = Device::Wrap::Repeat, .wrapV = Device::Wrap::Clamp});
     const Pixels pixels = sample("implicit", texture, sampler, {0.0F, 2.0F, 0.0F, 2.0F}, 8, 8);
     EXPECT_TRUE(isNear(pixels.at(5, 1), math::Color::black()));
     EXPECT_TRUE(isNear(pixels.at(7, 1), math::Color::white()));

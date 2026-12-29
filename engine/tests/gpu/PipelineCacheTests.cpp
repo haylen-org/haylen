@@ -89,7 +89,7 @@ class GpuPipelineCacheTest : public test::GpuFixture {
     }
 
     [[nodiscard]] static math::Color readCenter(Device& device, Device::Image target) {
-        const std::unique_ptr<Device::Readback> copy = device.readImage(target, kSize, kSize, Device::ReadbackLayout::Rgba8);
+        const std::unique_ptr<Device::Readback> copy = device.readImage(target, kSize, kSize, Device::PixelLayout::Rgba8);
         const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
         while (std::chrono::steady_clock::now() < deadline) {
             if (std::optional<std::vector<std::uint8_t>> pixels = copy->poll()) {

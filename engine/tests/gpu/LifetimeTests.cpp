@@ -110,7 +110,7 @@ TEST_P(GpuLifetimeTest, LetsGoOfReadbacksBeforeTheirCopiesRan) {
         device().endPass();
         device().commit();
 
-        std::unique_ptr<Device::Readback> image = device().readImage(target, kSize, kSize, Device::ReadbackLayout::Rgba8);
+        std::unique_ptr<Device::Readback> image = device().readImage(target, kSize, kSize, Device::PixelLayout::Rgba8);
         std::unique_ptr<Device::Readback> range = device().readBuffer(buffer, 0, bytes.size());
         image.reset();
         range.reset();
@@ -527,7 +527,7 @@ TEST_P(GpuLifetimeTest, StopsWithoutThrowingOnceItsGpuIsTakenAway) {
     EXPECT_NO_THROW(drawFrame(target, pipeline, buffer, math::Color::white()));
     EXPECT_NE(device().makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-after-loss"}).id, target.id);
     EXPECT_NE(device().makeBuffer({.size = 64, .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-after-loss"}).id, buffer.id);
-    EXPECT_THROW(static_cast<void>(device().readImage(target, kSize, kSize, Device::ReadbackLayout::Rgba8)->poll()), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(device().readImage(target, kSize, kSize, Device::PixelLayout::Rgba8)->poll()), std::runtime_error);
     EXPECT_NO_THROW(device().destroy(buffer));
 }
 

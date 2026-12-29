@@ -50,8 +50,7 @@ std::shared_ptr<const ImageDecoder> ImageDecodersService::find(std::span<const s
 ImageDecoderClient::Size ImageDecodersService::measure(std::span<const std::byte> file) {
     const std::span encoded(reinterpret_cast<const std::uint8_t*>(file.data()), file.size());
     const ImageDecoder::Size size = find(encoded)->measure(encoded, {});
-    const ImageDecoderClient::Pixels pixels = size.pixels == ImageDecoder::Pixels::RgbaFloat ? ImageDecoderClient::Pixels::RgbaFloat : ImageDecoderClient::Pixels::Rgba8;
-    return {.width = size.width, .height = size.height, .pixels = pixels};
+    return {.width = size.width, .height = size.height, .layout = size.layout};
 }
 
 // The view is checked against the measured size before a pixel decodes, and the decode then runs every check of the decoders.
@@ -62,7 +61,7 @@ void ImageDecodersService::decode(std::span<const std::byte> file, varn_dataview
         throw core::ContractError(HAYLEN_RESULT_FAILED, std::format("The image of {} by {} pixels cannot be decoded. An image has from 1 to {} pixels on a side.", size.width, size.height, Image::kMaxSide));
     }
 
-    const std::size_t value = size.pixels == ImageDecoder::Pixels::RgbaFloat ? sizeof(float) : 1U;
+    const std::size_t value = size.layout == gpu::PixelLayout::RgbaFloat ? sizeof(float) : 1U;
     const std::size_t bytes = static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height) * 4U * value;
     const varn::dataview::DataView view = varn::dataview::DataView::share(target);
     if (view.size() != bytes) {

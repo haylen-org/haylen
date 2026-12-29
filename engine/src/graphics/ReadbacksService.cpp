@@ -32,9 +32,9 @@ void ReadbacksService::readTexture(HaylenHandle texture, const ReadbacksClient::
         core::PendingCallbacks::require(read, "Readbacks.readTexture");
         const Texture& source = textures->get(texture);
         const Device::TextureLayer place{.mipLevel = DeviceCalls::toInt(layer.mipLevel), .layer = DeviceCalls::toInt(layer.layer)};
-        const auto values = core::ContractEnums::convert<ReadbacksClient::Values>(layer.values, "kind of values");
+        const auto layout = core::ContractEnums::convert<gpu::PixelLayout>(layer.layout, "layout of pixels");
         Device& device = engine->getGraphics();
-        if (values == ReadbacksClient::Values::Light) {
+        if (layout == gpu::PixelLayout::RgbaFloat) {
             DeviceCalls::run([&] { device.readTextureLight(source, place, receiveLight(waiting), lifetime.getLifetime()); });
         } else {
             DeviceCalls::run([&] { device.readTexture(source, place, receiveBytes(waiting), lifetime.getLifetime()); });
@@ -43,14 +43,14 @@ void ReadbacksService::readTexture(HaylenHandle texture, const ReadbacksClient::
     // clang-format on
 }
 
-void ReadbacksService::readTarget(HaylenHandle target, ReadbacksClient::Values values, HaylenOwner owner, HaylenCallback read) {
+void ReadbacksService::readTarget(HaylenHandle target, gpu::PixelLayout layout, HaylenOwner owner, HaylenCallback read) {
     // clang-format off
     reads.begin(read, core::Owners(engine->getKernel()), owner, [&](HaylenHandle waiting) {
         core::PendingCallbacks::require(read, "Readbacks.readTarget");
         const RenderTarget& source = targets->get(target);
-        const auto wanted = core::ContractEnums::convert<ReadbacksClient::Values>(values, "kind of values");
+        const auto wanted = core::ContractEnums::convert<gpu::PixelLayout>(layout, "layout of pixels");
         Device& device = engine->getGraphics();
-        if (wanted == ReadbacksClient::Values::Light) {
+        if (wanted == gpu::PixelLayout::RgbaFloat) {
             DeviceCalls::run([&] { device.readTargetLight(source, receiveLight(waiting), lifetime.getLifetime()); });
         } else {
             DeviceCalls::run([&] { device.readTarget(source, receiveBytes(waiting), lifetime.getLifetime()); });
@@ -62,7 +62,7 @@ void ReadbacksService::readTarget(HaylenHandle target, ReadbacksClient::Values v
 Device::ReadCallback ReadbacksService::receiveBytes(HaylenHandle callback) {
     // clang-format off
     return [this, callback](const core::Result<Image>& image) {
-        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .values = ReadbacksClient::Values::Bytes, .message = core::ContractFailure::of(image).message};
+        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .layout = gpu::PixelLayout::Rgba8, .message = core::ContractFailure::of(image).message};
         if (image.isOk()) {
             pixels.outcome = ReadbacksClient::Outcome::Completed;
             pixels.width = static_cast<std::uint32_t>(image.getValue().getWidth());
@@ -78,7 +78,7 @@ Device::ReadCallback ReadbacksService::receiveBytes(HaylenHandle callback) {
 Device::LightReadCallback ReadbacksService::receiveLight(HaylenHandle callback) {
     // clang-format off
     return [this, callback](const core::Result<Device::TargetLight>& light) {
-        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .values = ReadbacksClient::Values::Light, .message = core::ContractFailure::of(light).message};
+        ReadbacksClient::Pixels pixels{.outcome = ReadbacksClient::Outcome::Failed, .layout = gpu::PixelLayout::RgbaFloat, .message = core::ContractFailure::of(light).message};
         if (light.isOk()) {
             pixels.outcome = ReadbacksClient::Outcome::Completed;
             pixels.width = static_cast<std::uint32_t>(light.getValue().width);

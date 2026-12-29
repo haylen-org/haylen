@@ -13,7 +13,7 @@ bool RadianceImageDecoder::recognizes(std::span<const std::uint8_t> encoded) con
 
 ImageDecoder::Size RadianceImageDecoder::measure(std::span<const std::uint8_t> encoded, std::string_view file) const {
     const HdrImage::Size size = HdrImage::measure(encoded, file);
-    return {.width = size.width, .height = size.height, .pixels = Pixels::RgbaFloat};
+    return {.width = size.width, .height = size.height, .layout = gpu::PixelLayout::RgbaFloat};
 }
 
 ImageDecoder::Decoded RadianceImageDecoder::decode(std::span<const std::uint8_t> encoded, const Size& size, std::string_view file) const {

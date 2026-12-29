@@ -370,7 +370,7 @@ void OffscreenSwapchain::removeSurface(int surface) {
     device->removeSurface(surface);
 }
 
-std::unique_ptr<gpu::Device::Readback> OffscreenSwapchain::readImage(Image image, int width, int height, ReadbackLayout layout) {
+std::unique_ptr<gpu::Device::Readback> OffscreenSwapchain::readImage(Image image, int width, int height, PixelLayout layout) {
     return device->readImage(image, width, height, layout);
 }
 

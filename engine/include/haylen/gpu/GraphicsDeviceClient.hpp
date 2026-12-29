@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `bf94312bd91c40dd0c67b2802c97fee503e5277672d52f55d85cb012de88141a`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3a7b4a31446a3219f62f41dde89c748ba86361ef6edf4a48c0ab5c4a265e822f`.
 #pragma once
 
 #include <array>
@@ -38,9 +38,9 @@
 #include "haylen/gpu/NativeInteropClient.hpp"
 #include "haylen/gpu/PipelineState.hpp"
 #include "haylen/gpu/PixelFormat.hpp"
+#include "haylen/gpu/PixelLayout.hpp"
 #include "haylen/gpu/PlatformFrame.hpp"
 #include "haylen/gpu/Primitive.hpp"
-#include "haylen/gpu/ReadbackLayout.hpp"
 #include "haylen/gpu/SampleType.hpp"
 #include "haylen/gpu/SamplerType.hpp"
 #include "haylen/gpu/Stage.hpp"
@@ -2664,7 +2664,7 @@ class GraphicsDeviceClient final {
         failure.check(code, kName, "removeSurface");
     }
 
-    [[nodiscard]] GraphicsReadbackClient readImage(HaylenHandle image, std::int32_t width, std::int32_t height, ReadbackLayout layout) const {
+    [[nodiscard]] GraphicsReadbackClient readImage(HaylenHandle image, std::int32_t width, std::int32_t height, PixelLayout layout) const {
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readImage(self, image, width, height, static_cast<std::uint32_t>(layout), &result, failure.getError());

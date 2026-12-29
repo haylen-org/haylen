@@ -1,7 +1,6 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8ae854ffc1492333669fb501fe45c58d034a8c1c8d7a5af2758a05728fa971f0`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3099770213cfc3c58f02e12f4fe0f7bab43be849921baa8601b476d2bca0d671`.
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -11,26 +10,20 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/platform/DeviceScreenClient.hpp"
 
 namespace haylen::platform {
 
 // The client of the service `haylen.platform.TurnScreen`, which calls the table of its provider. The screen that asks the person to turn the device, on a platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS always does and Android does on large screens. While the system leaves the shape of the window free, the engine fits the design of an app of one orientation into a window of the other shape, and covers the window with this screen while such a window fills its screen, where only turning the device gives the app its shape.
 class TurnScreenClient final {
   public:
-    // The orientation that the person turns the device to.
-    enum class Orientation : std::uint32_t {
-        Landscape,
-        Portrait,
-    };
-
     // What the screen shows.
     struct Request {
         static constexpr std::uint64_t kType = HAYLEN_PLATFORM_TURN_SCREEN_REQUEST_TYPE;
         static constexpr std::string_view kTypeName = "haylen.platform.TurnScreen.Request";
 
-        TurnScreenClient::Orientation orientation{};
+        DeviceScreenClient::Orientation orientation{};
         haylen::math::Color background{0.0F, 0.0F, 0.0F, 0.0F};
         haylen::math::Color darkBackground{0.0F, 0.0F, 0.0F, 0.0F};
         const HaylenStruct* next = nullptr;
@@ -46,7 +39,7 @@ class TurnScreenClient final {
         }
         [[nodiscard]] static Request fromC(const HaylenPlatformTurnScreenRequest& value) noexcept {
             Request result;
-            result.orientation = static_cast<TurnScreenClient::Orientation>(value.orientation);
+            result.orientation = static_cast<DeviceScreenClient::Orientation>(value.orientation);
             result.background = haylen::core::ContractValues::fromC(value.background);
             result.darkBackground = haylen::core::ContractValues::fromC(value.darkBackground);
             result.next = value.header.next;
@@ -104,11 +97,3 @@ class TurnScreenClient final {
 };
 
 } // namespace haylen::platform
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::platform::TurnScreenClient::Orientation> : EnumTable<haylen::platform::TurnScreenClient::Orientation> {
-    static constexpr std::array<Entry, 2> kNames{{{"landscape", Value::Landscape}, {"portrait", Value::Portrait}}};
-};
-
-} // namespace haylen::core

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `e0cbccd86a5dec4990c8efe5eb8758034ccb0a8798cf29a49022e4bb02d33001`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `c4d41a4e9e76431360d632028adf7e2ee6b09fdfb16d9386ec6efe0df5fab449`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -50,9 +50,6 @@ typedef struct HaylenGraphicsFrameSourceStats {
 // The id of the type of `HaylenGraphicsFrameSourceStats`, the hash of `haylen.graphics.FrameSource.Stats`.
 static const uint64_t HAYLEN_GRAPHICS_FRAME_SOURCE_STATS_TYPE = 0x37EF5DDE860DA6B0ULL;
 
-// What the pixels of a decoded image hold.
-enum HaylenGraphicsImageDecoderPixels { HAYLEN_GRAPHICS_IMAGE_DECODER_PIXELS_RGBA8 = 0, HAYLEN_GRAPHICS_IMAGE_DECODER_PIXELS_RGBA_FLOAT = 1 };
-
 // One extension of the files of the format.
 typedef struct HaylenGraphicsImageDecoderExtension {
     HaylenStruct header;
@@ -67,7 +64,7 @@ typedef struct HaylenGraphicsImageDecoderSize {
     HaylenStruct header;
     int32_t width;
     int32_t height;
-    uint32_t pixels;
+    uint32_t layout;
 } HaylenGraphicsImageDecoderSize;
 
 // The id of the type of `HaylenGraphicsImageDecoderSize`, the hash of `haylen.graphics.ImageDecoder.Size`.
@@ -145,9 +142,6 @@ enum HaylenGraphicsTexturesUsage { HAYLEN_GRAPHICS_TEXTURES_USAGE_FIXED = 0, HAY
 
 // How a lookup reads a texture between its pixels.
 enum HaylenGraphicsTexturesFilter { HAYLEN_GRAPHICS_TEXTURES_FILTER_AUTOMATIC = 0, HAYLEN_GRAPHICS_TEXTURES_FILTER_NEAREST = 1, HAYLEN_GRAPHICS_TEXTURES_FILTER_LINEAR = 2 };
-
-// What a lookup reads outside a texture along an axis.
-enum HaylenGraphicsTexturesWrap { HAYLEN_GRAPHICS_TEXTURES_WRAP_CLAMP = 0, HAYLEN_GRAPHICS_TEXTURES_WRAP_REPEAT = 1, HAYLEN_GRAPHICS_TEXTURES_WRAP_MIRROR = 2, HAYLEN_GRAPHICS_TEXTURES_WRAP_BORDER = 3 };
 
 // What the values of a texture are.
 enum HaylenGraphicsTexturesColorSpace { HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_AUTOMATIC = 0, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_SRGB = 1, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_DISPLAY_P3 = 2, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_LINEAR = 3 };
@@ -300,9 +294,6 @@ typedef struct HaylenGraphicsTexturesDescription {
 // The id of the type of `HaylenGraphicsTexturesDescription`, the hash of `haylen.graphics.Textures.Description`.
 static const uint64_t HAYLEN_GRAPHICS_TEXTURES_DESCRIPTION_TYPE = 0xE29F59678A30B573ULL;
 
-// The values that a read returns.
-enum HaylenGraphicsReadbacksValues { HAYLEN_GRAPHICS_READBACKS_VALUES_BYTES = 0, HAYLEN_GRAPHICS_READBACKS_VALUES_LIGHT = 1 };
-
 // How a read ended.
 enum HaylenGraphicsReadbacksOutcome { HAYLEN_GRAPHICS_READBACKS_OUTCOME_COMPLETED = 0, HAYLEN_GRAPHICS_READBACKS_OUTCOME_FAILED = 1 };
 
@@ -311,7 +302,7 @@ typedef struct HaylenGraphicsReadbacksLayer {
     HaylenStruct header;
     uint32_t mipLevel;
     uint32_t layer;
-    uint32_t values;
+    uint32_t layout;
 } HaylenGraphicsReadbacksLayer;
 
 // The id of the type of `HaylenGraphicsReadbacksLayer`, the hash of `haylen.graphics.Readbacks.Layer`.
@@ -323,7 +314,7 @@ typedef struct HaylenGraphicsReadbacksPixels {
     uint32_t outcome;
     uint32_t width;
     uint32_t height;
-    uint32_t values;
+    uint32_t layout;
     HaylenBytes pixels;
     HaylenString message;
 } HaylenGraphicsReadbacksPixels;
@@ -642,7 +633,7 @@ typedef struct HaylenGraphicsReadbacksTable {
     // Reads one layer of one mip level of a texture. It fails with `invalid` for a level or a layer that the texture lacks and for a format that has no colors to read.
     HaylenResult (*readTexture)(void* self, HaylenHandle texture, const HaylenGraphicsReadbacksLayer* layer, HaylenOwner owner, HaylenCallback read, HaylenError* error);
     // Reads the first color of a render target. It fails with `invalid` for a target of `importImages`.
-    HaylenResult (*readTarget)(void* self, HaylenHandle target, uint32_t values, HaylenOwner owner, HaylenCallback read, HaylenError* error);
+    HaylenResult (*readTarget)(void* self, HaylenHandle target, uint32_t layout, HaylenOwner owner, HaylenCallback read, HaylenError* error);
 } HaylenGraphicsReadbacksTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphicsRenderTargetsTable`.

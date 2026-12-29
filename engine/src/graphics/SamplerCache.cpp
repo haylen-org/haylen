@@ -41,9 +41,9 @@ gpu::Device::SamplerDesc SamplerCache::describe(const Texture::Options& options)
         .minification = toFilter(*options.minFilter),
         .magnification = toFilter(options.filter),
         .mipmap = toFilter(*options.mipFilter),
-        .wrapU = toWrap(options.wrapU),
-        .wrapV = toWrap(options.wrapV),
-        .wrapW = toWrap(options.wrapW),
+        .wrapU = options.wrapU,
+        .wrapV = options.wrapV,
+        .wrapW = options.wrapW,
         .minLod = options.minLod,
         .maxLod = options.maxLod,
         .lodBias = options.lodBias,
@@ -90,21 +90,6 @@ void SamplerCache::check(const Texture::Options& options) const {
 
 gpu::Device::Filter SamplerCache::toFilter(Texture::Filter filter) noexcept {
     return filter == Texture::Filter::Nearest ? gpu::Device::Filter::Nearest : gpu::Device::Filter::Linear;
-}
-
-gpu::Device::Wrap SamplerCache::toWrap(Texture::Wrap wrap) noexcept {
-    switch (wrap) {
-    case Texture::Wrap::Clamp:
-        return gpu::Device::Wrap::ClampToEdge;
-    case Texture::Wrap::Repeat:
-        return gpu::Device::Wrap::Repeat;
-    case Texture::Wrap::Mirror:
-        return gpu::Device::Wrap::MirroredRepeat;
-    case Texture::Wrap::Border:
-        return gpu::Device::Wrap::ClampToBorder;
-    }
-
-    return gpu::Device::Wrap::ClampToEdge;
 }
 
 } // namespace haylen::graphics

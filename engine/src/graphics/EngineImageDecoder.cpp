@@ -13,7 +13,7 @@ bool EngineImageDecoder::recognizes(std::span<const std::uint8_t> encoded) const
 
 ImageDecoder::Size EngineImageDecoder::measure(std::span<const std::uint8_t> encoded, std::string_view file) const {
     const Image::Area area = Image::measure(encoded, file);
-    return {.width = area.width, .height = area.height, .pixels = Pixels::Rgba8};
+    return {.width = area.width, .height = area.height, .layout = gpu::PixelLayout::Rgba8};
 }
 
 // The decode reads the header again and caps the buffers of the decoder at what the measured size needs.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `e5c3a9232a8a9b9f39509d5a9f528acf900f5652c1b3ba6bcf24a676acf81d63`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `1757ff37ae8f31ae251f2b425d023c208156a769754e273b4d144940c2d8dc9d`.
 #pragma once
 
 #include <functional>
@@ -15,7 +15,7 @@ class FakeGraphicsReadbacks final : public haylen::graphics::ReadbacksProvider {
   public:
     struct Answers {
         std::function<void(HaylenHandle texture, const haylen::graphics::ReadbacksClient::Layer& layer, HaylenOwner owner, HaylenCallback read)> readTexture;
-        std::function<void(HaylenHandle target, haylen::graphics::ReadbacksClient::Values values, HaylenOwner owner, HaylenCallback read)> readTarget;
+        std::function<void(HaylenHandle target, haylen::gpu::PixelLayout layout, HaylenOwner owner, HaylenCallback read)> readTarget;
     };
 
     Answers answers;
@@ -30,10 +30,10 @@ class FakeGraphicsReadbacks final : public haylen::graphics::ReadbacksProvider {
         haylen::core::ContractCallback(read).release();
     }
 
-    void readTarget(HaylenHandle target, haylen::graphics::ReadbacksClient::Values values, HaylenOwner owner, HaylenCallback read) override {
+    void readTarget(HaylenHandle target, haylen::gpu::PixelLayout layout, HaylenOwner owner, HaylenCallback read) override {
         calls.emplace_back("readTarget");
         if (answers.readTarget) {
-            answers.readTarget(target, values, owner, read);
+            answers.readTarget(target, layout, owner, read);
             return;
         }
         haylen::core::ContractCallback(read).release();

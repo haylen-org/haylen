@@ -93,7 +93,7 @@ void NativeView::handlePointer(InputContext&, const PointerEvent& event) {
     pointer.kind = convert(event.kind);
     pointer.device = convert<platform::NativeViewClient::PointerDevice>(event.device);
     pointer.id = event.id;
-    pointer.button = convert<platform::NativeViewClient::PointerButton>(event.button);
+    pointer.button = convert<platform::EventQueueClient::MouseButton>(event.button);
     pointer.scroll = event.scroll;
     pointer.precise = event.preciseScroll;
     pointer.modifiers = convert(event.modifiers);

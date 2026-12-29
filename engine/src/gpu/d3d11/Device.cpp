@@ -2429,7 +2429,7 @@ void Device::attachSurface(const Surface& target) try {
 }
 
 // A copy keeps the dimension of its source, so the first slice of a volume reaches a staging volume of one slice.
-std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) try {
+std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, PixelLayout layout) try {
     if (isLost()) {
         return MappedReadback::lostImage();
     }

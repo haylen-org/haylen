@@ -144,7 +144,7 @@ void ViewportPlugin::showTurnScreen(bool value) {
     }
 
     const core::AppConfig::Splash& splash = engine->getConfig().splash;
-    const platform::TurnScreenClient::Orientation turned = engine->getConfig().orientation == platform::Orientation::Portrait ? platform::TurnScreenClient::Orientation::Portrait : platform::TurnScreenClient::Orientation::Landscape;
+    const platform::DeviceScreenClient::Orientation turned = engine->getConfig().orientation == platform::Orientation::Portrait ? platform::DeviceScreenClient::Orientation::Portrait : platform::DeviceScreenClient::Orientation::Landscape;
     turnScreen.show({.orientation = turned, .background = splash.background, .darkBackground = splash.darkBackground.value_or(splash.background)});
 }
 

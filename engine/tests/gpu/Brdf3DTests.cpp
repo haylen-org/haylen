@@ -92,7 +92,7 @@ class GpuBrdf3DTest : public test::GpuFixture {
         device().endPass();
         device().commit();
 
-        const std::unique_ptr<Device::Readback> copy = device().readImage(target, kWidth, 1, Device::ReadbackLayout::RgbaFloat);
+        const std::unique_ptr<Device::Readback> copy = device().readImage(target, kWidth, 1, Device::PixelLayout::RgbaFloat);
         const std::vector<std::uint8_t> bytes = finishCopy(*copy);
         device().destroy(pipeline);
         std::vector<float> values(static_cast<std::size_t>(kWidth) * 4);
