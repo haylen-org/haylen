@@ -10,7 +10,9 @@
 
 namespace haylen::math {
 
-Spline2D::Spline2D(std::vector<Vec2> controlPoints, Kind curveKind, bool loop) : points(std::move(controlPoints)), kind(curveKind), closed(loop), segmentCount(countSegments(points.size(), curveKind, loop)) {
+Spline2D::Spline2D(std::vector<Vec2> controlPoints) : Spline2D(std::move(controlPoints), Options{}) {}
+
+Spline2D::Spline2D(std::vector<Vec2> controlPoints, const Options& options) : points(std::move(controlPoints)), kind(options.kind), closed(options.closed), segmentCount(countSegments(points.size(), options.kind, options.closed)) {
     measure();
 }
 

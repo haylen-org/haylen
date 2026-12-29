@@ -1346,7 +1346,7 @@ TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
     const StaticSpriteBatch2D baked = batch.bake(engine.getService<haylen::graphics2d::Renderer2D>());
     const std::vector<math::Vec2> line{{0.0F, 0.0F}, {40.0F, 10.0F}, {80.0F, 0.0F}};
     const math::Color dotColor = math::Color::white();
-    const math::Spline2D curve({{0.0F, 0.0F}, {40.0F, 60.0F}, {80.0F, -20.0F}, {120.0F, 30.0F}}, math::Spline2D::Kind::Bezier);
+    const math::Spline2D curve({{0.0F, 0.0F}, {40.0F, 60.0F}, {80.0F, -20.0F}, {120.0F, 30.0F}}, {.kind = math::Spline2D::Kind::Bezier});
     const std::vector<math::Vec2> points{{10.0F, 10.0F}, {20.0F, 12.0F}, {30.0F, 8.0F}};
     const std::vector<math::Vec2> polygon{{0.0F, 0.0F}, {40.0F, 0.0F}, {40.0F, 30.0F}, {20.0F, 10.0F}, {0.0F, 30.0F}};
     const std::vector<MeshVertex2D> mesh{{{0.0F, 0.0F}}, {{10.0F, 0.0F}}, {{0.0F, 10.0F}}};

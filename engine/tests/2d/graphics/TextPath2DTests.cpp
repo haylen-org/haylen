@@ -67,7 +67,7 @@ TEST(TextPath2DTest, FollowsTheCurvesOfPathsAndSplines) {
     EXPECT_TRUE(around.isClosed());
     EXPECT_NEAR(around.getLength(), 20.0F * std::numbers::pi_v<float>, 0.05F);
 
-    const math::Spline2D loop({{0.0F, 0.0F}, {10.0F, 0.0F}, {10.0F, 10.0F}, {0.0F, 10.0F}}, math::Spline2D::Kind::CatmullRom, true);
+    const math::Spline2D loop({{0.0F, 0.0F}, {10.0F, 0.0F}, {10.0F, 10.0F}, {0.0F, 10.0F}}, {.closed = true});
     const TextPath2D spline = TextPath2D::fromSpline(loop, 0.01F);
     EXPECT_TRUE(spline.isClosed());
     EXPECT_NEAR(spline.getLength(), loop.getLength(), 0.05F);

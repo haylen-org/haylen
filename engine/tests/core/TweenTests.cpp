@@ -199,7 +199,7 @@ TEST(TweenMotionTest, FollowsShapesAndComesBack) {
     EXPECT_FLOAT_EQ(jump->evaluate(start, Variant::of(math::Vec2{100.0F, 0.0F}), 1.0F).getVec2().x, 100.0F);
 
     // A straight path moves at constant speed through its corners.
-    const auto path = TweenMotion::path({{10.0F, 0.0F}, {10.0F, 30.0F}}, false, false);
+    const auto path = TweenMotion::path({{10.0F, 0.0F}, {10.0F, 30.0F}}, {.curved = false, .closed = false});
     path->prepare(start, Variant::of(math::Vec2{10.0F, 30.0F}));
     EXPECT_FLOAT_EQ(path->getDistance(start, Variant::of(math::Vec2{})), 40.0F);
     EXPECT_EQ(path->evaluate(start, Variant::of(math::Vec2{}), 0.0F).getVec2(), (math::Vec2{0.0F, 0.0F}));
@@ -210,7 +210,7 @@ TEST(TweenMotionTest, FollowsShapesAndComesBack) {
     EXPECT_NEAR(heading->evaluate(Variant::of(0.0), Variant::of(0.0), 0.1F).getNumber(), 0.0, 1e-3);
     EXPECT_NEAR(heading->evaluate(Variant::of(0.0), Variant::of(0.0), 0.8F).getNumber(), math::Math::kHalfPi, 1e-3);
 
-    const auto curve = TweenMotion::path({{10.0F, 10.0F}, {20.0F, 0.0F}}, true, true);
+    const auto curve = TweenMotion::path({{10.0F, 10.0F}, {20.0F, 0.0F}}, {.curved = true, .closed = true});
     curve->prepare(start, Variant::of(math::Vec2{}));
     EXPECT_NEAR(curve->evaluate(start, Variant::of(math::Vec2{}), 1.0F).getVec2().x, 0.0F, 1e-3F);
     EXPECT_GT(curve->getDistance(start, Variant::of(math::Vec2{})), 40.0F);
@@ -225,7 +225,7 @@ TEST(TweenMotionTest, FollowsShapesAndComesBack) {
     const Variant ground = Variant::fromVec3({0.0F, 0.0F, 0.0F});
     EXPECT_EQ(TweenMotion::jump(2.0F, 1)->evaluate(ground, Variant::fromVec3({4.0F, 0.0F, -8.0F}), 0.5F).getVec3(), (math::Vec3{2.0F, 2.0F, -4.0F}));
     EXPECT_EQ(TweenMotion::bezier({{0.0F, 0.0F, 8.0F}})->evaluate(ground, Variant::fromVec3({8.0F, 0.0F, 0.0F}), 0.5F).getVec3(), (math::Vec3{2.0F, 0.0F, 4.0F}));
-    const auto climb = TweenMotion::path({{0.0F, 0.0F, 10.0F}, {0.0F, 10.0F, 10.0F}}, false, false);
+    const auto climb = TweenMotion::path({{0.0F, 0.0F, 10.0F}, {0.0F, 10.0F, 10.0F}}, {.curved = false, .closed = false});
     climb->prepare(ground, Variant::fromVec3({0.0F, 10.0F, 10.0F}));
     EXPECT_FLOAT_EQ(climb->getDistance(ground, ground), 20.0F);
     const Variant still = Variant::fromQuat(math::Quat::identity());
@@ -233,19 +233,19 @@ TEST(TweenMotionTest, FollowsShapesAndComesBack) {
     EXPECT_LT(math::Vec3::distance(look(0.25F), {0.0F, 0.0F, 1.0F}), 1e-3F);
     EXPECT_LT(math::Vec3::distance(look(0.75F), {0.0F, 1.0F, 0.0F}), 1e-3F);
     const Variant reach = Variant::fromVec3({1.0F, 1.0F, 1.0F});
-    EXPECT_GT(TweenMotion::shake(10, 0.0F, 7U)->evaluate(ground, reach, 0.1F).getVec3().getLength(), 0.5F);
-    EXPECT_NEAR(TweenMotion::shake(10, 0.0F, 7U)->evaluate(ground, reach, 1.0F).getVec3().getLength(), 0.0F, 1e-4F);
+    EXPECT_GT(TweenMotion::shake({.vibrato = 10, .randomness = 0.0F, .seed = 7U})->evaluate(ground, reach, 0.1F).getVec3().getLength(), 0.5F);
+    EXPECT_NEAR(TweenMotion::shake({.vibrato = 10, .randomness = 0.0F, .seed = 7U})->evaluate(ground, reach, 1.0F).getVec3().getLength(), 0.0F, 1e-4F);
 
     // Shakes and punches return to the start, and a seed makes a shake repeatable.
-    const auto shake = TweenMotion::shake(10, math::Math::kHalfPi, 7U);
-    const auto sameShake = TweenMotion::shake(10, math::Math::kHalfPi, 7U);
+    const auto shake = TweenMotion::shake({.vibrato = 10, .randomness = math::Math::kHalfPi, .seed = 7U});
+    const auto sameShake = TweenMotion::shake({.vibrato = 10, .randomness = math::Math::kHalfPi, .seed = 7U});
     const Variant strength = Variant::fromVec2({5.0F, 5.0F});
     EXPECT_FLOAT_EQ(shake->evaluate(start, strength, 0.33F).getVec2().x, sameShake->evaluate(start, strength, 0.33F).getVec2().x);
     EXPECT_GT(shake->evaluate(start, strength, 0.1F).getVec2().getLength(), 0.1F);
     EXPECT_NEAR(shake->evaluate(start, strength, 1.0F).getVec2().getLength(), 0.0F, 1e-4F);
-    EXPECT_NEAR(TweenMotion::shake(4, 0.0F, 1U)->evaluate(Variant::of(10.0), Variant::of(2.0), 1.0F).getNumber(), 10.0, 1e-4);
+    EXPECT_NEAR(TweenMotion::shake({.vibrato = 4, .randomness = 0.0F, .seed = 1U})->evaluate(Variant::of(10.0), Variant::of(2.0), 1.0F).getNumber(), 10.0, 1e-4);
 
-    const auto punch = TweenMotion::punch(4, 0.5F);
+    const auto punch = TweenMotion::punch({.vibrato = 4, .elasticity = 0.5F});
     EXPECT_GT(punch->evaluate(Variant::of(0.0), Variant::of(10.0), 0.1F).getNumber(), 0.0);
     EXPECT_NEAR(punch->evaluate(Variant::of(0.0), Variant::of(10.0), 1.0F).getNumber(), 0.0, 1e-4);
     EXPECT_FLOAT_EQ(punch->getDistance(Variant::of(0.0), Variant::of(-10.0)), 10.0F);
@@ -262,10 +262,10 @@ TEST(TweenMotionTest, FollowsShapesAndComesBack) {
     EXPECT_FLOAT_EQ(jump->getDistance(start, Variant::of(math::Vec2{30.0F, 40.0F})), 50.0F);
 
     EXPECT_THROW(static_cast<void>(TweenMotion::jump(1.0F, 0)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(TweenMotion::shake(0, math::Math::kHalfPi, 1U)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(TweenMotion::punch(0, 0.5F)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::shake({.vibrato = 0, .randomness = math::Math::kHalfPi, .seed = 1U})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::punch({.vibrato = 0, .elasticity = 0.5F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(TweenMotion::blink(0)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(TweenMotion::path({}, false, false)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(TweenMotion::path({}, {.curved = false, .closed = false})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(TweenMotion::bezier({})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(TweenMotion::orientation(jump)), std::invalid_argument);
     EXPECT_THROW(jump->prepare(Variant::of(1.0), Variant::of(2.0)), std::invalid_argument);
@@ -906,7 +906,7 @@ TEST(TweenManagerTest, SpeedBasedTweensFindTheirDuration) {
     TweenRig rig;
     TweenRig::Box box;
     box.x = 10.0;
-    auto tween = std::make_shared<PropertyTween>(20.0F, true);
+    auto tween = std::make_shared<PropertyTween>(20.0F, PropertyTween::Options{.speedBased = true});
     tween->addTrack(TweenRig::numberTrack(box, TweenProperty::to(Variant::fromNumber(50.0))));
     rig.tweens.add(tween);
     rig.step(1.0);
@@ -1114,7 +1114,7 @@ TEST(TimelineTest, RejectsInvalidChildrenAndCancelsTheirTweens) {
     EXPECT_THROW(timeline->append(nullptr), std::invalid_argument);
     EXPECT_THROW(timeline->appendCall({}), std::invalid_argument);
     EXPECT_THROW(timeline->addLabel(""), std::invalid_argument);
-    auto speed = std::make_shared<PropertyTween>(10.0F, true);
+    auto speed = std::make_shared<PropertyTween>(10.0F, PropertyTween::Options{.speedBased = true});
     EXPECT_THROW(timeline->append(speed), std::logic_error);
 
     // A tween playing in the manager moves into the timeline that takes it.

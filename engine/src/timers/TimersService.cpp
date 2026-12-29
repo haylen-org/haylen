@@ -30,7 +30,7 @@ HaylenHandle TimersService::every(double seconds, HaylenCallback fired, const Ti
     }
 
     const core::TimerScheduler::Options scheduled = toScheduled(options, std::move(parentMode));
-    return keep(timers.every(seconds, std::move(run), options.count, scheduled));
+    return keep(timers.every(seconds, std::move(run), scheduled));
 }
 
 void TimersService::cancel(HaylenHandle timer) {
@@ -86,7 +86,7 @@ std::function<void()> TimersService::makeRun(HaylenCallback fired, HaylenHandle 
 }
 
 core::TimerScheduler::Options TimersService::toScheduled(const TimersClient::Options& options, std::function<core::ProcessMode()> parentMode) const {
-    return {.processMode = options.processMode, .parentMode = std::move(parentMode), .unscaled = options.unscaled, .owner = owners->toLifetime(options.owner)};
+    return {.processMode = options.processMode, .parentMode = std::move(parentMode), .unscaled = options.unscaled, .count = options.count, .owner = owners->toLifetime(options.owner)};
 }
 
 HaylenHandle TimersService::keep(core::Connection connection) {

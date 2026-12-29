@@ -16,16 +16,15 @@ namespace haylen::lua::math {
 // Creates a spline with `spline2d(points, {kind = 'catmullRom', closed = false})`.
 int Spline2DBinding::newSpline(lua_State* L) {
     auto points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1);
-    haylen::math::Spline2D::Kind kind = haylen::math::Spline2D::Kind::CatmullRom;
-    bool closed = false;
+    haylen::math::Spline2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kSplineFields});
-        fields.read("kind", kind);
-        fields.read("closed", closed);
+        fields.read("kind", options.kind);
+        fields.read("closed", options.closed);
     }
 
-    lua::Userdata::emplace<haylen::math::Spline2D>(L, std::move(points), kind, closed);
+    lua::Userdata::emplace<haylen::math::Spline2D>(L, std::move(points), options);
     return 1;
 }
 

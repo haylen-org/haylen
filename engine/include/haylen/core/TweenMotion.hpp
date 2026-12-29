@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "haylen/core/Variant.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
@@ -21,20 +22,39 @@ class TweenMotion final {
         [[nodiscard]] virtual float getDistance(const Variant& from, const Variant& to) const = 0;
     };
 
+    // How a path runs through its waypoints: along a Catmull-Rom spline that passes through every one or along straight lines, and whether it returns to the start.
+    struct Path {
+        bool curved = true;
+        bool closed = false;
+    };
+
+    // How often a shake turns, how far the angle of each turn of a vector strays, in radians from 0 to pi, and the seed that makes its pattern repeatable.
+    struct Shake {
+        int vibrato = 10;
+        float randomness = math::Math::kHalfPi;
+        std::uint32_t seed = 1;
+    };
+
+    // How often a punch swings, and how far it swings past the start on the way back, from 0 to 1.
+    struct Punch {
+        int vibrato = 10;
+        float elasticity = 1.0F;
+    };
+
     // Makes the given number of jumps on the way to the end, each rising `power` units toward up, which is negative y for a `Vec2` on screen and positive y for a `Vec3`.
     [[nodiscard]] static std::shared_ptr<TweenMotion> jump(float power, int jumps);
 
-    // Travels through the waypoints at constant speed, starting from the start value and ending at the end value, which must be the last waypoint. Curved paths pass through every waypoint as a Catmull-Rom spline, and closed paths return to the start.
-    [[nodiscard]] static std::shared_ptr<TweenMotion> path(std::vector<math::Vec3> waypoints, bool curved, bool closed);
+    // Travels through the waypoints at constant speed, starting from the start value and ending at the end value, which must be the last waypoint.
+    [[nodiscard]] static std::shared_ptr<TweenMotion> path(std::vector<math::Vec3> waypoints, const Path& options);
 
     // Follows a quadratic or cubic Bézier curve from the start to the end through one or two control points.
     [[nodiscard]] static std::shared_ptr<TweenMotion> bezier(std::vector<math::Vec3> controls);
 
-    // Shakes around the start value `vibrato` times with a strength that fades out. The randomness is an angle in radians, from 0 to pi, that bends the direction of each shake of a vector, and the random seed makes the pattern repeatable.
-    [[nodiscard]] static std::shared_ptr<TweenMotion> shake(int vibrato, float randomness, std::uint32_t randomSeed);
+    // Shakes around the start value with a strength that fades out.
+    [[nodiscard]] static std::shared_ptr<TweenMotion> shake(const Shake& options);
 
-    // Springs toward the offset and back `vibrato` times, fading out. Elasticity, from 0 to 1, is how far it swings past the start on the way back.
-    [[nodiscard]] static std::shared_ptr<TweenMotion> punch(int vibrato, float elasticity);
+    // Springs toward the offset and back, fading out.
+    [[nodiscard]] static std::shared_ptr<TweenMotion> punch(const Punch& options);
 
     // Switches between the start and the end value the given number of times and ends on the start value.
     [[nodiscard]] static std::shared_ptr<TweenMotion> blink(int times);

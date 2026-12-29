@@ -12,16 +12,16 @@
 
 namespace haylen::ai {
 
-InfluenceMap::InfluenceMap(int columns, int rows, float size, math::Vec2 corner) : width(columns), height(rows), cellSize(size), origin(corner) {
-    if (columns < 1 || rows < 1 || !std::isfinite(size) || size <= 0.0F) {
+InfluenceMap::InfluenceMap(const Options& options) : width(options.columns), height(options.rows), cellSize(options.cellSize), origin(options.origin) {
+    if (width < 1 || height < 1 || !std::isfinite(cellSize) || cellSize <= 0.0F) {
         throw std::invalid_argument("An influence map needs at least one cell on each side and a finite cell size above 0.");
     }
 
-    if (static_cast<std::int64_t>(columns) * rows > kMaxCells) {
+    if (static_cast<std::int64_t>(width) * height > kMaxCells) {
         throw std::invalid_argument("An influence map holds at most " + std::to_string(kMaxCells) + " cells.");
     }
 
-    values.assign(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows), 0.0F);
+    values.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0.0F);
 }
 
 void InfluenceMap::checkCell(int column, int row) const {

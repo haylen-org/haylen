@@ -17,7 +17,7 @@ HaylenHandle InfluenceMapsService::create(HaylenOwner owner, const InfluenceMaps
     std::erase_if(maps, [](const auto& entry) { return entry.second.owner.isEnded(); });
     std::unique_ptr<InfluenceMap> made;
     try {
-        made = std::make_unique<InfluenceMap>(options.columns, options.rows, options.cellSize, options.origin);
+        made = std::make_unique<InfluenceMap>(InfluenceMap::Options{.columns = options.columns, .rows = options.rows, .cellSize = options.cellSize, .origin = options.origin});
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }

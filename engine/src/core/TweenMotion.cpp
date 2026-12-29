@@ -22,15 +22,15 @@ std::shared_ptr<TweenMotion> TweenMotion::jump(float power, int jumps) {
     return motion;
 }
 
-std::shared_ptr<TweenMotion> TweenMotion::path(std::vector<math::Vec3> waypoints, bool curved, bool closed) {
+std::shared_ptr<TweenMotion> TweenMotion::path(std::vector<math::Vec3> waypoints, const Path& options) {
     if (waypoints.empty()) {
         throw std::invalid_argument("A path needs at least one point.");
     }
 
     auto motion = std::shared_ptr<TweenMotion>(new TweenMotion(Kind::Path));
     motion->points = std::move(waypoints);
-    motion->curvedPath = curved;
-    motion->closedPath = closed;
+    motion->curvedPath = options.curved;
+    motion->closedPath = options.closed;
     return motion;
 }
 
@@ -44,26 +44,26 @@ std::shared_ptr<TweenMotion> TweenMotion::bezier(std::vector<math::Vec3> control
     return motion;
 }
 
-std::shared_ptr<TweenMotion> TweenMotion::shake(int vibrato, float randomness, std::uint32_t randomSeed) {
-    if (vibrato < 1) {
+std::shared_ptr<TweenMotion> TweenMotion::shake(const Shake& options) {
+    if (options.vibrato < 1) {
         throw std::invalid_argument("A shake needs a vibrato of at least 1.");
     }
 
     auto motion = std::shared_ptr<TweenMotion>(new TweenMotion(Kind::Shake));
-    motion->count = vibrato;
-    motion->amount = std::clamp(randomness, 0.0F, math::Math::kPi);
-    motion->seed = randomSeed;
+    motion->count = options.vibrato;
+    motion->amount = std::clamp(options.randomness, 0.0F, math::Math::kPi);
+    motion->seed = options.seed;
     return motion;
 }
 
-std::shared_ptr<TweenMotion> TweenMotion::punch(int vibrato, float elasticity) {
-    if (vibrato < 1) {
+std::shared_ptr<TweenMotion> TweenMotion::punch(const Punch& options) {
+    if (options.vibrato < 1) {
         throw std::invalid_argument("A punch needs a vibrato of at least 1.");
     }
 
     auto motion = std::shared_ptr<TweenMotion>(new TweenMotion(Kind::Punch));
-    motion->count = vibrato;
-    motion->amount = std::clamp(elasticity, 0.0F, 1.0F);
+    motion->count = options.vibrato;
+    motion->amount = std::clamp(options.elasticity, 0.0F, 1.0F);
     return motion;
 }
 

@@ -47,6 +47,12 @@ class Polygon2D final {
         bool closed = false;
     };
 
+    // How a shape that grows turns at its corners, and the most times the distance that a miter reaches.
+    struct Offset {
+        Join join = Join::Round;
+        float miterLimit = 2.0F;
+    };
+
     [[nodiscard]] static std::vector<Outline> unite(std::span<const Outline> subjects, std::span<const Outline> clips = {});
     [[nodiscard]] static std::vector<Outline> subtract(std::span<const Outline> subjects, std::span<const Outline> clips);
     [[nodiscard]] static std::vector<Outline> intersect(std::span<const Outline> subjects, std::span<const Outline> clips);
@@ -56,7 +62,8 @@ class Polygon2D final {
     [[nodiscard]] static std::vector<Outline> resolve(std::span<const Outline> outlines, FillRule rule);
 
     // Grows the shape by `distance`, or shrinks it when `distance` is negative. Round joins follow the arc within one percent of the distance.
-    [[nodiscard]] static std::vector<Outline> offset(std::span<const Outline> shape, float distance, Join join = Join::Round, float miterLimit = 2.0F);
+    [[nodiscard]] static std::vector<Outline> offset(std::span<const Outline> shape, float distance);
+    [[nodiscard]] static std::vector<Outline> offset(std::span<const Outline> shape, float distance, const Offset& options);
 
     // The shape that a stroke along each of the lines covers. Round joins and caps follow the arc within one percent of the width, and a line of one point shows its caps alone. Throws `std::invalid_argument` for a width or a miter limit that is not a finite number above 0.
     [[nodiscard]] static std::vector<Outline> stroke(std::span<const Outline> lines, const Stroke& options);

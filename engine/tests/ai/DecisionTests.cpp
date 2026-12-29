@@ -230,7 +230,7 @@ TEST(ResponseCurveTest, ShapesStayWithinZeroAndOne) {
 }
 
 TEST(InfluenceMapTest, StampsSpreadsAndFindsExtremes) {
-    InfluenceMap threat(20, 10, 10.0F, {100.0F, 0.0F});
+    InfluenceMap threat({.columns = 20, .rows = 10, .cellSize = 10.0F, .origin = {100.0F, 0.0F}});
     threat.stamp({155.0F, 55.0F}, 1.0F, 30.0F);
     EXPECT_FLOAT_EQ(threat.get(5, 5), 1.0F);
     EXPECT_FLOAT_EQ(threat.get(0, 0), 0.0F);
@@ -238,9 +238,9 @@ TEST(InfluenceMapTest, StampsSpreadsAndFindsExtremes) {
     EXPECT_EQ(threat.sample({50.0F, 50.0F}), 0.0F);
 
     // A stamp fades from its center to its radius by its falloff, a third of the way out here.
-    InfluenceMap flat(20, 10, 10.0F, {100.0F, 0.0F});
+    InfluenceMap flat({.columns = 20, .rows = 10, .cellSize = 10.0F, .origin = {100.0F, 0.0F}});
     flat.stamp({155.0F, 55.0F}, 1.0F, 30.0F, Falloff::Constant);
-    InfluenceMap steep(20, 10, 10.0F, {100.0F, 0.0F});
+    InfluenceMap steep({.columns = 20, .rows = 10, .cellSize = 10.0F, .origin = {100.0F, 0.0F}});
     steep.stamp({155.0F, 55.0F}, 1.0F, 30.0F, Falloff::Quadratic);
     EXPECT_FLOAT_EQ(flat.get(6, 5), 1.0F);
     EXPECT_NEAR(threat.get(6, 5), 2.0F / 3.0F, 1e-5F);
@@ -261,20 +261,20 @@ TEST(InfluenceMapTest, StampsSpreadsAndFindsExtremes) {
     EXPECT_FLOAT_EQ(cold->value, threat.get(18, 0));
     EXPECT_FALSE(threat.findLowest({-500.0F, 0.0F}, 10.0F).has_value());
 
-    InfluenceMap allies(20, 10, 10.0F, {100.0F, 0.0F});
+    InfluenceMap allies({.columns = 20, .rows = 10, .cellSize = 10.0F, .origin = {100.0F, 0.0F}});
     allies.fill(2.0F);
     allies.add(threat, -1.0F);
     EXPECT_FLOAT_EQ(allies.get(0, 0), 2.0F - threat.get(0, 0));
     allies.scale(0.5F);
     EXPECT_FLOAT_EQ(allies.get(0, 0), (2.0F - threat.get(0, 0)) * 0.5F);
-    EXPECT_THROW(allies.add(InfluenceMap(2, 2, 1.0F)), std::invalid_argument);
+    EXPECT_THROW(allies.add(InfluenceMap({.columns = 2, .rows = 2, .cellSize = 1.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(allies.get(20, 0)), std::out_of_range);
-    EXPECT_THROW(InfluenceMap(0, 1, 1.0F), std::invalid_argument);
+    EXPECT_THROW(InfluenceMap({.columns = 0, .rows = 1, .cellSize = 1.0F}), std::invalid_argument);
 }
 
 // A stamp without a radius reaches no cell, not even the one whose center it sits on.
 TEST(InfluenceMapTest, StampsWithoutARadiusChangeNothing) {
-    InfluenceMap map(2, 2, 10.0F);
+    InfluenceMap map({.columns = 2, .rows = 2, .cellSize = 10.0F});
     map.stamp(map.getCellCenter(0, 0), 5.0F, 0.0F);
     map.stamp(map.getCellCenter(1, 1), 5.0F, -1.0F, Falloff::Constant);
     EXPECT_EQ(map.get(0, 0), 0.0F);

@@ -27,16 +27,13 @@ namespace haylen::lua::ai {
 int InfluenceMapBinding::newMap(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kMapFields});
-    int columnCount = 0;
-    int rowCount = 0;
-    float size = 32.0F;
-    haylen::math::Vec2 corner{};
-    fields.read("columns", columnCount);
-    fields.read("rows", rowCount);
-    fields.read("cellSize", size);
-    fields.read("x", corner.x);
-    fields.read("y", corner.y);
-    lua::Userdata::emplace<haylen::ai::InfluenceMap>(L, columnCount, rowCount, size, corner);
+    haylen::ai::InfluenceMap::Options options;
+    fields.read("columns", options.columns);
+    fields.read("rows", options.rows);
+    fields.read("cellSize", options.cellSize);
+    fields.read("x", options.origin.x);
+    fields.read("y", options.origin.y);
+    lua::Userdata::emplace<haylen::ai::InfluenceMap>(L, options);
     return 1;
 }
 

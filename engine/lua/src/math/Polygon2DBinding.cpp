@@ -110,16 +110,15 @@ int Polygon2DBinding::exclude(lua_State* L) {
 int Polygon2DBinding::offset(lua_State* L) {
     const std::vector<std::vector<haylen::math::Vec2>> shape = readShape(L, 1);
     const auto distance = lua::Stack::read<float>(L, 2);
-    haylen::math::Polygon2D::Join join = haylen::math::Polygon2D::Join::Round;
-    float miterLimit = 2.0F;
+    haylen::math::Polygon2D::Offset options;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         const lua::Options fields(L, 3, {kOffsetFields});
-        fields.read("join", join);
-        fields.read("miterLimit", miterLimit);
+        fields.read("join", options.join);
+        fields.read("miterLimit", options.miterLimit);
     }
 
-    lua::Stack::push(L, haylen::math::Polygon2D::offset(shape, distance, join, miterLimit));
+    lua::Stack::push(L, haylen::math::Polygon2D::offset(shape, distance, options));
     return 1;
 }
 
@@ -191,13 +190,12 @@ int Polygon2DBinding::traceBitmap(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const auto width = lua::Stack::read<int>(L, 2);
     const auto height = lua::Stack::read<int>(L, 3);
-    float spacing = 1.0F;
-    haylen::math::Vec2 origin{};
+    haylen::math::MarchingSquares::BitmapOptions options;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         const lua::Options fields(L, 4, {kBitmapFields});
-        fields.read("spacing", spacing);
-        fields.read("origin", origin);
+        fields.read("spacing", options.spacing);
+        fields.read("origin", options.origin);
     }
 
     const auto count = static_cast<std::size_t>(lua_rawlen(L, 1));
@@ -208,7 +206,7 @@ int Polygon2DBinding::traceBitmap(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Stack::push(L, haylen::math::MarchingSquares::traceBitmap(pixels, width, height, spacing, origin));
+    lua::Stack::push(L, haylen::math::MarchingSquares::traceBitmap(pixels, width, height, options));
     return 1;
 }
 

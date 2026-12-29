@@ -43,7 +43,7 @@ TEST_F(TimerSchedulerTest, FiresDelayedAndRepeatingTimers) {
     int once = 0;
     int repeated = 0;
     timers.after(0.5, [&] { ++once; });
-    const Connection repeating = timers.every(0.25, [&] { ++repeated; }, 3);
+    const Connection repeating = timers.every(0.25, [&] { ++repeated; }, {.count = 3});
 
     step(0.3);
     EXPECT_EQ(once, 0);
@@ -57,7 +57,7 @@ TEST_F(TimerSchedulerTest, FiresDelayedAndRepeatingTimers) {
     EXPECT_EQ(repeated, 3);
     EXPECT_FALSE(repeating.isConnected());
     EXPECT_EQ(timers.size(), 0U);
-    EXPECT_THROW(static_cast<void>(timers.every(0.25, [] {}, 0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(timers.every(0.25, [] {}, {.count = 0})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(timers.after(0.25, {})), std::invalid_argument);
 }
 
@@ -68,7 +68,7 @@ TEST(TimerSchedulerWaitTest, FiresAfterAWeekToTheFrame) {
         TimerScheduler timers;
         FrameClock clock(1.0 / 60.0, kWeek, FrameClock::kMaxFixedSteps);
         int fired = 0;
-        timers.every(kWeek, [&fired] { ++fired; }, -1, {.unscaled = true});
+        timers.every(kWeek, [&fired] { ++fired; }, {.unscaled = true});
         // clang-format off
         const auto step = [&](double seconds) {
             clock.advance(seconds);
@@ -118,7 +118,7 @@ TEST_F(TimerSchedulerTest, CountsTheTimeOfEveryFrameAndSaysWhenATimerIsDue) {
 TEST_F(TimerSchedulerTest, RefusesSecondsThatAreNotFinite) {
     for (const double seconds : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()}) {
         EXPECT_THROW(static_cast<void>(timers.after(seconds, [] {})), std::invalid_argument);
-        EXPECT_THROW(static_cast<void>(timers.every(seconds, [] {}, 1)), std::invalid_argument);
+        EXPECT_THROW(static_cast<void>(timers.every(seconds, [] {}, {.count = 1})), std::invalid_argument);
     }
 
     // A delay below 0 still fires on the next update.
@@ -167,7 +167,7 @@ TEST_F(TimerSchedulerTest, TimersEndWithTheLifetimeOfTheirOwner) {
     std::vector<std::string> fired;
     LifetimeSource owner;
     const Connection kept = timers.every(0.1, [&] { fired.emplace_back("kept"); });
-    const Connection owned = timers.every(0.1, [&] { fired.emplace_back("owned"); }, -1, {.owner = owner.getLifetime()});
+    const Connection owned = timers.every(0.1, [&] { fired.emplace_back("owned"); }, {.owner = owner.getLifetime()});
 
     // A timer that ends its owner in the same update stops the timer of that owner before it fires.
     // clang-format off
@@ -271,8 +271,8 @@ TEST_F(TimerSchedulerTest, ProcessModesAndUnscaledTime) {
 TEST_F(TimerSchedulerTest, InheritingTimersFollowTheModeOfTheirParent) {
     ProcessMode parent = ProcessMode::Pausable;
     int calls = 0;
-    timers.every(0.1, [&] { ++calls; }, -1, {.parentMode = [&parent] { return parent; }});
-    timers.every(0.1, [&] { calls += 100; }, -1, {.processMode = ProcessMode::Pausable, .parentMode = [] { return ProcessMode::Always; }});
+    timers.every(0.1, [&] { ++calls; }, {.parentMode = [&parent] { return parent; }});
+    timers.every(0.1, [&] { calls += 100; }, {.processMode = ProcessMode::Pausable, .parentMode = [] { return ProcessMode::Always; }});
 
     clock.setPaused(true);
     step(0.1);
@@ -308,7 +308,7 @@ TEST_F(TimerSchedulerTest, RestoresTheTimersOfAStepOfASimulation) {
 
     std::vector<int> fired;
     timers.after(0.25, [&] { fired.push_back(1); });
-    const Connection repeating = timers.every(0.1, [&] { fired.push_back(2); }, 2);
+    const Connection repeating = timers.every(0.1, [&] { fired.push_back(2); }, {.count = 2});
     const std::uint64_t start = snapshots.save(0);
     timers.advance(0.1);
     timers.advance(0.1);

@@ -35,6 +35,9 @@ class TimerScheduler final {
         // Counts real time, ignoring the time scale.
         bool unscaled = false;
 
+        // How many times a timer of `every` fires, or a negative count to repeat until it is cancelled. A timer of `after` fires once.
+        int count = -1;
+
         // Cancels the timer once the lifetime of the owner ended, before it would fire again.
         Lifetime owner{};
     };
@@ -55,8 +58,8 @@ class TimerScheduler final {
     // Seconds of 0 or less fire on the next update, and seconds that are not finite throw `std::invalid_argument`.
     Connection after(double delaySeconds, std::function<void()> callback);
     Connection after(double delaySeconds, std::function<void()> callback, Options options);
-    Connection every(double intervalSeconds, std::function<void()> callback, int count = -1);
-    Connection every(double intervalSeconds, std::function<void()> callback, int count, Options options);
+    Connection every(double intervalSeconds, std::function<void()> callback);
+    Connection every(double intervalSeconds, std::function<void()> callback, Options options);
 
     void clear() noexcept;
 

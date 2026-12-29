@@ -68,11 +68,10 @@ int TimerBinding::startScheduled(lua_State* L, bool repeating) {
     luaL_checktype(L, 3, LUA_TFUNCTION);
     const std::optional<lua::Options> fields = findOptions(L, 4, repeating);
     haylen::core::TimerScheduler::Options options;
-    int count = -1;
     if (fields) {
         fields->read("processMode", options.processMode);
         fields->read("unscaled", options.unscaled);
-        fields->read("count", count);
+        fields->read("count", options.count);
     }
 
     int owner = lua::Owners::pushOwner(L, fields);
@@ -94,7 +93,7 @@ int TimerBinding::startScheduled(lua_State* L, bool repeating) {
     };
     // clang-format on
 
-    haylen::core::Connection connection = repeating ? timers.every(seconds, std::move(callback), count, std::move(options)) : timers.after(seconds, std::move(callback), std::move(options));
+    haylen::core::Connection connection = repeating ? timers.every(seconds, std::move(callback), std::move(options)) : timers.after(seconds, std::move(callback), std::move(options));
     lua::Owners::add(L, owner, connection);
     lua::Userdata::emplace<Timer>(L, Timer{.connection = std::move(connection)});
     lua::Owners::hold(L, owner);

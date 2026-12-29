@@ -8,9 +8,11 @@
 
 namespace haylen::core {
 
-PropertyTween::PropertyTween(float length, bool perSecond) : duration(perSecond ? 0.0F : length), speed(perSecond ? length : 0.0F), speedBased(perSecond) {
+PropertyTween::PropertyTween(float length) : PropertyTween(length, Options{}) {}
+
+PropertyTween::PropertyTween(float length, const Options& options) : duration(options.speedBased ? 0.0F : length), speed(options.speedBased ? length : 0.0F), speedBased(options.speedBased) {
     if (!(length > 0.0F)) {
-        throw std::invalid_argument(perSecond ? "A speed-based tween needs a positive speed." : "A tween needs a positive duration.");
+        throw std::invalid_argument(options.speedBased ? "A speed-based tween needs a positive speed." : "A tween needs a positive duration.");
     }
 }
 

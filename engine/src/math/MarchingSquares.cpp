@@ -195,7 +195,11 @@ std::vector<std::vector<Vec2>> MarchingSquares::trace(std::span<const float> val
     return Tracer(values, width, height, options).run();
 }
 
-std::vector<std::vector<Vec2>> MarchingSquares::traceBitmap(std::span<const std::uint8_t> pixels, int width, int height, float spacing, Vec2 origin) {
+std::vector<std::vector<Vec2>> MarchingSquares::traceBitmap(std::span<const std::uint8_t> pixels, int width, int height) {
+    return traceBitmap(pixels, width, height, BitmapOptions{});
+}
+
+std::vector<std::vector<Vec2>> MarchingSquares::traceBitmap(std::span<const std::uint8_t> pixels, int width, int height, const BitmapOptions& options) {
     if (width < 0 || height < 0 || pixels.size() != static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height)) {
         throw std::invalid_argument("The bitmap needs width times height pixels.");
     }
@@ -215,8 +219,8 @@ std::vector<std::vector<Vec2>> MarchingSquares::traceBitmap(std::span<const std:
         }
     }
 
-    const Options options{.threshold = 0.5F, .spacing = spacing, .origin = origin - Vec2{spacing, spacing} * 0.5F};
-    return Tracer(field, columns, rows, options).run();
+    const Options samples{.threshold = 0.5F, .spacing = options.spacing, .origin = options.origin - Vec2{options.spacing, options.spacing} * 0.5F};
+    return Tracer(field, columns, rows, samples).run();
 }
 
 } // namespace haylen::math

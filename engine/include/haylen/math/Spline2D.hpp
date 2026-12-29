@@ -23,8 +23,16 @@ class Spline2D final {
         BSpline,
     };
 
+    struct Options {
+        Kind kind = Kind::CatmullRom;
+
+        // Whether the curve goes on from its last point to the first.
+        bool closed = false;
+    };
+
     // Throws `std::invalid_argument` when the kind needs more points or a different count.
-    explicit Spline2D(std::vector<Vec2> controlPoints, Kind curveKind = Kind::CatmullRom, bool loop = false);
+    explicit Spline2D(std::vector<Vec2> controlPoints, const Options& options);
+    explicit Spline2D(std::vector<Vec2> controlPoints);
 
     [[nodiscard]] const std::vector<Vec2>& getPoints() const noexcept {
         return points;

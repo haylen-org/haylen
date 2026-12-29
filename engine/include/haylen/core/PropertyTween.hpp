@@ -13,8 +13,14 @@ namespace haylen::core {
 // A tween that animates values through its tracks with an easing curve. Without tracks it only takes time, which is how timelines hold intervals.
 class PropertyTween final : public Tween {
   public:
+    struct Options {
+        // Whether the length is a speed in units per second instead of a time in seconds.
+        bool speedBased = false;
+    };
+
     // A speed-based tween reads the length as units per second and finds its duration from the distance its values travel when it starts.
-    explicit PropertyTween(float length, bool perSecond = false);
+    explicit PropertyTween(float length);
+    PropertyTween(float length, const Options& options);
 
     void addTrack(std::unique_ptr<TweenTrack> track);
 

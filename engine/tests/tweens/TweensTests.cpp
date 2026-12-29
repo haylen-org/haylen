@@ -580,7 +580,7 @@ TEST_F(TweensTest, ATrackWithoutADistanceFailsATweenOfASpeedAlone) {
     EXPECT_FLOAT_EQ(timed.getDuration(), 2.0F);
     EXPECT_FLOAT_EQ(progress, 0.0F);
 
-    core::PropertyTween paced(2.0F, true);
+    core::PropertyTween paced(2.0F, {.speedBased = true});
     paced.addTrack(std::make_unique<ContractTrack>(TweenTrackClient({&table, &progress})));
     try {
         paced.renderStart();

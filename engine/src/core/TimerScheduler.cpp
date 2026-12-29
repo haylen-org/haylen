@@ -21,16 +21,16 @@ Connection TimerScheduler::after(double delaySeconds, std::function<void()> call
     return add(0.0, delaySeconds, 1, std::move(callback), options);
 }
 
-Connection TimerScheduler::every(double intervalSeconds, std::function<void()> callback, int count) {
-    return every(intervalSeconds, std::move(callback), count, Options{});
+Connection TimerScheduler::every(double intervalSeconds, std::function<void()> callback) {
+    return every(intervalSeconds, std::move(callback), Options{});
 }
 
-Connection TimerScheduler::every(double intervalSeconds, std::function<void()> callback, int count, Options options) {
-    if (count == 0) {
+Connection TimerScheduler::every(double intervalSeconds, std::function<void()> callback, Options options) {
+    if (options.count == 0) {
         throw std::invalid_argument("A repeating timer needs a positive count, or a negative count to repeat until it is cancelled.");
     }
 
-    return add(intervalSeconds, intervalSeconds, count, std::move(callback), options);
+    return add(intervalSeconds, intervalSeconds, options.count, std::move(callback), options);
 }
 
 ProcessMode TimerScheduler::resolveMode(const Options& options) {

@@ -24,8 +24,17 @@ class InfluenceMap final {
         float value = 0.0F;
     };
 
+    struct Options {
+        int columns = 0;
+        int rows = 0;
+        float cellSize = 32.0F;
+
+        // The corner of the cell (0, 0).
+        math::Vec2 origin{};
+    };
+
     // Throws `std::invalid_argument` for a side below 1, more than `kMaxCells` cells or a cell size that is not finite and above 0.
-    InfluenceMap(int columns, int rows, float size, math::Vec2 corner = {});
+    explicit InfluenceMap(const Options& options);
 
     [[nodiscard]] int getColumns() const noexcept {
         return width;

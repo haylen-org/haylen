@@ -218,12 +218,12 @@ haylen::tweens::TweensClient TweenBinding::getClient(lua_State* L) {
 }
 
 std::shared_ptr<haylen::core::PropertyTween> TweenBinding::createTween(lua_State* L, float length, const std::optional<lua::Options>& fields, int options, int owner) {
-    bool speedBased = false;
+    haylen::core::PropertyTween::Options pace;
     if (fields) {
-        fields->read("speedBased", speedBased);
+        fields->read("speedBased", pace.speedBased);
     }
 
-    auto tween = std::make_shared<haylen::core::PropertyTween>(length, speedBased);
+    auto tween = std::make_shared<haylen::core::PropertyTween>(length, pace);
     configure(L, fields, options, owner, *tween);
 
     if (options != 0) {
@@ -816,21 +816,20 @@ int TweenBinding::path(lua_State* L) {
     return startReadyMade(L, {kPathFields}, getPlaceFields(), [](Builder& builder, const haylen::core::Variant& current) {
         lua_State* state = builder.state;
         requireVector(current, "path");
-        bool curved = true;
-        bool closed = false;
+        haylen::core::TweenMotion::Path path;
         bool orient = false;
         std::string orientField = "rotation";
         if (builder.fields) {
-            builder.fields->read("curved", curved);
-            builder.fields->read("closed", closed);
+            builder.fields->read("curved", path.curved);
+            builder.fields->read("closed", path.closed);
             builder.fields->read("orient", orient);
             builder.fields->read("orientField", orientField);
         }
 
         const bool solid = current.getKind() == haylen::core::Variant::Kind::Vec3;
         std::vector<haylen::math::Vec3> points = readPoints(state, 3, current);
-        const haylen::core::Variant end = closed || points.empty() ? current : pointLike(current, points.back());
-        const std::shared_ptr<haylen::core::TweenMotion> motion = haylen::core::TweenMotion::path(std::move(points), curved, closed);
+        const haylen::core::Variant end = path.closed || points.empty() ? current : pointLike(current, points.back());
+        const std::shared_ptr<haylen::core::TweenMotion> motion = haylen::core::TweenMotion::path(std::move(points), path);
         haylen::core::TweenProperty property = haylen::core::TweenProperty::to(end);
         property.setMotion(motion);
 
@@ -897,18 +896,16 @@ int TweenBinding::shake(lua_State* L) {
     // clang-format off
     return startReadyMade(L, {kShakeFields}, getPlaceFields(), [](Builder& builder, const haylen::core::Variant& current) {
         lua_State* state = builder.state;
-        int vibrato = 10;
-        float randomness = haylen::math::Math::kHalfPi;
-        auto seed = static_cast<std::uint32_t>(std::random_device{}());
+        haylen::core::TweenMotion::Shake shake{.seed = static_cast<std::uint32_t>(std::random_device{}())};
         if (builder.fields) {
-            builder.fields->read("vibrato", vibrato);
-            builder.fields->read("randomness", randomness);
-            builder.fields->read("seed", seed);
+            builder.fields->read("vibrato", shake.vibrato);
+            builder.fields->read("randomness", shake.randomness);
+            builder.fields->read("seed", shake.seed);
         }
 
         requireNumberOrVector(current, "shake");
         haylen::core::TweenProperty property = haylen::core::TweenProperty::to(readUniform(state, current, "strength"));
-        property.setMotion(haylen::core::TweenMotion::shake(vibrato, randomness, seed));
+        property.setMotion(haylen::core::TweenMotion::shake(shake));
         return property;
     });
     // clang-format on
@@ -918,16 +915,15 @@ int TweenBinding::punch(lua_State* L) {
     // clang-format off
     return startReadyMade(L, {kPunchFields}, getPlaceFields(), [](Builder& builder, const haylen::core::Variant& current) {
         lua_State* state = builder.state;
-        int vibrato = 10;
-        float elasticity = 1.0F;
+        haylen::core::TweenMotion::Punch punch;
         if (builder.fields) {
-            builder.fields->read("vibrato", vibrato);
-            builder.fields->read("elasticity", elasticity);
+            builder.fields->read("vibrato", punch.vibrato);
+            builder.fields->read("elasticity", punch.elasticity);
         }
 
         requireNumberOrVector(current, "punch");
         haylen::core::TweenProperty property = haylen::core::TweenProperty::to(readLike(state, 3, current, "offset"));
-        property.setMotion(haylen::core::TweenMotion::punch(vibrato, elasticity));
+        property.setMotion(haylen::core::TweenMotion::punch(punch));
         return property;
     });
     // clang-format on

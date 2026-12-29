@@ -282,10 +282,14 @@ std::vector<Polygon2D::Outline> Polygon2D::resolve(std::span<const Outline> outl
     return Clipper::toShape(Clipper2Lib::Union(Clipper::toPaths(outlines), rule == FillRule::EvenOdd ? Clipper2Lib::FillRule::EvenOdd : Clipper2Lib::FillRule::NonZero, kPrecision));
 }
 
-std::vector<Polygon2D::Outline> Polygon2D::offset(std::span<const Outline> shape, float distance, Join join, float miterLimit) {
+std::vector<Polygon2D::Outline> Polygon2D::offset(std::span<const Outline> shape, float distance) {
+    return offset(shape, distance, Offset{});
+}
+
+std::vector<Polygon2D::Outline> Polygon2D::offset(std::span<const Outline> shape, float distance, const Offset& options) {
     const double arcTolerance = std::fabs(static_cast<double>(distance)) * static_cast<double>(kArcTolerance);
     const Clipper2Lib::PathsD normalized = Clipper2Lib::Union(Clipper::toPaths(shape), Clipper2Lib::FillRule::NonZero, kPrecision);
-    return Clipper::toShape(Clipper2Lib::InflatePaths(normalized, static_cast<double>(distance), Clipper::toJoinType(join), Clipper2Lib::EndType::Polygon, static_cast<double>(miterLimit), kPrecision, arcTolerance));
+    return Clipper::toShape(Clipper2Lib::InflatePaths(normalized, static_cast<double>(distance), Clipper::toJoinType(options.join), Clipper2Lib::EndType::Polygon, static_cast<double>(options.miterLimit), kPrecision, arcTolerance));
 }
 
 std::vector<Polygon2D::Outline> Polygon2D::stroke(std::span<const Outline> lines, const Stroke& options) {
