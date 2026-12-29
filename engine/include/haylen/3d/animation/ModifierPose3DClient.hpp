@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `ab6a3327755640d6b17ca488b34855441dd3712eb8ffaced36af6370c0ac842a`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `2615fc9fb470baeef14363d3c2a65daf90525fee274a25bd9f60a5584e667357`.
 #pragma once
 
 #include <cstdint>
@@ -125,17 +125,17 @@ class ModifierPose3DClient final {
         if (table->getWorld == nullptr) {
             return "the function \"getWorld\"";
         }
-        if (table->getLocal == nullptr) {
-            return "the function \"getLocal\"";
+        if (table->getTransform == nullptr) {
+            return "the function \"getTransform\"";
         }
-        if (table->setLocal == nullptr) {
-            return "the function \"setLocal\"";
+        if (table->setTransform == nullptr) {
+            return "the function \"setTransform\"";
         }
-        if (table->getModel == nullptr) {
-            return "the function \"getModel\"";
+        if (table->getModelTransform == nullptr) {
+            return "the function \"getModelTransform\"";
         }
-        if (table->setModel == nullptr) {
-            return "the function \"setModel\"";
+        if (table->setModelTransform == nullptr) {
+            return "the function \"setModelTransform\"";
         }
         if (table->rotateModel == nullptr) {
             return "the function \"rotateModel\"";
@@ -174,34 +174,34 @@ class ModifierPose3DClient final {
         return Skeleton3DClient::Transform::fromC(result);
     }
 
-    [[nodiscard]] Skeleton3DClient::Transform getLocal(std::uint64_t bone) const {
+    [[nodiscard]] Skeleton3DClient::Transform getTransform(std::uint64_t bone) const {
         HaylenAnimation3DSkeleton3DTransform result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getLocal(self, bone, &result, failure.getError());
-        failure.check(code, kName, "getLocal");
+        const HaylenResult code = table->getTransform(self, bone, &result, failure.getError());
+        failure.check(code, kName, "getTransform");
         return Skeleton3DClient::Transform::fromC(result);
     }
 
-    void setLocal(std::uint64_t bone, const Skeleton3DClient::Transform& transform) const {
+    void setTransform(std::uint64_t bone, const Skeleton3DClient::Transform& transform) const {
         const HaylenAnimation3DSkeleton3DTransform transformValue = Skeleton3DClient::Transform::toC(transform);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setLocal(self, bone, &transformValue, failure.getError());
-        failure.check(code, kName, "setLocal");
+        const HaylenResult code = table->setTransform(self, bone, &transformValue, failure.getError());
+        failure.check(code, kName, "setTransform");
     }
 
-    [[nodiscard]] Skeleton3DClient::Transform getModel(std::uint64_t bone) const {
+    [[nodiscard]] Skeleton3DClient::Transform getModelTransform(std::uint64_t bone) const {
         HaylenAnimation3DSkeleton3DTransform result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getModel(self, bone, &result, failure.getError());
-        failure.check(code, kName, "getModel");
+        const HaylenResult code = table->getModelTransform(self, bone, &result, failure.getError());
+        failure.check(code, kName, "getModelTransform");
         return Skeleton3DClient::Transform::fromC(result);
     }
 
-    void setModel(std::uint64_t bone, const Skeleton3DClient::Transform& transform) const {
+    void setModelTransform(std::uint64_t bone, const Skeleton3DClient::Transform& transform) const {
         const HaylenAnimation3DSkeleton3DTransform transformValue = Skeleton3DClient::Transform::toC(transform);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setModel(self, bone, &transformValue, failure.getError());
-        failure.check(code, kName, "setModel");
+        const HaylenResult code = table->setModelTransform(self, bone, &transformValue, failure.getError());
+        failure.check(code, kName, "setModelTransform");
     }
 
     void rotateModel(std::uint64_t bone, haylen::math::Quat rotation) const {

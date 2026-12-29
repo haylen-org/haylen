@@ -33,8 +33,8 @@ void SplineIk3D::bind(const Skeleton3D& skeleton) {
 void SplineIk3D::apply(ModifierPose3D& pose) {
     const std::span<const std::size_t> bones = settings.chain.getBones();
     const math::Transform3D goal = pose.resolve(getTarget());
-    const math::Vec3 root = pose.getModel(bones[0]).position;
-    const math::Vec3 first = pose.getModel(bones[1]).position - root;
+    const math::Vec3 root = pose.getModelTransform(bones[0]).position;
+    const math::Vec3 first = pose.getModelTransform(bones[1]).position - root;
     const math::Vec3 leave = first.isZero() ? math::Vec3::up() : first.getNormalized();
     const math::Vec3 arrive = goal.rotation.rotate(restEnd);
     const float handle = (goal.position - root).getLength() / 3.0F;
@@ -43,7 +43,7 @@ void SplineIk3D::apply(ModifierPose3D& pose) {
     std::size_t piece = 0;
     points.front() = root;
     for (std::size_t index = 1; index < bones.size(); ++index) {
-        const float length = (pose.getModel(bones[index]).position - pose.getModel(bones[index - 1]).position).getLength();
+        const float length = (pose.getModelTransform(bones[index]).position - pose.getModelTransform(bones[index - 1]).position).getLength();
         points[index] = place(points[index - 1], length, arrive, piece);
     }
 

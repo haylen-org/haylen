@@ -16,10 +16,10 @@ class ContractModifierPose2D final : public ModifierPose2DProvider {
 
     [[nodiscard]] float getDeltaSeconds() noexcept override;
     [[nodiscard]] Skeleton2DClient::Transform getWorld() noexcept override;
-    [[nodiscard]] Skeleton2DClient::Transform getLocal(std::uint64_t bone) override;
-    void setLocal(std::uint64_t bone, const Skeleton2DClient::Transform& transform) override;
-    [[nodiscard]] Skeleton2DClient::Transform getModel(std::uint64_t bone) override;
-    void setModel(std::uint64_t bone, const Skeleton2DClient::Transform& transform) override;
+    [[nodiscard]] Skeleton2DClient::Transform getTransform(std::uint64_t bone) override;
+    void setTransform(std::uint64_t bone, const Skeleton2DClient::Transform& transform) override;
+    [[nodiscard]] Skeleton2DClient::Transform getModelTransform(std::uint64_t bone) override;
+    void setModelTransform(std::uint64_t bone, const Skeleton2DClient::Transform& transform) override;
     void rotateModel(std::uint64_t bone, float radians) override;
     [[nodiscard]] Skeleton2DClient::Transform getTarget() noexcept override;
     [[nodiscard]] Skeleton2DClient::Transform toSkeleton(const Skeleton2DClient::Transform& transform) override;

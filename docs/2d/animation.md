@@ -436,7 +436,7 @@ class Aim final : public haylen::animation2d::SkeletonModifier2DProvider {
 
     void apply(std::uint64_t modifier, haylen::animation2d::ModifierPose2DClient pose) override {
         const AimSettings& aim = aims.at(modifier);
-        const haylen::animation2d::Skeleton2DClient::Transform bone = pose.getModel(aim.index);
+        const haylen::animation2d::Skeleton2DClient::Transform bone = pose.getModelTransform(aim.index);
         const haylen::math::Vec2 way = pose.getTarget().position - bone.position;
         pose.rotateModel(aim.index, haylen::math::Math::wrapAngle(way.getAngle() - bone.rotation) * aim.share);
     }

@@ -54,21 +54,21 @@ void TwistDistribution3D::bind(const Skeleton3D& skeleton) {
 
 void TwistDistribution3D::apply(ModifierPose3D& pose) {
     const math::Transform3D rest = pose.getSkeleton().getBones()[source].rest;
-    const math::Transform3D local = pose.getLocal(source);
+    const math::Transform3D local = pose.getTransform(source);
     const float angle = (rest.rotation.getInverse() * local.rotation).getTwistAngle(sourceAxis);
 
     float given = 0.0F;
     for (const Twisted& bone : twisted) {
-        math::Transform3D turned = pose.getLocal(bone.bone);
+        math::Transform3D turned = pose.getTransform(bone.bone);
         turned.rotation = (turned.rotation * math::Quat::fromAxisAngle(bone.axis, angle * bone.share)).getNormalized();
-        pose.setLocal(bone.bone, turned);
+        pose.setTransform(bone.bone, turned);
         given = std::max(given, bone.share);
     }
 
     if (settings.unwindSource) {
         math::Transform3D unwound = local;
         unwound.rotation = (local.rotation * math::Quat::fromAxisAngle(sourceAxis, -angle * given)).getNormalized();
-        pose.setLocal(source, unwound);
+        pose.setTransform(source, unwound);
     }
 }
 

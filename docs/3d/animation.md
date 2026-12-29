@@ -537,9 +537,9 @@ class Drift final : public haylen::animation3d::SkeletonModifier3DProvider {
 
     void apply(std::uint64_t modifier, haylen::animation3d::ModifierPose3DClient pose) override {
         const DriftSettings& drift = drifts.at(modifier);
-        haylen::animation3d::Skeleton3DClient::Transform bone = pose.getModel(drift.index);
+        haylen::animation3d::Skeleton3DClient::Transform bone = pose.getModelTransform(drift.index);
         bone.position = haylen::math::Vec3::lerp(bone.position, pose.getTarget().position, drift.share);
-        pose.setModel(drift.index, bone);
+        pose.setModelTransform(drift.index, bone);
     }
 
     void destroy(std::uint64_t modifier) noexcept override {

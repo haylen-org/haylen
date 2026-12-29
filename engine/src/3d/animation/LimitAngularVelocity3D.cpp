@@ -40,12 +40,12 @@ void LimitAngularVelocity3D::apply(ModifierPose3D& pose) {
     const float step = settings.maxSpeed * pose.getDeltaSeconds();
     catching = false;
     for (std::size_t index = 0; index < bones.size(); ++index) {
-        math::Transform3D local = pose.getLocal(bones[index]);
+        math::Transform3D local = pose.getTransform(bones[index]);
         if (started) {
             const float angle = math::Quat::angleBetween(rotations[index], local.rotation);
             if (angle > step) {
                 local.rotation = math::Quat::slerp(rotations[index], local.rotation, step / angle);
-                pose.setLocal(bones[index], local);
+                pose.setTransform(bones[index], local);
                 catching = true;
             }
         }

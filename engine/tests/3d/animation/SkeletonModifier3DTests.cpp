@@ -72,11 +72,11 @@ class SkeletonModifier3DTest : public ::testing::Test {
         }
 
         [[nodiscard]] math::Vec3 positionOf(std::size_t bone) {
-            return view().getModel(bone).position;
+            return view().getModelTransform(bone).position;
         }
 
         [[nodiscard]] math::Vec3 forwardOf(std::size_t bone) {
-            return view().getModel(bone).rotation.rotate({0.0F, 0.0F, 1.0F});
+            return view().getModelTransform(bone).rotation.rotate({0.0F, 0.0F, 1.0F});
         }
 
         Pose3D pose;
@@ -118,7 +118,7 @@ class SkeletonModifier3DTest : public ::testing::Test {
             posed.pose.setRest();
             ModifierPose3D moved(posed.pose, posed.room, world, seconds);
             modifier.apply(moved);
-            tip = world.apply(moved.getModel(3).position);
+            tip = world.apply(moved.getModelTransform(3).position);
         }
         return tip;
     }
@@ -418,7 +418,7 @@ TEST_F(SkeletonModifier3DTest, StandsTheFeetOnTheGroundAndDropsTheHipsForTheLowe
     Plane slope;
     slope.normal = math::Vec3{0.0F, 1.0F, 0.3F}.getNormalized();
     static_cast<void>(stand(posed, feet, slope, 2, 1));
-    expectNear(posed.view().getModel(2).rotation.rotate(math::Vec3::up()), slope.normal, 1e-3F);
+    expectNear(posed.view().getModelTransform(2).rotation.rotate(math::Vec3::up()), slope.normal, 1e-3F);
 }
 
 TEST_F(SkeletonModifier3DTest, EasesTheFeetOntoTheGroundAndKeepsTheirPlaceInTheSnapshots) {
@@ -479,8 +479,8 @@ TEST_F(SkeletonModifier3DTest, MovesTheHandOfAnAvatarAsXrTracksTheHandOfThePerso
     tracked.apply(moved);
     expectNear(posed.positionOf(0), {1.0F, 1.0F, 0.0F}, 1e-4F);
     expectNear(posed.positionOf(1), {1.0F, 1.0F, -0.1F}, 1e-4F);
-    expectNear(posed.view().getModel(2).rotation.rotate({1.0F, 0.0F, 0.0F}), {0.0F, -1.0F, 0.0F}, 1e-4F);
-    expectNear(posed.view().getModel(2).rotation.rotate({0.0F, 1.0F, 0.0F}), {0.0F, 0.0F, -1.0F}, 1e-4F);
+    expectNear(posed.view().getModelTransform(2).rotation.rotate({1.0F, 0.0F, 0.0F}), {0.0F, -1.0F, 0.0F}, 1e-4F);
+    expectNear(posed.view().getModelTransform(2).rotation.rotate({0.0F, 1.0F, 0.0F}), {0.0F, 0.0F, -1.0F}, 1e-4F);
     expectNear(posed.positionOf(3), {1.0F, 0.97F, -0.14F}, 1e-4F);
 
     // The other hand of the person moves nothing.
@@ -638,7 +638,7 @@ TEST_F(SkeletonModifier3DTest, FollowsATargetOnAMirroredCharacter) {
         inHand.setTarget({.transform = target});
         ModifierPose3D followed(posed.pose, posed.room, character, 1.0F / 60.0F);
         inHand.apply(followed);
-        const math::Mat4 drawn = character.toMatrix() * followed.getModel(2).toMatrix();
+        const math::Mat4 drawn = character.toMatrix() * followed.getModelTransform(2).toMatrix();
         expectNear(drawn.getTranslation(), target.position, 1e-4F);
         expectNear(drawn.applyVector(math::Vec3::forward()), target.applyVector(math::Vec3::forward()), 1e-4F);
         expectNear(drawn.applyVector(math::Vec3::up()), target.applyVector(math::Vec3::up()), 1e-4F);
@@ -647,10 +647,10 @@ TEST_F(SkeletonModifier3DTest, FollowsATargetOnAMirroredCharacter) {
             Posed copied(neck());
             copied.pose.getLocalTransforms()[1].rotation = kUneven;
             copied.pose.getLocalTransforms()[mirrored].scale = mirror;
-            const math::Transform3D shown = copied.view().getModel(1);
+            const math::Transform3D shown = copied.view().getModelTransform(1);
             CopyTransform3D asHead({.bone = "Prop", .source = "Head", .position = false});
             copied.run(asHead, {});
-            const math::Transform3D prop = copied.view().getModel(2);
+            const math::Transform3D prop = copied.view().getModelTransform(2);
             expectNear(prop.applyVector(math::Vec3::forward()), shown.applyVector(math::Vec3::forward()), 1e-4F);
             expectNear(prop.applyVector(math::Vec3::up()), shown.applyVector(math::Vec3::up()), 1e-4F);
         }
@@ -658,9 +658,9 @@ TEST_F(SkeletonModifier3DTest, FollowsATargetOnAMirroredCharacter) {
         Posed bent(neck());
         bent.pose.getLocalTransforms()[0].scale = mirror;
         ModifierPose3D turned = bent.view();
-        const math::Vec3 before = turned.getModel(1).applyVector(math::Vec3::forward());
+        const math::Vec3 before = turned.getModelTransform(1).applyVector(math::Vec3::forward());
         turned.rotateModel(1, kUneven);
-        expectNear(turned.getModel(1).applyVector(math::Vec3::forward()), kUneven.rotate(before), 1e-4F);
+        expectNear(turned.getModelTransform(1).applyVector(math::Vec3::forward()), kUneven.rotate(before), 1e-4F);
     }
 }
 
@@ -757,16 +757,16 @@ TEST_F(SkeletonModifier3DTest, SpreadsTheTwistOfABoneOverTheBonesAlongIt) {
 TEST_F(SkeletonModifier3DTest, MovesModelTransformsFromTheLowestBoneThatChanged) {
     Posed posed(arm());
     ModifierPose3D pose = posed.view();
-    expectNear(pose.getModel(3).position, {3.0F, 0.0F, 0.0F}, 1e-5F);
+    expectNear(pose.getModelTransform(3).position, {3.0F, 0.0F, 0.0F}, 1e-5F);
 
     // A turn of the elbow carries the bones under it, and setting a model transform keeps the parent as it is.
     pose.rotateModel(1, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, math::Math::kHalfPi));
-    expectNear(pose.getModel(3).position, {1.0F, 2.0F, 0.0F}, 1e-5F);
-    pose.setModel(3, {.position = {4.0F, 4.0F, 0.0F}});
-    expectNear(pose.getModel(3).position, {4.0F, 4.0F, 0.0F}, 1e-5F);
-    expectNear(pose.getModel(2).position, {1.0F, 1.0F, 0.0F}, 1e-5F);
+    expectNear(pose.getModelTransform(3).position, {1.0F, 2.0F, 0.0F}, 1e-5F);
+    pose.setModelTransform(3, {.position = {4.0F, 4.0F, 0.0F}});
+    expectNear(pose.getModelTransform(3).position, {4.0F, 4.0F, 0.0F}, 1e-5F);
+    expectNear(pose.getModelTransform(2).position, {1.0F, 1.0F, 0.0F}, 1e-5F);
     expectNear(pose.getBoneAxis(1), math::Vec3::right(), 1e-5F);
-    EXPECT_THROW(static_cast<void>(pose.getModel(4)), std::out_of_range);
+    EXPECT_THROW(static_cast<void>(pose.getModelTransform(4)), std::out_of_range);
 
     // A target in the world reaches the modifier in the space of the skeleton.
     std::vector<math::Transform3D> room(4);

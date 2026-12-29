@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `a71b0cfaef9a40149e19225e4081f01b62e4e9e77a64cc0e57218d37fdb331e8`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `df1b30fac60dcc6dfffed7264643b86f23c1246ff33d935cfda2f95ee2c02743`.
 #pragma once
 
 #include <cstdint>
@@ -48,10 +48,10 @@ class ModifierPose3DProvider {
 
     [[nodiscard]] virtual float getDeltaSeconds() noexcept = 0;
     [[nodiscard]] virtual Skeleton3DClient::Transform getWorld() noexcept = 0;
-    [[nodiscard]] virtual Skeleton3DClient::Transform getLocal(std::uint64_t bone) = 0;
-    virtual void setLocal(std::uint64_t bone, const Skeleton3DClient::Transform& transform) = 0;
-    [[nodiscard]] virtual Skeleton3DClient::Transform getModel(std::uint64_t bone) = 0;
-    virtual void setModel(std::uint64_t bone, const Skeleton3DClient::Transform& transform) = 0;
+    [[nodiscard]] virtual Skeleton3DClient::Transform getTransform(std::uint64_t bone) = 0;
+    virtual void setTransform(std::uint64_t bone, const Skeleton3DClient::Transform& transform) = 0;
+    [[nodiscard]] virtual Skeleton3DClient::Transform getModelTransform(std::uint64_t bone) = 0;
+    virtual void setModelTransform(std::uint64_t bone, const Skeleton3DClient::Transform& transform) = 0;
     virtual void rotateModel(std::uint64_t bone, haylen::math::Quat rotation) = 0;
     [[nodiscard]] virtual haylen::math::Vec3 getBoneAxis(std::uint64_t bone) = 0;
     [[nodiscard]] virtual Skeleton3DClient::Transform getTarget() noexcept = 0;
@@ -73,28 +73,28 @@ class ModifierPose3DProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ModifierPose3DClient::kName, "getWorld", {}}, [&]() noexcept { *result = Skeleton3DClient::Transform::toC(static_cast<ModifierPose3DProvider*>(self)->getWorld()); });
     }
 
-    static HaylenResult getLocalEntry(void* self, uint64_t bone, HaylenAnimation3DSkeleton3DTransform* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose3DClient::kName, "getLocal", {}}, [&] { *result = Skeleton3DClient::Transform::toC(static_cast<ModifierPose3DProvider*>(self)->getLocal(bone)); });
+    static HaylenResult getTransformEntry(void* self, uint64_t bone, HaylenAnimation3DSkeleton3DTransform* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose3DClient::kName, "getTransform", {}}, [&] { *result = Skeleton3DClient::Transform::toC(static_cast<ModifierPose3DProvider*>(self)->getTransform(bone)); });
     }
 
-    static HaylenResult setLocalEntry(void* self, uint64_t bone, const HaylenAnimation3DSkeleton3DTransform* transform, HaylenError* error) noexcept {
+    static HaylenResult setTransformEntry(void* self, uint64_t bone, const HaylenAnimation3DSkeleton3DTransform* transform, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose3DClient::kName, "setLocal", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_ANIMATION3D_SKELETON3D_TRANSFORM_TYPE, "haylen.animation3d.Skeleton3D.Transform"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<ModifierPose3DProvider*>(self)->getKnownChains(), ModifierPose3DClient::kName, "setLocal");
-            static_cast<ModifierPose3DProvider*>(self)->setLocal(bone, Skeleton3DClient::Transform::fromC(*transform));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose3DClient::kName, "setTransform", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_ANIMATION3D_SKELETON3D_TRANSFORM_TYPE, "haylen.animation3d.Skeleton3D.Transform"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<ModifierPose3DProvider*>(self)->getKnownChains(), ModifierPose3DClient::kName, "setTransform");
+            static_cast<ModifierPose3DProvider*>(self)->setTransform(bone, Skeleton3DClient::Transform::fromC(*transform));
         });
         // clang-format on
     }
 
-    static HaylenResult getModelEntry(void* self, uint64_t bone, HaylenAnimation3DSkeleton3DTransform* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose3DClient::kName, "getModel", {}}, [&] { *result = Skeleton3DClient::Transform::toC(static_cast<ModifierPose3DProvider*>(self)->getModel(bone)); });
+    static HaylenResult getModelTransformEntry(void* self, uint64_t bone, HaylenAnimation3DSkeleton3DTransform* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose3DClient::kName, "getModelTransform", {}}, [&] { *result = Skeleton3DClient::Transform::toC(static_cast<ModifierPose3DProvider*>(self)->getModelTransform(bone)); });
     }
 
-    static HaylenResult setModelEntry(void* self, uint64_t bone, const HaylenAnimation3DSkeleton3DTransform* transform, HaylenError* error) noexcept {
+    static HaylenResult setModelTransformEntry(void* self, uint64_t bone, const HaylenAnimation3DSkeleton3DTransform* transform, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose3DClient::kName, "setModel", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_ANIMATION3D_SKELETON3D_TRANSFORM_TYPE, "haylen.animation3d.Skeleton3D.Transform"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<ModifierPose3DProvider*>(self)->getKnownChains(), ModifierPose3DClient::kName, "setModel");
-            static_cast<ModifierPose3DProvider*>(self)->setModel(bone, Skeleton3DClient::Transform::fromC(*transform));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose3DClient::kName, "setModelTransform", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_ANIMATION3D_SKELETON3D_TRANSFORM_TYPE, "haylen.animation3d.Skeleton3D.Transform"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<ModifierPose3DProvider*>(self)->getKnownChains(), ModifierPose3DClient::kName, "setModelTransform");
+            static_cast<ModifierPose3DProvider*>(self)->setModelTransform(bone, Skeleton3DClient::Transform::fromC(*transform));
         });
         // clang-format on
     }
@@ -142,7 +142,7 @@ class ModifierPose3DProvider {
     }
 
     [[nodiscard]] static const HaylenAnimation3DModifierPose3DTable& getTable() noexcept {
-        static constexpr HaylenAnimation3DModifierPose3DTable table{.getDeltaSeconds = &ModifierPose3DProvider::getDeltaSecondsEntry, .getWorld = &ModifierPose3DProvider::getWorldEntry, .getLocal = &ModifierPose3DProvider::getLocalEntry, .setLocal = &ModifierPose3DProvider::setLocalEntry, .getModel = &ModifierPose3DProvider::getModelEntry, .setModel = &ModifierPose3DProvider::setModelEntry, .rotateModel = &ModifierPose3DProvider::rotateModelEntry, .getBoneAxis = &ModifierPose3DProvider::getBoneAxisEntry, .getTarget = &ModifierPose3DProvider::getTargetEntry, .toSkeleton = &ModifierPose3DProvider::toSkeletonEntry, .castGround = &ModifierPose3DProvider::castGroundEntry, .readHand = &ModifierPose3DProvider::readHandEntry, .readBody = &ModifierPose3DProvider::readBodyEntry, .readFace = &ModifierPose3DProvider::readFaceEntry};
+        static constexpr HaylenAnimation3DModifierPose3DTable table{.getDeltaSeconds = &ModifierPose3DProvider::getDeltaSecondsEntry, .getWorld = &ModifierPose3DProvider::getWorldEntry, .getTransform = &ModifierPose3DProvider::getTransformEntry, .setTransform = &ModifierPose3DProvider::setTransformEntry, .getModelTransform = &ModifierPose3DProvider::getModelTransformEntry, .setModelTransform = &ModifierPose3DProvider::setModelTransformEntry, .rotateModel = &ModifierPose3DProvider::rotateModelEntry, .getBoneAxis = &ModifierPose3DProvider::getBoneAxisEntry, .getTarget = &ModifierPose3DProvider::getTargetEntry, .toSkeleton = &ModifierPose3DProvider::toSkeletonEntry, .castGround = &ModifierPose3DProvider::castGroundEntry, .readHand = &ModifierPose3DProvider::readHandEntry, .readBody = &ModifierPose3DProvider::readBodyEntry, .readFace = &ModifierPose3DProvider::readFaceEntry};
         return table;
     }
 };

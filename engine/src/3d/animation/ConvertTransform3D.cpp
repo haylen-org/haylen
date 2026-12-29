@@ -38,11 +38,11 @@ void ConvertTransform3D::bind(const Skeleton3D& skeleton) {
 }
 
 void ConvertTransform3D::apply(ModifierPose3D& pose) {
-    const float measured = measure(pose.getLocal(source), sourceRest, settings.from);
+    const float measured = measure(pose.getTransform(source), sourceRest, settings.from);
     const float share = std::clamp((measured - settings.from.min) / (settings.from.max - settings.from.min), 0.0F, 1.0F);
-    math::Transform3D local = pose.getLocal(bone);
+    math::Transform3D local = pose.getTransform(bone);
     write(local, boneRest, settings.to, settings.to.min + (settings.to.max - settings.to.min) * share);
-    pose.setLocal(bone, local);
+    pose.setTransform(bone, local);
 }
 
 float ConvertTransform3D::measure(const math::Transform3D& local, const math::Transform3D& rest, const Channel& channel) {

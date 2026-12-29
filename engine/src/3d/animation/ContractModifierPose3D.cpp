@@ -23,20 +23,20 @@ Skeleton3DClient::Transform ContractModifierPose3D::getWorld() noexcept {
     return SkeletonValues3D::toContract(pose.getWorld());
 }
 
-Skeleton3DClient::Transform ContractModifierPose3D::getLocal(std::uint64_t bone) {
-    return SkeletonValues3D::toContract(pose.getLocal(find(bone)));
+Skeleton3DClient::Transform ContractModifierPose3D::getTransform(std::uint64_t bone) {
+    return SkeletonValues3D::toContract(pose.getTransform(find(bone)));
 }
 
-void ContractModifierPose3D::setLocal(std::uint64_t bone, const Skeleton3DClient::Transform& transform) {
-    pose.setLocal(find(bone), SkeletonValues3D::fromContract(transform));
+void ContractModifierPose3D::setTransform(std::uint64_t bone, const Skeleton3DClient::Transform& transform) {
+    pose.setTransform(find(bone), SkeletonValues3D::fromContract(transform));
 }
 
-Skeleton3DClient::Transform ContractModifierPose3D::getModel(std::uint64_t bone) {
-    return SkeletonValues3D::toContract(pose.getModel(find(bone)));
+Skeleton3DClient::Transform ContractModifierPose3D::getModelTransform(std::uint64_t bone) {
+    return SkeletonValues3D::toContract(pose.getModelTransform(find(bone)));
 }
 
-void ContractModifierPose3D::setModel(std::uint64_t bone, const Skeleton3DClient::Transform& transform) {
-    pose.setModel(find(bone), SkeletonValues3D::fromContract(transform));
+void ContractModifierPose3D::setModelTransform(std::uint64_t bone, const Skeleton3DClient::Transform& transform) {
+    pose.setModelTransform(find(bone), SkeletonValues3D::fromContract(transform));
 }
 
 void ContractModifierPose3D::rotateModel(std::uint64_t bone, math::Quat rotation) {

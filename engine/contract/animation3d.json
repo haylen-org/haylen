@@ -109,7 +109,7 @@
           "returns": {"type": "struct<Skeleton3D.Transform>", "documentation": "The transform of the skeleton."}
         },
         {
-          "name": "getLocal",
+          "name": "getTransform",
           "documentation": "Returns the transform of a bone in the space of its parent.",
           "thread": "frame",
           "errors": ["notFound"],
@@ -119,7 +119,7 @@
           "returns": {"type": "struct<Skeleton3D.Transform>", "documentation": "The transform."}
         },
         {
-          "name": "setLocal",
+          "name": "setTransform",
           "documentation": "Sets the transform of a bone in the space of its parent, which the bones under it follow.",
           "thread": "frame",
           "errors": ["notFound", "unsupported"],
@@ -129,7 +129,7 @@
           ]
         },
         {
-          "name": "getModel",
+          "name": "getModelTransform",
           "documentation": "Returns the transform of a bone in the space of the skeleton.",
           "thread": "frame",
           "errors": ["notFound"],
@@ -139,7 +139,7 @@
           "returns": {"type": "struct<Skeleton3D.Transform>", "documentation": "The transform."}
         },
         {
-          "name": "setModel",
+          "name": "setModelTransform",
           "documentation": "Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform.",
           "thread": "frame",
           "errors": ["notFound", "unsupported"],

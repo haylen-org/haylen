@@ -117,26 +117,26 @@ int ModifierPose2DBinding::boneLength(lua_State* L) {
 }
 
 int ModifierPose2DBinding::transform(lua_State* L) {
-    pushPlacement(L, check(L).getLocal(readBone(L, 2)));
+    pushPlacement(L, check(L).getTransform(readBone(L, 2)));
     return 1;
 }
 
 int ModifierPose2DBinding::setTransform(lua_State* L) {
     ModifierPose2D& pose = check(L);
     const std::size_t bone = readBone(L, 2);
-    pose.setLocal(bone, readPlacement(L, 3, pose.getLocal(bone)));
+    pose.setTransform(bone, readPlacement(L, 3, pose.getTransform(bone)));
     return 0;
 }
 
 int ModifierPose2DBinding::modelTransform(lua_State* L) {
-    pushPlacement(L, check(L).getModel(readBone(L, 2)));
+    pushPlacement(L, check(L).getModelTransform(readBone(L, 2)));
     return 1;
 }
 
 int ModifierPose2DBinding::setModelTransform(lua_State* L) {
     ModifierPose2D& pose = check(L);
     const std::size_t bone = readBone(L, 2);
-    pose.setModel(bone, readPlacement(L, 3, pose.getModel(bone)));
+    pose.setModelTransform(bone, readPlacement(L, 3, pose.getModelTransform(bone)));
     return 0;
 }
 

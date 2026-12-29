@@ -104,7 +104,7 @@ static HaylenResult followApply(void* self, uint64_t modifier, HaylenObject pose
     HaylenVec3 offset;
     float distance = 0.0F;
     float share = 1.0F;
-    HaylenResult result = table->getModel(pose.self, follow->bone, &bone, error);
+    HaylenResult result = table->getModelTransform(pose.self, follow->bone, &bone, error);
     (void)self;
     if (result != HAYLEN_RESULT_OK) {
         return result;
@@ -129,7 +129,7 @@ static HaylenResult followApply(void* self, uint64_t modifier, HaylenObject pose
     follow->position.y += offset.y * share;
     follow->position.z += offset.z * share;
     bone.position = follow->position;
-    return table->setModel(pose.self, follow->bone, &bone, error);
+    return table->setModelTransform(pose.self, follow->bone, &bone, error);
 }
 
 static bool followIsMoving(void* self, uint64_t modifier) {

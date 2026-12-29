@@ -42,14 +42,14 @@ void TrackedFace3D::bind(const Skeleton3D& skeleton) {
     for (const Drive& drive : settings.drives) {
         const std::size_t bone = requireBone(skeleton, drive.bone);
         const std::optional<std::size_t> parent = skeleton.getBones()[bone].parent;
-        const math::Transform3D above = parent ? rest.getModel(*parent) : math::Transform3D{};
+        const math::Transform3D above = parent ? rest.getModelTransform(*parent) : math::Transform3D{};
         found.push_back({.expression = drive.expression, .bone = bone, .axis = above.rotation.getInverse().rotate(drive.axis), .angle = drive.angle, .offset = above.applyInverseVector(drive.offset)});
     }
 
     std::optional<Head> turned;
     if (!settings.head.empty()) {
         const std::size_t bone = requireBone(skeleton, settings.head);
-        turned = Head{.bone = bone, .offset = math::Quat::lookRotation(settings.forward, settings.up).getInverse() * rest.getModel(bone).rotation};
+        turned = Head{.bone = bone, .offset = math::Quat::lookRotation(settings.forward, settings.up).getInverse() * rest.getModelTransform(bone).rotation};
     }
 
     mapped = std::move(found);
@@ -64,9 +64,9 @@ void TrackedFace3D::apply(ModifierPose3D& pose) {
     }
 
     if (head && face->location.tracked) {
-        math::Transform3D model = pose.getModel(head->bone);
+        math::Transform3D model = pose.getModelTransform(head->bone);
         model.rotation = (pose.resolve(getTarget()).rotation * face->location.pose.orientation * head->offset).getNormalized();
-        pose.setModel(head->bone, model);
+        pose.setModelTransform(head->bone, model);
     }
 
     for (const Mapped& drive : mapped) {
@@ -75,10 +75,10 @@ void TrackedFace3D::apply(ModifierPose3D& pose) {
             continue;
         }
 
-        math::Transform3D local = pose.getLocal(drive.bone);
+        math::Transform3D local = pose.getTransform(drive.bone);
         local.rotation = (math::Quat::fromAxisAngle(drive.axis, drive.angle * weight) * local.rotation).getNormalized();
         local.position += drive.offset * weight;
-        pose.setLocal(drive.bone, local);
+        pose.setTransform(drive.bone, local);
     }
 }
 

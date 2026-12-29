@@ -61,7 +61,7 @@ void LookAt3D::bind(const Skeleton3D& skeleton) {
 // The direction to reach is fixed once from where the source points and where the target lies, within the largest angle, and each bone takes its share of the turn that is left toward it.
 void LookAt3D::apply(ModifierPose3D& pose) {
     const math::Vec3 goal = pose.resolve(getTarget()).position;
-    const math::Transform3D start = pose.getModel(source);
+    const math::Transform3D start = pose.getModelTransform(source);
     const math::Vec3 toTarget = goal - start.position;
     if (toTarget.getLength() <= 1e-6F) {
         return;
@@ -76,7 +76,7 @@ void LookAt3D::apply(ModifierPose3D& pose) {
 
     const math::Vec3 wanted = whole.rotate(pointing);
     for (std::size_t index = 0; index < chain.size(); ++index) {
-        const math::Vec3 now = pose.getModel(source).rotation.rotate(axis);
+        const math::Vec3 now = pose.getModelTransform(source).rotation.rotate(axis);
         const float share = 1.0F / static_cast<float>(chain.size() - index);
         pose.rotateModel(chain[index], math::Quat::slerp(math::Quat::identity(), math::Quat::between(now, wanted), share));
     }

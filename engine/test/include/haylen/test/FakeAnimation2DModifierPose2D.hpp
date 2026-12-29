@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `15eda9a8801e6d60acaa7b1dd77a628f5887b1940b73657cadc4085ca6d95996`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `008d6feb2226cb343b06a50418591ce23dc3320943f97204cbfb33dfe03ba1aa`.
 #pragma once
 
 #include <functional>
@@ -15,10 +15,10 @@ class FakeAnimation2DModifierPose2D final : public haylen::animation2d::Modifier
     struct Answers {
         std::function<float()> getDeltaSeconds;
         std::function<haylen::animation2d::Skeleton2DClient::Transform()> getWorld;
-        std::function<haylen::animation2d::Skeleton2DClient::Transform(std::uint64_t bone)> getLocal;
-        std::function<void(std::uint64_t bone, const haylen::animation2d::Skeleton2DClient::Transform& transform)> setLocal;
-        std::function<haylen::animation2d::Skeleton2DClient::Transform(std::uint64_t bone)> getModel;
-        std::function<void(std::uint64_t bone, const haylen::animation2d::Skeleton2DClient::Transform& transform)> setModel;
+        std::function<haylen::animation2d::Skeleton2DClient::Transform(std::uint64_t bone)> getTransform;
+        std::function<void(std::uint64_t bone, const haylen::animation2d::Skeleton2DClient::Transform& transform)> setTransform;
+        std::function<haylen::animation2d::Skeleton2DClient::Transform(std::uint64_t bone)> getModelTransform;
+        std::function<void(std::uint64_t bone, const haylen::animation2d::Skeleton2DClient::Transform& transform)> setModelTransform;
         std::function<void(std::uint64_t bone, float radians)> rotateModel;
         std::function<haylen::animation2d::Skeleton2DClient::Transform()> getTarget;
         std::function<haylen::animation2d::Skeleton2DClient::Transform(const haylen::animation2d::Skeleton2DClient::Transform& transform)> toSkeleton;
@@ -43,33 +43,33 @@ class FakeAnimation2DModifierPose2D final : public haylen::animation2d::Modifier
         return {};
     }
 
-    [[nodiscard]] haylen::animation2d::Skeleton2DClient::Transform getLocal(std::uint64_t bone) override {
-        calls.emplace_back("getLocal");
-        if (answers.getLocal) {
-            return answers.getLocal(bone);
+    [[nodiscard]] haylen::animation2d::Skeleton2DClient::Transform getTransform(std::uint64_t bone) override {
+        calls.emplace_back("getTransform");
+        if (answers.getTransform) {
+            return answers.getTransform(bone);
         }
         return {};
     }
 
-    void setLocal(std::uint64_t bone, const haylen::animation2d::Skeleton2DClient::Transform& transform) override {
-        calls.emplace_back("setLocal");
-        if (answers.setLocal) {
-            answers.setLocal(bone, transform);
+    void setTransform(std::uint64_t bone, const haylen::animation2d::Skeleton2DClient::Transform& transform) override {
+        calls.emplace_back("setTransform");
+        if (answers.setTransform) {
+            answers.setTransform(bone, transform);
         }
     }
 
-    [[nodiscard]] haylen::animation2d::Skeleton2DClient::Transform getModel(std::uint64_t bone) override {
-        calls.emplace_back("getModel");
-        if (answers.getModel) {
-            return answers.getModel(bone);
+    [[nodiscard]] haylen::animation2d::Skeleton2DClient::Transform getModelTransform(std::uint64_t bone) override {
+        calls.emplace_back("getModelTransform");
+        if (answers.getModelTransform) {
+            return answers.getModelTransform(bone);
         }
         return {};
     }
 
-    void setModel(std::uint64_t bone, const haylen::animation2d::Skeleton2DClient::Transform& transform) override {
-        calls.emplace_back("setModel");
-        if (answers.setModel) {
-            answers.setModel(bone, transform);
+    void setModelTransform(std::uint64_t bone, const haylen::animation2d::Skeleton2DClient::Transform& transform) override {
+        calls.emplace_back("setModelTransform");
+        if (answers.setModelTransform) {
+            answers.setModelTransform(bone, transform);
         }
     }
 

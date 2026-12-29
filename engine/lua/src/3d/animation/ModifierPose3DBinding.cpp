@@ -71,22 +71,22 @@ int ModifierPose3DBinding::findBone(lua_State* L) {
 }
 
 int ModifierPose3DBinding::transform(lua_State* L) {
-    lua::Stack::push(L, check(L).getLocal(readBone(L, 2)));
+    lua::Stack::push(L, check(L).getTransform(readBone(L, 2)));
     return 1;
 }
 
 int ModifierPose3DBinding::setTransform(lua_State* L) {
-    check(L).setLocal(readBone(L, 2), lua::Stack::read<haylen::math::Transform3D>(L, 3));
+    check(L).setTransform(readBone(L, 2), lua::Stack::read<haylen::math::Transform3D>(L, 3));
     return 0;
 }
 
 int ModifierPose3DBinding::modelTransform(lua_State* L) {
-    lua::Stack::push(L, check(L).getModel(readBone(L, 2)));
+    lua::Stack::push(L, check(L).getModelTransform(readBone(L, 2)));
     return 1;
 }
 
 int ModifierPose3DBinding::setModelTransform(lua_State* L) {
-    check(L).setModel(readBone(L, 2), lua::Stack::read<haylen::math::Transform3D>(L, 3));
+    check(L).setModelTransform(readBone(L, 2), lua::Stack::read<haylen::math::Transform3D>(L, 3));
     return 0;
 }
 

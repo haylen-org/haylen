@@ -58,12 +58,12 @@ void TrackedHand3D::bind(const Skeleton3D& skeleton) {
         const Joint next = *getNext(joint);
         const auto nextName = settings.bones.find(next);
         const std::optional<std::size_t> nextBone = nextName == settings.bones.end() ? std::nullopt : skeleton.findBone(nextName->second);
-        const std::optional<math::Vec3> forward = nextBone ? std::optional<math::Vec3>(rest.getModel(*nextBone).position - rest.getModel(*bone).position) : rest.findForward(*bone);
+        const std::optional<math::Vec3> forward = nextBone ? std::optional<math::Vec3>(rest.getModelTransform(*nextBone).position - rest.getModelTransform(*bone).position) : rest.findForward(*bone);
         if (!forward || math::Vec3::cross(*forward, up).getLength() <= 1e-6F * forward->getLength()) {
             throw std::invalid_argument(std::format("The bone \"{}\" of the tracked hand needs a bone under it that lies across the up direction of the hand at rest.", name));
         }
 
-        found.push_back({.joint = joint, .next = next, .bone = *bone, .offset = math::Quat::lookRotation(*forward, up).getInverse() * rest.getModel(*bone).rotation});
+        found.push_back({.joint = joint, .next = next, .bone = *bone, .offset = math::Quat::lookRotation(*forward, up).getInverse() * rest.getModelTransform(*bone).rotation});
     }
 
     std::ranges::sort(found, {}, &Mapped::bone);
@@ -96,10 +96,10 @@ void TrackedHand3D::apply(ModifierPose3D& pose) {
         }
 
         const math::Quat rotation = math::Quat::lookRotation(forward, up) * entry.offset;
-        math::Transform3D model = pose.getModel(entry.bone);
+        math::Transform3D model = pose.getModelTransform(entry.bone);
         model.rotation = rotation;
         if (entry.joint != Joint::Wrist) {
-            pose.setModel(entry.bone, model);
+            pose.setModelTransform(entry.bone, model);
             continue;
         }
 
@@ -110,7 +110,7 @@ void TrackedHand3D::apply(ModifierPose3D& pose) {
             continue;
         }
 
-        pose.setModel(entry.bone, model);
+        pose.setModelTransform(entry.bone, model);
     }
 }
 

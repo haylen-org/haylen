@@ -52,7 +52,7 @@ void TrackedBody3D::bind(const Skeleton3D& skeleton) {
             throw std::invalid_argument(std::format("The tracked body moves the bone \"{}\" by two joints. Give each joint a bone of its own.", name));
         }
 
-        found.push_back({.joint = joint, .bone = *bone, .offset = align(skeleton, rest, joint, facing) * facing * rest.getModel(*bone).rotation});
+        found.push_back({.joint = joint, .bone = *bone, .offset = align(skeleton, rest, joint, facing) * facing * rest.getModelTransform(*bone).rotation});
     }
 
     std::ranges::sort(found, {}, &Mapped::bone);
@@ -73,13 +73,13 @@ void TrackedBody3D::apply(ModifierPose3D& pose) {
             continue;
         }
 
-        math::Transform3D model = pose.getModel(entry.bone);
+        math::Transform3D model = pose.getModelTransform(entry.bone);
         model.rotation = (origin.rotation * joint.location.pose.orientation * entry.offset).getNormalized();
         if (entry.joint == Joint::Hips && settings.move) {
             model.position = origin.apply(joint.location.pose.position * settings.scale);
         }
 
-        pose.setModel(entry.bone, model);
+        pose.setModelTransform(entry.bone, model);
     }
 }
 
@@ -117,7 +117,7 @@ math::Quat TrackedBody3D::align(const Skeleton3D& skeleton, const SkeletonRest3D
 
     const auto to = settings.bones.find(limb->next);
     const std::optional<std::size_t> next = to == settings.bones.end() ? std::nullopt : skeleton.findBone(to->second);
-    const std::optional<math::Vec3> way = next ? std::optional<math::Vec3>(rest.getModel(*next).position - rest.getModel(*bone).position) : rest.findForward(*bone);
+    const std::optional<math::Vec3> way = next ? std::optional<math::Vec3>(rest.getModelTransform(*next).position - rest.getModelTransform(*bone).position) : rest.findForward(*bone);
     return way && !way->isZero() ? math::Quat::between(facing.rotate(*way), limb->direction) : math::Quat{};
 }
 

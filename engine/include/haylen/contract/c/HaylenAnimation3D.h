@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `869b6fc6b4ec5e832f9ad200596ba615a82a0b7383dd07108e8b180fb5c7d422`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `8bd12d52924a59e7064deffc72a727c7a61bc29eac82693f44035b53bc44a405`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -351,13 +351,13 @@ typedef struct HaylenAnimation3DModifierPose3DTable {
     // Returns the transform that takes the space of the skeleton into the world.
     void (*getWorld)(void* self, HaylenAnimation3DSkeleton3DTransform* result);
     // Returns the transform of a bone in the space of its parent.
-    HaylenResult (*getLocal)(void* self, uint64_t bone, HaylenAnimation3DSkeleton3DTransform* result, HaylenError* error);
+    HaylenResult (*getTransform)(void* self, uint64_t bone, HaylenAnimation3DSkeleton3DTransform* result, HaylenError* error);
     // Sets the transform of a bone in the space of its parent, which the bones under it follow.
-    HaylenResult (*setLocal)(void* self, uint64_t bone, const HaylenAnimation3DSkeleton3DTransform* transform, HaylenError* error);
+    HaylenResult (*setTransform)(void* self, uint64_t bone, const HaylenAnimation3DSkeleton3DTransform* transform, HaylenError* error);
     // Returns the transform of a bone in the space of the skeleton.
-    HaylenResult (*getModel)(void* self, uint64_t bone, HaylenAnimation3DSkeleton3DTransform* result, HaylenError* error);
+    HaylenResult (*getModelTransform)(void* self, uint64_t bone, HaylenAnimation3DSkeleton3DTransform* result, HaylenError* error);
     // Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform.
-    HaylenResult (*setModel)(void* self, uint64_t bone, const HaylenAnimation3DSkeleton3DTransform* transform, HaylenError* error);
+    HaylenResult (*setModelTransform)(void* self, uint64_t bone, const HaylenAnimation3DSkeleton3DTransform* transform, HaylenError* error);
     // Turns a bone around its own position by a rotation in the space of the skeleton, so the bones under it follow.
     HaylenResult (*rotateModel)(void* self, uint64_t bone, HaylenQuat rotation, HaylenError* error);
     // Returns the direction from a bone toward its first child at rest, which joints twist around, or the y axis for a bone without a child away from it.

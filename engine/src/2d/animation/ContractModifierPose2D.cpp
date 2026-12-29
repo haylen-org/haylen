@@ -17,20 +17,20 @@ Skeleton2DClient::Transform ContractModifierPose2D::getWorld() noexcept {
     return ContractSkeleton2D::toContract(nodes2d::NodePlacement2D::of(pose.getWorld()));
 }
 
-Skeleton2DClient::Transform ContractModifierPose2D::getLocal(std::uint64_t bone) {
-    return ContractSkeleton2D::toContract(pose.getLocal(find(bone)));
+Skeleton2DClient::Transform ContractModifierPose2D::getTransform(std::uint64_t bone) {
+    return ContractSkeleton2D::toContract(pose.getTransform(find(bone)));
 }
 
-void ContractModifierPose2D::setLocal(std::uint64_t bone, const Skeleton2DClient::Transform& transform) {
-    pose.setLocal(find(bone), ContractSkeleton2D::fromContract(transform));
+void ContractModifierPose2D::setTransform(std::uint64_t bone, const Skeleton2DClient::Transform& transform) {
+    pose.setTransform(find(bone), ContractSkeleton2D::fromContract(transform));
 }
 
-Skeleton2DClient::Transform ContractModifierPose2D::getModel(std::uint64_t bone) {
-    return ContractSkeleton2D::toContract(pose.getModel(find(bone)));
+Skeleton2DClient::Transform ContractModifierPose2D::getModelTransform(std::uint64_t bone) {
+    return ContractSkeleton2D::toContract(pose.getModelTransform(find(bone)));
 }
 
-void ContractModifierPose2D::setModel(std::uint64_t bone, const Skeleton2DClient::Transform& transform) {
-    pose.setModel(find(bone), ContractSkeleton2D::fromContract(transform));
+void ContractModifierPose2D::setModelTransform(std::uint64_t bone, const Skeleton2DClient::Transform& transform) {
+    pose.setModelTransform(find(bone), ContractSkeleton2D::fromContract(transform));
 }
 
 void ContractModifierPose2D::rotateModel(std::uint64_t bone, float radians) {

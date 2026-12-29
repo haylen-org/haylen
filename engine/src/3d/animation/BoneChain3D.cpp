@@ -44,8 +44,8 @@ void BoneChain3D::bind(const Skeleton3D& skeleton) {
 // Each turn moves the bones under it along, so a bone turns from where its next joint lies now.
 void BoneChain3D::aim(ModifierPose3D& pose, std::span<const math::Vec3> points) const {
     for (std::size_t index = 0; index + 1 < bones.size(); ++index) {
-        const math::Vec3 joint = pose.getModel(bones[index]).position;
-        const math::Vec3 now = pose.getModel(bones[index + 1]).position - joint;
+        const math::Vec3 joint = pose.getModelTransform(bones[index]).position;
+        const math::Vec3 now = pose.getModelTransform(bones[index + 1]).position - joint;
         const math::Vec3 wanted = points[index + 1] - joint;
         if (now.getLength() > 1e-6F && wanted.getLength() > 1e-6F) {
             pose.rotateModel(bones[index], math::Quat::between(now, wanted));
@@ -54,7 +54,7 @@ void BoneChain3D::aim(ModifierPose3D& pose, std::span<const math::Vec3> points) 
 }
 
 void BoneChain3D::bendTowardPole(ModifierPose3D& pose, math::Vec3 goal, math::Vec3 pole) const {
-    const math::Vec3 start = pose.getModel(bones.front()).position;
+    const math::Vec3 start = pose.getModelTransform(bones.front()).position;
     const math::Vec3 line = goal - start;
     if (bones.size() < 3 || line.getLength() <= 1e-6F) {
         return;
@@ -66,7 +66,7 @@ void BoneChain3D::bendTowardPole(ModifierPose3D& pose, math::Vec3 goal, math::Ve
         return;
     }
 
-    const math::Vec3 reached = pose.getModel(bones.back()).position - start;
+    const math::Vec3 reached = pose.getModelTransform(bones.back()).position - start;
     if (reached.getLength() > 1e-6F) {
         pose.rotateModel(bones.front(), math::Quat::between(reached, line));
     }
@@ -75,11 +75,11 @@ void BoneChain3D::bendTowardPole(ModifierPose3D& pose, math::Vec3 goal, math::Ve
     float farthest = 0.0F;
     float length = 0.0F;
     for (std::size_t index = 1; index < bones.size(); ++index) {
-        const math::Vec3 joint = pose.getModel(bones[index]).position - start;
+        const math::Vec3 joint = pose.getModelTransform(bones[index]).position - start;
         const math::Vec3 offset = joint - axis * math::Vec3::dot(joint, axis);
         bend += offset;
         farthest = std::max(farthest, offset.getLength());
-        length += (pose.getModel(bones[index]).position - pose.getModel(bones[index - 1]).position).getLength();
+        length += (pose.getModelTransform(bones[index]).position - pose.getModelTransform(bones[index - 1]).position).getLength();
     }
 
     if (farthest > length * 1e-3F) {
@@ -98,16 +98,16 @@ void BoneChain3D::arch(ModifierPose3D& pose, math::Vec3 line, math::Vec3 side, f
         (measureArc(pose, angle) > distance ? open : closed) = angle;
     }
 
-    const math::Vec3 start = pose.getModel(bones.front()).position;
+    const math::Vec3 start = pose.getModelTransform(bones.front()).position;
     for (std::size_t index = 0; index + 1 < bones.size(); ++index) {
         const float angle = getArcAngle(index, closed);
-        const math::Vec3 now = pose.getModel(bones[index + 1]).position - pose.getModel(bones[index]).position;
+        const math::Vec3 now = pose.getModelTransform(bones[index + 1]).position - pose.getModelTransform(bones[index]).position;
         if (now.getLength() > 1e-6F) {
             pose.rotateModel(bones[index], math::Quat::between(now, line * math::Math::cos(angle) + side * math::Math::sin(angle)));
         }
     }
 
-    const math::Vec3 reached = pose.getModel(bones.back()).position - start;
+    const math::Vec3 reached = pose.getModelTransform(bones.back()).position - start;
     if (reached.getLength() > 1e-6F) {
         pose.rotateModel(bones.front(), math::Quat::between(reached, line));
     }
@@ -117,7 +117,7 @@ float BoneChain3D::measureArc(ModifierPose3D& pose, float angle) const {
     float along = 0.0F;
     float across = 0.0F;
     for (std::size_t index = 0; index + 1 < bones.size(); ++index) {
-        const float length = (pose.getModel(bones[index + 1]).position - pose.getModel(bones[index]).position).getLength();
+        const float length = (pose.getModelTransform(bones[index + 1]).position - pose.getModelTransform(bones[index]).position).getLength();
         const float turned = getArcAngle(index, angle);
         along += length * math::Math::cos(turned);
         across += length * math::Math::sin(turned);

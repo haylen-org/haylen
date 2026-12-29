@@ -31,7 +31,7 @@ void RagdollModifier3D::apply(animation3d::ModifierPose3D& pose) {
         return;
     }
 
-    const std::span<const math::Transform3D> before = pose.getLocals();
+    const std::span<const math::Transform3D> before = pose.getTransforms();
     const math::Transform3D& origin = pose.getWorld();
     if (placing) {
         ragdoll->placeParts(before, origin);
@@ -49,7 +49,7 @@ void RagdollModifier3D::apply(animation3d::ModifierPose3D& pose) {
     std::ranges::copy(before, locals.begin());
     ragdoll->readParts(locals, origin);
     for (const Ragdoll3D::Built& built : ragdoll->parts) {
-        pose.setLocal(built.bone, locals[built.bone]);
+        pose.setTransform(built.bone, locals[built.bone]);
     }
 }
 

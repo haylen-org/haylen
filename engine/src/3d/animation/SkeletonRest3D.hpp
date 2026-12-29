@@ -16,7 +16,7 @@ class SkeletonRest3D final {
   public:
     explicit SkeletonRest3D(const Skeleton3D& rested);
 
-    [[nodiscard]] const math::Transform3D& getModel(std::size_t bone) const {
+    [[nodiscard]] const math::Transform3D& getModelTransform(std::size_t bone) const {
         return models.at(bone);
     }
 

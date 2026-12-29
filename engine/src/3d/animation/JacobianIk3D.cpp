@@ -43,7 +43,7 @@ void JacobianIk3D::apply(ModifierPose3D& pose) {
     }
 
     for (std::size_t pass = 0; pass < settings.iterations; ++pass) {
-        const math::Vec3 error = goal - pose.getModel(tip).position;
+        const math::Vec3 error = goal - pose.getModelTransform(tip).position;
         if (error.getLength() <= settings.tolerance) {
             return;
         }
@@ -55,13 +55,13 @@ void JacobianIk3D::apply(ModifierPose3D& pose) {
 // Every joint turns freely around the three axes, so the column of the Jacobian for an axis is the cross product of the axis with the arm from the joint to the tip, and the product of the Jacobian with its transpose sums the matrices of the arms. The turn of a joint is then the cross product of its arm with the damped solution, applied from the joint above the tip up to the root, so each turn acts in the frame it was measured in.
 void JacobianIk3D::step(ModifierPose3D& pose, math::Vec3 error) {
     const std::span<const std::size_t> bones = settings.chain.getBones();
-    const math::Vec3 tip = pose.getModel(bones.back()).position;
+    const math::Vec3 tip = pose.getModelTransform(bones.back()).position;
     const float damping = settings.damping * settings.damping;
     math::Vec3 x{damping, 0.0F, 0.0F};
     math::Vec3 y{0.0F, damping, 0.0F};
     math::Vec3 z{0.0F, 0.0F, damping};
     for (std::size_t index = 0; index + 1 < bones.size(); ++index) {
-        const math::Vec3 arm = tip - pose.getModel(bones[index]).position;
+        const math::Vec3 arm = tip - pose.getModelTransform(bones[index]).position;
         const float reach = arm.getLengthSquared();
         x += math::Vec3{reach, 0.0F, 0.0F} - arm * arm.x;
         y += math::Vec3{0.0F, reach, 0.0F} - arm * arm.y;
@@ -72,7 +72,7 @@ void JacobianIk3D::step(ModifierPose3D& pose, math::Vec3 error) {
     const math::Vec3 solution = system.getInverse() * error;
     for (std::size_t index = bones.size() - 1; index-- > 0;) {
         const std::size_t bone = bones[index];
-        const math::Vec3 turn = math::Vec3::cross(tip - pose.getModel(bone).position, solution);
+        const math::Vec3 turn = math::Vec3::cross(tip - pose.getModelTransform(bone).position, solution);
         const float angle = turn.getLength();
         if (angle > 1e-7F) {
             pose.rotateModel(bone, math::Quat::fromAxisAngle(turn / angle, angle));

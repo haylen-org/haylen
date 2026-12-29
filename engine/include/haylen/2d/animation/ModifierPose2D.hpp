@@ -32,14 +32,14 @@ class ModifierPose2D final {
     }
 
     // The place of the bone under its parent, as the modifiers before left it.
-    [[nodiscard]] nodes2d::NodePlacement2D getLocal(std::size_t bone) const;
-    void setLocal(std::size_t bone, const nodes2d::NodePlacement2D& value);
+    [[nodiscard]] nodes2d::NodePlacement2D getTransform(std::size_t bone) const;
+    void setTransform(std::size_t bone, const nodes2d::NodePlacement2D& value);
 
     // The place of the bone in the space of the skeleton, without the shear that a parent scaled differently on each axis gives a turned bone.
-    [[nodiscard]] nodes2d::NodePlacement2D getModel(std::size_t bone);
+    [[nodiscard]] nodes2d::NodePlacement2D getModelTransform(std::size_t bone);
 
     // Sets the place of the bone under its parent so its place in the space of the skeleton becomes the value, under its parent as it is. A bone under one that a clip scaled to zero, such as a hidden weapon, shows nowhere and keeps its place.
-    void setModel(std::size_t bone, const nodes2d::NodePlacement2D& value);
+    void setModelTransform(std::size_t bone, const nodes2d::NodePlacement2D& value);
 
     // Turns the bone around its own position by an angle in the space of the skeleton, so the bones under it follow. A bone under one that is scaled to zero keeps its turn.
     void rotateModel(std::size_t bone, float radians);

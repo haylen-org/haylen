@@ -44,9 +44,9 @@ void TwoBoneIk3D::bind(const Skeleton3D& skeleton) {
 // The middle joint first opens or closes to the angle that puts the end at the distance of the target by the law of cosines, then the upper bone turns the end onto the target and the limb turns around that line toward the pole.
 void TwoBoneIk3D::apply(ModifierPose3D& pose) {
     const math::Transform3D goal = pose.resolve(getTarget());
-    const math::Vec3 root = pose.getModel(upper).position;
-    const math::Vec3 joint = pose.getModel(middle).position;
-    const math::Vec3 tip = pose.getModel(end).position;
+    const math::Vec3 root = pose.getModelTransform(upper).position;
+    const math::Vec3 joint = pose.getModelTransform(middle).position;
+    const math::Vec3 tip = pose.getModelTransform(end).position;
     const float upperLength = (joint - root).getLength();
     const float lowerLength = (tip - joint).getLength();
     const math::Vec3 line = goal.position - root;
@@ -70,16 +70,16 @@ void TwoBoneIk3D::apply(ModifierPose3D& pose) {
         pose.rotateModel(middle, math::Quat::fromAxisAngle(bend, current - wanted));
     }
 
-    const math::Vec3 reached = pose.getModel(end).position - root;
+    const math::Vec3 reached = pose.getModelTransform(end).position - root;
     pose.rotateModel(upper, math::Quat::between(reached, line));
     if (!settings.pole.isZero()) {
-        BoneChain3D::turnAround(pose, upper, line, pose.getModel(middle).position - root, settings.pole);
+        BoneChain3D::turnAround(pose, upper, line, pose.getModelTransform(middle).position - root, settings.pole);
     }
 
     if (settings.matchRotation) {
-        math::Transform3D held = pose.getModel(end);
+        math::Transform3D held = pose.getModelTransform(end);
         held.rotation = goal.rotation;
-        pose.setModel(end, held);
+        pose.setModelTransform(end, held);
     }
 }
 

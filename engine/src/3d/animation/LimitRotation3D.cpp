@@ -31,9 +31,9 @@ void LimitRotation3D::bind(const Skeleton3D& skeleton) {
 
 void LimitRotation3D::apply(ModifierPose3D& pose) {
     for (const Joint& joint : joints) {
-        math::Transform3D local = pose.getLocal(joint.bone);
+        math::Transform3D local = pose.getTransform(joint.bone);
         local.rotation = joint.limit.clamp(local.rotation, joint.rest, pose.getBoneAxis(joint.bone));
-        pose.setLocal(joint.bone, local);
+        pose.setTransform(joint.bone, local);
     }
 }
 

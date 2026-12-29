@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 578 of the contract.
+The engine follows version 579 of the contract.
 
 ## The context ai
 
@@ -689,10 +689,10 @@ In Lua: The modifiers of a script move the `ModifierPose2D` of `haylen.animation
 | --- | --- | --- | --- | --- |
 | `getDeltaSeconds()` | `f32` | `frame` | None | Returns the seconds of the update. |
 | `getWorld()` | `struct<Skeleton2D.Transform>` | `frame` | None | Returns the transform that takes the space of the skeleton into the world. |
-| `getLocal(bone: u64)` | `struct<Skeleton2D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of its parent. |
-| `setLocal(bone: u64, transform: struct<Skeleton2D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Sets the transform of a bone in the space of its parent, which the bones under it follow. |
-| `getModel(bone: u64)` | `struct<Skeleton2D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of the skeleton, without the shear that a parent scaled differently on each axis gives a turned bone. |
-| `setModel(bone: u64, transform: struct<Skeleton2D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform. |
+| `getTransform(bone: u64)` | `struct<Skeleton2D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of its parent. |
+| `setTransform(bone: u64, transform: struct<Skeleton2D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Sets the transform of a bone in the space of its parent, which the bones under it follow. |
+| `getModelTransform(bone: u64)` | `struct<Skeleton2D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of the skeleton, without the shear that a parent scaled differently on each axis gives a turned bone. |
+| `setModelTransform(bone: u64, transform: struct<Skeleton2D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform. |
 | `rotateModel(bone: u64, radians: f32)` | Nothing | `frame` | `notFound` | Turns a bone around its own position by an angle in the space of the skeleton, so the bones under it follow. |
 | `getTarget()` | `struct<Skeleton2D.Transform>` | `frame` | None | Returns where the target of the modifier is in the space of the skeleton: the node that the app gave it, as the tree places it in this update, or the transform that the app gave it. |
 | `toSkeleton(transform: struct<Skeleton2D.Transform>)` | `struct<Skeleton2D.Transform>` | `frame` | `unsupported` | Takes a transform in the world into the space of the skeleton. |
@@ -1031,10 +1031,10 @@ In Lua: The modifiers of a script move the `ModifierPose3D` of `haylen.animation
 | --- | --- | --- | --- | --- |
 | `getDeltaSeconds()` | `f32` | `frame` | None | Returns the seconds of the update. |
 | `getWorld()` | `struct<Skeleton3D.Transform>` | `frame` | None | Returns the transform that takes the space of the skeleton into the world. |
-| `getLocal(bone: u64)` | `struct<Skeleton3D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of its parent. |
-| `setLocal(bone: u64, transform: struct<Skeleton3D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Sets the transform of a bone in the space of its parent, which the bones under it follow. |
-| `getModel(bone: u64)` | `struct<Skeleton3D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of the skeleton. |
-| `setModel(bone: u64, transform: struct<Skeleton3D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform. |
+| `getTransform(bone: u64)` | `struct<Skeleton3D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of its parent. |
+| `setTransform(bone: u64, transform: struct<Skeleton3D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Sets the transform of a bone in the space of its parent, which the bones under it follow. |
+| `getModelTransform(bone: u64)` | `struct<Skeleton3D.Transform>` | `frame` | `notFound` | Returns the transform of a bone in the space of the skeleton. |
+| `setModelTransform(bone: u64, transform: struct<Skeleton3D.Transform>)` | Nothing | `frame` | `notFound`, `unsupported` | Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform. |
 | `rotateModel(bone: u64, rotation: quat)` | Nothing | `frame` | `notFound` | Turns a bone around its own position by a rotation in the space of the skeleton, so the bones under it follow. |
 | `getBoneAxis(bone: u64)` | `vec3` | `frame` | `notFound` | Returns the direction from a bone toward its first child at rest, which joints twist around, or the y axis for a bone without a child away from it. |
 | `getTarget()` | `struct<Skeleton3D.Transform>` | `frame` | None | Returns where the target of the modifier is in the space of the skeleton: the node that the app gave it, as the tree places it in this update, or the transform that the app gave it. |

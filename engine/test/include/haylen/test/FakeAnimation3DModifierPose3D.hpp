@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `30882e5fceab02f2968d09068a7a6a62de7a7a8136ca4668d69cf00368839859`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `6061fccb78703d64f7cda3120505efe102989adc8bfa6a2f4bc29f13d461758a`.
 #pragma once
 
 #include <functional>
@@ -15,10 +15,10 @@ class FakeAnimation3DModifierPose3D final : public haylen::animation3d::Modifier
     struct Answers {
         std::function<float()> getDeltaSeconds;
         std::function<haylen::animation3d::Skeleton3DClient::Transform()> getWorld;
-        std::function<haylen::animation3d::Skeleton3DClient::Transform(std::uint64_t bone)> getLocal;
-        std::function<void(std::uint64_t bone, const haylen::animation3d::Skeleton3DClient::Transform& transform)> setLocal;
-        std::function<haylen::animation3d::Skeleton3DClient::Transform(std::uint64_t bone)> getModel;
-        std::function<void(std::uint64_t bone, const haylen::animation3d::Skeleton3DClient::Transform& transform)> setModel;
+        std::function<haylen::animation3d::Skeleton3DClient::Transform(std::uint64_t bone)> getTransform;
+        std::function<void(std::uint64_t bone, const haylen::animation3d::Skeleton3DClient::Transform& transform)> setTransform;
+        std::function<haylen::animation3d::Skeleton3DClient::Transform(std::uint64_t bone)> getModelTransform;
+        std::function<void(std::uint64_t bone, const haylen::animation3d::Skeleton3DClient::Transform& transform)> setModelTransform;
         std::function<void(std::uint64_t bone, haylen::math::Quat rotation)> rotateModel;
         std::function<haylen::math::Vec3(std::uint64_t bone)> getBoneAxis;
         std::function<haylen::animation3d::Skeleton3DClient::Transform()> getTarget;
@@ -48,33 +48,33 @@ class FakeAnimation3DModifierPose3D final : public haylen::animation3d::Modifier
         return {};
     }
 
-    [[nodiscard]] haylen::animation3d::Skeleton3DClient::Transform getLocal(std::uint64_t bone) override {
-        calls.emplace_back("getLocal");
-        if (answers.getLocal) {
-            return answers.getLocal(bone);
+    [[nodiscard]] haylen::animation3d::Skeleton3DClient::Transform getTransform(std::uint64_t bone) override {
+        calls.emplace_back("getTransform");
+        if (answers.getTransform) {
+            return answers.getTransform(bone);
         }
         return {};
     }
 
-    void setLocal(std::uint64_t bone, const haylen::animation3d::Skeleton3DClient::Transform& transform) override {
-        calls.emplace_back("setLocal");
-        if (answers.setLocal) {
-            answers.setLocal(bone, transform);
+    void setTransform(std::uint64_t bone, const haylen::animation3d::Skeleton3DClient::Transform& transform) override {
+        calls.emplace_back("setTransform");
+        if (answers.setTransform) {
+            answers.setTransform(bone, transform);
         }
     }
 
-    [[nodiscard]] haylen::animation3d::Skeleton3DClient::Transform getModel(std::uint64_t bone) override {
-        calls.emplace_back("getModel");
-        if (answers.getModel) {
-            return answers.getModel(bone);
+    [[nodiscard]] haylen::animation3d::Skeleton3DClient::Transform getModelTransform(std::uint64_t bone) override {
+        calls.emplace_back("getModelTransform");
+        if (answers.getModelTransform) {
+            return answers.getModelTransform(bone);
         }
         return {};
     }
 
-    void setModel(std::uint64_t bone, const haylen::animation3d::Skeleton3DClient::Transform& transform) override {
-        calls.emplace_back("setModel");
-        if (answers.setModel) {
-            answers.setModel(bone, transform);
+    void setModelTransform(std::uint64_t bone, const haylen::animation3d::Skeleton3DClient::Transform& transform) override {
+        calls.emplace_back("setModelTransform");
+        if (answers.setModelTransform) {
+            answers.setModelTransform(bone, transform);
         }
     }
 

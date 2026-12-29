@@ -181,7 +181,7 @@ class Animator3DTest : public ::testing::Test {
 
         void apply(ModifierPose3D& pose) override {
             animator.removeModifier(name);
-            pose.setLocal(2, {.position = {0.0F, 1.0F, 0.0F}});
+            pose.setTransform(2, {.position = {0.0F, 1.0F, 0.0F}});
         }
 
       private:

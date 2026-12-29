@@ -84,8 +84,8 @@ void SpringBones3D::apply(ModifierPose3D& pose) {
 
     const math::Transform3D& world = pose.getWorld();
     for (const Segment& segment : segments) {
-        const math::Vec3 joint = pose.getModel(segment.bone).position;
-        const math::Vec3 now = pose.getModel(segment.child).position - joint;
+        const math::Vec3 joint = pose.getModelTransform(segment.bone).position;
+        const math::Vec3 now = pose.getModelTransform(segment.child).position - joint;
         const math::Vec3 wanted = world.applyInverse(segment.current) - joint;
         if (now.getLength() > 1e-6F && wanted.getLength() > 1e-6F) {
             pose.rotateModel(segment.bone, math::Quat::between(now, wanted));
@@ -96,8 +96,8 @@ void SpringBones3D::apply(ModifierPose3D& pose) {
 void SpringBones3D::measure(ModifierPose3D& pose) {
     const math::Transform3D& world = pose.getWorld();
     for (std::size_t index = 0; index < segments.size(); ++index) {
-        const math::Vec3 head = world.apply(pose.getModel(segments[index].bone).position);
-        const math::Vec3 tail = world.apply(pose.getModel(segments[index].child).position);
+        const math::Vec3 head = world.apply(pose.getModelTransform(segments[index].bone).position);
+        const math::Vec3 tail = world.apply(pose.getModelTransform(segments[index].child).position);
         const math::Vec3 along = tail - head;
         const float length = along.getLength();
         animated[index] = {.head = head, .direction = length > 1e-6F ? along / length : math::Vec3::up(), .length = length};
@@ -105,7 +105,7 @@ void SpringBones3D::measure(ModifierPose3D& pose) {
 
     for (std::size_t index = 0; index < colliderBones.size(); ++index) {
         const Collider& collider = settings.colliders[index];
-        const math::Transform3D on = world * pose.getModel(colliderBones[index]);
+        const math::Transform3D on = world * pose.getModelTransform(colliderBones[index]);
         const math::Vec3 start = on.apply(collider.offset);
         placed[index] = {.start = start, .end = collider.end ? on.apply(*collider.end) : start, .radius = collider.radius + settings.radius};
     }

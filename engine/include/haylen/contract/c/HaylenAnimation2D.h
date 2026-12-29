@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `56865776607f2ddd1da790a9020b3fbfdfb968273f8bb236d250cfa12adb84b1`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `50ece4b30610495b5946046e6f7fe0f30df36c26bc0d6797fb665c06b7bd5faf`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -232,13 +232,13 @@ typedef struct HaylenAnimation2DModifierPose2DTable {
     // Returns the transform that takes the space of the skeleton into the world.
     void (*getWorld)(void* self, HaylenAnimation2DSkeleton2DTransform* result);
     // Returns the transform of a bone in the space of its parent.
-    HaylenResult (*getLocal)(void* self, uint64_t bone, HaylenAnimation2DSkeleton2DTransform* result, HaylenError* error);
+    HaylenResult (*getTransform)(void* self, uint64_t bone, HaylenAnimation2DSkeleton2DTransform* result, HaylenError* error);
     // Sets the transform of a bone in the space of its parent, which the bones under it follow.
-    HaylenResult (*setLocal)(void* self, uint64_t bone, const HaylenAnimation2DSkeleton2DTransform* transform, HaylenError* error);
+    HaylenResult (*setTransform)(void* self, uint64_t bone, const HaylenAnimation2DSkeleton2DTransform* transform, HaylenError* error);
     // Returns the transform of a bone in the space of the skeleton, without the shear that a parent scaled differently on each axis gives a turned bone.
-    HaylenResult (*getModel)(void* self, uint64_t bone, HaylenAnimation2DSkeleton2DTransform* result, HaylenError* error);
+    HaylenResult (*getModelTransform)(void* self, uint64_t bone, HaylenAnimation2DSkeleton2DTransform* result, HaylenError* error);
     // Moves a bone so its transform in the space of the skeleton becomes the one given, under its parent as it is. A bone under one of scale zero shows nowhere and keeps its transform.
-    HaylenResult (*setModel)(void* self, uint64_t bone, const HaylenAnimation2DSkeleton2DTransform* transform, HaylenError* error);
+    HaylenResult (*setModelTransform)(void* self, uint64_t bone, const HaylenAnimation2DSkeleton2DTransform* transform, HaylenError* error);
     // Turns a bone around its own position by an angle in the space of the skeleton, so the bones under it follow.
     HaylenResult (*rotateModel)(void* self, uint64_t bone, float radians, HaylenError* error);
     // Returns where the target of the modifier is in the space of the skeleton: the node that the app gave it, as the tree places it in this update, or the transform that the app gave it.

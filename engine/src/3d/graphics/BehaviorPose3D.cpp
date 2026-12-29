@@ -30,11 +30,11 @@ void BehaviorPose3D::apply(animation3d::ModifierPose3D& pose) {
             continue;
         }
 
-        math::Transform3D local = pose.getLocal(*bone.place);
+        math::Transform3D local = pose.getTransform(*bone.place);
         local.position = bone.position.value_or(local.position);
         local.rotation = bone.rotation.value_or(local.rotation);
         local.scale = bone.scale.value_or(local.scale);
-        pose.setLocal(*bone.place, local);
+        pose.setTransform(*bone.place, local);
     }
 }
 

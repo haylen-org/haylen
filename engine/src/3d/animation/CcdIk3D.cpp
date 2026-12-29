@@ -38,14 +38,14 @@ void CcdIk3D::apply(ModifierPose3D& pose) {
     }
 
     for (std::size_t pass = 0; pass < settings.iterations; ++pass) {
-        if ((pose.getModel(tip).position - goal).getLength() <= settings.tolerance) {
+        if ((pose.getModelTransform(tip).position - goal).getLength() <= settings.tolerance) {
             return;
         }
 
         for (std::size_t index = bones.size() - 1; index-- > 0;) {
             const std::size_t bone = bones[index];
-            const math::Vec3 joint = pose.getModel(bone).position;
-            const math::Vec3 toTip = pose.getModel(tip).position - joint;
+            const math::Vec3 joint = pose.getModelTransform(bone).position;
+            const math::Vec3 toTip = pose.getModelTransform(tip).position - joint;
             const math::Vec3 toTarget = goal - joint;
             if (toTip.getLength() <= 1e-6F || toTarget.getLength() <= 1e-6F) {
                 continue;

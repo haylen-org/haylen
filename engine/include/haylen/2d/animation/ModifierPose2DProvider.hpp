@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `d8efd4b848b3e3fdb64002efd64e52637bf6096c0d94ff6a839f7f5ca2a265a6`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `2b74e0ca620470a5ff12adc83c36bc4e5dec012cd2bd3848028e0903516d8448`.
 #pragma once
 
 #include <cstdint>
@@ -42,10 +42,10 @@ class ModifierPose2DProvider {
 
     [[nodiscard]] virtual float getDeltaSeconds() noexcept = 0;
     [[nodiscard]] virtual Skeleton2DClient::Transform getWorld() noexcept = 0;
-    [[nodiscard]] virtual Skeleton2DClient::Transform getLocal(std::uint64_t bone) = 0;
-    virtual void setLocal(std::uint64_t bone, const Skeleton2DClient::Transform& transform) = 0;
-    [[nodiscard]] virtual Skeleton2DClient::Transform getModel(std::uint64_t bone) = 0;
-    virtual void setModel(std::uint64_t bone, const Skeleton2DClient::Transform& transform) = 0;
+    [[nodiscard]] virtual Skeleton2DClient::Transform getTransform(std::uint64_t bone) = 0;
+    virtual void setTransform(std::uint64_t bone, const Skeleton2DClient::Transform& transform) = 0;
+    [[nodiscard]] virtual Skeleton2DClient::Transform getModelTransform(std::uint64_t bone) = 0;
+    virtual void setModelTransform(std::uint64_t bone, const Skeleton2DClient::Transform& transform) = 0;
     virtual void rotateModel(std::uint64_t bone, float radians) = 0;
     [[nodiscard]] virtual Skeleton2DClient::Transform getTarget() noexcept = 0;
     [[nodiscard]] virtual Skeleton2DClient::Transform toSkeleton(const Skeleton2DClient::Transform& transform) = 0;
@@ -62,28 +62,28 @@ class ModifierPose2DProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ModifierPose2DClient::kName, "getWorld", {}}, [&]() noexcept { *result = Skeleton2DClient::Transform::toC(static_cast<ModifierPose2DProvider*>(self)->getWorld()); });
     }
 
-    static HaylenResult getLocalEntry(void* self, uint64_t bone, HaylenAnimation2DSkeleton2DTransform* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose2DClient::kName, "getLocal", {}}, [&] { *result = Skeleton2DClient::Transform::toC(static_cast<ModifierPose2DProvider*>(self)->getLocal(bone)); });
+    static HaylenResult getTransformEntry(void* self, uint64_t bone, HaylenAnimation2DSkeleton2DTransform* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose2DClient::kName, "getTransform", {}}, [&] { *result = Skeleton2DClient::Transform::toC(static_cast<ModifierPose2DProvider*>(self)->getTransform(bone)); });
     }
 
-    static HaylenResult setLocalEntry(void* self, uint64_t bone, const HaylenAnimation2DSkeleton2DTransform* transform, HaylenError* error) noexcept {
+    static HaylenResult setTransformEntry(void* self, uint64_t bone, const HaylenAnimation2DSkeleton2DTransform* transform, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose2DClient::kName, "setLocal", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_ANIMATION2D_SKELETON2D_TRANSFORM_TYPE, "haylen.animation2d.Skeleton2D.Transform"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<ModifierPose2DProvider*>(self)->getKnownChains(), ModifierPose2DClient::kName, "setLocal");
-            static_cast<ModifierPose2DProvider*>(self)->setLocal(bone, Skeleton2DClient::Transform::fromC(*transform));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose2DClient::kName, "setTransform", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_ANIMATION2D_SKELETON2D_TRANSFORM_TYPE, "haylen.animation2d.Skeleton2D.Transform"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<ModifierPose2DProvider*>(self)->getKnownChains(), ModifierPose2DClient::kName, "setTransform");
+            static_cast<ModifierPose2DProvider*>(self)->setTransform(bone, Skeleton2DClient::Transform::fromC(*transform));
         });
         // clang-format on
     }
 
-    static HaylenResult getModelEntry(void* self, uint64_t bone, HaylenAnimation2DSkeleton2DTransform* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose2DClient::kName, "getModel", {}}, [&] { *result = Skeleton2DClient::Transform::toC(static_cast<ModifierPose2DProvider*>(self)->getModel(bone)); });
+    static HaylenResult getModelTransformEntry(void* self, uint64_t bone, HaylenAnimation2DSkeleton2DTransform* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose2DClient::kName, "getModelTransform", {}}, [&] { *result = Skeleton2DClient::Transform::toC(static_cast<ModifierPose2DProvider*>(self)->getModelTransform(bone)); });
     }
 
-    static HaylenResult setModelEntry(void* self, uint64_t bone, const HaylenAnimation2DSkeleton2DTransform* transform, HaylenError* error) noexcept {
+    static HaylenResult setModelTransformEntry(void* self, uint64_t bone, const HaylenAnimation2DSkeleton2DTransform* transform, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose2DClient::kName, "setModel", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_ANIMATION2D_SKELETON2D_TRANSFORM_TYPE, "haylen.animation2d.Skeleton2D.Transform"}}}, [&] {
-            haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<ModifierPose2DProvider*>(self)->getKnownChains(), ModifierPose2DClient::kName, "setModel");
-            static_cast<ModifierPose2DProvider*>(self)->setModel(bone, Skeleton2DClient::Transform::fromC(*transform));
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ModifierPose2DClient::kName, "setModelTransform", {{transform == nullptr ? nullptr : &transform->header, HAYLEN_ANIMATION2D_SKELETON2D_TRANSFORM_TYPE, "haylen.animation2d.Skeleton2D.Transform"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(transform->header.next, static_cast<ModifierPose2DProvider*>(self)->getKnownChains(), ModifierPose2DClient::kName, "setModelTransform");
+            static_cast<ModifierPose2DProvider*>(self)->setModelTransform(bone, Skeleton2DClient::Transform::fromC(*transform));
         });
         // clang-format on
     }
@@ -106,7 +106,7 @@ class ModifierPose2DProvider {
     }
 
     [[nodiscard]] static const HaylenAnimation2DModifierPose2DTable& getTable() noexcept {
-        static constexpr HaylenAnimation2DModifierPose2DTable table{.getDeltaSeconds = &ModifierPose2DProvider::getDeltaSecondsEntry, .getWorld = &ModifierPose2DProvider::getWorldEntry, .getLocal = &ModifierPose2DProvider::getLocalEntry, .setLocal = &ModifierPose2DProvider::setLocalEntry, .getModel = &ModifierPose2DProvider::getModelEntry, .setModel = &ModifierPose2DProvider::setModelEntry, .rotateModel = &ModifierPose2DProvider::rotateModelEntry, .getTarget = &ModifierPose2DProvider::getTargetEntry, .toSkeleton = &ModifierPose2DProvider::toSkeletonEntry};
+        static constexpr HaylenAnimation2DModifierPose2DTable table{.getDeltaSeconds = &ModifierPose2DProvider::getDeltaSecondsEntry, .getWorld = &ModifierPose2DProvider::getWorldEntry, .getTransform = &ModifierPose2DProvider::getTransformEntry, .setTransform = &ModifierPose2DProvider::setTransformEntry, .getModelTransform = &ModifierPose2DProvider::getModelTransformEntry, .setModelTransform = &ModifierPose2DProvider::setModelTransformEntry, .rotateModel = &ModifierPose2DProvider::rotateModelEntry, .getTarget = &ModifierPose2DProvider::getTargetEntry, .toSkeleton = &ModifierPose2DProvider::toSkeletonEntry};
         return table;
     }
 };

@@ -115,14 +115,14 @@ TEST_F(SkeletonModifier2DTest, RunsInOrderOverThePoseOfTheClips) {
     const math::Vec2 rest = placeOf(animator, "body").position;
     // clang-format off
     const Mover::Move raise = [](ModifierPose2D& pose, std::size_t bone) {
-        nodes2d::NodePlacement2D place = pose.getLocal(bone);
+        nodes2d::NodePlacement2D place = pose.getTransform(bone);
         place.position.y -= 10.0F;
-        pose.setLocal(bone, place);
+        pose.setTransform(bone, place);
     };
     const Mover::Move halve = [](ModifierPose2D& pose, std::size_t bone) {
-        nodes2d::NodePlacement2D place = pose.getLocal(bone);
+        nodes2d::NodePlacement2D place = pose.getTransform(bone);
         place.position.y *= 0.5F;
-        pose.setLocal(bone, place);
+        pose.setTransform(bone, place);
     };
     // clang-format on
     animator.addModifier("raise", std::make_shared<Mover>("body", raise));
@@ -179,9 +179,9 @@ TEST_F(SkeletonModifier2DTest, ReachesANodeOfTheWorldFromAMirroredCharacter) {
     Animator2D animator = addAnimator(hero);
     // clang-format off
     const auto follow = std::make_shared<Mover>("lower", [target = ball](ModifierPose2D& pose, std::size_t bone) {
-        nodes2d::NodePlacement2D place = pose.getModel(bone);
+        nodes2d::NodePlacement2D place = pose.getModelTransform(bone);
         place.position = pose.resolve({.node = target}).position;
-        pose.setModel(bone, place);
+        pose.setModelTransform(bone, place);
     });
     // clang-format on
     animator.addModifier("follow", follow);
@@ -234,7 +234,7 @@ TEST_F(SkeletonModifier2DTest, LeavesTheAnimatorAsItWasWhenItFails) {
     // clang-format off
     bool broken = false;
     const auto lift = std::make_shared<Mover>("body", [&broken](ModifierPose2D& pose, std::size_t bone) {
-        pose.setLocal(bone, {.position = {0.0F, -500.0F}});
+        pose.setTransform(bone, {.position = {0.0F, -500.0F}});
         if (broken) {
             throw std::runtime_error("The lift broke.");
         }

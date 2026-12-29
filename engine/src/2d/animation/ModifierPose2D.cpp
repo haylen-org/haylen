@@ -14,24 +14,24 @@ std::optional<std::size_t> ModifierPose2D::findBone(std::string_view name) const
     return pose.findBone(name);
 }
 
-nodes2d::NodePlacement2D ModifierPose2D::getLocal(std::size_t bone) const {
+nodes2d::NodePlacement2D ModifierPose2D::getTransform(std::size_t bone) const {
     requireBone(bone);
     const Pose2D::BonePose& local = pose.getBonePoses()[bone];
     return {.position = local.position, .rotation = local.rotation, .scale = local.scale};
 }
 
-void ModifierPose2D::setLocal(std::size_t bone, const nodes2d::NodePlacement2D& value) {
+void ModifierPose2D::setTransform(std::size_t bone, const nodes2d::NodePlacement2D& value) {
     requireBone(bone);
     pose.getBonePoses()[bone] = {.position = value.position, .rotation = value.rotation, .scale = value.scale};
     clean = std::min(clean, bone);
 }
 
-nodes2d::NodePlacement2D ModifierPose2D::getModel(std::size_t bone) {
+nodes2d::NodePlacement2D ModifierPose2D::getModelTransform(std::size_t bone) {
     requireBone(bone);
     return nodes2d::NodePlacement2D::of(compose(bone));
 }
 
-void ModifierPose2D::setModel(std::size_t bone, const nodes2d::NodePlacement2D& value) {
+void ModifierPose2D::setModelTransform(std::size_t bone, const nodes2d::NodePlacement2D& value) {
     requireBone(bone);
     place(bone, math::Transform2D::compose(value.position, value.rotation, value.scale));
 }
@@ -76,7 +76,7 @@ math::Transform2D ModifierPose2D::composeHolder(std::size_t bone) {
 void ModifierPose2D::place(std::size_t bone, const math::Transform2D& model) {
     const math::Transform2D holder = composeHolder(bone);
     if (holder.isInvertible()) {
-        setLocal(bone, nodes2d::NodePlacement2D::of(holder.getInverse() * model));
+        setTransform(bone, nodes2d::NodePlacement2D::of(holder.getInverse() * model));
     }
 }
 

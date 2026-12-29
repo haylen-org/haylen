@@ -19,10 +19,10 @@ class ContractModifierPose3D final : public ModifierPose3DProvider {
 
     [[nodiscard]] float getDeltaSeconds() noexcept override;
     [[nodiscard]] Skeleton3DClient::Transform getWorld() noexcept override;
-    [[nodiscard]] Skeleton3DClient::Transform getLocal(std::uint64_t bone) override;
-    void setLocal(std::uint64_t bone, const Skeleton3DClient::Transform& transform) override;
-    [[nodiscard]] Skeleton3DClient::Transform getModel(std::uint64_t bone) override;
-    void setModel(std::uint64_t bone, const Skeleton3DClient::Transform& transform) override;
+    [[nodiscard]] Skeleton3DClient::Transform getTransform(std::uint64_t bone) override;
+    void setTransform(std::uint64_t bone, const Skeleton3DClient::Transform& transform) override;
+    [[nodiscard]] Skeleton3DClient::Transform getModelTransform(std::uint64_t bone) override;
+    void setModelTransform(std::uint64_t bone, const Skeleton3DClient::Transform& transform) override;
     void rotateModel(std::uint64_t bone, math::Quat rotation) override;
     [[nodiscard]] math::Vec3 getBoneAxis(std::uint64_t bone) override;
     [[nodiscard]] Skeleton3DClient::Transform getTarget() noexcept override;

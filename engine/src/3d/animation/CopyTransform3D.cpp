@@ -32,8 +32,8 @@ void CopyTransform3D::bind(const Skeleton3D& skeleton) {
 
 // A scale that mirrors y or z holds a part of the turn that shows, so both sides fold theirs into the rotation before one takes it from the other.
 void CopyTransform3D::apply(ModifierPose3D& pose) {
-    const math::Transform3D from = (source ? pose.getModel(*source) : pose.resolve(getTarget())).foldMirrors();
-    math::Transform3D copy = pose.getModel(bone).foldMirrors();
+    const math::Transform3D from = (source ? pose.getModelTransform(*source) : pose.resolve(getTarget())).foldMirrors();
+    math::Transform3D copy = pose.getModelTransform(bone).foldMirrors();
     if (settings.position) {
         copy.position = from.position;
     }
@@ -44,7 +44,7 @@ void CopyTransform3D::apply(ModifierPose3D& pose) {
         copy.scale = from.scale;
     }
 
-    pose.setModel(bone, copy);
+    pose.setModelTransform(bone, copy);
 }
 
 std::shared_ptr<CopyTransform3D> CopyTransform3D::read(const core::JsonReader& description) {

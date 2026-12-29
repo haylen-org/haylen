@@ -39,9 +39,9 @@ void ChainLimits3D::clamp(ModifierPose3D& pose, std::size_t index, std::size_t b
         return;
     }
 
-    math::Transform3D local = pose.getLocal(bone);
+    math::Transform3D local = pose.getTransform(bone);
     local.rotation = joint.limit->clamp(local.rotation, joint.rest, joint.axis);
-    pose.setLocal(bone, local);
+    pose.setTransform(bone, local);
 }
 
 void ChainLimits3D::clamp(ModifierPose3D& pose, const BoneChain3D& chain) const {

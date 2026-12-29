@@ -109,7 +109,7 @@ static HaylenResult capesApply(void* self, uint64_t modifier, HaylenObject pose,
     HaylenAnimation2DSkeleton2DTransform bone;
     HaylenAnimation2DSkeleton2DTransform target;
     float gap = 0.0F;
-    HaylenResult result = table->getModel(pose.self, cape->bone, &bone, error);
+    HaylenResult result = table->getModelTransform(pose.self, cape->bone, &bone, error);
     (void)self;
     if (result != HAYLEN_RESULT_OK) {
         return result;

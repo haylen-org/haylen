@@ -63,7 +63,7 @@ void FootPlacement3D::apply(ModifierPose3D& pose) {
     moving = false;
     for (std::size_t index = 0; index < feet.size(); ++index) {
         Foot& foot = feet[index];
-        const math::Transform3D ankle = pose.getModel(foot.bone);
+        const math::Transform3D ankle = pose.getModelTransform(foot.bone);
         const Under under = findGround(pose, ankle.position);
         moving = moving || std::fabs(under.offset - foot.offset) > kRest || (under.normal - foot.normal).getLength() > kRest;
         foot.offset += (under.offset - foot.offset) * share;
@@ -75,9 +75,9 @@ void FootPlacement3D::apply(ModifierPose3D& pose) {
     const float drop = -lowest;
     started = true;
     if (hips) {
-        math::Transform3D lowered = pose.getModel(*hips);
+        math::Transform3D lowered = pose.getModelTransform(*hips);
         lowered.position -= math::Vec3::up() * drop;
-        pose.setModel(*hips, lowered);
+        pose.setModelTransform(*hips, lowered);
     }
 
     for (std::size_t index = 0; index < feet.size(); ++index) {

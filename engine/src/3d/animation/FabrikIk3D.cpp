@@ -37,7 +37,7 @@ void FabrikIk3D::apply(ModifierPose3D& pose) {
 
     const std::span<const std::size_t> bones = settings.chain.getBones();
     for (std::size_t index = 0; index < bones.size(); ++index) {
-        points[index] = pose.getModel(bones[index]).position;
+        points[index] = pose.getModelTransform(bones[index]).position;
     }
 
     for (std::size_t index = 0; index < lengths.size(); ++index) {
