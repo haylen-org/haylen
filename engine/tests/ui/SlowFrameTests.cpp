@@ -14,6 +14,8 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/InputClock.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Collection.hpp"
+#include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
@@ -140,6 +142,18 @@ TEST_F(SlowFrameTest, SelectsTextAndDropsWhatTheMouseDragged) {
     const math::Rect2D bag = getBounds(*game, "bag");
     swipe({bag.x + bag.width * 0.25F, bag.getCenter().y}, {bag.x + bag.width * 0.75F, bag.getCenter().y}, false);
     EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"item", "s2"}, {"source", "bag"}, {"sourceItem", "s1"}}));
+}
+
+TEST_F(SlowFrameTest, MovesTheItemOfAListThatTheMouseDragged) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "collection", "id": "list", "width": 400, "height": 600, "gap": 0, "reorderable": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}}]})");
+    auto items = std::make_shared<CollectionItems>();
+    items->assign({{.id = "a", .fields = {{"title", "A"}}}, {.id = "b", .fields = {{"title", "B"}}}, {.id = "c", .fields = {{"title", "C"}}}, {.id = "d", .fields = {{"title", "D"}}}});
+    gui->getCollection("list").setSource(items);
+    frames(3);
+    clearEvents();
+    const math::Rect2D list = getBounds(*gui, "list");
+    swipe({list.getCenter().x, list.y + 30.0F}, {list.getCenter().x, list.y + 150.0F}, false);
+    EXPECT_EQ(findLastEvent("reorder").value, (core::Json{{"item", "a"}, {"from", 1}, {"to", 3}}));
 }
 
 TEST_F(SlowFrameTest, TurnsAPageAndClosesASheetWithAFlick) {

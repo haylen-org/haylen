@@ -1547,6 +1547,17 @@ void Collection::followPress(Context& context, bool underPointer) {
         }
     }
 
+    // A mouse that drags an item and lets go between two frames lifts it in the frame of the release, and the item drops where the mouse let go in the next one.
+    if (press.lifted && !press.touch && reorderable && pressed && !dragging && !lift && takeLift(context)) {
+        if (lift) {
+            context.getDrag().release(context.getDrag().getPosition());
+            context.requestFrame();
+        }
+
+        pressed = false;
+        return;
+    }
+
     // A finger that flicks past the slop and lifts before the list took it takes the list as it lifts, so the list still flings.
     if (!press.down) {
         if (press.lifted && pressed && press.touch && !dragging && !lift) {
@@ -1675,7 +1686,7 @@ double Collection::toOffset(double fingerMotion) const noexcept {
 bool Collection::takeLift(Context& context) {
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
     const std::optional<std::size_t> index = pressCandidate.empty() ? std::nullopt : findCellIndex(pressCandidate);
-    if (!index || !press || !press->isHeld() || press->won != GestureArena::Gesture::DragSource) {
+    if (!index || !press || press->cancelled || press->won != GestureArena::Gesture::DragSource) {
         return false;
     }
 
