@@ -127,11 +127,16 @@ end
 -- Makes what draws and collides out of the finished ground.
 function Island:finish()
     local layers = {{tile = 7, roughness = 0.95}, {tile = 6, roughness = 0.95}, {tile = 5, roughness = 0.85}, {tile = 4, roughness = 0.95}}
-    self.surface = terrain3d.newSurface({layers = layers, blendDepth = 0.12, stochasticCell = 4})
+    self.surface = terrain3d.newSurface({layers = layers, blendDepth = 0.12})
     self.ground = graphics3d.newMaterial({shader = graphics3d.surfaceShader('terrain')})
     self.ground:set('terrain_colors', Textures.ground())
-    self.ground:set('terrain_normals', Textures.flatNormals(#layers))
     self.body = self.physics:addBody({type = 'static', shape = self.terrain:newCollisionShape(), friction = 0.9, category = 'ground'})
+end
+
+-- The rich picture hides the tiles of the ground, which reads each layer three times for it, and plants more grass.
+function Island:setDetail(rich)
+    self.surface:setOptions({stochasticCell = rich and 4 or 0})
+    self:plant(rich)
 end
 
 -- Plants the tufts of the density map again, more of them and farther away with the rich option.

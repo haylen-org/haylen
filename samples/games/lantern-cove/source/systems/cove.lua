@@ -100,7 +100,7 @@ function Cove:setDetail(rich)
     self.view:setDetail(rich)
     self.sky:setDetail(rich)
     self.sea:setDetail(rich)
-    self.island:plant(rich)
+    self.island:setDetail(rich)
 end
 
 -- Starts a new voyage: every fire goes out and everyone returns to the camp on the morning of the first day.

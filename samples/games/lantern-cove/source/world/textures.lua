@@ -46,15 +46,6 @@ function Textures.ground()
     }, 'srgb')
 end
 
--- Flat normals for the layers of the ground.
-function Textures.flatNormals(count)
-    local layers = {}
-    for index = 1, count do
-        layers[index] = function() return 128, 128, 255, 255 end
-    end
-    return Textures.array(layers, 'linear')
-end
-
 -- A white puff with a round edge that fades over the last share of its radius, so particles read as painted dots, not as fog.
 function Textures.puff(softness)
     local size = Textures.size
