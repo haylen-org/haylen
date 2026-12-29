@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 561 of the contract.
+The engine follows version 562 of the contract.
 
 ## The context ai
 
@@ -2129,8 +2129,8 @@ How a voice plays.
 | Field | Type | Description |
 | --- | --- | --- |
 | `bus` | `handle<Bus>` | The bus that the voice plays through, a bus of `addBus` or `findBus`, since 0 names none. |
-| `volume` | `f32` | The volume from 0. |
-| `pitch` | `f32` | The pitch, above 0. |
+| `volume` | `f32` | The volume from 0, which is silence, where 1 plays the sound as it is. A caller always fills it. |
+| `pitch` | `f32` | The pitch, above 0, where 1 plays the sound as it is. A caller always fills it. |
 | `pitchVariation` | `f32` | The range around the pitch that each play picks its pitch from at random. |
 | `pan` | `f32` | The pan from -1 to 1. |
 | `lowFrequencySend` | `f32` | The share of the voice from 0 to 1 that the low-frequency channel plays. |
@@ -2153,7 +2153,7 @@ How a music track plays.
 | Field | Type | Description |
 | --- | --- | --- |
 | `bus` | `handle<Bus>` | The bus that the track plays through, a bus of `addBus` or `findBus`, since 0 names none. |
-| `volume` | `f32` | The volume from 0. |
+| `volume` | `f32` | The volume from 0, which is silence, where 1 plays the sound as it is. A caller always fills it. |
 | `fade` | `f32` | The seconds of the crossfade from the track before. |
 | `loop` | `bool` | Whether the track repeats from the loop start. |
 | `startAt` | `f32` | The second that the track starts at. |

@@ -429,8 +429,8 @@
           "documentation": "How a voice plays.",
           "fields": [
             {"name": "bus", "type": "handle<Bus>", "documentation": "The bus that the voice plays through, a bus of `addBus` or `findBus`, since 0 names none."},
-            {"name": "volume", "type": "f32", "documentation": "The volume from 0."},
-            {"name": "pitch", "type": "f32", "documentation": "The pitch, above 0."},
+            {"name": "volume", "type": "f32", "documentation": "The volume from 0, which is silence, where 1 plays the sound as it is. A caller always fills it."},
+            {"name": "pitch", "type": "f32", "documentation": "The pitch, above 0, where 1 plays the sound as it is. A caller always fills it."},
             {"name": "pitchVariation", "type": "f32", "documentation": "The range around the pitch that each play picks its pitch from at random."},
             {"name": "pan", "type": "f32", "documentation": "The pan from -1 to 1."},
             {"name": "lowFrequencySend", "type": "f32", "documentation": "The share of the voice from 0 to 1 that the low-frequency channel plays."},
@@ -452,7 +452,7 @@
           "documentation": "How a music track plays.",
           "fields": [
             {"name": "bus", "type": "handle<Bus>", "documentation": "The bus that the track plays through, a bus of `addBus` or `findBus`, since 0 names none."},
-            {"name": "volume", "type": "f32", "documentation": "The volume from 0."},
+            {"name": "volume", "type": "f32", "documentation": "The volume from 0, which is silence, where 1 plays the sound as it is. A caller always fills it."},
             {"name": "fade", "type": "f32", "documentation": "The seconds of the crossfade from the track before."},
             {"name": "loop", "type": "bool", "documentation": "Whether the track repeats from the loop start."},
             {"name": "startAt", "type": "f32", "documentation": "The second that the track starts at."},
