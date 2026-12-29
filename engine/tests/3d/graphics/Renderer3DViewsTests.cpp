@@ -55,6 +55,7 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/xr/Layer.hpp"
 #include "haylen/xr/RuntimeImages.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
@@ -947,6 +948,52 @@ TEST_F(Renderer3DViewsTest, KeepsTheHistoryOfAViewWhileThePictureOfTheScreenIsTa
 
     getGpu().holdPipelines(false);
     EXPECT_TRUE(fixture.frameUntil([&pictures] { return pictures == 3; }));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A warning of low memory lets go of the pipelines that nothing drew with for a whole round, while those of the view on the screen stay, and a view that comes back makes its own again and shows.
+TEST_F(Renderer3DViewsTest, LetsGoOfIdlePipelinesWhenTheSystemRunsLowOnMemory) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto glass = std::make_shared<RenderWorld3D>();
+    static_cast<void>(glass->add({.mesh = mesh, .materials = {Material3D::create({.alphaMode = Material3D::AlphaMode::Blend})}}));
+    bool shown = true;
+    // clang-format off
+    drawEachFrame([this, &glass, &shown](core::Engine&) {
+        getRenderer().render(world, right);
+        if (shown) {
+            getRenderer().render(glass, left);
+        }
+    });
+    const auto count = [this] {
+        std::vector<gpu::Device::Pool> pools;
+        getGpu().readPools(pools);
+        return std::ranges::find(pools, "pipelines", &gpu::Device::Pool::name)->used;
+    };
+    // clang-format on
+    const platform::Event warning{.type = platform::Event::Type::LowMemory, .memoryLevel = platform::Event::MemoryLevel::Warning};
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().views == 2; }));
+    fixture.frames(4);
+    const auto all = count();
+
+    shown = false;
+    fixture.engine().handleEvent(warning);
+    fixture.frames(4);
+    EXPECT_EQ(count(), all) << "A pipeline that drew a moment ago left.";
+
+    for (int round = 0; round < 2; ++round) {
+        fixture.engine().getGraphics().followPipelines(graphics::Device::kPipelineRound);
+        fixture.frames(1);
+    }
+
+    fixture.engine().handleEvent(warning);
+    fixture.frames(4);
+    EXPECT_LT(count(), all);
+    EXPECT_EQ(getRenderer().getStats().views, 1U);
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1);
+
+    shown = true;
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().views == 2; }));
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

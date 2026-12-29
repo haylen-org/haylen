@@ -287,13 +287,18 @@ void Shader::prepareWithout(Device& device, std::string_view feature) const {
 }
 
 gpu::Device::Pipeline Shader::findPipeline(std::uint64_t key) const {
-    const ShaderResource& shader = getChecked();
+    ShaderResource& shader = getWritable();
     const auto found = shader.pipelines.find(key);
-    return found != shader.pipelines.end() ? found->second.get() : gpu::Device::Pipeline{};
+    if (found == shader.pipelines.end()) {
+        return {};
+    }
+
+    found->second.idleRounds = 0;
+    return found->second.pipeline.get();
 }
 
 gpu::Device::Pipeline Shader::keepPipeline(std::uint64_t key, GpuObject<gpu::Device::Pipeline> pipeline) const {
-    return getWritable().pipelines.insert_or_assign(key, std::move(pipeline)).first->second.get();
+    return getWritable().pipelines.insert_or_assign(key, ShaderResource::KeptPipeline{.pipeline = std::move(pipeline)}).first->second.pipeline.get();
 }
 
 bool Shader::sharesLibraryWith(Device& device, std::string_view program, std::span<const Shader> others) const {

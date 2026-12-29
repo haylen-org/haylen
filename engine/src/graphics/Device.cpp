@@ -1826,7 +1826,18 @@ void Device::followShaderCode(double seconds) {
     state->decodedPackages.clear();
 }
 
+void Device::releaseIdlePipelines() {
+    checkThread();
+    state->shaders.forEach([](ShaderResource& shader) { shader.releaseIdlePipelines(); });
+}
+
 void Device::followPipelines(double seconds) {
+    state->sincePipelineRound += seconds;
+    if (state->sincePipelineRound >= kPipelineRound) {
+        state->sincePipelineRound = 0.0;
+        state->shaders.forEach([](ShaderResource& shader) { shader.agePipelines(); });
+    }
+
     const std::uint64_t compiled = state->gpu->getPipelineCounts().compiled;
     if (compiled == state->pipelinesWritten) {
         return;

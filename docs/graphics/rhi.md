@@ -172,6 +172,8 @@ The class `gpu::PipelineFile` treats every file as untrusted. A record beside th
 
 The engine decides when to write. The method `graphics::Device::followPipelines` runs in every frame and calls `keepPipelines` of the device once no pipeline compiled for a few seconds, or after a longer bound while others keep compiling. The app also writes when it goes to the background and when it stops. Every write runs on the I/O pool, and a frame that compiled nothing writes nothing.
 
+A pipeline that a renderer keeps with its shader stays for as long as the shader, so an app that shows a material again never waits for it twice. Each one takes memory of the driver, about half a megabyte on an iPad of the sixth generation, which an app with hundreds of materials notices. So on a [warning of low memory](../core/lifecycle.md) `graphics::Device::releaseIdlePipelines` lets go of those that no draw asked for in a whole minute. Their programs stay, and a later draw makes the pipeline again from them.
+
 The method `getPipelineCounts` tells how many pipelines the driver compiled and how many the device took from an earlier run:
 
 ```cpp

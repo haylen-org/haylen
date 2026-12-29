@@ -297,11 +297,20 @@ struct ShaderResource {
         std::optional<gpu::Device::Preparation> preparation{};
     };
 
+    // A pipeline that a renderer made from the programs, with the rounds of `agePipelines` that passed since a draw last asked for it.
+    struct KeptPipeline {
+        GpuObject<gpu::Device::Pipeline> pipeline;
+        std::uint8_t idleRounds = 0;
+    };
+
     // The decodes that the programs asked for, by program, which `getProgram` waits for and lets go of with their code once it made the program.
     std::unordered_map<std::string, Decode, NameHash, std::equal_to<>> decodes;
     std::unordered_map<std::string, Shader::Program, NameHash, std::equal_to<>> compiled;
-    std::unordered_map<std::uint64_t, GpuObject<gpu::Device::Pipeline>> pipelines;
+    std::unordered_map<std::uint64_t, KeptPipeline> pipelines;
     std::weak_ptr<ResourceGraveyard> graveyard;
+
+    // The rounds without a draw after which a pipeline is idle, the second of which began and ended without one.
+    static constexpr std::uint8_t kIdleRounds = 2;
 
     ShaderResource() = default;
     ShaderResource(const ShaderResource&) = delete;
@@ -341,6 +350,10 @@ struct ShaderResource {
 
     // Makes every GPU program again on the device that replaces a lost one, under the handle it had, from code that decodes again, and adds the ids of their handles to the restored ones.
     void restore(gpu::Device& device, core::SerialQueue& preparations, std::unordered_set<std::uint64_t>& restored);
+
+    // Counts one more round without a draw for every pipeline, and hands those that no draw asked for since the round before the last one to the graveyard. A draw that asks for one later makes it again from its program, which stays.
+    void agePipelines() noexcept;
+    void releaseIdlePipelines() noexcept;
 
     // Hands the GPU programs and pipelines to the graveyard, so the next draws create them again from code that decodes again.
     void release() noexcept;

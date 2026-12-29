@@ -304,8 +304,14 @@ class Device final {
     static constexpr double kPipelineWriteDelay = 3.0;
     static constexpr double kPipelineWriteLimit = 30.0;
 
-    // Follows the pipelines that the GPU device compiles through the seconds of a frame, and writes them into the cache folder of the app once `kPipelineWriteDelay` passed without a new one or `kPipelineWriteLimit` passed since the first, so the next start takes them from there while a frame that compiled nothing writes nothing.
+    // Follows the rounds of `releaseIdlePipelines` and the pipelines that the GPU device compiles through the seconds of a frame, and writes them into the cache folder of the app once `kPipelineWriteDelay` passed without a new one or `kPipelineWriteLimit` passed since the first, so the next start takes them from there while a frame that compiled nothing writes nothing.
     void followPipelines(double seconds);
+
+    // The seconds of frames of a round, in which each pipeline of a shader notes whether a draw asked for it.
+    static constexpr double kPipelineRound = 60.0;
+
+    // Gives back the pipelines of the shaders that no draw asked for in a whole round, so for one to two minutes of frames, as a low memory warning of the system asks. A draw that needs one again makes it from its program, which stays, as fast as the driver finds what it compiled before.
+    void releaseIdlePipelines();
 
     // Writes the pipelines that compiled since the last write at once on the I/O pool, as the app does when it goes to the background, and `finishPipelines` also waits for the write, as the engine does when it stops.
     void keepPipelines();

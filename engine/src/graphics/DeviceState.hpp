@@ -142,6 +142,9 @@ struct DeviceState {
     double sinceLastPipeline = 0.0;
     double sinceUnwrittenPipeline = 0.0;
 
+    // The seconds of frames since the last round that aged the pipelines of the shaders.
+    double sincePipelineRound = 0.0;
+
     // Creates the image of a texture, with its mipmaps when asked for, and counts the bytes and the mip levels they hold.
     [[nodiscard]] GpuObject<gpu::Device::Image> createTextureImage(const Image& image, const Texture::Options& options, std::size_t& bytes, int& mipLevels);
 

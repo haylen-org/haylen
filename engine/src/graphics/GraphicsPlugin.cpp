@@ -94,6 +94,7 @@ void GraphicsPlugin::start(core::Engine& engine) {
 
     engine.getEvents().on<core::Engine::AppLowMemory>([&device](const core::Engine::AppLowMemory& warning, core::EventBus::Event&) {
         device.releaseLevels(warning.level == platform::Event::MemoryLevel::Critical);
+        device.releaseIdlePipelines();
     }, {.priority = core::EventBus::kAfterApp, .owner = getLifetime()});
     // clang-format on
 }
