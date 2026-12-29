@@ -724,7 +724,11 @@ GraphImage2D FrameSubmitter2D::addCompositedCanvas(Canvas2D& canvas) {
 void FrameSubmitter2D::addCommands(const Canvas2D& canvas, const Draws& draws, GraphImage2D& image, const graphics::RenderGraph::Attachment& attachment) {
     graphics::RenderGraph::Attachment opening = attachment;
     Draws run = draws;
-    for (std::size_t index = draws.begin; index < draws.end; ++index) {
+    if (const std::optional<math::Color> cover = takeCover(canvas, run, image.getSize())) {
+        opening = {.clear = *cover};
+    }
+
+    for (std::size_t index = run.begin; index < draws.end; ++index) {
         const Command2D& command = state.commands[index];
         const bool glass = command.program == Program2D::Glass;
         if ((!glass && command.program != Program2D::Backdrop) || !showsGroup(command) || !showsPixels(canvas, command.clip, draws.rect)) {
@@ -767,6 +771,51 @@ void FrameSubmitter2D::addCommands(const Canvas2D& canvas, const Draws& draws, G
     if (run.begin < run.end || opening.load != gpu::Device::Load::Keep) {
         addDraws(canvas, run, image, opening);
     }
+}
+
+// The commands lie in the order they draw in, so a rectangle that covers the image at the start of the run hides everything before it, and the graph leaves out the passes whose pixels nothing shows.
+std::optional<math::Color> FrameSubmitter2D::takeCover(const Canvas2D& canvas, Draws& draws, math::Vec2 size) {
+    std::optional<math::Color> cover;
+    while (draws.begin < draws.end && coversWhole(canvas, state.commands[draws.begin], draws, size)) {
+        Command2D& command = state.commands[draws.begin];
+        const std::uint32_t color = uploaded[command.first].color;
+        cover = math::Color::fromRgba8(static_cast<std::uint8_t>(color), static_cast<std::uint8_t>(color >> 8U), static_cast<std::uint8_t>(color >> 16U)) * command.tint.withAlpha(1.0F);
+        ++command.first;
+        --command.count;
+        if (command.count == 0) {
+            ++draws.begin;
+        }
+    }
+
+    return cover;
+}
+
+// A pixel belongs to a rectangle when its center does, or one of its samples, which lie further out, so the rectangle has to reach within a hundredth of a pixel of every corner of the image.
+bool FrameSubmitter2D::coversWhole(const Canvas2D& canvas, const Command2D& command, const Draws& draws, math::Vec2 size) const {
+    constexpr float kInset = 0.01F;
+    const bool plain = command.program == Program2D::Sprite && command.batch == nullptr && command.bufferDraw < 0 && command.cornerCount == 0;
+    const bool replaces = command.blend == graphics::BlendMode::Type::Alpha || command.blend == graphics::BlendMode::Type::Premultiplied || command.blend == graphics::BlendMode::Type::Opaque;
+    if (!plain || !replaces || command.fade != 0 || state.shades[command.shade].material != nullptr || getTextureForm(*command.texture) != TextureForm::White) {
+        return false;
+    }
+
+    const math::Rect2D whole{0.0F, 0.0F, size.x, size.y};
+    const GpuInstance2D& instance = uploaded[command.first];
+    const bool opaque = (instance.color >> 24U) == 0xFFU && (instance.flash >> 24U) == 0 && command.tint.a >= 1.0F;
+    const bool leans = instance.parameters[2] != 0 || instance.parameters[3] != 0;
+    if (!opaque || leans || draws.rect != whole || getClipScissor(canvas, command.clip, draws.rect) != whole) {
+        return false;
+    }
+
+    const math::Vec2 scale = size / canvas.viewSize;
+    std::array<math::Vec2, 4> corners = instance.getCorners();
+    for (math::Vec2& corner : corners) {
+        corner = canvas.view.apply(command.transform.apply(corner)) * scale;
+    }
+
+    const math::Rect2D inner = whole.expanded(-kInset);
+    const std::array<math::Vec2, 4> reached{inner.getMin(), math::Vec2{inner.getRight(), inner.getTop()}, inner.getMax(), math::Vec2{inner.getLeft(), inner.getBottom()}};
+    return std::ranges::all_of(reached, [&corners](math::Vec2 point) { return math::Geometry2D::contains(corners, point); });
 }
 
 // A render target of the app keeps its picture, which the app draws as a texture.

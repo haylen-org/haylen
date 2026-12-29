@@ -123,7 +123,7 @@ TEST_F(NativeInteropTest, EndsTheFrameOfAPluginThatFailsInsideItsScope) {
     gpu.attachSurface({.size = {.width = 640, .height = 480, .windowWidth = 640, .windowHeight = 480}});
 
     fixture.frames(2);
-    EXPECT_GT(fixture.engine().getFrameComposer().getStats().passes, 0U);
+    EXPECT_FALSE(fixture.device().getGpu().getLastFrame().passes.empty());
     sources.remove(handle);
 }
 

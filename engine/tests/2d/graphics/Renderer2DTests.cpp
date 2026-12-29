@@ -268,6 +268,70 @@ TEST(Renderer2DTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
     }
 }
 
+// The background of a screen is often one opaque rectangle. The pass starts with its color instead of drawing it, which a GPU that works in tiles does for free, and what lies under it draws nothing. A rectangle that lets anything through or leaves a pixel out draws as any other.
+TEST(Renderer2DTest, StartsThePassWithTheColorOfARectangleThatCoversItWhole) {
+    const math::Color blue = math::Color::fromHex(0x204080FFU);
+    // clang-format off
+    const auto renderIn = [&](test::EngineFixture& window, const std::function<void(Renderer2D&, const math::Rect2D&)>& draw) {
+        window.device().resize({800.0F, 600.0F});
+        static_cast<void>(test::FrameRenderer::renderOnce(window, [&](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginScreen({.order = -1});
+            renderer.drawCircle({40.0F, 40.0F}, 10.0F, math::Color::white());
+            renderer.beginScreen();
+            draw(renderer, engine.getService<graphics::Viewport>().getVisibleRect());
+            renderer.drawCircle({60.0F, 60.0F}, 10.0F, math::Color::white());
+        }));
+        return window.device().getGpu().getLastFrame().passes.back();
+    };
+    const auto cover = [&](Renderer2D& renderer, const math::Rect2D& area) {
+        renderer.drawRect(area, math::Color::black());
+        renderer.drawRect(area.expanded(4.0F), blue);
+    };
+    {
+        test::EngineFixture transparent({{"haylen.json", R"({"window": {"transparent": true}})"}});
+        const gpu::NullDevice::PassRecord covered = renderIn(transparent, cover);
+        ASSERT_EQ(transparent.engine().getError(), nullptr);
+        EXPECT_EQ(covered.clear, blue);
+        EXPECT_EQ(covered.draws, 1) << "Only the circle over the rectangle draws in a transparent window.";
+    }
+
+    test::EngineFixture fixture;
+    const auto render = [&](const std::function<void(Renderer2D&, const math::Rect2D&)>& draw) { return renderIn(fixture, draw); };
+    const gpu::NullDevice::PassRecord covered = render(cover);
+    const gpu::NullDevice::PassRecord tinted = render([&](Renderer2D& renderer, const math::Rect2D& area) {
+        renderer.pushTint(math::Color{0.5F, 0.5F, 0.5F, 1.0F});
+        renderer.drawRect(area, math::Color::white());
+        renderer.popTint();
+    });
+    const std::array<gpu::NullDevice::PassRecord, 5> drawn{
+        render([&](Renderer2D& renderer, const math::Rect2D& area) { renderer.drawRect(area, blue.withAlpha(0.9F)); }),
+        render([&](Renderer2D& renderer, const math::Rect2D& area) { renderer.drawRect({area.x, area.y, area.width - 2.0F, area.height}, blue); }),
+        render([&](Renderer2D& renderer, const math::Rect2D& area) { renderer.drawRect(area, blue, {.blend = graphics::BlendMode::Type::Multiply}); }),
+        render([&](Renderer2D& renderer, const math::Rect2D& area) {
+            renderer.pushClip({area.x, area.y, area.width * 0.5F, area.height});
+            renderer.drawRect(area, blue);
+            renderer.popClip();
+        }),
+        render([&](Renderer2D& renderer, const math::Rect2D& area) {
+            renderer.pushTransform(math::Transform2D::rotation(0.1F));
+            renderer.drawRect(area, blue);
+            renderer.popTransform();
+        }),
+    };
+    // clang-format on
+
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(covered.clear, blue);
+    EXPECT_EQ(covered.draws, 1) << "Only the circle over the rectangle draws.";
+    EXPECT_NEAR(tinted.clear.r, 0.5F, 0.001F);
+    EXPECT_EQ(tinted.draws, 1);
+    for (std::size_t index = 0; index < drawn.size(); ++index) {
+        EXPECT_NE(drawn[index].clear, blue) << "Rectangle " << index;
+        EXPECT_EQ(drawn[index].draws, 3) << "Rectangle " << index;
+    }
+}
+
 TEST(Renderer2DTest, RendersLitWorldsTargetsAndStaticBatches) {
     test::EngineFixture fixture;
     fixture.device().resize({960.0F, 540.0F});
@@ -778,7 +842,7 @@ TEST(Renderer2DTest, EndsTheFrameWhenAMaterialFailsInsideAPass) {
 
     // The error screen draws the next frames with new passes.
     fixture.frames(2);
-    EXPECT_GT(fixture.engine().getFrameComposer().getStats().passes, 0U);
+    EXPECT_FALSE(fixture.device().getGpu().getLastFrame().passes.empty());
 }
 
 TEST(Renderer2DTest, SortsByTheYDrawsStandOn) {

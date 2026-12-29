@@ -403,6 +403,10 @@ class FrameSubmitter2D final {
     // Adds the passes of a run of commands over the image, the first of which begins as the attachment says.
     void addCommands(const Canvas2D& canvas, const Draws& draws, GraphImage2D& image, const graphics::RenderGraph::Attachment& attachment);
     void addDraws(const Canvas2D& canvas, const Draws& draws, GraphImage2D& image, const graphics::RenderGraph::Attachment& attachment);
+
+    // Takes the opaque rectangles that cover the whole image out of the start of a run of commands and returns the color of the last one, which the image then starts with instead of a clear, a draw over every pixel and all that lies under it.
+    [[nodiscard]] std::optional<math::Color> takeCover(const Canvas2D& canvas, Draws& draws, math::Vec2 size);
+    [[nodiscard]] bool coversWhole(const Canvas2D& canvas, const Command2D& command, const Draws& draws, math::Vec2 size) const;
     void addLitDraws(const Canvas2D& canvas, const Draws& draws, LitTargets2D& targets, math::Color clear);
     [[nodiscard]] graphics::RenderGraph::Execute makeDraws(const Canvas2D& canvas, const Draws& draws, const PassLayout2D& layout);
     void readImages(graphics::RenderGraph::Pass pass, const Canvas2D& canvas, const Draws& draws);
