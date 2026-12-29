@@ -85,6 +85,7 @@ class TextInputTests : HaylenUiTestCase() {
     fun anUndoTakesBackTheWordThatTheKeyboardStillComposes() {
         device.pressBack()
         assertTrue("The keyboard stays open after the back button.", poll { !isKeyboardShown() })
+        waitForRest()
         waitForDiary().click()
         waitForKeyboard()
         val before = labelOf(waitForDiary()) ?: ""
