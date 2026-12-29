@@ -131,7 +131,7 @@ TEST(StorageTest, SavesSlotsPreferencesAndEngineState) {
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("storage.writeSlot('island', {day = 4, trees = {1, 2}}, {day = 4}) local data = storage.readSlot('island') return data.day .. ' ' .. #data.trees"), "4 2");
+    EXPECT_EQ(fixture.lua("storage.writeSlot('island', {day = 4, trees = {1, 2}}, {summary = {day = 4}}) local data = storage.readSlot('island') return data.day .. ' ' .. #data.trees"), "4 2");
     EXPECT_EQ(fixture.lua("local info = storage.slotInfo('island') return info.slot .. ' ' .. info.summary.day .. ' ' .. tostring(info.savedAt > 0)"), "island 4 true");
     EXPECT_EQ(fixture.lua("storage.writeSlot('second', {}) return #storage.listSlots() .. ' ' .. tostring(storage.slotExists('second'))"), "2 true");
     EXPECT_EQ(fixture.lua("return tostring(storage.removeSlot('second')) .. tostring(storage.readSlot('second')) .. tostring(storage.slotInfo('second'))"), "truenilnil");
@@ -250,7 +250,7 @@ TEST(StorageTest, RefusesValuesThatJsonCannotHold) {
     EXPECT_EQ(fixture.lua("storage.writeJson('bad.json', {[invalid] = true})"), "error: test:1: A key that is not valid UTF-8 cannot be converted to JSON.");
     EXPECT_EQ(fixture.lua("storage.writeJsonAsync('bad.json', {math.huge})"), "error: test:1: A number that is not finite cannot be converted to JSON.");
     EXPECT_EQ(fixture.lua("storage.writeSlot('slot', {x = 0 / 0})"), "error: test:1: A number that is not finite cannot be converted to JSON.");
-    EXPECT_EQ(fixture.lua("storage.writeSlotAsync('slot', {}, {title = invalid})"), "error: test:1: A string that is not valid UTF-8 cannot be converted to JSON.");
+    EXPECT_EQ(fixture.lua("storage.writeSlotAsync('slot', {}, {summary = {title = invalid}})"), "error: test:1: A string that is not valid UTF-8 cannot be converted to JSON.");
     EXPECT_FALSE(fixture.engine().getStorage().exists("bad.json"));
     EXPECT_FALSE(fixture.engine().getStorage().exists("saves/slot.json"));
 }
@@ -390,7 +390,7 @@ TEST(StorageTest, RunsAsynchronousOperationsInOrderOnTheIoPool) {
             results[#results + 1] = tostring(storage.removeAsync('notes.txt'):await())
             results[#results + 1] = select(2, storage.readTextAsync('notes.txt'):await())
             results[#results + 1] = select(2, storage.readTextAsync('../outside.txt'):await())
-            results[#results + 1] = tostring(storage.writeSlotAsync('slot-1', {day = 3}, {day = 3}):await())
+            results[#results + 1] = tostring(storage.writeSlotAsync('slot-1', {day = 3}, {summary = {day = 3}}):await())
             results[#results + 1] = storage.readSlotAsync('slot-1'):await().day
             results[#results + 1] = storage.slotInfoAsync('slot-1'):await().summary.day
             results[#results + 1] = tostring(storage.readSlotAsync('none'):await()) .. ' ' .. tostring(storage.slotInfoAsync('none'):await())
@@ -410,7 +410,7 @@ TEST(StorageTest, RunsAsynchronousOperationsInOrderOnTheIoPool) {
 
     // Values become JSON on the frame thread, so a value that cannot raises at once.
     EXPECT_NE(fixture.lua("storage.writeJsonAsync('bad.json', {callback = print})").find("A function cannot be converted to JSON."), std::string::npos);
-    EXPECT_NE(fixture.lua("storage.writeSlotAsync('slot', {}, {print})").find("cannot be converted to JSON"), std::string::npos);
+    EXPECT_NE(fixture.lua("storage.writeSlotAsync('slot', {}, {summary = {print}})").find("cannot be converted to JSON"), std::string::npos);
     EXPECT_NE(fixture.lua("storage.readTextAsync()").find("error: "), std::string::npos);
 }
 

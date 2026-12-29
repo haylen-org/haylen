@@ -136,7 +136,7 @@ function TwoDevices:play(device)
         else
             game = TwoDevices.firstGame
         end
-        storage.writeSlot(TwoDevices.slot, game, game)
+        storage.writeSlot(TwoDevices.slot, game, {summary = game})
         self:addStep(string.format('%s: played day %d.', device.name, game.day))
     end)
 end

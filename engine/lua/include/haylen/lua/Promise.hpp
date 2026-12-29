@@ -15,6 +15,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/lua/Cancellation.hpp"
+#include "haylen/lua/Table.hpp"
 
 namespace varn::async {
 class Promise;
@@ -34,8 +35,8 @@ class Promise final {
 
     explicit Promise(haylen::core::Engine& engine);
 
-    // Checks the options table at index of a function whose options are only the keys of `tie`, which may be left out: it raises `Unknown option "<key>".` for any other key, and an error for an `owner` that cannot own things or a `cancel` that is no cancellation.
-    static void checkOptions(lua_State* L, int index);
+    // Checks the options table at index of a function whose options are only the keys of `tie`, which may be left out: it raises `Unknown option "<key>".` for any other key, and an error for an `owner` that cannot own things or a `cancel` that is no cancellation. A function with options of its own names them in `own`.
+    static void checkOptions(lua_State* L, int index, Table::FieldNames own = {});
 
     // Returns whether the value at index is a promise of Varn, whoever created it.
     [[nodiscard]] static bool isPromise(lua_State* L, int index);

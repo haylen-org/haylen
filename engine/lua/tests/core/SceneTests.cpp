@@ -698,7 +698,7 @@ TEST(SceneTest, PreloadsAndGivesUpPreloads) {
             end)
         end
         byCancel, byOwner, byClear = spare('cancel'), spare('owner'), spare('clear')
-        async.spawn(function() result = scene.preloadAsync(level, 'hard'):await() end)
+        async.spawn(function() result = scene.preloadAsync(level, {parameters = 'hard'}):await() end)
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return scene.state(level) .. ' ' .. level.loadedWith"), "loading hard");
@@ -713,8 +713,8 @@ TEST(SceneTest, PreloadsAndGivesUpPreloads) {
     // clang-format off
     fixture.runLua(R"(
         cancellation, owner = haylen.newCancellation(), {}
-        giveUp('cancel', scene.preloadAsync(byCancel, nil, {cancel = cancellation}))
-        giveUp('owner', scene.preloadAsync(byOwner, nil, {owner = owner}))
+        giveUp('cancel', scene.preloadAsync(byCancel, {cancel = cancellation}))
+        giveUp('owner', scene.preloadAsync(byOwner, {owner = owner}))
     )");
     // clang-format on
     fixture.frames(1);
@@ -728,9 +728,9 @@ TEST(SceneTest, PreloadsAndGivesUpPreloads) {
     EXPECT_EQ(fixture.lua("return scene.state(byCancel) .. ' ' .. scene.state(byOwner) .. ' ' .. scene.state(byClear) .. ' ' .. tostring(closed.cancel and closed.owner and closed.clear)"), "unloaded unloaded unloaded true");
     EXPECT_EQ(fixture.lua("return tostring(scene.state({}))"), "nil");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_NE(fixture.lua("scene.preloadAsync({}, nil, {parameters = 1})").find("Unknown option \"parameters\""), std::string::npos);
+    EXPECT_NE(fixture.lua("scene.preloadAsync({}, {parameter = 1})").find("Unknown option \"parameter\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loading = 3})").find("error: "), std::string::npos);
-    EXPECT_NE(fixture.lua("scene.pop({parameters = 1})").find("Unknown option \"parameters\""), std::string::npos);
+    EXPECT_NE(fixture.lua("scene.pop({parameters = 1})").find("Unknown option \"parameter\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loadingDelay = -1})").find("cannot be negative"), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loadingFadeOut = -0.5})").find("the loading fade-out cannot be negative"), std::string::npos);
 }

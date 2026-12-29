@@ -90,11 +90,11 @@ TEST_F(CloudSavesTest, PushesPullsListsAndRemovesSlotsWithPromises) {
 TEST_F(CloudSavesTest, SettlesAConflictWithTheDataThatTheScriptMerged) {
     // clang-format off
     fixture.runLua(R"(
-        storage.writeSlot('island', {wood = 4, day = 2}, {day = 2})
+        storage.writeSlot('island', {wood = 4, day = 2}, {summary = {day = 2}})
         async.spawn(function()
             storage.pushSlotAsync('test.cloud', 'island'):await()
             storage.removeSlot('island')
-            storage.writeSlot('island', {wood = 1, day = 5}, {day = 5})
+            storage.writeSlot('island', {wood = 1, day = 5}, {summary = {day = 5}})
             local conflict = storage.pushSlotAsync('test.cloud', 'island'):await()
             local device, cloud = storage.readSlot('island'), storage.readRemoteSlotAsync('test.cloud', 'island'):await()
             local merged = {wood = math.max(device.wood, cloud.wood), day = math.max(device.day, cloud.day)}

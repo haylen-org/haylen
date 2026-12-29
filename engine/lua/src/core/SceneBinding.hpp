@@ -39,6 +39,7 @@ class SceneBinding final {
 
     // The effect of a transition that names none.
     static constexpr std::string_view kDefaultEffect = "fade";
+    static constexpr std::array<std::string_view, 1> kPreloadOptions{"parameters"};
     static constexpr std::array<std::string_view, 7> kTransitionFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion"};
     static constexpr std::array<std::string_view, 13> kChangeFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "parameters", "loading", "loadingDelay", "minimumLoadingTime", "loadingFadeOut", "unloadBeforeLoad"};
 

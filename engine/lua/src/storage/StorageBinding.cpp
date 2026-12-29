@@ -294,9 +294,20 @@ int StorageBinding::importSlot(lua_State* L) {
     return 1;
 }
 
-// Saves a slot with `writeSlot(slot, data[, summary])`, where the summary is a small table shown by load menus, and makes it durable at once.
+haylen::core::Json StorageBinding::readSummary(lua_State* L, int index) {
+    if (!lua_istable(L, index) || !lua::Options::unchecked(L, index).push("summary")) {
+        return haylen::core::Json::object();
+    }
+
+    haylen::core::Json summary = lua::JsonConverter::read(L, -1);
+    lua_pop(L, 1);
+    return summary;
+}
+
+// Saves a slot with `writeSlot(slot, data, {summary})`, where the summary is a small table shown by load menus, and makes it durable at once.
 int StorageBinding::writeSlot(lua_State* L) {
-    const haylen::core::Json summary = lua_isnoneornil(L, 3) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 3);
+    static_cast<void>(lua::Options::find(L, 3, {kWriteOptions}));
+    const haylen::core::Json summary = readSummary(L, 3);
     const auto slot = lua::Stack::read<std::string_view>(L, 1);
     const haylen::core::Json data = lua::JsonConverter::read(L, 2);
     const haylen::storage::SaveSlots::Info written = StorageFailures::run([&] { return getSaveSlots(L).write(slot, data, summary); });
@@ -472,10 +483,10 @@ template <StorageBinding::Target Where> int StorageBinding::listAsync(lua_State*
 }
 
 int StorageBinding::writeSlotAsync(lua_State* L) {
-    lua::Promise::checkOptions(L, 4);
+    lua::Promise::checkOptions(L, 3, kWriteOptions);
     const lua::Promise promise(lua::Runtime::getEngine(L));
-    haylen::core::Json summary = lua_isnoneornil(L, 3) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 3);
-    if (promise.begin(L, 4, "storage.writeSlotAsync")) {
+    haylen::core::Json summary = readSummary(L, 3);
+    if (promise.begin(L, 3, "storage.writeSlotAsync")) {
         std::ignore = getSaveSlots(L).writeAsync(lua::Stack::read<std::string>(L, 1), lua::JsonConverter::read(L, 2), std::move(summary), answer<haylen::storage::SaveSlots::Info>(L, promise, &pushWritten));
     }
 

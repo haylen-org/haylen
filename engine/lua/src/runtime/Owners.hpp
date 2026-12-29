@@ -85,6 +85,9 @@ class Owners final {
     // Reads the owner of a registration whose options hold more than `owner`, read by `fields`, the way `readOwner` does.
     [[nodiscard]] static Listener readOwner(lua_State* L, const std::optional<Options>& fields, int fallback = 0);
 
+    // Reads the function that the option `name` holds, such as `onProgress`, which the owner of the options keeps, or returns null without one.
+    [[nodiscard]] static std::shared_ptr<Function> readCallback(lua_State* L, const std::optional<Options>& fields, const char* name);
+
     // Pushes the owner that the `owner` option names, which it checks, or the default owner when the options name none or there are no options, and returns its index, or returns 0 and pushes nothing when there is neither.
     static int pushOwner(lua_State* L, const std::optional<Options>& fields);
 

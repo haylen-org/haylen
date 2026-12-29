@@ -11,7 +11,7 @@ local Prefetch = haylen.class('Prefetch', Test)
 Prefetch.code = [[
 -- The file "haylen.json" holds "content": {"delivery": [{"match": "delivery/prefetched/**", "mode": "prefetch"}]}.
 print(content.isLocal('delivery/prefetched/track-1.json'))
-local done, err = content.prefetchAsync(paths, function(progress) print(progress.receivedBytes, progress.totalBytes) end, {owner = self}):await()
+local done, err = content.prefetchAsync(paths, {onProgress = function(progress) print(progress.receivedBytes, progress.totalBytes) end, owner = self}):await()
 local track = assets.json('delivery/prefetched/track-1.json')  -- Loads at once, since it is on the device.]]
 
 Prefetch.paths = {'delivery/prefetched/track-1.json', 'delivery/prefetched/track-2.json', 'delivery/prefetched/track-3.json'}
@@ -73,11 +73,11 @@ function Prefetch:prefetch()
     end
     self:set('before', {text = string.format('Before the prefetch, %d of the %d tracks are on the device.', held, #Prefetch.paths)})
     haylen.spawn(function()
-        local done, err = content.prefetchAsync(Prefetch.paths, function(progress)
+        local done, err = content.prefetchAsync(Prefetch.paths, {owner = self, onProgress = function(progress)
             local share = progress.totalBytes > 0 and progress.receivedBytes / progress.totalBytes or 1
             self:set('progress', {value = share})
             self:set('bytes', {text = string.format('%d of %d bytes', progress.receivedBytes, progress.totalBytes)})
-        end, {owner = self}):await()
+        end}):await()
         if not done then
             self:set('result', {tone = 'danger', title = 'The prefetch failed', message = tostring(err)})
             return

@@ -807,7 +807,7 @@ The `load` hook runs as a task that the scene owns. So it can wait on promises w
 
 The asset manager decodes on the worker pools and creates GPU resources within the upload budget of each frame. So the frame never stalls, and the in phase stays smooth right after the load.
 
-The function `scene.preloadAsync(scene, parameters, options)` starts a load in the background without changing the stack. A later change that takes the scene is then instant, or waits only for the rest of its load. Preloaded groups whose assets download later bring them first, as the [loading guide](../content/loading.md#scenes) describes.
+The function `scene.preloadAsync(scene, options)` starts a load in the background without changing the stack. A later change that takes the scene is then instant, or waits only for the rest of its load. Preloaded groups whose assets download later bring them first, as the [loading guide](../content/loading.md#scenes) describes.
 
 A load fails when `load` raises, when the promise it returned rejects, or when an asset of a group it preloads fails. A failed load unloads the scene, publishes `sceneLoadFailed`, and ends the change without the scene. A listener that consumes `sceneLoadFailed` takes the failure, so nothing else reports it, and it may send the app to another scene. Otherwise:
 

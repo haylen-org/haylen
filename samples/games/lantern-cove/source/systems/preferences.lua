@@ -108,7 +108,7 @@ function Preferences.record(days)
     if storage.refusal() or best and best.days <= days then
         return false
     end
-    storage.writeSlot('record', {days = days}, {days = days})
+    storage.writeSlot('record', {days = days}, {summary = {days = days}})
     return true
 end
 

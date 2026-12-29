@@ -79,7 +79,7 @@ Every package reads files in ranges through the same interface: a folder, a zip 
 | `read(path)` | Reads a whole file of at most `Package::kMaxReadSize`, one gibibyte. It throws for a larger file, which streams through a reader instead. |
 | `list(folder)` | Lists the files under a folder, sorted. A folder package that cannot read one of its folders throws instead of listing part of the files. |
 
-The methods `openAssetReader`, `readAsset` and `readAssetRange` take paths relative to `content`. Lua reads ranges with [`assets.bytes(path, offset, count)`](../lua-api/assets.md#assetsbytespath-offset-count) and sizes with `assets.fileSize(path)`.
+The methods `openAssetReader`, `readAsset` and `readAssetRange` take paths relative to `content`. Lua reads ranges with [`assets.bytes(path, {offset, size})`](../lua-api/assets.md#assetsbytespath-options) and sizes with `assets.fileSize(path)`.
 
 A zip archive stays on disk and reads each entry when it is asked for. An entry stored without compression seeks straight to the range. A compressed entry decompresses forward, and from its start again when a read goes back. Zip archives serve development, such as `haylen --dev app.zip` and the archives that a browser editor hands to the web runtime. Protected releases use shards.
 
@@ -90,7 +90,7 @@ A file that streams never exists whole in memory or on disk, decrypted or not. I
 | Consumer | How it reads |
 | --- | --- |
 | Streamed sounds, with `stream = true` | Loading reads the header alone. Each voice decodes through a window of 64 KiB on the I/O pool into about a second of frames ahead of its cursor, a seek reads the range at the new cursor, and the thread that mixes never reads, as the [audio guide](../audio/audio.md#streamed-sounds) describes. |
-| `assets.bytes(path, offset, count)`, `readRange`, `openReader` and `openAssetReader` | They read only the range asked for, which serves large data files of an app. |
+| `assets.bytes(path, {offset, size})`, `readRange`, `openReader` and `openAssetReader` | They read only the range asked for, which serves large data files of an app. |
 | Textures and models, with `stream = true` | Loading reads the small levels of KTX2 images and the coarse levels of meshes, and the finer levels come in ranges as the camera needs them, as [streaming the levels of a texture](../graphics/rendering.md#streaming-the-levels-of-a-texture) and [streaming a model](../3d/models.md#streaming-a-model) describe. |
 | Video files | Loading reads nothing of the file. The decoder of the platform reads its ranges as the video plays, while a web page hands the browser the whole file, as the [reference of videos](../lua-api/video.md) describes. |
 | Asset types whose `assets::Manager::Type::streams` returns true for their options | Their decoder receives a reader of the file instead of its bytes and runs on the I/O pool, which is how a new kind of large media streams. |

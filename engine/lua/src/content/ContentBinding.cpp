@@ -63,19 +63,13 @@ void ContentBinding::pushProgress(lua_State* L, const haylen::content::ContentMa
 }
 
 haylen::content::ContentManager::ProgressCallback ContentBinding::readProgress(lua_State* L, int index) {
-    if (!lua_isnoneornil(L, index)) {
-        luaL_checktype(L, index, LUA_TFUNCTION);
-    }
-
-    lua::Promise::checkOptions(L, index + 1);
-    const std::optional<lua::Options> fields = lua::Options::find(L, index + 1, {lua::Promise::kTieOptions});
-    if (!lua_isfunction(L, index)) {
+    lua::Promise::checkOptions(L, index, kDownloadOptions);
+    const std::optional<lua::Options> fields = lua::Options::find(L, index, {lua::Promise::kTieOptions, kDownloadOptions});
+    const std::shared_ptr<lua::Owners::Function> function = lua::Owners::readCallback(L, fields, "onProgress");
+    if (!function) {
         return {};
     }
 
-    const int owner = lua::Owners::pushOwner(L, fields);
-
-    auto function = std::make_shared<lua::Owners::Function>(L, index, owner);
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
     return [function, main](const haylen::content::ContentManager::Progress& value) {
@@ -200,7 +194,7 @@ int ContentBinding::prefetch(lua_State* L) {
         promise.resolve(true);
     }, given->getLifetime());
     // clang-format on
-    promise.tie(L, 3, "content.prefetchAsync", [given] { given->end(); });
+    promise.tie(L, 2, "content.prefetchAsync", [given] { given->end(); });
     promise.push(L);
     return 1;
 }
@@ -243,7 +237,7 @@ int ContentBinding::download(lua_State* L) {
         promise.resolve(true);
     }, given->getLifetime());
     // clang-format on
-    promise.tie(L, 2, "content.downloadAsync", [given] { given->end(); });
+    promise.tie(L, 1, "content.downloadAsync", [given] { given->end(); });
     promise.push(L);
     return 1;
 }

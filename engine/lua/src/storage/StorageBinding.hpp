@@ -131,6 +131,7 @@ class StorageBinding final {
     // The registry key of the table of Lua migrations, from the version each one upgrades.
     static constexpr const char* kMigrations = "haylen.storage.migrations";
     static constexpr std::array<std::string_view, 1> kImportOptions{"policy"};
+    static constexpr std::array<std::string_view, 1> kWriteOptions{"summary"};
     static constexpr std::array<std::string_view, 2> kMergeOptions{"data", "summary"};
 
     // Pushes the data of a slot, which the migrations of the app bring to its version, or `nil` for a slot that is not there.
@@ -155,6 +156,8 @@ class StorageBinding final {
     static int clearMigrations(lua_State* L);
     static int exportSlot(lua_State* L);
     static int importSlot(lua_State* L);
+    // The summary that the options at index name, or an empty one.
+    [[nodiscard]] static haylen::core::Json readSummary(lua_State* L, int index);
     static int writeSlot(lua_State* L);
     static int readSlot(lua_State* L);
     static int slotInfo(lua_State* L);

@@ -222,6 +222,19 @@ Owners::Listener Owners::readOwner(lua_State* L, const std::optional<Options>& f
     return listener;
 }
 
+std::shared_ptr<Owners::Function> Owners::readCallback(lua_State* L, const std::optional<Options>& fields, const char* name) {
+    if (!fields || !fields->push(name)) {
+        return nullptr;
+    }
+
+    const int function = lua_gettop(L);
+    if (!lua_isfunction(L, function)) {
+        throw std::runtime_error(std::format("The option \"{}\" must be a function, not {}.", name, luaL_typename(L, function)));
+    }
+
+    return std::make_shared<Function>(L, function, pushOwner(L, fields));
+}
+
 bool Owners::areEnding(lua_State* L) {
     const bool ending = lua_getfield(L, LUA_REGISTRYINDEX, kEnding) != LUA_TNIL;
     lua_pop(L, 1);

@@ -301,7 +301,7 @@ TEST_F(AssetsTest, PreloadsGroupsWithProgress) {
         assets.defineGroup('level', {'data/level.json', {path = 'fonts/ui.ttf', options = {bakeSize = 24}}})
         progress = {}
         async.spawn(function()
-            local failures = assets.preloadAsync('world', function(fraction) progress[#progress + 1] = fraction end):await()
+            local failures = assets.preloadAsync('world', {onProgress = function(fraction) progress[#progress + 1] = fraction end}):await()
             local levelFailures = assets.preloadAsync('level'):await()
             local brokenFailures = assets.preloadAsync('broken'):await()
             summary = #failures .. ' ' .. #levelFailures .. ' ' .. table.concat(brokenFailures, ' ')
@@ -332,7 +332,7 @@ TEST_F(AssetsTest, GivesUpAPreloadAndItsProgressFunctionWithItsOwner) {
         do
             local level = {}
             tracker[level] = true
-            pending = assets.preloadAsync('world', function() calls = calls + 1 level.seen = true end, {owner = level})
+            pending = assets.preloadAsync('world', {onProgress = function() calls = calls + 1 level.seen = true end, owner = level})
         end
         collectgarbage() collectgarbage()
         async.spawn(function()
@@ -347,8 +347,8 @@ TEST_F(AssetsTest, GivesUpAPreloadAndItsProgressFunctionWithItsOwner) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     EXPECT_EQ(lua("return select(2, pcall(assets.preloadAsync, 'world', nil, {ownr = {}}))"), "Unknown option \"ownr\". Did you mean \"owner\"?");
-    EXPECT_NE(lua("assets.preloadAsync('world', 'progress')").find("bad argument #2 to 'preloadAsync' (function expected, got string)"), std::string::npos);
-    EXPECT_NE(lua("assets.preloadAsync('world', nil, {owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
+    EXPECT_NE(lua("assets.preloadAsync('world', {onProgress = 'progress'})").find("The option \"onProgress\" must be a function, not string."), std::string::npos);
+    EXPECT_NE(lua("assets.preloadAsync('world', {owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
 }
 
 // A load, a preload or a read that its owner or its cancellation gives up rejects as cancelled, and what still comes in never reaches the app.
@@ -366,7 +366,7 @@ TEST_F(AssetsTest, TheOwnerOrTheCancellationGivesUpLoadsPreloadsAndReads) {
         end
         owner, cancellation = {}, haylen.newCancellation()
         watch('loaded', assets.loadAsync('data/level.json', nil, {owner = owner}))
-        watch('preloaded', assets.preloadAsync('level', nil, {cancel = cancellation}))
+        watch('preloaded', assets.preloadAsync('level', {cancel = cancellation}))
         watch('read', assets.bytesAsync('data/notes.txt', {owner = owner}))
         owner = nil
         collectgarbage()
@@ -441,7 +441,7 @@ TEST_F(AssetsTest, SetsTheUploadBudgetAndCountsWaitingUploads) {
 }
 
 TEST_F(AssetsTest, ReportsFailingProgressCallbacks) {
-    lua("assets.defineGroup('world', {'images/'}) assets.preloadAsync('world', function() error('progress failed') end)");
+    lua("assets.defineGroup('world', {'images/'}) assets.preloadAsync('world', {onProgress = function() error('progress failed') end})");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("progress failed"), std::string::npos);
 }

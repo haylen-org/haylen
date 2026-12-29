@@ -1,9 +1,12 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
@@ -24,6 +27,8 @@ class AssetsBinding final {
   private:
     static constexpr std::array<std::string_view, 2> kSourceFields{"isLocal", "acquire"};
     static constexpr std::array<std::string_view, 1> kOwnerOptions{"owner"};
+    static constexpr std::array<std::string_view, 2> kRangeOptions{"offset", "size"};
+    static constexpr std::array<std::string_view, 1> kPreloadOptions{"onProgress"};
 
     [[nodiscard]] static haylen::assets::Manager& getAssets(lua_State* L);
     [[nodiscard]] static lua::modules::AssetsModule& getForms(lua_State* L);
@@ -42,6 +47,8 @@ class AssetsBinding final {
     static int vectorImage(lua_State* L);
     static int json(lua_State* L);
     static int text(lua_State* L);
+    // The bytes of a file that the options at index name, from `offset` on and at most `size` of them, or nothing for the whole file.
+    [[nodiscard]] static std::optional<std::pair<std::uint64_t, std::size_t>> readRange(lua_State* L, int index);
     static int bytes(lua_State* L);
     static int bytesAsync(lua_State* L);
     static void pushBytes(lua_State* L, const std::vector<std::uint8_t>& data);

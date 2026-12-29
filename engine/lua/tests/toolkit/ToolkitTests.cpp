@@ -441,7 +441,7 @@ TEST(PromiseTest, GivesUpEveryCallWhenTheWorkOfOneFailsToStop) {
         local cancellation = require('haylen').newCancellation()
         local level = {load = function() timer.waitAsync(100):await() end, unload = function() error('The unload broke.') end}
         results = {}
-        for _, promise in ipairs({scene.preloadAsync(level, nil, {cancel = cancellation}), timer.waitAsync(100, {cancel = cancellation})}) do
+        for _, promise in ipairs({scene.preloadAsync(level, {cancel = cancellation}), timer.waitAsync(100, {cancel = cancellation})}) do
             require('async').spawn(function()
                 local _, _, failure = promise:await()
                 results[#results + 1] = failure.code

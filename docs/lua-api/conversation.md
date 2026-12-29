@@ -550,14 +550,14 @@ print(state:visits('greeting')) -- 2
 
 ### state:save()
 
-Returns a table of the whole walk: the node and step where it stands, the variables, the visits, the used choices, the line, the choices on offer, the commands that no listener received yet and the state of the generator. It holds only plain values, so [`storage.writeSlot`](storage.md#storagewriteslotslot-data-summary) keeps it as it is, and [`talk:restore`](#talkrestoresaved) resumes it. A save inside a listener of [`'command'`](#events) keeps the commands after the one that the listener hears.
+Returns a table of the whole walk: the node and step where it stands, the variables, the visits, the used choices, the line, the choices on offer, the commands that no listener received yet and the state of the generator. It holds only plain values, so [`storage.writeSlot`](storage.md#storagewriteslotslot-data-options) keeps it as it is, and [`talk:restore`](#talkrestoresaved) resumes it. A save inside a listener of [`'command'`](#events) keeps the commands after the one that the listener hears.
 
 ```lua
 local assets = require('haylen.assets')
 local storage = require('haylen.storage')
 
 local state = assets.load('dialogue/smith.conversation'):start('greeting')
-storage.writeSlot('slot-1', {conversation = state:save()}, {place = 'Forge'})
+storage.writeSlot('slot-1', {conversation = state:save()}, {summary = {place = 'Forge'}})
 ```
 
 ### state:on(event, listener, options)

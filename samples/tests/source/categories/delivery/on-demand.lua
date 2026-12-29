@@ -39,7 +39,7 @@ function OnDemand:acquire(paths, progress, done)
                 end
                 self.landed = true
             else
-                local _, failure = content.prefetchAsync({path}, function(bytes) progress(bytes.receivedBytes / bytes.totalBytes) end):await()
+                local _, failure = content.prefetchAsync({path}, {onProgress = function(bytes) progress(bytes.receivedBytes / bytes.totalBytes) end}):await()
                 if failure then
                     done(tostring(failure))
                     return

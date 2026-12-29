@@ -11,7 +11,7 @@ local SaveSlots = haylen.class('SaveSlots', Test)
 SaveSlots.writesLog = true
 
 SaveSlots.code = [[
-storage.writeSlot('slot-1', game, {day = 4, wood = 12, place = 'Beach'})
+storage.writeSlot('slot-1', game, {summary = {day = 4, wood = 12, place = 'Beach'}})
 for _, info in ipairs(storage.listSlots()) do print(info.slot, info.damaged or info.summary.day) end  -- Newest first.
 local loaded = storage.readSlot('slot-1')
 storage.removeSlot('slot-1')]]
@@ -89,13 +89,13 @@ function SaveSlots:saveExamples()
     end
     for _, example in ipairs(SaveSlots.examples) do
         local game = example.game
-        storage.writeSlot(example.slot, game, {day = game.day, wood = game.wood, place = SaveSlots.places[game.place]})
+        storage.writeSlot(example.slot, game, {summary = {day = game.day, wood = game.wood, place = SaveSlots.places[game.place]}})
     end
 end
 
 -- Leaving the test saves the game to `autosave`, which the test reads back the next time it opens.
 function SaveSlots:exit()
-    storage.writeSlot('autosave', self.game, self:summary())
+    storage.writeSlot('autosave', self.game, {summary = self:summary()})
     SaveSlots.super.exit(self)
 end
 
@@ -149,8 +149,8 @@ function SaveSlots:refresh()
 end
 
 function SaveSlots:save()
-    storage.writeSlot(self.selected, self.game, self:summary())
-    self:report(string.format('Called "storage.writeSlot(\'%s\', game, summary)".', self.selected))
+    storage.writeSlot(self.selected, self.game, {summary = self:summary()})
+    self:report(string.format('Called "storage.writeSlot(\'%s\', game, {summary = summary})".', self.selected))
     self:refresh()
 end
 

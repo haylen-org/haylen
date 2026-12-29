@@ -54,7 +54,7 @@ TEST_F(ContentTest, BringsAGroupWithoutLoadingIt) {
         local before = content.isGroupLocal('forest')
         async.spawn(function()
             local fractions = {}
-            local done = content.prefetchAsync('forest', function(progress) fractions[#fractions + 1] = progress.receivedBytes / progress.totalBytes end):await()
+            local done = content.prefetchAsync('forest', {onProgress = function(progress) fractions[#fractions + 1] = progress.receivedBytes / progress.totalBytes end}):await()
             result = tostring(done) .. ' ' .. #fractions .. ' ' .. tostring(content.isLocal('levels/desert.json')) .. ' ' .. tostring(before) .. ' ' .. tostring(content.isGroupLocal('forest'))
         end)
     )");
@@ -71,7 +71,7 @@ TEST_F(ContentTest, ReadsTheBytesOfAFileOffTheFrameThread) {
     fixture.runLua(R"(
         async.spawn(function()
             local whole = assets.bytesAsync('levels/forest.json'):await()
-            local part = assets.bytesAsync('levels/forest.json', 2, 5):await()
+            local part = assets.bytesAsync('levels/forest.json', {offset = 2, size = 5}):await()
             local _, missing = assets.bytesAsync('levels/none.json'):await()
             result = whole .. '|' .. part .. '|' .. tostring(content.isLocal('levels/forest.json')) .. '|' .. tostring(missing)
         end)
@@ -109,8 +109,8 @@ TEST_F(ContentTest, TheOwnerOrTheCancellationGivesUpAPrefetch) {
             end)
         end
         owner, cancellation = {}, haylen.newCancellation()
-        watch('owned', content.prefetchAsync({'levels/forest.json'}, nil, {owner = owner}))
-        watch('cancelled', content.prefetchAsync({'levels/desert.json'}, function() progressed = true end, {cancel = cancellation}))
+        watch('owned', content.prefetchAsync({'levels/forest.json'}, {owner = owner}))
+        watch('cancelled', content.prefetchAsync({'levels/desert.json'}, {onProgress = function() progressed = true end, cancel = cancellation}))
         owner = nil
         collectgarbage()
         cancellation:cancel()
@@ -124,14 +124,14 @@ TEST_F(ContentTest, TheOwnerOrTheCancellationGivesUpAPrefetch) {
     EXPECT_EQ(fixture.lua("return tostring(content.isLocal('levels/forest.json')) .. ' ' .. tostring(content.isLocal('levels/desert.json'))"), "true true");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_NE(fixture.lua("return content.checkAsync({timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("return content.downloadAsync(nil, {timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("return content.downloadAsync({timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
 }
 
 TEST_F(ContentTest, ExplainsWhatDevelopmentCannotDo) {
     EXPECT_NE(fixture.lua("return content.checkAsync()").find("which has no updates"), std::string::npos);
     EXPECT_NE(fixture.lua("return content.apply()").find("No content update is ready"), std::string::npos);
     EXPECT_NE(fixture.lua("return content.prefetchAsync('missing')").find("The asset group \"missing\" is not defined."), std::string::npos);
-    EXPECT_NE(fixture.lua("return content.prefetchAsync({'levels/forest.json'}, nil, {surprise = true})").find("Unknown option \"surprise\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("return content.prefetchAsync({'levels/forest.json'}, {surprise = true})").find("Unknown option \"surprise\"."), std::string::npos);
     EXPECT_NE(fixture.lua("return content.prefetchAsync({'levels/none.json'})").find("does not exist"), std::string::npos);
     EXPECT_EQ(fixture.lua("content.addPackFolder('/no/such/folder') return 'The folder holds every pack.'"), "The folder holds every pack.");
 }

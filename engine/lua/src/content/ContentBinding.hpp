@@ -24,6 +24,7 @@ class ContentBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kOptions{"owner"};
+    static constexpr std::array<std::string_view, 1> kDownloadOptions{"onProgress"};
 
     [[nodiscard]] static haylen::content::ContentManager& getManager(lua_State* L);
     static void reject(const lua::Promise& promise, const haylen::content::Error& failure);
@@ -35,7 +36,7 @@ class ContentBinding final {
     // Sets a field of the table on top of the stack to a count, which Lua keeps as an integer.
     static void setInteger(lua_State* L, const char* field, std::uint64_t value);
 
-    // Reads the optional progress function at index and the options table after it, and returns the callback that calls the function on the frame thread for as long as its owner lives.
+    // Reads the `onProgress` of the options table at index, whose names it checks, and returns the callback that calls the function on the frame thread for as long as its owner lives.
     [[nodiscard]] static haylen::content::ContentManager::ProgressCallback readProgress(lua_State* L, int index);
 
     static int isProtected(lua_State* L);

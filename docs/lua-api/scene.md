@@ -442,12 +442,13 @@ Another effect of an app or a plugin that already has the name raises `Another t
 
 Every scene loads before it enters, through its `load` hook and its [`SceneLoad`](#sceneload). A change loads its next scene on its own. These functions load a scene ahead of time, read the progress of a load and show a loading view while a change waits for its load. The [lifecycle guide](../core/lifecycle.md#loading-preloading-and-errors) explains how loads, preloads and failures fit into a change.
 
-#### scene.preloadAsync(scene, parameters, options)
+#### scene.preloadAsync(scene, options)
 
-Starts loading `scene` in the background with its `load` hook, without changing the stack. The optional value `parameters` reaches the `load` and `enter` hooks of the scene. The function returns a promise that resolves with `true` once the scene loaded, and rejects with the error of a failed load. A failed preload reports its error only through this promise and the event `sceneLoadFailed`, so a promise that nothing waits for never stops the app. The table `options` is optional:
+Starts loading `scene` in the background with its `load` hook, without changing the stack. The function returns a promise that resolves with `true` once the scene loaded, and rejects with the error of a failed load. A failed preload reports its error only through this promise and the event `sceneLoadFailed`, so a promise that nothing waits for never stops the app. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `parameters` | any value | `nil` | Reaches the `load` and `enter` hooks of the scene, as the `parameters` of a change do. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the preload up when the owner ends first. |
 | `cancel` | `Cancellation` | none | Gives the preload up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first. |
 
@@ -472,7 +473,7 @@ local level = {
 scene.push({
     enter = function(self)
         haylen.spawn(function()
-            scene.preloadAsync(level, 'Slot 1'):await()
+            scene.preloadAsync(level, {parameters = 'Slot 1'}):await()
             scene.replace(level, {duration = 0.4})
         end, {owner = self})
     end,
@@ -518,7 +519,7 @@ The view appears once the load took longer than `loadingDelay`. With an effect t
 
 The view draws like the top scene, before the engine plugins draw, such as the GUIs. It runs on real time, so it animates while the game is paused. Everything that it owns ends when it exits.
 
-A scene on the stack can be the loading screen instead. It preloads the next scene with `scene.preloadAsync`, draws `scene.loadProgress` and replaces itself once the preload resolved, as the example of [`scene.preloadAsync`](#scenepreloadasyncscene-parameters-options) shows.
+A scene on the stack can be the loading screen instead. It preloads the next scene with `scene.preloadAsync`, draws `scene.loadProgress` and replaces itself once the preload resolved, as the example of [`scene.preloadAsync`](#scenepreloadasyncscene-options) shows.
 
 ```lua
 local timer = require('haylen.timer')

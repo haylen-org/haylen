@@ -15,7 +15,7 @@ local Loading = haylen.class('Loading', SceneTest)
 Loading.code = [[
 scene.push(card, {effect = 'iris', duration = 0.8, loading = LoadingView('Isle of Tests'), loadingDelay = 0.2, minimumLoadingTime = 0.6})
 haylen.spawn(function()
-    if scene.preloadAsync(card, 'preloaded'):await() then scene.push(card, {effect = 'crossFade', duration = 0.5}) end
+    if scene.preloadAsync(card, {parameters = 'preloaded'}):await() then scene.push(card, {effect = 'crossFade', duration = 0.5}) end
 end, {owner = self})
 events.on('sceneLoadFailed', function(failure)
     scene.push(ErrorCard(failure.error))
@@ -84,7 +84,7 @@ function Loading:preloadAsync()
     self.preloading = card
     self:set('preload', {enabled = false})
     haylen.spawn(function()
-        local loaded = scene.preloadAsync(card, 'preloaded'):await()
+        local loaded = scene.preloadAsync(card, {parameters = 'preloaded'}):await()
         self.preloading = nil
         self:set('preload', {enabled = true})
         if loaded then

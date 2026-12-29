@@ -416,9 +416,9 @@ Each slot is the file `saves/<slot>.json` among the other files of the app, so `
 
 Keep your other files out of the `saves` folder. The function `storage.listSlots` reads every file `saves/<name>.json` whose name is a valid slot name. It lists such a file that is not a slot as a damaged one.
 
-#### storage.writeSlot(slot, data, summary)
+#### storage.writeSlot(slot, data, options)
 
-Writes `data` to the slot with the current time, and replaces what the slot held. The table `summary` is optional and empty by default. A summary that is not a table, or that is a list, raises `A save summary must be a JSON object.`. The engine reports the write with the event [`saveSlotWritten`](#events).
+Writes `data` to the slot with the current time, and replaces what the slot held. The optional table `options` takes the key `summary`, the table that a load menu shows without reading the data, empty by default, and any other key raises `Unknown option "<key>".`. A summary that is not a table, or that is a list, raises `A save summary must be a JSON object.`. The engine reports the write with the event [`saveSlotWritten`](#events).
 
 A slot that a newer version of the app wrote stays as it is. The write raises a table with the code `newerVersion`, so an autosave of an older version never replaces a save that it cannot read. Ask the player to update the app, or remove the slot with `storage.removeSlot` to start it over.
 
@@ -426,7 +426,7 @@ A slot that a newer version of the app wrote stays as it is. The write raises a 
 local storage = require('haylen.storage')
 
 local game = {day = 4, wood = 12, inventory = {'axe', 'rope'}, player = {x = 120, y = 88}}
-storage.writeSlot('slot-1', game, {day = game.day, place = 'Beach'})
+storage.writeSlot('slot-1', game, {summary = {day = game.day, place = 'Beach'}})
 ```
 
 #### storage.readSlot(slot)
@@ -527,11 +527,11 @@ scene.push({
     enter = function(self)
         -- The timer belongs to the scene, so it stops when the scene ends.
         timer.every(60, function()
-            storage.writeSlotAsync('autosave', game, {day = game.day})
+            storage.writeSlotAsync('autosave', game, {summary = {day = game.day}})
         end, {owner = self})
     end,
     exit = function(self)
-        storage.writeSlot('autosave', game, {day = game.day})
+        storage.writeSlot('autosave', game, {summary = {day = game.day}})
     end,
 })
 ```
@@ -823,9 +823,9 @@ end)
 
 These functions do what the functions of [save slots](#save-slots) do, on the I/O pool, as [calls on the I/O pool](#calls-on-the-io-pool) describes.
 
-#### storage.writeSlotAsync(slot, data, summary, options)
+#### storage.writeSlotAsync(slot, data, options)
 
-Returns a promise that resolves with `true` once the slot is written. The data and the summary are converted when you call the function, so a value that cannot become JSON raises at once. A bad slot name, or a summary that is not a table or is a list, rejects the promise. The promise settles once the slot is durable, including the browser storage of web builds. The event `saveSlotWritten` comes as it settles. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). Pass `nil` for `summary` to give options without one. A write that the call gave up may still write the slot, and `saveSlotWritten` still comes.
+Returns a promise that resolves with `true` once the slot is written. The data and the summary are converted when you call the function, so a value that cannot become JSON raises at once. A bad slot name, or a summary that is not a table or is a list, rejects the promise. The promise settles once the slot is durable, including the browser storage of web builds. The event `saveSlotWritten` comes as it settles. The table `options` takes the `summary` of [`storage.writeSlot`](#storagewriteslotslot-data-options) and the keys of [calls on the I/O pool](#calls-on-the-io-pool). A write that the call gave up may still write the slot, and `saveSlotWritten` still comes.
 
 ```lua
 local async = require('async')
@@ -833,7 +833,7 @@ local storage = require('haylen.storage')
 
 local game = {day = 7, wood = 30}
 async.spawn(function()
-    local saved, failure = storage.writeSlotAsync('autosave', game, {day = game.day}):await()
+    local saved, failure = storage.writeSlotAsync('autosave', game, {summary = {day = game.day}}):await()
     print(saved and 'The game was saved.' or failure)
 end)
 ```

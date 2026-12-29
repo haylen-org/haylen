@@ -85,7 +85,7 @@ A save slot keeps one save of the player under a name, such as `'slot-1'` or `'a
 local storage = require('haylen.storage')
 
 local game = {day = 12, place = 'Lighthouse', inventory = {'lamp', 'rope'}}
-storage.writeSlot('slot-2', game, {day = game.day, place = game.place})
+storage.writeSlot('slot-2', game, {summary = {day = game.day, place = game.place}})
 
 for _, info in ipairs(storage.listSlots()) do
     if info.damaged then
@@ -113,7 +113,7 @@ local timer = require('haylen.timer')
 local game = storage.readSlot('autosave') or {day = 1, coins = 0}
 
 local function save()
-    storage.writeSlotAsync('autosave', game, {day = game.day})
+    storage.writeSlotAsync('autosave', game, {summary = {day = game.day}})
 end
 
 scene.push({

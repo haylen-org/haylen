@@ -208,7 +208,7 @@ for line in credits:gmatch('[^\n]+') do
 end
 ```
 
-#### assets.bytes(path, offset, count)
+#### assets.bytes(path, options)
 
 Reads a file and returns its raw bytes as a Lua string, without caching it. Lua strings hold any bytes, so the result is the same as `assets.text()`. The name tells readers that the file is binary data, such as a level format of your own.
 
@@ -220,11 +220,18 @@ local width, height = string.unpack('<I2I2', level)
 print(#level, width, height)
 ```
 
-With an `offset` and a `count`, it reads only that range of the file: `count` bytes from the byte at `offset`, which starts at `0`. It returns fewer bytes when the file ends first, and an empty string from an offset at or past the end. Only the part of the file that holds the range is read, so a file of any size, such as a large data set or a recording, reads in parts in bounded memory.
+The optional table `options` reads only a range of the file, and any other key raises `Unknown option "<key>".`:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `offset` | integer | `0` | The byte that the read starts at, counted from `0`. |
+| `size` | integer | the rest of the file | The most bytes that it reads. |
+
+It returns fewer bytes when the file ends first, and an empty string from an offset at or past the end. Only the part of the file that holds the range is read, so a file of any size, such as a large data set or a recording, reads in parts in bounded memory.
 
 - A whole read of a file larger than one gibibyte raises `The package file "<file>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.`. Read such a file in ranges.
-- A range that covers more than one gibibyte of the file raises `The range of <count> bytes of the package file "<file>" is more than one read allows. Read it in smaller ranges instead.`. A larger count, such as `math.maxinteger`, still reads the rest of a smaller file.
-- A negative offset or count raises the `bad argument` error of Lua.
+- A range that covers more than one gibibyte of the file raises `The range of <size> bytes of the package file "<file>" is more than one read allows. Read it in smaller ranges instead.`. A larger `size` still reads the rest of a smaller file.
+- A negative `offset` or `size` raises an error that names the option.
 
 ```lua
 local assets = require('haylen.assets')
@@ -233,7 +240,7 @@ local assets = require('haylen.assets')
 local recordSize = 64
 local count = assets.fileSize('levels/history.bin') // recordSize
 for index = 0, count - 1 do
-    local record = assets.bytes('levels/history.bin', index * recordSize, recordSize)
+    local record = assets.bytes('levels/history.bin', {offset = index * recordSize, size = recordSize})
     local tick, x, y = string.unpack('<I4ff', record)
     print(tick, x, y)
 end
@@ -368,14 +375,15 @@ if assets.exists('maps/bonus.tmj') then
 end
 ```
 
-#### assets.bytesAsync(path, offset, count, options)
+#### assets.bytesAsync(path, options)
 
-Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it, and a file whose source sends its bytes later, such as an `http` or `https` address on a page, is read on in later frames as they arrive. The promise rejects with a code of [`assets.loadAsync`](#assetsloadasyncpath-type-options): with `notFound` and the message of `assets.bytes` for a file that does not exist, with `download` and the message of `content.prefetchAsync` for a download that fails, and with `unreadable` for every other failure, with `The bytes of the asset "<path>" did not arrive in 30 seconds.` for bytes that stop arriving, and for more than one gibibyte with `The asset "<path>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` or `The range of <count> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.`.
+Reads a file, or a range of it, like [`assets.bytes`](#assetsbytespath-options), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it, and a file whose source sends its bytes later, such as an `http` or `https` address on a page, is read on in later frames as they arrive. The promise rejects with a code of [`assets.loadAsync`](#assetsloadasyncpath-type-options): with `notFound` and the message of `assets.bytes` for a file that does not exist, with `download` and the message of `content.prefetchAsync` for a download that fails, and with `unreadable` for every other failure, with `The bytes of the asset "<path>" did not arrive in 30 seconds.` for bytes that stop arriving, and for more than one gibibyte with `The asset "<path>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` or `The range of <size> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.`.
 
-The table `options` is optional, and it takes the place of `offset` for a read of the whole file, as in `assets.bytesAsync(path, {owner = self})`. A read that the call gave up still runs to its end on the I/O pool, its bytes never reach the app, and the promise rejects with the message `The call "assets.bytesAsync" was cancelled.`. An unknown option raises `Unknown option "<key>".`.
+The table `options` is optional. A read that the call gave up still runs to its end on the I/O pool, its bytes never reach the app, and the promise rejects with the message `The call "assets.bytesAsync" was cancelled.`. An unknown option raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `offset`, `size` | integer | the whole file | The range to read, as in `assets.bytes`. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
@@ -384,7 +392,7 @@ local async = require('async')
 local assets = require('haylen.assets')
 
 async.spawn(function()
-    local header, err = assets.bytesAsync('recordings/match.bin', 0, 64):await()
+    local header, err = assets.bytesAsync('recordings/match.bin', {size = 64}):await()
     if not header then
         print(err)
         return
@@ -737,7 +745,7 @@ Defines one group from a list of entries in the manifest format. A list that bre
 Defining a group again with the same entries changes nothing, so a scene defines its groups each time it loads. Other entries change the group:
 
 - A loaded group counts as not loaded. It keeps what it holds until the next preload loaded the new entries, so an asset that both lists name never loads twice.
-- A group that loads goes on with the new entries, and the preloads that wait for it resolve once those loaded. It checks the new entries at once, with the errors of [`assets.preloadAsync`](#assetspreloadasyncname-progress-options).
+- A group that loads goes on with the new entries, and the preloads that wait for it resolve once those loaded. It checks the new entries at once, with the errors of [`assets.preloadAsync`](#assetspreloadasyncname-options).
 
 ```lua
 local assets = require('haylen.assets')
@@ -750,16 +758,17 @@ assets.defineGroup('forest', {
 })
 ```
 
-#### assets.preloadAsync(name, progress, options)
+#### assets.preloadAsync(name, options)
 
 Starts loading every asset of a group and returns a promise. The assets of the group that are not on the device yet download first, in one request that takes the first half of the progress. So a scene that preloads its groups in its `load` hook brings its content down without code of its own.
 
 The promise resolves once every asset finished, with a list of error messages of the form `'<path>: <error>'` for the assets that failed. An empty list means that everything loaded, and the promise rejects only when its owner or its cancellation gives the call up first. Preloading a group whose assets all loaded loads nothing again, reports progress `1` and resolves with an empty list. Preloading a group whose assets failed in part loads those again, so a button that tries again only calls the function once more. When the group unloads while it loads, its promises resolve on a later frame with the one error `The asset group "<name>" was unloaded before it finished loading.`.
 
-The optional `progress` function receives the fraction of the group that finished, from above `0` to `1`, as the download moves on and after each asset. When some assets of the group download first, the download takes the first half of the fraction and the finished assets the second half. Otherwise the fraction is the share of finished assets. An error raised by it shows the engine error screen. The table `options` is optional:
+The option `onProgress` receives the fraction of the group that finished, from above `0` to `1`, as the download moves on and after each asset. When some assets of the group download first, the download takes the first half of the fraction and the finished assets the second half. Otherwise the fraction is the share of finished assets. An error raised by it shows the engine error screen. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `onProgress` | `function(fraction)` | none | Hears how much of the group finished. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
@@ -768,7 +777,7 @@ The owner, a table or a userdata such as a scene, also ends the progress functio
 The group checks every entry before it starts to load. So an error leaves the group as it was, without the progress function of that call.
 
 - Unknown keys of `options` raise `Unknown option "<key>".`, and an owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
-- A `progress` that is not a function raises a `bad argument` error.
+- An `onProgress` that is not a function raises `The option "onProgress" must be a function, not <type>.`.
 - An unknown group raises `The asset group "<name>" is not defined.`.
 - An entry without a type whose extension no type handles raises `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.`, and an entry with invalid options raises the error of its options.
 
@@ -786,9 +795,9 @@ local loading = {
         self.fraction = 0
         assets.defineGroups('preload.json')
         haylen.spawn(function()
-            local failures = assets.preloadAsync('island', function(fraction)
+            local failures = assets.preloadAsync('island', {owner = self, onProgress = function(fraction)
                 self.fraction = fraction
-            end, {owner = self}):await()
+            end}):await()
             for _, failure in ipairs(failures) do
                 log.warning(failure)
             end
@@ -821,7 +830,7 @@ scene.push({
 
 #### assets.groupProgress(name)
 
-Returns the fraction of the group that finished loading, from `0` to `1`, the same fraction that the `progress` function of [`assets.preloadAsync`](#assetspreloadasyncname-progress-options) receives. A loaded group returns `1`, and a group that is not loading returns `0`. An unknown group raises `The asset group "<name>" is not defined.`.
+Returns the fraction of the group that finished loading, from `0` to `1`, the same fraction that the `onProgress` of [`assets.preloadAsync`](#assetspreloadasyncname-options) receives. A loaded group returns `1`, and a group that is not loading returns `0`. An unknown group raises `The asset group "<name>" is not defined.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1126,7 +1135,7 @@ end)
 | `The bytes of the asset "<path>" did not arrive in 30 seconds.` | The promise of `assets.loadAsync`, `assets.bytesAsync` or a preload group rejects with it when the bytes of such a file stop arriving. |
 | `The asset "<path>" holds <size> bytes, more than a whole read allows. Load it as a stream or read it in ranges instead.` | An asynchronous load reads a file larger than one gibibyte whole. |
 | `The asset "<path>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` | The function `assets.bytesAsync` reads a file larger than one gibibyte whole. |
-| `The range of <count> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.` | The function `assets.bytesAsync` reads a range of more than one gibibyte of a file. |
+| `The range of <size> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.` | The function `assets.bytesAsync` reads a range of more than one gibibyte of a file. |
 | `The file of the asset "<path>" ended before its size, so it changed while the app read it.` | An asynchronous load or read finds fewer bytes than the size of its file. |
 | `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.` | The extension belongs to no asset type, and no type was given. |
 | `The asset type "<type>" does not exist. Load the asset with a type that the engine or a plugin of the app adds.` | The type argument names no asset type. |

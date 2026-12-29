@@ -171,7 +171,7 @@ local storage = require('haylen.storage')
 local talk = assets.load('dialogue/innkeeper.conversation')
 local state = talk:start('welcome')
 state:advance()
-storage.writeSlot('autosave', {innkeeper = state:save()}, {place = 'Inn'})
+storage.writeSlot('autosave', {innkeeper = state:save()}, {summary = {place = 'Inn'}})
 
 local saved = storage.readSlot('autosave')
 local resumed = saved and talk:restore(saved.innkeeper)

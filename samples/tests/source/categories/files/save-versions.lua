@@ -77,7 +77,7 @@ end
 function SaveVersions:writeOld()
     storage.removeSlot(kSlot)  -- Version 1 never writes over a slot of version 3.
     storage.setSaveVersion(1)
-    storage.writeSlot(kSlot, {items = {'axe', 'rope'}, hp = 3}, {title = 'Version 1'})
+    storage.writeSlot(kSlot, {items = {'axe', 'rope'}, hp = 3}, {summary = {title = 'Version 1'}})
     self:note('Wrote the slot as ' .. self:describe(kSlot) .. '.')
 end
 
@@ -102,7 +102,7 @@ end
 
 function SaveVersions:writeNew()
     storage.setSaveVersion(3)
-    storage.writeSlot(kSlot, {inventory = {'axe'}, stamina = 80, hp = 3}, {title = 'Version 3'})
+    storage.writeSlot(kSlot, {inventory = {'axe'}, stamina = 80, hp = 3}, {summary = {title = 'Version 3'}})
     self:note('Wrote the slot as ' .. self:describe(kSlot) .. '.')
 end
 
@@ -123,7 +123,7 @@ function SaveVersions:transfer()
         return
     end
     storage.removeSlot(kCopy)
-    storage.writeSlot(kCopy, {inventory = {}, stamina = 1}, {title = 'Other device'})
+    storage.writeSlot(kCopy, {inventory = {}, stamina = 1}, {summary = {title = 'Other device'}})
     local state = storage.importSlot(kCopy, bytes)
     self:note(string.format('Exported %d bytes. The other device saved the slot too, so it answered "%s" and holds %s.', #bytes, state, self:describe(kCopy)))
     state = storage.importSlot(kCopy, bytes, {policy = 'replace'})

@@ -100,7 +100,7 @@ TEST_F(Scene3DTest, LoadsItsModelsBehindALoadingViewAndEndsWithItsWorld) {
 
 // A load that the app gives up while its models stand already takes them away with its world, and the scene loads again later.
 TEST_F(Scene3DTest, LeavesNothingOfALoadThatEndsEarly) {
-    fixture.runLua("level = Level.new() cancellation = require('haylen').newCancellation() async.spawn(function() local _, _, failure = scene.preloadAsync(level, nil, {cancel = cancellation}):await() code = failure.code end)");
+    fixture.runLua("level = Level.new() cancellation = require('haylen').newCancellation() async.spawn(function() local _, _, failure = scene.preloadAsync(level, {cancel = cancellation}):await() code = failure.code end)");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(level.root ~= nil)") == "true"; }));
     fixture.runLua("cancellation:cancel()");
     fixture.frames(2);

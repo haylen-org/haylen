@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -126,9 +127,32 @@ int AssetsBinding::text(lua_State* L) {
     return 1;
 }
 
+std::optional<std::pair<std::uint64_t, std::size_t>> AssetsBinding::readRange(lua_State* L, int index) {
+    if (!lua_istable(L, index)) {
+        return std::nullopt;
+    }
+
+    const lua::Options fields = lua::Options::unchecked(L, index);
+    std::optional<std::uint64_t> offset;
+    std::optional<std::size_t> size;
+    fields.read("offset", offset);
+    fields.read("size", size);
+    if (!offset && !size) {
+        return std::nullopt;
+    }
+
+    return std::pair(offset.value_or(0), size.value_or(std::numeric_limits<std::size_t>::max()));
+}
+
 int AssetsBinding::bytes(lua_State* L) {
     const std::string_view path = lua::Stack::read<std::string_view>(L, 1);
-    const std::vector<std::uint8_t> data = lua_isnoneornil(L, 2) ? getAssets(L).bytes(path) : getAssets(L).bytes(path, lua::Stack::read<std::uint64_t>(L, 2), lua::Stack::read<std::size_t>(L, 3));
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {kRangeOptions});
+    }
+
+    const std::optional<std::pair<std::uint64_t, std::size_t>> range = readRange(L, 2);
+    const std::vector<std::uint8_t> data = range ? getAssets(L).bytes(path, range->first, range->second) : getAssets(L).bytes(path);
     lua_pushlstring(L, reinterpret_cast<const char*>(data.data()), data.size());
     return 1;
 }
@@ -137,9 +161,8 @@ int AssetsBinding::bytes(lua_State* L) {
 int AssetsBinding::bytesAsync(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const std::string path = lua::Stack::read<std::string>(L, 1);
-    const bool ranged = !lua_isnoneornil(L, 2) && !lua_istable(L, 2);
-    const int options = ranged ? 4 : 2;
-    lua::Promise::checkOptions(L, options);
+    lua::Promise::checkOptions(L, 2, kRangeOptions);
+    const std::optional<std::pair<std::uint64_t, std::size_t>> range = readRange(L, 2);
 
     const lua::Promise promise(engine);
     // clang-format off
@@ -148,13 +171,13 @@ int AssetsBinding::bytesAsync(lua_State* L) {
     };
     // clang-format on
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
-    if (ranged) {
-        engine.getAssets().bytesAsync(path, lua::Stack::read<std::uint64_t>(L, 2), lua::Stack::read<std::size_t>(L, 3), std::move(settle), cancellation->getLifetime());
+    if (range) {
+        engine.getAssets().bytesAsync(path, range->first, range->second, std::move(settle), cancellation->getLifetime());
     } else {
         engine.getAssets().bytesAsync(path, std::move(settle), cancellation->getLifetime());
     }
 
-    promise.tie(L, options, "assets.bytesAsync", [cancellation] { cancellation->end(); });
+    promise.tie(L, 2, "assets.bytesAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
 }
@@ -291,20 +314,13 @@ int AssetsBinding::defineGroup(lua_State* L) {
 
 // Starts loading a group and returns a promise that resolves with the list of failures. The optional function receives progress from 0 to 1 while its owner lives, and without an `owner` it takes the default owner, which in development is the module that preloads at its top level. The owner and the cancellation give the call up with its progress, while the group goes on loading for the other preloads that wait for it.
 int AssetsBinding::preload(lua_State* L) {
-    lua_settop(L, 3);
+    lua_settop(L, 2);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const std::string name = lua::Stack::read<std::string>(L, 1);
-
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TFUNCTION);
-    }
-
-    lua::Promise::checkOptions(L, 3);
-    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {lua::Promise::kTieOptions});
+    lua::Promise::checkOptions(L, 2, kPreloadOptions);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {lua::Promise::kTieOptions, kPreloadOptions});
     haylen::assets::Manager::GroupProgress onProgress;
-    if (lua_isfunction(L, 2)) {
-        const int owner = lua::Owners::pushOwner(L, fields);
-        auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
+    if (const std::shared_ptr<lua::Owners::Function> function = lua::Owners::readCallback(L, fields, "onProgress")) {
         lua_State* main = lua::Runtime::getMainThread(L);
         // clang-format off
         onProgress = [function, main](float fraction) {
@@ -325,7 +341,7 @@ int AssetsBinding::preload(lua_State* L) {
         promise.resolveWith([errors = std::move(errors)](lua_State* state) { lua::Stack::push(state, errors); });
     }, given->getLifetime());
     // clang-format on
-    promise.tie(L, 3, "assets.preloadAsync", [given] { given->end(); });
+    promise.tie(L, 2, "assets.preloadAsync", [given] { given->end(); });
     promise.push(L);
     return 1;
 }

@@ -21,7 +21,7 @@ end
 
 function Game:save()
     -- The last table is a summary, which a load menu shows without reading the whole save.
-    storage.writeSlot(self.slot, self.state, {coins = self.state.coins})
+    storage.writeSlot(self.slot, self.state, {summary = {coins = self.state.coins}})
 end
 
 function Game:update(dt)

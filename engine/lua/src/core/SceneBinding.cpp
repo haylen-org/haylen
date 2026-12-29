@@ -245,13 +245,17 @@ int SceneBinding::popToRoot(lua_State* L) {
     return 0;
 }
 
-// Starts loading a scene with `preloadAsync(scene, parameters, {owner, cancel})` and returns a promise that resolves with `true` once it loaded. A preload that the owner, the cancellation or `scene.clear` ends first unloads the scene and rejects with the code `cancelled`, and a failed load rejects with its error, which the event of the failed load reports too, so neither stops the app.
+// Starts loading a scene with `preloadAsync(scene, {parameters, owner, cancel})` and returns a promise that resolves with `true` once it loaded. A preload that the owner, the cancellation or `scene.clear` ends first unloads the scene and rejects with the code `cancelled`, and a failed load rejects with its error, which the event of the failed load reports too, so neither stops the app.
 int SceneBinding::preloadAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     static_cast<void>(lua::core::ScriptedScene::readProcessMode(L, 1));
     Request request;
-    request.change.parameters = lua::VariantConverter::read(L, 2);
-    lua::Promise::checkOptions(L, 3);
+    lua::Promise::checkOptions(L, 2, kPreloadOptions);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {lua::Promise::kTieOptions, kPreloadOptions}); fields && fields->push("parameters")) {
+        request.change.parameters = lua::VariantConverter::read(L, -1);
+        lua_pop(L, 1);
+    }
+
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::get(L, 1);
     const std::weak_ptr<lua::core::ScriptedScene> held = scene;
@@ -275,7 +279,7 @@ int SceneBinding::preloadAsync(lua_State* L) {
     lend(L, request);
     getClient(L).preload(haylen::scenes::SceneObject::lend(std::move(scene)), request.change);
     // clang-format off
-    promise.tie(L, 3, "scene.preloadAsync", [&engine, held] {
+    promise.tie(L, 2, "scene.preloadAsync", [&engine, held] {
         const std::shared_ptr<lua::core::ScriptedScene> preloaded = held.lock();
         const haylen::scenes::ScenesClient scenes = engine.findClient<haylen::scenes::ScenesClient>();
         if (!preloaded || !scenes.isPresent()) {

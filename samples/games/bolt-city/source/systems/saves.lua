@@ -19,7 +19,7 @@ function Saves.write(data, owner)
         return
     end
 
-    storage.writeSlotAsync(Saves.slot, data, {relays = data.story.index - 1}, {owner = owner}):catch(function(message)
+    storage.writeSlotAsync(Saves.slot, data, {summary = {relays = data.story.index - 1}, owner = owner}):catch(function(message)
         log.warning('The game was not saved: ' .. message)
     end)
 end

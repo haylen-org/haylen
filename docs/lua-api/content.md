@@ -203,16 +203,17 @@ print(string.format('%d files, %d shards open, %.1f KiB/s', stats.catalogFiles, 
 
 ### Bringing assets
 
-#### content.prefetchAsync(groupOrPaths, progress, options)
+#### content.prefetchAsync(groupOrPaths, options)
 
 Brings assets onto the device without loading them, and returns a promise that resolves to `true` once every one of them is there. A later `assets.load`, `assets.loadAsync` or preload of the group reads the bytes from the device at once and only then decodes the assets into memory, so prefetching costs storage and no memory.
 
 - The argument `groupOrPaths` is the name of a [preload group](assets.md#preload-groups), whose folders count with every asset in them, or a list of asset paths.
-- The optional `progress` function receives a table with `receivedBytes` and `totalBytes` as bytes arrive. When every asset is on the device already, it runs once with `1` of `1`.
+- The option `onProgress` receives a table with `receivedBytes` and `totalBytes` as bytes arrive. When every asset is on the device already, it runs once with `1` of `1`.
 - The optional `options` table takes the keys below, and any other key raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `onProgress` | `function(progress)` | none | Hears the bytes that arrived. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
@@ -225,9 +226,9 @@ local async = require('async')
 local content = require('haylen.content')
 
 async.spawn(function()
-    local done, err = content.prefetchAsync('asia', function(progress)
+    local done, err = content.prefetchAsync('asia', {onProgress = function(progress)
         print(progress.receivedBytes .. ' of ' .. progress.totalBytes .. ' bytes')
-    end):await()
+    end}):await()
     print(done and 'Asia is on the device.' or err)
 end)
 ```
@@ -305,20 +306,20 @@ async.spawn(function()
 end)
 ```
 
-#### content.downloadAsync(progress, options)
+#### content.downloadAsync(options)
 
 Installs the update that the last check found, checking first when none was found, and returns a promise. The promise resolves to `true` once the update is on the device, and it plays from the next start. When the channel offers nothing newer, the promise also resolves to `true` and nothing is installed, so `content.status()` reads `'ready'` only when an update waits. A call for an update that installs already, such as one that the engine started by itself, waits for that install, so the event `contentUpdateReady` arrives once for each update.
 
-The device must first have room for the download and a margin, or the promise rejects with `diskFull`. The `progress` function and the `options` work as in [`content.prefetchAsync`](#contentprefetchasyncgrouporpaths-progress-options), and a call that its owner or its cancellation gives up rejects with the message `The call "content.downloadAsync" was cancelled.` while the download goes on, since [`content.cancel`](#contentcancel) is what stops it. A download that stops resumes where it stopped the next time, and the content that plays never changes until the whole update is verified. Without a content server, or in development, it raises the errors of `content.checkAsync`.
+The device must first have room for the download and a margin, or the promise rejects with `diskFull`. The `options` work as in [`content.prefetchAsync`](#contentprefetchasyncgrouporpaths-options), and a call that its owner or its cancellation gives up rejects with the message `The call "content.downloadAsync" was cancelled.` while the download goes on, since [`content.cancel`](#contentcancel) is what stops it. A download that stops resumes where it stopped the next time, and the content that plays never changes until the whole update is verified. Without a content server, or in development, it raises the errors of `content.checkAsync`.
 
 ```lua
 local async = require('async')
 local content = require('haylen.content')
 
 async.spawn(function()
-    local done, err = content.downloadAsync(function(progress)
+    local done, err = content.downloadAsync({onProgress = function(progress)
         print(progress.receivedBytes .. ' of ' .. progress.totalBytes .. ' bytes')
-    end):await()
+    end}):await()
     if done and content.status() == 'ready' then
         print('The update plays from the next start.')
     elseif not done then

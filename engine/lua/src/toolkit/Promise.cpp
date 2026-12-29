@@ -18,13 +18,13 @@ namespace haylen::lua {
 
 Promise::Promise(haylen::core::Engine& engine) : promise(std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime())), call(std::make_shared<Cancellation::Call>()) {}
 
-void Promise::checkOptions(lua_State* L, int index) {
+void Promise::checkOptions(lua_State* L, int index, Table::FieldNames own) {
     if (lua_isnoneornil(L, index)) {
         return;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    Table::checkFields(L, index, {kTieOptions});
+    Table::checkFields(L, index, {kTieOptions, own});
     Cancellation::check(L, index);
 }
 

@@ -522,7 +522,7 @@ A large 3D world has no single moment to load or unload its groups. Its [cells](
 
 The `load` hook of a scene runs before the scene enters, as a task that can await promises. The call `context:preloadAsync(groups)` loads groups as part of it. The load waits for every group, the progress of each group folds into the progress of the load that loading views show, and an asset that fails fails the load. With content that downloads, the same call first brings the assets of the groups that are not on the device. So a scene never knows whether its bytes shipped with the app, arrived earlier, came from a store or download now, as the [optional region](#an-optional-region) shows.
 
-The function `scene.preloadAsync(scene, parameters)` runs the `load` hook of a scene in the background without changing the stack. So the next area loads, and downloads what it lacks, while the player is still in the current one. A later `push` or `replace` of that scene is instant, or waits only for the rest of its load.
+The function `scene.preloadAsync(scene, {parameters = parameters})` runs the `load` hook of a scene in the background without changing the stack. So the next area loads, and downloads what it lacks, while the player is still in the current one. A later `push` or `replace` of that scene is instant, or waits only for the rest of its load.
 
 ```lua
 -- The file `source/scenes/map.lua`.
@@ -623,7 +623,7 @@ An app without a server ships its whole release, every delivery included. So eve
 
 ### Downloading without loading
 
-The function [`content.prefetchAsync(group)`](../lua-api/content.md#contentprefetchasyncgrouporpaths-progress-options) brings the bytes of a group, or of a list of assets, onto the device without decoding them. So the next area downloads while the player keeps playing, and it costs storage and no memory. A later preload of the group reads the bytes from the device at once and only decodes.
+The function [`content.prefetchAsync(group)`](../lua-api/content.md#contentprefetchasyncgrouporpaths-options) brings the bytes of a group, or of a list of assets, onto the device without decoding them. So the next area downloads while the player keeps playing, and it costs storage and no memory. A later preload of the group reads the bytes from the device at once and only decodes.
 
 ```lua
 -- The file `source/scenes/europe.lua`.
@@ -634,9 +634,9 @@ local europe = {}
 
 function europe:enter()
     haylen.spawn(function()
-        local done, err = content.prefetchAsync('asia', function(progress)
+        local done, err = content.prefetchAsync('asia', {owner = self, onProgress = function(progress)
             self.asiaProgress = progress.receivedBytes / math.max(progress.totalBytes, 1)
-        end, {owner = self}):await()
+        end}):await()
         if not done then
             print('Asia downloads when the player goes there: ' .. err)
         end
