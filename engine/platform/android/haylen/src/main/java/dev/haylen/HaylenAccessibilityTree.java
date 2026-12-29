@@ -420,6 +420,14 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         return latest.getVirtualIdOfView(nativeView);
     }
 
+    // Tells the services that the element whose node shows the native view gained or lost it, since they keep the node that they read before.
+    void updateView(long nativeView) {
+        Integer virtualId = latest.getVirtualIdOfView(nativeView);
+        if (virtualId != null) {
+            invalidateVirtualView(virtualId);
+        }
+    }
+
     // Serves the elements of the GUIs on an output on the surface of its presentation, which takes the hover of a finger that explores it, until the presentation goes. The engine hands the elements of an output once its surface came, so the tree is there before them.
     static HaylenAccessibilityTree attachOutput(int number, View view) {
         HaylenAccessibilityTree tree = new HaylenAccessibilityTree(view, new Elements(), number);

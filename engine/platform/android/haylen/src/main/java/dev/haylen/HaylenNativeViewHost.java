@@ -237,7 +237,19 @@ final class HaylenNativeViewHost extends FrameLayout {
         }
 
         // A view of the `texture` mode stays visible without showing, since Android draws no view that hides, so its picture keeps up with it.
-        setVisibility(value.visible() || texture ? VISIBLE : INVISIBLE);
+        int visibility = value.visible() || texture ? VISIBLE : INVISIBLE;
+        if (getVisibility() != visibility) {
+            setVisibility(visibility);
+            tellTree();
+        }
+    }
+
+    // The tree of the surface holds the view only while it shows, which changes without a change of an element.
+    private void tellTree() {
+        HaylenAccessibilityTree tree = layer.accessibilityTree();
+        if (tree != null) {
+            tree.updateView(request.id());
+        }
     }
 
     // The linear part of the transform is a turn after a scale along each axis, since the GUI turns and scales its nodes, and its translation moves the origin of the node.
@@ -361,6 +373,7 @@ final class HaylenNativeViewHost extends FrameLayout {
         getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener);
         if (getParent() == layer) {
             layer.removeHost(this);
+            tellTree();
         }
 
         if (view != null) {
