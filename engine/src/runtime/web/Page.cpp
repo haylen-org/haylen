@@ -143,7 +143,7 @@ std::optional<std::string> Page::refuseMouseMode(Window::MouseMode value) {
     return std::format("A browser keeps no pointer inside a page, so the mouse cannot take the mode \"{}\".", Window::mouseModeName(value));
 }
 
-void Page::setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback) {
+void Page::writeClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback) {
     haylen_js_write_clipboard(awaitGatedCall(withoutText(std::move(callback))), std::string(text).c_str());
 }
 

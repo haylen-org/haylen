@@ -422,7 +422,7 @@ void TextEditor::end(Context& context) {
 // The changes of every edit wait for the view, which takes them before it lays the document out again.
 void TextEditor::note(Context& context, text::Editing::Result result) {
     if (result.copied) {
-        context.getBackend().getSystem().setClipboard(*result.copied, {});
+        context.getBackend().getSystem().writeClipboard(*result.copied, {});
     }
 
     if (!result.isChanged()) {

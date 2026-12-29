@@ -136,7 +136,7 @@ FieldAnswer FieldEditor::press(const Press& press, platform::System& system, dou
     const std::string clipboard = binding->command == Command::Paste ? system.getClipboard() : std::string();
     const text::Editing::Result result = editing.run(binding->command, binding->extend, {.clipboard = clipboard, .time = time});
     if (result.copied) {
-        system.setClipboard(*result.copied, {});
+        system.writeClipboard(*result.copied, {});
     }
 
     return answer(result);

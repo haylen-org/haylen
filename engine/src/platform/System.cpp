@@ -71,7 +71,7 @@ void System::readClipboard(std::function<void(SystemAnswer answer, std::string t
     clipboard.readText(ContractClipboard::make(std::move(reply)));
 }
 
-void System::setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
+void System::writeClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
     std::function<void(SystemAnswer)> reply = awaitAnswer(std::move(callback), std::move(owner));
     if (!clipboard.isPresent()) {
         reply({.state = SystemAnswer::State::Unsupported, .message = std::string(ClipboardClient::kAbsent)});

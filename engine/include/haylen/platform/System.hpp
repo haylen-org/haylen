@@ -125,7 +125,7 @@ class System final {
     void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback, core::Lifetime owner = {});
 
     // Puts the text on the clipboard of the system and calls back at a later pump with `Granted` once it got there, or with `Denied` or `Unsupported` and the sentence that says why. A browser refuses a page outside a secure context or without a recent input of the person, such as a click or a key. The end of the owner drops the answer, and the text still reaches the clipboard.
-    void setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner = {});
+    void writeClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner = {});
 
     // Reads the licenses of what the app ships, the ones of its plugins included, for a screen that shows its credits, and calls back at a later pump with the whole list in the order of the notices, or with no license and the reason: the code `unsupported` where the platform hands the app no file of its notices, and `failed` when a file is missing or did not download. The end of the owner drops the answer.
     void readLicenses(std::function<void(core::Result<std::vector<License>> licenses)> callback, core::Lifetime owner = {});

@@ -173,7 +173,7 @@ class Device : public NativeWindow {
     }
 
     // The clipboard keeps the text unless its answer refuses it, the way a browser refuses a page, and answers at once.
-    void setClipboard(std::string_view value, const std::function<void(SystemAnswer answer)>& callback);
+    void writeClipboard(std::string_view value, const std::function<void(SystemAnswer answer)>& callback);
     [[nodiscard]] std::string getClipboard() const {
         return clipboard;
     }
@@ -416,7 +416,7 @@ class Device : public NativeWindow {
         .motion = [this](input::GamepadMotion::Sensors sensors) { gamepadMotion = sensors; },
         .rumble = [this](std::size_t index, float low, float high, float seconds) { rumbles.push_back({.index = index, .low = low, .high = high, .seconds = seconds}); }}};
     ClipboardService clipboardService{{
-        .write = [this](std::string_view value, const std::function<void(SystemAnswer answer)>& callback) { setClipboard(value, callback); },
+        .write = [this](std::string_view value, const std::function<void(SystemAnswer answer)>& callback) { writeClipboard(value, callback); },
         .text = [this] { return getClipboard(); },
         .read = [this](const std::function<void(SystemAnswer answer, std::string text)>& callback) { callback(clipboardAnswer, clipboardAnswer.state == SystemAnswer::State::Granted ? clipboard : std::string()); }}};
     OutputsService outputsService{{

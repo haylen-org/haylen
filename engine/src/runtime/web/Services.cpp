@@ -246,7 +246,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
         .round = [] { return false; },
         .ambient = [] { return Ambient{}; }});
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{
-        .write = [page](std::string_view text, std::function<void(SystemAnswer answer)> callback) { page->setClipboard(text, std::move(callback)); },
+        .write = [page](std::string_view text, std::function<void(SystemAnswer answer)> callback) { page->writeClipboard(text, std::move(callback)); },
         .text = &Page::getClipboard,
         .read = [page](std::function<void(SystemAnswer answer, std::string text)> callback) { page->readClipboard(std::move(callback)); }});
     // clang-format on

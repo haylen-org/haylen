@@ -734,7 +734,7 @@ TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiAtARightClickWhereTheSystemHasNone)
     EXPECT_EQ(getLastEvent(), R"(name:change {"value":""})");
 
     // A line break becomes a space in a field of one line, as it does with the paste of the keys.
-    fixture.device().setClipboard("Blue\nwhale", [](haylen::platform::SystemAnswer) {});
+    fixture.device().writeClipboard("Blue\nwhale", [](haylen::platform::SystemAnswer) {});
     click(end, haylen::input::MouseButton::Right);
     click(findElement("Paste").bounds.getCenter());
     EXPECT_TRUE(getInput().isEditing());
@@ -793,7 +793,7 @@ TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiOverTheWordAFingerHolds) {
     EXPECT_EQ(getPublished().selectionEnd, 3);
     EXPECT_LE(findElement("Paste").bounds.getBottom(), getPublished().bounds.y);
 
-    fixture.device().setClipboard("Blue", [](haylen::platform::SystemAnswer) {});
+    fixture.device().writeClipboard("Blue", [](haylen::platform::SystemAnswer) {});
     fixture.device().setClipboardAnswer({.state = haylen::platform::SystemAnswer::State::Denied, .message = "The person refused the paste."});
     const haylen::math::Vec2 paste = findElement("Paste").bounds.getCenter();
     send({.type = haylen::platform::Event::Type::TouchBegan, .touches = {{{.id = 2, .position = paste, .changed = true}}}, .touchCount = 1});

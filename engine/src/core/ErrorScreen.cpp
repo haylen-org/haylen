@@ -177,7 +177,7 @@ math::Vec2 ErrorScreen::toCanvas(math::Vec2 framebufferPoint) const {
 
 void ErrorScreen::copyReport() {
     // clang-format off
-    engine.getSystem().setClipboard(report, [last = std::weak_ptr<Copy>(copy)](const platform::SystemAnswer& answer) {
+    engine.getSystem().writeClipboard(report, [last = std::weak_ptr<Copy>(copy)](const platform::SystemAnswer& answer) {
         const bool copied = answer.state == platform::SystemAnswer::State::Granted;
         if (!copied) {
             Log::warning("The report of the error stays off the clipboard. {}", answer.message);

@@ -482,7 +482,7 @@ The function `engine.getSystem()` returns the `haylen::platform::System` of the 
 | `getLanguages()` | The languages that the person prefers, most preferred first, in their canonical form. |
 | `getClipboard()` | The text on the clipboard for a paste of the person into a field of the UI. |
 | `readClipboard(callback, owner)` | Reads the text on the clipboard for the app and calls back on the frame thread, at a later frame, with a `haylen::platform::SystemAnswer` of `haylen/platform/SystemAnswer.hpp` and the text. The state of the answer is `Granted`, or `Denied` or `Unsupported` with the sentence in `message`. |
-| `setClipboard(text, callback, owner)` | Puts the text on the clipboard and calls back at a later frame with a `SystemAnswer`. |
+| `writeClipboard(text, callback, owner)` | Puts the text on the clipboard and calls back at a later frame with a `SystemAnswer`. |
 
 Each callback may be empty when the caller does not want the answer, which then reaches nobody. The owner is a `core::Lifetime`, which a call may leave out, and an owner that ended hears no answer.
 
@@ -491,7 +491,7 @@ The function `graphics::Device::getAdapterName()` names the GPU on its own.
 ```cpp
 const haylen::platform::SystemInfo& info = engine.getSystem().getInfo();
 haylen::core::Log::info("Running on {} with {} cores", haylen::platform::SystemInfo::osName(info.os), info.cpuCores);
-engine.getSystem().setClipboard(info.deviceModel, [](haylen::platform::SystemAnswer answer) {
+engine.getSystem().writeClipboard(info.deviceModel, [](haylen::platform::SystemAnswer answer) {
     haylen::core::Log::info("The copy {}", answer.state == haylen::platform::SystemAnswer::State::Granted ? "landed" : answer.message);
 });
 ```

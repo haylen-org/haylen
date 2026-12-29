@@ -453,7 +453,7 @@ TEST_F(TextFieldTest, CopiesAndPastesThroughTheClipboardOfTheSystem) {
     press(input::Key::C, 0, shortcut);
     EXPECT_EQ(fixture.device().getClipboard(), "Copy me");
 
-    fixture.device().setClipboard("Pasted", [](platform::SystemAnswer) {});
+    fixture.device().writeClipboard("Pasted", [](platform::SystemAnswer) {});
     events.clear();
     press(input::Key::V, 0, shortcut);
     ASSERT_FALSE(events.empty());

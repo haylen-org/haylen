@@ -64,7 +64,7 @@ class Page final {
     void setRawMouse(bool value) const;
 
     // The other calls that a browser may gate: the writes and reads of its clipboard, the request to see every screen and the lock of the orientation, which browsers allow only where the Screen Orientation API does, usually on a fullscreen page of a phone.
-    void setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback);
+    void writeClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback);
     void readClipboard(std::function<void(SystemAnswer answer, std::string text)> callback);
     void requestEveryScreen(std::function<void(SystemAnswer answer)> callback);
     void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);

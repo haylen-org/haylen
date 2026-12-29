@@ -330,7 +330,7 @@ void EditableText::end(Context& context) {
 
 void EditableText::note(Context& context, const text::Editing::Result& result) {
     if (result.copied) {
-        context.getBackend().getSystem().setClipboard(*result.copied, {});
+        context.getBackend().getSystem().writeClipboard(*result.copied, {});
     }
 
     if (!result.isChanged()) {

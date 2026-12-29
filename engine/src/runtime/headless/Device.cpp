@@ -110,7 +110,7 @@ bool Device::refresh() {
     return true;
 }
 
-void Device::setClipboard(std::string_view value, const std::function<void(SystemAnswer answer)>& callback) {
+void Device::writeClipboard(std::string_view value, const std::function<void(SystemAnswer answer)>& callback) {
     if (clipboardAnswer.state == SystemAnswer::State::Granted) {
         clipboard = value;
     }

@@ -88,7 +88,7 @@ int SystemBinding::timeZone(lua_State* L) {
 }
 
 // Returns a promise that resolves on a later frame with the text on the clipboard.
-int SystemBinding::clipboard(lua_State* L) {
+int SystemBinding::readClipboard(lua_State* L) {
     lua::Promise::checkOptions(L, 1);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -102,14 +102,14 @@ int SystemBinding::clipboard(lua_State* L) {
 }
 
 // Returns a promise that resolves on a later frame once the text reached the clipboard. A write that the owner or the cancellation gives up may still reach the clipboard, since the system cannot take it back.
-int SystemBinding::setClipboard(lua_State* L) {
+int SystemBinding::writeClipboard(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const auto text = lua::Stack::read<std::string_view>(L, 1);
     lua::Promise::checkOptions(L, 2);
 
     const lua::Promise promise(engine);
     if (promise.begin(L, 2, "system.writeClipboardAsync")) {
-        engine.getSystem().setClipboard(text, [&engine, promise](haylen::platform::SystemAnswer answer) { SystemAnswerBinding::settle(engine, promise, answer); });
+        engine.getSystem().writeClipboard(text, [&engine, promise](haylen::platform::SystemAnswer answer) { SystemAnswerBinding::settle(engine, promise, answer); });
     }
 
     promise.push(L);
@@ -152,8 +152,8 @@ int SystemBinding::open(lua_State* L) {
         {"thermalState", &lua::Binding::native<&thermalState>},
         {"timeZone", &lua::Binding::native<&timeZone>},
         {"languages", &lua::Binding::native<&languages>},
-        {"readClipboardAsync", &lua::Binding::native<&clipboard>},
-        {"writeClipboardAsync", &lua::Binding::native<&setClipboard>},
+        {"readClipboardAsync", &lua::Binding::native<&readClipboard>},
+        {"writeClipboardAsync", &lua::Binding::native<&writeClipboard>},
         {"licensesAsync", &lua::Binding::native<&licenses>},
         {nullptr, nullptr},
     });

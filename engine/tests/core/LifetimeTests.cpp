@@ -213,7 +213,7 @@ TEST(LifetimeTest, EndsTheAnswersOfTheCallsOfTheEngine) {
         engine.getWindow().setKeepScreenOn(true, hear("keepScreenOn"), owner);
         engine.getWindow().setFullscreen(true, hear("fullscreen"), owner);
         engine.getDisplays().requestEveryScreen(hear("everyScreen"), owner);
-        engine.getSystem().setClipboard("Island", hear("setClipboard"), owner);
+        engine.getSystem().writeClipboard("Island", hear("writeClipboard"), owner);
         engine.getSystem().readClipboard([&heard](const platform::SystemAnswer&, const std::string&) { heard.insert("readClipboard"); }, owner);
         engine.captureScreen([&heard](const core::Result<graphics::Image>&) { heard.insert("captureScreen"); }, owner);
         engine.getContent().acquire({}, {}, [&heard](const core::Result<void, content::Error>&) { heard.insert("acquire"); }, owner);

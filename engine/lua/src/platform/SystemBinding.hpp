@@ -26,8 +26,8 @@ class SystemBinding final {
     static int thermalState(lua_State* L);
     static int timeZone(lua_State* L);
     static int languages(lua_State* L);
-    static int clipboard(lua_State* L);
-    static int setClipboard(lua_State* L);
+    static int readClipboard(lua_State* L);
+    static int writeClipboard(lua_State* L);
     static int licenses(lua_State* L);
     static int open(lua_State* L);
 };

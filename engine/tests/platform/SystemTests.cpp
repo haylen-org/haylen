@@ -305,13 +305,13 @@ TEST_F(SystemTest, WritesAndReadsTheClipboardWithAnswersOnALaterFrame) {
     test::EngineFixture fixture;
     System& system = fixture.engine().getSystem();
     std::vector<std::string> answers;
-    system.setClipboard("Island seed: 184467", [&answers](SystemAnswer answer) { answers.emplace_back(core::EnumNames<SystemAnswer::State>::name(answer.state)); });
+    system.writeClipboard("Island seed: 184467", [&answers](SystemAnswer answer) { answers.emplace_back(core::EnumNames<SystemAnswer::State>::name(answer.state)); });
     system.readClipboard([&answers](SystemAnswer answer, std::string text) { answers.push_back(std::string(core::EnumNames<SystemAnswer::State>::name(answer.state)) + " " + text); });
     EXPECT_EQ(system.getClipboard(), "Island seed: 184467");
 
     // A refused write leaves the clipboard as it was, the way a browser refuses a page without a recent input of the person, and a refused read brings no text.
     fixture.device().setClipboardAnswer({.state = SystemAnswer::State::Denied, .message = "The person has not allowed the app to read the clipboard."});
-    system.setClipboard("Refused", [&answers](SystemAnswer answer) { answers.emplace_back(core::EnumNames<SystemAnswer::State>::name(answer.state)); });
+    system.writeClipboard("Refused", [&answers](SystemAnswer answer) { answers.emplace_back(core::EnumNames<SystemAnswer::State>::name(answer.state)); });
     system.readClipboard([&answers](SystemAnswer answer, std::string text) { answers.push_back(std::string(core::EnumNames<SystemAnswer::State>::name(answer.state)) + " " + text); });
     EXPECT_TRUE(answers.empty());
 
