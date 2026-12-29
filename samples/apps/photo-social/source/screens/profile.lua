@@ -68,7 +68,7 @@ function Profile:tree()
         end,
         onChange = function(event)
             if event.part == 'section' then
-                self.section = event.value
+                self.section = event.selected
                 self:showGrid()
             end
         end,

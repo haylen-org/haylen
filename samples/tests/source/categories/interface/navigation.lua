@@ -204,11 +204,12 @@ function Navigation:enter()
     self.tabs = ui.newNavigationTabs{gui = self.gui, id = 'middle', owner = self, tabs = {
         {id = 'places', root = function() return Places(self) end},
         {id = 'messages', root = function() return Messages(self) end},
-    }, onChange = function(event)
+    }}
+    self.tabs:on('change', function(event)
         self.gui:set('tab-' .. event.previous, {variant = 'toolbar'})
         self.gui:set('tab-' .. event.selected, {variant = 'primary'})
         self:showState()
-    end}
+    end, {owner = self})
     self:showState()
 end
 

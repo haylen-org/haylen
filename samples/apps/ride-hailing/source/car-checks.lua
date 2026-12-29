@@ -277,10 +277,10 @@ end
 function CarChecks.checkDraws(display)
     local views = display.views
     local outputs = {
-        {id = 0, shown = true, scale = 2, appearance = 'dark', target = graphics.newRenderTarget(1600, 960), workArea = {x = 300, y = 0, width = 500, height = 480}},
-        {id = 0, shown = true, scale = 2, appearance = 'dark', target = graphics.newRenderTarget(560, 480), workArea = {x = 0, y = 0, width = 280, height = 240}},
-        {id = 0, shown = true, scale = 3, appearance = 'dark', target = graphics.newRenderTarget(900, 600), workArea = {x = 0, y = 40, width = 300, height = 160}},
-        {id = 0, shown = true, scale = 1, appearance = 'dark', target = graphics.newRenderTarget(1280, 720), workArea = {x = 120, y = 0, width = 1160, height = 720}},
+        {id = 0, shown = true, pixelDensity = 2, appearance = 'dark', target = graphics.newRenderTarget(1600, 960), workArea = {x = 300, y = 0, width = 500, height = 480}},
+        {id = 0, shown = true, pixelDensity = 2, appearance = 'dark', target = graphics.newRenderTarget(560, 480), workArea = {x = 0, y = 0, width = 280, height = 240}},
+        {id = 0, shown = true, pixelDensity = 3, appearance = 'dark', target = graphics.newRenderTarget(900, 600), workArea = {x = 0, y = 40, width = 300, height = 160}},
+        {id = 0, shown = true, pixelDensity = 1, appearance = 'dark', target = graphics.newRenderTarget(1280, 720), workArea = {x = 120, y = 0, width = 1160, height = 720}},
     }
     assert(#views == #outputs, 'The car display, the Dashboard and the instrument cluster of CarPlay and the car display of Android Auto must each have a map.')
     for index, view in ipairs(views) do

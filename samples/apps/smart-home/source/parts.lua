@@ -119,7 +119,7 @@ function Parts.thermostat(home, size)
         },
         Parts.segments{id = 'mode', accessibilityLabel = 'Climate mode', selected = home.climate.mode,
             items = {{id = 'heat', text = 'Heat'}, {id = 'cool', text = 'Cool'}, {id = 'auto', text = 'Auto'}, {id = 'off', text = 'Off'}},
-            onChange = function(event) home:setClimateMode(event.value) end},
+            onChange = function(event) home:setClimateMode(event.selected) end},
     }
 end
 

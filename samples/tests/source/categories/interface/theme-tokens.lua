@@ -138,7 +138,7 @@ function ThemeTokens:controls()
         -- Large text leaves the segments of a narrow column too little width, so a combo box offers the same choices.
         local picker = layout.stacks() and ui.combo or ui.segmentedControl
         return ui.formField{label = label, picker{id = id, items = shown, selected = values[id], onChange = function(event)
-            values[id] = event.value
+            values[id] = event.selected
             self:apply()
         end}}
     end

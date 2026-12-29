@@ -225,7 +225,7 @@ function Page:security()
                     ui.column{gap = 2, grow = 1, ui.label{text = 'Alarm', font = 'heading'}, Parts.caption('', 'alarm-state')},
                 },
                 Parts.segments{id = 'alarm', items = alarms, selected = home.alarm, accessibilityLabel = 'Alarm mode', onChange = function(event)
-                    home.alarm = event.value
+                    home.alarm = event.selected
                     home:customize()
                 end},
             },
