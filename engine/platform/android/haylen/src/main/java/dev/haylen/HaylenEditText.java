@@ -75,6 +75,8 @@ final class HaylenEditText extends EditText {
         setBackground(null);
         setPadding(0, 0, 0, 0);
         setFocusable(false);
+        // An editor counts as painted over the app only while it edits, since `Editor` hands the input method its changes as it draws.
+        setWillNotDraw(true);
         addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
@@ -128,6 +130,7 @@ final class HaylenEditText extends EditText {
         setContent(value);
         limit(value);
         editing = true;
+        setWillNotDraw(false);
         setFocusable(true);
         setFocusableInTouchMode(true);
         requestFocus();
@@ -165,6 +168,7 @@ final class HaylenEditText extends EditText {
     void release() {
         editing = false;
         setFocusable(false);
+        setWillNotDraw(true);
     }
 
     // Lets the field go and closes the keyboard, once no field edits.
@@ -172,6 +176,7 @@ final class HaylenEditText extends EditText {
         editing = false;
         methods.hideSoftInputFromWindow(getWindowToken(), 0);
         setFocusable(false);
+        setWillNotDraw(true);
     }
 
     // Lets the field being edited go, as the back button does, and returns whether a field was being edited.
