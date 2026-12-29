@@ -43,6 +43,9 @@ class FramebufferCache final {
     // The framebuffer of the attachments, made and checked when it is new. It throws `std::runtime_error` when OpenGL cannot draw into the set.
     [[nodiscard]] Gl::Uint get(const Key& key, std::string_view label);
 
+    // Whether a framebuffer takes the layers of an array texture for the views, since a driver may name the extension of passes of several views and attach nothing, such as the translator of the Android emulator.
+    [[nodiscard]] bool takesViews(int views);
+
     // Deletes the framebuffers that hold the image.
     void forgetImage(std::uint64_t image);
 

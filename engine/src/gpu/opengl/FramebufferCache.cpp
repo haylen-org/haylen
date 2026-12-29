@@ -28,6 +28,25 @@ Gl::Uint FramebufferCache::get(const Key& key, std::string_view label) {
     return framebuffer;
 }
 
+bool FramebufferCache::takesViews(int views) {
+    Gl::Uint texture = 0;
+    gl.genTextures(1, &texture);
+    state.bindTexture(0, Gl::kTexture2dArray, texture);
+    gl.texStorage3D(Gl::kTexture2dArray, 1, Gl::kRgba8, 1, 1, views);
+
+    Gl::Uint framebuffer = 0;
+    gl.genFramebuffers(1, &framebuffer);
+    state.bindDrawFramebuffer(framebuffer);
+    attach(Gl::kColorAttachment0, {.name = texture, .target = Gl::kTexture2dArray, .views = views});
+    const bool complete = gl.checkFramebufferStatus(Gl::kDrawFramebuffer) == Gl::kFramebufferComplete;
+
+    gl.deleteFramebuffers(1, &framebuffer);
+    state.forgetFramebuffer(framebuffer);
+    gl.deleteTextures(1, &texture);
+    state.forgetTexture(texture);
+    return complete;
+}
+
 void FramebufferCache::attach(Gl::Enum point, const Attachment& attachment) {
     if (attachment.views != 1) {
         gl.framebufferTextureMultiview(Gl::kDrawFramebuffer, point, attachment.name, attachment.mipLevel, attachment.layer, attachment.views);

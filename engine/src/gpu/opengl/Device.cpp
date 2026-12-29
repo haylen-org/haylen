@@ -230,8 +230,8 @@ void Device::readCapabilities() {
     capabilities.cubeArrays = features.cubeArrays;
     capabilities.depthLayers = depthLayers;
     capabilities.imageViews = features.textureView;
-    capabilities.multiview = features.multiview;
-    capabilities.multiviewFaces = features.multiview;
+    capabilities.multiview = features.multiview && framebuffers.takesViews(kMultiviewViews);
+    capabilities.multiviewFaces = capabilities.multiview;
     capabilities.multisampledTextures = features.multisampledTextures;
     capabilities.colorlessFragmentDepth = colorlessFragmentDepth;
     capabilities.depthReadsBesideComparisons = depthReadsBesideComparisons;
