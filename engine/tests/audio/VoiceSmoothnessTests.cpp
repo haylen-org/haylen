@@ -3,10 +3,15 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <memory>
+#include <numbers>
+#include <utility>
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
+#include "haylen/audio/Effect.hpp"
 #include "haylen/audio/Mixer.hpp"
 
 namespace haylen::audio {
@@ -15,6 +20,40 @@ namespace haylen::audio {
 class VoiceSmoothnessTest : public MixerFixture {
   protected:
     static constexpr std::size_t kBlock = 480;
+
+    // Runs an action on the mixing thread while a block is being mixed, the way the frame thread of an app acts beside the audio thread.
+    class Interrupter final : public Effect {
+      public:
+        explicit Interrupter(std::function<void()> value) : action(std::move(value)) {}
+
+        [[nodiscard]] float getTail() const noexcept override {
+            return 0.0F;
+        }
+
+      private:
+        void prepare(std::uint32_t, std::uint32_t count) override {
+            channels = count;
+        }
+
+        void process(const float* input, float* output, std::uint32_t frames) noexcept override {
+            std::copy_n(input, static_cast<std::size_t>(frames) * channels, output);
+            if (armed) {
+                armed = false;
+                action();
+            }
+        }
+
+        std::function<void()> action;
+        std::uint32_t channels = 0;
+
+      public:
+        bool armed = false;
+    };
+
+    // The largest step that the samples of a sine take by themselves.
+    [[nodiscard]] static float getSineStep(float frequency, float amplitude) {
+        return amplitude * 2.0F * std::numbers::pi_v<float> * frequency / static_cast<float>(kRate);
+    }
 
     [[nodiscard]] static float findLargestStep(const std::vector<float>& samples) {
         float step = 0.0F;
@@ -48,6 +87,25 @@ TEST_F(VoiceSmoothnessTest, GlidesTheVolumeAndThePan) {
     peak(4800);
     EXPECT_LT(findLargestStep(renderFrames([this, voice](float share) { mixer.setPan(voice, share); })), 0.0001F);
     EXPECT_NEAR(peak(kBlock), 0.5F, 0.001F) << "The right channel keeps the volume of the voice.";
+}
+
+// The pause falls while a block is being mixed, as it does on a device that is busy most of the time.
+TEST_F(VoiceSmoothnessTest, FadesAVoiceThatStopsWhileABlockIsMixed) {
+    const Sound sine = makeSine(200.0F);
+    float largest = 0.0F;
+    for (int attempt = 0; attempt < 40; ++attempt) {
+        Mixer::VoiceId voice = 0;
+        const auto interrupter = std::make_shared<Interrupter>([this, &voice] { mixer.setPaused(voice, true); });
+        voice = mixer.play(sine, {.loop = true, .effects = {interrupter}});
+        peak(kBlock + static_cast<std::size_t>(attempt) * 7);
+        interrupter->armed = true;
+        largest = std::max(largest, findLargestStep(renderLeft(kBlock * 6)));
+        EXPECT_EQ(peak(kBlock), 0.0F);
+        mixer.stop(voice);
+        mixer.update(0.0F);
+    }
+
+    EXPECT_LT(largest, getSineStep(200.0F, 0.5F) + 0.003F);
 }
 
 } // namespace haylen::audio

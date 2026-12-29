@@ -26,6 +26,9 @@ class EffectChain final {
     // Places an effect of the mixer itself after its other effects of this kind and before every effect of the chain, such as the high shelf or the speaker panner of a positional voice, which the list of effects leaves out and which stays until the chain ends.
     void addLeading(std::shared_ptr<Effect> effect);
 
+    // Takes such an effect out of the chain again, whose place its source closes, once the mixing thread is done with it.
+    void removeLeading(const Effect& effect);
+
     // Lets every effect go from the chain and from the node graph of its mixer and returns the effects of the list, so a mixer that builds its graph again adds them to new chains. The source stays unconnected, as when the chain ends.
     [[nodiscard]] std::vector<std::shared_ptr<Effect>> release();
 

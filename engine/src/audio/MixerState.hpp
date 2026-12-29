@@ -116,7 +116,7 @@ struct MixerState {
         Send zoneSend{};
         std::unique_ptr<SendSplitter> splitter;
 
-        // The volume and the balance as the mix hears them, which the effects of the voice own.
+        // The volume, the balance and the fades as the mix hears them, which the effects of the voice own.
         VoiceLevel* level = nullptr;
 
         // The high shelf that muffles a positional voice, which the first spatial mix that lowers the highs places at the head of the effects of the voice, which own it.
@@ -192,7 +192,7 @@ struct MixerState {
     MixerState(const MixerState&) = delete;
     MixerState& operator=(const MixerState&) = delete;
 
-    [[nodiscard]] static ma_uint64 toMilliseconds(float seconds);
+    [[nodiscard]] std::uint32_t toFrames(float seconds) const;
     [[nodiscard]] static std::uint8_t toHold(Mixer::PauseReason reason) noexcept;
 
     // The volume that the fader of a bus reaches, its own volume, lowered on the master bus while the mixer ducks under the player of a request of the audio session.
@@ -230,8 +230,8 @@ struct MixerState {
     // Makes the group of the bus under its parent in the engine and chains its effects.
     void connect(Bus& bus);
 
-    // Makes the sound of the voice in the engine from its source, on its bus.
-    void connect(Voice& voice);
+    // Makes the sound of the voice in the engine from its source, on its bus, whose level opens from silence over the seconds.
+    void connect(Voice& voice, float fadeInSeconds);
 
     // Creates a voice on the bus of the options with their volume, pan, pitch, emitter and process mode, which `start` gives a source.
     [[nodiscard]] std::unique_ptr<Voice> createVoice(const Mixer::PlayOptions& options);

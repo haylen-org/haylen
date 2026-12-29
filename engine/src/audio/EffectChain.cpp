@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -71,6 +72,17 @@ void EffectChain::addLeading(std::shared_ptr<Effect> effect) {
     ma_node_attach_output_bus(getHead(), 0, nodeOf(*effect), 0);
     effect->attached = true;
     leading.push_back(std::move(effect));
+}
+
+void EffectChain::removeLeading(const Effect& effect) {
+    const auto found = std::ranges::find(leading, &effect, &std::shared_ptr<Effect>::get);
+    ma_node* const previous = found == leading.begin() ? source : nodeOf(**std::prev(found));
+    const auto following = std::next(found);
+    ma_node* const first = effects.empty() ? destination : nodeOf(*effects.front());
+    ma_node* const next = following == leading.end() ? first : nodeOf(**following);
+    ma_node_attach_output_bus(previous, 0, next, 0);
+    ma_node_detach_output_bus(nodeOf(effect), 0);
+    leading.erase(found);
 }
 
 // The nodes go with the graph they joined, so every effect makes its node again in the graph of the next chain it joins.

@@ -16,7 +16,9 @@
 
 namespace haylen::audio {
 
+// The level reads the sound, so the mix lets the effects go first.
 MixerState::Voice::~Voice() {
+    effects.reset();
     if (handleReady) {
         ma_sound_uninit(&handle);
     }
@@ -46,8 +48,8 @@ MixerState::~MixerState() {
     }
 }
 
-ma_uint64 MixerState::toMilliseconds(float seconds) {
-    return static_cast<ma_uint64>(std::lround(std::max(0.0F, seconds) * 1000.0F));
+std::uint32_t MixerState::toFrames(float seconds) const {
+    return static_cast<std::uint32_t>(std::max(0.0F, seconds) * static_cast<float>(ma_engine_get_sample_rate(&engine)));
 }
 
 std::uint8_t MixerState::toHold(Mixer::PauseReason reason) noexcept {
@@ -150,7 +152,7 @@ void MixerState::relayout(const ChannelLayout& value) {
 
     for (std::size_t index = 0; index < voices.size(); ++index) {
         Voice& voice = *voices[index];
-        connect(voice);
+        connect(voice, Mixer::kDeclickSeconds);
         ma_sound_set_looping(&voice.handle, looping[index] ? MA_TRUE : MA_FALSE);
         for (std::shared_ptr<Effect>& effect : voiceEffects[index]) {
             getEffects(voice).add(std::move(effect));
@@ -279,13 +281,13 @@ bool MixerState::holdsSession(const Bus& bus) noexcept {
     return true;
 }
 
-void MixerState::connect(Voice& voice) {
+void MixerState::connect(Voice& voice, float fadeInSeconds) {
     if (ma_sound_init_from_data_source(&engine, voice.getSource(), MA_SOUND_FLAG_NO_SPATIALIZATION, &voice.bus->group, &voice.handle) != MA_SUCCESS) {
         throw std::runtime_error("A voice could not be created.");
     }
 
     voice.handleReady = true;
-    auto level = std::make_shared<VoiceLevel>();
+    auto level = std::make_shared<VoiceLevel>(voice.handle, toFrames(fadeInSeconds));
     voice.level = level.get();
     getEffects(voice).addLeading(std::move(level));
 }
@@ -316,14 +318,10 @@ MixerState::Voice* MixerState::start(std::unique_ptr<Voice> voice, const Mixer::
         return nullptr;
     }
 
-    connect(*voice);
+    connect(*voice, options.fadeIn);
     ma_sound_set_looping(&voice->handle, options.loop ? MA_TRUE : MA_FALSE);
     if (options.startAt > 0.0F) {
         ma_sound_seek_to_second(&voice->handle, options.startAt);
-    }
-
-    if (options.fadeIn > 0.0F) {
-        ma_sound_set_fade_in_milliseconds(&voice->handle, 0.0F, 1.0F, toMilliseconds(options.fadeIn));
     }
 
     for (const std::shared_ptr<Effect>& effect : options.effects) {
@@ -400,21 +398,20 @@ void MixerState::refresh(Voice& voice) {
 
     voice.started = play;
     if (!play) {
-        ma_sound_stop_with_fade_in_milliseconds(&voice.handle, toMilliseconds(Mixer::kDeclickSeconds));
+        voice.level->stop(toFrames(Mixer::kDeclickSeconds));
         return;
     }
 
-    // Starting a sound at its end would replay it, so a voice that finished while it was held stays finished. A voice that played before comes back with the declick ramp, since its pause scheduled a stop and a fade.
+    // Starting a sound at its end would replay it, so a voice that finished while it was held stays finished. A voice that played before comes back with the declick ramp.
     if (ma_sound_at_end(&voice.handle) == MA_TRUE) {
         return;
     }
 
-    if (voice.everStarted) {
-        ma_sound_reset_stop_time_and_fade(&voice.handle);
-        ma_sound_set_fade_in_milliseconds(&voice.handle, 0.0F, 1.0F, toMilliseconds(Mixer::kDeclickSeconds));
+    if (std::exchange(voice.everStarted, true)) {
+        voice.level->resume(toFrames(Mixer::kDeclickSeconds));
+        return;
     }
 
-    voice.everStarted = true;
     ma_sound_start(&voice.handle);
 }
 
@@ -564,6 +561,7 @@ void MixerState::retire(Voice& voice) {
         voice.effects->setDestination(&voice.bus->group);
     }
 
+    voice.effects->removeLeading(*std::exchange(voice.level, nullptr));
     const float tail = voice.effects->getTail();
     if (tail > 0.0F) {
         const auto frames = static_cast<ma_uint64>(std::ceil(tail * static_cast<float>(ma_engine_get_sample_rate(&engine))));
@@ -768,14 +766,14 @@ void MixerState::fadeOut(Voice& voice, float seconds) {
         return;
     }
 
-    const ma_uint64 milliseconds = toMilliseconds(std::max(seconds, Mixer::kDeclickSeconds));
-    const ma_uint64 silentAt = ma_engine_get_time_in_pcm_frames(&engine) + milliseconds * ma_engine_get_sample_rate(&engine) / 1000;
+    const std::uint32_t frames = toFrames(std::max(seconds, Mixer::kDeclickSeconds));
+    const ma_uint64 silentAt = ma_engine_get_time_in_pcm_frames(&engine) + frames;
     if (fading && silentAt >= voice.silentAt) {
         return;
     }
 
     voice.silentAt = silentAt;
-    ma_sound_stop_with_fade_in_milliseconds(&voice.handle, milliseconds);
+    voice.level->stop(frames);
 }
 
 MixerState::Limited* MixerState::findLimit(const Sound& sound) {
