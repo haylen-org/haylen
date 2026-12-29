@@ -73,8 +73,8 @@ TEST_P(ShaderProgramTest, AsksTheDriverForItsResultOnlyOnceItFinishes) {
     EXPECT_TRUE(program.isCompiled());
 }
 
-// A new program stays in use after it sets its units, and the NVIDIA driver warns at a clear when the units of the program in use hold textures it cannot sample, such as a color target made after a program with a shadow sampler, so a clear runs with no program and the next draw uses its own again.
-TEST_P(ShaderProgramTest, LeavesNoProgramInUseForAClear) {
+// A new program stays in use after it sets its units, and the NVIDIA driver warns at a clear when the units of the program in use hold textures it cannot sample, such as a color target made after a program with a shadow sampler, as it does when a pass tells that it needs no old contents, so both run with no program and the next draw uses its own again.
+TEST_P(ShaderProgramTest, LeavesNoProgramInUseForAClearOrAnInvalidate) {
     ShaderProgram program(opened, describe(), false);
     program.finish();
     GlCallCounter counter(opened.gl);
@@ -86,6 +86,8 @@ TEST_P(ShaderProgramTest, LeavesNoProgramInUseForAClear) {
     EXPECT_EQ(counter.getCalls(), 1);
     opened.state.useProgram(program.getName());
     EXPECT_EQ(counter.getCalls(), 2);
+    opened.state.invalidate(std::array<Gl::Enum, 1>{Gl::kColor});
+    EXPECT_EQ(counter.getCalls(), 3);
 }
 
 // A block that the program lacks, as a block that the linker removed, takes no binding point and reads nothing, while the others take the binding points of their slots.

@@ -1612,13 +1612,13 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 
     if (desc.load == Load::DontCare && framebuffer != 0) {
         const std::array<Gl::Enum, 2> attachments{Gl::kColorAttachment0, Gl::kDepthStencilAttachment};
-        gl.invalidateFramebuffer(Gl::kDrawFramebuffer, static_cast<Gl::Sizei>(attachments.size()), attachments.data());
+        state.invalidate(attachments);
         return;
     }
 
     if (desc.load == Load::DontCare) {
         const std::array<Gl::Enum, 3> attachments{Gl::kColor, Gl::kDepth, Gl::kStencil};
-        gl.invalidateFramebuffer(Gl::kDrawFramebuffer, static_cast<Gl::Sizei>(attachments.size()), attachments.data());
+        state.invalidate(attachments);
         return;
     }
 
@@ -1699,12 +1699,12 @@ void Device::keepLayersApart() {
 // Attachments whose old contents the pass does not need are invalidated, which spares tile GPUs loading them, and the cleared ones are cleared with every channel open.
 void Device::loadAttachments() {
     std::array<Gl::Enum, kMaxColorTargets + 2> discarded{};
-    Gl::Sizei discardedCount = 0;
+    std::size_t discardedCount = 0;
     bool clears = false;
     for (std::size_t index = 0; index < pass.colorCount; ++index) {
         const Load load = pass.colors[index].load;
         if (load == Load::DontCare) {
-            discarded[static_cast<std::size_t>(discardedCount++)] = Gl::kColorAttachment0 + static_cast<Gl::Enum>(index);
+            discarded[discardedCount++] = Gl::kColorAttachment0 + static_cast<Gl::Enum>(index);
         }
 
         clears = clears || load == Load::Clear;
@@ -1713,18 +1713,18 @@ void Device::loadAttachments() {
     if (pass.depthStencil) {
         const DepthStencilAttachment& depth = *pass.depthStencil;
         if (depth.depthLoad == Load::DontCare && (!pass.stencil || depth.stencilLoad == Load::DontCare)) {
-            discarded[static_cast<std::size_t>(discardedCount++)] = pass.stencil ? Gl::kDepthStencilAttachment : Gl::kDepthAttachment;
+            discarded[discardedCount++] = pass.stencil ? Gl::kDepthStencilAttachment : Gl::kDepthAttachment;
         } else if (depth.depthLoad == Load::DontCare) {
-            discarded[static_cast<std::size_t>(discardedCount++)] = Gl::kDepthAttachment;
+            discarded[discardedCount++] = Gl::kDepthAttachment;
         } else if (pass.stencil && depth.stencilLoad == Load::DontCare) {
-            discarded[static_cast<std::size_t>(discardedCount++)] = Gl::kStencilAttachment;
+            discarded[discardedCount++] = Gl::kStencilAttachment;
         }
 
         clears = clears || depth.depthLoad == Load::Clear || (pass.stencil && depth.stencilLoad == Load::Clear);
     }
 
     if (discardedCount > 0) {
-        gl.invalidateFramebuffer(Gl::kDrawFramebuffer, discardedCount, discarded.data());
+        state.invalidate(std::span(discarded).first(discardedCount));
     }
 
     if (!clears) {
@@ -2165,26 +2165,26 @@ void Device::resolveAttachments() {
 
 void Device::discardAttachments() {
     std::array<Gl::Enum, kMaxColorTargets + 2> discarded{};
-    Gl::Sizei discardedCount = 0;
+    std::size_t discardedCount = 0;
     for (std::size_t index = 0; index < pass.colorCount; ++index) {
         if (pass.colors[index].store == Store::Discard) {
-            discarded[static_cast<std::size_t>(discardedCount++)] = Gl::kColorAttachment0 + static_cast<Gl::Enum>(index);
+            discarded[discardedCount++] = Gl::kColorAttachment0 + static_cast<Gl::Enum>(index);
         }
     }
 
     if (pass.depthStencil) {
         const DepthStencilAttachment& depth = *pass.depthStencil;
         if (depth.depthStore == Store::Discard && (!pass.stencil || depth.stencilStore == Store::Discard)) {
-            discarded[static_cast<std::size_t>(discardedCount++)] = pass.stencil ? Gl::kDepthStencilAttachment : Gl::kDepthAttachment;
+            discarded[discardedCount++] = pass.stencil ? Gl::kDepthStencilAttachment : Gl::kDepthAttachment;
         } else if (depth.depthStore == Store::Discard) {
-            discarded[static_cast<std::size_t>(discardedCount++)] = Gl::kDepthAttachment;
+            discarded[discardedCount++] = Gl::kDepthAttachment;
         } else if (pass.stencil && depth.stencilStore == Store::Discard) {
-            discarded[static_cast<std::size_t>(discardedCount++)] = Gl::kStencilAttachment;
+            discarded[discardedCount++] = Gl::kStencilAttachment;
         }
     }
 
     if (discardedCount > 0) {
-        gl.invalidateFramebuffer(Gl::kDrawFramebuffer, discardedCount, discarded.data());
+        state.invalidate(std::span(discarded).first(discardedCount));
     }
 }
 
@@ -2842,13 +2842,13 @@ void Device::presentDrawable(int number, GlContext& drawable, ScaledDrawable* sc
     if (scaled != nullptr) {
         state.bindDrawFramebuffer(scaled->getFramebuffer());
         const std::array<Gl::Enum, 1> depth{Gl::kDepthStencilAttachment};
-        gl.invalidateFramebuffer(Gl::kDrawFramebuffer, static_cast<Gl::Sizei>(depth.size()), depth.data());
+        state.invalidate(depth);
         scaled->present();
     }
 
     const std::array<Gl::Enum, 2> attachments{Gl::kDepth, Gl::kStencil};
     state.bindDrawFramebuffer(0);
-    gl.invalidateFramebuffer(Gl::kDrawFramebuffer, static_cast<Gl::Sizei>(attachments.size()), attachments.data());
+    state.invalidate(attachments);
     drawable.swapBuffers();
 }
 

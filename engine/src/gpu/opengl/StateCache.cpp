@@ -336,6 +336,11 @@ void StateCache::prepareClear() {
     useProgram(0);
 }
 
+void StateCache::invalidate(std::span<const Gl::Enum> attachments) {
+    useProgram(0);
+    gl.invalidateFramebuffer(Gl::kDrawFramebuffer, static_cast<Gl::Sizei>(attachments.size()), attachments.data());
+}
+
 void StateCache::setViewport(const Rectangle& value) {
     if (viewport == value) {
         return;

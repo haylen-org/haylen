@@ -82,7 +82,7 @@ void WindowFrames::present(std::uint32_t index) {
     const Gl::Uint drawn = getFramebuffer(index);
     state.bindDrawFramebuffer(drawn);
     const std::array<Gl::Enum, 1> depth{Gl::kDepthStencilAttachment};
-    gl.invalidateFramebuffer(Gl::kDrawFramebuffer, static_cast<Gl::Sizei>(depth.size()), depth.data());
+    state.invalidate(depth);
 
     if (multisampled != 0) {
         state.prepareClear();
@@ -91,7 +91,7 @@ void WindowFrames::present(std::uint32_t index) {
         gl.blitFramebuffer(0, 0, current.width, current.height, 0, 0, current.width, current.height, Gl::kColorBufferBit, Gl::kNearest);
         state.bindDrawFramebuffer(multisampled);
         const std::array<Gl::Enum, 1> color{Gl::kColorAttachment0};
-        gl.invalidateFramebuffer(Gl::kDrawFramebuffer, static_cast<Gl::Sizei>(color.size()), color.data());
+        state.invalidate(color);
     }
 
     const int fence = hardware.makeFence();

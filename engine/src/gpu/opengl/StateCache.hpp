@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 
 #include "gpu/opengl/Gl.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -89,6 +90,9 @@ class StateCache final {
 
     // Opens every color channel and the depth and stencil writes and turns the scissor test off, since they limit what a clear touches. It also leaves no program bound, since some drivers check the program in use against the textures of its units at a clear, though no draw follows with them.
     void prepareClear();
+
+    // Tells the driver that nothing reads the attachments of the draw framebuffer again. It leaves no program bound as `prepareClear` does, since the drivers that check the units of the program at a clear check them here too.
+    void invalidate(std::span<const Gl::Enum> attachments);
 
     // Puts the top of clip space on the first rows of the framebuffer, as render targets keep their rows, or on its last rows, as the default framebuffer shows them. Clip control moves the origin on a context that has it, and elsewhere the vertex stages of the programs turn clip space upside down themselves, so the culled face and the stencil states of the two faces trade places, while the fragment stages read which face they draw through the sign of the turn.
     void setRowsFlipped(bool value);
