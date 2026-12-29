@@ -344,6 +344,13 @@ abstract class HaylenUiTestCase {
         assertTrue("The permission dialog stays after the tap.", device.wait(Until.gone(permissionControl(*buttons)), TIMEOUT))
     }
 
+    // Waits until a window of the app has the input focus, which a popup of the system over it, such as the offer of a password manager, gives back only a while after it left.
+    fun waitForInputFocus() {
+        waitUntil("The window of the app does not take the input focus after ${TIMEOUT / 1000} seconds.") {
+            instrumentation.uiAutomation.windows.any { window -> window.isFocused && window.root?.packageName == identifier }
+        }
+    }
+
     // Waits until the window that holds a control of the permission controller with one of the resource ids has the input focus. A dialog shows its buttons before its window takes input, and a tap meanwhile goes to the activity under it, which drops it.
     private fun waitForFocusedWindow(vararg ids: String) {
         waitUntil("The window of the permission dialog does not take the input focus after ${TIMEOUT / 1000} seconds.") {

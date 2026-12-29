@@ -51,7 +51,8 @@ class FormTests : TestProjectCase() {
         // The first field edits as the test opens, so the password manager offers the sign in at once, and a tap beside its offer would close it.
         waitFor(By.text(TestAutofillService.PRESENTATION), "the saved sign in that the password manager offers").click()
 
-        // The keyboard covers the password on a phone in landscape, so the back button hides it, as a person does to look at the form.
+        // The keyboard covers the password on a phone in landscape, so the back button hides it, as a person does to look at the form. The offer of the password manager holds the input focus until it left, and would take the button.
+        waitForInputFocus()
         waitForKeyboard()
         device.pressBack()
         waitUntil("The keyboard stays open after the back button.") { !isKeyboardShown() }
