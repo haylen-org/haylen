@@ -5395,7 +5395,7 @@ ui.mount(ui.panel{id = 'photos', width = 400, height = 240, anchor = 'center',
 
 #### Pictures that load
 
-Every node that paints a picture tells when it arrived: an `image`, an `avatar`, an `icon`, the icon of a `button`, the pictures of the rows of a `list` or of the slots of a `slotGrid`, an `imageView` and a `videoView` for its video. The event `load` holds the `path` as the node names it, such as `'photos/harbor.png'` or `'@minimap'`, and its natural size. The event `fail` holds the `code` and the `message` of the reason, such as `'missing'` for a file that the app does not have and `'download'` for one that did not come down.
+Every node that paints a picture tells when it arrived: an `image`, an `avatar`, an `icon`, the icon of a `button`, the pictures of the rows of a `list` or of the slots of a `slotGrid`, an `imageView` and a `videoView` for its video. The event `load` holds the `path` as the node names it, such as `'photos/harbor.png'` or `'@minimap'`, and its natural size. The event `fail` holds the `code` and the `message` of the reason, such as `'notFound'` for a file that the app does not have and `'download'` for one that did not come down.
 
 - A node tells each picture once for as long as it shows it. A new picture, such as another `image`, tells itself, also when it was in memory already.
 - A picture that failed loads again by itself after a while, as long as something shows it. So a `load` may follow a `fail` of the same path.
