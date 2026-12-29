@@ -31,8 +31,8 @@ class TextRowTests : TestProjectCase() {
     @Test
     fun shiftMovesTheEndOfTheSelectionThatTheLastKeyMoved() {
         startInTheFirstWord()
-        press(KeyEvent.KEYCODE_DPAD_DOWN, 2, KeyEvent.META_SHIFT_ON)
-        press(KeyEvent.KEYCODE_DPAD_LEFT, 1, KeyEvent.META_SHIFT_ON)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 2, shift = true)
+        press(KeyEvent.KEYCODE_DPAD_LEFT, 1, shift = true)
         type("x")
         expectText("lightxthouse lighthouse lighthouse")
     }
@@ -41,8 +41,8 @@ class TextRowTests : TestProjectCase() {
     fun shiftMovesTheStartOfASelectionMadeBackward() {
         startInTheFirstWord()
         press(KeyEvent.KEYCODE_DPAD_DOWN, 2)
-        press(KeyEvent.KEYCODE_DPAD_UP, 2, KeyEvent.META_SHIFT_ON)
-        press(KeyEvent.KEYCODE_DPAD_RIGHT, 1, KeyEvent.META_SHIFT_ON)
+        press(KeyEvent.KEYCODE_DPAD_UP, 2, shift = true)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, 1, shift = true)
         type("x")
         expectText("lighthxhouse lighthouse lighthouse")
     }
@@ -56,9 +56,11 @@ class TextRowTests : TestProjectCase() {
         press(KeyEvent.KEYCODE_DPAD_RIGHT, 5)
     }
 
-    private fun press(key: Int, times: Int = 1, held: Int = 0) {
+    // Presses the key, with the shift key held down around it as a person holds it, since a shift that no key holds never reaches the field on Android 17.
+    private fun press(key: Int, times: Int = 1, shift: Boolean = false) {
         repeat(times) {
-            assertTrue("The system refused the key ${KeyEvent.keyCodeToString(key)}.", device.pressKeyCode(key, held))
+            val pressed = if (shift) device.pressKeyCodes(intArrayOf(KeyEvent.KEYCODE_SHIFT_LEFT, key), KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON) else device.pressKeyCode(key)
+            assertTrue("The system refused the key ${KeyEvent.keyCodeToString(key)}.", pressed)
         }
     }
 
