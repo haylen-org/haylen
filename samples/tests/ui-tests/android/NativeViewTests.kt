@@ -7,7 +7,7 @@ class NativeViewTests : TestProjectCase() {
     companion object {
         const val FIRST = "Video in color"
         const val SECOND = "Video in gray"
-        const val FLICK_STEPS = 12
+        const val FLICK_MILLISECONDS = 60
     }
 
     override val code = "PLG-032"
@@ -19,12 +19,12 @@ class NativeViewTests : TestProjectCase() {
         val first = waitFor(FIRST).visibleBounds
         val second = waitFor(SECOND).visibleBounds
 
-        device.swipe(second.centerX(), second.centerY(), second.centerX(), first.centerY(), FLICK_STEPS)
+        swipe(second.centerX(), second.centerY(), second.centerX(), first.centerY(), FLICK_MILLISECONDS)
         saveScreenshot("native-views-fling")
         waitUntil("The fling does not move the cards.") { element(FIRST)?.visibleBounds != first }
 
         device.waitForIdle(TIMEOUT)
-        device.swipe(second.centerX(), first.centerY(), second.centerX(), second.centerY(), FLICK_STEPS)
+        swipe(second.centerX(), first.centerY(), second.centerX(), second.centerY(), FLICK_MILLISECONDS)
         waitUntil("The cards do not come back to their place after the flings.") { element(FIRST)?.visibleBounds == first }
         expectCheck("The view draws the frames of its stream")
         saveScreenshot("native-views-returned")

@@ -12,9 +12,7 @@ class TouchEditingTests : TestProjectCase() {
         const val TITLE = "The tide comes in twice a day"
         const val PARAGRAPH = "The harbor opens at dawn"
         // The time a finger holds a word, past the long press of the system and of the UI.
-        const val HOLD = 1_200L
-        // The steps of a swipe of UI Automator, each about five milliseconds long.
-        const val SWIPE_STEP_MILLIS = 5L
+        const val HOLD = 1_200
         val SELECT_ALL: Pattern = Pattern.compile("(?i)select all")
     }
 
@@ -25,7 +23,7 @@ class TouchEditingTests : TestProjectCase() {
         val field = waitFor(TITLE)
         val bounds = field.visibleBounds
         val x = bounds.left + bounds.height() * 6 / 10
-        device.swipe(x, bounds.centerY(), x, bounds.centerY(), (HOLD / SWIPE_STEP_MILLIS).toInt())
+        swipe(x, bounds.centerY(), x, bounds.centerY(), HOLD)
         waitFor(By.text(SELECT_ALL), "the command \"Select all\" of the edit menu").click()
         waitForKeyboard()
         type("ilha")
@@ -49,7 +47,7 @@ class TouchEditingTests : TestProjectCase() {
         notes.click()
         waitForKeyboard()
         val bounds = notes.visibleBounds
-        device.swipe(bounds.centerX(), bounds.bottom - bounds.height() / 5, bounds.centerX(), bounds.top + bounds.height() / 5, 40)
+        swipe(bounds.centerX(), bounds.bottom - bounds.height() / 5, bounds.centerX(), bounds.top + bounds.height() / 5, 200)
         type("mar")
         expectField(PARAGRAPH, "mar")
         saveScreenshot("touch-editing-dragged")

@@ -8,17 +8,19 @@ import org.junit.Test
 // PLG-033: a view of the plugin "native-demo" in a node of the layered mode lies where its node lies, a button of the GUI over its corner takes the pointer there, a tap on the view reaches the plugin, a screen reader reaches the view inside the element of its node, and the view follows its node as the list scrolls and flings. The directional pad of a remote enters and leaves the view, and a screen reader meets the views in the order of the cards.
 class NativeLayerTests : TestProjectCase() {
     companion object {
-        // How far the drag travels in pixels, well past the slop of the GUI, in slow steps so the app reads the finger in every frame.
+        // How far the drag travels in pixels, well past the slop of the GUI, slowly, so the app reads the finger in every frame.
         const val DRAG = 320
-        const val DRAG_STEPS = 60
+        const val DRAG_MILLISECONDS = 300
         const val ISLAND = "The island of the demo"
         const val ISLAND_TITLE = "The island in a canvas"
         const val PAGE_TITLE = "A web page"
         const val PAGE_BUTTON = "Tap the page"
-        // The steps of a flick, few enough for the list to go on by itself once the finger lifts.
-        const val FLICK_STEPS = 12
+        // The time of a flick, short enough for the list to go on by itself once the finger lifts.
+        const val FLICK_MILLISECONDS = 60
         // The most presses of the directional pad between the first control of the test and the island.
         const val PRESSES = 8
+        // The longest that a press takes to move the focus. The first one on a device with a touch screen only shows the focus ring.
+        const val FOCUS_TIMEOUT = 3_000L
     }
 
     override val code = "PLG-033"
@@ -34,10 +36,10 @@ class NativeLayerTests : TestProjectCase() {
         island.click()
         expectCheck("A tap on a view reaches the plugin", containing = "\"video\"")
 
-        // The drag starts on the title of the card, a node of the GUI, so it scrolls the list.
+        // The drag starts on the title of the lower card, a node of the GUI, so it scrolls the list.
         val top = island.visibleBounds.top
-        val title = waitFor(ISLAND_TITLE).visibleBounds
-        device.swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() - DRAG, DRAG_STEPS)
+        val title = waitFor(PAGE_TITLE).visibleBounds
+        swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() - DRAG, DRAG_MILLISECONDS)
         val moved = poll {
             val shown = element(Pattern.compile(Pattern.quote(ISLAND)))
             element(code) != null && (shown == null || shown.visibleBounds.top < top - 1)
@@ -49,7 +51,16 @@ class NativeLayerTests : TestProjectCase() {
     @Test
     fun aTapOnTheWebPageReachesThePlugin() {
         expectCheck("The page of the plugin shows in its node")
-        waitFor(PAGE_BUTTON).click()
+        val title = waitFor(PAGE_TITLE).visibleBounds
+        // The card with the code covers the button of the page on a small screen, where the web view still tells its place, so a drag brings the button above the card first.
+        swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() - DRAG, DRAG_MILLISECONDS)
+        reveal(PAGE_BUTTON, from = PAGE_TITLE).click()
+
+        // The checks leave a small screen together with the list, so the test drags the list back to read them.
+        waitUntil("The list does not come back to its start.") {
+            swipe(title.centerX(), title.centerY() - DRAG, title.centerX(), title.centerY(), DRAG_MILLISECONDS)
+            shownBounds(element(ISLAND_TITLE)) != null
+        }
         expectCheck("A tap on a view reaches the plugin", containing = "\"page\"")
         saveScreenshot("native-layers-page")
     }
@@ -60,12 +71,12 @@ class NativeLayerTests : TestProjectCase() {
         val island = waitFor(ISLAND).visibleBounds
         val title = waitFor(ISLAND_TITLE).visibleBounds
 
-        device.swipe(title.centerX(), title.centerY() + DRAG, title.centerX(), title.centerY(), FLICK_STEPS)
+        swipe(title.centerX(), title.centerY() + DRAG, title.centerX(), title.centerY(), FLICK_MILLISECONDS)
         saveScreenshot("native-layers-fling")
         waitUntil("The view stays while a fling moves the list that holds its node.") { element(ISLAND)?.visibleBounds != island }
 
         device.waitForIdle(TIMEOUT)
-        device.swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() + DRAG, FLICK_STEPS)
+        swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() + DRAG, FLICK_MILLISECONDS)
         waitUntil("The view and its title do not come back to their place after the flings.") {
             element(ISLAND)?.visibleBounds == island && element(ISLAND_TITLE)?.visibleBounds == title
         }
@@ -79,21 +90,23 @@ class NativeLayerTests : TestProjectCase() {
     fun theDirectionalPadEntersAndLeavesAView() {
         expectCheck("The canvas of the plugin shows in its node")
         val focused = By.desc(ISLAND).focused(true)
-        var presses = 0
-        waitUntil("The directional pad does not reach the island.") {
-            val reached = device.hasObject(focused)
-            if (!reached && presses < PRESSES) {
-                presses += 1
-                device.pressDPadDown()
+        for (press in 1..PRESSES) {
+            if (device.hasObject(focused)) {
+                break
             }
-            reached
+
+            // Each press waits for the focus that it moves, since a slow device tells it only after the next press would have left the island behind.
+            val before = focusedLabel()
+            device.pressDPadDown()
+            poll(FOCUS_TIMEOUT) { focusedLabel() != before }
         }
+        assertTrue("The directional pad does not reach the island. ${describeScreen()}", device.hasObject(focused))
         device.pressDPadCenter()
         expectCheck("A tap on a view reaches the plugin", containing = "\"video\"")
 
         device.pressDPadUp()
         waitUntil("The focus does not go back from the island to a control of the GUI.") {
-            !device.hasObject(focused) && !labelOf(device.findObject(By.focused(true))).isNullOrEmpty()
+            !device.hasObject(focused) && !focusedLabel().isNullOrEmpty()
         }
         saveScreenshot("native-layers-focus-back")
     }
@@ -101,11 +114,18 @@ class NativeLayerTests : TestProjectCase() {
     @Test
     fun aScreenReaderMeetsEachViewAfterItsTitle() {
         expectCheck("The page of the plugin shows in its node")
-        val expected = listOf(ISLAND_TITLE, ISLAND, PAGE_TITLE, PAGE_BUTTON)
-        waitUntil("The tree of the screen reader does not hold the views in the order of their cards.") {
-            readingOrder().filter { it in expected }.distinct() == expected
+        expectOrder(ISLAND_TITLE, ISLAND, PAGE_TITLE)
+        reveal(PAGE_BUTTON, from = PAGE_TITLE)
+        expectOrder(PAGE_TITLE, PAGE_BUTTON)
+    }
+
+    private fun expectOrder(vararg expected: String) {
+        waitUntil("The tree of the screen reader does not hold ${expected.joinToString { "\"$it\"" }} in the order of their cards.") {
+            readingOrder().filter { it in expected }.distinct() == expected.toList()
         }
     }
+
+    private fun focusedLabel(): String? = labelOf(device.findObject(By.focused(true)))
 
     // The labels of the nodes of the window of the app in the order in which a screen reader walks through them, each node before its children.
     private fun readingOrder(): List<String> {

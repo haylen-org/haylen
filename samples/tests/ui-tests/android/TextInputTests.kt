@@ -1,5 +1,6 @@
 package com.haylen.app.uitests
 
+import android.graphics.Rect
 import android.text.InputType
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
@@ -23,12 +24,16 @@ class TextInputTests : HaylenUiTestCase() {
 
     override val launchArguments = listOf("--test", "GUI-005")
 
+    // Where the address field lies while no keyboard lifts the test over itself.
+    private val rest = Rect()
+
     // The test focuses its first field, which edits and opens the keyboard over the address field on a phone in landscape, so the back button hides the keyboard before the tests tap the address field, as a person does.
     @Before
     fun openTheAddressField() {
         waitForKeyboard()
         device.pressBack()
         assertTrue("The keyboard stays open after the back button.", poll { !isKeyboardShown() })
+        rest.set(waitFor(FIELD).visibleBounds)
         startTyping()
     }
 
@@ -160,7 +165,9 @@ class TextInputTests : HaylenUiTestCase() {
         assertTrue("The system refused the key ${KeyEvent.keyCodeToString(key)}.", device.pressKeyCode(key, held))
     }
 
+    // The keyboard that goes leaves the test sinking back over the next frames, so the tap waits for the field to lie where a person sees it come to rest.
     private fun startTyping() {
+        assertTrue("The address field does not come back to its place after the keyboard hid.", poll { shownBounds(element(FIELD)) == rest })
         waitFor(FIELD).click()
         waitForKeyboard()
     }

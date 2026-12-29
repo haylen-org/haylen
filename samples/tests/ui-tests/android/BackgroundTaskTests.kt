@@ -7,22 +7,27 @@ import org.junit.Test
 class BackgroundTaskTests : HaylenUiTestCase() {
     companion object {
         const val JOB = 7301
-        // The time that a process that Android stops in the background takes to go.
-        const val STOP_TIMEOUT = 10_000L
     }
 
     override val launchArguments = listOf("--background-task")
 
     @Test
     fun theJobRunsTheBackgroundScriptAndTheSystemHearsItsFinish() {
+        waitUntil("The Native Demo plugin schedules no job.") { !hasNoJob() }
         device.pressHome()
-        device.executeShellCommand("am kill $identifier")
-        waitUntil("The process of the app does not stop.", STOP_TIMEOUT) { device.executeShellCommand("pidof $identifier").isBlank() }
+        // The system stops only a process that is in the background, which the app reaches a while after the home screen shows.
+        waitUntil("The process of the app does not stop.") {
+            device.executeShellCommand("am kill $identifier")
+            device.executeShellCommand("pidof $identifier").isBlank()
+        }
         device.executeShellCommand("cmd jobscheduler run -f $identifier $JOB")
-        waitUntil("The job of the Native Demo plugin does not run to its end.") { device.executeShellCommand("cmd jobscheduler get-job-state $identifier $JOB").contains("unknown") }
+        waitUntil("The job of the Native Demo plugin does not run to its end.") { hasNoJob() }
 
         launchApp(emptyList())
         waitFor(Pattern.compile("Background task demoRefresh: background\\.lua ran for backgroundTask, background\\.lua finished it, the system heard success\\."))
         saveScreenshot("background-task")
     }
+
+    // Whether the system knows no job of the plugin, before the plugin scheduled it and once it ran to its end.
+    private fun hasNoJob(): Boolean = device.executeShellCommand("cmd jobscheduler get-job-state $identifier $JOB").contains("unknown")
 }

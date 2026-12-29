@@ -203,6 +203,16 @@ abstract class HaylenUiTestCase {
         }
     }
 
+    // The part of the node that shows, or nothing for a node that left the screen or the tree.
+    fun shownBounds(node: UiObject2?): Rect? {
+        val bounds = try {
+            node?.visibleBounds
+        } catch (stale: StaleObjectException) {
+            null
+        }
+        return bounds?.takeUnless { it.isEmpty }
+    }
+
     // Waits until the screen shows a node whose label starts with the text, and returns the label.
     fun waitForStart(prefix: String, timeout: Long = TIMEOUT): String {
         var found: String? = null
@@ -239,12 +249,32 @@ abstract class HaylenUiTestCase {
     }
 
     fun tap(label: String) {
-        waitFor(label).click()
+        tap("\"$label\"") { element(label) }
+    }
+
+    fun tap(pattern: Pattern) {
+        tap("text that matches \"${pattern.pattern()}\"") { element(pattern) }
+    }
+
+    // Taps the node that the search finds. A list that builds its rows again between the search and the tap, such as one that filters as the person types, gives the row a new node, which the next search finds.
+    private fun tap(description: String, find: () -> UiObject2?) {
+        waitUntil("The screen shows no $description to tap after ${TIMEOUT / 1000} seconds.") {
+            try {
+                find()?.click() != null
+            } catch (stale: StaleObjectException) {
+                false
+            }
+        }
     }
 
     // Taps the native button with the text, which the theme of Android may show in capitals, such as the buttons of a dialog.
     fun tapButton(label: String) {
         waitFor(Pattern.compile(Pattern.quote(label), Pattern.CASE_INSENSITIVE)).click()
+    }
+
+    // Moves a finger over the screen in the time, or holds it in place. The command of the system keeps that time, while a swipe of UI Automator waits for the app at each of its steps, so on a slow device its finger would crawl, fling nothing and take most of a minute.
+    fun swipe(fromX: Int, fromY: Int, toX: Int, toY: Int, milliseconds: Int) {
+        device.executeShellCommand("input swipe $fromX $fromY $toX $toY $milliseconds")
     }
 
     // Checks the condition four times a second until it holds or the time ends, and returns whether it held.
@@ -403,15 +433,26 @@ abstract class HaylenUiTestCase {
     }
 
     // The keys of the keyboard of the system. Gboard names the view of each key by its place on the keyboard, such as "D09" for the ninth key of the top row of letters or "key_pos_space", while the suggestions above the keys have no name and take the word they offer as their description, so a suggestion that reads as a key, such as the word "l", never takes a tap.
-    private fun keyboardKey(): BySelector {
+    private fun keyboardKey(place: String = "([A-E]\\d{2}|key_pos_\\w+)"): BySelector {
         val keyboard = device.executeShellCommand("settings get secure default_input_method").trim().substringBefore("/")
-        return By.res(Pattern.compile(Pattern.quote(keyboard) + ":id/([A-E]\\d{2}|key_pos_\\w+)"))
+        return By.res(Pattern.compile(Pattern.quote(keyboard) + ":id/" + place))
+    }
+
+    // Taps the key of a letter in the case of the letter. The keyboard shows the other case where it chose the shift by itself, such as capitals at the start of a sentence, so the shift key turns it first, as a person does.
+    private fun pressLetter(letter: Char) {
+        val either = Pattern.compile(Pattern.quote(letter.toString()), Pattern.CASE_INSENSITIVE)
+        val key = waitFor(keyboardKey().desc(either), "the key \"$letter\" of the keyboard")
+        if (labelOf(key) != letter.toString()) {
+            tapAtOnce(waitFor(keyboardKey("key_pos_shift"), "the shift key of the keyboard").visibleCenter)
+        }
+
+        pressKey(letter.toString())
     }
 
     // Types the text with the keys of the keyboard of the system, one tap each, as a person types on a phone. Key events that a test injects go through the input method first, and one that it does not answer in time reaches the field as well, so the field would type it twice.
     fun type(text: String) {
         for (character in text) {
-            pressKey(if (character == ' ') "Space" else character.toString())
+            if (character == ' ') pressKey("Space") else pressLetter(character)
         }
     }
 

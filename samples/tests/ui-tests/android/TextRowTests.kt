@@ -1,6 +1,7 @@
 package com.haylen.app.uitests
 
 import android.view.KeyEvent
+import androidx.test.uiautomator.By
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,7 +49,7 @@ class TextRowTests : TestProjectCase() {
 
     // Edits the area and moves the caret behind the first five letters of its first word, from wherever the tap placed it.
     private fun startInTheFirstWord() {
-        waitFor(WORDS).click()
+        reveal(WORDS, from = "A password").click()
         waitForKeyboard()
         press(KeyEvent.KEYCODE_DPAD_UP, 5)
         press(KeyEvent.KEYCODE_MOVE_HOME)
@@ -61,10 +62,11 @@ class TextRowTests : TestProjectCase() {
         }
     }
 
+    // Reads the area alone, since the keyboard of the system offers words that start the same.
     private fun expectText(text: String) {
         var shown: String? = null
         val settled = poll {
-            shown = labelOf(elementStartingWith(START))
+            shown = labelOf(device.findObject(By.pkg(identifier).textStartsWith(START)))
             shown == text
         }
         assertTrue("The area reads \"$shown\" instead of \"$text\". ${describeScreen()}", settled)

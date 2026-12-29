@@ -23,9 +23,13 @@ abstract class TestProjectCase : HaylenUiTestCase() {
         const val MAX_DRAGS = 12
         // A drag moves the list by this share of the height that its cards show, slowly, so the list follows the finger without a fling.
         const val DRAG_SHARE = 0.5
-        const val DRAG_STEPS = 60
+        const val DRAG_MILLISECONDS = 500
         // The longest that the list takes to come to rest after a drag.
         const val SETTLE_TIMEOUT = 5_000L
+        // The most drags that bring a node into view, how far each one travels in pixels, well past the slop of the GUI, and how long the search looks for the node after it.
+        const val REVEAL_DRAGS = 12
+        const val REVEAL_TRAVEL = 280
+        const val REVEAL_TIMEOUT = 2_000L
     }
 
     // The code of the test that the app opens, such as "PLG-016".
@@ -37,6 +41,27 @@ abstract class TestProjectCase : HaylenUiTestCase() {
     @Before
     fun waitForTest() {
         waitFor(code)
+    }
+
+    // The node with the label, once it came into view and to rest as a person brings it there, by dragging the content of the test up, since the accessibility tree gives a node out of view no area. Each drag starts where the text or button "from" lay, which scrolls with the node and never keeps the finger as a slider or a field does.
+    fun reveal(label: String, from: String): UiObject2 {
+        val start = waitFor(from).visibleBounds
+        for (drag in 1..REVEAL_DRAGS) {
+            // The page of a web view tells its elements a while after it came into view.
+            if (poll(REVEAL_TIMEOUT) { shownBounds(element(label)) != null }) {
+                break
+            }
+
+            swipe(start.centerX(), start.centerY(), start.centerX(), start.centerY() - REVEAL_TRAVEL, DRAG_MILLISECONDS)
+        }
+
+        var rest: Rect? = null
+        waitUntil("The content of the test does not scroll to \"$label\".") {
+            val before = rest
+            rest = shownBounds(element(label))
+            rest != null && rest == before
+        }
+        return waitFor(label)
     }
 
     // Waits until no node of the screen has the label, such as the title of a sheet that left.
@@ -142,6 +167,6 @@ abstract class TestProjectCase : HaylenUiTestCase() {
         val bottom = top + distance
         val from = if (towardEnd) bottom else top
         val to = if (towardEnd) top else bottom
-        device.swipe(area.centerX(), from, area.centerX(), to, DRAG_STEPS)
+        swipe(area.centerX(), from, area.centerX(), to, DRAG_MILLISECONDS)
     }
 }

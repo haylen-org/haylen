@@ -14,7 +14,7 @@ class LongListTests : TestProjectCase() {
         val ANY_ENTRY: Pattern = Pattern.compile(".*, Island .*")
         // One round flicks the list down and back up over the same entries, so every page of them is loaded once the first rounds end.
         const val FLICKS = 6
-        const val FLICK_STEPS = 12
+        const val FLICK_MILLISECONDS = 60
         const val ROUNDS = 10
         // The start of the status line of the test, such as "The list shows islands 1 to 9 of 100,000, with 1 page loaded and 14 recycled cells.".
         const val STATUS = "The list shows islands"
@@ -25,6 +25,10 @@ class LongListTests : TestProjectCase() {
 
     @Test
     fun theCellsStayWhileAScreenReaderFollowsTheList() {
+        // The test focuses its number field, which edits and opens the keyboard over the list on a phone in landscape, so the back button hides the keyboard first, as a person does.
+        waitForKeyboard()
+        device.pressBack()
+        waitUntil("The keyboard stays open after the back button.") { !isKeyboardShown() }
         val top = waitFor(FIRST_ENTRY).visibleCenter
         round(top)
         val before = cells()
@@ -35,17 +39,18 @@ class LongListTests : TestProjectCase() {
         saveScreenshot("long-list-cells")
     }
 
+    // The flicks go between the first and the last entry that the list shows, since the card with the code takes the lower part of a small screen.
     private fun round(top: Point) {
-        val bottom = device.displayHeight * 3 / 4
+        val bottom = device.findObjects(By.desc(ANY_ENTRY)).mapNotNull { shownBounds(it) }.maxOf { it.centerY() }
         for (flick in 1..FLICKS) {
-            device.swipe(top.x, bottom, top.x, top.y, FLICK_STEPS)
+            swipe(top.x, bottom, top.x, top.y, FLICK_MILLISECONDS)
             assertTrue("The tree holds no entry of the list after flick $flick.", device.hasObject(By.desc(ANY_ENTRY)))
         }
-        repeat(FLICKS) { device.swipe(top.x, top.y, top.x, bottom, FLICK_STEPS) }
+        repeat(FLICKS) { swipe(top.x, top.y, top.x, bottom, FLICK_MILLISECONDS) }
         waitUntil("The list does not come back to its first entry.") {
             val back = element(FIRST_ENTRY) != null
             if (!back) {
-                device.swipe(top.x, top.y, top.x, bottom, FLICK_STEPS)
+                swipe(top.x, top.y, top.x, bottom, FLICK_MILLISECONDS)
             }
             back
         }

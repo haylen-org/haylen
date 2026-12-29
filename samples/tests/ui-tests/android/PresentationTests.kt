@@ -8,7 +8,7 @@ class PresentationTests : TestProjectCase() {
 
     @Test
     fun backAsksBeforeAWrittenNoteCloses() {
-        tap("Write a note that asks before it closes")
+        reveal("Write a note that asks before it closes", from = "Form sheet").click()
         tap("Type something, then try to close the sheet")
         waitForKeyboard()
         type("sail")

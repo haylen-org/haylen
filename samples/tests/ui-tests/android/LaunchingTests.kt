@@ -1,5 +1,6 @@
 package com.haylen.app.uitests
 
+import android.content.pm.PackageManager
 import android.os.Build
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -30,9 +31,10 @@ class LaunchingTests : TestProjectCase() {
         saveScreenshot("hold-left")
     }
 
-    // The remotes of many Android TVs have no play and pause, so a launcher lets a held back leave, while a press of it still belongs to the launched app.
+    // The remotes of many Android TVs have no play and pause, so a launcher lets a held back leave, while a press of it still belongs to the launched app. The back of a phone or a tablet is a gesture, which the app hears once it completes, so nobody holds it.
     @Test
     fun theHeldBackOfARemoteLeavesTheLaunchedAppWhenTheLauncherAsksForIt() {
+        assumeTrue("Only an Android TV has a remote whose back button a person holds.", instrumentation.context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
         assumeTrue("Android 13 reports only the release of back, so no hold of it reaches an app.", Build.VERSION.SDK_INT != Build.VERSION_CODES.TIRAMISU)
         tap("Launch it with the hold of Back")
         waitFor(LAUNCHED)

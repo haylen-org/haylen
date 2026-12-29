@@ -36,7 +36,7 @@ class NotificationTests : TestProjectCase() {
         waitFor(Pattern.compile("Search by code or title.*")).click()
         waitForKeyboard()
         type("plg notifications")
-        waitFor(Pattern.compile("PLG-025\\s+Local notifications")).click()
+        tap(Pattern.compile("PLG-025\\s+Local notifications"))
         expectCheck(TAP_NAME, containing = "received 1 taps")
         saveScreenshot("notification-launched")
     }

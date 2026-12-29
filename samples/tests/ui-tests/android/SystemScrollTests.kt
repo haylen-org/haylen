@@ -10,8 +10,8 @@ class SystemScrollTests : TestProjectCase() {
     companion object {
         // The share by which the way and the time of the two flings may differ, since each list measures the speed of the finger from the touches of its own frames.
         const val TOLERANCE = 0.15
-        // The steps of about five milliseconds of a calm and of a quick flick over the same way.
-        val STEPS = listOf(40, 20)
+        // The milliseconds that a calm and a quick flick take over the same way.
+        val DURATIONS = listOf(200, 100)
         val TOLD = Regex("""flung (\d+\.\d+) heights, .* in (\d+\.\d+) seconds""")
     }
 
@@ -21,23 +21,23 @@ class SystemScrollTests : TestProjectCase() {
 
     @Test
     fun aFlingOfTheGuiGoesLikeOneOfTheSystem() {
-        val gui = waitFor("Haylen voyage 4").visibleBounds
-        val system = waitFor("System voyage 4").visibleBounds
+        val gui = waitFor("Haylen voyage 2").visibleBounds
+        val system = waitFor("System voyage 2").visibleBounds
 
-        for (steps in STEPS) {
-            val ours = fling("The list of the GUI", gui, steps)
-            val theirs = fling("The list of the system", system, steps)
-            assertTrue("The flick of $steps steps hardly moved the list of the system.", theirs.heights > 0.5)
-            assertEquals("The flings of $steps steps go different ways.", theirs.heights, ours.heights, theirs.heights * TOLERANCE)
-            assertEquals("The flings of $steps steps take different times.", theirs.seconds, ours.seconds, theirs.seconds * TOLERANCE)
+        for (duration in DURATIONS) {
+            val ours = fling("The list of the GUI", gui, duration)
+            val theirs = fling("The list of the system", system, duration)
+            assertTrue("The flick of $duration milliseconds hardly moved the list of the system.", theirs.heights > 0.5)
+            assertEquals("The flings of $duration milliseconds go different ways.", theirs.heights, ours.heights, theirs.heights * TOLERANCE)
+            assertEquals("The flings of $duration milliseconds take different times.", theirs.seconds, ours.seconds, theirs.seconds * TOLERANCE)
         }
         saveScreenshot("system-scroll")
     }
 
     // Flicks a list up from the place of one of its rows, waits until it rests and returns what the line under it tells of the fling.
-    private fun fling(list: String, row: Rect, steps: Int): Fling {
+    private fun fling(list: String, row: Rect, duration: Int): Fling {
         val before = waitForStart(list)
-        device.swipe(row.centerX(), row.centerY(), row.centerX(), row.centerY() - row.top / 2, steps)
+        swipe(row.centerX(), row.centerY(), row.centerX(), row.centerY() - row.top / 2, duration)
 
         var line = before
         waitUntil("The line \"$before\" tells of no new fling.") {
