@@ -162,7 +162,7 @@ TEST_F(VectorAtlas2DTest, KeepsOnePlaceForARasterThatCameBackWhileItWasMade) {
     EXPECT_TRUE(atlas.find(image, larger, ++frame).texture.isValid());
 }
 
-// A raster that fails stops nothing: the image draws the size that the atlas holds, and a draw asks for the raster again after a pause.
+// A raster that fails stops nothing: the image draws the size that the atlas holds, and a draw asks for the raster again after a pause, which doubles when it fails again, while the log names it once.
 TEST_F(VectorAtlas2DTest, AsksAgainForARasterThatFailed) {
     std::atomic<bool> refusing = true;
     const graphics::VectorImage image(std::make_unique<ShortPicture>(refusing));
@@ -178,15 +178,19 @@ TEST_F(VectorAtlas2DTest, AsksAgainForARasterThatFailed) {
     ASSERT_TRUE(fixture.frameUntil([&failures] { return failures == 1; }));
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    refusing = false;
-    atlas.stage();
     EXPECT_EQ(atlas.find(image, 2.0F, 3).source.width, 10.0F);
-    fixture.frames(3);
-    EXPECT_EQ(atlas.find(image, 2.0F, 4).source.width, 10.0F);
+    EXPECT_EQ(atlas.getPendingCount(), 0U) << "The pause has not passed yet.";
 
-    const std::uint64_t later = VectorAtlas2D::kIdleFrames + 5;
-    static_cast<void>(atlas.find(image, 1.0F, later));
-    atlas.stage();
+    const std::uint64_t second = VectorAtlas2D::kIdleFrames + 5;
+    static_cast<void>(atlas.find(image, 2.0F, second));
+    EXPECT_EQ(atlas.getPendingCount(), 1U);
+    ASSERT_TRUE(fixture.frameUntil([&atlas] { return atlas.getPendingCount() == 0; }));
+    EXPECT_EQ(failures, 1);
+
+    refusing = false;
+    static_cast<void>(atlas.find(image, 2.0F, second + VectorAtlas2D::kIdleFrames + 1));
+    EXPECT_EQ(atlas.getPendingCount(), 0U) << "The pause doubled.";
+    const std::uint64_t later = second + 2 * VectorAtlas2D::kIdleFrames;
     EXPECT_TRUE(fixture.frameUntil([&] { return atlas.find(image, 2.0F, later).source.width == 20.0F; }));
 }
 

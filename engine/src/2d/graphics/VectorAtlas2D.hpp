@@ -6,6 +6,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -40,7 +41,7 @@ class VectorAtlas2D final {
     static constexpr int kMaxPageSize = 4096;
     static constexpr std::size_t kMaxPages = 8;
 
-    // The frames that a page of one raster stays after the last draw of it, and that a raster that failed waits before a draw asks for it again.
+    // The frames that a page of one raster stays after the last draw of it, and that a raster that failed for the first time waits before a draw asks for it again.
     static constexpr std::uint64_t kIdleFrames = 600;
 
     VectorAtlas2D(graphics::Device& graphicsDevice, core::JobSystem& jobSystem);
@@ -62,7 +63,7 @@ class VectorAtlas2D final {
         return static_cast<std::size_t>(std::ranges::count_if(pages, [](const Page& page) { return page.width > 0; }));
     }
     [[nodiscard]] std::size_t getPendingCount() const noexcept {
-        return pending.size();
+        return static_cast<std::size_t>(std::ranges::count_if(pending, [](const auto& asked) { return asked.second.next == kInFlight; }));
     }
 
   private:
@@ -92,8 +93,18 @@ class VectorAtlas2D final {
 
     static constexpr std::uint64_t kInFlight = std::numeric_limits<std::uint64_t>::max();
 
+    // The most frames between two tries of a raster that keeps failing, five minutes at 60 frames a second.
+    static constexpr std::uint64_t kLongestPause = 18000;
+
+    // A raster that a draw asked for: the frame from which a draw may ask for it, and the pause after its last failure.
+    struct Request {
+        std::uint64_t next = 0;
+        std::uint64_t pause = 0;
+    };
+
     [[nodiscard]] int clampStep(const graphics::VectorImage& image, int step) const noexcept;
     void request(const graphics::VectorImage& image, int step);
+    void fail(Request& asked, const std::string& reason);
     const Entry& place(std::uint32_t image, int step, const graphics::Image& raster, std::uint64_t frame);
     [[nodiscard]] std::size_t findRoom(int width, int height, std::uint64_t frame);
     void startPage(std::size_t index, int width, int height);
@@ -109,8 +120,8 @@ class VectorAtlas2D final {
     std::vector<Page> pages;
     std::unordered_map<std::uint32_t, std::map<int, Entry>> images;
 
-    // The rasters that are on their way, and those that failed with the frame from which a draw asks for them again.
-    std::map<Key, std::uint64_t> pending;
+    // The rasters that are on their way and those that failed, which leave with their image.
+    std::map<Key, Request> pending;
     std::uint64_t currentFrame = 0;
     core::LifetimeSource lifetime;
 };

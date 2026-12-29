@@ -55,12 +55,15 @@ VectorAtlas2D::Raster VectorAtlas2D::find(const graphics::VectorImage& image, fl
     return {page.texture, entry->source};
 }
 
-// The raster is made on the task pool and arrives on the frame thread. The image may have left the atlas and come back with this step made at once meanwhile, which keeps its place. A raster that failed, such as one that found no memory, is asked for again after a pause, and the nearest step draws until then.
+// The raster is made on the task pool and arrives on the frame thread. The image may have left the atlas and come back with this step made at once meanwhile, which keeps its place. A raster that failed, such as one that found no memory, is asked for again after a pause that doubles with each further failure, and the nearest step draws until then. The log names the first failure of a raster alone.
 void VectorAtlas2D::request(const graphics::VectorImage& image, int step) {
     const Key key{image.getId(), step};
-    if (!pending.emplace(key, kInFlight).second) {
+    Request& asked = pending[key];
+    if (asked.next > currentFrame) {
         return;
     }
+
+    asked.next = kInFlight;
 
     // clang-format off
     jobs.run(
@@ -69,8 +72,7 @@ void VectorAtlas2D::request(const graphics::VectorImage& image, int step) {
         },
         [this, key](const core::Result<graphics::Image>& raster) {
             if (!raster.isOk()) {
-                core::Log::warning("A vector image could not be drawn at a larger size and shows a smaller one until the next try: {}", raster.getFailure().message);
-                pending.insert_or_assign(key, currentFrame + kIdleFrames);
+                fail(pending.at(key), raster.getFailure().message);
                 return;
             }
 
@@ -81,6 +83,15 @@ void VectorAtlas2D::request(const graphics::VectorImage& image, int step) {
             }
         }, {.owner = lifetime.getLifetime()});
     // clang-format on
+}
+
+void VectorAtlas2D::fail(Request& asked, const std::string& reason) {
+    if (asked.pause == 0) {
+        core::Log::warning("A vector image could not be drawn at another size, so it shows the nearest one until a later try succeeds: {}", reason);
+    }
+
+    asked.pause = asked.pause == 0 ? kIdleFrames : std::min(asked.pause * 2, kLongestPause);
+    asked.next = currentFrame + asked.pause;
 }
 
 const VectorAtlas2D::Entry& VectorAtlas2D::place(std::uint32_t image, int step, const graphics::Image& raster, std::uint64_t frame) {
@@ -163,6 +174,7 @@ void VectorAtlas2D::clearPage(std::size_t index) {
 
         if (found->second.empty()) {
             images.erase(found);
+            std::erase_if(pending, [id = image](const auto& asked) { return asked.first.first == id && asked.second.next != kInFlight; });
         }
     }
 
@@ -191,8 +203,6 @@ void VectorAtlas2D::stage() {
             page.changed.reset();
         }
     }
-
-    std::erase_if(pending, [this](const auto& entry) { return entry.second <= currentFrame; });
 }
 
 } // namespace haylen::graphics2d
