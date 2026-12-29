@@ -22,11 +22,12 @@ class PointerFrame final {
   public:
     static constexpr std::size_t kButtonCount = input::Controls::kMouseButtonCount;
 
-    // One input of the pointer in the order it came: where the pointer stands, which is unset once it leaves, a button that goes down or up, or a gesture around the pressed node that took the press of the button, such as an area that scrolls.
+    // One input of the pointer in the order it came: where the pointer stands, which is unset once it leaves, a button that goes down or up, another finger that goes on with the press from where it stands, or a gesture around the pressed node that took the press of the button, such as an area that scrolls.
     struct Input {
         enum class Kind : std::uint8_t {
             Position,
             Button,
+            Handover,
             Taken,
         };
 
@@ -78,6 +79,11 @@ class PointerFrame final {
     // How far the pointer moved in this frame, which is zero in the frame it appears or leaves.
     [[nodiscard]] math::Vec2 getMotion() const noexcept {
         return motion;
+    }
+
+    // How far the place of the pointer jumped in this frame because another finger went on with its press, which counts neither as motion nor as travel.
+    [[nodiscard]] math::Vec2 getHandover() const noexcept {
+        return handover;
     }
 
     // The device of the latest input of the pointer.
@@ -147,6 +153,8 @@ class PointerFrame final {
     std::optional<math::Vec2> previous;
     math::Vec2 lastPosition{};
     math::Vec2 motion{};
+    math::Vec2 handover{};
+    math::Vec2 pendingHandover{};
     PointerEvent::Device device = PointerEvent::Device::Mouse;
     platform::Pen pen{};
     bool hovering = false;

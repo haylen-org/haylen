@@ -18,7 +18,7 @@ PointerQueue::State PointerQueue::readState(const PointerFrame& frame) noexcept 
 PointerQueue::State PointerQueue::findLatest(const PointerFrame& frame) const noexcept {
     State state = readState(frame);
     for (const PointerFrame::Input& input : entries) {
-        if (input.kind == PointerFrame::Input::Kind::Position) {
+        if (input.kind == PointerFrame::Input::Kind::Position || input.kind == PointerFrame::Input::Kind::Handover) {
             state.position = input.position;
         }
     }
@@ -47,8 +47,9 @@ std::span<const PointerFrame::Input> PointerQueue::take(const PointerFrame& fram
     std::size_t read = 0;
     for (; read < entries.size(); ++read) {
         const PointerFrame::Input& input = entries[read];
-        if (input.kind == PointerFrame::Input::Kind::Position) {
-            if (input.position == latest.position) {
+        const bool handsOver = input.kind == PointerFrame::Input::Kind::Handover;
+        if (input.kind == PointerFrame::Input::Kind::Position || handsOver) {
+            if (input.position == latest.position && !handsOver) {
                 continue;
             }
 

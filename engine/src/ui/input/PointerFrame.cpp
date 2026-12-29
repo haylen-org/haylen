@@ -1,6 +1,8 @@
 #include "haylen/ui/input/PointerFrame.hpp"
 
 #include <algorithm>
+#include <optional>
+#include <utility>
 
 namespace haylen::ui {
 
@@ -73,6 +75,19 @@ void PointerFrame::apply(const Input& input) noexcept {
         }
 
         break;
+    case Input::Kind::Handover: {
+        const math::Vec2 jump = position && input.position ? *input.position - *position : math::Vec2{};
+        position = input.position;
+        previous = previous ? std::optional(*previous + jump) : previous;
+        buttons[0].start += jump;
+        pendingHandover += jump;
+        tracker.clear();
+        if (timed && position) {
+            tracker.add(input.time, *position);
+        }
+
+        break;
+    }
     case Input::Kind::Taken:
         buttons[static_cast<std::size_t>(input.button)].cancelled = true;
         break;
@@ -95,6 +110,7 @@ void PointerFrame::cancel(Button& button) noexcept {
 
 void PointerFrame::advance(float seconds) noexcept {
     time += seconds;
+    handover = std::exchange(pendingHandover, {});
     motion = position && previous ? *position - *previous : math::Vec2{};
     previous = position;
     if (position) {

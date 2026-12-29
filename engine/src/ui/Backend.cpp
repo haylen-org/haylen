@@ -249,15 +249,19 @@ void Backend::handleMouse(const PointerEvent& event) {
     }
 }
 
-// The UI follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app, and a pen that touches the screen and scrolls the areas drives it as a finger with what it reports. While a field edits, a finger that presses outside it is held from the pointer of the UI, so the editing never ends at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop presses, as a tap that ends the editing and presses what it tapped. A finger on a handle of the field or on the edit menu of the UI belongs to that control alone and never presses.
+// The UI follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app. Only a finger that lands on an area that a finger scrolls goes on with that scroll at once, and one that stays there goes on once the other lifts, so two thumbs scroll a list in turns. A pen that touches the screen and scrolls the areas drives it as a finger with what it reports. While a field edits, a finger that presses outside it is held from the pointer of the UI, so the editing never ends at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop presses, as a tap that ends the editing and presses what it tapped. A finger on a handle of the field or on the edit menu of the UI belongs to that control alone and never presses.
 void Backend::handleTouch(const PointerEvent& event) {
     const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .time = event.inputTime};
     const PointerFrame::Input press{.kind = PointerFrame::Input::Kind::Button, .device = event.device, .down = true, .modifiers = event.modifiers, .pen = event.pen, .time = event.inputTime};
     switch (event.kind) {
     case PointerEvent::Kind::Down:
         ++pressCount;
+        fingers.push_back({.id = event.id, .position = event.position, .framebufferPosition = event.framebufferPosition});
         if (primaryTouch && event.id != *primaryTouch) {
             touchShared = true;
+            if (scrollArbiter->isScrollingAt(event.position)) {
+                handOver(fingers.back(), event.inputTime);
+            }
         }
 
         if (!primaryTouch) {
@@ -280,6 +284,11 @@ void Backend::handleTouch(const PointerEvent& event) {
 
         break;
     case PointerEvent::Kind::Move:
+        if (const auto finger = std::ranges::find(fingers, event.id, &Finger::id); finger != fingers.end()) {
+            finger->position = event.position;
+            finger->framebufferPosition = event.framebufferPosition;
+        }
+
         if (primaryTouch == event.id) {
             pointerPosition = event.framebufferPosition;
             pushPointer(place);
@@ -289,7 +298,14 @@ void Backend::handleTouch(const PointerEvent& event) {
         break;
     case PointerEvent::Kind::Up:
     case PointerEvent::Kind::Cancel: {
+        std::erase_if(fingers, [&event](const Finger& finger) { return finger.id == event.id; });
         if (primaryTouch != event.id) {
+            break;
+        }
+
+        const auto next = std::ranges::find_if(fingers, [this](const Finger& finger) { return scrollArbiter->isScrollingAt(finger.position); });
+        if (event.kind == PointerEvent::Kind::Up && next != fingers.end()) {
+            handOver(*next, event.inputTime);
             break;
         }
 
@@ -333,6 +349,13 @@ void Backend::handleTouch(const PointerEvent& event) {
     case PointerEvent::Kind::Leave:
         break;
     }
+}
+
+void Backend::handOver(const Finger& finger, double seconds) {
+    primaryTouch = finger.id;
+    pointerPosition = finger.framebufferPosition;
+    pushPointer({.kind = PointerFrame::Input::Kind::Handover, .device = PointerEvent::Device::Touch, .position = finger.position, .time = seconds});
+    scrollArbiter->replaceFinger(finger.position, seconds);
 }
 
 void Backend::pushPointer(const PointerFrame::Input& input) {

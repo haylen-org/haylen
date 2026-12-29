@@ -137,6 +137,20 @@ void ScrollArbiter::moveFinger(math::Vec2 point, double seconds) noexcept {
     heldTracker.add(seconds, point);
 }
 
+void ScrollArbiter::replaceFinger(math::Vec2 point, double seconds) noexcept {
+    if (!held) {
+        return;
+    }
+
+    const math::Vec2 jump = point - held->position;
+    held->start += jump;
+    held->previous += jump;
+    held->position = point;
+    dragOrigin += jump;
+    heldTracker.clear();
+    heldTracker.add(seconds, point);
+}
+
 bool ScrollArbiter::releaseFinger(double seconds, bool fingerLifted) noexcept {
     const std::optional<HeldFinger> finger = std::exchange(held, std::nullopt);
     if (finger && fingerLifted) {
@@ -386,6 +400,7 @@ std::optional<ScrollArbiter::Fling> ScrollArbiter::takeFling(ItemStack::Id area)
 // A held finger never reaches the pointer of the UI, so the areas read it here in place of the pointer. A press that lifted in this frame keeps where it travelled and how it moved in its last frame, so an area can still take a finger that flicked away.
 void ScrollArbiter::readPress(const PointerFrame& frame) {
     const Press previous = press;
+    dragOrigin += held ? math::Vec2{} : frame.getHandover();
     if (held) {
         const math::Vec2 velocity = heldTracker.getVelocity();
         press = {.start = held->start, .travel = held->position - held->start, .motion = held->position - held->previous, .velocity = velocity, .began = std::exchange(held->began, false), .down = true, .touch = true};
@@ -431,6 +446,10 @@ ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ItemStack::Id area, const math
 
 bool ScrollArbiter::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, std::optional<DragRoom> room) {
     const bool linked = dragArea != 0 && findLink(area) != nullptr;
+    if (linked && area == dragArea) {
+        dragBounds = bounds;
+    }
+
     if (linked || itemDragged || !press.down || !bounds.contains(press.start)) {
         return linked;
     }
@@ -460,6 +479,7 @@ void ScrollArbiter::catchDrag(ItemStack::Id area, const math::Rect2D& bounds, bo
     }
 
     dragArea = area;
+    dragBounds = bounds;
     dragOrigin = press.start + press.travel;
     dragSlop = 0.0F;
     dragHorizontal = horizontal;

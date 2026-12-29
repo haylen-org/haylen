@@ -324,6 +324,13 @@ class Backend final {
     [[nodiscard]] math::Rect2D getPopupArea() const noexcept;
 
   private:
+    // A finger on the screen, with where it stands in UI units and in the pixels of the framebuffer.
+    struct Finger {
+        std::uint64_t id = 0;
+        math::Vec2 position{};
+        math::Vec2 framebufferPosition{};
+    };
+
     // How far popups, menus and tooltips keep from the edges of the safe area and from the top of the on-screen keyboard, in UI units.
     static constexpr float kPopupMargin = 3.0F;
 
@@ -346,6 +353,9 @@ class Backend final {
     void handleMouse(const PointerEvent& event);
     void handleTouch(const PointerEvent& event);
     void pushPointer(const PointerFrame::Input& input);
+
+    // Lets another finger go on with the press and the scroll of the finger that drives the UI, from where it stands.
+    void handOver(const Finger& finger, double seconds);
     void takePointerInputs(float seconds);
     [[nodiscard]] bool handleTextAction(const TextEvent& event);
 
@@ -381,6 +391,7 @@ class Backend final {
     math::Vec2 framebufferOrigin;
     math::Rect2D safeRect;
     std::vector<math::Rect2D> touchControls;
+    std::vector<Finger> fingers;
     std::optional<std::uint64_t> primaryTouch;
     bool touchShared = false;
     bool fingerOnEditingControl = false;

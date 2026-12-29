@@ -134,6 +134,14 @@ class ScrollArbiter final {
 
     void moveFinger(math::Vec2 point, double seconds) noexcept;
 
+    // Lets another finger go on with the drag of the held finger from where it stands.
+    void replaceFinger(math::Vec2 point, double seconds) noexcept;
+
+    // Whether a finger scrolls an area that holds the point, so another finger that lands there goes on with the scroll.
+    [[nodiscard]] bool isScrollingAt(math::Vec2 point) const noexcept {
+        return dragArea != 0 && press.down && dragBounds.contains(point);
+    }
+
     // Lets the held finger go as the system took its end at `seconds`, and returns whether it `lifted` and never travelled the slop, which makes it a tap.
     [[nodiscard]] bool releaseFinger(double seconds, bool lifted) noexcept;
 
@@ -292,6 +300,7 @@ class ScrollArbiter final {
     double dragGiven = 0.0;
     std::vector<Link> links;
     math::Vec2 dragOrigin;
+    math::Rect2D dragBounds;
     float dragSlop = 0.0F;
     float dragSlopUnits = GestureArena::kSlopPoints;
     std::vector<Offer> dragOffers;

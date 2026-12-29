@@ -1271,6 +1271,56 @@ TEST_F(CollectionTest, FlingsWithAFlickThatLiftsBeforeTheListTookIt) {
     EXPECT_EQ(countEvents("select"), 0U);
 }
 
+// Two thumbs scroll a list in turns: the one that lands takes the scroll over from where it stands, without a jump, and one that stays goes on once the other lifts, and the list flings with the last one.
+TEST_F(CollectionTest, GoesOnWithTheFingerThatLandsWhileAnotherScrolls) {
+    auto gui = mountCollection(kRows);
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(1000));
+    const math::Vec2 center = list.getBounds().getCenter();
+    // clang-format off
+    const auto drag = [this, &list](std::uint64_t id, math::Vec2 from, float distance) {
+        const double before = list.getScrollOffset();
+        for (int step = 1; step <= 10; ++step) {
+            touch(platform::Event::Type::TouchMoved, id, from - math::Vec2{0.0F, distance * static_cast<float>(step) / 10.0F});
+            frames();
+        }
+
+        frames();
+        return list.getScrollOffset() - before;
+    };
+    // clang-format on
+
+    const math::Vec2 first = center + math::Vec2{-100.0F, 200.0F};
+    touch(platform::Event::Type::TouchBegan, 1, first);
+    frames();
+    EXPECT_GT(drag(1, first, 200.0F), 150.0);
+
+    const math::Vec2 second = center + math::Vec2{100.0F, 250.0F};
+    const double landed = list.getScrollOffset();
+    touch(platform::Event::Type::TouchBegan, 2, second);
+    frames(2);
+    EXPECT_NEAR(list.getScrollOffset(), landed, 0.5);
+    touch(platform::Event::Type::TouchEnded, 1, first - math::Vec2{0.0F, 200.0F});
+    frames();
+    EXPECT_NEAR(drag(2, second, 200.0F), 200.0, 1.0);
+
+    const math::Vec2 third = center + math::Vec2{-100.0F, 200.0F};
+    touch(platform::Event::Type::TouchBegan, 3, third);
+    frames();
+    EXPECT_NEAR(drag(3, third, 100.0F), 100.0, 1.0);
+    const double lifted = list.getScrollOffset();
+    touch(platform::Event::Type::TouchEnded, 3, third - math::Vec2{0.0F, 100.0F});
+    frames(2);
+    EXPECT_NEAR(list.getScrollOffset(), lifted, 0.5);
+    EXPECT_NEAR(drag(2, second - math::Vec2{0.0F, 200.0F}, 100.0F), 100.0, 1.0);
+
+    const double end = list.getScrollOffset();
+    touch(platform::Event::Type::TouchEnded, 2, second - math::Vec2{0.0F, 300.0F});
+    frames(30);
+    EXPECT_GE(list.getScrollOffset(), end);
+    EXPECT_EQ(countEvents("select"), 0U);
+}
+
 // The list goes on in the frame in which the finger lifts, so the content never stands still between the drag and its fling.
 TEST_F(CollectionTest, MovesOnInTheFrameOfTheRelease) {
     auto gui = mountCollection(kRows);
