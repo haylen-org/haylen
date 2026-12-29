@@ -408,6 +408,7 @@ void CodeEditor::noteSelection() {
 
 void CodeEditor::startHighlighter() {
     matchStale = true;
+    foldableStale = true;
     miniStale = true;
     const std::shared_ptr<const text::HighlightRules> rules = findRules();
     comparedHighlighter.reset();
@@ -478,6 +479,7 @@ void CodeEditor::prepareLines(Context& context) {
         }
 
         matchStale = true;
+        foldableStale = true;
         miniStale = true;
         return;
     }
@@ -537,7 +539,13 @@ bool CodeEditor::keepMarks(Context& context, const math::Rect2D& lane, math::Vec
     std::size_t count = 0;
     std::size_t arrows = 0;
     bool changed = false;
-    for (const TextEditorView::Line& line : getView().getLines()) {
+    if (foldWidth > 0.0F) {
+        findFoldable();
+    }
+
+    const std::span<const TextEditorView::Line> lines = getView().getLines();
+    for (std::size_t index = 0; index < lines.size(); ++index) {
+        const TextEditorView::Line& line = lines[index];
         const float top = origin.y + static_cast<float>(line.top);
         const auto first = std::ranges::lower_bound(shownMarkers, line.index + 1, {}, &Mark::line);
         for (auto mark = first; mark != shownMarkers.end() && mark->line == line.index + 1; ++mark) {
@@ -553,10 +561,11 @@ bool CodeEditor::keepMarks(Context& context, const math::Rect2D& lane, math::Vec
             shownMarks[count++] = next;
         }
 
-        const bool folded = isFolded(line.index);
-        if (foldWidth == 0.0F || (!folded && !findFoldEnd(line.index, kFoldLookahead))) {
+        if (foldWidth == 0.0F || foldable[index] == Foldable::None) {
             continue;
         }
+
+        const bool folded = foldable[index] == Foldable::Folded;
 
         if (arrows == shownArrows.size()) {
             shownArrows.emplace_back();
@@ -823,8 +832,26 @@ void CodeEditor::goToDiagnostic(Context& context, bool backward) {
 }
 
 bool CodeEditor::isFolded(std::size_t line) const {
-    const text::Document& document = getEditing().getDocument();
-    return std::ranges::any_of(folds, [&](const Fold& fold) { return document.getLineOf(fold.from) == line; });
+    return std::ranges::binary_search(folds, getEditing().getDocument().getLineEnd(line), {}, &Fold::from);
+}
+
+void CodeEditor::findFoldable() {
+    const std::uint64_t revision = getView().getRevision();
+    if (!foldableStale && foldableRevision == revision && foldableIndent == indent) {
+        return;
+    }
+
+    foldableStale = false;
+    foldableRevision = revision;
+    foldableIndent = indent;
+    foldable.clear();
+    for (const TextEditorView::Line& line : getView().getLines()) {
+        if (isFolded(line.index)) {
+            foldable.push_back(Foldable::Folded);
+        } else {
+            foldable.push_back(findFoldEnd(line.index, kFoldLookahead) ? Foldable::Open : Foldable::None);
+        }
+    }
 }
 
 // The indentation of a line in columns, where a tab reaches the next stop, or nothing for a line of spaces alone.
@@ -960,6 +987,7 @@ void CodeEditor::foldAll(Context& context) {
 // Nested folds hide inside the fold around them, and a caret that a fold hides moves to the end of the line that starts it.
 void CodeEditor::applyFolds(Context* context) {
     const text::Document& document = getEditing().getDocument();
+    foldableStale = true;
     hidden.clear();
     for (const Fold& fold : folds) {
         const std::size_t first = document.getLineOf(fold.from) + 1;

@@ -291,6 +291,7 @@ class CodeEditor final : public TextEditor {
     // The line where the block that a line starts ends, reading at most `limit` lines past it, or nothing when it starts none: a region of the rules that opens on the line, or the lines after it that indent deeper.
     [[nodiscard]] std::optional<std::size_t> findFoldEnd(std::size_t line, std::size_t limit);
     [[nodiscard]] bool isFolded(std::size_t line) const;
+    void findFoldable();
     [[nodiscard]] std::optional<std::size_t> findIndent(std::size_t line);
 
     // Hides the lines of the folds, and moves the carets that they hide to the end of the line that folds them.
@@ -331,6 +332,17 @@ class CodeEditor final : public TextEditor {
     bool brackets = true;
     bool folding = true;
     bool minimap = false;
+
+    // Whether each laid out line folds or could, which the gutter finds again only once the lines, the folds, the highlighting or the indentation changed.
+    enum class Foldable : std::uint8_t {
+        None,
+        Open,
+        Folded,
+    };
+    std::vector<Foldable> foldable;
+    std::uint64_t foldableRevision = 0;
+    int foldableIndent = 0;
+    bool foldableStale = true;
 
     // The folds, sorted by their first line, and the ranges of lines they hide.
     std::vector<Fold> folds;

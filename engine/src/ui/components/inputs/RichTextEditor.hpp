@@ -82,6 +82,9 @@ class RichTextEditor final : public TextEditor {
     [[nodiscard]] core::Json writeMarkup(std::string_view name) const;
 
   protected:
+    [[nodiscard]] bool keepsLines() const noexcept override {
+        return false;
+    }
     [[nodiscard]] std::shared_ptr<const text::Layout> shapeLine(Context& context, std::size_t line, std::string_view text, const text::Style& lineStyle) override;
     void noteEdit(const text::ChangeSet& changes) override;
     void noteReplaced() override;

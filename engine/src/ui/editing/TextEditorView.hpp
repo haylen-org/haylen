@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -16,6 +17,7 @@
 #include "haylen/text/LineHeights.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/layout/LayoutEnvironment.hpp"
 #include "text/CaretPlace.hpp"
 #include "text/ShownText.hpp"
 #include "ui/editing/TextFieldLayout.hpp"
@@ -65,6 +67,9 @@ class TextEditorView final : public text::ShownText {
         Shaper& operator=(const Shaper&) = delete;
         virtual ~Shaper() = default;
 
+        // Whether a line keeps its layout as long as the document, the font and what the UI lays out with stay, which styles of the lines that change apart from the document break.
+        [[nodiscard]] virtual bool keepsLines() const noexcept = 0;
+
         [[nodiscard]] virtual std::shared_ptr<const text::Layout> shapeLine(Context& context, std::size_t line, std::string_view text, const text::Style& style) = 0;
     };
 
@@ -72,7 +77,7 @@ class TextEditorView final : public text::ShownText {
     TextEditorView(const TextEditorView&) = delete;
     TextEditorView& operator=(const TextEditorView&) = delete;
 
-    // Lays out the lines of the document through the shaper in the style that shows from `top` for `height`, with a page and a few lines past each edge, and estimates the lines it does not lay out at the height of a line of the font. Another font, size or width of the lines estimates every height again. Throws `std::logic_error` for a document whose count of lines differs from the one that the view keeps the heights of, which a document that replaced the one shown without `reset` has.
+    // Lays out the lines of the document through the shaper in the style that shows from `top` for `height`, with a page and a few lines past each edge, and estimates the lines it does not lay out at the height of a line of the font. Another font, size or width of the lines estimates every height again. The lines stay as they are, at no cost, while nothing that they depend on changed. Throws `std::logic_error` for a document whose count of lines differs from the one that the view keeps the heights of, which a document that replaced the one shown without `reset` has.
     void update(Context& context, Shaper& shaper, const text::Document& document, Theme::Font font, const text::Style& style, double top, float height);
 
     // Keeps the heights of the lines that changes of the document of the last update leave alone, for the edited document that the changes make.
@@ -86,6 +91,11 @@ class TextEditorView final : public text::ShownText {
 
     // Leaves the gaps, sorted by their lines, from the next update, whose lines take the space of their rows above their text. The gaps count the lines of the document that the next update shows.
     void setGaps(std::span<const Gap> value);
+
+    // A number that changes each time the view lays its lines out again.
+    [[nodiscard]] std::uint64_t getRevision() const noexcept {
+        return revision;
+    }
 
     // The height of one row of a gap, which is the height of a line of the font.
     [[nodiscard]] float getRowHeight() const noexcept {
@@ -133,6 +143,9 @@ class TextEditorView final : public text::ShownText {
     [[nodiscard]] const Hidden* findHidden(std::size_t line) const noexcept;
     [[nodiscard]] std::size_t findGap(std::size_t line) const noexcept;
 
+    // Whether the lines laid out last still show the document from the same place.
+    [[nodiscard]] bool isSettled(const Context& context, const Shaper& shaper, const text::Document& shown, Theme::Font font, const text::Style& style, double top, float height) const;
+
     // Gives the hidden lines that the heights hold their estimated height and the lines to hide no height.
     void applyHidden(float estimate);
     [[nodiscard]] std::size_t getLineOf(std::size_t position) const;
@@ -159,6 +172,13 @@ class TextEditorView final : public text::ShownText {
     float measuredSize = 0.0F;
     float measuredWidth = 0.0F;
     bool measured = false;
+
+    // What the lines were laid out for last, and whether nothing changed them since.
+    LayoutEnvironment environment;
+    double laidTop = 0.0;
+    float laidHeight = 0.0F;
+    bool settled = false;
+    std::uint64_t revision = 0;
 };
 
 } // namespace haylen::ui

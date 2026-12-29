@@ -17,11 +17,13 @@ void TextEditorView::reset() {
     measured = false;
     count = 0;
     applied.clear();
+    settled = false;
 }
 
 void TextEditorView::setHidden(std::span<const Hidden> ranges) {
     if (!std::ranges::equal(ranges, hidden)) {
         hidden.assign(ranges.begin(), ranges.end());
+        settled = false;
     }
 }
 
@@ -48,6 +50,7 @@ void TextEditorView::applyHidden(float estimate) {
 void TextEditorView::setGaps(std::span<const Gap> value) {
     if (!std::ranges::equal(value, gaps)) {
         gaps.assign(value.begin(), value.end());
+        settled = false;
     }
 }
 
@@ -111,9 +114,20 @@ void TextEditorView::edit(const text::ChangeSet& changes, const text::Document& 
 
     document = edited;
     count = 0;
+    settled = false;
+}
+
+// The style comes from the theme and the language of the UI, whose changes the environment tells, besides its size and its width. A line whose font still arrives lays out again until it came.
+bool TextEditorView::isSettled(const Context& context, const Shaper& shaper, const text::Document& shown, Theme::Font font, const text::Style& style, double top, float height) const {
+    const bool same = settled && shaper.keepsLines() && document.isCopyOf(shown) && top == laidTop && height == laidHeight;
+    return same && font == measuredFont && style.size == measuredSize && (style.wrap ? style.maxWidth : 0.0F) == measuredWidth && environment == LayoutEnvironment::read(context);
 }
 
 void TextEditorView::update(Context& context, Shaper& shaper, const text::Document& shown, Theme::Font font, const text::Style& style, double top, float height) {
+    if (isSettled(context, shaper, shown, font, style, top, height)) {
+        return;
+    }
+
     const float estimate = Typography::getLineHeight(context, font);
     const float width = style.wrap ? style.maxWidth : 0.0F;
     const bool remeasured = measured && (font != measuredFont || style.size != measuredSize || width != measuredWidth);
@@ -178,10 +192,17 @@ void TextEditorView::update(Context& context, Shaper& shaper, const text::Docume
     }
 
     // The layouts read the code points of their lines, whose storage stays where it is until the next update.
+    settled = true;
     for (std::size_t index = 0; index < count; ++index) {
         Line& laid = lines[index];
         laid.layout.emplace(laid.shaped, laid.codePoints);
+        settled = settled && !laid.shaped->waitingForFonts && !laid.shaped->waitingForImages;
     }
+
+    environment = LayoutEnvironment::read(context);
+    laidTop = top;
+    laidHeight = height;
+    ++revision;
 }
 
 std::size_t TextEditorView::findLine(double top) const {

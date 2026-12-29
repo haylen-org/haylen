@@ -30,6 +30,11 @@ class Document final {
 
     [[nodiscard]] std::size_t size() const noexcept;
     [[nodiscard]] bool empty() const noexcept;
+
+    // Whether both share one storage, as a copy that no edit changed does, which tells that they hold the same text without reading it.
+    [[nodiscard]] bool isCopyOf(const Document& other) const noexcept {
+        return root == other.root;
+    }
     [[nodiscard]] std::size_t count(Unit unit) const noexcept;
 
     // The lines of the text, one more than its line feeds.

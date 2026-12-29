@@ -164,6 +164,9 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     virtual void colorLine(Context&, const TextEditorView::Line&, std::vector<text::ColorRun>&) {}
 
     // Lays out a line of the document, as plain text in the font of the editor unless a kind over the editor styles its lines.
+    [[nodiscard]] bool keepsLines() const noexcept override {
+        return true;
+    }
     [[nodiscard]] std::shared_ptr<const text::Layout> shapeLine(Context& context, std::size_t line, std::string_view text, const text::Style& lineStyle) override;
 
     // Keeps how the lines that show draw when a kind over the editor draws them its own way, such as with the styles of rich text, and tells whether it changed, and paints a line that shows, counted among them, at the top-left of its text, or tells that the editor paints the plain text of the line.

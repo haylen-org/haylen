@@ -867,6 +867,7 @@ set(HAYLEN_TEST_SOURCES
   ui/DragSessionTests.cpp
   ui/editing/CodeTypingTests.cpp
   ui/editing/EditableTextTests.cpp
+  ui/editing/TextEditorViewTests.cpp
   ui/editing/TextFieldLayoutTests.cpp
   ui/editing/TextHandlesTests.cpp
   ui/editing/TextHandlesViewTests.cpp
