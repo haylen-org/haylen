@@ -60,7 +60,7 @@ class HaylenDevice {
         this.page.callEngine("haylen_web_languages", ["string"], [this.languages()]);
     }
 
-    // The text scale is the default font size of the browser, which the user sets in its preferences, over the usual 16 pixels, and it grows text of every size alike. The zoom of the page needs no scale of its own, since it scales the whole canvas through the device pixel ratio. Browsers without the media queries of reduced transparency report no preference. While the browser forces colors, the page reads the eight system colors from a probe that the forced colors leave alone and hands them over as a JSON array of `0xRRGGBBAA` numbers, and as an empty text while it does not.
+    // The text scale is the default font size of the browser, which the user sets in its preferences, over the usual 16 pixels, and it grows text of every size alike. The zoom of the page needs no scale of its own, since it scales the whole canvas through the device pixel ratio. Browsers without the media queries of reduced transparency report no preference. While the browser forces colors, the page reads the eight system colors from a probe that the forced colors leave alone and hands them over as a JSON array of `0xAARRGGBB` numbers, and as an empty text while it does not.
     reportAccessibility() {
         const probe = document.createElement("div");
         probe.style.cssText = "position:absolute;visibility:hidden;font-size:medium;forced-color-adjust:none";
