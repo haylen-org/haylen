@@ -57,15 +57,22 @@ std::vector<TextureSimulation::State> TextureSimulationBinding::readStates(lua_S
     return states;
 }
 
-// Makes a simulation with `newTextureSimulation(shader, options)`, whose options are its `width`, its `height`, its `states` and the values of the uniforms and textures of the shader by name.
+// Makes a simulation with `newTextureSimulation(shader, options)`, whose options are its `width`, its `height`, its `states` and its `uniforms`, the values of the uniforms and textures of the shader by name.
 int TextureSimulationBinding::newTextureSimulation(lua_State* L) {
-    luaL_checktype(L, 2, LUA_TTABLE);
-    TextureSimulation::Options options{.shader = lua::Stack::read<haylen::graphics::Shader>(L, 1), .states = readStates(L, 2)};
-    const lua::Options fields = lua::Options::unchecked(L, 2);
+    auto shader = lua::Stack::read<haylen::graphics::Shader>(L, 1);
+    const lua::Options fields(L, 2, {kOptionFields});
+    TextureSimulation::Options options{.shader = std::move(shader), .states = readStates(L, 2)};
     fields.read("width", options.width);
     fields.read("height", options.height);
     haylen::graphics::ShaderValues values;
-    ShaderValueBinding::readValues(L, 2, options.shader, values, kOptionFields);
+    if (fields.push("uniforms")) {
+        if (!lua_istable(L, -1)) {
+            throw std::invalid_argument("The \"uniforms\" of \"graphics.newTextureSimulation\" name each uniform and texture of the shader with its value, such as {speed = 0.5}.");
+        }
+
+        ShaderValueBinding::readValues(L, lua_gettop(L), options.shader, values, std::span<const std::string_view>());
+        lua_pop(L, 1);
+    }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     if (const std::optional<std::string> refusal = TextureSimulation::getRefusal(engine.getGraphics(), options.states)) {
@@ -200,7 +207,6 @@ void TextureSimulationBinding::install(lua_State* L) {
         .property("shader", &lua::Binding::native<&shader>)
         .property("states", &lua::Binding::native<&states>)
         .property("ready", &lua::Binding::native<&ready>)
-        .named(&lua::Binding::native<&get>, &lua::Binding::native<&set>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<TextureSimulation>>)
         .install();
     // clang-format on

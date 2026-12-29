@@ -24,7 +24,7 @@ class TextureSimulationTest : public ::testing::Test {
     static constexpr const char* kMake = R"(
         graphics = require('haylen.graphics')
         shader = require('haylen.assets').shader('shaders/simulation.shader')
-        made, failure = pcall(graphics.newTextureSimulation, shader, {width = 8, height = 4, spring = {0.1, 2, 0, 0}, states = {position = {format = 'rgba16Float'}, velocity = {}}})
+        made, failure = pcall(graphics.newTextureSimulation, shader, {width = 8, height = 4, uniforms = {spring = {0.1, 2, 0, 0}}, states = {position = {format = 'rgba16Float'}, velocity = {}}})
     )";
     // clang-format on
 };
@@ -42,7 +42,7 @@ TEST_F(TextureSimulationTest, StepsAndReadsItsStates) {
     // clang-format off
     fixture.runLua(R"(
         simulation = failure
-        simulation.spring = {0.2, 2, 0, 0}
+        simulation:set('spring', {0.2, 2, 0, 0})
         simulation:step(3)
         simulation:step({count = 2, programs = {velocity = 'halt'}})
     )");
@@ -51,8 +51,10 @@ TEST_F(TextureSimulationTest, StepsAndReadsItsStates) {
 
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().passes.size(), idle + 8) << "Three steps of two states and two of one.";
-    EXPECT_EQ(fixture.lua("local t = simulation:texture('position') return t.width .. ' ' .. t.height .. ' ' .. t.format .. ' ' .. simulation.states.velocity.format .. ' ' .. string.format('%.1f', simulation.spring.r)"), "8 4 rgba16Float rgba32Float 0.2");
+    EXPECT_EQ(fixture.lua("local t = simulation:texture('position') return t.width .. ' ' .. t.height .. ' ' .. t.format .. ' ' .. simulation.states.velocity.format .. ' ' .. string.format('%.1f', simulation:get('spring').r)"), "8 4 rgba16Float rgba32Float 0.2");
     EXPECT_NE(fixture.lua("return select(2, pcall(simulation.step, simulation, {programs = {color = 'halt'}}))").find("has no state \"color\""), std::string::npos);
+    EXPECT_NE(fixture.lua("return select(2, pcall(graphics.newTextureSimulation, shader, {width = 8, height = 4, states = {position = {}}, spring = {0.1, 2, 0, 0}}))").find("Unknown option \"spring\"."), std::string::npos) << "A uniform stands in its own table, so an option of a later version never takes its name.";
+    EXPECT_NE(fixture.lua("return select(2, pcall(graphics.newTextureSimulation, shader, {width = 8, height = 4, states = {position = {}}, uniforms = 2}))").find("name each uniform and texture of the shader with its value"), std::string::npos);
 }
 
 // The states hold what only the GPU knew, so they start at zero on the device that replaces a lost one, and the event names them so the app writes its start again.

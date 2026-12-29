@@ -432,7 +432,7 @@ function Springs.load(self)
     self.simulation = graphics.newTextureSimulation(assets.shader("shaders/springs.shader"), {
         width = 64, height = 64,
         states = {position = {}, velocity = {}},
-        spring = {1 / 60, 9, 0, 0},
+        uniforms = {spring = {1 / 60, 9, 0, 0}},
     })
     local places = {}
     for _ = 1, 64 * 64 do

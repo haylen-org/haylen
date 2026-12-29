@@ -10,10 +10,10 @@ local TextureSimulation = haylen.class('TextureSimulation', ShaderTest)
 
 TextureSimulation.code = [[
 local pool = graphics.newTextureSimulation(assets.shader('shaders/ripples.shader'), {
-    width = 243, height = 178, motion = {0.9, 0.994},
+    width = 243, height = 178, uniforms = {motion = {0.9, 0.994}},
     states = {height = {format = 'rgba16Float', filter = 'linear'}, velocity = {format = 'rgba16Float'}},
 })
-pool.drop = {x, y, 3, 0.25}  -- A drop at a texel of the pool.
+pool:set('drop', {x, y, 3, 0.25})  -- A drop at a texel of the pool.
 pool:step({programs = {velocity = 'velocity'}})
 pool:step({programs = {height = 'height'}})  -- It reads the new velocity.
 water:set('heights', pool:texture('height'))]]
@@ -36,7 +36,7 @@ function TextureSimulation:init(entry)
 
     local shader = assets.shader('shaders/ripples.shader')
     local made, simulation = pcall(graphics.newTextureSimulation, shader, {
-        width = self.columns, height = self.rows, motion = {0.9, 0.994},
+        width = self.columns, height = self.rows, uniforms = {motion = {0.9, 0.994}},
         states = {height = {format = 'rgba16Float', filter = 'linear'}, velocity = {format = 'rgba16Float', filter = 'linear'}},
     })
     if not made then
@@ -108,7 +108,7 @@ end
 -- The height reads the velocity that the same step wrote, so the waves keep their strength.
 function TextureSimulation:step()
     local simulation = self.simulation
-    simulation.drop = table.remove(self.drops, 1) or {0, 0, 1, 0}
+    simulation:set('drop', table.remove(self.drops, 1) or {0, 0, 1, 0})
     simulation:step({programs = {velocity = 'velocity'}})
     simulation:step({programs = {height = 'height'}})
 end

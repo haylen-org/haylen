@@ -2342,7 +2342,7 @@ Returns a simulation whose states start at zero. A device that does not draw int
 | --- | --- | --- | --- |
 | `width`, `height` | integer | required | The size of every state in texels, up to `graphics.maxTextureSize()`. |
 | `states` | table | required | One to eight states by their names, each a table with the options below. A texture of the shader with the name of a state reads that state. |
-| any other name | number, table, color or `Texture` | zero, or a white texture | The value of a uniform or a texture of the shader, as a material takes it. |
+| `uniforms` | table | none | The values of the uniforms and textures of the shader by their names, each a number, a table, a color or a `Texture` as a material takes it. A uniform without a value is zero, and a texture without one is white. |
 
 Each state takes the [options of a texture](#graphicsnewtexturewidth-height-options) that say how it samples, such as `filter` and `wrap`, and these:
 
@@ -2358,7 +2358,7 @@ local graphics = require('haylen.graphics')
 local made, simulation = pcall(graphics.newTextureSimulation, assets.shader('shaders/springs.shader'), {
     width = 64, height = 64,
     states = {position = {}, velocity = {}},
-    spring = {1 / 60, 9, 0, 0},
+    uniforms = {spring = {1 / 60, 9, 0, 0}},
 })
 if not made then
     print(simulation.code, simulation.message)
@@ -2399,7 +2399,7 @@ water:set('heights', simulation:texture('height'))
 
 ### simulation:set(name, value) and simulation:get(name)
 
-Set and return the value of a uniform or a texture of the shader, which the steps from then on read. A field of the name does the same, such as `simulation.spring = {1 / 60, 4, 0, 0}`. The texture of a state is not set this way, and [`simulation:write`](#simulationwritestate-texture) fills it. A `vec4` comes back as a `Color`, whose `r`, `g`, `b` and `a` are its four numbers.
+Set and return the value of a uniform or a texture of the shader, which the steps from then on read. The texture of a state is not set this way, and [`simulation:write`](#simulationwritestate-texture) fills it. A `vec4` comes back as a `Color`, whose `r`, `g`, `b` and `a` are its four numbers.
 
 ```lua
 simulation:set('spring', {1 / 60, 4, 0, 0})

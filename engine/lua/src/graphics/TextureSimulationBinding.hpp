@@ -27,7 +27,7 @@ class TextureSimulationBinding final {
     static int newTextureSimulation(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 3> kOptionFields{"width", "height", "states"};
+    static constexpr std::array<std::string_view, 4> kOptionFields{"width", "height", "states", "uniforms"};
     static constexpr std::array<std::string_view, 2> kStateFields{"program", "format"};
     static constexpr std::array<std::string_view, 2> kStepFields{"count", "programs"};
 
