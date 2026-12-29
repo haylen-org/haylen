@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 #include <iterator>
+#include <random>
 #include <stdexcept>
 #include <unordered_set>
 #include <utility>
@@ -17,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FailureList.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
@@ -31,7 +33,7 @@ std::string_view ContentManager::getStatusName(Status value) noexcept {
     return core::EnumNames<Status>::name(value);
 }
 
-ContentManager::ContentManager(core::Engine& owner, const io::MountedPackage& package, const core::AppConfig& config) : engine(owner), mounted(package), release(std::dynamic_pointer_cast<ReleasePackage>(package.getAppPackage())), settings(config.content) {}
+ContentManager::ContentManager(core::Engine& owner, const io::MountedPackage& package, const core::AppConfig& config) : engine(owner), mounted(package), release(std::dynamic_pointer_cast<ReleasePackage>(package.getAppPackage())), settings(config.content), random(std::random_device{}()) {}
 
 void ContentManager::addEvents(core::TypeRegistry& types) {
     types.add<ContentUpdateAvailable>();
@@ -142,6 +144,31 @@ void ContentManager::fail(const Error& failure) {
     if (holdingStart) {
         core::Log::warning("The content that the app needs to start did not come: {}", failure.what());
     }
+
+    if (holdingStart || lostWanted) {
+        static_cast<void>(planRetry(failure));
+    }
+}
+
+bool ContentManager::planRetry(const Error& failure) {
+    if (!hasServer() || !failure.isRetryable() || failure.getCode() == Error::Code::NetworkCancelled) {
+        return false;
+    }
+
+    if (retryAt) {
+        return true;
+    }
+
+    const std::uint64_t records = downloader->getStatistics().storedRecords;
+    if (std::exchange(retryRecords, records) != records) {
+        retryPause = kFirstPause;
+    }
+
+    const double pause = retryPause * (1.0 - kPauseJitter * static_cast<double>(random.nextFloat()));
+    retryPause = std::min(retryPause * 2.0, kLongestPause);
+    retryAt = std::chrono::steady_clock::now() + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(pause));
+    engine.getFrames().requestFrameAfter(lifetime.getLifetime(), pause);
+    return true;
 }
 
 // The download of an update goes on after a check that ran beside it ended.
@@ -167,7 +194,7 @@ void ContentManager::start(Transport& network) {
     }
 
     if (downloader && hasServer()) {
-        restorer = std::make_unique<ContentRestorer>(engine.getJobs(), *downloader, release->getLostChunks(), [this](const ShardReference& pack) { return locate(pack); });
+        restorer = std::make_unique<ContentRestorer>(engine.getJobs(), *downloader, release->getLostChunks(), [this](const ShardReference& pack) { return locate(pack); }, [this](const Error& failure) { static_cast<void>(planRetry(failure)); });
     }
 
     // The app hears of a fall back once it runs, so the listeners that its main module adds receive it.
@@ -194,15 +221,15 @@ void ContentManager::start(Transport& network) {
 
 void ContentManager::listen() {
     core::EventBus& events = engine.getEvents();
-    listeners.emplace_back(events.on<core::Engine::NetworkOnline>([this](const core::Engine::NetworkOnline&, core::EventBus::Event&) { resumeOnline(); }));
+    listeners.emplace_back(events.on<core::Engine::NetworkOnline>([this](const core::Engine::NetworkOnline&, core::EventBus::Event&) { resumeFailed(); }));
     listeners.emplace_back(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { pauseBackground(); }));
     listeners.emplace_back(events.on<core::Engine::AppActive>([this](const core::Engine::AppActive&, core::EventBus::Event&) { resumeBackground(); }));
 }
 
-void ContentManager::resumeOnline() {
-    const bool retryable = status == Status::Failed && error && error->isRetryable();
+void ContentManager::resumeFailed() {
+    retryAt.reset();
     if (holdingStart) {
-        if (retryable) {
+        if (status == Status::Failed && error && error->isRetryable()) {
             bringRequired();
         }
 
@@ -221,8 +248,7 @@ void ContentManager::resumeOnline() {
         prefetchRules();
     }
 
-    if (checkAgain && retryable) {
-        checkAgain = false;
+    if (checkAgain) {
         startCheck();
     }
 }
@@ -576,7 +602,8 @@ void ContentManager::prefetchRules() {
                 }
 
                 if (!result.isOk()) {
-                    core::Log::warning("The prefetched content stopped downloading, and it goes on when the network comes back or downloads when the app asks for it: {}", result.getFailure().what());
+                    core::Log::warning("The prefetched content stopped downloading, and it goes on after a pause, when the network comes back or when the app asks for it: {}", result.getFailure().what());
+                    static_cast<void>(planRetry(result.getFailure()));
                     return;
                 }
 
@@ -598,7 +625,7 @@ void ContentManager::startCheck() {
     // clang-format off
     check([this](const core::Result<std::optional<Update>, Error>& found) {
         if (!found.isOk()) {
-            checkAgain = found.getFailure().getCode() != Error::Code::NetworkCancelled;
+            checkAgain = planRetry(found.getFailure());
             return;
         }
 
@@ -614,7 +641,7 @@ void ContentManager::startCheck() {
 
         download({}, [this](const core::Result<void, Error>& installed) {
             if (!installed.isOk()) {
-                checkAgain = installed.getFailure().getCode() != Error::Code::NetworkCancelled;
+                checkAgain = planRetry(installed.getFailure());
             }
         }, lifetime.getLifetime());
     });
@@ -854,6 +881,9 @@ void ContentManager::check(std::function<void(core::Result<std::optional<Update>
         throw std::runtime_error("The content store of the app could not be opened on this device, so it has no updates. The log of the app tells why.");
     }
 
+    // This check stands in for the one that failed before.
+    checkAgain = false;
+
     // The status tells of the content that the start waits for, which the person sees and tries again, and of an update that comes down before a check beside them.
     if (!holdingStart && installs.empty()) {
         status = Status::Checking;
@@ -996,6 +1026,7 @@ void ContentManager::apply() {
 }
 
 void ContentManager::cancel() {
+    checkAgain = false;
     for (const std::shared_ptr<Install>& install : installs) {
         install->cancelled = true;
     }
@@ -1022,6 +1053,10 @@ void ContentManager::update() {
     }
 
     downloader->update();
+
+    if (retryAt && now >= *retryAt && !inBackground) {
+        resumeFailed();
+    }
 
     if (now - rateSampled >= kRateInterval) {
         const std::uint64_t downloaded = downloader->getStatistics().downloadedBytes;

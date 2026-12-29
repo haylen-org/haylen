@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -462,6 +463,38 @@ TEST_F(ContentManagerTest, TriesTheRequiredContentAgainWhenTheNetworkComesBack) 
     engine->handleEvent({.type = platform::Event::Type::NetworkChanged, .online = false});
     engine->handleEvent({.type = platform::Event::Type::NetworkChanged, .online = true});
     EXPECT_EQ(engine->getContent().getStatus(), ContentManager::Status::Downloading);
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
+}
+
+// A content server that answers badly for a while, with no change of the network that the app would hear of, holds nothing up for good, and the app asks it less and less often meanwhile.
+TEST_F(ContentManagerTest, GoesOnByItselfAfterTheBadAnswersOfTheServerEnd) {
+    setPacksStatus(503);
+    run(ship());
+
+    std::vector<std::chrono::steady_clock::time_point> tries;
+    // clang-format off
+    ASSERT_TRUE(frameUntil([this, &tries] {
+        if (server.getExchanges().size() > tries.size()) {
+            tries.resize(server.getExchanges().size(), std::chrono::steady_clock::now());
+        }
+
+        return tries.size() >= 3;
+    }));
+    // clang-format on
+    ASSERT_EQ(tries.size(), 3U) << "Each try asks for the one shard that lacks and stops at its first bad answer.";
+    EXPECT_GT(tries[2] - tries[1], tries[1] - tries[0]) << "The second pause is longer than the first.";
+    EXPECT_FALSE(engine->getContent().isLocal("music/theme.ogg"));
+
+    setPacksStatus(0);
+    ASSERT_TRUE(frameUntil([this] { return engine->getContent().isLocal("music/theme.ogg"); }));
+}
+
+TEST_F(ContentManagerTest, StartsByItselfAfterTheServerFailedTheRequiredContentOnce) {
+    setPacksStatus(503);
+    run(shipWithoutContent());
+    ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == ContentManager::Status::Failed; }));
+
+    setPacksStatus(0);
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
 }
 

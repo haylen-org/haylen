@@ -7,7 +7,7 @@
 
 namespace haylen::content {
 
-ContentRestorer::ContentRestorer(core::JobSystem& system, Downloader& contentDownloader, std::shared_ptr<LostChunks> lostChunks, Downloader::Locator locator) : jobs(system), downloader(contentDownloader), lost(std::move(lostChunks)), locate(std::move(locator)) {
+ContentRestorer::ContentRestorer(core::JobSystem& system, Downloader& contentDownloader, std::shared_ptr<LostChunks> lostChunks, Downloader::Locator locator, std::function<void(const Error&)> failureListener) : jobs(system), downloader(contentDownloader), lost(std::move(lostChunks)), locate(std::move(locator)), onFailure(std::move(failureListener)) {
     // clang-format off
     lost->setBring([this, owner = lifetime.getLifetime()](LostChunks::Request request) {
         jobs.postToFrame([this, owner, request = std::move(request)]() mutable {
@@ -53,6 +53,7 @@ void ContentRestorer::finish(LostChunks::Request request, const core::Result<voi
     if (failure.isRetryable()) {
         core::Log::warning("Content that left the device while the app uses it did not come back, so it comes down again once the content server is within reach. {}", failure.what());
         failed.push_back(std::move(request));
+        onFailure(failure);
         return;
     }
 

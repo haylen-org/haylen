@@ -27,6 +27,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Random.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -217,6 +218,11 @@ class ContentManager final {
     static constexpr std::chrono::milliseconds kRateInterval{500};
     static constexpr std::chrono::milliseconds kSurveyInterval{1000};
 
+    // The seconds before the first try that the manager makes by itself after a failure that may pass, which double with each further failure up to the longest pause, and the largest share of a pause that chance takes off, so the devices that one failure of a server hit do not all come back at once.
+    static constexpr double kFirstPause = 1.0;
+    static constexpr double kLongestPause = 300.0;
+    static constexpr double kPauseJitter = 0.5;
+
     // What the last survey of the content counted.
     struct Survey {
         std::uint64_t installedShards = 0;
@@ -288,9 +294,12 @@ class ContentManager final {
     void fail(const Error& failure);
     void settle();
 
-    // The network and the state of the app steer the work of the manager: the work that failed for want of a network starts again when it comes back, and the background downloads stop while the app is in the background.
+    // The network and the state of the app steer the work of the manager: the work that failed starts again when the network comes back or the pause after the failure ends, and the background downloads stop while the app is in the background.
     void listen();
-    void resumeOnline();
+    void resumeFailed();
+
+    // Plans the next try of the work that failed, and returns `false` for a failure that stays whatever the manager tries and for one that the app asked for. Records that arrived since the last plan make the pause the first one again.
+    [[nodiscard]] bool planRetry(const Error& failure);
     void pauseBackground();
     void resumeBackground();
 
@@ -338,6 +347,10 @@ class ContentManager final {
     bool prefetching = false;
     bool checkAgain = false;
     std::uint64_t prefetchRequest = 0;
+    std::optional<std::chrono::steady_clock::time_point> retryAt;
+    double retryPause = kFirstPause;
+    std::uint64_t retryRecords = 0;
+    math::Random random;
     std::chrono::steady_clock::time_point rateSampled = std::chrono::steady_clock::now();
     std::uint64_t rateBytes = 0;
     double downloadRate = 0.0;
