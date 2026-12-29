@@ -237,6 +237,38 @@ TEST_P(GpuComputeTest, WritesStorageImagesThatDrawsSample) {
     }
 }
 
+// A dispatch runs after a pass that sets its viewport and draws nothing, as one does while its pipelines still compile, in a frame that bound no graphics pipeline yet.
+TEST_P(GpuComputeTest, RunsAfterAPassThatDrawsNothing) {
+    if (!capabilities().compute) {
+        GTEST_SKIP() << "The device runs no compute programs, as the test of storage buffers checks.";
+    }
+
+    std::array<std::int32_t, 64> params{3};
+    const Device::Buffer uniforms = makeBuffer({.data = std::as_bytes(std::span(params)), .usage = {.uniform = true}, .label = "haylen-test-after-params"});
+    const Device::Buffer filled = makeBuffer({.size = (1 + kGroupSize) * sizeof(std::uint32_t), .usage = {.storage = true, .copySource = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-after"});
+    const Device::Pipeline fill = makeComputePipeline("fill");
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = makeTarget(kSide, kSide), .clear = math::Color::black()}}};
+    device().commit();
+
+    device().beginPass({.colors = colors, .label = "haylen-test-empty"});
+    device().applyViewport({0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)});
+    device().applyScissor({0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)});
+    device().endPass();
+
+    Device::ComputeBindings bindings;
+    bindings.uniformBuffers[0] = {.buffer = uniforms};
+    bindings.storageBuffers[0] = filled;
+    device().beginComputePass("haylen-test-after");
+    device().applyComputePipeline(fill);
+    device().applyComputeBindings(bindings);
+    device().dispatch(1, 1, 1);
+    device().endComputePass();
+    device().commit();
+
+    const std::vector<std::uint32_t> words = readWords(filled, 1 + kGroupSize);
+    EXPECT_EQ(words.back(), static_cast<std::uint32_t>((kGroupSize - 1) * 3));
+}
+
 // The variants of a compute program that differ only in a constant share one code, which the device specializes with the constant of each variant.
 TEST_P(GpuComputeTest, SpecializesTheConstantsOfEachVariant) {
     if (!capabilities().compute) {
