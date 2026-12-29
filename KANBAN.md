@@ -27189,7 +27189,7 @@ No Android, cada letra digitada vira um passo próprio de desfazer: depois de es
 
 #### Description
 
-No Moto G8 com OpenGL ES, toda página que desenha numa passada só mostra apenas a cor de fundo, sem erro no log: GUI-001 e PRT-013 foram vistas assim. Páginas com duas passadas ou mais aparecem certas, e no Vulkan todas aparecem certas. Os telefones que usam o OpenGL ES porque o driver de Vulkan é ruim são os atingidos.
+No Moto G8 com OpenGL ES, toda página que desenha numa passada só mostra apenas a cor de fundo, sem erro no log: GUI-001 e PRT-013 foram vistas assim. Páginas com duas passadas ou mais aparecem certas, e no Vulkan todas aparecem certas. Os telefones que usam o OpenGL ES porque o driver de Vulkan é ruim são os atingidos. O defeito é antigo: a engine de antes dos lotes de 29 de dezembro também mostra a página vazia, e os lotes novos só fazem mais páginas desenharem numa passada.
 
 #### Acceptance criteria
 
