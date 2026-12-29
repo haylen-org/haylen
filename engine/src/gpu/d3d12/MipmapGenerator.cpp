@@ -80,20 +80,20 @@ ID3D12PipelineState& MipmapGenerator::getPipeline(DXGI_FORMAT format, bool volum
         return *found->state.Get();
     }
 
-    if (vertexCode == nullptr) {
+    if (vertexCode.isEmpty()) {
         vertexCode = compiler.compile(makeStage(kVertexSource, kVertexProfile), kLabel);
     }
 
-    ComPtr<ID3DBlob>& fragmentCode = volume ? volumeCode : layerCode;
-    if (fragmentCode == nullptr) {
+    direct3d::Bytecode& fragmentCode = volume ? volumeCode : layerCode;
+    if (fragmentCode.isEmpty()) {
         fragmentCode = compiler.compile(makeStage(volume ? kVolumeSource : kLayerSource, kFragmentProfile), kLabel);
     }
 
     const gpu::Device::PipelineDesc plain{};
     D3D12_GRAPHICS_PIPELINE_STATE_DESC state{};
     state.pRootSignature = signature.Get();
-    state.VS = {.pShaderBytecode = vertexCode->GetBufferPointer(), .BytecodeLength = vertexCode->GetBufferSize()};
-    state.PS = {.pShaderBytecode = fragmentCode->GetBufferPointer(), .BytecodeLength = fragmentCode->GetBufferSize()};
+    state.VS = {.pShaderBytecode = vertexCode.getData(), .BytecodeLength = vertexCode.getSize()};
+    state.PS = {.pShaderBytecode = fragmentCode.getData(), .BytecodeLength = fragmentCode.getSize()};
     state.BlendState = StateDescriptions::makeBlend(plain);
     state.SampleMask = UINT_MAX;
     state.RasterizerState = StateDescriptions::makeRasterizer(plain);

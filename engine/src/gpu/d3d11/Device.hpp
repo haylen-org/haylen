@@ -35,6 +35,7 @@
 #include "gpu/d3d11/BlockCopier.hpp"
 #include "gpu/d3d11/GpuTimer.hpp"
 #include "gpu/d3d11/UploadRing.hpp"
+#include "gpu/direct3d/Bytecode.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
 #include "gpu/direct3d/Formats.hpp"
 #include "gpu/direct3d/ShaderRegisters.hpp"
@@ -259,7 +260,7 @@ class Device final : public gpu::Device {
         Microsoft::WRL::ComPtr<ID3D11VertexShader> vertex{};
         Microsoft::WRL::ComPtr<ID3D11PixelShader> fragment{};
         Microsoft::WRL::ComPtr<ID3D11ComputeShader> compute{};
-        Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
+        direct3d::Bytecode vertexCode{};
         std::array<std::optional<BlockRegister>, kMaxBlocks> blocks{};
         std::vector<Register> storageBuffers{};
         std::vector<Register> writableBuffers{};

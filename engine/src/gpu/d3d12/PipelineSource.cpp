@@ -24,8 +24,8 @@ PipelineSource::PipelineSource(const Device::PipelineDesc& desc, Program made, c
     }
 
     description.pRootSignature = program.signature.Get();
-    description.VS = {.pShaderBytecode = program.vertexCode->GetBufferPointer(), .BytecodeLength = program.vertexCode->GetBufferSize()};
-    description.PS = {.pShaderBytecode = program.fragmentCode->GetBufferPointer(), .BytecodeLength = program.fragmentCode->GetBufferSize()};
+    description.VS = {.pShaderBytecode = program.vertexCode.getData(), .BytecodeLength = program.vertexCode.getSize()};
+    description.PS = {.pShaderBytecode = program.fragmentCode.getData(), .BytecodeLength = program.fragmentCode.getSize()};
     description.BlendState = StateDescriptions::makeBlend(desc);
     description.SampleMask = UINT_MAX;
     description.RasterizerState = StateDescriptions::makeRasterizer(desc);

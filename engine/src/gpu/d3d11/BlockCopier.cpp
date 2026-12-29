@@ -44,8 +44,8 @@ gpu::Device::StageCode BlockCopier::makeStage() noexcept {
 
 ID3D11ComputeShader& BlockCopier::getProgram() {
     if (program == nullptr) {
-        const ComPtr<ID3DBlob> code = compiler.compile(makeStage(), kLabel);
-        HResult::check(device.CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, program.GetAddressOf()), "create the compute shader of the copies of blocks");
+        const direct3d::Bytecode code = compiler.compile(makeStage(), kLabel);
+        HResult::check(device.CreateComputeShader(code.getData(), code.getSize(), nullptr, program.GetAddressOf()), "create the compute shader of the copies of blocks");
     }
 
     return *program.Get();

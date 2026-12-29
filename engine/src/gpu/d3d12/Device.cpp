@@ -1256,7 +1256,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     PipelineRecord record{.layout = program.layout, .description = PipelineRules::checkCompute(program.slots)};
     // clang-format off
     auto compile = [this, key = program.key, signature = program.layout.signature, code = program.computeCode, label = std::string(desc.label)] {
-        const D3D12_SHADER_BYTECODE stage{.pShaderBytecode = code->GetBufferPointer(), .BytecodeLength = code->GetBufferSize()};
+        const D3D12_SHADER_BYTECODE stage{.pShaderBytecode = code.getData(), .BytecodeLength = code.getSize()};
         const D3D12_COMPUTE_PIPELINE_STATE_DESC state{.pRootSignature = signature.Get(), .CS = stage, .NodeMask = 0, .CachedPSO = {}, .Flags = D3D12_PIPELINE_STATE_FLAG_NONE};
         ComPtr<ID3D12PipelineState> compiled = library->make(key, state, label);
         setName(*compiled.Get(), label);

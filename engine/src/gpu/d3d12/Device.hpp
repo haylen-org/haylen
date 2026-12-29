@@ -44,6 +44,7 @@
 #include "gpu/d3d12/PipelineSource.hpp"
 #include "gpu/d3d12/RootSignatures.hpp"
 #include "gpu/d3d12/UploadMemory.hpp"
+#include "gpu/direct3d/Bytecode.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
 #include "gpu/direct3d/Formats.hpp"
 #include "gpu/direct3d/Swapchain.hpp"
@@ -264,9 +265,9 @@ class Device final : public gpu::Device {
         std::vector<FrameSlot> frames{};
         ProgramSlots::Description slots{};
         PipelineKey key{};
-        Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
-        Microsoft::WRL::ComPtr<ID3DBlob> fragmentCode{};
-        Microsoft::WRL::ComPtr<ID3DBlob> computeCode{};
+        direct3d::Bytecode vertexCode{};
+        direct3d::Bytecode fragmentCode{};
+        direct3d::Bytecode computeCode{};
     };
 
     // A set of occlusion queries, whose heap holds the queries of each frame in flight one after the other, with the buffer that their answers resolve into, which stays mapped.

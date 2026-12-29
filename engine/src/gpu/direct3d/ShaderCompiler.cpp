@@ -1,11 +1,13 @@
 #include "gpu/direct3d/ShaderCompiler.hpp"
 
+#include <wrl/client.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
-#include <cstring>
 #include <format>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -13,7 +15,7 @@ namespace haylen::gpu::direct3d {
 
 using Microsoft::WRL::ComPtr;
 
-ShaderCompiler::ShaderCompiler(bool debug, const std::optional<PipelineFile::Location>& location, Api api) : library(getLibrary()), flags(debug ? D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION : D3DCOMPILE_OPTIMIZATION_LEVEL3), cache(location, describe(debug, api)) {}
+ShaderCompiler::ShaderCompiler(bool debug, const std::optional<PipelineFile::Location>& location, Api api) : function(getFunction()), flags(debug ? D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION : D3DCOMPILE_OPTIMIZATION_LEVEL3), cache(location, describe(debug, api)) {}
 
 // The bytecode runs on every GPU and driver, so only what the compiler puts in it tells two files apart.
 PipelineFile::Driver ShaderCompiler::describe(bool debug, Api api) {
@@ -21,25 +23,24 @@ PipelineFile::Driver ShaderCompiler::describe(bool debug, Api api) {
 }
 
 // A library that fails to load leaves nothing behind, so the next compiler tries again.
-const ShaderCompiler::Library& ShaderCompiler::getLibrary() {
-    static const Library* const loaded = loadLibrary();
-    return *loaded;
+pD3DCompile ShaderCompiler::getFunction() {
+    static const pD3DCompile loaded = loadFunction();
+    return loaded;
 }
 
-const ShaderCompiler::Library* ShaderCompiler::loadLibrary() {
+pD3DCompile ShaderCompiler::loadFunction() {
     const HMODULE handle = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (handle == nullptr) {
         throw std::runtime_error("The shader compiler of Direct3D, \"d3dcompiler_47.dll\", is missing from the system.");
     }
 
-    const auto compileFunction = reinterpret_cast<pD3DCompile>(reinterpret_cast<void*>(GetProcAddress(handle, "D3DCompile")));
-    const auto blobFunction = reinterpret_cast<CreateBlob>(reinterpret_cast<void*>(GetProcAddress(handle, "D3DCreateBlob")));
-    if (compileFunction == nullptr || blobFunction == nullptr) {
+    const auto found = reinterpret_cast<pD3DCompile>(reinterpret_cast<void*>(GetProcAddress(handle, "D3DCompile")));
+    if (found == nullptr) {
         FreeLibrary(handle);
-        throw std::runtime_error("The shader compiler of Direct3D, \"d3dcompiler_47.dll\", lacks the functions \"D3DCompile\" and \"D3DCreateBlob\".");
+        throw std::runtime_error("The shader compiler of Direct3D, \"d3dcompiler_47.dll\", lacks the function \"D3DCompile\".");
     }
 
-    return new Library{.compile = compileFunction, .createBlob = blobFunction};
+    return found;
 }
 
 // The key holds the profile and the entry point before the source, each ending in a null character, so `run` reads all three back from it.
@@ -52,15 +53,9 @@ std::string ShaderCompiler::makeKey(const Device::StageCode& stage) {
     return key;
 }
 
-ComPtr<ID3DBlob> ShaderCompiler::compile(const Device::StageCode& stage, std::string_view label) {
+Bytecode ShaderCompiler::compile(const Device::StageCode& stage, std::string_view label) {
     if (!stage.bytecode.empty()) {
-        ComPtr<ID3DBlob> code;
-        if (FAILED(library.createBlob(stage.bytecode.size(), code.GetAddressOf()))) {
-            throw std::runtime_error(std::format("The graphics device found no memory for the bytecode of the shader \"{}\".", label));
-        }
-
-        std::memcpy(code->GetBufferPointer(), stage.bytecode.data(), stage.bytecode.size());
-        return code;
+        return Bytecode(stage.bytecode);
     }
 
     const std::string key = makeKey(stage);
@@ -76,37 +71,32 @@ ComPtr<ID3DBlob> ShaderCompiler::compile(const Device::StageCode& stage, std::st
 
     // A prepared compilation that waits behind others in the queue compiles here, so the frame waits only for its own program.
     const bool waits = prepared.has_value() && !queue.withdraw(prepared->ticket);
-    Result result = waits ? prepared->result.get() : obtain(library, flags, key, *cache.getShared());
-    if (result.code == nullptr) {
+    Result result = waits ? prepared->result.get() : obtain(function, flags, key, *cache.getShared());
+    if (result.code.isEmpty()) {
         throw std::runtime_error(std::format("The shader \"{}\" does not compile for Direct3D: {}", label, result.error));
     }
 
     return std::move(result.code);
 }
 
-ShaderCompiler::Result ShaderCompiler::obtain(const Library& functions, UINT options, const std::string& key, CodeCache::Shared& kept) {
+ShaderCompiler::Result ShaderCompiler::obtain(pD3DCompile function, UINT options, const std::string& key, CodeCache::Shared& kept) {
     PipelineKey stage;
     stage.mix(key);
     if (const std::optional<CodeStore::Code> code = kept.store.find(stage)) {
-        Result result;
-        if (SUCCEEDED(functions.createBlob(code->bytes.size(), result.code.GetAddressOf()))) {
-            std::memcpy(result.code->GetBufferPointer(), code->bytes.data(), code->bytes.size());
-            kept.tally.record(true);
-            return result;
-        }
+        kept.tally.record(true);
+        return {.code = Bytecode(code->bytes)};
     }
 
-    Result result = run(functions, options, key);
-    if (result.code != nullptr) {
-        const auto* bytes = static_cast<const std::byte*>(result.code->GetBufferPointer());
-        kept.store.add(stage, {.bytes = {bytes, bytes + result.code->GetBufferSize()}});
+    Result result = run(function, options, key);
+    if (!result.code.isEmpty()) {
+        kept.store.add(stage, {.bytes = {result.code.getData(), result.code.getData() + result.code.getSize()}});
         kept.tally.record(false);
     }
 
     return result;
 }
 
-ShaderCompiler::Result ShaderCompiler::run(const Library& functions, UINT options, const std::string& key) {
+ShaderCompiler::Result ShaderCompiler::run(pD3DCompile function, UINT options, const std::string& key) {
     const std::size_t entryStart = key.find('\0') + 1;
     const std::size_t sourceStart = key.find('\0', entryStart) + 1;
     const char* profile = key.c_str();
@@ -114,13 +104,14 @@ ShaderCompiler::Result ShaderCompiler::run(const Library& functions, UINT option
     const char* source = key.c_str() + sourceStart;
 
     Result result;
+    ComPtr<ID3DBlob> made;
     ComPtr<ID3DBlob> errors;
-    const HRESULT status = functions.compile(source, key.size() - sourceStart, nullptr, nullptr, nullptr, entry, profile, options, 0, result.code.GetAddressOf(), errors.GetAddressOf());
+    const HRESULT status = function(source, key.size() - sourceStart, nullptr, nullptr, nullptr, entry, profile, options, 0, made.GetAddressOf(), errors.GetAddressOf());
     if (SUCCEEDED(status)) {
+        result.code = Bytecode(std::span(static_cast<const std::byte*>(made->GetBufferPointer()), made->GetBufferSize()));
         return result;
     }
 
-    result.code.Reset();
     result.error = errors != nullptr ? std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize()) : std::format("the compiler failed with the error 0x{:08X}.", static_cast<unsigned long>(status));
     return result;
 }
@@ -138,7 +129,7 @@ Device::Preparation ShaderCompiler::prepare(const Device::ProgramDesc& desc) {
     // clang-format on
 }
 
-// The library outlives every compiler, so a compilation that runs while its compiler goes away finishes on its thread without keeping the compiler, and the queue of the compiler drops the ones that wait.
+// The function outlives every compiler, so a compilation that runs while its compiler goes away finishes on its thread without keeping the compiler, and the queue of the compiler drops the ones that wait.
 void ShaderCompiler::start(const Device::StageCode& stage, std::vector<std::shared_future<Result>>& compilations) {
     if (!stage.bytecode.empty() || stage.source.empty()) {
         return;
@@ -154,8 +145,8 @@ void ShaderCompiler::start(const Device::StageCode& stage, std::vector<std::shar
         }
 
         // clang-format off
-        *task = std::packaged_task<Result()>([&functions = library, options = flags, kept = cache.getShared(), key] {
-            return obtain(functions, options, key, *kept);
+        *task = std::packaged_task<Result()>([function = function, options = flags, kept = cache.getShared(), key] {
+            return obtain(function, options, key, *kept);
         });
         // clang-format on
         const std::uint64_t ticket = queue.post([task] { (*task)(); });

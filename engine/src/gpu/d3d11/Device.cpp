@@ -855,16 +855,16 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) try {
 
 void Device::makeStages(const ProgramDesc& desc, ProgramRecord& record) {
     if (desc.isCompute()) {
-        const ComPtr<ID3DBlob> computeCode = compiler->compile(desc.compute, desc.label);
-        HResult::check(device->CreateComputeShader(computeCode->GetBufferPointer(), computeCode->GetBufferSize(), nullptr, record.compute.GetAddressOf()), std::format("create the compute shader of \"{}\"", desc.label));
+        const direct3d::Bytecode computeCode = compiler->compile(desc.compute, desc.label);
+        HResult::check(device->CreateComputeShader(computeCode.getData(), computeCode.getSize(), nullptr, record.compute.GetAddressOf()), std::format("create the compute shader of \"{}\"", desc.label));
         setName(*record.compute.Get(), desc.label);
         return;
     }
 
     record.vertexCode = compiler->compile(desc.vertex, desc.label);
-    const ComPtr<ID3DBlob> fragmentCode = compiler->compile(desc.fragment, desc.label);
-    HResult::check(device->CreateVertexShader(record.vertexCode->GetBufferPointer(), record.vertexCode->GetBufferSize(), nullptr, record.vertex.GetAddressOf()), std::format("create the vertex shader of \"{}\"", desc.label));
-    HResult::check(device->CreatePixelShader(fragmentCode->GetBufferPointer(), fragmentCode->GetBufferSize(), nullptr, record.fragment.GetAddressOf()), std::format("create the pixel shader of \"{}\"", desc.label));
+    const direct3d::Bytecode fragmentCode = compiler->compile(desc.fragment, desc.label);
+    HResult::check(device->CreateVertexShader(record.vertexCode.getData(), record.vertexCode.getSize(), nullptr, record.vertex.GetAddressOf()), std::format("create the vertex shader of \"{}\"", desc.label));
+    HResult::check(device->CreatePixelShader(fragmentCode.getData(), fragmentCode.getSize(), nullptr, record.fragment.GetAddressOf()), std::format("create the pixel shader of \"{}\"", desc.label));
     setName(*record.vertex.Get(), desc.label);
     setName(*record.fragment.Get(), desc.label);
 }
@@ -902,7 +902,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) try {
 
     PipelineRecord record{.vertex = program.vertex, .fragment = program.fragment, .blocks = program.blocks, .storageBuffers = program.storageBuffers, .textures = program.textures, .samplers = program.samplers, .frames = program.frames, .description = description};
     if (!elements.empty()) {
-        HResult::check(device->CreateInputLayout(elements.data(), static_cast<UINT>(elements.size()), program.vertexCode->GetBufferPointer(), program.vertexCode->GetBufferSize(), record.layout.GetAddressOf()), std::format("create the vertex layout of the pipeline \"{}\"", desc.label));
+        HResult::check(device->CreateInputLayout(elements.data(), static_cast<UINT>(elements.size()), program.vertexCode.getData(), program.vertexCode.getSize(), record.layout.GetAddressOf()), std::format("create the vertex layout of the pipeline \"{}\"", desc.label));
         setName(*record.layout.Get(), desc.label);
     }
 
@@ -1275,10 +1275,10 @@ void Device::openChain(SurfaceChain& chain) try {
 // The pass of extended range compiles once, when the device is made, and keeps the scale of the white in a constant buffer that each swapchain writes before its pass.
 void Device::makeExtendedRangePass() {
     swapchainColor = direct3d::ExtendedRange::kColor;
-    const ComPtr<ID3DBlob> vertexCode = compiler->compile(direct3d::ExtendedRange::getVertexStage(), direct3d::ExtendedRange::kLabel);
-    const ComPtr<ID3DBlob> fragmentCode = compiler->compile(direct3d::ExtendedRange::getFragmentStage(), direct3d::ExtendedRange::kLabel);
-    HResult::check(device->CreateVertexShader(vertexCode->GetBufferPointer(), vertexCode->GetBufferSize(), nullptr, extendedVertex.GetAddressOf()), "create the vertex shader of the pass of extended range");
-    HResult::check(device->CreatePixelShader(fragmentCode->GetBufferPointer(), fragmentCode->GetBufferSize(), nullptr, extendedFragment.GetAddressOf()), "create the pixel shader of the pass of extended range");
+    const direct3d::Bytecode vertexCode = compiler->compile(direct3d::ExtendedRange::getVertexStage(), direct3d::ExtendedRange::kLabel);
+    const direct3d::Bytecode fragmentCode = compiler->compile(direct3d::ExtendedRange::getFragmentStage(), direct3d::ExtendedRange::kLabel);
+    HResult::check(device->CreateVertexShader(vertexCode.getData(), vertexCode.getSize(), nullptr, extendedVertex.GetAddressOf()), "create the vertex shader of the pass of extended range");
+    HResult::check(device->CreatePixelShader(fragmentCode.getData(), fragmentCode.getSize(), nullptr, extendedFragment.GetAddressOf()), "create the pixel shader of the pass of extended range");
 
     D3D11_BUFFER_DESC desc{};
     desc.ByteWidth = direct3d::ExtendedRange::kConstants * sizeof(float);

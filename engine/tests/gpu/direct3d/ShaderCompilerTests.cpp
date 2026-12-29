@@ -16,6 +16,7 @@
 #include <thread>
 #include <vector>
 
+#include "gpu/direct3d/Bytecode.hpp"
 #include "gpu/direct3d/ShaderCompiler.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
@@ -39,9 +40,8 @@ class ShaderCompilerTest : public ::testing::Test {
         return std::format("float4 main(float4 position : POSITION) : SV_Position {{ return position * {}.0; }}", index + 1);
     }
 
-    [[nodiscard]] static std::vector<std::byte> toBytes(ID3DBlob& code) {
-        const auto* first = static_cast<const std::byte*>(code.GetBufferPointer());
-        return {first, first + code.GetBufferSize()};
+    [[nodiscard]] static std::vector<std::byte> toBytes(const Bytecode& code) {
+        return {code.getData(), code.getData() + code.getSize()};
     }
 
     // The processor time of the process, which only the threads of the compiler spend while the test sleeps.
@@ -74,7 +74,34 @@ class ShaderCompilerTest : public ::testing::Test {
     }
 };
 
-// The bytecode of a compilation that a program never took lives in the system library of the compiler, so that library stays loaded while a compiler that goes away releases it.
+// The frame thread and the threads that compile pipelines hold the bytecode of one stage at once, and each of them takes and lets go of it whenever it wants.
+TEST_F(ShaderCompilerTest, SharesTheBytecodeOfAStageBetweenThreads) {
+    static constexpr int kThreads = 4;
+    static constexpr int kCopies = 500'000;
+    const std::string source = makeSource(0);
+    ShaderCompiler compiler(false, std::nullopt, Api::Direct3D11);
+    const Bytecode code = compiler.compile({.source = source, .entry = "main", .profile = "vs_5_0"}, "shared");
+    const std::vector<std::byte> bytes = toBytes(code);
+    std::vector<std::thread> holders;
+    for (int thread = 0; thread < kThreads; ++thread) {
+        // clang-format off
+        holders.emplace_back([&code] {
+            for (int copy = 0; copy < kCopies; ++copy) {
+                const Bytecode held = code;
+                static_cast<void>(held.getSize());
+            }
+        });
+        // clang-format on
+    }
+
+    for (std::thread& holder : holders) {
+        holder.join();
+    }
+
+    EXPECT_EQ(toBytes(code), bytes);
+}
+
+// The bytecode of a compilation that no program took goes with its compiler, while the system library stays loaded for the next one.
 TEST_F(ShaderCompilerTest, ReleasesTheBytecodeThatNoProgramTookWhileItsLibraryStays) {
     static constexpr std::string_view kSource = "float4 main() : SV_Position { return float4(0.0, 0.0, 0.0, 1.0); }";
     static constexpr std::chrono::seconds kCompileTime{2};
@@ -100,7 +127,7 @@ TEST_F(ShaderCompilerTest, TakesTheBytecodeThatAnEarlierRunKept) {
         ShaderCompiler compiler(false, location, Api::Direct3D11);
         static_cast<void>(compiler.prepare({.vertex = {.source = sources[0], .entry = "main", .profile = "vs_5_0"}}));
         for (const std::string& source : sources) {
-            made = toBytes(*compiler.compile({.source = source, .entry = "main", .profile = "vs_5_0"}, "kept").Get());
+            made = toBytes(compiler.compile({.source = source, .entry = "main", .profile = "vs_5_0"}, "kept"));
         }
 
         EXPECT_EQ(compiler.getCounts(), (Device::PipelineCounts{.compiled = 2, .restored = 0}));
@@ -110,12 +137,12 @@ TEST_F(ShaderCompilerTest, TakesTheBytecodeThatAnEarlierRunKept) {
 
     ShaderCompiler next(false, location, Api::Direct3D11);
     static_cast<void>(next.prepare({.vertex = {.source = sources[0], .entry = "main", .profile = "vs_5_0"}}));
-    ASSERT_NE(next.compile({.source = sources[0], .entry = "main", .profile = "vs_5_0"}, "kept"), nullptr);
-    EXPECT_EQ(toBytes(*next.compile({.source = sources[1], .entry = "main", .profile = "vs_5_0"}, "kept").Get()), made);
+    ASSERT_FALSE(next.compile({.source = sources[0], .entry = "main", .profile = "vs_5_0"}, "kept").isEmpty());
+    EXPECT_EQ(toBytes(next.compile({.source = sources[1], .entry = "main", .profile = "vs_5_0"}, "kept")), made);
     EXPECT_EQ(next.getCounts(), (Device::PipelineCounts{.compiled = 0, .restored = 2}));
 
     ShaderCompiler debugging(true, location, Api::Direct3D11);
-    ASSERT_NE(debugging.compile({.source = sources[0], .entry = "main", .profile = "vs_5_0"}, "kept"), nullptr);
+    ASSERT_FALSE(debugging.compile({.source = sources[0], .entry = "main", .profile = "vs_5_0"}, "kept").isEmpty());
     EXPECT_EQ(debugging.getCounts(), (Device::PipelineCounts{.compiled = 1, .restored = 0}));
 }
 
@@ -141,7 +168,7 @@ TEST_F(ShaderCompilerTest, DropsTheCompilationsThatWaitOnceItGoes) {
 
     auto compiler = std::make_shared<ShaderCompiler>(false, std::nullopt, Api::Direct3D11);
     const auto single = std::chrono::steady_clock::now();
-    ASSERT_NE(compiler->compile({.source = sources.back(), .entry = "main", .profile = "vs_5_0"}, "slow"), nullptr);
+    ASSERT_FALSE(compiler->compile({.source = sources.back(), .entry = "main", .profile = "vs_5_0"}, "slow").isEmpty());
     const auto once = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - single);
     sources.pop_back();
 

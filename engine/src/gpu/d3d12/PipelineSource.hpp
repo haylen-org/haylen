@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "gpu/PipelineKey.hpp"
+#include "gpu/direct3d/Bytecode.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::d3d12 {
@@ -20,8 +21,8 @@ class PipelineSource final {
     struct Program {
         PipelineKey key;
         Microsoft::WRL::ComPtr<ID3D12RootSignature> signature;
-        Microsoft::WRL::ComPtr<ID3DBlob> vertexCode;
-        Microsoft::WRL::ComPtr<ID3DBlob> fragmentCode;
+        direct3d::Bytecode vertexCode;
+        direct3d::Bytecode fragmentCode;
         int views = 1;
     };
 

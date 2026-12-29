@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "gpu/direct3d/Bytecode.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::direct3d {
@@ -105,9 +106,9 @@ float4 main(Corner corner) : SV_Target {
     ID3D12Device& device;
     direct3d::ShaderCompiler& compiler;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> signature;
-    Microsoft::WRL::ComPtr<ID3DBlob> vertexCode;
-    Microsoft::WRL::ComPtr<ID3DBlob> layerCode;
-    Microsoft::WRL::ComPtr<ID3DBlob> volumeCode;
+    direct3d::Bytecode vertexCode;
+    direct3d::Bytecode layerCode;
+    direct3d::Bytecode volumeCode;
     std::vector<Pipeline> pipelines;
 };
 
