@@ -64,6 +64,10 @@ void PointerFrame::apply(const Input& input) noexcept {
             }
         }
 
+        if (left && !input.down && buttons[0].down) {
+            liftTime = input.time;
+        }
+
         if (input.down) {
             buttons[static_cast<std::size_t>(input.button)].modifiers = input.modifiers;
             buttons[static_cast<std::size_t>(input.button)].cancelled = false;

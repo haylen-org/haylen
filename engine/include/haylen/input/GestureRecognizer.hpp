@@ -11,6 +11,7 @@
 #include "haylen/input/Gesture.hpp"
 #include "haylen/input/PinchMotion.hpp"
 #include "haylen/input/PressSeries.hpp"
+#include "haylen/input/PressTimes.hpp"
 #include "haylen/input/Settings.hpp"
 #include "haylen/input/Touch.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -24,15 +25,15 @@ class GestureRecognizer final {
   public:
     static constexpr std::string_view kService = "haylen.input.GestureRecognizer";
 
-    // Distances are in design units and times in seconds. A double click interval of 0 takes the one that the person set in the system.
+    // Distances are in design units and times in seconds. The `doubleTapInterval`, the `doubleClickInterval` and the `longPressDuration` are those of the system while they are empty.
     struct Settings {
         float tapMaxDuration = 0.3F;
         float tapMaxMovement = 24.0F;
-        float doubleTapInterval = PressSeries::kFinger.interval;
+        std::optional<float> doubleTapInterval{};
         float doubleTapDistance = PressSeries::kFinger.distance;
-        float doubleClickInterval = 0.0F;
+        std::optional<float> doubleClickInterval{};
         float doubleClickDistance = PressSeries::kMouse.distance;
-        float longPressDuration = 0.5F;
+        std::optional<float> longPressDuration{};
         float swipeMinDistance = 90.0F;
         float swipeMaxDuration = 0.5F;
         bool mouse = true;
@@ -40,8 +41,11 @@ class GestureRecognizer final {
         // Returns these settings with the ones that the changes name in their place.
         [[nodiscard]] Settings with(const input::Settings::Gestures& changes) const noexcept;
 
-        // Returns the limits of the series of presses, with the double click interval of the system where these settings name none.
-        [[nodiscard]] PressSeries getPressSeries(float systemInterval) const noexcept;
+        // Returns these settings with the times of the system in the place of those that they leave to it.
+        [[nodiscard]] Settings resolve(const PressTimes& times) const noexcept;
+
+        // The limits of the series of presses, with the times that act where no system tells its own in the place of the empty ones.
+        [[nodiscard]] PressSeries getPressSeries() const noexcept;
 
         // Throws `std::invalid_argument` for a distance or a time that is negative or not finite.
         void validate() const;
@@ -55,8 +59,13 @@ class GestureRecognizer final {
         followed = &input;
     }
 
-    // Recognizes the gestures of a frame, whose clicks of the mouse pair within the double click interval of the system unless the settings name one.
-    void update(const Input& input, float systemInterval = PressSeries::kMouse.interval);
+    // Takes the times of the system, which act where the settings name none.
+    void setPressTimes(const PressTimes& value) noexcept {
+        pressTimes = value;
+    }
+
+    // Recognizes the gestures of a frame.
+    void update(const Input& input);
 
     // Drops every finger, the mouse press and the pinch in progress without recognizing them, which the engine does together with `Input::releaseAll` when the app loses focus or leaves the foreground.
     void cancel() noexcept;
@@ -65,8 +74,11 @@ class GestureRecognizer final {
         return gestures;
     }
 
-    // The settings that act now: those of the app with the ones that owners added to the input over them.
+    // The settings that act now: those of the app with the ones that owners added to the input over them, and the times of the system where they name none, so none of them is empty.
     [[nodiscard]] Settings getSettings() const;
+
+    // The settings that act in an app, which are the defaults with the times of the system when no recognizer runs.
+    [[nodiscard]] static Settings getActing(const GestureRecognizer* recognizer, const PressTimes& times) noexcept;
 
     // The settings of the app, which `setSettings` sets and which act where no owner changes them.
     [[nodiscard]] const Settings& getAppSettings() const noexcept {
@@ -97,6 +109,7 @@ class GestureRecognizer final {
     void recognizePinch(const Input& input);
 
     const Input* followed = nullptr;
+    PressTimes pressTimes;
     Settings app;
 
     // The settings that the last update recognized with.

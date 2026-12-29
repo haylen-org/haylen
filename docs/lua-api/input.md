@@ -634,14 +634,16 @@ Changes the limits of the gesture recognition of the plugin `haylen.input.gestur
 | --- | --- | --- | --- |
 | `tapMaxDuration` | number | `0.3` | The longest press that still counts as a tap. |
 | `tapMaxMovement` | number | `24` | The farthest a finger can move from where it landed and still tap or long press. A finger that went farther never taps or long presses, even when it comes back. |
-| `doubleTapInterval` | number | `0.35` | The longest time between the two taps of a finger that make a double tap. |
+| `doubleTapInterval` | number or `nil` | `nil` | The longest time between the two taps of a finger that make a double tap, or `nil` for the time of the system. |
 | `doubleTapDistance` | number | `48` | The farthest apart the two taps of a finger that make a double tap can be. |
-| `doubleClickInterval` | number | `0` | The longest time between the two clicks of the mouse that make a double tap. The value `0` takes the time that the person set in the system, which [`accessibility.settings()`](accessibility.md#accessibilitysettings) reads. |
+| `doubleClickInterval` | number or `nil` | `nil` | The longest time between the two clicks of the mouse that make a double tap, or `nil` for the time of the system. |
 | `doubleClickDistance` | number | `6` | The farthest apart the two clicks of the mouse that make a double tap can be. |
-| `longPressDuration` | number | `0.5` | The time a finger must stay down for a long press. |
+| `longPressDuration` | number or `nil` | `nil` | The time a finger must stay down for a long press, or `nil` for the time of the system. |
 | `swipeMinDistance` | number | `90` | The shortest movement that counts as a swipe. |
 | `swipeMaxDuration` | number | `0.5` | The longest time a swipe can take. |
 | `mouse` | boolean | `true` | Lets the left mouse button act as a finger while no finger is down. |
+
+The person sets the times of the system for their hands, so an app names its own only for a game that needs them. The function [`accessibility.settings()`](accessibility.md#accessibilitysettings) reads them. A time that `input.setGestureSettings` named stays. An app that wants its own for a while, such as in one scene, uses [`input.addSettings`](#inputaddsettingssettings-options), whose end gives the time back to the system.
 
 The UI and the pointers of 3D count double and triple presses by the same double tap and double click settings, and the UI measures the distances in its own units.
 
@@ -655,7 +657,7 @@ input.setGestureSettings({longPressDuration = 0.8, swipeMinDistance = 60, mouse 
 
 #### input.gestureSettings()
 
-Returns every limit of gesture recognition that acts now, those of [`input.addSettings`](#inputaddsettingssettings-options) included, as a table with the keys that `input.setGestureSettings` takes. A settings screen can show and change them.
+Returns every limit of gesture recognition that acts now, those of [`input.addSettings`](#inputaddsettingssettings-options) included, as a table with the keys that `input.setGestureSettings` takes. A time that the settings leave to the system is the one of the system here. A settings screen can show and change them.
 
 ```lua
 local input = require('haylen.input')

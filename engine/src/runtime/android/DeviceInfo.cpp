@@ -1,10 +1,13 @@
 #include "runtime/android/DeviceInfo.hpp"
 
+#include <array>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "platform/SystemValue.hpp"
 
 namespace haylen::platform::android {
 
@@ -31,6 +34,15 @@ SystemInfo DeviceInfo::toSystemInfo(std::string_view json) {
     info.cpuName = device.value("cpuName", "");
     info.cpuCores = device.value("cpuCores", 0);
     info.memoryBytes = device.value("memoryBytes", std::uint64_t{0});
+
+    // Android always tells these numbers, so a 0 is one that its maker set and no list works with.
+    const std::array<std::tuple<const char*, const SystemValue::Range*, float*>, 4> numbers{{{"scrollFriction", &SystemValue::kScrollFriction, &info.scrollFriction}, {"touchSlop", &SystemValue::kTouchSlop, &info.touchSlop}, {"minimumFlingSpeed", &SystemValue::kMinimumFlingSpeed, &info.minimumFlingSpeed}, {"maximumFlingSpeed", &SystemValue::kMaximumFlingSpeed, &info.maximumFlingSpeed}}};
+    for (const auto& [key, range, number] : numbers) {
+        if (const auto told = device.find(key); told != device.end()) {
+            *number = SystemValue::check(*range, told->get<float>());
+        }
+    }
+
     return info;
 }
 

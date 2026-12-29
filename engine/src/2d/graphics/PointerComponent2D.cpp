@@ -14,9 +14,9 @@ namespace haylen::graphics2d {
 
 PointerComponent2D::PointerComponent2D(core::TypeRegistry& types) : ComponentType(types.add<PointerTarget2D>()), shared(std::make_shared<NodePointers2D::Shared>()) {}
 
-void PointerComponent2D::beginFrame(nodes::ScreenPointers* screen, double seconds, const input::GestureRecognizer::Settings& gestures, float doubleClickInterval, float pixelsPerPoint) {
+void PointerComponent2D::beginFrame(nodes::ScreenPointers* screen, double seconds, const input::GestureRecognizer::Settings& gestures, float slopPoints, float pixelsPerPoint) {
     shared->screen = screen;
-    shared->clock->beginFrame(seconds, gestures, doubleClickInterval, pixelsPerPoint);
+    shared->clock->beginFrame(seconds, gestures, slopPoints, pixelsPerPoint);
 }
 
 void PointerComponent2D::stop() noexcept {

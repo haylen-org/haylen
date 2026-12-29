@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace haylen::ui {
 
@@ -16,9 +17,10 @@ void Scroller::setPhysics(ScrollPhysics finger, ScrollPhysics wheel, bool fastDe
     overscrolls = pastEnds;
 }
 
-void Scroller::setPointsPerUnit(double value) noexcept {
-    if (value > 0.0) {
-        pointsPerUnit = value;
+void Scroller::setScreen(double points, const FlingLimits& flings) noexcept {
+    limits = flings;
+    if (points > 0.0) {
+        pointsPerUnit = points;
     }
 }
 
@@ -213,7 +215,7 @@ void Scroller::follow(const Context::WheelScroll& wheel, double toward) noexcept
     }
 
     if (wheel.lifted && motion == Motion::Dragging) {
-        release(toward * static_cast<double>(wheel.velocity), 0.0F);
+        release(toward * static_cast<double>(wheel.velocity), wheel.late);
     }
 }
 
@@ -223,12 +225,11 @@ void Scroller::release(double speed, float late) noexcept {
     if (!released) {
         motion = Motion::Returning;
         pullVelocity = speed;
-    } else if (std::fabs(velocity) * pointsPerUnit > kStopSpeed) {
-        velocity = std::clamp(velocity, -kMaxSpeed / pointsPerUnit, kMaxSpeed / pointsPerUnit);
+    } else if (std::fabs(velocity) * pointsPerUnit > static_cast<double>(limits.minimumSpeed)) {
+        const double fastest = static_cast<double>(limits.maximumSpeed) / pointsPerUnit;
+        velocity = std::clamp(velocity, -fastest, fastest);
+        lag = late;
         fling();
-        if (late > 0.0F) {
-            advanceFling(late);
-        }
     } else {
         stop();
     }
@@ -255,10 +256,11 @@ void Scroller::fling() noexcept {
         return;
     }
 
-    const double reach = std::log(kSplineInflexion * std::fabs(velocity) * pointsPerUnit / kSplineFriction);
+    const double friction = static_cast<double>(limits.friction) * kSplineCoefficient;
+    const double reach = std::log(kSplineInflexion * std::fabs(velocity) * pointsPerUnit / friction);
     const double exponent = kSplineDecelerationRate - 1.0;
     flingStart = offset;
-    flingDistance = std::copysign(kSplineFriction * std::exp(kSplineDecelerationRate / exponent * reach) / pointsPerUnit, velocity);
+    flingDistance = std::copysign(friction * std::exp(kSplineDecelerationRate / exponent * reach) / pointsPerUnit, velocity);
     flingDuration = std::exp(reach / exponent);
 }
 
@@ -431,7 +433,7 @@ bool Scroller::update(float seconds) noexcept {
 
     switch (motion) {
     case Motion::Flinging:
-        advanceFling(seconds);
+        advanceFling(std::max(0.0F, seconds + std::exchange(lag, 0.0F)));
         break;
     case Motion::Returning:
         if (physics == ScrollPhysics::Stretch) {

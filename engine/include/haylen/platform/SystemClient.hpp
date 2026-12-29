@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1ac166d0dad894f68e55a75200970247c8baf242b6069de2c300a868ab3fce81`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a486dcaf39714718fec55623502881d568a30ad41d1e373c14fbdc99bbec4e44`.
 #pragma once
 
 #include <array>
@@ -55,6 +55,10 @@ class SystemClient final {
         std::string_view cpuName{};
         std::uint32_t cpuCores{};
         std::uint64_t memoryBytes{};
+        float scrollFriction{};
+        float touchSlop{};
+        float minimumFlingSpeed{};
+        float maximumFlingSpeed{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformSystemInfo toC(const Info& value) noexcept {
@@ -69,6 +73,10 @@ class SystemClient final {
             result.cpuName = haylen::core::ContractValues::toC(value.cpuName);
             result.cpuCores = value.cpuCores;
             result.memoryBytes = value.memoryBytes;
+            result.scrollFriction = value.scrollFriction;
+            result.touchSlop = value.touchSlop;
+            result.minimumFlingSpeed = value.minimumFlingSpeed;
+            result.maximumFlingSpeed = value.maximumFlingSpeed;
             return result;
         }
         [[nodiscard]] static Info fromC(const HaylenPlatformSystemInfo& value) noexcept {
@@ -81,6 +89,10 @@ class SystemClient final {
             result.cpuName = haylen::core::ContractValues::fromC(value.cpuName);
             result.cpuCores = value.cpuCores;
             result.memoryBytes = value.memoryBytes;
+            result.scrollFriction = value.scrollFriction;
+            result.touchSlop = value.touchSlop;
+            result.minimumFlingSpeed = value.minimumFlingSpeed;
+            result.maximumFlingSpeed = value.maximumFlingSpeed;
             result.next = value.header.next;
             return result;
         }

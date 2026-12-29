@@ -41,6 +41,7 @@ bool GuiLayer::isActionTaken(NavigationInput::Action action, const InputRouter& 
 void GuiLayer::configure(float pointsPerUnit, const Settings& value) noexcept {
     settings = value;
     arena.setPointsPerUnit(pointsPerUnit);
+    arena.setSlop(settings.slopPoints);
     arena.setLongPressDuration(settings.longPressDuration);
 }
 

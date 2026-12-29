@@ -41,7 +41,7 @@ class TextHandlesViewTest : public ::testing::Test {
 
     void hold(math::Vec2 point) {
         ui.touch(platform::Event::Type::TouchBegan, 1, point);
-        ui.frames(static_cast<int>(ui.getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+        ui.frames(static_cast<int>(ui.getUi().getContext().getLongPressDuration() * 60.0F) + 4);
         ui.touch(platform::Event::Type::TouchEnded, 1, point);
         ui.frames(3);
     }

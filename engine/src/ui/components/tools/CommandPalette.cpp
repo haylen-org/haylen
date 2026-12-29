@@ -349,7 +349,7 @@ void CommandPalette::reveal(Context& context, const math::Rect2D& list) {
 // The rows move on the pixels of a trackpad and the lines of a wheel, and follow a finger past the slop, with the physics of the platform or of the theme past their ends.
 void CommandPalette::followScroll(Context& context, const math::Rect2D& list) {
     scroll.setPhysics(context.getScrollPhysics(std::nullopt, true), context.getScrollPhysics(std::nullopt, false), false, true);
-    scroll.setPointsPerUnit(context.getBackend().getPointsPerUnit());
+    scroll.setScreen(context.getBackend().getPointsPerUnit(), context.getBackend().getFlingLimits());
     const auto row = static_cast<double>(context.getMetric(Theme::Metric::ListRowHeight));
     const double content = row * static_cast<double>(shown.size());
     scroll.setRange(std::max(0.0, content - static_cast<double>(list.height)), list.height);

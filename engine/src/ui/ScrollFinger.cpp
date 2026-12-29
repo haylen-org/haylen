@@ -41,7 +41,8 @@ bool ScrollFinger::follow(Context& context, Scroller& scroller, ItemStack::Id id
 
     if (!press.down) {
         if (dragging) {
-            scroller.release(toOffset(arbiter.takeReleaseVelocity(id, scroller.getPhysics()), mirrored), 0.0F);
+            const ScrollArbiter::Fling release = arbiter.takeRelease(id, scroller.getPhysics());
+            scroller.release(toOffset(release.velocity, mirrored), release.late);
         }
 
         pressed = false;

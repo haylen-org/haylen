@@ -3693,7 +3693,7 @@ Metrics size the parts of the components. Both built-in themes share these value
 | `focusGap` | `3` | The space between a control and its focus ring. |
 | `disabledOpacity` | `0.5` | The opacity of disabled nodes. |
 | `tooltipDelay` | `0.5` | The seconds the pointer rests on a node before its tooltip shows. |
-| `longPressDuration` | `0.5` | The seconds a finger holds a context menu before it opens, and holds a row, a slot or an item before it lifts it. |
+| `longPressDuration` | `0.5` | The seconds a finger holds a context menu before it opens, and holds a row, a slot or an item before it lifts it. A theme that does not name it takes the time of the system on Android, which the person sets, as [`accessibility.settings()`](accessibility.md#accessibilitysettings) tells. |
 | `shadowSize` | `24` | How far the soft shadow of floating surfaces reaches past their edge. The shadow starts at half its color along the edge. A message casts it at a share of this reach, nearer and lighter. The value `0` turns shadows off. |
 | `shadowOffset` | `6` | How far below its surface a shadow falls. |
 | `chipHeight` | `48` | The height of chips. |

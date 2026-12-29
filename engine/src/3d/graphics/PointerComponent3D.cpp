@@ -28,8 +28,8 @@ void PointerComponent3D::stop() noexcept {
     shared->copies = nullptr;
 }
 
-void PointerComponent3D::beginFrame(double seconds, const input::GestureRecognizer::Settings& gestures, float doubleClickInterval, float pixelsPerPoint) {
-    shared->clock->beginFrame(seconds, gestures, doubleClickInterval, pixelsPerPoint);
+void PointerComponent3D::beginFrame(double seconds, const input::GestureRecognizer::Settings& gestures, float slopPoints, float pixelsPerPoint) {
+    shared->clock->beginFrame(seconds, gestures, slopPoints, pixelsPerPoint);
 }
 
 PointerComponent3D::Found PointerComponent3D::find(const nodes::Component& component) {

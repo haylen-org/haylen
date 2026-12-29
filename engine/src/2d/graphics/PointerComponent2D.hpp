@@ -117,7 +117,7 @@ class PointerComponent2D final : public nodes::ComponentType, public std::enable
     explicit PointerComponent2D(core::TypeRegistry& types);
 
     // Starts a frame after the seconds, with the pointers of the screen, null in an app without them, the settings of the gestures, the double click interval of the system and the pixels in a point of the screen, tells the long presses and ends the pointers of what went off. A failure of a listener reaches the caller once the pointers of every tree ran.
-    void beginFrame(nodes::ScreenPointers* screen, double seconds, const input::GestureRecognizer::Settings& gestures, float doubleClickInterval, float pixelsPerPoint);
+    void beginFrame(nodes::ScreenPointers* screen, double seconds, const input::GestureRecognizer::Settings& gestures, float slopPoints, float pixelsPerPoint);
 
     // Lets go of the pointers of the screen as the plugin stops, after which no node hears a pointer.
     void stop() noexcept;

@@ -822,7 +822,7 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     billboards->setReading(accessibility.textCurve, accessibility.highContrast);
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
-    nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getAccessibility().getSettings().doubleClickInterval, engine.getWindow().getPixelDensity());
+    nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), input::GestureRecognizer::getActing(gestures, engine.getAccessibility().getSettings().getPressTimes()), ui::GestureArena::chooseSlop(engine.getSystem().getInfo().touchSlop), engine.getWindow().getPixelDensity());
 
     // Its listeners run code of the app, which may throw, so they come last.
     visibility->beginFrame();

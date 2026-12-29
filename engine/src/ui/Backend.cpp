@@ -412,6 +412,11 @@ std::bitset<NavigationInput::kActionCount> Backend::findUpActions(const input::I
     return up;
 }
 
+void Backend::setTouch(const FlingLimits& flings, float slopPoints) noexcept {
+    flingLimits = flings;
+    scrollArbiter->setSlop(slopPoints);
+}
+
 // A frame that a failed script left open closes its panes first.
 void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld) {
     if (frameActive) {
@@ -448,7 +453,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     drawnPanes.clear();
     fades.clear();
     effects.clear();
-    scrollArbiter->beginFrame(deltaSeconds, pointer);
+    scrollArbiter->beginFrame(deltaSeconds, platform::InputClock::toSeconds(platform::InputClock::now()), pointer);
     frameActive = true;
 }
 

@@ -212,8 +212,8 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenSystemState_nativeLanguages(JNIEnv*
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportLanguages(haylen::platform::android::DeviceInfo::toLanguages(haylen::platform::android::Jni::toString(*env, languages))); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibility_nativeAccessibility(JNIEnv* env, jclass, jfloatArray textSizes, jboolean reducedMotion, jboolean highContrast, jboolean screenReader) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilitySettings(haylen::platform::android::Accessibility::toSettings(haylen::platform::android::Jni::toFloats(*env, textSizes), reducedMotion == JNI_TRUE, highContrast == JNI_TRUE, screenReader == JNI_TRUE)); });
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibility_nativeAccessibility(JNIEnv* env, jclass, jfloatArray textSizes, jboolean reducedMotion, jboolean highContrast, jboolean screenReader, jfloat doubleTapInterval, jfloat longPressDuration) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportAccessibilitySettings(haylen::platform::android::Accessibility::toSettings(haylen::platform::android::Jni::toFloats(*env, textSizes), reducedMotion == JNI_TRUE, highContrast == JNI_TRUE, screenReader == JNI_TRUE, doubleTapInterval, longPressDuration)); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativeWanted(JNIEnv*, jclass, jboolean wanted) {

@@ -9,7 +9,7 @@
 
 namespace haylen::nodes {
 
-// The time and the frame that the pointers over the trees of one dimension share, with the settings of the gestures and the pixels in a point of the screen, which tells the pointers of every tree that a frame starts.
+// The time and the frame that the pointers over the trees of one dimension share, with the settings of the gestures, the points that a finger travels before it drags and the pixels in a point of the screen, which tells the pointers of every tree that a frame starts.
 class PointerClock final {
   public:
     // The pointers over the nodes of one tree, which bring their long presses and end what went off as a frame starts.
@@ -23,7 +23,7 @@ class PointerClock final {
     void add(const std::shared_ptr<Follower>& follower);
 
     // Starts a frame after the seconds. A failure of a listener reaches the caller once the pointers of every tree ran.
-    void beginFrame(double elapsed, const input::GestureRecognizer::Settings& gestures, float doubleClickInterval, float pixels);
+    void beginFrame(double elapsed, const input::GestureRecognizer::Settings& gestures, float slopPoints, float pixels);
 
     [[nodiscard]] double getSeconds() const noexcept {
         return seconds;
@@ -36,6 +36,9 @@ class PointerClock final {
     }
     [[nodiscard]] const input::PressSeries& getPressSeries() const noexcept {
         return pressSeries;
+    }
+    [[nodiscard]] float getSlopPoints() const noexcept {
+        return slop;
     }
     [[nodiscard]] float getPixelsPerPoint() const noexcept {
         return pixelsPerPoint;
@@ -50,6 +53,7 @@ class PointerClock final {
     std::uint64_t frame = 0;
     float longPressDuration = 0.0F;
     input::PressSeries pressSeries{};
+    float slop = 0.0F;
     float pixelsPerPoint = 1.0F;
 };
 

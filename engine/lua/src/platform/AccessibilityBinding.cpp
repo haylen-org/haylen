@@ -33,6 +33,10 @@ void AccessibilityBinding::pushSettings(lua_State* L, const haylen::platform::Ac
     lua_setfield(L, -2, "textScale");
     lua::Stack::push(L, haylen::core::JsonNumber::fromFloat(value.doubleClickInterval));
     lua_setfield(L, -2, "doubleClickInterval");
+    lua::Stack::push(L, haylen::core::JsonNumber::fromFloat(value.doubleTapInterval));
+    lua_setfield(L, -2, "doubleTapInterval");
+    lua::Stack::push(L, haylen::core::JsonNumber::fromFloat(value.longPressDuration));
+    lua_setfield(L, -2, "longPressDuration");
     for (const auto& [name, flag] : {std::pair{"reducedMotion", value.reducedMotion}, std::pair{"highContrast", value.highContrast}, std::pair{"reducedTransparency", value.reducedTransparency}, std::pair{"screenReader", value.screenReader}}) {
         lua::Stack::push(L, flag);
         lua_setfield(L, -2, name);

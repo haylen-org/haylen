@@ -43,7 +43,7 @@ class LongPressTest : public ::testing::Test, public test::UiFixture {
 
     // Runs the frames of a long press, with some to spare.
     void rest() {
-        frames(static_cast<int>(getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+        frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
     }
 
     void holdFinger(math::Vec2 point) {

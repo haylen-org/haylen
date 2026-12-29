@@ -1,7 +1,9 @@
 #include "platform/SystemStateService.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <tuple>
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
@@ -10,6 +12,7 @@
 #include "haylen/localization/LanguageTag.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextCurve.hpp"
+#include "platform/SystemValue.hpp"
 
 namespace haylen::platform {
 
@@ -275,7 +278,7 @@ SystemStateClient::AccessibilitySettings SystemStateService::getAccessibilitySet
         }
     }
 
-    return {.textScale = settings.textScale, .textSizes = readSizes, .reducedMotion = settings.reducedMotion, .highContrast = settings.highContrast, .reducedTransparency = settings.reducedTransparency, .screenReader = settings.screenReader, .colors = readColors, .doubleClickInterval = settings.doubleClickInterval};
+    return {.textScale = settings.textScale, .textSizes = readSizes, .reducedMotion = settings.reducedMotion, .highContrast = settings.highContrast, .reducedTransparency = settings.reducedTransparency, .screenReader = settings.screenReader, .colors = readColors, .doubleClickInterval = settings.doubleClickInterval, .doubleTapInterval = settings.doubleTapInterval, .longPressDuration = settings.longPressDuration};
 }
 
 Theme SystemStateService::fromContract(SystemStateClient::Theme value) noexcept {
@@ -332,9 +335,12 @@ AccessibilitySettings SystemStateService::fromContract(const SystemStateClient::
         result.forcedColors = colors;
     }
 
-    // A platform that tells no interval keeps the one that desktops start with.
-    if (value.doubleClickInterval > 0.0F) {
-        result.doubleClickInterval = value.doubleClickInterval;
+    // A platform that tells no time keeps the default of it, as one that tells a time that no person works with does.
+    const std::array<std::tuple<const SystemValue::Range*, float, float*>, 3> times{{{&SystemValue::kDoubleClickInterval, value.doubleClickInterval, &result.doubleClickInterval}, {&SystemValue::kDoubleTapInterval, value.doubleTapInterval, &result.doubleTapInterval}, {&SystemValue::kLongPressDuration, value.longPressDuration, &result.longPressDuration}}};
+    for (const auto& [range, told, time] : times) {
+        if (const float checked = told != 0.0F ? SystemValue::check(*range, told) : 0.0F; checked > 0.0F) {
+            *time = checked;
+        }
     }
 
     return result;

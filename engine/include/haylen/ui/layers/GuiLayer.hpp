@@ -41,11 +41,12 @@ class InputRouter;
 // The layer of the GUIs of the app, which owns the input of the backend of the UI, so the backend hears every event that reaches the layer once, and hit tests what the GUIs drew in the last frame, from the top, in the pane that the pointer is over, so a popup or a sheet takes the pointer from the GUIs under it. A pointer that goes down on a GUI opens a gesture arena with the gestures that the nodes under it want, from the innermost node out, and the areas of the UI that are no node, such as the surface of a sheet or a message, take the pointer through their pointer regions where they lie on top. A node that wins the pointer at once, such as a touch control or a slider that claims it, hears every later event of the pointer until it goes up. A press goes down on the innermost node that wants a press, which hears the pointer until it goes up or until the arena gives it to another member, such as an area that scrolls once the finger travels past the slop, which cancels the press. Every other pointer reaches the pointer frame of the UI, which the areas that scroll read, and the layer takes it only over what the GUIs drew, besides the play areas of the screen, where what the app shows under them, such as a panel of a 3D world, comes next. A pointer that slides onto a node that takes sliding pointers goes to that node until it slides off, and the mouse and a pen that hover tell the nodes under them that they enter and leave, from the common ancestor of where they were and where they are, and tell the innermost node which of its parts they are over. Keys, text and navigation actions go to the node with the focus and out from it to the root of its GUI, and a node that takes a key or an action that goes down hears it until it goes up. The keys and the text that no node takes reach the backend, which keeps them while a field edits.
 class GuiLayer final : public Layer {
   public:
-    // What makes the gestures of the nodes: how long a pointer rests for a long press in seconds, and the least distance of a swipe with the longest time that it takes, which the gestures of the game share.
+    // What makes the gestures of the nodes: how long a pointer rests for a long press in seconds, the least distance of a swipe with the longest time that it takes, which the gestures of the game share, and the points of the screen that a pointer travels before it drags.
     struct Settings {
         float longPressDuration = 0.0F;
         float swipeMinDistance = 0.0F;
         float swipeMaxDuration = 0.0F;
+        float slopPoints = GestureArena::kSlopPoints;
     };
 
     // How an arena ended, the GUI and node of the member that won, and the real time of the UI when it ended.

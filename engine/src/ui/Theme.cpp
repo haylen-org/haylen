@@ -456,6 +456,7 @@ void Theme::setMetric(Metric role, float value) {
     }
 
     metrics[static_cast<std::size_t>(role)] = value;
+    namedMetrics.set(static_cast<std::size_t>(role));
 }
 
 void Theme::setFont(Font role, FontStyle value) {

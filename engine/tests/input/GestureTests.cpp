@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -53,7 +54,8 @@ class GestureTest : public ::testing::Test {
     std::vector<std::string> frame(float seconds = 0.05F, float systemInterval = PressSeries::kMouse.interval) {
         pass(seconds);
         input.advance(seconds, clock);
-        gestures.update(input, systemInterval);
+        gestures.setPressTimes({.doubleClickInterval = systemInterval});
+        gestures.update(input);
         std::vector<std::string> names;
         for (const Gesture& gesture : gestures.getGestures()) {
             names.emplace_back(gesture.type);
@@ -141,15 +143,15 @@ TEST_F(GestureTest, ReadsTheGesturesOfSlowFramesByTheTimesOfTheSystem) {
 TEST_F(GestureTest, PairsTheClicksOfTheMouseWithinTheTimeOfTheSystem) {
     struct Case {
         float system = 0.0F;
-        float app = 0.0F;
+        std::optional<float> app{};
         float pause = 0.0F;
         float way = 0.0F;
         bool pairs = false;
     };
 
-    const std::vector<Case> cases = {{0.5F, 0.0F, 0.4F, 2.0F, true}, {0.5F, 0.0F, 0.4F, 20.0F, false}, {0.5F, 0.0F, 0.6F, 2.0F, false}, {0.9F, 0.0F, 0.6F, 2.0F, true}, {0.9F, 0.2F, 0.4F, 2.0F, false}};
+    const std::vector<Case> cases = {{0.5F, std::nullopt, 0.4F, 2.0F, true}, {0.5F, std::nullopt, 0.4F, 20.0F, false}, {0.5F, std::nullopt, 0.6F, 2.0F, false}, {0.9F, std::nullopt, 0.6F, 2.0F, true}, {0.9F, 0.2F, 0.4F, 2.0F, false}};
     for (const Case& entry : cases) {
-        SCOPED_TRACE(::testing::Message() << "system " << entry.system << ", app " << entry.app << ", pause " << entry.pause << ", way " << entry.way);
+        SCOPED_TRACE(::testing::Message() << "system " << entry.system << ", app " << entry.app.value_or(entry.system) << ", pause " << entry.pause << ", way " << entry.way);
         gestures.setSettings({.doubleClickInterval = entry.app});
         frame(5.0F, entry.system);
         mouse(haylen::platform::Event::Type::MouseDown, {100.0F, 100.0F});
@@ -163,6 +165,18 @@ TEST_F(GestureTest, PairsTheClicksOfTheMouseWithinTheTimeOfTheSystem) {
         mouse(haylen::platform::Event::Type::MouseUp, second);
         EXPECT_EQ(frame(0.01F, entry.system), (entry.pairs ? Names{"tap", "doubleTap"} : Names{"tap"}));
     }
+}
+
+// A finger holds and taps twice within the times of the system, which the person sets for the hands, unless the app names its own.
+TEST_F(GestureTest, HoldsAFingerForTheTimesOfTheSystem) {
+    gestures.setPressTimes({.doubleTapInterval = 0.8F, .longPressDuration = 1.5F});
+    EXPECT_EQ(gestures.getSettings().longPressDuration, 1.5F);
+    EXPECT_EQ(gestures.getSettings().getPressSeries().finger.interval, 0.8F);
+
+    gestures.setSettings({.doubleTapInterval = 0.2F, .longPressDuration = 0.25F});
+    EXPECT_EQ(gestures.getSettings().longPressDuration, 0.25F);
+    EXPECT_EQ(gestures.getSettings().getPressSeries().finger.interval, 0.2F);
+    EXPECT_FALSE(gestures.getAppSettings().doubleClickInterval.has_value());
 }
 
 TEST_F(GestureTest, CancelledPressesNeverEndAsGestures) {

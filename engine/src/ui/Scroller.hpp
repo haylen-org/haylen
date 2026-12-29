@@ -7,6 +7,7 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
+#include "haylen/ui/input/FlingLimits.hpp"
 
 namespace haylen::ui {
 
@@ -16,8 +17,8 @@ class Scroller final {
     // Takes the physics that the gestures of a finger and those of a wheel or a trackpad start with from now on, which a caller resolves for its platform, so neither is `ScrollPhysics::Platform`. A gesture keeps the physics it started with until it ends, the fast deceleration of `Bounce` suits areas that stop on pages or snap points, and an area whose content never shows past its ends, such as the lines of a text area, flings along the curve of its physics and stops at its ends.
     void setPhysics(ScrollPhysics finger, ScrollPhysics wheel, bool fastDeceleration, bool pastEnds) noexcept;
 
-    // Sets how many points of the screen a unit of the offset covers, since a fling goes as far and lasts as long as its speed in points gives, whatever the size of the units of the UI.
-    void setPointsPerUnit(double value) noexcept;
+    // Sets how many points of the screen a unit of the offset covers, since a fling goes as far and lasts as long as its speed in points gives, whatever the size of the units of the UI, and how the lists of the system take a fling.
+    void setScreen(double points, const FlingLimits& flings) noexcept;
 
     // The physics of the gesture that moves the content now, or of the last one.
     [[nodiscard]] ScrollPhysics getPhysics() const noexcept {
@@ -96,7 +97,7 @@ class Scroller final {
     // Follows the wheel of a frame, whose distance and speed `toward` turns into a change of the offset, `-1` for an offset that grows toward the bottom or the right end. Fingers that touch the trackpad stop a fling, and fingers that leave it release the content with their speed as a finger that leaves the screen does.
     void follow(const Context::WheelScroll& wheel, double toward) noexcept;
 
-    // Lets the finger go at `speed` in units of the offset per second: the content flings with it, as from `late` seconds ago, or springs back when it lies past an end.
+    // Lets the finger go at `speed` in units of the offset per second: the content flings with it, or springs back when it lies past an end. The next step moves the fling by `late` seconds more than its own, which are below zero for a finger that let go within that step.
     void release(double speed, float late) noexcept;
 
     // Whether the finger let the content go within its range since the last call, so an area that snaps picks the place where the content lands.
@@ -138,9 +139,8 @@ class Scroller final {
         Animating,
     };
 
-    // A fling of `Clamp` loses this share of its speed per second as the exponent of a decay. No fling is faster than the largest speed, and every fling stops below the stop speed, both in points of the screen per second.
+    // A fling of `Clamp` loses this share of its speed per second as the exponent of a decay. Every fling stops below the stop speed, in points of the screen per second.
     static constexpr double kFriction = 2.4;
-    static constexpr double kMaxSpeed = 12000.0;
     static constexpr double kStopSpeed = 12.0;
 
     // A release turns a page from this speed on, in points of the screen per second, as the pages of Android do.
@@ -154,7 +154,7 @@ class Scroller final {
     static constexpr double kFastBounceFriction = 10.050336;
 
     // A fling of `Stretch` follows the spline of the lists of Android: the friction of a scroll times the deceleration of gravity on a screen of 160 points per inch sets its reach, and the curve of its position over its time turns at the inflexion.
-    static constexpr double kSplineFriction = 0.015 * 9.80665 * 39.37 * 160.0 * 0.84;
+    static constexpr double kSplineCoefficient = 9.80665 * 39.37 * 160.0 * 0.84;
     static constexpr double kSplineDecelerationRate = 2.3582017;
     static constexpr double kSplineInflexion = 0.35;
 
@@ -239,6 +239,10 @@ class Scroller final {
     double pullVelocity = 0.0;
     double target = 0.0;
     double pointsPerUnit = 1.0;
+    FlingLimits limits;
+
+    // The time that the next step of a fling takes besides its own, below zero for the part of the step before the release.
+    float lag = 0.0F;
 
     // The exponent of the decay of a fling that follows no spline, and the angular frequency of the spring that follows the target.
     double flingFriction = kFriction;

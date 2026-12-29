@@ -69,7 +69,7 @@ class GestureArena final {
     static constexpr std::size_t kMaxPointers = 10;
     static constexpr std::size_t kMaxMembers = 16;
 
-    // How far a pointer travels, in points of the screen, before it drags instead of pressing.
+    // How far a pointer travels, in points of the screen, before it drags instead of pressing, where the system tells no slop of its own.
     static constexpr float kSlopPoints = 12.0F;
 
     // The points of the screen in one UI unit, which turn the slop into UI units, and how long a pointer is held still for a long press, in seconds.
@@ -80,7 +80,15 @@ class GestureArena final {
 
     // The slop in UI units.
     [[nodiscard]] float getSlop() const noexcept {
-        return kSlopPoints / pointsPerUnit;
+        return slopPoints / pointsPerUnit;
+    }
+    void setSlop(float points) noexcept {
+        slopPoints = points;
+    }
+
+    // The slop in points of the screen that the system tells, or `kSlopPoints` where it tells none, as a 0 does.
+    [[nodiscard]] static float chooseSlop(float told) noexcept {
+        return told > 0.0F ? told : kSlopPoints;
     }
 
     // Opens the arena of a pointer that went down with the members of the nodes under it, from the innermost node out, and ends the arena of the same pointer that was still open. A decision names its winner by its place among these members.
@@ -161,6 +169,7 @@ class GestureArena final {
     std::size_t decisionCount = 0;
     float pointsPerUnit = 1.0F;
     float longPressDuration = 0.5F;
+    float slopPoints = kSlopPoints;
 };
 
 } // namespace haylen::ui

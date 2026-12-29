@@ -27,7 +27,7 @@ Gestures.counted = {tap = {'tap', 'taps'}, doubleTap = {'double tap', 'double ta
 local kSettings = {
     {key = 'longPressDuration', label = 'Long press seconds', min = 0.2, max = 1.5, step = 0.05},
     {key = 'doubleTapInterval', label = 'Double tap seconds', min = 0.15, max = 0.8, step = 0.05},
-    {key = 'doubleClickInterval', label = 'Double click seconds, 0 for the system', min = 0, max = 0.9, step = 0.05},
+    {key = 'doubleClickInterval', label = 'Double click seconds', min = 0.1, max = 0.9, step = 0.05},
     {key = 'swipeMinDistance', label = 'Shortest swipe', min = 30, max = 300, step = 10, decimals = 0},
     {key = 'tapMaxMovement', label = 'Farthest a tap moves', min = 8, max = 80, step = 2, decimals = 0},
 }
@@ -48,23 +48,33 @@ function Gestures:enter()
     local controls = {}
     for _, setting in ipairs(kSettings) do
         controls[#controls + 1] = ui.formField{label = setting.label, ui.slider{id = setting.key, min = setting.min, max = setting.max, step = setting.step, decimals = setting.decimals, value = self.defaults[setting.key], showValue = true, onChange = function(event)
-            input.setGestureSettings({[setting.key] = event.value})
+            self:change(setting.key, event.value)
         end}}
     end
     controls[#controls + 1] = ui.toggle{id = 'mouse', text = 'The mouse acts as a finger', checked = self.defaults.mouse, onChange = function(event)
-        input.setGestureSettings({mouse = event.checked})
+        self:change('mouse', event.checked)
     end}
     controls[#controls + 1] = ui.button{id = 'reset', text = 'Reset the thresholds', onClick = function() self:reset() end}
     self:frame({code = Gestures.code, hint = 'Tap, double tap, hold, swipe or pinch the play area. The left mouse button acts as a finger.', controls = controls, focus = 'longPressDuration'})
 end
 
-function Gestures:exit()
-    Gestures.super.exit(self)
-    input.setGestureSettings(self.defaults)
+-- The changes end with the scene, so the settings of the project and the times of the system act again after it.
+function Gestures:change(key, value)
+    self.changes = self.changes or {}
+    self.changes[key] = value
+    local last = self.changed
+    self.changed = input.addSettings({gestures = self.changes}, {owner = self})
+    if last then
+        last:disconnect()
+    end
 end
 
 function Gestures:reset()
-    input.setGestureSettings(self.defaults)
+    if self.changed then
+        self.changed:disconnect()
+    end
+
+    self.changes, self.changed = nil, nil
     for _, setting in ipairs(kSettings) do
         self:set(setting.key, {value = self.defaults[setting.key]})
     end

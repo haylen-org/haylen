@@ -782,7 +782,7 @@ TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiOverTheWordAFingerHolds) {
     const haylen::math::Rect2D name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     const haylen::math::Vec2 word{name.x + 20.0F, name.getCenter().y};
     touch(haylen::platform::Event::Type::TouchBegan, word);
-    fixture.frames(static_cast<int>(getUi().getContext().getMetric(haylen::ui::Theme::Metric::LongPressDuration) * 60.0F) + 4);
+    fixture.frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
     touch(haylen::platform::Event::Type::TouchEnded, word);
     fixture.frames(3);
 

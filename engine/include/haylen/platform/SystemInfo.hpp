@@ -63,6 +63,12 @@ struct SystemInfo {
     std::uint64_t memoryBytes = 0;
     std::string gpuName{};
 
+    // How the system takes a finger, as its maker set it: the friction that slows a fling of its lists, the points that a finger travels before a press becomes a drag, and its slowest and its fastest fling in points per second. Only Android tells them.
+    float scrollFriction = 0.0F;
+    float touchSlop = 0.0F;
+    float minimumFlingSpeed = 0.0F;
+    float maximumFlingSpeed = 0.0F;
+
     // The info as `haylen.system` reports it, with the enums as their names and every value the platform left empty left out.
     [[nodiscard]] core::Json toJson() const;
 

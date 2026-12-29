@@ -25,7 +25,7 @@ class ScrollArbiter final {
         math::Vec2 momentum{};
     };
 
-    // The part of a wheel that moves one area along its axis, with positive values toward its top or left end, how fast the fingers of a trackpad with phases move it in points per second from the times of their samples, and those fingers: whether they hold the gesture of the area, whether they touched the trackpad over the area and whether they left it.
+    // The part of a wheel that moves one area along its axis, with positive values toward its top or left end, how fast the fingers of a trackpad with phases move it in points per second from the times of their samples, and those fingers: whether they hold the gesture of the area, whether they touched the trackpad over the area and whether they left it, with the seconds since then as `Fling::late` counts them.
     struct AxisWheel {
         float lines = 0.0F;
         float points = 0.0F;
@@ -34,15 +34,17 @@ class ScrollArbiter final {
         bool held = false;
         bool touched = false;
         bool lifted = false;
+        float late = 0.0F;
     };
 
-    // The press that the areas follow, in UI units: where it started, how far it travelled since then and in this frame, how fast it moves in UI units per second from the times of its samples, as `VelocityTracker::getVelocity` and `VelocityTracker::getSettledVelocity` measure it, whether it started in this frame, whether it is down, whether it lifted in this frame, when it keeps the travel and the motion of its last frame and its speeds as it lifted, and whether a finger makes it. The settled speed is known only as the press lifts, since only a fling takes it. A press that the system cancelled or that the lost focus ended is no longer down and never lifted.
+    // The press that the areas follow, in UI units: where it started, how far it travelled since then and in this frame, how fast it moves in UI units per second from the times of its samples, as `VelocityTracker::getVelocity` and `VelocityTracker::getSettledVelocity` measure it, whether it started in this frame, whether it is down, whether it lifted in this frame, when it keeps the travel and the motion of its last frame and its speeds as it lifted, how many seconds before the frame it lifted, which are the time of the frame for a press without times, and whether a finger makes it. The settled speed is known only as the press lifts, since only a fling takes it. A press that the system cancelled or that the lost focus ended is no longer down and never lifted.
     struct Press {
         math::Vec2 start;
         math::Vec2 travel;
         math::Vec2 motion;
         math::Vec2 velocity;
         math::Vec2 settledVelocity{};
+        float sinceLift = 0.0F;
         bool began = false;
         bool down = false;
         bool lifted = false;
@@ -69,7 +71,7 @@ class ScrollArbiter final {
         bool chained = false;
     };
 
-    // The speed that an inner area hands the next one out when its fling reaches its end, along the axis in UI units per second of the finger, with the time that passed since then.
+    // The speed that a fling starts with, along the axis in UI units per second of the finger, and the seconds that it already flew before the time of the frame. They are below zero for a finger that lifted within the time of the frame, which moves the fling only by the part after the lift.
     struct Fling {
         double velocity = 0.0;
         float late = 0.0F;
@@ -84,8 +86,8 @@ class ScrollArbiter final {
     // Adds the steps that the crown or the bezel of a watch turned, positive clockwise, which scroll as steps of a wheel that move the content forward while they turn clockwise. Its gesture goes to the innermost vertical area at the center of the window that can move that way, since a watch has no pointer.
     void addRotary(float steps) noexcept;
 
-    // Starts a frame once the pointer frame of the UI has read the inputs of the frame, and settles the gestures from the areas of the frame before.
-    void beginFrame(float seconds, const PointerFrame& frame);
+    // Starts a frame at `now` of `platform::InputClock`, in seconds, once the pointer frame of the UI has read the inputs of the frame, and settles the gestures from the areas of the frame before.
+    void beginFrame(float seconds, double now, const PointerFrame& frame);
 
     // The wheel of the frame as it reached the UI, which node events report.
     [[nodiscard]] const Wheel& getWheel() const noexcept {
@@ -104,8 +106,8 @@ class ScrollArbiter final {
     // Returns the share of the travel of the finger that an area of the chain moves by in this frame, from its `room` before it moves, which every area of the chain tells in every frame while the finger is down.
     [[nodiscard]] DragShare takeDragShare(ItemStack::Id area, DragRoom room);
 
-    // The speed along the axis, in UI units per second, that an area of the chain flings with as the finger lifts, which is zero for every area but one. `ScrollPhysics::Bounce` takes the settled speed, as the scroll views that it moves like do, and every other physics the speed at which the finger left the screen.
-    [[nodiscard]] double takeReleaseVelocity(ItemStack::Id area, ScrollPhysics physics) const noexcept;
+    // The fling of an area of the chain as the finger lifts, whose speed is zero for every area but one. `ScrollPhysics::Bounce` takes the settled speed, as the scroll views that it moves like do, and every other physics the speed at which the finger left the screen. A fling counts from the moment of the lift, so slow frames never delay it.
+    [[nodiscard]] Fling takeRelease(ItemStack::Id area, ScrollPhysics physics) const noexcept;
 
     // Hands the speed that the fling of an area of the chain has left at its end to the next area out, which takes it with `takeFling` in the next frame.
     void handFling(ItemStack::Id area, Fling fling) noexcept;
@@ -117,10 +119,13 @@ class ScrollArbiter final {
     // How far the finger is along an axis past the slop from where it pressed, or from where it caught gliding content, which the content of the area that takes the drag moves by at once.
     [[nodiscard]] float getDragTravel(bool horizontal) const noexcept;
 
-    // The points of the screen in one UI unit, which turn the slop of the gesture arena into the UI units that a finger travels before its drag scrolls instead of pressing.
+    // The points of the screen in one UI unit, which turn the slop, in points, into the UI units that a finger travels before its drag scrolls instead of pressing.
     void setPointsPerUnit(float value) noexcept;
+    void setSlop(float points) noexcept {
+        slopPoints = points;
+    }
     [[nodiscard]] float getDragSlop() const noexcept {
-        return dragSlopUnits;
+        return slopPoints / pointsPerUnit;
     }
 
     [[nodiscard]] bool hasDragArea() const noexcept {
@@ -214,9 +219,10 @@ class ScrollArbiter final {
         bool travelled = false;
     };
 
-    // A held finger that lifted after it travelled, with its speeds at that moment, which the next frames read.
+    // A held finger that lifted after it travelled, with that moment and its speeds then, which the next frames read.
     struct Lift {
         HeldFinger finger;
+        double seconds = 0.0;
         math::Vec2 velocity;
         math::Vec2 settledVelocity;
     };
@@ -264,6 +270,9 @@ class ScrollArbiter final {
     [[nodiscard]] static bool isEmpty(const Wheel& value) noexcept;
 
     void readPress(const PointerFrame& frame);
+
+    // How long before the frame a press lifted at `seconds`, which is the time of the frame for a lift without a time.
+    [[nodiscard]] float getAge(double seconds) const noexcept;
 
     // The press of a held finger in this frame, from where the last frame read it.
     [[nodiscard]] static Press follow(HeldFinger& finger, math::Vec2 velocity) noexcept;
@@ -332,12 +341,14 @@ class ScrollArbiter final {
     math::Vec2 dragOrigin;
     math::Rect2D dragBounds;
     float dragSlop = 0.0F;
-    float dragSlopUnits = GestureArena::kSlopPoints;
+    float slopPoints = GestureArena::kSlopPoints;
+    float pointsPerUnit = 1.0F;
     std::vector<Offer> dragOffers;
     bool carrying = false;
     bool itemDragged = false;
     bool withheld = false;
     float frameSeconds = 0.0F;
+    double frameTime = 0.0;
     ItemStack::Id edgeArea = 0;
     float edgeFactor = 0.0F;
     std::vector<EdgeArea> edgeAreas;

@@ -42,7 +42,7 @@ The GUIs of the app lie in the order they draw. The layer of the GUIs hit tests 
 
 ## The gesture arena
 
-A finger never holds quite still, so a small movement is no drag. The slop is the distance that a pointer may travel and still count as still, 12 points of the screen, the same on every display and at every scale of the UI.
+A finger never holds quite still, so a small movement is no drag. The slop is the distance that a pointer may travel and still count as still, 12 points of the screen, the same on every display and at every scale of the UI. On Android it is the slop of the device, 8 points unless its maker set another one, as [`system.info()`](../lua-api/system.md#systeminfo) tells.
 
 A pointer that goes down on a GUI opens a gesture arena. Its members are the gestures that the nodes under the pointer want, from the innermost node out: the tap of a control, a long press, a source of drag and drop, a control that claims the pointer, the scroll of an area along each axis it can scroll, the pan of a surface that moves along an axis, such as a sheet or a message, and the pinch of a view that two fingers scale, such as an image view. One member wins, and the arena records why. The rules follow the touch screens of the platforms:
 
@@ -52,7 +52,7 @@ A pointer that goes down on a GUI opens a gesture arena. Its members are the ges
 - Any pointer, the mouse included, that travels past the slop along an axis goes to the innermost surface that pans along that axis. So a drag moves a sheet between its detents and a swipe sends a message away with the mouse too, while the mouse never scrolls the content of an area.
 - A finger that travels past the slop in any direction presses nothing. The mouse keeps its press, so a release back over the control still taps it.
 - The mouse and a precise pen drag a source of drag and drop once they travel past the slop. A finger drags it after a long press.
-- A pointer held still for the long press duration of the theme, the metric `longPressDuration`, goes to the innermost long press or source of drag and drop. A source that also listens to `longPress` lifts with a mouse at rest too, and any other source keeps the mouse for the drag that may follow.
+- A pointer held still for the long press duration of the theme, the metric `longPressDuration`, goes to the innermost long press or source of drag and drop. A theme that does not name the metric, as those of the engine do not, takes the time of the system, which the person sets on Android and which is half a second elsewhere. A source that also listens to `longPress` lifts with a mouse at rest too, and any other source keeps the mouse for the drag that may follow.
 - A pointer that travels past the slop where no area scrolls, no surface pans and no source drags along its way goes to the innermost node that listens to `swipe`.
 - A second finger that lands on a view that pinches while the first finger holds a press on that view, or on a node inside it, makes a pinch. An image view pinches, and so does every node that listens to `pinchStart`, `pinch` or `pinchEnd`. The view wins the arenas of both fingers, so nothing else presses or scrolls with them, and it reads both fingers until they lift.
 - Any other second finger on the screen cancels the presses of every finger whose arena nobody won yet, so a pinch or a swipe with two fingers never taps. A finger that a control claimed does not count, so a stick under one thumb never cancels the tap of the other thumb.
@@ -92,7 +92,7 @@ Two presses count as a series, such as a double click that selects a word, when 
 | Device | Time between two presses | Distance |
 | --- | --- | --- |
 | A mouse, or a pen that points precisely | The time that the person set for a double click on Windows and macOS, and 0.5 seconds on the other systems | 6 units |
-| A finger, or a pen that scrolls as one | 0.35 seconds | 48 units |
+| A finger, or a pen that scrolls as one | The time of the device on Android, and 0.35 seconds on the other systems | 48 units |
 
 A press that dragged farther than the distance ends the series, so two quick flicks never select a word. A click never waits for a second one: a control presses at once, and the second press comes as one more press with its count. An app changes the limits with `doubleTapInterval`, `doubleTapDistance`, `doubleClickInterval` and `doubleClickDistance` of [`input.setGestureSettings`](../lua-api/input.md#inputsetgesturesettingssettings), which the UI, the gestures and the pointers of 3D share:
 

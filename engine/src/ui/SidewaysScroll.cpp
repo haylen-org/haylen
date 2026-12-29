@@ -14,7 +14,7 @@ namespace haylen::ui {
 void SidewaysScroll::follow(Context& context, ItemStack::Id id, const math::Rect2D& area, std::optional<ScrollPhysics> physics, bool withFinger) {
     const ScrollPhysics touch = context.getScrollPhysics(physics, true);
     motion.setPhysics(touch, context.getScrollPhysics(physics, false), false, touch != ScrollPhysics::Stretch);
-    motion.setPointsPerUnit(context.getBackend().getPointsPerUnit());
+    motion.setScreen(context.getBackend().getPointsPerUnit(), context.getBackend().getFlingLimits());
 
     const Component* node = context.getDrawingNode();
     const bool underPointer = node != nullptr && node->getPointerState().isOver();

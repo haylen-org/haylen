@@ -26,6 +26,12 @@ Returns a new table that describes the device. A value that the platform does no
 | `architecture` | string | The processor architecture that the app runs on: `'arm64'`, `'arm'`, `'x64'`, `'x86'`, `'wasm32'` or `'wasm64'`. It is the architecture of the build of the app. So a 32-bit Android library on a 64-bit phone reports `'arm'`, and a Mac app that Rosetta translates reports `'x64'`. |
 | `bits` | integer | The width of the pointers of the app, `32` or `64`. |
 | `memoryBytes` | integer or `nil` | The total memory of the device in bytes. |
+| `scrollFriction` | number or `nil` | The friction by which the lists of Android slow a fling, `0.015` unless the maker of the device set another one. |
+| `touchSlop` | number or `nil` | The points of the screen that a finger travels before Android takes the press for a drag, `8` unless the maker set another distance. |
+| `minimumFlingSpeed` | number or `nil` | The slowest fling of the lists of Android, in points of the screen per second, `50` unless the maker set another speed. |
+| `maximumFlingSpeed` | number or `nil` | The fastest fling of the lists of Android, in points of the screen per second, `8000` unless the maker set another speed. |
+
+The last four say how the lists of the system take a finger. Only Android tells them, so they are `nil` on every other platform. The UI already follows them, so its lists drag and fling as those of the other apps on the device. An app reads them only to move something of its own the way the lists move. A maker may set a number that no list works with, such as a friction of `0`, with which a list never stops. Then the field is `nil`, the log warns with the number and the range that Haylen works with, and the UI uses its own: a friction of `0.015`, a slop of `12` points and flings from `12` to `12000` points per second.
 | `gpuName` | string or `nil` | The GPU that the graphics device of the engine runs on, as its graphics API names it. That is the Metal device, the adapter of Direct3D 11, the `GL_RENDERER` string of OpenGL, or on WebGL 2 the renderer that `WEBGL_debug_renderer_info` unmasks where the browser offers it. On WebGPU it is the adapter info, whose description the vendor and the architecture replace where the browser leaves it empty. |
 
 ```lua

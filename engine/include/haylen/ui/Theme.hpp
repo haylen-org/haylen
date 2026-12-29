@@ -649,6 +649,11 @@ class Theme final {
         colors[static_cast<std::size_t>(role)] = value;
     }
     void setMetric(Metric role, float value);
+
+    // Whether this theme or one that it builds on names a metric, or leaves it at the value of the engine.
+    [[nodiscard]] bool namesMetric(Metric role) const noexcept {
+        return namedMetrics.test(static_cast<std::size_t>(role));
+    }
     void setFont(Font role, FontStyle value);
     void setSurface(Surface role, std::optional<Image> value);
 
@@ -958,6 +963,7 @@ class Theme final {
     std::string highContrast;
     std::array<math::Color, kColorCount> colors{};
     std::array<float, kMetricCount> metrics{};
+    std::bitset<kMetricCount> namedMetrics;
     std::array<FontStyle, kFontCount> fonts{};
     std::array<std::optional<Image>, kSurfaceCount> surfaces{};
     std::array<std::optional<Cue>, kSoundCount> sounds{};

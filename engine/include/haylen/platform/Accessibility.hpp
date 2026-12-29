@@ -51,7 +51,9 @@ class Accessibility final {
                 .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::highContrast>("highContrast")
                 .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::reducedTransparency>("reducedTransparency")
                 .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::screenReader>("screenReader")
-                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::doubleClickInterval>("doubleClickInterval");
+                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::doubleClickInterval>("doubleClickInterval")
+                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::doubleTapInterval>("doubleTapInterval")
+                .nested<&AccessibilitySettingsChanged::settings, &AccessibilitySettings::longPressDuration>("longPressDuration");
             // clang-format on
         }
     };

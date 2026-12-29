@@ -1014,6 +1014,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/AccessibilityElements.cpp
   src/platform/AccessibilityText.cpp
   src/platform/SystemService.cpp
+  src/platform/SystemValue.cpp
   src/platform/AccessibilityRelay.cpp
   src/platform/plugins/NativePlugin.cpp
   src/platform/AppOutputsService.cpp

@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "haylen/input/PressSeries.hpp"
+#include "haylen/input/PressTimes.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextCurve.hpp"
 
@@ -27,6 +28,14 @@ struct AccessibilitySettings {
 
     // The longest time between the two clicks of a double click of the mouse, in seconds, which the person sets on Windows and macOS.
     float doubleClickInterval = input::PressSeries::kMouse.interval;
+
+    // The longest time between the two taps of a double tap, and how long a finger rests for a long press, in seconds, which the person sets on Android.
+    float doubleTapInterval = input::PressSeries::kFinger.interval;
+    float longPressDuration = input::PressTimes::kLongPress;
+
+    [[nodiscard]] input::PressTimes getPressTimes() const noexcept {
+        return {.doubleClickInterval = doubleClickInterval, .doubleTapInterval = doubleTapInterval, .longPressDuration = longPressDuration};
+    }
 
     [[nodiscard]] bool operator==(const AccessibilitySettings&) const = default;
 };

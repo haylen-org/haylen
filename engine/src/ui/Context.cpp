@@ -150,6 +150,11 @@ float Context::growWithText(Theme::Metric role, float value) const noexcept {
     return line ? value + getLineGrowth(*line) : value;
 }
 
+float Context::getLongPressDuration() const noexcept {
+    const bool named = getTheme().namesMetric(Theme::Metric::LongPressDuration);
+    return named ? getMetric(Theme::Metric::LongPressDuration) : longPressDuration;
+}
+
 float Context::getWidthGrowth() const noexcept {
     const float base = getBaseFontSize(Theme::Font::Body);
     return getTextScale() == 1.0F || base <= 0.0F ? 1.0F : std::max(1.0F, getFontSize(Theme::Font::Body) / base);
@@ -201,7 +206,7 @@ Context::WheelScroll Context::takeWheel(ItemStack::Id area, const math::Rect2D& 
 
     const float pointsPerUnit = getBackend().getPointsPerUnit();
     const float distance = wheel.lines * getMetric(Theme::Metric::ScrollLine) + wheel.points / pointsPerUnit;
-    return {.distance = distance, .momentum = wheel.momentum / pointsPerUnit, .velocity = wheel.velocity / pointsPerUnit, .motion = motion, .touched = wheel.touched, .lifted = wheel.lifted};
+    return {.distance = distance, .momentum = wheel.momentum / pointsPerUnit, .velocity = wheel.velocity / pointsPerUnit, .motion = motion, .touched = wheel.touched, .lifted = wheel.lifted, .late = wheel.late};
 }
 
 bool Context::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal) {

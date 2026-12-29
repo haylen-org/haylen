@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `302211b893094e02dfcb16dc6762bfc5d4ddbb0f6c9f7caa2d929ce1802758b8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f895d51138fd0903099296c275da041d5c21dd76890f51f61b8ec21a2d60d885`.
 #pragma once
 
 #include <array>
@@ -86,7 +86,7 @@ class SystemClientBinding final {
     }
 
     static void pushPlatformSystemInfo(lua_State* L, const haylen::platform::SystemClient::Info& value) {
-        lua_createtable(L, 0, 8);
+        lua_createtable(L, 0, 12);
         haylen::lua::Stack::push(L, value.os);
         lua_setfield(L, -2, "os");
         haylen::lua::Stack::push(L, value.osVersion);
@@ -103,6 +103,14 @@ class SystemClientBinding final {
         lua_setfield(L, -2, "cpuCores");
         haylen::lua::Stack::push(L, value.memoryBytes);
         lua_setfield(L, -2, "memoryBytes");
+        haylen::lua::Stack::push(L, value.scrollFriction);
+        lua_setfield(L, -2, "scrollFriction");
+        haylen::lua::Stack::push(L, value.touchSlop);
+        lua_setfield(L, -2, "touchSlop");
+        haylen::lua::Stack::push(L, value.minimumFlingSpeed);
+        lua_setfield(L, -2, "minimumFlingSpeed");
+        haylen::lua::Stack::push(L, value.maximumFlingSpeed);
+        lua_setfield(L, -2, "maximumFlingSpeed");
     }
 };
 

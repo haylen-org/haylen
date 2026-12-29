@@ -2,11 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "haylen/ui/input/VelocityTracker.hpp"
 #include "ui/Scroller.hpp"
 
 namespace haylen::ui {
@@ -274,6 +277,44 @@ TEST_F(ScrollerTest, StretchFlingsAsFarAndAsLongAsTheSplineOfItsSpeedGives) {
     EXPECT_NEAR(steps * static_cast<double>(kStep), duration, 0.1);
 }
 
+// The touches of two flicks on a phone with Android 10 whose maker set the friction 0.012, and how far and how fast the list of the system went with them, in pixels at 2.625 pixels a point. Its lists go 18 percent farther than the friction of Android itself gives.
+TEST_F(ScrollerTest, StretchFlingsAsTheListOfAPhoneWithAFrictionOfItsOwn) {
+    struct Flick {
+        std::vector<double> milliseconds;
+        double step;
+        double way;
+        double secondsToTenths;
+    };
+    const std::vector<Flick> flicks{
+        {.milliseconds = {0, 8, 16, 25, 33, 41, 50, 58, 66, 75, 83, 91, 100, 108, 116, 125, 133, 141, 150}, .step = 23.1111, .way = 653.0, .secondsToTenths = 0.246},
+        {.milliseconds = {0, 8, 16, 25, 33, 41, 50, 58, 66, 75, 83, 91, 100}, .step = 34.6667, .way = 1320.0, .secondsToTenths = 0.333},
+    };
+    for (const Flick& flick : flicks) {
+        SCOPED_TRACE(flick.way);
+        VelocityTracker tracker;
+        for (std::size_t index = 0; index < flick.milliseconds.size(); ++index) {
+            tracker.add(flick.milliseconds[index] / 1000.0, {0.0F, static_cast<float>(flick.step * static_cast<double>(index))});
+        }
+
+        Scroller list;
+        list.setPhysics(ScrollPhysics::Stretch, ScrollPhysics::Stretch, false, true);
+        list.setScreen(1.0 / 2.625, {.friction = 0.012F, .minimumSpeed = 50.0F, .maximumSpeed = 8000.0F});
+        list.setRange(100000.0, 411.0);
+        list.grab(0.0, 0.0, false);
+        list.release(tracker.getVelocity(flick.milliseconds.back() / 1000.0).y, 0.0F);
+        const double way = list.getLanding();
+        EXPECT_NEAR(way, flick.way, flick.way * 0.02);
+
+        double sinceHalf = 0.0;
+        for (int step = 0; step < 2000 && list.getOffset() < way * 0.9; ++step) {
+            sinceHalf += list.getOffset() >= way * 0.5 ? 0.001 : 0.0;
+            list.update(0.001F);
+        }
+
+        EXPECT_NEAR(sinceHalf, flick.secondsToTenths, flick.secondsToTenths * 0.02);
+    }
+}
+
 // Content stretches by the small share of the view that the lists of Android give for a pull, never by more than a pull of the whole view gives, also after a hard fling into the end, and goes back to rest there.
 TEST_F(ScrollerTest, StretchesByTheSmallShareOfTheViewThatAndroidGives) {
     scroller.setPhysics(ScrollPhysics::Stretch, ScrollPhysics::Stretch, false, true);
@@ -309,7 +350,7 @@ TEST_F(ScrollerTest, FlingsByThePointsOfTheScreenInUnitsOfAnySize) {
             for (const double points : {1.0, 0.381, 2.5}) {
                 scroller = Scroller();
                 scroller.setPhysics(physics, physics, false, true);
-                scroller.setPointsPerUnit(points);
+                scroller.setScreen(points, {});
                 scroller.setRange(1e7, 600.0);
                 scroller.jumpTo(1000.0);
                 scroller.grab(0.0, 0.0, false);
@@ -405,6 +446,7 @@ TEST_F(ScrollerTest, FlingsAsFromTheMomentItWasReleasedAt) {
     scroller.release(3000.0, 0.0F);
     scroller.update(kStep);
     late.release(3000.0, kStep);
+    late.update(0.0F);
 
     EXPECT_NEAR(late.getOffset(), scroller.getOffset(), 1e-9);
     EXPECT_NEAR(late.getVelocity(), scroller.getVelocity(), 1e-9);

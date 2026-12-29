@@ -23,21 +23,33 @@ GestureRecognizer::Settings GestureRecognizer::Settings::with(const input::Setti
     return {
         .tapMaxDuration = changes.tapMaxDuration.value_or(tapMaxDuration),
         .tapMaxMovement = changes.tapMaxMovement.value_or(tapMaxMovement),
-        .doubleTapInterval = changes.doubleTapInterval.value_or(doubleTapInterval),
+        .doubleTapInterval = changes.doubleTapInterval ? changes.doubleTapInterval : doubleTapInterval,
         .doubleTapDistance = changes.doubleTapDistance.value_or(doubleTapDistance),
-        .doubleClickInterval = changes.doubleClickInterval.value_or(doubleClickInterval),
+        .doubleClickInterval = changes.doubleClickInterval ? changes.doubleClickInterval : doubleClickInterval,
         .doubleClickDistance = changes.doubleClickDistance.value_or(doubleClickDistance),
-        .longPressDuration = changes.longPressDuration.value_or(longPressDuration),
+        .longPressDuration = changes.longPressDuration ? changes.longPressDuration : longPressDuration,
         .swipeMinDistance = changes.swipeMinDistance.value_or(swipeMinDistance),
         .swipeMaxDuration = changes.swipeMaxDuration.value_or(swipeMaxDuration),
         .mouse = changes.mouse.value_or(mouse),
     };
 }
 
-PressSeries GestureRecognizer::Settings::getPressSeries(float systemInterval) const noexcept {
+GestureRecognizer::Settings GestureRecognizer::Settings::resolve(const PressTimes& times) const noexcept {
+    Settings resolved = *this;
+    resolved.doubleTapInterval = doubleTapInterval.value_or(times.doubleTapInterval);
+    resolved.doubleClickInterval = doubleClickInterval.value_or(times.doubleClickInterval);
+    resolved.longPressDuration = longPressDuration.value_or(times.longPressDuration);
+    return resolved;
+}
+
+GestureRecognizer::Settings GestureRecognizer::getActing(const GestureRecognizer* recognizer, const PressTimes& times) noexcept {
+    return recognizer != nullptr ? recognizer->getSettings() : Settings{}.resolve(times);
+}
+
+PressSeries GestureRecognizer::Settings::getPressSeries() const noexcept {
     return {
-        .finger = {.interval = doubleTapInterval, .distance = doubleTapDistance},
-        .mouse = {.interval = doubleClickInterval > 0.0F ? doubleClickInterval : systemInterval, .distance = doubleClickDistance},
+        .finger = {.interval = doubleTapInterval.value_or(PressSeries::kFinger.interval), .distance = doubleTapDistance},
+        .mouse = {.interval = doubleClickInterval.value_or(PressSeries::kMouse.interval), .distance = doubleClickDistance},
     };
 }
 
@@ -45,11 +57,11 @@ void GestureRecognizer::Settings::validate() const {
     const std::array<std::pair<std::string_view, float>, 9> limits{{
         {"tapMaxDuration", tapMaxDuration},
         {"tapMaxMovement", tapMaxMovement},
-        {"doubleTapInterval", doubleTapInterval},
+        {"doubleTapInterval", doubleTapInterval.value_or(0.0F)},
         {"doubleTapDistance", doubleTapDistance},
-        {"doubleClickInterval", doubleClickInterval},
+        {"doubleClickInterval", doubleClickInterval.value_or(0.0F)},
         {"doubleClickDistance", doubleClickDistance},
-        {"longPressDuration", longPressDuration},
+        {"longPressDuration", longPressDuration.value_or(0.0F)},
         {"swipeMinDistance", swipeMinDistance},
         {"swipeMaxDuration", swipeMaxDuration},
     }};
@@ -72,18 +84,18 @@ GestureRecognizer::Settings GestureRecognizer::getSettings() const {
         followed->forEachSettings([&acting](const input::Settings& added) { acting = acting.with(added.gestures); });
     }
 
-    return acting;
+    return acting.resolve(pressTimes);
 }
 
-void GestureRecognizer::update(const Input& input, float systemInterval) {
+void GestureRecognizer::update(const Input& input) {
     gestures.clear();
     settings = getSettings();
-    const PressSeries series = settings.getPressSeries(systemInterval);
+    const PressSeries series = settings.getPressSeries();
 
     // Long presses fire while the pointer is still down, so a menu can open under the finger.
     // clang-format off
     const auto pressLong = [this](Pointer& pointer) {
-        if (!pointer.longPressed && !pointer.travelled && pointer.duration >= settings.longPressDuration) {
+        if (!pointer.longPressed && !pointer.travelled && pointer.duration >= settings.longPressDuration.value_or(PressTimes::kLongPress)) {
             pointer.longPressed = true;
             gestures.push_back({.type = Gesture::kLongPress, .position = pointer.position});
         }

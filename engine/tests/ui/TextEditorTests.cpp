@@ -453,7 +453,7 @@ TEST_F(TextEditorTest, DragsTheEndOfASelectionWithTheHandlesOfTouchEditing) {
     const DrawListPlayer::DrawnText second = findDrawnText(getUi(), "Second line");
     const math::Vec2 word{first.origin.x + 12.0F, first.origin.y + ((second.origin.y - first.origin.y) * 0.5F)};
     touch(platform::Event::Type::TouchBegan, 1, word);
-    frames(static_cast<int>(getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+    frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
     touch(platform::Event::Type::TouchEnded, 1, word);
     frames(3);
     ASSERT_EQ(handles.getShapes().size(), 2U);

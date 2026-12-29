@@ -1204,7 +1204,7 @@ void Collection::prepare(Context& context) {
     resolveSelection();
     ensureArranged();
     scroller->setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap != ScrollSnap::None, true);
-    scroller->setPointsPerUnit(context.getBackend().getPointsPerUnit());
+    scroller->setScreen(context.getBackend().getPointsPerUnit(), context.getBackend().getFlingLimits());
     ScrollFinger::passFlings(context.getBackend().getScrollArbiter(), *scroller, scrollId, isMirrored(), context.getDeltaSeconds());
     landRelease();
     scroller->update(context.getDeltaSeconds());
@@ -1900,8 +1900,8 @@ void Collection::finishDrag(Context& context) {
     const bool pulled = pullToRefresh->getPull() > 0.0;
     ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
     const bool reached = pullToRefresh->release() && arbiter.getPress().lifted;
-    const double velocity = arbiter.takeReleaseVelocity(context.getId(this), scroller->getPhysics());
-    scroller->release(pulled ? 0.0 : toOffset(velocity), 0.0F);
+    const ScrollArbiter::Fling release = arbiter.takeRelease(context.getId(this), scroller->getPhysics());
+    scroller->release(pulled ? 0.0 : toOffset(release.velocity), release.late);
     landRelease();
     ScrollFinger::passFlings(arbiter, *scroller, scrollId, isMirrored(), context.getDeltaSeconds());
     scroller->update(context.getDeltaSeconds());

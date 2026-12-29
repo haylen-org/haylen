@@ -254,7 +254,7 @@ void PresentationView::followDrag(Presentation& presentation, PresentationStyle:
     const ItemStack::Id id = context.getId(&presentation);
     const ScrollArbiter& arbiter = backend.getScrollArbiter();
     requests.released = presentation.weak_from_this();
-    requests.speed = arbiter.isDragging(id) ? static_cast<float>(arbiter.takeReleaseVelocity(id, ScrollPhysics::Clamp)) : getDragDistance(drag, backend.getPointer().getVelocity());
+    requests.speed = arbiter.isDragging(id) ? static_cast<float>(arbiter.takeRelease(id, ScrollPhysics::Clamp).velocity) : getDragDistance(drag, backend.getPointer().getVelocity());
 }
 
 bool PresentationView::followContent(Presentation& presentation, const math::Rect2D& surface) {

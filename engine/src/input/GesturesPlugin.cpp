@@ -21,12 +21,14 @@ void GesturesPlugin::define(core::PluginDefinition& definition) {
 void GesturesPlugin::start(core::Engine& engine) {
     Input& input = engine.getService<Input>();
     gestures.follow(input);
+    gestures.setPressTimes(engine.getAccessibility().getSettings().getPressTimes());
 
     Recognizers& list = input.getRecognizers();
     // clang-format off
     Recognizers::Recognizer recognizer{
         .update = [this, &engine, &list](const Input& state) {
-            gestures.update(state, engine.getAccessibility().getSettings().doubleClickInterval);
+            gestures.setPressTimes(engine.getAccessibility().getSettings().getPressTimes());
+            gestures.update(state);
             for (const Gesture& gesture : gestures.getGestures()) {
                 list.emit(gesture);
             }

@@ -408,6 +408,12 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         return super.dispatchGenericMotionEvent(event);
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        accessibility.resume();
+    }
+
     // The activity leaves the engine inside `GameActivity`, which ends the app unless a plugin holds the engine or the activity relaunches, while the bridge, the text input and the listeners it may still use are attached. The plugins hear of it next, and the views they left over the app go with the activity.
     @Override
     protected void onDestroy() {

@@ -420,7 +420,7 @@ template <typename Derived, typename Space> class PointerContacts : public Point
         const math::Vec2 from = press.start.framebufferPosition;
         const math::Vec2 to = contact.event.framebufferPosition;
         if (from != math::Vec2{} || to != math::Vec2{}) {
-            const float points = contact.event.device == ui::PointerEvent::Device::Mouse ? kMouseSlopPoints : ui::GestureArena::kSlopPoints;
+            const float points = contact.event.device == ui::PointerEvent::Device::Mouse ? kMouseSlopPoints : clock->getSlopPoints();
             return (to - from).getLength() >= points * clock->getPixelsPerPoint();
         }
 

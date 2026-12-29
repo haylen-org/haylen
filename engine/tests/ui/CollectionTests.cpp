@@ -781,7 +781,7 @@ TEST_F(CollectionTest, ReordersWhereAFingerLifts) {
     show(list, makeItems(20));
     const math::Vec2 grab = getItemBounds(list, 1).getCenter();
     touch(platform::Event::Type::TouchBegan, 1, grab);
-    frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+    frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
     EXPECT_EQ(findLastEvent("dragStart").value.at("item"), "i2");
 
     const math::Vec2 drop = getItemBounds(list, 4).getCenter() - math::Vec2{0.0F, 10.0F};
@@ -807,7 +807,7 @@ TEST_F(CollectionTest, OpensThePlaceWhereTheLiftedItemLands) {
 
         const math::Vec2 drop = getItemBounds(list, 4).getCenter();
         touch(platform::Event::Type::TouchBegan, 1, getItemBounds(list, 1).getCenter());
-        frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+        frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
         touch(platform::Event::Type::TouchMoved, 1, drop);
         frames(60);
         for (std::size_t index = 2; index < 5; ++index) {
@@ -843,7 +843,7 @@ TEST_F(CollectionTest, MovesALiftedItemWithoutAllocating) {
         };
 
         touch(platform::Event::Type::TouchBegan, 1, start);
-        frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+        frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
         wander();
         const test::AllocationTracker tracker;
         wander();
@@ -869,7 +869,7 @@ TEST_F(CollectionTest, KeepsItsOrderWhenTheSystemTakesTheFinger) {
     Collection& list = gui->getCollection("list");
     show(list, makeItems(20));
     touch(platform::Event::Type::TouchBegan, 1, getItemBounds(list, 1).getCenter());
-    frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+    frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
     ASSERT_EQ(countEvents("dragStart"), 1U);
 
     const math::Vec2 place = getItemBounds(list, 4).getCenter();

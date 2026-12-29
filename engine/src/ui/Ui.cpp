@@ -477,8 +477,12 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     const std::optional<platform::SystemColors>& forced = forcedColors ? forcedColors : settings.forcedColors;
     motionReduced = settings.reducedMotion;
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
-    const input::GestureRecognizer::Settings recognized = gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{};
-    backend->setPressSeries(recognized.getPressSeries(settings.doubleClickInterval));
+    const input::PressTimes pressTimes = settings.getPressTimes();
+    const input::GestureRecognizer::Settings recognized = input::GestureRecognizer::getActing(gestures, pressTimes);
+    backend->setPressSeries(recognized.getPressSeries());
+    const platform::SystemInfo& info = engine.getSystem().getInfo();
+    const float slopPoints = ui::GestureArena::chooseSlop(info.touchSlop);
+    backend->setTouch(ui::FlingLimits::choose(info), slopPoints);
     if (settings.highContrast != shownHighContrast || settings.reducedTransparency != shownOpaque || forced != shownForcedColors) {
         applyTheme({.highContrast = settings.highContrast, .reducedTransparency = settings.reducedTransparency, .forcedColors = forced}, {});
     }
@@ -501,7 +505,8 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     router.setMapping(&viewport, backend->getOrigin(), backend->getScale());
     router.setTime(elapsed);
 
-    const ui::GuiLayer::Settings made{.longPressDuration = getTheme().getMetric(ui::Theme::Metric::LongPressDuration), .swipeMinDistance = recognized.swipeMinDistance, .swipeMaxDuration = recognized.swipeMaxDuration};
+    context->setLongPressDuration(pressTimes.longPressDuration);
+    const ui::GuiLayer::Settings made{.longPressDuration = context->getLongPressDuration(), .swipeMinDistance = recognized.swipeMinDistance, .swipeMaxDuration = recognized.swipeMaxDuration, .slopPoints = slopPoints};
     guiLayer->configure(backend->getPointsPerUnit(), made);
     focus.setLongPressDuration(made.longPressDuration);
 

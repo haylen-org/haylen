@@ -35,9 +35,9 @@ class SlowFrameTest : public ::testing::Test, public test::UiFixture {
     static constexpr int kSteps = 4;
     static constexpr std::uint64_t kStep = 12'000'000;
 
-    // Sends a finger or the mouse from one point to another in points 12 milliseconds apart, with no frame between them, and runs the frames after it.
-    void swipe(math::Vec2 from, math::Vec2 to, bool finger = true) {
-        const std::uint64_t lifted = platform::InputClock::now();
+    // Sends a finger or the mouse from one point to another in points 12 milliseconds apart, with no frame between them, whose release the system took `ago` nanoseconds before the first frame after it, and runs the frames after it.
+    void swipe(math::Vec2 from, math::Vec2 to, bool finger = true, std::int64_t ago = 0) {
+        const std::uint64_t lifted = platform::InputClock::ago(ago);
         if (!finger) {
             pointer(Type::MouseMove, from);
             frames(2);
@@ -174,6 +174,28 @@ TEST_F(SlowFrameTest, TurnsAPageAndClosesASheetWithAFlick) {
     swipe(grabber * scale, (grabber + math::Vec2{0.0F, 160.0F}) * scale);
     frames(40);
     EXPECT_TRUE(sheet->isDismissed());
+}
+
+// An area flings from the moment the finger leaves, however late the next frame comes, along the curve of every system.
+TEST_F(SlowFrameTest, FlingsFromTheMomentTheFingerLeft) {
+    // clang-format off
+    const auto measure = [this](const std::string& physics, std::int64_t ago) {
+        auto gui = mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 500, "scrollPhysics": ")" + physics + R"(", "children": [{"kind": "spacer", "id": "tall", "width": 100, "height": 60000}]})");
+        const float start = getBounds(*gui, "tall").y;
+        const math::Vec2 center = getBounds(*gui, "page").getCenter();
+        swipe(center + math::Vec2{0.0F, 100.0F}, center - math::Vec2{0.0F, 100.0F}, true, ago);
+        const float early = start - getBounds(*gui, "tall").y;
+        frames(600);
+        const float whole = start - getBounds(*gui, "tall").y;
+        getUi().unmount(*gui);
+        return early / whole;
+    };
+    // clang-format on
+
+    constexpr std::int64_t kLate = 250'000'000;
+    for (const std::string physics : {"stretch", "bounce", "clamp"}) {
+        EXPECT_GT(measure(physics, kLate), measure(physics, 0) + 0.2F) << physics;
+    }
 }
 
 // Two presses of an arrow between two frames move the focus twice, two of accept click twice, and a key that a node takes for itself stays with the node.

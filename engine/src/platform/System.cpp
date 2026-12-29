@@ -1,6 +1,7 @@
 #include "haylen/platform/System.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <ctime>
 #include <format>
@@ -19,12 +20,19 @@
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/SystemStateService.hpp"
+#include "platform/SystemValue.hpp"
 
 namespace haylen::platform {
 
 // The app starts with what the platform reported last, so only what changes while it runs reaches it as an event.
 System::System(core::Kernel& kernel, core::JobSystem& jobs, core::EventBus& bus, std::string gpuName) : events(bus), reports(RuntimeServices::require<SystemStateClient>(kernel)), clipboard(RuntimeServices::find<ClipboardClient>(kernel)), licenses(std::make_unique<LicenseReader>(jobs, RuntimeServices::find<NoticesClient>(kernel))), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(kernel).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
     info.gpuName = std::move(gpuName);
+
+    // A 0 says that the system tells nothing.
+    const std::array<std::pair<const SystemValue::Range*, float*>, 4> numbers{{{&SystemValue::kScrollFriction, &info.scrollFriction}, {&SystemValue::kTouchSlop, &info.touchSlop}, {&SystemValue::kMinimumFlingSpeed, &info.minimumFlingSpeed}, {&SystemValue::kMaximumFlingSpeed, &info.maximumFlingSpeed}}};
+    for (const auto& [range, number] : numbers) {
+        *number = *number != 0.0F ? SystemValue::check(*range, *number) : 0.0F;
+    }
 }
 
 System::~System() = default;

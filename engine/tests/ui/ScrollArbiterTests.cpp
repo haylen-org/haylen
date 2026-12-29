@@ -13,6 +13,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/UiFixture.hpp"
+#include "ui/ScrollArbiter.hpp"
 
 namespace haylen::ui {
 
@@ -86,6 +87,20 @@ class ScrollArbiterTest : public ::testing::Test, public test::UiFixture {
         return mount(R"({"kind": "scroll", "id": "page", "scrollPhysics": "bounce", "width": 600, "height": 400, "children": [{"kind": "column", "id": "content", "children": [{"kind": "spacer", "height": 4000}]}]})");
     }
 };
+
+// The maker of a phone sets how its lists fling and drag, and the person how long a press rests, so the UI takes what the system tells and keeps its own numbers for what no list works with.
+TEST_F(ScrollArbiterTest, TakesAFingerAsTheSystemDoes) {
+    getFixture().device().setSystemInfo({.os = platform::SystemInfo::Os::Android, .deviceKind = platform::SystemInfo::DeviceKind::Phone, .scrollFriction = 0.012F, .touchSlop = 8.0F, .minimumFlingSpeed = 50.0F, .maximumFlingSpeed = 1.0F});
+    getFixture().device().setAccessibilitySettings({.longPressDuration = 1.5F});
+    getFixture().restart();
+    frames(2);
+    const FlingLimits& limits = getUi().getBackend().getFlingLimits();
+    EXPECT_EQ(limits.friction, 0.012F);
+    EXPECT_EQ(limits.minimumSpeed, 50.0F);
+    EXPECT_EQ(limits.maximumSpeed, FlingLimits::kMaximumSpeed);
+    EXPECT_FLOAT_EQ(getUi().getBackend().getScrollArbiter().getDragSlop() * getUi().getBackend().getPointsPerUnit(), 8.0F);
+    EXPECT_EQ(getUi().getContext().getLongPressDuration(), 1.5F);
+}
 
 TEST_F(ScrollArbiterTest, AVerticalGestureOverAHorizontalAreaScrollsTheVerticalAreaAroundIt) {
     auto gui = mountPage();
@@ -374,7 +389,7 @@ TEST_F(ScrollArbiterTest, PicksUpADraggableRowAfterALongPress) {
     const float top = getBounds(*gui, "rows").y;
     const math::Vec2 grab = {page.getCenter().x, page.y + 20.0F};
     touch(platform::Event::Type::TouchBegan, 1, grab);
-    frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+    frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
 
     for (int step = 1; step <= 6; ++step) {
         touch(platform::Event::Type::TouchMoved, 1, grab + math::Vec2{0.0F, 20.0F * static_cast<float>(step)});

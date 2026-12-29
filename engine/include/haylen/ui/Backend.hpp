@@ -20,6 +20,7 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/PopupPlacement.hpp"
+#include "haylen/ui/input/FlingLimits.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/KeyState.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
@@ -170,6 +171,12 @@ class Backend final {
     // The points of the screen one UI unit spans in the current frame, from the scale and the density of the screen.
     [[nodiscard]] float getPointsPerUnit() const noexcept {
         return pointsPerUnit;
+    }
+
+    // Takes how the system takes a finger: how its lists fling, and the points that the finger travels before a press becomes a drag. The UI sets them before each frame.
+    void setTouch(const FlingLimits& flings, float slopPoints) noexcept;
+    [[nodiscard]] const FlingLimits& getFlingLimits() const noexcept {
+        return flingLimits;
     }
 
     // The pointer of the UI in the current frame, which the components read their presses, drags and releases from.
@@ -390,6 +397,7 @@ class Backend final {
     math::Vec2 displaySize;
     float scale = 1.0F;
     float pointsPerUnit = 1.0F;
+    FlingLimits flingLimits;
     math::Vec2 density{1.0F, 1.0F};
     math::Vec2 framebufferOrigin;
     math::Rect2D safeRect;

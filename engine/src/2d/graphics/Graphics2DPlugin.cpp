@@ -35,6 +35,7 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/ScreenPointers.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/System.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -157,7 +158,7 @@ void Graphics2DPlugin::stop(core::Engine& engine) {
 // The pointers of the screen come from a plugin that starts after the UI, and so after this one.
 void Graphics2DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
-    pointers->beginFrame(engine.findService<nodes::ScreenPointers>(), engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getAccessibility().getSettings().doubleClickInterval, engine.getWindow().getPixelDensity());
+    pointers->beginFrame(engine.findService<nodes::ScreenPointers>(), engine.getClock().getUnscaledDelta(), input::GestureRecognizer::getActing(gestures, engine.getAccessibility().getSettings().getPressTimes()), ui::GestureArena::chooseSlop(engine.getSystem().getInfo().touchSlop), engine.getWindow().getPixelDensity());
 }
 
 NodeDrawer2D::Result Graphics2DPlugin::drawTree(nodes2d::NodeTree2D& tree) {

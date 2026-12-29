@@ -41,7 +41,7 @@ class DragSessionTest : public ::testing::Test, public test::UiFixture {
     // A finger picks the first row of the stall up with a long press and takes it over the basket.
     void carryToBasket() {
         touch(platform::Event::Type::TouchBegan, 1, getFirstRow("stall"));
-        frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+        frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
         touch(platform::Event::Type::TouchMoved, 1, getFirstRow("basket"));
         frames(2);
     }
@@ -114,7 +114,7 @@ TEST_F(DragSessionTest, GlidesBackWhatNothingTakes) {
         getFixture().device().setAccessibilitySettings({.reducedMotion = reduced});
         const math::Vec2 between = getFirstRow("basket") + math::Vec2{0.0F, 400.0F};
         touch(platform::Event::Type::TouchBegan, 1, getFirstRow("stall"));
-        frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+        frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
         touch(platform::Event::Type::TouchMoved, 1, between);
         frames(2);
         touch(platform::Event::Type::TouchEnded, 1, between);
@@ -136,7 +136,7 @@ TEST_F(DragSessionTest, KeepsTheNodeInTheHandWhileTheAreaScrolls) {
     const math::Rect2D place = getBounds(*gui, "letter");
     const math::Vec2 grab = place.getCenter();
     touch(platform::Event::Type::TouchBegan, 1, grab);
-    frames(static_cast<int>(getUi().getTheme().getMetric(Theme::Metric::LongPressDuration) * 60.0F) + 4);
+    frames(static_cast<int>(getUi().getContext().getLongPressDuration() * 60.0F) + 4);
 
     const math::Vec2 end{grab.x, getBounds(*gui, "page").getBottom() - 4.0F};
     touch(platform::Event::Type::TouchMoved, 1, end);

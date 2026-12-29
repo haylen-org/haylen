@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 611 of the contract.
+The engine follows version 612 of the contract.
 
 ## The context ai
 
@@ -17387,6 +17387,10 @@ What the device and its operating system are. A text that the platform does not 
 | `cpuName` | `string` | The name of the processor. |
 | `cpuCores` | `u32` | The cores of the processor. |
 | `memoryBytes` | `u64` | The total memory of the device. |
+| `scrollFriction` | `f32` | The friction by which the lists of the system slow a fling, as its maker set it, or 0 where the system tells none. With 0, the lists slow by the friction of the engine, 0.015. |
+| `touchSlop` | `f32` | The points of the screen that a finger travels before a press becomes a drag in the system, or 0 where the system tells none. With 0, a finger travels the 12 points of the engine before it drags. |
+| `minimumFlingSpeed` | `f32` | The slowest fling of the lists of the system in points of the screen per second, or 0 where the system tells none. With 0, a list flings from the 12 points per second of the engine on. |
+| `maximumFlingSpeed` | `f32` | The fastest fling of the lists of the system in points of the screen per second, or 0 where the system tells none. With 0, no fling is faster than the 12000 points per second of the engine. |
 
 ### `haylen.platform.UserData`
 
@@ -17540,6 +17544,8 @@ The accessibility settings of the system, where a platform that has no such sett
 | `screenReader` | `bool` | Whether a screen reader runs. |
 | `colors` | `list<color>` | The colors that the system forces on every app while forced colors are on, one for each value of `ColorRole` in its order, or no color while they are off. |
 | `doubleClickInterval` | `f32` | The longest time between the two clicks of a double click of the mouse, in seconds, or 0 where the system tells none. |
+| `doubleTapInterval` | `f32` | The longest time between the two taps of a finger that make a double tap, in seconds, or 0 where the system tells none. With 0, two taps make a double tap within the 0.35 seconds of the engine. |
+| `longPressDuration` | `f32` | How long a finger rests for a long press, in seconds, or 0 where the system tells none. With 0, a finger rests for the 0.5 seconds of the engine. |
 
 #### The struct `SystemState.AccessibilityAction` of platform
 

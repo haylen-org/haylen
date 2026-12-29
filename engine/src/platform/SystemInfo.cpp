@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "haylen/core/JsonNumber.hpp"
+
 namespace haylen::platform {
 
 core::Json SystemInfo::toJson() const {
@@ -19,6 +21,13 @@ core::Json SystemInfo::toJson() const {
 
     if (memoryBytes > 0) {
         json["memoryBytes"] = memoryBytes;
+    }
+
+    const std::array<std::pair<const char*, float>, 4> numbers{{{"scrollFriction", scrollFriction}, {"touchSlop", touchSlop}, {"minimumFlingSpeed", minimumFlingSpeed}, {"maximumFlingSpeed", maximumFlingSpeed}}};
+    for (const auto& [key, number] : numbers) {
+        if (number > 0.0F) {
+            json[key] = core::JsonNumber::fromFloat(number);
+        }
     }
 
     return json;

@@ -23,6 +23,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Video.hpp"
+#include "haylen/input/PressTimes.hpp"
 #include "haylen/localization/CatalogsClient.hpp"
 #include "haylen/localization/FormatterClient.hpp"
 #include "haylen/math/Color.hpp"
@@ -111,7 +112,7 @@ class Context final {
         }
     };
 
-    // How the wheel or the trackpad moves an area along its axis in a frame: the distance in UI units toward its top or left end, how fast the fingers of a trackpad move it there in UI units per second, from the times that the system gave their samples, and how the area follows it. The steps of a wheel glide there, fingers on a trackpad that reports the phases of its gestures drag the content, stretching it past an end, and a precise device without phases moves the content within its range. Fingers that touch the trackpad over the area stop its motion, and fingers that leave it let the content go on by its own motion. The momentum that the system adds once they left arrives apart, for areas that have no motion of their own.
+    // How the wheel or the trackpad moves an area along its axis in a frame: the distance in UI units toward its top or left end, how fast the fingers of a trackpad move it there in UI units per second, from the times that the system gave their samples, and how the area follows it. The steps of a wheel glide there, fingers on a trackpad that reports the phases of its gestures drag the content, stretching it past an end, and a precise device without phases moves the content within its range. Fingers that touch the trackpad over the area stop its motion, and fingers that leave it let the content go on by its own motion, which counts from `late` seconds before the frame as the fling of a finger does. The momentum that the system adds once they left arrives apart, for areas that have no motion of their own.
     struct WheelScroll {
         enum class Motion : std::uint8_t {
             None,
@@ -126,6 +127,7 @@ class Context final {
         Motion motion = Motion::None;
         bool touched = false;
         bool lifted = false;
+        float late = 0.0F;
     };
 
     // Turns the events of the components of a collection cell into events of the collection while the cell draws. The events of the collection itself stay its own, or reach the collection whose cell it draws in.
@@ -376,6 +378,12 @@ class Context final {
 
     // Returns the size in UI units that text of a size in UI units takes in a family: the text scale grows its size in points of the screen by its curve, and the largest text scale that the nodes around it allow bounds it.
     [[nodiscard]] float scaleText(float size, platform::TextCurve::Family family) const noexcept;
+
+    // How long a press rests before it is a long press, in seconds: the `longPressDuration` that the theme names, or the time of the system for a theme that names none.
+    [[nodiscard]] float getLongPressDuration() const noexcept;
+    void setLongPressDuration(float system) noexcept {
+        longPressDuration = system;
+    }
 
     // How much larger the text of the UI draws than the sizes of the theme and the styles, a curve for each family of text, such as the text size the user set in the system.
     void setTextScale(const platform::TextCurve& value) noexcept {
@@ -977,6 +985,7 @@ class Context final {
     std::uint64_t frame = 0;
     double time = 0.0;
     float deltaSeconds = 0.0F;
+    float longPressDuration = input::PressTimes::kLongPress;
     platform::TextCurve textCurve;
     float maxTextScale = std::numeric_limits<float>::infinity();
     Theme::Tokens* reading = nullptr;

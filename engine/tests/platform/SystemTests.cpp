@@ -45,7 +45,7 @@ class SystemTest : public ::testing::Test {
 
     // An iPad that tells everything about itself.
     [[nodiscard]] static SystemInfo makeTablet() {
-        return {.os = SystemInfo::Os::IpadOs, .osVersion = "17.5", .deviceModel = "iPad14,1", .manufacturer = "Apple", .deviceKind = SystemInfo::DeviceKind::Tablet, .cpuName = "Apple M2", .cpuCores = 8, .architecture = SystemInfo::Architecture::Arm, .bits = 32, .memoryBytes = 8589934592, .gpuName = "Reported by the platform"};
+        return {.os = SystemInfo::Os::IpadOs, .osVersion = "17.5", .deviceModel = "iPad14,1", .manufacturer = "Apple", .deviceKind = SystemInfo::DeviceKind::Tablet, .cpuName = "Apple M2", .cpuCores = 8, .architecture = SystemInfo::Architecture::Arm, .bits = 32, .memoryBytes = 8589934592, .gpuName = "Reported by the platform", .scrollFriction = 0.5F};
     }
 };
 
@@ -114,7 +114,7 @@ TEST_F(SystemTest, WritesOnlyWhatThePlatformReportsAsJson) {
     EXPECT_EQ(SystemInfo{}.toJson(), (haylen::core::Json{{"os", "macOs"}, {"deviceKind", "desktop"}, {"architecture", architecture}, {"bits", bits}}));
 
     SystemInfo tablet = makeTablet();
-    EXPECT_EQ(tablet.toJson(), (haylen::core::Json{{"os", "ipadOs"}, {"osVersion", "17.5"}, {"deviceModel", "iPad14,1"}, {"manufacturer", "Apple"}, {"deviceKind", "tablet"}, {"cpuName", "Apple M2"}, {"cpuCores", 8}, {"architecture", "arm"}, {"bits", 32}, {"memoryBytes", 8589934592}, {"gpuName", "Reported by the platform"}}));
+    EXPECT_EQ(tablet.toJson(), (haylen::core::Json{{"os", "ipadOs"}, {"osVersion", "17.5"}, {"deviceModel", "iPad14,1"}, {"manufacturer", "Apple"}, {"deviceKind", "tablet"}, {"cpuName", "Apple M2"}, {"cpuCores", 8}, {"architecture", "arm"}, {"bits", 32}, {"memoryBytes", 8589934592}, {"gpuName", "Reported by the platform"}, {"scrollFriction", 0.5F}}));
     EXPECT_EQ(SystemInfo::osName(SystemInfo::Os::TvOs), "tvOs");
     EXPECT_EQ(SystemInfo::deviceKindName(SystemInfo::DeviceKind::Tv), "tv");
     EXPECT_EQ(SystemInfo::architectureName(SystemInfo::Architecture::X64), "x64");

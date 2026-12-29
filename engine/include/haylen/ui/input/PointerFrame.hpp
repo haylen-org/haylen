@@ -131,6 +131,11 @@ class PointerFrame final {
     // The same speed as the scroll views of Apple platforms measure it, which leaves out how a finger brakes as it lifts, as `VelocityTracker::getSettledVelocity` does.
     [[nodiscard]] math::Vec2 getSettledVelocity() const noexcept;
 
+    // The seconds of `platform::InputClock` at which the system let the left button go last, or 0 when it gave that release no time.
+    [[nodiscard]] double getLiftTime() const noexcept {
+        return liftTime;
+    }
+
     // Takes how close two presses follow each other to count as one series, with distances in UI units.
     void setPressSeries(const input::PressSeries& value) noexcept {
         pressSeries = value;
@@ -164,6 +169,7 @@ class PointerFrame final {
     double time = 0.0;
     VelocityTracker tracker;
     double inputTime = 0.0;
+    double liftTime = 0.0;
 };
 
 } // namespace haylen::ui
