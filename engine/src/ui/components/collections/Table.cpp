@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -56,31 +57,45 @@ void Table::render(Context& context, const math::Rect2D& bounds) {
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float header = height * 0.75F;
     followSideways(context, bounds);
+
+    const float top = bounds.y + header;
+    const RowWindow::Reach reach = RowWindow::getReach(context);
+    const auto count = static_cast<double>(rows.size());
+    const auto first = static_cast<std::size_t>(std::clamp(std::floor(static_cast<double>(reach.top - top) / height), 0.0, count));
+    const auto last = static_cast<std::size_t>(std::clamp(std::ceil(static_cast<double>(reach.bottom - top) / height), 0.0, count));
+    window.choose(first, last, rows.size(), {window.findFocused(rows.size(), [this](std::size_t index) -> std::string_view { return rows[index].id; })});
+
     shown.begin();
-    for (std::size_t index = 0; index < rows.size(); ++index) {
-        const Row& entry = rows[index];
-        const math::Rect2D area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
-        context.pushId(entry.id.c_str());
-        const Widgets::Interaction state = ListRow::interact(context, area);
-        addPart(context, state.id, entry, area);
-        context.nameItem(entry.id, area);
-        context.popId();
-
-        // A row scrolled out of view still takes the focus and the pointer, and only its cells are left unpainted.
-        if (Widgets::isVisible(context, area)) {
-            shown.show(index, state);
-        }
-
-        if (state.clicked) {
-            selected = entry.id;
-            invalidatePaint();
-            context.playSound(Theme::Sound::Press);
-            context.emit(*this, Selected{.item = entry.id, .clicks = state.clicks});
-        }
+    window.begin();
+    for (const std::size_t index : window.getRows()) {
+        drawRow(context, index, {bounds.x, top + height * static_cast<float>(index), bounds.width, height});
     }
 
+    window.end();
     if (shown.commit()) {
         invalidatePaint();
+    }
+}
+
+void Table::drawRow(Context& context, std::size_t index, const math::Rect2D& area) {
+    const Row& entry = rows[index];
+    context.pushId(entry.id.c_str());
+    const Widgets::Interaction state = ListRow::interact(context, area);
+    addPart(context, state.id, entry, area);
+    context.nameItem(entry.id, area);
+    context.popId();
+    window.note(context, state.id, index, entry.id);
+
+    // A row out of view still takes the focus, and only its cells are left unpainted.
+    if (Widgets::isVisible(context, area)) {
+        shown.show(index, state);
+    }
+
+    if (state.clicked) {
+        selected = entry.id;
+        invalidatePaint();
+        context.playSound(Theme::Sound::Press);
+        context.emit(*this, Selected{.item = entry.id, .clicks = state.clicks});
     }
 }
 
@@ -141,7 +156,7 @@ void Table::paintHighlight(PaintContext& paintContext, Painter& painter) {
     const math::Rect2D& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float header = height * 0.75F;
-    for (std::size_t index = 0; index < rows.size(); ++index) {
+    for (const std::size_t index : shown.getRows()) {
         const math::Rect2D area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
         const std::array<float, 4> radii = ListRow::getRadii(context, area.translated(paintContext.getOffset()));
         ListRow::paintHighlight(painter, context, area, shown.getState(index), rows[index].id == selected, radii);

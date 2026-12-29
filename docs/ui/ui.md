@@ -1491,6 +1491,7 @@ The same benchmark measures the other parts of an interface that people notice: 
 | `settings, first complete frame, warm` | The same time when the screen opens again. |
 | `settings, scroll` and `settings, rest` | The time of a frame while a finger flings the screen down and back up in turns, every 45 frames, and while nothing moves. |
 | `native views, fling` and `native views, rest` | The time of a frame of a list of a hundred thousand rows with a native view each. Two lines under the rows tell how many views the engine made and how many times it placed one. |
+| `table of 20 rows, scroll`, `table of 10000 rows, scroll` and the same rows of `tree` and of `rest` | The time of a frame while a finger flings a `table` or a `tree` inside a `scroll`, and while nothing moves. Both kinds draw only the rows near the view, so a long one costs what a short one costs, besides while a screen reader reads every row. |
 | `Plain node, made, heap bytes` | The heap memory of one empty `column` in a GUI that was made and never drew. |
 | `Plain node, drawn, heap bytes` | The heap memory of the same node once it drew, with its style and its layout. |
 | `Resolved style of a plain node, heap bytes` | The part of that memory that the resolved style takes. |

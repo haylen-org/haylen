@@ -1269,6 +1269,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/collections/LinearLayout.cpp
   src/ui/components/collections/List.cpp
   src/ui/components/collections/ListRow.cpp
+  src/ui/components/collections/RowWindow.cpp
   src/ui/components/collections/SizeCache.cpp
   src/ui/components/collections/SlotGrid.cpp
   src/ui/components/collections/StaggeredPlacement.cpp

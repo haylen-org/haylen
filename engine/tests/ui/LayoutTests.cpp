@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <format>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -863,6 +864,53 @@ TEST_F(LayoutTest, KeepsANumberFieldInsideAContainerNarrowerThanItsNumber) {
             EXPECT_EQ(getBounds(*gui, "number").width, 90.0F) << container << ' ' << grow;
             getUi().unmount(*gui);
         }
+    }
+}
+
+// A table and a tree draw only the rows near the view, and the row with the focus keeps it wherever the wheel scrolls them, so the next direction shows that row again and the one after it goes on from there, while Tab goes on at once.
+TEST_F(LayoutTest, KeepsTheFocusOnARowThatTheWheelScrolledFarAway) {
+    for (const std::string_view kind : {"table", "tree"}) {
+        core::Json rows = core::Json::array();
+        for (int row = 0; row < 500; ++row) {
+            const std::string name = std::format("Row {}", row);
+            rows.push_back(kind == "table" ? core::Json{{"id", std::format("r{}", row)}, {"cells", {name}}} : core::Json{{"id", std::format("r{}", row)}, {"text", name}});
+        }
+
+        core::Json list{{"kind", kind}, {"id", "rows"}, {kind == "table" ? "rows" : "items", std::move(rows)}};
+        if (kind == "table") {
+            list["columns"] = core::Json::array({{{"text", "Name"}}});
+        }
+
+        const auto gui = mount(core::Json{{"kind", "scroll"}, {"id", "view"}, {"width", 400}, {"height", 300}, {"children", core::Json::array({list})}}.dump());
+        frames(2);
+        const math::Vec2 center = getBounds(*gui, "view").getCenter();
+        click({center.x, findDrawnText(getUi(), "Row 1").origin.y + 4.0F});
+        EXPECT_EQ(findLastEvent("select").value.at("item"), "r1") << kind;
+
+        wheel(center, -9000.0F, 0.0F, true);
+        frames(kSettleFrames);
+        EXPECT_LT(getBounds(*gui, "rows").y, -8000.0F) << kind;
+        EXPECT_THROW(static_cast<void>(findDrawnText(getUi(), "Row 2")), std::logic_error) << kind;
+
+        key(input::Key::Down);
+        frames(kSettleFrames);
+        EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "Row 1"))) << kind;
+        key(input::Key::Down);
+        frames(2);
+        key(input::Key::Enter);
+        EXPECT_EQ(findLastEvent("select").value.at("item"), "r2") << kind;
+        EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "Row 2"))) << kind;
+
+        // Tab moves on at once from the row out of view, to the one after it.
+        wheel(center, -9000.0F, 0.0F, true);
+        frames(kSettleFrames);
+        key(input::Key::Tab);
+        frames(kSettleFrames);
+        EXPECT_NO_THROW(static_cast<void>(findDrawnText(getUi(), "Row 3"))) << kind;
+        key(input::Key::Enter);
+        EXPECT_EQ(findLastEvent("select").value.at("item"), "r3") << kind;
+        getUi().unmount(*gui);
+        frames(2);
     }
 }
 

@@ -16,6 +16,7 @@
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/SidewaysScroll.hpp"
+#include "ui/components/collections/RowWindow.hpp"
 #include "ui/components/collections/ShownRows.hpp"
 
 namespace haylen::ui {
@@ -76,12 +77,14 @@ class Table final : public Component {
     // Gives every column its width in a table of a width and returns the sum of them, which is longer than the table while its columns do not fit.
     float placeColumns(Context& context, float total);
     void followSideways(Context& context, const math::Rect2D& bounds);
+    void drawRow(Context& context, std::size_t index, const math::Rect2D& area);
     void addPart(Context& context, ItemStack::Id row, const Row& entry, const math::Rect2D& area) const;
 
     std::vector<Column> columns;
     std::vector<Row> rows;
     std::string selected;
     ShownRows shown;
+    RowWindow window;
 
     // The widths of the columns as the table drew last, the least widths of those that share the rest, and the scroll of columns that do not fit with the offset that the paint holds.
     std::vector<float> widths;

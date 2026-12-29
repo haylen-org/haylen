@@ -30,6 +30,8 @@ void Tree::describe(KindBuilder<Tree>& builder) {
 }
 
 void Tree::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    rows.clear();
+    rowsListed = false;
     ChoiceItem::readList(reader, name, what, items, true);
 }
 
@@ -48,6 +50,7 @@ void Tree::readExpanded(PropertyReader& reader, std::string_view name, Invalidat
         reader.fail(name, "must be a list of item ids");
     }
 
+    rowsListed = false;
     expanded.clear();
     for (const core::Json& entry : *listed) {
         expanded.insert(entry.get<std::string>());
@@ -66,53 +69,85 @@ core::Json Tree::writeExpanded(std::string_view) const {
 // A tree fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest row that shows.
 math::Vec2 Tree::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
-    const float height = measureHeight(context, items);
+    listRows(context);
+    const float height = rows.empty() ? 0.0F : rows.back().top + rows.back().height;
     const float availableWidth = constraints.getAvailableWidth();
-    return {availableWidth < Constraints::kUnbounded ? availableWidth : measureWidth(context, items, 0), height};
+    return {availableWidth < Constraints::kUnbounded ? availableWidth : measureWidth(context), height};
+}
+
+void Tree::listRows(Context& context) {
+    const float plain = ListRow::getHeight(context, false);
+    const float captioned = ListRow::getHeight(context, true);
+    if (rowsListed && plain == rowHeight && captioned == captionedHeight) {
+        return;
+    }
+
+    rowsListed = true;
+    rowHeight = plain;
+    captionedHeight = captioned;
+    rows.clear();
+    float top = 0.0F;
+    listBranch(items, 0, top);
+}
+
+void Tree::listBranch(const std::vector<ChoiceItem>& branch, int depth, float& top) {
+    for (const ChoiceItem& item : branch) {
+        const float height = item.caption.isEmpty() ? rowHeight : captionedHeight;
+        const bool open = expanded.contains(item.id);
+        rows.push_back({.item = &item, .depth = depth, .top = top, .height = height, .open = open});
+        top += height;
+        if (open) {
+            listBranch(item.children, depth + 1, top);
+        }
+    }
 }
 
 // The focus goes to the selected item when it shows and can take it, or to the first item that can.
 void Tree::render(Context& context, const math::Rect2D& bounds) {
+    listRows(context);
     pressedDirection = takeFocusDirection(context);
-    focused.clear();
+    requested.reset();
     if (takeFocusRequest()) {
-        const ChoiceItem* target = findShown(items, selected);
-        target = target != nullptr ? target : findShown(items, {});
-        focused = target != nullptr ? target->id : std::string();
+        requested = findRow(selected);
+        requested = requested ? requested : findRow({});
     }
 
-    float y = bounds.y;
-    std::size_t row = 0;
+    const RowWindow::Reach reach = RowWindow::getReach(context);
+    const auto first = std::ranges::partition_point(rows, [&](const Row& row) { return bounds.y + row.top + row.height <= reach.top; });
+    const auto last = std::ranges::partition_point(rows, [&](const Row& row) { return bounds.y + row.top < reach.bottom; });
+    const std::optional<std::size_t> held = window.findFocused(rows.size(), [this](std::size_t index) -> std::string_view { return rows[index].item->id; });
+    window.choose(static_cast<std::size_t>(first - rows.begin()), static_cast<std::size_t>(last - rows.begin()), rows.size(), {held, requested});
+
     shown.begin();
-    drawItems(context, bounds, items, 0, y, row);
+    window.begin();
+    for (const std::size_t index : window.getRows()) {
+        drawRow(context, bounds, index);
+    }
+
+    window.end();
+    if (shown.commit()) {
+        invalidatePaint();
+    }
 }
 
 void Tree::paint(PaintContext& paintContext, Painter& painter) {
-    float y = paintContext.getContent().y;
-    std::size_t row = 0;
-    paintItems(paintContext, painter, items, 0, y, row, false);
+    paintRows(paintContext, painter, false);
 }
 
 void Tree::paintHighlight(PaintContext& paintContext, Painter& painter) {
-    float y = paintContext.getContent().y;
-    std::size_t row = 0;
-    paintItems(paintContext, painter, items, 0, y, row, true);
+    paintRows(paintContext, painter, true);
 }
 
-// The rows paint as they draw, with the arrow of an item that holds others and the content of each row, or with the background of each row for the highlight, and a disabled row fades as the items of a disabled node do.
-void Tree::paintItems(PaintContext& paintContext, Painter& painter, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row, bool highlight) {
+// The rows in view paint as they draw, with the arrow of an item that holds others and the content of each row, or with the background of each row for the highlight, and a disabled row fades as the items of a disabled node do.
+void Tree::paintRows(PaintContext& paintContext, Painter& painter, bool highlight) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
     const float indent = context.getMetric(Theme::Metric::IconSize);
-    for (const ChoiceItem& item : branch) {
-        const float height = ListRow::getHeight(context, !item.caption.isEmpty());
-        const math::Rect2D area{bounds.x, y, bounds.width, height};
-        const float left = bounds.x + indent * static_cast<float>(depth);
-        const bool open = expanded.contains(item.id);
-        const std::size_t index = row;
-        y += height;
-        ++row;
-
+    for (const std::size_t index : shown.getRows()) {
+        const Row& row = rows[index];
+        const ChoiceItem& item = *row.item;
+        const math::Rect2D area{bounds.x, bounds.y + row.top, bounds.width, row.height};
+        const float left = bounds.x + indent * static_cast<float>(row.depth);
         if (!item.enabled) {
             painter.pushOpacity(context.getMetric(Theme::Metric::DisabledOpacity));
         }
@@ -122,8 +157,8 @@ void Tree::paintItems(PaintContext& paintContext, Painter& painter, const std::v
             ListRow::paintHighlight(painter, context, area, shown.getState(index), item.id == selected, radii);
         } else {
             if (!item.children.empty()) {
-                const math::Rect2D arrow = context.mirror({left, area.y, indent, height}, area);
-                Widgets::arrow(painter, context, arrow.getCenter(), indent * 0.4F, Widgets::mirror(context, open ? FocusDirection::Down : FocusDirection::Right), context.getColor(Theme::Color::TextMuted));
+                const math::Rect2D arrow = context.mirror({left, area.y, indent, row.height}, area);
+                Widgets::arrow(painter, context, arrow.getCenter(), indent * 0.4F, Widgets::mirror(context, row.open ? FocusDirection::Down : FocusDirection::Right), context.getColor(Theme::Color::TextMuted));
             }
 
             ListRow::paintContent(painter, context, context.mirror(math::Rect2D::fromMinMax({left + indent - context.getMetric(Theme::Metric::RowPadding), area.y}, area.getMax()), area), item);
@@ -132,100 +167,64 @@ void Tree::paintItems(PaintContext& paintContext, Painter& painter, const std::v
         if (!item.enabled) {
             painter.popOpacity();
         }
-
-        if (open) {
-            paintItems(paintContext, painter, item.children, depth + 1, y, row, highlight);
-        }
     }
 }
 
-float Tree::measureWidth(Context& context, const std::vector<ChoiceItem>& branch, int depth) const {
+float Tree::measureWidth(Context& context) const {
     const float indent = context.getMetric(Theme::Metric::IconSize);
+    const float padding = context.getMetric(Theme::Metric::RowPadding);
     float widest = 0.0F;
-    for (const ChoiceItem& item : branch) {
-        widest = std::max(widest, indent * static_cast<float>(depth + 1) - context.getMetric(Theme::Metric::RowPadding) + ListRow::measure(context, item));
-        if (expanded.contains(item.id)) {
-            widest = std::max(widest, measureWidth(context, item.children, depth + 1));
-        }
+    for (const Row& row : rows) {
+        widest = std::max(widest, indent * static_cast<float>(row.depth + 1) - padding + ListRow::measure(context, *row.item));
     }
 
     return widest;
 }
 
-const ChoiceItem* Tree::findShown(const std::vector<ChoiceItem>& branch, std::string_view wanted) const {
-    for (const ChoiceItem& item : branch) {
-        if (item.enabled && (wanted.empty() || item.id == wanted)) {
-            return &item;
-        }
-
-        if (expanded.contains(item.id)) {
-            if (const ChoiceItem* found = findShown(item.children, wanted)) {
-                return found;
-            }
-        }
-    }
-
-    return nullptr;
+std::optional<std::size_t> Tree::findRow(std::string_view wanted) const {
+    const auto found = std::ranges::find_if(rows, [wanted](const Row& row) { return row.item->enabled && (wanted.empty() || row.item->id == wanted); });
+    return found != rows.end() ? std::optional(static_cast<std::size_t>(found - rows.begin())) : std::nullopt;
 }
 
-float Tree::measureHeight(Context& context, const std::vector<ChoiceItem>& branch) const {
-    float height = 0.0F;
-    for (const ChoiceItem& item : branch) {
-        height += ListRow::getHeight(context, !item.caption.isEmpty());
-        if (expanded.contains(item.id)) {
-            height += measureHeight(context, item.children);
-        }
-    }
-
-    return height;
-}
-
-void Tree::drawItems(Context& context, const math::Rect2D& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row) {
+void Tree::drawRow(Context& context, const math::Rect2D& bounds, std::size_t index) {
+    const Row row = rows[index];
+    const ChoiceItem& item = *row.item;
     const float indent = context.getMetric(Theme::Metric::IconSize);
-    for (const ChoiceItem& item : branch) {
-        const float height = ListRow::getHeight(context, !item.caption.isEmpty());
-        const math::Rect2D area{bounds.x, y, bounds.width, height};
-        const float left = bounds.x + indent * static_cast<float>(depth);
-        const bool open = expanded.contains(item.id);
-        const std::size_t index = row;
-        y += height;
-        ++row;
+    const math::Rect2D area{bounds.x, bounds.y + row.top, bounds.width, row.height};
+    const float left = bounds.x + indent * static_cast<float>(row.depth);
+    context.pushId(item.id.c_str());
+    context.beginDisabled(!item.enabled);
 
-        context.pushId(item.id.c_str());
-        context.beginDisabled(!item.enabled);
-
-        // The arrow lies above the row, so it takes the pointer over it, and only the row takes the focus, where left and right close and open the item.
-        const Widgets::Interaction state = ListRow::interact(context, area);
-        const math::Rect2D arrow = context.mirror({left, area.y, indent, height}, area);
-        bool toggled = !item.children.empty() && Widgets::interact(context, arrow, context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##toggle", false).clicked;
+    // The arrow lies above the row, so it takes the pointer over it, and only the row takes the focus, where left and right close and open the item.
+    const Widgets::Interaction state = ListRow::interact(context, area);
+    const math::Rect2D arrow = context.mirror({left, area.y, indent, row.height}, area);
+    bool toggled = !item.children.empty() && Widgets::interact(context, arrow, context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##toggle", false).clicked;
+    addPart(context, state.id, item, area, row.open);
+    context.nameItem(item.id, area);
+    window.note(context, state.id, index, item.id);
+    if (Widgets::isVisible(context, area)) {
         shown.show(index, state);
-        addPart(context, state.id, item, area, open);
-        context.nameItem(item.id, area);
+    }
 
-        if (item.id == focused) {
-            Widgets::focusItem(context, state.id, state.bounds);
-        }
+    if (index == requested) {
+        Widgets::focusItem(context, state.id, state.bounds);
+    }
 
-        if (pressedDirection && state.id == context.getFocus().getFocusedTarget() && !item.children.empty() && open == (Widgets::getStep(context, *pressedDirection) < 0)) {
-            toggled = true;
-            pressedDirection.reset();
-        }
+    if (pressedDirection && state.id == context.getFocus().getFocusedTarget() && !item.children.empty() && row.open == (Widgets::getStep(context, *pressedDirection) < 0)) {
+        toggled = true;
+        pressedDirection.reset();
+    }
 
-        context.endDisabled();
-        context.popId();
+    context.endDisabled();
+    context.popId();
 
-        if (toggled) {
-            toggle(context, item);
-        } else if (state.clicked) {
-            selected = item.id;
-            invalidatePaint();
-            context.playSound(Theme::Sound::Press);
-            context.emit(*this, Selected{.item = item.id, .clicks = state.clicks});
-        }
-
-        if (open && !toggled) {
-            drawItems(context, bounds, item.children, depth + 1, y, row);
-        }
+    if (toggled) {
+        toggle(context, item);
+    } else if (state.clicked) {
+        selected = item.id;
+        invalidatePaint();
+        context.playSound(Theme::Sound::Press);
+        context.emit(*this, Selected{.item = item.id, .clicks = state.clicks});
     }
 }
 
@@ -238,6 +237,7 @@ void Tree::toggle(Context& context, const ChoiceItem& item) {
         expanded.erase(item.id);
     }
 
+    rowsListed = false;
     invalidateLayout();
     context.playSound(Theme::Sound::Press);
     context.emit(*this, Toggled{.item = item.id, .expanded = open});
@@ -266,6 +266,7 @@ bool Tree::describeAccessibility(Context&, platform::AccessibilityElement& eleme
 void Tree::restoreKeptState(const NodeStateStore::State& state) {
     if (state.expanded && !expandedGiven) {
         expanded = *state.expanded;
+        rowsListed = false;
     }
 }
 
