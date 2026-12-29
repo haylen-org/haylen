@@ -73,7 +73,7 @@ TEST_F(NavigationDrawing3DTest, DrawsTheEdgesLinksAndObstaclesOfAMesh) {
     static_cast<void>(mesh.addObstacle(NavObstacle3D::box({5.0F, 1.0F, 5.0F}, {1.0F, 1.0F, 1.0F}, 0.5F)));
     EXPECT_EQ(countLines(mesh), edges + 12U);
 
-    static_cast<void>(mesh.addLink({.start = {-2.0F, 0.0F, 0.0F}, .end = {2.0F, 0.0F, 0.0F}, .bidirectional = false}));
+    static_cast<void>(mesh.addLink({.from = {-2.0F, 0.0F, 0.0F}, .to = {2.0F, 0.0F, 0.0F}, .bidirectional = false}));
     EXPECT_GT(countLines(mesh), edges + 12U);
 }
 

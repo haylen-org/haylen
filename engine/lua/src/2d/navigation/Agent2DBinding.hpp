@@ -53,7 +53,7 @@ class Agent2DBinding final {
     static int getCrowd(lua_State* L);
     static int getId(lua_State* L);
 
-    // Hears an agent with `on(event, listener[, {owner}])`, where the event is `arrive`, with `{position, partial}`, or `link`, with `{agent, link, kind, start, end}`.
+    // Hears an agent with `on(event, listener[, {owner}])`, where the event is `arrive`, with `{position, partial}`, or `link`, with `{agent, link, kind, from, to}`.
     static int on(lua_State* L);
 };
 

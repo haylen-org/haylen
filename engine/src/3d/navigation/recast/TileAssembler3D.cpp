@@ -37,7 +37,7 @@ void TileAssembler3D::gatherLinks(std::span<const MeshLink3D> links) {
     linkDirections.clear();
     linkIds.clear();
     for (const MeshLink3D& link : links) {
-        linkPoints.insert(linkPoints.end(), {link.link.start.x, link.link.start.y, link.link.start.z, link.link.end.x, link.link.end.y, link.link.end.z});
+        linkPoints.insert(linkPoints.end(), {link.link.from.x, link.link.from.y, link.link.from.z, link.link.to.x, link.link.to.y, link.link.to.z});
         linkRadii.push_back(link.link.radius);
         linkFlags.push_back(1);
         linkAreas.push_back(link.area);

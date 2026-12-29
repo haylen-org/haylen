@@ -463,7 +463,7 @@ void CrowdState3D::enterLinks() {
         agent.state = Crowd3D::AgentState::OnLink;
         agent.cornerCount = 0;
         agent.neighbors.clear();
-        linkEntries.push_back({.agent = makeId(slot, agent.generation), .link = linkId, .kind = crossing.kind, .start = DetourVector3D::toVec3(crossing.start.data()), .end = DetourVector3D::toVec3(crossing.end.data())});
+        linkEntries.push_back({.agent = makeId(slot, agent.generation), .link = linkId, .kind = crossing.kind, .from = DetourVector3D::toVec3(crossing.start.data()), .to = DetourVector3D::toVec3(crossing.end.data())});
     }
 }
 

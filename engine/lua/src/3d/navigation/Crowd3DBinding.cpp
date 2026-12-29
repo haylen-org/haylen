@@ -258,13 +258,13 @@ void Crowd3DBinding::pushLinkEntry(lua_State* L, const haylen::navigation3d::Cro
     lua_setfield(L, -2, "link");
     lua::Stack::push(L, entry.kind);
     lua_setfield(L, -2, "kind");
-    lua::Stack::push(L, entry.start);
-    lua_setfield(L, -2, "start");
-    lua::Stack::push(L, entry.end);
-    lua_setfield(L, -2, "end");
+    lua::Stack::push(L, entry.from);
+    lua_setfield(L, -2, "from");
+    lua::Stack::push(L, entry.to);
+    lua_setfield(L, -2, "to");
 }
 
-// Lists the agents that reached a link in the last step as `{agent, link, kind, start, end}`.
+// Lists the agents that reached a link in the last step as `{agent, link, kind, from, to}`.
 int Crowd3DBinding::linkEntries(lua_State* L) {
     const std::vector<haylen::navigation3d::Crowd3D::LinkEntry>& entries = checkSelf(L).crowd->getLinkEntries();
     lua_createtable(L, static_cast<int>(entries.size()), 0);

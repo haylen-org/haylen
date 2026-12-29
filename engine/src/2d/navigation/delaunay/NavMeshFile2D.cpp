@@ -53,8 +53,8 @@ std::vector<std::uint8_t> NavMeshFile2D::encode(const Contents& contents) {
     writer.writeInteger(static_cast<std::uint32_t>(contents.links.size()));
     for (const MeshLink2D& link : contents.links) {
         writer.writeInteger(link.id);
-        writePoint(writer, link.link.start);
-        writePoint(writer, link.link.end);
+        writePoint(writer, link.link.from);
+        writePoint(writer, link.link.to);
         writer.writeFloat(link.link.radius);
         writer.writeInteger(static_cast<std::uint8_t>(link.link.bidirectional));
         writer.writeInteger(static_cast<std::uint8_t>(link.link.kind));
@@ -180,8 +180,8 @@ std::vector<std::string> NavMeshFile2D::readAreas(core::ByteReader& reader) {
 MeshLink2D NavMeshFile2D::readLink(core::ByteReader& reader, std::size_t areaCount) {
     MeshLink2D link;
     link.id = reader.readInteger<std::uint32_t>();
-    link.link.start = readPoint(reader);
-    link.link.end = readPoint(reader);
+    link.link.from = readPoint(reader);
+    link.link.to = readPoint(reader);
     link.link.radius = readFinite(reader);
     link.link.bidirectional = readFlag(reader);
     const auto kind = reader.readInteger<std::uint8_t>();

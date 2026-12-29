@@ -192,9 +192,9 @@ void NavGraph2D::connectLinks(std::span<const MeshLink2D> links, std::vector<Pen
     for (const MeshLink2D& entry : links) {
         const NavLink2D& link = entry.link;
         const math::Vec2 reach{link.radius, link.radius};
-        const std::optional<Nearest> start = findNearest(link.start, reach, everything, found);
-        const std::optional<Nearest> end = findNearest(link.end, reach, everything, found);
-        if (!start || !end || math::Vec2::distance(start->point, link.start) > link.radius || math::Vec2::distance(end->point, link.end) > link.radius) {
+        const std::optional<Nearest> start = findNearest(link.from, reach, everything, found);
+        const std::optional<Nearest> end = findNearest(link.to, reach, everything, found);
+        if (!start || !end || math::Vec2::distance(start->point, link.from) > link.radius || math::Vec2::distance(end->point, link.to) > link.radius) {
             continue;
         }
 

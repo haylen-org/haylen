@@ -157,7 +157,7 @@ TEST_F(SmallNavigationBackend2DTest, RefusesABackendWhoseFunctionsDoNotMatchItsC
 TEST_F(SmallNavigationBackend2DTest, AnswersUnsupportedForWhatItsCapabilitiesLeaveOut) {
     small->add({});
     SourceGeometry2D linked = field();
-    linked.addLink({.start = {-5.0F, 0.0F}, .end = {5.0F, 0.0F}, .radius = 1.0F});
+    linked.addLink({.from = {-5.0F, 0.0F}, .to = {5.0F, 0.0F}, .radius = 1.0F});
     EXPECT_EQ(failureOf(HAYLEN_RESULT_UNSUPPORTED, [&] { static_cast<void>(NavMesh2D::build(getBackend(), linked, {})); }), "The 2D navigation backend \"small\" crosses no links.");
 
     NavMesh2D mesh = NavMesh2D::build(getBackend(), field(), {});

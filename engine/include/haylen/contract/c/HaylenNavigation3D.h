@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `d61862527bbfd425e42f5faa2763e4f8194525164909e4701cf8d75412539223`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `9badbbda9f9a0df1a72353227a0cb2cd6f3322fd1994c9c34b029cd00e1bf06e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -30,8 +30,8 @@ static const uint64_t HAYLEN_NAVIGATION3D_AREA_COSTS3D_TYPE = 0x2FA047C9AB760F43
 // A link between two points of a mesh that an agent crosses by its kind, such as a jump over a gap.
 typedef struct HaylenNavigation3DLink3D {
     HaylenStruct header;
-    HaylenVec3 start;
-    HaylenVec3 end;
+    HaylenVec3 from;
+    HaylenVec3 to;
     float radius;
     bool bidirectional;
     uint32_t kind;
@@ -197,8 +197,8 @@ typedef struct HaylenNavigation3DCrowd3DLinkEntry {
     uint32_t agent;
     uint32_t link;
     uint32_t kind;
-    HaylenVec3 start;
-    HaylenVec3 end;
+    HaylenVec3 from;
+    HaylenVec3 to;
 } HaylenNavigation3DCrowd3DLinkEntry;
 
 // The id of the type of `HaylenNavigation3DCrowd3DLinkEntry`, the hash of `haylen.navigation3d.Crowd3D.LinkEntry`.

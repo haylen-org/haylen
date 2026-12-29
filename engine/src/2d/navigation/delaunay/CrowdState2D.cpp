@@ -165,7 +165,7 @@ void CrowdState2D::followPath(std::size_t slot, float deltaSeconds) {
         agent.crossing = {.active = true, .waiting = agent.options.linkTraversal == Crowd2D::LinkTraversal::Manual, .start = start, .end = end, .time = 0.0F, .duration = duration};
         agent.state = Crowd2D::AgentState::OnLink;
         agent.velocity = {};
-        linkEntries.push_back({.agent = makeId(slot, agent.generation), .link = links[agent.corner], .kind = kind, .start = start, .end = end});
+        linkEntries.push_back({.agent = makeId(slot, agent.generation), .link = links[agent.corner], .kind = kind, .from = start, .to = end});
         ++agent.corner;
         return;
     }

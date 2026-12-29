@@ -111,8 +111,8 @@ std::vector<std::uint8_t> NavMeshFile3D::encode(const Contents& contents) {
     writer.writeInteger(static_cast<std::uint32_t>(contents.links.size()));
     for (const MeshLink3D& link : contents.links) {
         writer.writeInteger(link.id);
-        writeVector(writer, {link.link.start.x, link.link.start.y, link.link.start.z});
-        writeVector(writer, {link.link.end.x, link.link.end.y, link.link.end.z});
+        writeVector(writer, {link.link.from.x, link.link.from.y, link.link.from.z});
+        writeVector(writer, {link.link.to.x, link.link.to.y, link.link.to.z});
         writer.writeFloat(link.link.radius);
         writer.writeInteger(static_cast<std::uint8_t>(link.link.bidirectional));
         writer.writeInteger(static_cast<std::uint8_t>(link.link.kind));
@@ -246,8 +246,8 @@ MeshLink3D NavMeshFile3D::readLink(core::ByteReader& reader, std::size_t areaCou
     link.id = reader.readInteger<std::uint32_t>();
     const std::array<float, 3> start = readVector(reader);
     const std::array<float, 3> end = readVector(reader);
-    link.link.start = {start[0], start[1], start[2]};
-    link.link.end = {end[0], end[1], end[2]};
+    link.link.from = {start[0], start[1], start[2]};
+    link.link.to = {end[0], end[1], end[2]};
     link.link.radius = readCoordinate(reader);
     link.link.bidirectional = readFlag(reader);
     const auto kind = reader.readInteger<std::uint8_t>();

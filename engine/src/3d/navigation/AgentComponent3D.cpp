@@ -90,8 +90,8 @@ core::Connection AgentComponent3D::listen(const nodes::Component& component, std
         slot(core::Variant::fromMap({
             {"link", core::Variant::of(entry.link)},
             {"kind", core::Variant::of(core::EnumNames<NavLink3D::Kind>::name(entry.kind))},
-            {"start", core::Variant::of(entry.start)},
-            {"end", core::Variant::of(entry.end)},
+            {"from", core::Variant::of(entry.from)},
+            {"to", core::Variant::of(entry.to)},
         }));
     }, nodes::ComponentEvents::convert<const Crowd3D::LinkEntry&>(std::move(options)));
     // clang-format on
@@ -405,8 +405,8 @@ void AgentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             const auto found = std::ranges::find_if(agents, [&place, &entry](const std::shared_ptr<Agent>& agent) { return agent->place == place && agent->id == entry.agent; });
             if (found != agents.end()) {
                 Crowd3D::LinkEntry reached = entry;
-                reached.start = place->toTree(tree, entry.start);
-                reached.end = place->toTree(tree, entry.end);
+                reached.from = place->toTree(tree, entry.from);
+                reached.to = place->toTree(tree, entry.to);
                 agentComponent.notices->push_back({.agent = *found, .link = reached});
             }
         }

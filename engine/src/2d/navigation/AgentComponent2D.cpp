@@ -85,8 +85,8 @@ core::Connection AgentComponent2D::listen(const nodes::Component& component, std
         slot(core::Variant::fromMap({
             {"link", core::Variant::of(entry.link)},
             {"kind", core::Variant::of(core::EnumNames<NavLink2D::Kind>::name(entry.kind))},
-            {"start", core::Variant::of(entry.start)},
-            {"end", core::Variant::of(entry.end)},
+            {"from", core::Variant::of(entry.from)},
+            {"to", core::Variant::of(entry.to)},
         }));
     }, nodes::ComponentEvents::convert<const Crowd2D::LinkEntry&>(std::move(options)));
     // clang-format on

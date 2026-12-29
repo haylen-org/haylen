@@ -420,7 +420,7 @@ TEST_F(NavMesh2DTest, CrossesAGapByALinkThatGoesOneWayAndAddsLinksAtRunTime) {
     SourceGeometry2D source;
     source.addPolygon(box(0.0F, 0.0F, 100.0F, 100.0F));
     source.addPolygon(box(200.0F, 0.0F, 100.0F, 100.0F));
-    source.addLink({.start = {95.0F, 50.0F}, .end = {205.0F, 50.0F}, .bidirectional = false, .kind = NavLink2D::Kind::Jump});
+    source.addLink({.from = {95.0F, 50.0F}, .to = {205.0F, 50.0F}, .bidirectional = false, .kind = NavLink2D::Kind::Jump});
     NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings());
     ASSERT_EQ(mesh.getLinkCount(), 1U);
 
@@ -431,7 +431,7 @@ TEST_F(NavMesh2DTest, CrossesAGapByALinkThatGoesOneWayAndAddsLinksAtRunTime) {
     EXPECT_EQ(mesh.findPath({250.0F, 50.0F}, {50.0F, 50.0F}).status, NavMesh2D::Path::Status::Partial);
 
     // A link back joins the mesh in the next update, which rebuilds no tile.
-    const std::uint32_t back = mesh.addLink({.start = {205.0F, 80.0F}, .end = {95.0F, 80.0F}, .bidirectional = false});
+    const std::uint32_t back = mesh.addLink({.from = {205.0F, 80.0F}, .to = {95.0F, 80.0F}, .bidirectional = false});
     EXPECT_FALSE(mesh.isUpToDate());
     EXPECT_EQ(mesh.getPendingTileCount(), 0U);
     mesh.update(nullptr);
@@ -518,7 +518,7 @@ TEST_F(NavMesh2DTest, AnswersOnlyTheOwnersThatLive) {
 TEST_F(NavMesh2DTest, WritesAndReadsBackTheSameMesh) {
     SourceGeometry2D source = floor(300.0F, 200.0F);
     source.addPolygon(box(100.0F, 0.0F, 100.0F, 80.0F), "water");
-    source.addLink({.start = {20.0F, 20.0F}, .end = {280.0F, 180.0F}, .kind = NavLink2D::Kind::Teleport});
+    source.addLink({.from = {20.0F, 20.0F}, .to = {280.0F, 180.0F}, .kind = NavLink2D::Kind::Teleport});
     NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings(64.0F));
     static_cast<void>(mesh.addObstacle(NavObstacle2D::circle({50.0F, 150.0F}, 10.0F)));
     mesh.update(nullptr);
@@ -604,7 +604,7 @@ TEST_F(NavMesh2DTest, RefusesSettingsAndGeometryOutOfTheirRange) {
     SourceGeometry2D source;
     EXPECT_THROW(source.addPolygon(Polygon{{0.0F, 0.0F}, {1.0F, 0.0F}}), std::invalid_argument);
     EXPECT_THROW(source.addPolygon(Polygon{{0.0F, 0.0F}, {std::nanf(""), 0.0F}, {1.0F, 1.0F}}), std::invalid_argument);
-    EXPECT_THROW(source.addLink({.start = {0.0F, 0.0F}, .end = {1.0F, 0.0F}, .radius = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(source.addLink({.from = {0.0F, 0.0F}, .to = {1.0F, 0.0F}, .radius = 0.0F}), std::invalid_argument);
 }
 
 // The edges of the triangles draw as lines, an obstacle adds its outline and a link its arrow, and a drawing of the same mesh allocates nothing.
@@ -615,7 +615,7 @@ TEST_F(NavMesh2DTest, DrawsTheEdgesLinksAndObstaclesOfAMeshWithoutAllocating) {
     ASSERT_GT(plain.lines, 0U);
 
     static_cast<void>(mesh.addObstacle(NavObstacle2D::circle({250.0F, 150.0F}, 10.0F)));
-    static_cast<void>(mesh.addLink({.start = {20.0F, 20.0F}, .end = {60.0F, 20.0F}}));
+    static_cast<void>(mesh.addLink({.from = {20.0F, 20.0F}, .to = {60.0F, 20.0F}}));
     mesh.update(nullptr);
     Recording carved;
     mesh.debugDraw(carved.getClient());

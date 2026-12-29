@@ -228,7 +228,7 @@ std::vector<MeshLink3D> NavMeshState3D::collectLinks(int x, int z) const {
     std::vector<MeshLink3D> found;
     const math::Box3D ground = grid.getColumnBounds(x, z);
     for (const auto& [id, link] : links) {
-        const math::Vec3 start = link.link.start;
+        const math::Vec3 start = link.link.from;
         if (start.x >= ground.min.x && start.x < ground.max.x && start.z >= ground.min.z && start.z < ground.max.z) {
             found.push_back(link);
         }
@@ -359,7 +359,7 @@ void NavMeshState3D::markColumn(std::size_t index) {
 }
 
 void NavMeshState3D::markLinkColumn(const NavLink3D& link) {
-    const TileGrid3D::Range range = grid.getRange({link.start, link.start});
+    const TileGrid3D::Range range = grid.getRange({link.from, link.from});
     if (range.minX > range.maxX || range.minZ > range.maxZ) {
         return;
     }

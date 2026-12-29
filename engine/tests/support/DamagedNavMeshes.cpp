@@ -15,7 +15,7 @@ std::vector<std::uint8_t> DamagedNavMeshes::bake(bool obstacles) {
     source.addMesh(corners, indices);
     source.addBox({.center = {0.0F, 1.5F, -5.0F}, .rotation = math::Quat::identity(), .halfExtents = {0.25F, 1.5F, 4.0F}});
     source.addVolume({.outline = {{-10.0F, 0.0F, 6.0F}, {-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 6.0F}}, .bottom = -1.0F, .top = 1.0F, .area = "road"});
-    source.addLink({.start = {-1.0F, 0.0F, -5.0F}, .end = {1.0F, 0.0F, -5.0F}});
+    source.addLink({.from = {-1.0F, 0.0F, -5.0F}, .to = {1.0F, 0.0F, -5.0F}});
 
     navigation3d::NavMeshSettings3D settings;
     settings.tileSize = 6.0F;

@@ -130,7 +130,7 @@ int SourceGeometry3DBinding::addVolume(lua_State* L) {
     return 0;
 }
 
-// Adds a link with `addLink(start, end[, options])`, whose options are `radius`, `bidirectional`, `kind` and `area`.
+// Adds a link with `addLink(from, to[, options])`, whose options are `radius`, `bidirectional`, `kind` and `area`.
 int SourceGeometry3DBinding::addLink(lua_State* L) {
     check(L).addLink(NavigationOptions3D::readLink(L, 2, 3, 4));
     return 0;

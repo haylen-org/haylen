@@ -153,7 +153,7 @@ level:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-10, 0, -10}, spacing = 20})
 level:addVolume({{-10, 0, 2}, {-10, 0, 5}, {10, 0, 5}, {10, 0, 2}}, -1, 1, {area = 'water'})
 ```
 
-### geometry:addLink(start, end, options)
+### geometry:addLink(from, to, options)
 
 Adds a [link](#links) that the bake places in the tile of its start.
 
@@ -178,7 +178,7 @@ These methods read back what the geometry holds, such as for a tool that draws t
 | `geometry:triangles()` | A new list with the three vertices of each triangle, counted from 1, one triangle after the other. |
 | `geometry:triangleAreas()` | A new list with the name of the area of each triangle, `'none'` for a triangle that agents never walk. |
 | `geometry:volumes()` | A new list of the volumes, each `{outline, bottom, top, area}`, whose outline holds its points at its bottom. |
-| `geometry:links()` | A new list of the links, each `{start, end, radius, bidirectional, kind, area}`. |
+| `geometry:links()` | A new list of the links, each `{from, to, radius, bidirectional, kind, area}`. |
 
 ```lua
 local collections = require('haylen.collections')
@@ -396,9 +396,9 @@ mesh:removeObstacle(truck)
 
 Returns the table of an obstacle, or `nil` for an id that the mesh does not hold.
 
-### mesh:addLink(start, end, options), mesh:removeLink(id) and mesh:link(id)
+### mesh:addLink(from, to, options), mesh:removeLink(id) and mesh:link(id)
 
-Add a [link](#links) and return its id, remove one, and return the table of one as `{start, end, radius, bidirectional, kind, area}`, or `nil`. The links of the geometry of the bake keep the ids from 1 on, in their order. A change rebuilds the tile of the start of the link.
+Add a [link](#links) and return its id, remove one, and return the table of one as `{from, to, radius, bidirectional, kind, area}`, or `nil`. The links of the geometry of the bake keep the ids from 1 on, in their order. A change rebuilds the tile of the start of the link.
 
 ```lua
 local assets = require('haylen.assets')
@@ -628,7 +628,7 @@ Write three numbers for each agent in the order of [`crowd.agents`](#crowdagents
 
 ### crowd:linkEntries()
 
-Lists the agents that reached a link in the last step as `{agent, link, kind, start, end}`, such as to play the animation of a climb.
+Lists the agents that reached a link in the last step as `{agent, link, kind, from, to}`, such as to play the animation of a climb.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1369,7 +1369,7 @@ An [`Agent3D`](#agent3d) sends these events after the update that causes them. A
 | Event | Sent when | Fields |
 | --- | --- | --- |
 | `arrive` | A walk ended. | `position`, where the agent stands, and `partial`, whether that is short of its target because no way leads there. |
-| `link` | The agent reached a link. | `agent`, its id in its crowd, `link`, `kind`, `start` and `end`, as in [`crowd:linkEntries`](#crowdlinkentries). |
+| `link` | The agent reached a link. | `agent`, its id in its crowd, `link`, `kind`, `from` and `to`, as in [`crowd:linkEntries`](#crowdlinkentries). |
 
 ## Errors
 

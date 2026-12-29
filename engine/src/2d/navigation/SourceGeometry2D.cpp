@@ -42,8 +42,8 @@ void SourceGeometry2D::requirePoint(math::Vec2 point) {
 }
 
 void SourceGeometry2D::requireLink(const NavLink2D& link) {
-    requirePoint(link.start);
-    requirePoint(link.end);
+    requirePoint(link.from);
+    requirePoint(link.to);
     if (!std::isfinite(link.radius) || link.radius <= 0.0F) {
         throw std::invalid_argument("The radius of a link of a navigation mesh must be a finite number above zero.");
     }

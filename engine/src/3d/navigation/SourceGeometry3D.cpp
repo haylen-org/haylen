@@ -322,8 +322,8 @@ void SourceGeometry3D::addVolume(const Volume& volume) {
 }
 
 void SourceGeometry3D::requireLink(const NavLink3D& link) {
-    requireFinite(link.start, "end of a link");
-    requireFinite(link.end, "end of a link");
+    requireFinite(link.from, "end of a link");
+    requireFinite(link.to, "end of a link");
     if (!(link.radius > 0.0F) || link.radius > kMaxCoordinate) {
         throw std::invalid_argument("The radius of a link of a navigation mesh must be a finite number above zero.");
     }

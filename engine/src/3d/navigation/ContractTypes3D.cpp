@@ -151,11 +151,11 @@ NavMesh3D::QueryOptions ContractTypes3D::fromContract(const NavMesh3DClient::Que
 }
 
 Link3D ContractTypes3D::toContract(const NavLink3D& value) noexcept {
-    return {.start = value.start, .end = value.end, .radius = value.radius, .bidirectional = value.bidirectional, .kind = toEnum<LinkKind3D>(value.kind), .area = value.area};
+    return {.from = value.from, .to = value.to, .radius = value.radius, .bidirectional = value.bidirectional, .kind = toEnum<LinkKind3D>(value.kind), .area = value.area};
 }
 
 NavLink3D ContractTypes3D::fromContract(const Link3D& value) {
-    return {.start = value.start, .end = value.end, .radius = value.radius, .bidirectional = value.bidirectional, .kind = toEnum<NavLink3D::Kind>(value.kind), .area = std::string(value.area)};
+    return {.from = value.from, .to = value.to, .radius = value.radius, .bidirectional = value.bidirectional, .kind = toEnum<NavLink3D::Kind>(value.kind), .area = std::string(value.area)};
 }
 
 NavMesh3DClient::Obstacle ContractTypes3D::toContract(const NavObstacle3D& value) noexcept {
@@ -298,11 +298,11 @@ Crowd3D::AgentOptions ContractTypes3D::fromContract(const Crowd3DClient::Agent& 
 }
 
 Crowd3DClient::LinkEntry ContractTypes3D::toContract(const Crowd3D::LinkEntry& value) noexcept {
-    return {.agent = value.agent, .link = value.link, .kind = toEnum<LinkKind3D>(value.kind), .start = value.start, .end = value.end};
+    return {.agent = value.agent, .link = value.link, .kind = toEnum<LinkKind3D>(value.kind), .from = value.from, .to = value.to};
 }
 
 Crowd3D::LinkEntry ContractTypes3D::fromContract(const Crowd3DClient::LinkEntry& value) noexcept {
-    return {.agent = value.agent, .link = value.link, .kind = toEnum<NavLink3D::Kind>(value.kind), .start = value.start, .end = value.end};
+    return {.agent = value.agent, .link = value.link, .kind = toEnum<NavLink3D::Kind>(value.kind), .from = value.from, .to = value.to};
 }
 
 } // namespace haylen::navigation3d

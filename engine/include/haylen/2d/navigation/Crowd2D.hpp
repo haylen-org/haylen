@@ -92,8 +92,8 @@ class Crowd2D final : public std::enable_shared_from_this<Crowd2D> {
         AgentId agent = 0;
         std::uint32_t link = 0;
         NavLink2D::Kind kind = NavLink2D::Kind::Jump;
-        math::Vec2 start;
-        math::Vec2 end;
+        math::Vec2 from;
+        math::Vec2 to;
     };
 
     static constexpr std::size_t kMaxAgents = 65535;

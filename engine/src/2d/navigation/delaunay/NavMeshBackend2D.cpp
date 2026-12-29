@@ -235,9 +235,9 @@ void NavMeshBackend2D::debugDraw(const debug::DebugDrawClient& target) const {
     }
 
     for (const auto& [id, entry] : state->links) {
-        NavigationDrawing2D::drawArrow(target, entry.link.start, entry.link.end, NavigationDrawing2D::kRegular, NavigationDrawing2D::kLink);
+        NavigationDrawing2D::drawArrow(target, entry.link.from, entry.link.to, NavigationDrawing2D::kRegular, NavigationDrawing2D::kLink);
         if (entry.link.bidirectional) {
-            NavigationDrawing2D::drawArrow(target, entry.link.end, entry.link.start, NavigationDrawing2D::kRegular, NavigationDrawing2D::kLink);
+            NavigationDrawing2D::drawArrow(target, entry.link.to, entry.link.from, NavigationDrawing2D::kRegular, NavigationDrawing2D::kLink);
         }
     }
 

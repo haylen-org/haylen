@@ -166,7 +166,7 @@ TEST_F(Backends2DTest, TheBackendOfAPluginThatTheAppPicksBuildsReadsAndWalksAsTh
     EXPECT_EQ(walk(relayed), walk(direct));
     EXPECT_GT(walk(direct).size(), 2U);
 
-    const NavLink2D jump{.start = {20.0F, 180.0F}, .end = {280.0F, 180.0F}, .radius = 8.0F, .bidirectional = false, .kind = NavLink2D::Kind::Jump, .area = "ground"};
+    const NavLink2D jump{.from = {20.0F, 180.0F}, .to = {280.0F, 180.0F}, .radius = 8.0F, .bidirectional = false, .kind = NavLink2D::Kind::Jump, .area = "ground"};
     const std::uint32_t link = relayed.addLink(jump);
     EXPECT_EQ(relayed.getLink(link), jump);
     EXPECT_EQ(relayed.getLinkCount(), 1U);

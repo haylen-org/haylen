@@ -95,7 +95,7 @@ haylen::math::Random& NavigationOptions2D::readRandom(lua_State* L, int index, h
 }
 
 haylen::navigation2d::NavLink2D NavigationOptions2D::readLink(lua_State* L, int start, int end, int options) {
-    haylen::navigation2d::NavLink2D link{.start = lua::Stack::read<haylen::math::Vec2>(L, start), .end = lua::Stack::read<haylen::math::Vec2>(L, end)};
+    haylen::navigation2d::NavLink2D link{.from = lua::Stack::read<haylen::math::Vec2>(L, start), .to = lua::Stack::read<haylen::math::Vec2>(L, end)};
     if (lua_isnoneornil(L, options)) {
         return link;
     }
@@ -162,10 +162,10 @@ void NavigationOptions2D::pushLocation(lua_State* L, const haylen::navigation2d:
 
 void NavigationOptions2D::pushLink(lua_State* L, const haylen::navigation2d::NavLink2D& link) {
     lua_createtable(L, 0, 6);
-    lua::Stack::push(L, link.start);
-    lua_setfield(L, -2, "start");
-    lua::Stack::push(L, link.end);
-    lua_setfield(L, -2, "end");
+    lua::Stack::push(L, link.from);
+    lua_setfield(L, -2, "from");
+    lua::Stack::push(L, link.to);
+    lua_setfield(L, -2, "to");
     lua::Stack::push(L, link.radius);
     lua_setfield(L, -2, "radius");
     lua::Stack::push(L, link.bidirectional);

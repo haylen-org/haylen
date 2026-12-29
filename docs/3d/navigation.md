@@ -255,7 +255,7 @@ self.agent = navigation3d.agent(self.node:addComponent('agent3d', {maxSpeed = 4,
 self.agent:walkTo(m.vec3(10, 0, 0))
 ```
 
-The agent stays with a character that jumps up to the `height` of the agent above the mesh. One that falls off the mesh leaves the crowd and joins it again where it lands, still on its way to the target. An agent that crosses a [link](#links) goes over it by itself, so the script takes the character over it from the event `link`, whose `start` and `end` say where, and sets `linkTraversal` to `'manual'` to say with `agent:completeLink` when it is across.
+The agent stays with a character that jumps up to the `height` of the agent above the mesh. One that falls off the mesh leaves the crowd and joins it again where it lands, still on its way to the target. An agent that crosses a [link](#links) goes over it by itself, so the script takes the character over it from the event `link`, whose `from` and `to` say where, and sets `linkTraversal` to `'manual'` to say with `agent:completeLink` when it is across.
 
 The reference lists every property of [the agent component](../lua-api/navigation3d.md#the-agent-component) and of [the obstacle component](../lua-api/navigation3d.md#the-obstacle-component). In C++, the class `navigation3d::Agent3D` is the handle of an agent:
 

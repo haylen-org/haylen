@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `e5ba815ce4581baefd57f13cef00ffb9f30814785da85c5752d84f1f81f27c53`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `92590e986af8a8a7529fbba93971e672a9937a27015a7590c0aa3f3a58a5c127`.
 #pragma once
 
 #include <array>
@@ -220,8 +220,8 @@ class Crowd3DClient final {
         std::uint32_t agent{};
         std::uint32_t link{};
         LinkKind3D kind{};
-        haylen::math::Vec3 start{};
-        haylen::math::Vec3 end{};
+        haylen::math::Vec3 from{};
+        haylen::math::Vec3 to{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNavigation3DCrowd3DLinkEntry toC(const LinkEntry& value) noexcept {
@@ -231,8 +231,8 @@ class Crowd3DClient final {
             result.agent = value.agent;
             result.link = value.link;
             result.kind = static_cast<std::uint32_t>(value.kind);
-            result.start = haylen::core::ContractValues::toC(value.start);
-            result.end = haylen::core::ContractValues::toC(value.end);
+            result.from = haylen::core::ContractValues::toC(value.from);
+            result.to = haylen::core::ContractValues::toC(value.to);
             return result;
         }
         [[nodiscard]] static LinkEntry fromC(const HaylenNavigation3DCrowd3DLinkEntry& value) noexcept {
@@ -240,8 +240,8 @@ class Crowd3DClient final {
             result.agent = value.agent;
             result.link = value.link;
             result.kind = static_cast<LinkKind3D>(value.kind);
-            result.start = haylen::core::ContractValues::fromC(value.start);
-            result.end = haylen::core::ContractValues::fromC(value.end);
+            result.from = haylen::core::ContractValues::fromC(value.from);
+            result.to = haylen::core::ContractValues::fromC(value.to);
             result.next = value.header.next;
             return result;
         }

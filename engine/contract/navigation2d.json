@@ -26,8 +26,8 @@
       "name": "Link2D",
       "documentation": "A link between two points of a mesh that an agent crosses by its kind, such as a jump over a river.",
       "fields": [
-        {"name": "start", "type": "vec2", "documentation": "Where the link starts, in the units of the world."},
-        {"name": "end", "type": "vec2", "documentation": "Where the link ends, in the units of the world."},
+        {"name": "from", "type": "vec2", "documentation": "Where the link starts, in the units of the world."},
+        {"name": "to", "type": "vec2", "documentation": "Where the link ends, in the units of the world."},
         {"name": "radius", "type": "f32", "documentation": "How far from its ends the link reaches the triangles of the mesh, in the units of the world."},
         {"name": "bidirectional", "type": "bool", "documentation": "Whether agents cross the link in both directions."},
         {"name": "kind", "type": "enum<LinkKind2D>", "documentation": "How an agent crosses the link."},
@@ -165,8 +165,8 @@
             {"name": "agent", "type": "u32", "documentation": "The agent."},
             {"name": "link", "type": "u32", "documentation": "The link."},
             {"name": "kind", "type": "enum<LinkKind2D>", "documentation": "How the agent crosses it."},
-            {"name": "start", "type": "vec2", "documentation": "Where the link starts, in the units of the world."},
-            {"name": "end", "type": "vec2", "documentation": "Where the link ends, in the units of the world."}
+            {"name": "from", "type": "vec2", "documentation": "Where the link starts, in the units of the world."},
+            {"name": "to", "type": "vec2", "documentation": "Where the link ends, in the units of the world."}
           ]
         }
       ],

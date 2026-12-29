@@ -106,11 +106,11 @@ NavMesh2D::QueryOptions ContractTypes2D::fromContract(const NavMesh2DClient::Que
 }
 
 Link2D ContractTypes2D::toContract(const NavLink2D& value) noexcept {
-    return {.start = value.start, .end = value.end, .radius = value.radius, .bidirectional = value.bidirectional, .kind = toEnum<LinkKind2D>(value.kind), .area = value.area};
+    return {.from = value.from, .to = value.to, .radius = value.radius, .bidirectional = value.bidirectional, .kind = toEnum<LinkKind2D>(value.kind), .area = value.area};
 }
 
 NavLink2D ContractTypes2D::fromContract(const Link2D& value) {
-    return {.start = value.start, .end = value.end, .radius = value.radius, .bidirectional = value.bidirectional, .kind = toEnum<NavLink2D::Kind>(value.kind), .area = std::string(value.area)};
+    return {.from = value.from, .to = value.to, .radius = value.radius, .bidirectional = value.bidirectional, .kind = toEnum<NavLink2D::Kind>(value.kind), .area = std::string(value.area)};
 }
 
 NavMesh2DClient::Obstacle ContractTypes2D::toContract(const NavObstacle2D& value, std::vector<float>& points) {
@@ -248,11 +248,11 @@ Crowd2D::AgentOptions ContractTypes2D::fromContract(const Crowd2DClient::Agent& 
 }
 
 Crowd2DClient::LinkEntry ContractTypes2D::toContract(const Crowd2D::LinkEntry& value) noexcept {
-    return {.agent = value.agent, .link = value.link, .kind = toEnum<LinkKind2D>(value.kind), .start = value.start, .end = value.end};
+    return {.agent = value.agent, .link = value.link, .kind = toEnum<LinkKind2D>(value.kind), .from = value.from, .to = value.to};
 }
 
 Crowd2D::LinkEntry ContractTypes2D::fromContract(const Crowd2DClient::LinkEntry& value) noexcept {
-    return {.agent = value.agent, .link = value.link, .kind = toEnum<NavLink2D::Kind>(value.kind), .start = value.start, .end = value.end};
+    return {.agent = value.agent, .link = value.link, .kind = toEnum<NavLink2D::Kind>(value.kind), .from = value.from, .to = value.to};
 }
 
 } // namespace haylen::navigation2d

@@ -170,7 +170,7 @@ TEST_F(Backends3DTest, TheBackendOfAPluginThatTheAppPicksBakesReadsAndWalksAsThe
     EXPECT_EQ(walk(relayed), walk(direct));
     EXPECT_GT(walk(direct).size(), 2U);
 
-    const NavLink3D jump{.start = {-10.0F, 0.0F, 10.0F}, .end = {10.0F, 0.0F, 10.0F}, .radius = 0.5F, .bidirectional = false, .kind = NavLink3D::Kind::Jump, .area = "ground"};
+    const NavLink3D jump{.from = {-10.0F, 0.0F, 10.0F}, .to = {10.0F, 0.0F, 10.0F}, .radius = 0.5F, .bidirectional = false, .kind = NavLink3D::Kind::Jump, .area = "ground"};
     const std::uint32_t link = relayed.addLink(jump);
     EXPECT_EQ(relayed.getLink(link), jump);
     EXPECT_EQ(relayed.getLinkCount(), 1U);

@@ -626,7 +626,7 @@ self.agent = navigation2d.agent(self.node:addComponent('agent2d', {movesNode = f
 self.agent:walkTo(m.vec2(400, 0))
 ```
 
-An agent whose node leaves the mesh leaves the crowd too, and joins it again where the node comes back, still on its way to the target. An agent that crosses a [link](#obstacles-and-links) goes over it by itself, so the script takes the character over it from the event `link`, whose `start` and `end` say where, and sets `linkTraversal` to `'manual'` to say with `agent:completeLink` when it is across.
+An agent whose node leaves the mesh leaves the crowd too, and joins it again where the node comes back, still on its way to the target. An agent that crosses a [link](#obstacles-and-links) goes over it by itself, so the script takes the character over it from the event `link`, whose `from` and `to` say where, and sets `linkTraversal` to `'manual'` to say with `agent:completeLink` when it is across.
 
 The reference lists every property of [the agent component](../lua-api/navigation2d.md#the-agent-component) and of [the obstacle component](../lua-api/navigation2d.md#the-obstacle-component). In C++, the class `navigation2d::Agent2D` is the handle of an agent:
 

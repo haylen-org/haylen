@@ -240,9 +240,9 @@ TEST_F(Crowd3DTest, CrossesLinksByTheirKindAndReportsEachEntry) {
     SourceGeometry3D source;
     addFloor(source, 40.0F);
     addWall(source, {0.0F, 1.5F, 0.0F}, {0.25F, 1.5F, 20.0F});
-    source.addLink({.start = {-1.0F, 0.0F, -10.0F}, .end = {1.0F, 0.0F, -10.0F}, .kind = NavLink3D::Kind::Teleport});
-    source.addLink({.start = {-1.0F, 0.0F, 0.0F}, .end = {1.0F, 0.0F, 0.0F}, .kind = NavLink3D::Kind::Ladder});
-    source.addLink({.start = {-1.0F, 0.0F, 10.0F}, .end = {1.0F, 0.0F, 10.0F}, .kind = NavLink3D::Kind::Jump});
+    source.addLink({.from = {-1.0F, 0.0F, -10.0F}, .to = {1.0F, 0.0F, -10.0F}, .kind = NavLink3D::Kind::Teleport});
+    source.addLink({.from = {-1.0F, 0.0F, 0.0F}, .to = {1.0F, 0.0F, 0.0F}, .kind = NavLink3D::Kind::Ladder});
+    source.addLink({.from = {-1.0F, 0.0F, 10.0F}, .to = {1.0F, 0.0F, 10.0F}, .kind = NavLink3D::Kind::Jump});
     NavMeshSettings3D settings;
     settings.agentRadius = 0.4F;
     const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings);

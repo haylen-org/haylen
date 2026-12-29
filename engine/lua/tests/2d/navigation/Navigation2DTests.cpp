@@ -399,7 +399,7 @@ TEST_F(Navigation2DTest, CrossesLinksAndListsEachEntryOfAStep) {
     )");
     // clang-format on
 
-    EXPECT_EQ(lua("local jump, teleport = entries.jump, entries.teleport return tostring(teleport.agent == teleporting) .. ' ' .. tostring(jump.agent == waiting) .. ' ' .. tostring(jump.start.x < 0 and jump['end'].x > 0) .. ' ' .. tostring(jump.link ~= teleport.link)"), "true true true true");
+    EXPECT_EQ(lua("local jump, teleport = entries.jump, entries.teleport return tostring(teleport.agent == teleporting) .. ' ' .. tostring(jump.agent == waiting) .. ' ' .. tostring(jump.from.x < 0 and jump.to.x > 0) .. ' ' .. tostring(jump.link ~= teleport.link)"), "true true true true");
     EXPECT_EQ(lua("return tostring(crowd:position(teleporting).x > 50) .. ' ' .. crowd:state(waiting) .. ' ' .. tostring(crowd:position(waiting).x < 0)"), "true onLink true");
     EXPECT_EQ(lua("return tostring(crowd:completeLink(teleporting)) .. ' ' .. tostring(crowd:completeLink(waiting))"), "false true");
     EXPECT_EQ(lua("for step = 1, 60 do crowd:step(0.1) end return tostring(crowd:position(waiting).x > 50)"), "true");

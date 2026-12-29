@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 580 of the contract.
+The engine follows version 581 of the contract.
 
 ## The context ai
 
@@ -9996,8 +9996,8 @@ A link between two points of a mesh that an agent crosses by its kind, such as a
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `start` | `vec2` | Where the link starts, in the units of the world. |
-| `end` | `vec2` | Where the link ends, in the units of the world. |
+| `from` | `vec2` | Where the link starts, in the units of the world. |
+| `to` | `vec2` | Where the link ends, in the units of the world. |
 | `radius` | `f32` | How far from its ends the link reaches the triangles of the mesh, in the units of the world. |
 | `bidirectional` | `bool` | Whether agents cross the link in both directions. |
 | `kind` | `enum<LinkKind2D>` | How an agent crosses the link. |
@@ -10162,8 +10162,8 @@ An agent that reached a link in the last step.
 | `agent` | `u32` | The agent. |
 | `link` | `u32` | The link. |
 | `kind` | `enum<LinkKind2D>` | How the agent crosses it. |
-| `start` | `vec2` | Where the link starts, in the units of the world. |
-| `end` | `vec2` | Where the link ends, in the units of the world. |
+| `from` | `vec2` | Where the link starts, in the units of the world. |
+| `to` | `vec2` | Where the link ends, in the units of the world. |
 
 ### `haylen.navigation2d.NavMesh2D`
 
@@ -10487,8 +10487,8 @@ A link between two points of a mesh that an agent crosses by its kind, such as a
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `start` | `vec3` | Where the link starts, in meters. |
-| `end` | `vec3` | Where the link ends, in meters. |
+| `from` | `vec3` | Where the link starts, in meters. |
+| `to` | `vec3` | Where the link ends, in meters. |
 | `radius` | `f32` | How far from its ends the link reaches the polygons of the mesh, in meters. |
 | `bidirectional` | `bool` | Whether agents cross the link in both directions. |
 | `kind` | `enum<LinkKind3D>` | How an agent crosses the link. |
@@ -10685,8 +10685,8 @@ An agent that reached a link in the last step.
 | `agent` | `u32` | The agent. |
 | `link` | `u32` | The link. |
 | `kind` | `enum<LinkKind3D>` | How the agent crosses it. |
-| `start` | `vec3` | Where the link starts, in meters. |
-| `end` | `vec3` | Where the link ends, in meters. |
+| `from` | `vec3` | Where the link starts, in meters. |
+| `to` | `vec3` | Where the link ends, in meters. |
 
 ### `haylen.navigation3d.NavMesh3D`
 

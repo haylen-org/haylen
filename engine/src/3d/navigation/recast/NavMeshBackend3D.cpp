@@ -447,12 +447,12 @@ void NavMeshBackend3D::debugDraw(const debug::DebugDrawClient& target) const {
 
     for (const auto& [id, held] : state->links) {
         const NavLink3D& link = held.link;
-        const float height = link.kind == NavLink3D::Kind::Ladder ? 0.0F : std::max(0.5F, (link.end - link.start).getLength() * 0.25F);
-        NavigationDrawing3D::drawGroundCircle(target, link.start + lift, link.radius, NavigationDrawing3D::kThin, NavigationDrawing3D::kLink);
-        NavigationDrawing3D::drawGroundCircle(target, link.end + lift, link.radius, NavigationDrawing3D::kThin, NavigationDrawing3D::kLink);
-        NavigationDrawing3D::drawArc(target, link.start + lift, link.end + lift, height, true, NavigationDrawing3D::kRegular, NavigationDrawing3D::kLink);
+        const float height = link.kind == NavLink3D::Kind::Ladder ? 0.0F : std::max(0.5F, (link.to - link.from).getLength() * 0.25F);
+        NavigationDrawing3D::drawGroundCircle(target, link.from + lift, link.radius, NavigationDrawing3D::kThin, NavigationDrawing3D::kLink);
+        NavigationDrawing3D::drawGroundCircle(target, link.to + lift, link.radius, NavigationDrawing3D::kThin, NavigationDrawing3D::kLink);
+        NavigationDrawing3D::drawArc(target, link.from + lift, link.to + lift, height, true, NavigationDrawing3D::kRegular, NavigationDrawing3D::kLink);
         if (link.bidirectional) {
-            NavigationDrawing3D::drawArc(target, link.end + lift, link.start + lift, height, true, NavigationDrawing3D::kRegular, NavigationDrawing3D::kLink);
+            NavigationDrawing3D::drawArc(target, link.to + lift, link.from + lift, height, true, NavigationDrawing3D::kRegular, NavigationDrawing3D::kLink);
         }
     }
 

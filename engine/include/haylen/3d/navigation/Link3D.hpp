@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `242521a4080035f64603bbadcb3fc01c049a87db7fc1b1cb9ae04710f04cc03d`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `015174d111b3622cf41ce3eb00ff7842a3a21951f7496842aaf999ddd6ed9f26`.
 #pragma once
 
 #include <cstdint>
@@ -17,8 +17,8 @@ struct Link3D {
     static constexpr std::uint64_t kType = HAYLEN_NAVIGATION3D_LINK3D_TYPE;
     static constexpr std::string_view kTypeName = "haylen.navigation3d.Link3D";
 
-    haylen::math::Vec3 start{};
-    haylen::math::Vec3 end{};
+    haylen::math::Vec3 from{};
+    haylen::math::Vec3 to{};
     float radius{};
     bool bidirectional{};
     LinkKind3D kind{};
@@ -29,8 +29,8 @@ struct Link3D {
         HaylenNavigation3DLink3D result{};
         result.header.type = kType;
         result.header.next = value.next;
-        result.start = haylen::core::ContractValues::toC(value.start);
-        result.end = haylen::core::ContractValues::toC(value.end);
+        result.from = haylen::core::ContractValues::toC(value.from);
+        result.to = haylen::core::ContractValues::toC(value.to);
         result.radius = value.radius;
         result.bidirectional = value.bidirectional;
         result.kind = static_cast<std::uint32_t>(value.kind);
@@ -39,8 +39,8 @@ struct Link3D {
     }
     [[nodiscard]] static Link3D fromC(const HaylenNavigation3DLink3D& value) noexcept {
         Link3D result;
-        result.start = haylen::core::ContractValues::fromC(value.start);
-        result.end = haylen::core::ContractValues::fromC(value.end);
+        result.from = haylen::core::ContractValues::fromC(value.from);
+        result.to = haylen::core::ContractValues::fromC(value.to);
         result.radius = value.radius;
         result.bidirectional = value.bidirectional;
         result.kind = static_cast<LinkKind3D>(value.kind);

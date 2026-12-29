@@ -94,8 +94,8 @@ class Crowd3D final : public std::enable_shared_from_this<Crowd3D> {
         AgentId agent = 0;
         std::uint32_t link = 0;
         NavLink3D::Kind kind = NavLink3D::Kind::Jump;
-        math::Vec3 start;
-        math::Vec3 end;
+        math::Vec3 from;
+        math::Vec3 to;
     };
 
     static constexpr std::size_t kMaxAgents = 65535;

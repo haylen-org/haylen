@@ -150,7 +150,7 @@ TEST_P(GpuDebugDrawing3DTest, DrawsTheMeshAndTheAgentsOfTheNavigation) {
     navigation3d::NavMeshSettings3D meshSettings;
     meshSettings.agentRadius = 0.4F;
     const auto mesh = std::make_shared<navigation3d::NavMesh3D>(navigation3d::NavMesh3D::build(*navigation.getBackends().getSelected(), source, meshSettings));
-    static_cast<void>(mesh->addLink({.start = {-1.5F, 0.0F, 0.0F}, .end = {1.5F, 0.0F, 0.0F}, .bidirectional = false}));
+    static_cast<void>(mesh->addLink({.from = {-1.5F, 0.0F, 0.0F}, .to = {1.5F, 0.0F, 0.0F}, .bidirectional = false}));
 
     const auto crowd = std::make_shared<navigation3d::Crowd3D>(*mesh);
     const navigation3d::Crowd3D::AgentId walking = crowd->addAgent({.position = {-3.0F, 0.0F, -3.0F}, .radius = 0.4F});

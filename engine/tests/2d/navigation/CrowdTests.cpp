@@ -179,9 +179,9 @@ TEST_F(Crowd2DTest, CrossesLinksByTheirKindAndReportsEachEntry) {
     SourceGeometry2D source;
     source.addBox({-110.0F, 0.0F}, {100.0F, 200.0F});
     source.addBox({110.0F, 0.0F}, {100.0F, 200.0F});
-    source.addLink({.start = {-15.0F, -100.0F}, .end = {15.0F, -100.0F}, .kind = NavLink2D::Kind::Teleport});
-    source.addLink({.start = {-15.0F, 0.0F}, .end = {15.0F, 0.0F}, .kind = NavLink2D::Kind::Ladder});
-    source.addLink({.start = {-15.0F, 100.0F}, .end = {15.0F, 100.0F}, .kind = NavLink2D::Kind::Jump});
+    source.addLink({.from = {-15.0F, -100.0F}, .to = {15.0F, -100.0F}, .kind = NavLink2D::Kind::Teleport});
+    source.addLink({.from = {-15.0F, 0.0F}, .to = {15.0F, 0.0F}, .kind = NavLink2D::Kind::Ladder});
+    source.addLink({.from = {-15.0F, 100.0F}, .to = {15.0F, 100.0F}, .kind = NavLink2D::Kind::Jump});
     const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, NavMeshSettings2D{});
     Crowd2D crowd(mesh);
 
@@ -224,7 +224,7 @@ TEST_F(Crowd2DTest, TakesATargetWhileItCrossesALink) {
     SourceGeometry2D source;
     source.addBox({-200.0F, 0.0F}, {100.0F, 100.0F});
     source.addBox({200.0F, 0.0F}, {100.0F, 100.0F});
-    source.addLink({.start = {-105.0F, 0.0F}, .end = {105.0F, 0.0F}, .kind = NavLink2D::Kind::Jump});
+    source.addLink({.from = {-105.0F, 0.0F}, .to = {105.0F, 0.0F}, .kind = NavLink2D::Kind::Jump});
     const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, NavMeshSettings2D{});
     Crowd2D crowd(mesh, {.maxAgentRadius = 4.0F});
     const Crowd2D::AgentId id = crowd.addAgent({.position = {-120.0F, 0.0F}, .radius = 4.0F});

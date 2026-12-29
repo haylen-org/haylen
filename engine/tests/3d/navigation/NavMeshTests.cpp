@@ -278,7 +278,7 @@ TEST_F(NavMesh3DTest, BakesOnlyTheFloorsWithinTheHeightOfItsBounds) {
 
 TEST_F(NavMesh3DTest, WritesAndReadsBackTheSameMesh) {
     SourceGeometry3D source = splitRoom(2.0F);
-    source.addLink({.start = {-5.0F, 0.0F, -5.0F}, .end = {5.0F, 0.0F, -5.0F}, .kind = NavLink3D::Kind::Teleport});
+    source.addLink({.from = {-5.0F, 0.0F, -5.0F}, .to = {5.0F, 0.0F, -5.0F}, .kind = NavLink3D::Kind::Teleport});
     const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings());
     const std::vector<std::uint8_t> bytes = mesh.encode();
 
@@ -545,7 +545,7 @@ TEST_F(NavMesh3DTest, CrossesAGapByALinkThatGoesOneWay) {
     SourceGeometry3D source;
     addFloor(source, 30.0F);
     addWall(source, {0.0F, 1.5F, 0.0F}, {0.25F, 1.5F, 15.0F});
-    source.addLink({.start = {-1.0F, 0.0F, 0.0F}, .end = {1.0F, 0.0F, 0.0F}, .bidirectional = false, .kind = NavLink3D::Kind::Jump});
+    source.addLink({.from = {-1.0F, 0.0F, 0.0F}, .to = {1.0F, 0.0F, 0.0F}, .bidirectional = false, .kind = NavLink3D::Kind::Jump});
     const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings());
 
     const NavMesh3D::Path forward = mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F});
@@ -563,7 +563,7 @@ TEST_F(NavMesh3DTest, AddsAndRemovesLinksAtRunTime) {
     NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings());
     ASSERT_EQ(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F}).status, NavMesh3D::Path::Status::Partial);
 
-    const std::uint32_t ladder = mesh.addLink({.start = {-1.0F, 0.0F, 3.0F}, .end = {1.0F, 0.0F, 3.0F}, .kind = NavLink3D::Kind::Ladder});
+    const std::uint32_t ladder = mesh.addLink({.from = {-1.0F, 0.0F, 3.0F}, .to = {1.0F, 0.0F, 3.0F}, .kind = NavLink3D::Kind::Ladder});
     mesh.update(nullptr);
     EXPECT_EQ(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F}).status, NavMesh3D::Path::Status::Complete);
     EXPECT_EQ(mesh.getLink(ladder)->kind, NavLink3D::Kind::Ladder);

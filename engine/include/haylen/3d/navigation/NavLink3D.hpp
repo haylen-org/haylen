@@ -13,7 +13,7 @@
 
 namespace haylen::navigation3d {
 
-// A way across a gap that the mesh does not cover, from `start` to `end`, such as a jump down a ledge, a ladder or a teleporter. Each end joins the mesh within `radius` of it, a link that is not `bidirectional` goes from its start to its end only, and its `area` gives it the cost that a query filter sets for that area. The `kind` tells a crowd how its agents cross it.
+// A way across a gap that the mesh does not cover, from `from` to `to`, such as a jump down a ledge, a ladder or a teleporter. Each end joins the mesh within `radius` of it, a link that is not `bidirectional` goes from its start to its end only, and its `area` gives it the cost that a query filter sets for that area. The `kind` tells a crowd how its agents cross it.
 struct NavLink3D {
     enum class Kind : std::uint8_t {
         Jump,
@@ -21,8 +21,8 @@ struct NavLink3D {
         Teleport,
     };
 
-    math::Vec3 start;
-    math::Vec3 end;
+    math::Vec3 from;
+    math::Vec3 to;
     float radius = 0.5F;
     bool bidirectional = true;
     Kind kind = Kind::Jump;
