@@ -26054,7 +26054,7 @@ Achado pela comparação passo a passo, ainda sem uma prova: o perfil móvel hoj
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** Cada app do Windows leva os arquivos do C++, a verificação diz o nome do que falta, uma versão sobre a outra deixa só os arquivos da última, e uma imagem no `haylen.json` faz os ícones de todas as plataformas. O `app package` fez um `dmg` de 32,2 MB que monta e passa na verificação da assinatura. Falta ver a janela de um app num Windows limpo com área de trabalho e a do `dmg` num Mac, fazer o `pkg` e o `ipa` com os certificados do Paulo, e provar o app do Linux em sistemas antigos, cujo commit ficou fora.
+- **Progress:** Cada app do Windows leva os arquivos do C++, a verificação diz o nome do que falta, uma versão sobre a outra deixa só os arquivos da última, uma imagem no `haylen.json` faz os ícones de todas as plataformas, e o `app package` fez um `dmg` que monta. No Linux, os programas de hoje só abrem num sistema de 2026, e a forma nova abre a partir de 2018: um app rodou nela no próprio sistema antigo. Faltam uma linha no Varn para essa forma entrar, a janela num Windows limpo e a do `dmg`.
 - **Parent:** [KB-871](#kb-871)
 
 #### Description
