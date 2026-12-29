@@ -34,12 +34,14 @@
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass2D.hpp"
 #include "haylen/2d/graphics/Material2D.hpp"
+#include "haylen/2d/graphics/Path2D.hpp"
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
 #include "haylen/2d/graphics/PostProcess2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/2d/graphics/SpriteData2D.hpp"
 #include "haylen/2d/graphics/SpriteInstance2D.hpp"
+#include "haylen/2d/graphics/Stroke2D.hpp"
 #include "haylen/2d/graphics/TileLayer2D.hpp"
 #include "haylen/2d/lighting/Light2D.hpp"
 #include "haylen/2d/lighting/Occluder2D.hpp"
@@ -62,6 +64,8 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/ColorSpace.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/RoundedPolygon2D.hpp"
 #include "haylen/math/Transform2D.hpp"
@@ -420,6 +424,40 @@ TEST_P(GpuRenderer2DTest, DrawsShapes) {
         const std::array<math::Vec2, 5> star{{{76.0F, 84.0F}, {92.0F, 120.0F}, {58.0F, 98.0F}, {94.0F, 98.0F}, {60.0F, 120.0F}}};
         renderer.drawPolygon(star, math::Color::fromHex(0xF5D547CCU));
         renderer.drawLine({100.0F, 86.0F}, {124.0F, 122.0F}, 2.0F, math::Color::fromHex(0x5BC0BEFFU));
+    });
+    // clang-format on
+}
+
+// Paths fill by both rules and stroke with their curves smooth and their edges one pixel wide at scales on a step of the triangles that a fill keeps and between two steps.
+TEST_P(GpuRenderer2DTest, DrawsPathsAtEveryScale) {
+    // clang-format off
+    expectScene("paths", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        graphics2d::Path2D star;
+        for (int point = 0; point < 5; ++point) {
+            const math::Vec2 corner = math::Vec2::fromAngle(static_cast<float>(point) * 2.0F * math::Math::kTau / 5.0F - math::Math::kHalfPi) * 20.0F;
+            point == 0 ? star.moveTo(corner) : star.lineTo(corner);
+        }
+
+        star.close();
+        graphics2d::Path2D leaf;
+        leaf.moveTo({-18.0F, 0.0F});
+        leaf.cubicTo({-8.0F, -20.0F}, {10.0F, -16.0F}, {18.0F, 0.0F});
+        leaf.quadraticTo({2.0F, 22.0F}, {-18.0F, 0.0F});
+        leaf.close();
+        leaf.arc({0.0F, 1.0F}, 5.0F, 0.0F, math::Math::kTau);
+        leaf.close();
+
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromRgba8(24, 28, 40)});
+        const std::array<float, 3> scales{1.0F, 0.83F, 1.37F};
+        float x = 22.0F;
+        for (const float scale : scales) {
+            const math::Transform2D upper = math::Transform2D::compose({x, 32.0F}, 0.2F, {scale, scale});
+            const math::Transform2D lower = math::Transform2D::compose({x, 92.0F}, -0.3F, {scale, scale});
+            renderer.fillPath(star, {.color = math::Color::fromRgba8(255, 200, 60), .rule = math::Polygon2D::FillRule::EvenOdd}, {}, upper);
+            renderer.fillPath(leaf, {.color = math::Color::fromRgba8(90, 200, 110), .rule = math::Polygon2D::FillRule::EvenOdd}, {}, lower);
+            renderer.strokePath(leaf, {.width = 2.0F, .color = math::Color::white(), .join = graphics2d::Stroke2D::Join::Round}, {}, lower);
+            x += 40.0F;
+        }
     });
     // clang-format on
 }
