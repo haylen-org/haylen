@@ -31,28 +31,33 @@ class NativeLayerTests: TestProjectCase {
 
     func testATapOnTheWebPageReachesThePlugin() throws {
         expectCheck("The page of the plugin shows in its node")
+        let page = app.webViews.firstMatch
         let button = waitFor(app.webViews.buttons["Tap the page"])
-        // A small screen shows only the first card of the list, so the test scrolls to the page as a person does.
-        if !button.isHittable {
+        // WebKit tells the elements of a page their new place only as a finger scrolls a scroll view of UIKit around the page or as the page changes its size, so the test keeps where the button lies in the page and taps that point of the view, whose own place is right.
+        let place = CGVector(dx: button.frame.midX - page.frame.minX, dy: button.frame.midY - page.frame.minY)
+        // A small screen shows only the first card of the list, so the test scrolls to the page as a person does. The text under the page has no area while it lies out of sight.
+        if waitFor(element("The end of the list")).frame.isEmpty {
             scrollList()
+            scrollList(from: "A web page", by: 80)
         }
+
+        let point = page.coordinate(withNormalizedOffset: .zero).withOffset(place)
 #if os(macOS)
-        button.click()
+        point.click()
 #else
-        button.tap()
+        point.tap()
 #endif
         expectCheck("A tap on a view reaches the plugin", containing: "\"page\"")
         try saveScreenshot("native-layers-page")
     }
 
-    // Scrolls the list by a drag that starts on the title of its first card, a node of the GUI, so it scrolls on every platform.
-    func scrollList() {
-        let title = waitFor(element("The island in a canvas"))
+    // Scrolls the list by a drag that starts on the title of a card, a node of the GUI, so it scrolls on every platform.
+    func scrollList(from card: String = "The island in a canvas", by distance: CGFloat = 160) {
+        let title = waitFor(element(card))
 #if os(macOS)
-        title.scroll(byDeltaX: 0, deltaY: -200)
+        title.scroll(byDeltaX: 0, deltaY: -distance)
 #else
-        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: title.frame.midX, dy: title.frame.midY))
-        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)))
+        drag(title, by: -distance)
 #endif
     }
 }

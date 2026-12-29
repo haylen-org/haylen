@@ -11,9 +11,8 @@ class FormTests: TestProjectCase {
     static let username = "ilha@haylen.dev"
     static let password = "mar-de-ilha"
 
-    // The most saved sign ins that runs which ended half way may have left, and the most screens of the Passwords app between a category and its first screen.
+    // The most saved sign ins that runs which ended half way may have left.
     static let mostEntries = 10
-    static let mostScreens = 5
 
     override var code: String {
         "TXT-019"
@@ -64,89 +63,82 @@ class FormTests: TestProjectCase {
         try saveScreenshot("form-autofilled")
     }
 
-    // Keeps the sign in of the test in the Passwords app, as a person adds a password there by hand.
+    // Keeps the sign in of the test in the Passwords app, as a person adds a password there by hand. The app suggests a password of its own, which the one of the test takes the place of.
     func savePassword() {
         let passwords = Self.passwords
         launchPasswords()
-        waitFor(passwords.buttons["Add"]).tap()
-        typeIntoPasswordsField("Website or Label", Self.website)
-        typeIntoPasswordsField("User Name", Self.username)
-        typeIntoPasswordsField("Password", Self.password)
-        waitFor(passwords.buttons["Save"]).tap()
+        waitFor(passwords.buttons["NewPasswordButton"]).tap()
+        typeIntoPasswordsField("UserNameTextField", Self.username)
+        typeIntoPasswordsField("PasswordTextField", Self.password)
+        typeIntoPasswordsField("WebsiteTextField", Self.website)
+        waitFor(passwords.buttons["SaveButton"]).tap()
         waitFor(passwords.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.username)).firstMatch)
     }
 
     // Removes every password of the website of the test from the Passwords app and from its deleted passwords, so the simulator keeps nothing of the test. It does nothing when the app keeps none.
     func removeSavedPassword() {
-        let passwords = Self.passwords
         launchPasswords()
-        removeEntries(from: "All", buttons: ["Edit", "Delete Password"])
-        removeEntries(from: "Deleted", buttons: ["Delete"])
-        passwords.terminate()
+        removeEntries(from: "AllTile")
+        removeEntries(from: "DeletedTile")
+        Self.passwords.terminate()
     }
 
-    // Launches the Passwords app, and the first time it opens on a simulator closes the welcome that covers its categories and refuses the notifications that it then asks for.
+    // Launches the Passwords app at its categories, and the first time it opens on a simulator closes the welcome that covers them and refuses the notifications that it then asks for. The app opens on the screen it was left on, whose back buttons lead to the categories.
     func launchPasswords() {
         let passwords = Self.passwords
         passwords.launch()
         let welcome = passwords.buttons["Continue"].firstMatch
-        let add = passwords.buttons["Add"].firstMatch
+        let all = passwords.buttons["AllTile"]
+        let back = passwords.navigationBars.buttons["BackButton"]
         waitUntil("The Passwords app shows neither its categories nor its welcome.") {
             if Self.system.alerts.firstMatch.exists {
                 answerAlert(.deny)
             } else if welcome.exists && welcome.isHittable {
                 welcome.tap()
+            } else if back.exists && back.isHittable {
+                back.tap()
             }
-            return !welcome.exists && add.exists && add.isHittable
+            return !welcome.exists && all.exists && all.isHittable
         }
     }
 
-    // Deletes every entry of the test in a category of the Passwords app with the buttons that lead to the deletion of one.
-    func removeEntries(from category: String, buttons: [String]) {
-        openPasswordsCategory(category)
+    // Deletes every entry of the test in a category of the Passwords app, "AllTile" or "DeletedTile", by a swipe over the entry, and goes back to the categories.
+    func removeEntries(from category: String) {
+        let passwords = Self.passwords
+        waitFor(passwords.buttons[category]).tap()
         for _ in 0..<Self.mostEntries {
             guard let entry = savedEntry() else {
-                return
+                break
             }
 
-            entry.tap()
-            for button in buttons {
-                waitFor(Self.passwords.buttons[button]).tap()
-            }
+            entry.swipeLeft()
+            waitFor(passwords.buttons["Delete"].firstMatch).tap()
             confirmDeletion()
         }
         XCTAssertNil(savedEntry(), "The category \"\(category)\" of the Passwords app still holds the sign in of the test after \(Self.mostEntries) of them were deleted.")
-    }
-
-    // Opens a category of the Passwords app, such as "All" or "Deleted", from its first screen, which the back buttons of its navigation lead to.
-    func openPasswordsCategory(_ name: String) {
-        let passwords = Self.passwords
-        let back = passwords.navigationBars.buttons["BackButton"]
-        for _ in 0..<Self.mostScreens where back.exists && back.isHittable {
-            back.tap()
-        }
-        waitFor(passwords.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch).tap()
+        waitFor(passwords.navigationBars.buttons["BackButton"]).tap()
     }
 
     // The entry of the list that shows whose label names the website of the test, or nil once the list shows none.
     func savedEntry() -> XCUIElement? {
-        let entry = Self.passwords.cells.matching(NSPredicate(format: "label CONTAINS %@", Self.website)).firstMatch
+        let entry = Self.passwords.cells.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.website)).firstMatch
         return entry.waitForExistence(timeout: 2) ? entry : nil
     }
 
     // Answers the question of the Passwords app that confirms a deletion and waits until the question leaves.
     func confirmDeletion() {
-        let confirmation = Self.passwords.sheets.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Delete")).firstMatch
+        let confirmation = Self.passwords.buttons["ConfirmationDialogDeleteButton"].firstMatch
         waitFor(confirmation).tap()
         XCTAssertTrue(confirmation.waitForNonExistence(timeout: HaylenUiTestCase.timeout), "The Passwords app keeps asking to delete the password of the test.")
     }
 
-    // Types the text into the field of the new password of the Passwords app that the placeholder or the label names.
-    func typeIntoPasswordsField(_ name: String, _ text: String) {
-        let kinds = [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.secureTextField.rawValue]
-        let field = Self.passwords.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@ AND (placeholderValue ==[c] %@ OR label ==[c] %@)", kinds, name, name)).firstMatch
-        waitFor(field).tap()
-        field.typeText(text)
+    // Types the text into the field of the new password of the Passwords app with the identifier, in place of what the field holds.
+    func typeIntoPasswordsField(_ identifier: String, _ text: String) {
+        let field = waitFor(Self.passwords.textFields[identifier])
+        field.tap()
+        let held = field.value as? String ?? ""
+        let suggested = held == field.placeholderValue ? "" : held
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: suggested.count) + text)
     }
 
     // Taps the return key of the keyboard, which the keyboard names after the return key of the field.

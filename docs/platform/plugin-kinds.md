@@ -170,6 +170,7 @@ Some limits belong to the platforms, and a plugin handles each one as what it is
 | Protected video never becomes a texture. | Every platform | It shows the video in a native view. |
 | An app extension never runs the engine. | Apple platforms, Android | It draws with the frameworks of the system and shares data through an App Group or the storage of the app. |
 | No web view for apps. | tvOS | It leaves `tvos` out. |
+| The elements that a screen reader finds inside a web page stay where the page was when the app moves its view, also in a plain app of UIKit that scrolls a scroll view from code. WebKit hears of the new place only as a finger scrolls a scroll view of UIKit around the page or as the page changes its size, and taps reach the right place all the while. | iOS, iPadOS | It keeps a page that a screen reader reads out of lists that scroll, such as on a screen of its own. |
 | No executable memory for apps. | iOS, iPadOS, tvOS, visionOS | A language runtime compiles ahead of time or interprets. |
 | No instant apps. | Android | It delivers content through asset packs of an installed app. |
 | Prompts, pickers, share sheets and fullscreen only after a gesture. | Web | It lists the methods in `userActivation`. |
