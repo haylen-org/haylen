@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 555 of the contract.
+The engine follows version 556 of the contract.
 
 ## The context ai
 
@@ -461,8 +461,8 @@ Where the clip that plays stands.
 | Field | Type | Description |
 | --- | --- | --- |
 | `time` | `f64` | The time in the clip, in seconds, whose share of one pass a blend space carries to the clip of the direction it changes to. |
-| `elapsed` | `f64` | The seconds of the clip that played since it started, which keep growing past the ends of a clip that loops and which the exit times of transitions measure. |
-| `cycleDuration` | `f32` | The seconds of one pass of the clip, which exit times are shares of, or 0 while no clip plays. |
+| `elapsed` | `f64` | The seconds of the clip that played since it started, which keep growing past the ends of a clip that loops and which the exit shares of transitions measure. |
+| `cycleDuration` | `f32` | The seconds of one pass of the clip, which exit shares are shares of, or 0 while no clip plays. |
 
 #### The struct `StateGraphTarget.Play` of animation
 
@@ -592,7 +592,7 @@ In Lua: Scripts make players with `graph:newPlayer` of a `StateGraph` of `haylen
 | `trigger(player: handle<StateGraphPlayer>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Fires a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks or that is no trigger. |
 | `update(player: handle<StateGraphPlayer>, deltaSeconds: f32)` | Nothing | `frame` | `stale`, `failed` | Takes at most one transition, whose condition holds or that a way leads through, turns a blend space to its vector and blends the clips of a tree. Fails with `failed` for a listener that fails and for a character that is gone, such as an animator whose node was removed or a sprite that left its batch. |
 | `enter(player: handle<StateGraphPlayer>, state: string)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Enters a state at once, from its start, whatever the transitions say. Fails with `invalid` for a state that the graph lacks, and with `failed` as `update` does. |
-| `travel(player: handle<StateGraphPlayer>, state: string)` | Nothing | `frame` | `invalid`, `stale` | Moves toward a state along the fewest transitions, one in each update once the exit time of its state passed, whatever their conditions say. Fails with `invalid` for a state that the graph lacks or that no transitions lead to. |
+| `travel(player: handle<StateGraphPlayer>, state: string)` | Nothing | `frame` | `invalid`, `stale` | Moves toward a state along the fewest transitions, one in each update once the exit share of its state played, whatever their conditions say. Fails with `invalid` for a state that the graph lacks or that no transitions lead to. |
 | `getState(player: handle<StateGraphPlayer>)` | `struct<State>` | `frame` | `stale` | Returns where a player stands, whose texts are valid until the player moves. |
 | `listen(player: handle<StateGraphPlayer>, event: enum<Event>, heard: callback<Moment>, owner: owner)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Calls a listener on every event of a kind of a player, inside the call that moves it, until the player is gone or the owner ends. An error of the listener reaches the caller that moves the player. |
 | `getInstance(player: handle<StateGraphPlayer>)` | `instance` | `frame` | `stale` | Returns a player as an object of the registered type `StateGraphPlayer`, which an event, a result of a method or a value of a module hands to scripts, where it is the `StateGraphPlayer` of `haylen.animation`. The object is valid while the handle is. |

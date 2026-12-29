@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `fb0aad643740852669975828f1b5fe59286febdc302cf470cb1fbaffff6b411b`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `53774bc169f4c4b4ad263451c179da623b95011d4556c3747e31adf1ba29d1b8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -278,7 +278,7 @@ typedef struct HaylenAnimationStateGraphPlayersTable {
     HaylenResult (*update)(void* self, HaylenHandle player, float deltaSeconds, HaylenError* error);
     // Enters a state at once, from its start, whatever the transitions say. Fails with `invalid` for a state that the graph lacks, and with `failed` as `update` does.
     HaylenResult (*enter)(void* self, HaylenHandle player, HaylenString state, HaylenError* error);
-    // Moves toward a state along the fewest transitions, one in each update once the exit time of its state passed, whatever their conditions say. Fails with `invalid` for a state that the graph lacks or that no transitions lead to.
+    // Moves toward a state along the fewest transitions, one in each update once the exit share of its state played, whatever their conditions say. Fails with `invalid` for a state that the graph lacks or that no transitions lead to.
     HaylenResult (*travel)(void* self, HaylenHandle player, HaylenString state, HaylenError* error);
     // Returns where a player stands, whose texts are valid until the player moves.
     HaylenResult (*getState)(void* self, HaylenHandle player, HaylenAnimationStateGraphPlayersState* result, HaylenError* error);

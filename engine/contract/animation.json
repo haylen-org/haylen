@@ -203,8 +203,8 @@
           "documentation": "Where the clip that plays stands.",
           "fields": [
             {"name": "time", "type": "f64", "documentation": "The time in the clip, in seconds, whose share of one pass a blend space carries to the clip of the direction it changes to."},
-            {"name": "elapsed", "type": "f64", "documentation": "The seconds of the clip that played since it started, which keep growing past the ends of a clip that loops and which the exit times of transitions measure."},
-            {"name": "cycleDuration", "type": "f32", "documentation": "The seconds of one pass of the clip, which exit times are shares of, or 0 while no clip plays."}
+            {"name": "elapsed", "type": "f64", "documentation": "The seconds of the clip that played since it started, which keep growing past the ends of a clip that loops and which the exit shares of transitions measure."},
+            {"name": "cycleDuration", "type": "f32", "documentation": "The seconds of one pass of the clip, which exit shares are shares of, or 0 while no clip plays."}
           ]
         },
         {
@@ -595,7 +595,7 @@
         },
         {
           "name": "travel",
-          "documentation": "Moves toward a state along the fewest transitions, one in each update once the exit time of its state passed, whatever their conditions say. Fails with `invalid` for a state that the graph lacks or that no transitions lead to.",
+          "documentation": "Moves toward a state along the fewest transitions, one in each update once the exit share of its state played, whatever their conditions say. Fails with `invalid` for a state that the graph lacks or that no transitions lead to.",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [

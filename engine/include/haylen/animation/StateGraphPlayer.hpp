@@ -44,10 +44,10 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
         // The time in the clip playing, whose share of one pass a blend space carries to the clip of the point it changes to, which a target that counts it past the end of a pass, such as a sprite animator, lets grow.
         [[nodiscard]] virtual double getTime() const = 0;
 
-        // The seconds of the clip playing that played since it started, which keep growing past the ends of a clip that loops, and which exit times measure.
+        // The seconds of the clip playing that played since it started, which keep growing past the ends of a clip that loops, and which exit shares measure.
         [[nodiscard]] virtual double getElapsed() const = 0;
 
-        // The seconds of one pass of the clip playing, which exit times are shares of.
+        // The seconds of one pass of the clip playing, which exit shares are shares of.
         [[nodiscard]] virtual float getCycleDuration() const = 0;
 
         // Plays a clip in a loop from a share of one pass, 0 at its start and past 1 for a blend space whose target counts its passes, crossfading from the clip before as the fade says where the target blends clips.
@@ -75,7 +75,7 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
     // Enters a state, or the initial state of a machine, at once, from its start, and ends a way that `travel` follows. Throws `std::invalid_argument` for a state the graph lacks, and as `Target::requireCharacter` does.
     void enter(std::string_view state);
 
-    // Moves toward a state, or the initial state of a machine, along the fewest transitions of the graph, taking each one in an update once the exit time of its state passed, whatever its condition says, while the other transitions wait until the player arrives or `enter` ends the way. Throws `std::invalid_argument` for a state the graph lacks or that no transitions lead to.
+    // Moves toward a state, or the initial state of a machine, along the fewest transitions of the graph, taking each one in an update once the exit share of its state played, whatever its condition says, while the other transitions wait until the player arrives or `enter` ends the way. Throws `std::invalid_argument` for a state the graph lacks or that no transitions lead to.
     void travel(std::string_view state);
 
     // Whether the player follows a way that `travel` set.
@@ -128,7 +128,7 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
     void playState(double share, const StateGraph::Fade& with);
     void enterState(std::size_t state, const StateGraph::Fade& with);
 
-    // The seconds that the state played and the seconds of one pass of its clip, the heaviest clip of a tree, which exit times measure.
+    // The seconds that the state played and the seconds of one pass of its clip, the heaviest clip of a tree, which exit shares measure.
     [[nodiscard]] double getPlayed(const StateGraph::State& state) const;
     [[nodiscard]] float getCycle(const StateGraph::State& state) const;
     [[nodiscard]] bool hasPlayed(const StateGraph::Transition& transition) const;

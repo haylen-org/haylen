@@ -39,7 +39,7 @@ function BlendTrees.graph()
         initial = 'ground',
         transitions = {
             {from = 'ground', to = 'bow', when = 'bowing', fade = 0.4, priority = 1},
-            {from = 'bow', to = 'ground', atEnd = true, fade = 0.4},
+            {from = 'bow', to = 'ground', exitShare = 1, fade = 0.4},
         },
     })
 end
@@ -154,7 +154,7 @@ function BlendTrees:source()
         "    trees = {gaits = {node = 'blendSpace', by = 'speed', sync = true, points = {{input = 'rest', at = 0}, {input = 'walk', at = 1}, {input = 'run', at = 2}}}},",
         "    states = {ground = {tree = {node = 'oneShot', fire = 'wave', base = {node = 'tree', tree = 'gaits'},",
         "        shot = {node = 'clip', clip = 'wave', mask = {Chest = 0.6, UpperArmR = 1, ForearmR = 1, HandR = 1}}}}, bow = {clip = 'bow'}},",
-        "    transitions = {{from = 'ground', to = 'bow', when = 'bowing', priority = 1}, {from = 'bow', to = 'ground', atEnd = true}},",
+        "    transitions = {{from = 'ground', to = 'bow', when = 'bowing', priority = 1}, {from = 'bow', to = 'ground', exitShare = 1}},",
         '})',
         string.format("player:set('speed', %.1f)  -- player:trigger('wave') waves, player:travel('bow') bows.", self.touring and BlendTrees.tour[self.tourStep].speed or self.speed),
     }

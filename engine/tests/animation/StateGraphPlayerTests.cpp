@@ -148,7 +148,7 @@ TEST_F(StateGraphPlayerTest, CarriesTheTimeOfABlendSpaceAfterMonths) {
 }
 
 TEST_F(StateGraphPlayerTest, WaitsForTheExitTimeOfAClipThatLoops) {
-    const std::shared_ptr<const StateGraph> graph = parse(R"({"states": {"swing": {"clip": "swing"}, "rest": {"clip": "rest"}}, "initial": "swing", "transitions": [{"from": "swing", "to": "rest", "atEnd": true, "fade": 0.2}]})");
+    const std::shared_ptr<const StateGraph> graph = parse(R"({"states": {"swing": {"clip": "swing"}, "rest": {"clip": "rest"}}, "initial": "swing", "transitions": [{"from": "swing", "to": "rest", "exitShare": 1, "fade": 0.2}]})");
     const auto target = std::make_shared<RecordingTarget>();
     StateGraphPlayer player(graph, target);
 
@@ -331,7 +331,7 @@ TEST_F(StateGraphPlayerTest, CountsTheExitTimeOfATreeAtTheSpeedItsClipHad) {
         "parameters": {"pace": 0, "slope": 0},
         "initial": "climb",
         "states": {"climb": {"tree": {"node": "timeScale", "input": "climb", "by": "pace"}}, "rest": {"clip": "rest"}},
-        "transitions": [{"from": "climb", "to": "rest", "atEnd": true, "when": "slope > -0.5"}]
+        "transitions": [{"from": "climb", "to": "rest", "exitShare": 1, "when": "slope > -0.5"}]
     })");
     // clang-format on
     StateGraphPlayer player(graph, std::make_shared<RecordingTarget>());
@@ -379,7 +379,7 @@ TEST_F(StateGraphPlayerTest, TravelsAlongTheFewestTransitionsWhateverTheirCondit
         "initial": "sit",
         "states": {"sit": {"clip": "sit"}, "stand": {"clip": "stand"}, "walk": {"clip": "walk"}, "wave": {"clip": "wave"}},
         "transitions": [
-            {"from": "sit", "to": "stand", "when": "go", "atEnd": true},
+            {"from": "sit", "to": "stand", "when": "go", "exitShare": 1},
             {"from": "stand", "to": "walk", "when": "go"},
             {"from": "stand", "to": "wave", "when": "go"},
             {"from": "walk", "to": "sit", "when": "go"}

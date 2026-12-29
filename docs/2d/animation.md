@@ -222,7 +222,7 @@ local graph = animation.newStateGraph({
         {from = 'idle', to = 'run', when = 'speed > 0.1'},
         {from = 'run', to = 'idle', when = 'speed <= 0.1'},
         {from = 'any', to = 'slash', when = 'attack'},
-        {from = 'slash', to = 'idle', atEnd = true},
+        {from = 'slash', to = 'idle', exitShare = 1},
     },
 })
 local atlas = assets.load('units/hero.json', 'spriteAtlas2d')

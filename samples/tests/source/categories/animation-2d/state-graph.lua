@@ -52,7 +52,7 @@ StateGraph.graph = {
     },
     transitions = {
         {from = 'any', to = 'attack', when = 'attack'},
-        {from = 'attack', to = 'idle', atEnd = true},
+        {from = 'attack', to = 'idle', exitShare = 1},
         {from = 'idle', to = 'run', when = 'speed > 0.2'},
         {from = 'run', to = 'idle', when = 'speed <= 0.2'},
     },

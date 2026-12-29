@@ -72,7 +72,7 @@ A state graph description is a table, or a JSON file with the same keys, that [`
 | `trees` | Named [blend trees](#blend-tree-nodes) by name, which the nodes `{node = 'tree', tree = '<name>'}` of the trees of states take in, so many states share one tree. |
 | `states` | States by name. A name is not empty, holds no `/` and is not `'any'`. Each state has one of these: `clip`, the clip it plays, the `points` of a blend space, a list of two points or more that each have `clip` and `at`, a vector that points away from zero, with `by`, the vector parameter whose direction picks the point, `tree`, a [blend tree](#blend-tree-nodes) that mixes clips, or `machine`, a machine of states of its own with `states`, `initial` and `transitions`, whose states the graph names as `'<machine>/<state>'`. |
 | `initial` | The state a player starts in, or the first state by name without one. The name of a machine starts in the initial state of that machine. |
-| `transitions` | A list of transitions. Each has `to`, the state it enters, or a machine, which enters its initial state, `from`, a state, a machine, which stands for every state inside it, or `'any'` (the default) for every other state of the machine of the transition, `when`, a condition, `exitTime`, the share of one pass of the clip of the state that must have played (`0` by default), `atEnd = true`, which is an exit time of 1, `fade`, the seconds a target that blends clips crossfades, `curve`, the [easing](tween.md#easing) that the share of the new clip follows through the fade (`'linear'` by default), `sync`, which starts the new clip at the share of one pass that the clip before reached and keeps the clip before at the share of the new one until the fade ends, so a walk turns into a run in step (`false` by default), and `priority`, a whole number. A player tries the transitions of the higher priority first (`0` by default), the transitions of an outer machine before those of a machine inside it among one priority, and the order of the description among the rest. |
+| `transitions` | A list of transitions. Each has `to`, the state it enters, or a machine, which enters its initial state, `from`, a state, a machine, which stands for every state inside it, or `'any'` (the default) for every other state of the machine of the transition, `when`, a condition, `exitShare`, the share of one pass of the clip of the state that must have played (`0` by default), where `1` waits for the end of the clip, `fade`, the seconds a target that blends clips crossfades, `curve`, the [easing](tween.md#easing) that the share of the new clip follows through the fade (`'linear'` by default), `sync`, which starts the new clip at the share of one pass that the clip before reached and keeps the clip before at the share of the new one until the fade ends, so a walk turns into a run in step (`false` by default), and `priority`, a whole number. A player tries the transitions of the higher priority first (`0` by default), the transitions of an outer machine before those of a machine inside it among one priority, and the order of the description among the rest. |
 
 A condition compares parameters and numbers, such as `-0.5`, with `==`, `~=` (or `!=`), `<`, `<=`, `>` and `>=`. It reads a boolean or a trigger alone, reads the parts of a vector as `name.x` and `name.y`, takes the words `true` and `false`, and joins terms with `and`, `or`, `not` and parentheses, such as `'speed > 0.1 and not crouching'`.
 
@@ -86,9 +86,9 @@ A condition compares parameters and numbers, such as `-0.5`, with `==`, `~=` (or
     },
     "transitions": [
         {"from": "idle", "to": "walk", "when": "moving"},
-        {"from": "walk", "to": "idle", "when": "not moving", "exitTime": 0.5},
+        {"from": "walk", "to": "idle", "when": "not moving", "exitShare": 0.5},
         {"from": "idle", "to": "wave", "when": "wave"},
-        {"from": "wave", "to": "idle", "atEnd": true}
+        {"from": "wave", "to": "idle", "exitShare": 1}
     ]
 }
 ```
@@ -146,7 +146,7 @@ local graph = animation.newStateGraph({
         {from = 'idle', to = 'run', when = 'speed > 0.1', fade = 0.2, curve = 'sineInOut', sync = true},
         {from = 'run', to = 'idle', when = 'speed <= 0.1'},
         {to = 'jump', when = 'jump'},
-        {from = 'jump', to = 'idle', atEnd = true, fade = 0.1},
+        {from = 'jump', to = 'idle', exitShare = 1, fade = 0.1},
     },
 })
 local villager = animation.newStateGraph('animation/villager.animgraph')
@@ -202,7 +202,7 @@ A `StateGraphPlayer` keeps the parameter values and the state of one character. 
 | --- | --- | --- | --- |
 | `state` | string | read | The current state. |
 | `stateTime` | number | read | The time the state has lasted, from the `dt` of the updates. |
-| `clip` | string | read | The clip the state plays, the one of the current point in a blend space, or the heaviest clip of a blend tree, which measures its exit times. |
+| `clip` | string | read | The clip the state plays, the one of the current point in a blend space, or the heaviest clip of a blend tree, which measures its exit shares. |
 | `traveling` | boolean | read | Whether the player follows a way that `player:travel` set. |
 
 ### player:set(name, value)
@@ -227,7 +227,7 @@ Enters a state, or the initial state of a machine, at once, from its start, and 
 
 ### player:travel(state)
 
-Moves toward a state, or the initial state of a machine, along the fewest transitions of the graph. Each update takes the next transition of the way once the exit time of its state passed, whatever its condition says, with its fade, while the other transitions wait until the player arrives, and `player:enter` ends the way. A state the graph lacks raises `The state graph has no state "<name>".`, and a state that no transitions lead to raises `No transitions of the state graph lead from the state "<from>" to "<to>".`
+Moves toward a state, or the initial state of a machine, along the fewest transitions of the graph. Each update takes the next transition of the way once the exit share of its state played, whatever its condition says, with its fade, while the other transitions wait until the player arrives, and `player:enter` ends the way. A state the graph lacks raises `The state graph has no state "<name>".`, and a state that no transitions lead to raises `No transitions of the state graph lead from the state "<from>" to "<to>".`
 
 ```lua
 player:travel('ground/crouch')

@@ -367,7 +367,7 @@ class StateGraph::Reader final {
     }
 
     void readTransition(const core::JsonReader& entry, std::size_t machine, const std::string& prefix, std::size_t depth) {
-        entry.requireObject({"from", "to", "when", "exitTime", "atEnd", "fade", "curve", "sync", "priority"});
+        entry.requireObject({"from", "to", "when", "exitShare", "fade", "curve", "sync", "priority"});
         Transition transition{.first = graph.machines[machine].first, .end = graph.machines[machine].end, .fromAny = true};
         if (const std::optional<core::JsonReader> from = entry.find("from"); from && from->readText() != kAnyState) {
             const std::string path = prefix + from->readText();
@@ -390,7 +390,7 @@ class StateGraph::Reader final {
             transition.triggers = std::move(parser.triggers);
         }
 
-        transition.exitTime = entry.readBool("atEnd", false) ? 1.0F : (entry.find("exitTime") ? entry.at("exitTime").readFloat(0.0F, std::numeric_limits<float>::max()) : 0.0F);
+        transition.exitShare = entry.find("exitShare") ? entry.at("exitShare").readFloat(0.0F, std::numeric_limits<float>::max()) : 0.0F;
         transition.fade.seconds = entry.find("fade") ? entry.at("fade").readFloat(0.0F, std::numeric_limits<float>::max()) : 0.0F;
         entry.readInto("curve", transition.fade.curve);
         entry.readInto("sync", transition.fade.sync);

@@ -28,7 +28,7 @@ class StateGraphTest : public ::testing::Test {
             {"from": "any", "to": "fall", "when": "not grounded"},
             {"from": "fall", "to": "idle", "when": "grounded"},
             {"from": "any", "to": "slash", "when": "attack and grounded"},
-            {"from": "slash", "to": "idle", "atEnd": true},
+            {"from": "slash", "to": "idle", "exitShare": 1},
             {"from": "idle", "to": "run", "when": "speed > 0.1"},
             {"from": "run", "to": "idle", "when": "speed <= 0.1 or (facing.x == 0 and facing.y == 0)"}
         ]

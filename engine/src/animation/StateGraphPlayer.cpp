@@ -212,7 +212,7 @@ double StateGraphPlayer::getShare(const StateGraph::State& state) const {
 
 bool StateGraphPlayer::hasPlayed(const StateGraph::Transition& transition) const {
     const StateGraph::State& state = graph->getStates()[current];
-    return transition.exitTime <= 0.0F || getPlayed(state) >= static_cast<double>(transition.exitTime * getCycle(state));
+    return transition.exitShare <= 0.0F || getPlayed(state) >= static_cast<double>(transition.exitShare * getCycle(state));
 }
 
 // A tree state plays no clip of the target, whose leaves `blendTrees` hands it.
@@ -306,7 +306,7 @@ void StateGraphPlayer::update(float deltaSeconds) {
         }
     }
 
-    // A way that `travel` follows takes its next transition once the state played its exit time, and ends when the app enters a state off the way.
+    // A way that `travel` follows takes its next transition once the state played its exit share, and ends when the app enters a state off the way.
     if (!route.empty()) {
         const StateGraph::Transition& next = graph->getTransitions()[route[routeStep]];
         if (!next.leaves(current)) {
@@ -402,7 +402,7 @@ void StateGraphPlayer::blendTrees(float deltaSeconds) {
         }
     }
 
-    // The heaviest clip of the tree that plays names the clip of the player and measures its exit times.
+    // The heaviest clip of the tree that plays names the clip of the player and measures its exit shares.
     const BlendTree::Leaf* lead = nullptr;
     for (std::size_t index = first; index < leaves.size(); ++index) {
         if (!leaves[index].additive && (lead == nullptr || leaves[index].weight > lead->weight)) {

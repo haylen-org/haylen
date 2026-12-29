@@ -45,7 +45,7 @@ The interpolation of a track says how a value runs from one key to the next: `'s
 
 ## The playhead
 
-Every clip player of both dimensions moves its time through one `animation::Playhead`. A playhead moves by an amount that is negative to play backward, wraps or turns at the ends as its loop mode says, and finds the events that the move passed, in the order it passed them. A move far longer than the clip, such as the first update after the app was in the background, finds the events of the last few passes alone, so a long pause never floods the listeners. A playhead counts the seconds it played since it started, past the ends of a looping clip, which the exit times of state graphs measure.
+Every clip player of both dimensions moves its time through one `animation::Playhead`. A playhead moves by an amount that is negative to play backward, wraps or turns at the ends as its loop mode says, and finds the events that the move passed, in the order it passed them. A move far longer than the clip, such as the first update after the app was in the background, finds the events of the last few passes alone, so a long pause never floods the listeners. A playhead counts the seconds it played since it started, past the ends of a looping clip, which the exit shares of state graphs measure.
 
 ## State graphs
 
@@ -105,7 +105,7 @@ scene.push(Field)
 On each update, a player takes at most one transition. It tries the transitions of the higher `priority` first, then the transitions of an outer machine before those of a machine inside it, then the order of the description, and the first one that may fire wins. A transition may fire when:
 
 - It starts from the current state, from a machine that holds it, or from `'any'` state of its machine.
-- Its exit time has passed. The exit time is the share of one pass of the clip of the state that must have played, so an exit time of 2 on a looping clip waits for two passes. With `atEnd = true` the state waits for the end of its clip.
+- Its exit share has played. The key `exitShare` is the share of one pass of the clip of the state that must have played, so `1` waits for the end of the clip, and `2` on a looping clip waits for two passes.
 - Its condition holds. A transition consumes the triggers its condition reads, so one press fires one attack.
 
 Conditions compare parameters with numbers and join them with `and`, `or` and `not`, which the player evaluates in C++ without a call of Lua. The next example sets the parameter `grounded` from a ray that looks for the ground under the feet of a hero, where `player`, `world` and `hero` are the player, the physics world and the body of the scene. A condition that this grammar cannot express, such as whether a ray finds the ground, comes from a source of parameters: a listener of `player:on('update', ...)` that runs at the start of every update and sets a parameter that the condition reads. A source costs one call of Lua for each player in each update, never one for each clip, frame or bone, and it ends with its owner or its connection, so the conditions of the graph stay the fast path.
@@ -149,7 +149,7 @@ animator:addLayer('jog', {clip = 'jog', weight = 0, sync = true})
 
 A blend tree mixes many clips at once from the parameters, such as a walk and a run by the speed, a lean to each side, or a wave over the upper body while the legs walk. A state with a `tree` plays it, and its nodes are clips, blends of two and of three inputs, an additive clip over a base, a one-shot that a trigger fires over a base, a scale and a seek of time, a pick of one input with a crossfade, and blend spaces, whose points stand at numbers on a line or at vectors on a plane, where a Delaunay triangulation joins them into triangles. A named tree of `trees` joins any tree as a subtree, so many states share one locomotion. A one-shot that fires and a pick without `sync` start their clips from the start, or from the end for a clip that plays backward, whether by its own `speed` or by a `timeScale` above it.
 
-Each update, the player evaluates the tree into its leaves, the clips with their weights, and hands them to its target. The target blends the clips that override the pose by their weights, which it sums up for each part of each bone, so a bone that the mask of a node leaves out takes the clips beside it whole instead of a share of the rest pose. The clips that add come after them by their weights. A transition between a clip and a tree crossfades the same way as between two clips: the tree comes in along the curve of the fade while the clip under it keeps the rest of the weight, and a tree that fades out goes on with its own clips until the fade ends. The clips under a node with `sync` keep step: the heaviest leads, the others follow its share of a pass, and only the leader reports its events. The heaviest clip of the tree names the clip of the player and measures its exit times.
+Each update, the player evaluates the tree into its leaves, the clips with their weights, and hands them to its target. The target blends the clips that override the pose by their weights, which it sums up for each part of each bone, so a bone that the mask of a node leaves out takes the clips beside it whole instead of a share of the rest pose. The clips that add come after them by their weights. A transition between a clip and a tree crossfades the same way as between two clips: the tree comes in along the curve of the fade while the clip under it keeps the rest of the weight, and a tree that fades out goes on with its own clips until the fade ends. The clips under a node with `sync` keep step: the heaviest leads, the others follow its share of a pass, and only the leader reports its events. The heaviest clip of the tree names the clip of the player and measures its exit shares.
 
 ```lua
 local animation = require('haylen.animation')
@@ -173,14 +173,14 @@ player:trigger('wave')
 
 A state with a `machine` holds states, an initial state and transitions of its own, so a large graph splits into parts, such as a machine of the ground and a machine of the air. The graph names the states inside a machine by their paths, such as `'ground/idle'`, a transition to a machine enters its initial state, and a transition from a machine leaves every state inside it, so one transition to `fall` serves every state of the ground.
 
-The function `player:travel(state)` moves a character toward a state along the fewest transitions of the graph, such as from sitting to waving through standing, whatever their conditions say. Each update takes the next transition of the way once the exit time of its state passed, with its fade, so the character goes through every state between, and `player:enter` ends the way.
+The function `player:travel(state)` moves a character toward a state along the fewest transitions of the graph, such as from sitting to waving through standing, whatever their conditions say. Each update takes the next transition of the way once the exit share of its state played, with its fade, so the character goes through every state between, and `player:enter` ends the way.
 
 ```lua
 local graph = animation.newStateGraph({
     parameters = {grounded = true},
     initial = 'ground',
     states = {
-        ground = {machine = {initial = 'sit', states = {sit = {clip = 'sit'}, stand = {clip = 'stand'}, wave = {clip = 'wave'}}, transitions = {{from = 'sit', to = 'stand', when = 'false', atEnd = true}, {from = 'stand', to = 'wave', when = 'false'}}}},
+        ground = {machine = {initial = 'sit', states = {sit = {clip = 'sit'}, stand = {clip = 'stand'}, wave = {clip = 'wave'}}, transitions = {{from = 'sit', to = 'stand', when = 'false', exitShare = 1}, {from = 'stand', to = 'wave', when = 'false'}}}},
         fall = {clip = 'fall'},
     },
     transitions = {{from = 'ground', to = 'fall', when = 'not grounded', priority = 1}},
@@ -274,7 +274,7 @@ void StudioPlugin::addWalker(std::uint64_t tree, std::uint64_t node) {
             {"from": "idle", "to": "walk", "when": "speed > 0.1", "fade": 0.2},
             {"from": "walk", "to": "idle", "when": "speed <= 0.1", "fade": 0.2},
             {"from": "any", "to": "jump", "when": "jump", "fade": 0.1},
-            {"from": "jump", "to": "idle", "exitTime": 1}
+            {"from": "jump", "to": "idle", "exitShare": 1}
         ]
     })"});
     walker = haylen::animation3d::Animators3DClient(animatorsObject).makeStateGraphPlayer(tree, node, graph, owner);
@@ -297,7 +297,7 @@ Scripts and plugins share graphs and players. The function `getInstance` of both
 A plugin with a character runtime of its own, such as one that plays the rigs of another format, takes the state graphs of the app too. It implements the interface `StateGraphTarget` for its character and hands it to `makePlayer` of `haylen.animation.StateGraphPlayers`. The player then picks the states, and the plugin plays what the states name:
 
 - The functions `hasClip`, `canBlend` and `getDuration` tell what the character can play. The player asks for every clip of the graph as it starts, so a graph that names a missing clip fails at once with the name.
-- The function `getPlayback` tells where the clip that plays stands, which the exit times of the transitions read.
+- The function `getPlayback` tells where the clip that plays stands, which the exit shares of the transitions read.
 - The function `play` starts the clip of a state in a loop, with the seconds and the curve of its fade.
 - The function `blend` hands over the clips of the [blend trees](#blend-trees) with their weights in every update while a tree plays, and an empty list once the last tree ended. Each clip carries a `key` that stays the same from one update to the next, by which the plugin keeps the time of the clip. A target that shows one clip at a time leaves out `canBlend` and `blend`, and a graph with a blend tree is refused for it.
 

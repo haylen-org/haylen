@@ -105,7 +105,7 @@ class StateGraph final : public assets::SharedAsset<StateGraph> {
         bool sync = false;
     };
 
-    // A transition from the states from `first` to before `end`, which are one state, the states of a machine, or every other state of a machine with `fromAny`, which fires when its condition holds, which is always without a condition, and once the clip of the state has played the exit time, a share of one pass. The transitions of a graph keep the order a player tries them in: the higher priority first, then the transitions of an outer machine, then the order of the description.
+    // A transition from the states from `first` to before `end`, which are one state, the states of a machine, or every other state of a machine with `fromAny`, which fires when its condition holds, which is always without a condition, and once the clip of the state has played the exit share of one pass. The transitions of a graph keep the order a player tries them in: the higher priority first, then the transitions of an outer machine, then the order of the description.
     struct Transition {
         std::size_t first = 0;
         std::size_t end = 0;
@@ -113,7 +113,7 @@ class StateGraph final : public assets::SharedAsset<StateGraph> {
         std::size_t to = 0;
         std::optional<std::size_t> condition{};
         std::vector<std::size_t> triggers{};
-        float exitTime = 0.0F;
+        float exitShare = 0.0F;
         Fade fade{};
         std::int64_t priority = 0;
 
