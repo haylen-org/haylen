@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -44,7 +45,7 @@ class FormattedOutputTest : public MixerFixture {
         }
 
         audio::MixClient mix;
-        bool started = false;
+        std::atomic<bool> started = false;
     };
 
     class FormattedOutput final : public audio::OutputProvider {
@@ -81,7 +82,11 @@ TEST_F(FormattedOutputTest, PlaysTheMixInTheFormatOfTheOutput) {
 
     ASSERT_TRUE(formatted.isOutputAvailable());
     ASSERT_NE(output.playback, nullptr);
-    EXPECT_TRUE(output.playback->started);
+    while (!output.playback->started && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    ASSERT_TRUE(output.playback->started);
     EXPECT_NEAR(formatted.getOutputLatency(), 0.04F, 1e-6F);
 
     // The output reads one sample for each frame of its own format, which the mixer converts the tone to.

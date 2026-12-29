@@ -383,6 +383,7 @@ set(HAYLEN_TEST_SOURCES
   audio/AudioAssetTests.cpp
   audio/AudioCaptureTests.cpp
   audio/AudioEffectTests.cpp
+  audio/AudioClosingTests.cpp
   audio/AudioInterruptionTests.cpp
   audio/AudioOutputTests.cpp
   audio/AudioPauseTests.cpp

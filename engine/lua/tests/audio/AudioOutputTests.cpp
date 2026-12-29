@@ -94,13 +94,15 @@ TEST_F(AudioOutputTest, OpensTheOutputAgainWhenTheSystemResetsItsServices) {
     test::LuaFixture fixture({}, nullptr, {.audioOutput = testOutput});
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return require('haylen.audio').outputAvailable()") == "true"; }));
     const int closed = closedDevices;
+
+    // The new output opens once the one before it closed, so an output that is available tells that the old one is gone.
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::AudioServicesReset});
-    EXPECT_EQ(closedDevices, closed + 1);
     EXPECT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return require('haylen.audio').outputAvailable()") == "true"; }));
+    EXPECT_EQ(closedDevices, closed + 1);
 
     fixture.runLua("require('haylen.audio').restartOutput()");
-    EXPECT_EQ(closedDevices, closed + 2);
     EXPECT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return require('haylen.audio').outputAvailable()") == "true"; }));
+    EXPECT_EQ(closedDevices, closed + 2);
 }
 
 } // namespace haylen::lua::audio

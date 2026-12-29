@@ -27,31 +27,24 @@ Device::~Device() {
     stop();
     disconnect();
 
-    if (opening == nullptr) {
-        return;
+    if (opening != nullptr) {
+        thread.post([given = std::move(opening)] { close(*given); });
     }
 
-    // The thread that still opens the device closes it once the system answers.
-    const std::scoped_lock lock(opening->mutex);
-    opening->abandoned = true;
-    if (opening->finished) {
-        close(*opening);
+    if (!thread.finish(kCloseSeconds)) {
+        core::Log::warning("The system did not close the audio output in time, so it closes once the system answers.");
     }
 }
 
-void Device::start(ma_engine& source, TapSet& taps) {
-    shared->taps = &taps;
-    shared->engine.store(&source, std::memory_order_release);
+void Device::start(ma_engine& source, TapSet& listeners) {
+    engine = &source;
+    taps = &listeners;
     apply();
 }
 
 void Device::stop() noexcept {
-    if (started) {
-        ma_device_stop(&connection->device);
-        started = false;
-    }
-
-    shared->engine.store(nullptr, std::memory_order_release);
+    pause();
+    engine = nullptr;
     running = false;
     advancing = false;
 }
@@ -103,6 +96,7 @@ void Device::restart() {
 }
 
 void Device::update(float deltaSeconds) {
+    checkStart();
     checkFailure();
     checkRoute();
     checkInterruption();
@@ -124,6 +118,18 @@ void Device::update(float deltaSeconds) {
         }
     }
     take();
+}
+
+// The system may refuse to start an output that it opened, such as during a call.
+void Device::checkStart() {
+    if (!started) {
+        return;
+    }
+
+    if (const ma_result result = *startResult; result != MA_SUCCESS) {
+        pause();
+        core::Log::warning("The audio output could not start, so the app runs without sound until it resumes again. {}", describe(toProblem(result)));
+    }
 }
 
 // An output that failed after it opened leaves the app without sound, as one that the system refuses while it opens does, until the output opens again, once its route moves or the app comes back.
@@ -230,11 +236,14 @@ std::vector<Mixer::DeviceEvent> Device::takeEvents() {
 void Device::onData(ma_device* playback, void* output, const void*, ma_uint32 frames) {
     // clang-format off
     platform::BoundaryGuard::runRealtime(__func__, [&] {
-        const Shared& target = *static_cast<Connection*>(playback->pUserData)->shared;
-        ma_engine* source = target.engine.load(std::memory_order_acquire);
+        Connection& target = *static_cast<Connection*>(playback->pUserData);
+        const Reading reading(target);
+        ma_engine* source = target.engine;
         if (source != nullptr) {
             ma_engine_read_pcm_frames(source, output, frames, nullptr);
             target.taps->deliver(static_cast<const float*>(output), frames);
+        } else {
+            std::fill_n(static_cast<float*>(output), static_cast<std::size_t>(frames) * playback->playback.channels, 0.0F);
         }
     });
     // clang-format on
@@ -270,9 +279,6 @@ void Device::open(Connection& target, const Mixer::Setup& setup) {
     target.finished = true;
     target.opened = !refusal;
     target.refusal = std::move(refusal);
-    if (target.abandoned) {
-        close(target);
-    }
 }
 
 std::optional<Device::Refusal> Device::initialize(Connection& target, const Mixer::Setup& setup) {
@@ -418,11 +424,24 @@ float Device::getLatency() const noexcept {
     return rate > 0 ? static_cast<float>(device.playback.internalPeriodSizeInFrames * device.playback.internalPeriods) / static_cast<float>(rate) : 0.0F;
 }
 
+ma_result Device::startOutput(Connection& target) noexcept {
+    const ma_result result = ma_device_start(&target.device);
+    target.playing = result == MA_SUCCESS;
+    return result;
+}
+
+void Device::stopOutput(Connection& target) noexcept {
+    if (std::exchange(target.playing, false)) {
+        ma_device_stop(&target.device);
+    }
+}
+
 void Device::close(Connection& target) noexcept {
     if (!target.opened) {
         return;
     }
 
+    stopOutput(target);
     ma_device_uninit(&target.device);
     ma_context_uninit(&target.context);
     target.opened = false;
@@ -437,14 +456,10 @@ void Device::connect(bool warn) {
     warnRefusal = warn;
     warnedWaiting = false;
 
-    // A platform without threads besides the one of the frames, such as a page, opens the device on that thread, where it never blocks.
+    thread.post([next, options = setup] { open(*next, options); });
     if (!port::Contract::hasThreads()) {
-        open(*next, setup);
         take();
-        return;
     }
-
-    std::thread([next, options = setup] { open(*next, options); }).detach();
 }
 
 void Device::take() {
@@ -480,19 +495,36 @@ void Device::disconnect() noexcept {
         return;
     }
 
-    if (started) {
-        ma_device_stop(&connection->device);
-        started = false;
+    pause();
+    thread.post([given = std::move(connection)] { close(*given); });
+    connection = nullptr;
+    reported.reset();
+}
+
+void Device::play() {
+    connection->taps = taps;
+    connection->engine = engine;
+    started = true;
+    startResult = std::make_shared<std::atomic<ma_result>>(MA_SUCCESS);
+    thread.post([target = connection, result = startResult] { *result = startOutput(*target); });
+}
+
+// The audio thread mixes one block at most between the end of the loan and the end of this wait.
+void Device::pause() noexcept {
+    if (!std::exchange(started, false)) {
+        return;
     }
 
-    close(*connection);
-    connection.reset();
-    reported.reset();
+    connection->engine = nullptr;
+    while (connection->reading) {
+        std::this_thread::yield();
+    }
+
+    thread.post([target = connection] { stopOutput(*target); });
 }
 
 // A device that plays other channels than the engine mixes waits until the mix takes its layout.
 void Device::apply() {
-    ma_engine* engine = shared->engine.load(std::memory_order_acquire);
     advancing = engine != nullptr && !suspended;
     running = advancing && !interrupted;
     const bool matches = connection != nullptr && engine != nullptr && ma_engine_get_channels(engine) == connection->device.playback.channels;
@@ -500,18 +532,11 @@ void Device::apply() {
         return;
     }
 
-    if (!running) {
-        ma_device_stop(&connection->device);
-        started = false;
-        return;
+    if (running) {
+        play();
+    } else {
+        pause();
     }
-
-    if (const ma_result result = ma_device_start(&connection->device); result != MA_SUCCESS) {
-        core::Log::warning("The audio output could not start, so the app runs without sound until it resumes again. {}", describe(toProblem(result)));
-        return;
-    }
-
-    started = true;
 }
 
 } // namespace haylen::audio

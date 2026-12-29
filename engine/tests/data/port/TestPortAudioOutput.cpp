@@ -19,6 +19,7 @@ std::uint32_t TestPortAudioOutput::getRouteChanges() noexcept {
 }
 
 void TestPortAudioOutput::play() {
+    const std::scoped_lock lock(mutex);
     if (playing == nullptr) {
         return;
     }
@@ -31,10 +32,12 @@ audio::PlaybackClient::Format TestPortAudioOutput::TestPortPlayback::getFormat()
 }
 
 void TestPortAudioOutput::TestPortPlayback::start() noexcept {
+    const std::scoped_lock lock(owner.mutex);
     owner.playing = this;
 }
 
 void TestPortAudioOutput::TestPortPlayback::stop() noexcept {
+    const std::scoped_lock lock(owner.mutex);
     if (owner.playing == this) {
         owner.playing = nullptr;
     }

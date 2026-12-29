@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <mutex>
 #include <string_view>
 
 #include "haylen/audio/MixClient.hpp"
@@ -29,7 +30,7 @@ class TestPortAudioOutput final : public audio::OutputProvider {
     }
 
   private:
-    // The one playback of the output, which the mixer starts and stops on the frame thread.
+    // The one playback of the output, which the mixer starts, stops and releases on the thread of its outputs while the run loop reads it on the frame thread.
     class TestPortPlayback final : public audio::PlaybackProvider {
       public:
         TestPortPlayback(TestPortAudioOutput& value, audio::MixClient source) noexcept : owner(value), mix(source) {}
@@ -52,6 +53,8 @@ class TestPortAudioOutput final : public audio::OutputProvider {
         audio::MixClient mix;
     };
 
+    // Held while the run loop reads a period, so a playback that stopped is read no more.
+    std::mutex mutex;
     TestPortPlayback* playing = nullptr;
     std::uint64_t playedFrames = 0;
 };

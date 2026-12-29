@@ -3,6 +3,7 @@
 #include <miniaudio.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "audio/HostedOutput.hpp"
+#include "audio/OutputThread.hpp"
 #include "audio/TapSet.hpp"
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Mixer.hpp"
@@ -19,7 +21,7 @@
 namespace haylen::audio {
 
 // The audio context and playback device of a mixer, or no device at all for a mixer that renders on demand. The output runs while it is neither suspended nor interrupted. The device plays with the game usage of AAudio on Android, or the usage of a call in the voice mode of the audio session, and through the audio output that a runtime or a plugin gives it, such as the `AudioWorklet` output of the page in browsers or the output of a port, and its notifications wait in a queue that the frame thread takes.
-// The system may take long to open a device, or never answer, such as an iOS simulator whose audio service hangs, so the device opens on a thread of its own and the frame thread takes the result in `update`, while the mixer goes on without sound. Browsers have no threads, and the output of the page opens at once. A device that the system refuses, or that does not answer within `kAnswerSeconds`, leaves the output unavailable, and the log warns once.
+// The system may take long to open a device, or never answer, such as an iOS simulator whose audio service hangs, and stopping and closing one waits for the system too, so all of it runs on a thread of its own, one call after another, and the frame thread takes the result in `update`, while the mixer goes on without sound. Browsers have no threads, and the output of the page opens at once. A device that the system refuses, or that does not answer within `kAnswerSeconds`, leaves the output unavailable, and the log warns once.
 class Device final {
   public:
     // The seconds of frames that an opening waits for the system before the log says that the output does not answer.
@@ -53,6 +55,9 @@ class Device final {
 
     Device(const Device&) = delete;
     Device& operator=(const Device&) = delete;
+
+    // The seconds that a device which ends waits for its outputs to close, so the next app and the next output of the system never meet one that is half closed. A system that takes longer closes them on the thread that it holds.
+    static constexpr std::chrono::seconds kCloseSeconds{2};
 
     // Starts the output, which reads the engine from then on and hands every block it read to the taps, and `stop` lets the engine go before the mixer destroys it.
     void start(ma_engine& source, TapSet& taps);
@@ -134,33 +139,52 @@ class Device final {
     [[nodiscard]] std::vector<Mixer::DeviceEvent> takeEvents();
 
   private:
-    // What the audio thread and the threads that open devices share with the frame thread: the engine the output reads, or null while it reads none, the taps of its mix, which the release of the engine publishes, and the events that wait for the frame thread.
+    // The events of the audio thread and of the system that wait for the frame thread.
     struct Shared {
-        std::atomic<ma_engine*> engine = nullptr;
-        TapSet* taps = nullptr;
         std::mutex mutex;
         std::vector<Mixer::DeviceEvent> events;
     };
 
-    // One opening of the context and the device, through the audio output of the host where it gives one, with the usage it asks for, the speech of a call or the sound of the app, and the channels of the route when it opened, 0 where neither the route nor the output reports them. The thread that opens them shares it with the device until it finished, and an opening that the device gave up closes on that thread once the system answers.
+    // One opening of the context and the device, through the audio output of the host where it gives one, with the usage it asks for, the speech of a call or the sound of the app, and the channels of the route when it opened, 0 where neither the route nor the output reports them. The thread of the outputs shares it with the device, and alone starts, stops and closes it. The audio thread reads the engine while the device lends it, and plays silence otherwise, so the device takes the engine back within the block that the audio thread mixes, however long the system takes to stop the output.
     struct Connection {
         std::shared_ptr<Shared> shared;
         ma_context context{};
         ma_device device{};
         std::mutex mutex;
         bool finished = false;
-        bool abandoned = false;
         bool opened = false;
+        bool playing = false;
+        std::atomic<ma_engine*> engine = nullptr;
+        TapSet* taps = nullptr;
+        std::atomic<bool> reading = false;
         bool voice = false;
         std::uint32_t routeChannels = 0;
         std::optional<HostedOutput> hosted;
         std::optional<Refusal> refusal;
     };
 
+    // Tells that the audio thread reads the engine of the connection while it lives, also when an effect of the mix throws.
+    class Reading final {
+      public:
+        explicit Reading(Connection& target) noexcept : connection(target) {
+            connection.reading = true;
+        }
+
+        ~Reading() {
+            connection.reading = false;
+        }
+
+        Reading(const Reading&) = delete;
+        Reading& operator=(const Reading&) = delete;
+
+      private:
+        Connection& connection;
+    };
+
     static void onData(ma_device* playback, void* output, const void* input, ma_uint32 frames);
     static void onNotification(const ma_device_notification* notification) noexcept;
 
-    // Opens the context and the device of the connection, and closes them at once when the device gave the opening up meanwhile.
+    // Opens the context and the device of the connection.
     static void open(Connection& target, const Mixer::Setup& setup);
     [[nodiscard]] static std::optional<Refusal> initialize(Connection& target, const Mixer::Setup& setup);
     static void requestRoute(Connection& target, const Mixer::Setup& setup);
@@ -168,12 +192,19 @@ class Device final {
     [[nodiscard]] static Refusal refuse(ma_result result);
     [[nodiscard]] static Problem toProblem(ma_result result) noexcept;
     [[nodiscard]] static std::string_view describe(Problem problem) noexcept;
+    [[nodiscard]] static ma_result startOutput(Connection& target) noexcept;
+    static void stopOutput(Connection& target) noexcept;
     static void close(Connection& target) noexcept;
+
+    // Lends the engine to the output, and takes it back once the audio thread reads it no more, and then the system starts and stops the output on its thread.
+    void play();
+    void pause() noexcept;
 
     // Starts an opening, whose refusal the log writes when `warn` is true.
     void connect(bool warn);
     void take();
     void disconnect() noexcept;
+    void checkStart();
     void checkFailure();
     void checkRoute();
     void checkInterruption();
@@ -185,6 +216,11 @@ class Device final {
     Mixer::Setup setup;
     std::uint32_t channelLimit = kMaxChannels;
     std::shared_ptr<Shared> shared = std::make_shared<Shared>();
+    OutputThread thread;
+    ma_engine* engine = nullptr;
+    TapSet* taps = nullptr;
+    // The answer of the system to the last start of the output, a success until it answers.
+    std::shared_ptr<std::atomic<ma_result>> startResult;
     std::shared_ptr<Connection> opening;
     std::shared_ptr<Connection> connection;
     std::optional<ChannelLayout> reported;

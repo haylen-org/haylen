@@ -81,7 +81,7 @@ TEST_F(AudioOutputTest, FallsSilentWhenTheOutputFailsAfterItOpened) {
     EXPECT_FALSE(output.isOutputAvailable());
     ASSERT_EQ(getWarnings().size(), 1U);
     EXPECT_NE(getWarnings().front().find("The test refused the context after the output opened."), std::string::npos);
-    EXPECT_EQ(closedDevices, 1);
+    EXPECT_TRUE(waitFor([] { return closedDevices == 1; }));
     const double cursor = output.getTime(shot);
     play(output, 0.3F);
     EXPECT_NEAR(output.getTime(shot), cursor + 0.3F, 0.02F);
@@ -191,7 +191,9 @@ TEST_F(AudioOutputTest, ClosesAnOpeningThatOutlivesItsMixer) {
         EXPECT_TRUE(gone.isOutputOpening());
     }
 
-    // The thread that opened the device closes it once the system answers, since no mixer takes it anymore.
+    // A mixer waits for its output for a moment alone, and the thread that opened the device closes it once the system answers, since no mixer takes it anymore.
+    ASSERT_EQ(getWarnings().size(), 1U);
+    EXPECT_NE(getWarnings().front().find("did not close the audio output in time"), std::string::npos);
     answer();
     EXPECT_TRUE(waitFor([] { return closedDevices == 1; }));
 }
