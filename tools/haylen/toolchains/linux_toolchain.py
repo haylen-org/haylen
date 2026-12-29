@@ -8,15 +8,15 @@ from haylen.toolchains.path_tool import PathTool
 
 
 class LinuxToolchain:
-    """The one toolchain of Linux builds, which compiles the engine, its SDK and every app: Clang with its sanitizers, lld, which links every program, the archiver of LLVM, which archives the intermediate code of Release builds, and GNU Make, which runs the build of OpenSSL. The tooling finds them on the path and never installs them, and every problem names the command of the package manager of this distribution that installs them. The check of the warnings of GCC compiles with GCC instead and names its compilers itself."""
+    """The one toolchain of Linux builds, which compiles the engine, its SDK and every app: Clang with its sanitizers, lld, which links every program, the archiver of LLVM, which archives the intermediate code of Release builds, GNU Make, which runs the build of OpenSSL, and GNU patch, which applies the patches of the dependencies. The tooling finds them on the path and never installs them, and every problem names the command of the package manager of this distribution that installs them. The check of the warnings of GCC compiles with GCC instead and names its compilers itself."""
 
     OS_RELEASE = Path("/etc/os-release")
-    # The command that installs Clang with its sanitizer runtimes, lld, the tools of LLVM and GNU Make, for each family of distributions by the `ID` and `ID_LIKE` of `/etc/os-release`.
+    # The command that installs Clang with its sanitizer runtimes, lld, the tools of LLVM, GNU Make and GNU patch, for each family of distributions by the `ID` and `ID_LIKE` of `/etc/os-release`.
     COMMANDS: ClassVar[dict[str, str]] = {
-        "debian": "sudo apt install clang lld llvm libclang-rt-dev make",
-        "fedora": "sudo dnf install clang lld llvm compiler-rt make",
-        "arch": "sudo pacman -S clang lld llvm compiler-rt make",
-        "suse": "sudo zypper install clang lld llvm make",
+        "debian": "sudo apt install clang lld llvm libclang-rt-dev make patch",
+        "fedora": "sudo dnf install clang lld llvm compiler-rt make patch",
+        "arch": "sudo pacman -S clang lld llvm compiler-rt make patch",
+        "suse": "sudo zypper install clang lld llvm make patch",
     }
     FAMILIES: ClassVar[dict[str, str]] = {"debian": "debian", "ubuntu": "debian", "fedora": "fedora", "rhel": "fedora", "centos": "fedora", "arch": "arch", "suse": "suse", "opensuse": "suse"}
     CLANG = "clang"
@@ -24,6 +24,7 @@ class LinuxToolchain:
     LLD = "ld.lld"
     ARCHIVER = "llvm-ar"
     MAKE = "make"
+    PATCH = "patch"
     OBJCOPY = "llvm-objcopy"
     NM = "llvm-nm"
 
@@ -32,8 +33,8 @@ class LinuxToolchain:
         """The sentence that says how to install the toolchain on the distribution that the text of `/etc/os-release` names."""
         command = LinuxToolchain.command(release)
         if command is None:
-            return "Install Clang, lld, LLVM and Make with the package manager of this distribution."
-        return f'Install Clang, lld, LLVM and Make, such as with "{command}".'
+            return "Install Clang, lld, LLVM, Make and patch with the package manager of this distribution."
+        return f'Install Clang, lld, LLVM, Make and patch, such as with "{command}".'
 
     @staticmethod
     def command(release: str | None) -> str | None:
@@ -59,8 +60,8 @@ class LinuxToolchain:
     def tools() -> tuple[PathTool, ...]:
         hint = LinuxToolchain.install(LinuxToolchain.release())
         return tuple(
-            PathTool(name, f"Linux builds compile with Clang, link with lld and build OpenSSL with Make. {hint}")
-            for name in (LinuxToolchain.CLANG, LinuxToolchain.CLANGXX, LinuxToolchain.LLD, LinuxToolchain.ARCHIVER, LinuxToolchain.MAKE)
+            PathTool(name, f"Linux builds compile with Clang, link with lld, build OpenSSL with Make and patch their dependencies with patch. {hint}")
+            for name in (LinuxToolchain.CLANG, LinuxToolchain.CLANGXX, LinuxToolchain.LLD, LinuxToolchain.ARCHIVER, LinuxToolchain.MAKE, LinuxToolchain.PATCH)
         )
 
     @staticmethod
