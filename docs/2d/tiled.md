@@ -268,7 +268,7 @@ A game can build a map in code, such as a generated dungeon or the map of a leve
 1. [`tiled.newMap`](../lua-api/tiled.md#tilednewmapoptions) creates an empty map.
 2. [`map:addTileset`](../lua-api/tiled.md#mapaddtilesetoptions) adds a tileset cut from an image, with optional Wang sets.
 3. [`map:addLayer`](../lua-api/tiled.md#mapaddlayeroptions) adds a tile or object layer.
-4. [`map:fill`](../lua-api/tiled.md#mapfilllayer-grid-firstgid-column-row) writes a whole grid of cells at once, from a `CellGrid2D` of [`haylen.spatial2d`](../lua-api/spatial2d.md). On infinite maps, `map:setChunk` and `map:removeChunk` stream chunks in and out.
+4. [`map:fill`](../lua-api/tiled.md#mapfilllayer-column-row-grid-options) writes a whole grid of cells at once, from a `CellGrid2D` of [`haylen.spatial2d`](../lua-api/spatial2d.md). On infinite maps, `map:setChunk` and `map:removeChunk` stream chunks in and out.
 5. [`map:paintTerrain`](../lua-api/tiled.md#mappaintterrainlayer-wangset-column-row-color-options) paints with a Wang set, like the terrain brush of the editor.
 6. [`map:toJson`](../lua-api/tiled.md#maptojsonpath) returns the map as a table of Tiled JSON, which the `json` module of Varn turns into text.
 
@@ -284,7 +284,7 @@ local map = tiled.newMap({width = 40, height = 24, tileWidth = 16, tileHeight = 
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
 local floor = spatial2d.newCellGrid(40, 1, 0)
-map:fill('ground', floor, first, 0, 23)
+map:fill('ground', 0, 23, floor, {firstGid = first})
 ```
 
 ## Automapping

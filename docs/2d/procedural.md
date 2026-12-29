@@ -84,7 +84,7 @@ The generators combine well. A cave can hold a scatter of crystals, a dungeon ca
 The map generators return a `CellGrid2D` of [`haylen.spatial2d`](../lua-api/spatial2d.md#cellgrid2d), one integer per cell, with walls as `1` and floors as `0`. The same grid goes into the other modules without a conversion:
 
 - The grid algorithms of `haylen.spatial2d` check and fix it. A [flood fill](../lua-api/spatial2d.md#spatial2dfloodfillgrid-x-y-options) finds what a start cell reaches, and [connected regions](../lua-api/spatial2d.md#spatial2dcomponentsgrid-options) find the pockets that nothing reaches.
-- A tile layer of [`haylen.tiled`](../lua-api/tiled.md#mapfilllayer-grid-firstgid-column-row) takes it in one call of `map:fill`, after autotiling picks the tile of each cell.
+- A tile layer of [`haylen.tiled`](../lua-api/tiled.md#mapfilllayer-column-row-grid-options) takes it in one call of `map:fill`, after autotiling picks the tile of each cell.
 - A [navigation grid](../lua-api/navigation2d.md#navgrid2d) takes its walls, so units find paths through the level.
 - [Marching squares](../lua-api/math.md#marching-squares) of `haylen.math` trace its walls into outlines for physics bodies and for drawing.
 
@@ -141,7 +141,7 @@ end
 local map = tiled.newMap({width = width, height = height, tileWidth = 16, tileHeight = 16})
 local firstWall = map:addTileset({name = 'walls', image = 'tiles/walls.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'walls'})
-map:fill('walls', procedural2d.autotile4(dungeon.grid, 1), firstWall)
+map:fill('walls', 0, 0, procedural2d.autotile4(dungeon.grid, 1), {firstGid = firstWall})
 
 print(#dungeon.rooms .. ' rooms, ' .. #enemies .. ' enemies, the exit in room ' .. exit .. '.')
 ```
@@ -411,7 +411,7 @@ local cave = procedural2d.cellularAutomaton({width = 64, height = 64, seed = 3})
 local map = tiled.newMap({width = 64, height = 64, tileWidth = 32, tileHeight = 32})
 local firstGid = map:addTileset({name = 'cliffs', image = 'tiles/cliffs-blob.png', tileWidth = 32, tileHeight = 32})
 map:addLayer({name = 'cliffs'})
-map:fill('cliffs', procedural2d.autotile8(cave, 1), firstGid)
+map:fill('cliffs', 0, 0, procedural2d.autotile8(cave, 1), {firstGid = firstGid})
 ```
 
 A map that the player paints while the app runs can call [`map:paintTerrain`](../lua-api/tiled.md#mappaintterrainlayer-wangset-column-row-color-options) of `haylen.tiled` instead, which updates one cell and its neighbors.

@@ -175,8 +175,8 @@ TEST_F(AutoMapper2DTest, MatchesAroundTheChunksOfAnInfiniteMap) {
         Map2D map = parse(document(1, 1, core::Json::array()));
         map.infinite = true;
         map.addLayer({.name = "ground"});
-        map.setChunk("ground", 0, 0, spatial2d::CellGrid2D(2, 2, 0), kGrass);
-        map.setChunk("ground", distance, 0, spatial2d::CellGrid2D(2, 2, 0), kGrass);
+        map.setChunk("ground", 0, 0, spatial2d::CellGrid2D(2, 2, 0), {.firstGid = kGrass});
+        map.setChunk("ground", distance, 0, spatial2d::CellGrid2D(2, 2, 0), {.firstGid = kGrass});
         return map;
     };
     // clang-format on

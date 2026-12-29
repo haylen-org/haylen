@@ -22,6 +22,8 @@
 
 namespace haylen::tiled {
 
+const Map2D::GridOptions Map2D::kDefaultGridOptions{};
+
 void Map2D::describe(core::TypeBuilder<Map2D>& type) {
     type.name("Map2D");
 }
@@ -464,14 +466,14 @@ void Map2D::removeLayer(std::string_view name) {
     layers.erase(found);
 }
 
-void Map2D::fill(std::string_view name, const spatial2d::CellGrid2D& grid, std::uint32_t firstGid, int column, int row) {
+void Map2D::fill(std::string_view name, int column, int row, const spatial2d::CellGrid2D& grid, const GridOptions& options) {
     Layer2D& layer = requireTileLayer(name);
     std::vector<std::uint32_t> gids;
     gids.reserve(grid.getValues().size());
     for (int y = 0; y < grid.getHeight(); ++y) {
         for (int x = 0; x < grid.getWidth(); ++x) {
             layer.requireCell(column + x, row + y);
-            gids.push_back(requireTile(grid[{x, y}], firstGid));
+            gids.push_back(requireTile(grid[{x, y}], options.firstGid));
         }
     }
 
@@ -485,7 +487,7 @@ void Map2D::fill(std::string_view name, const spatial2d::CellGrid2D& grid, std::
     recordChange(Change::Kind::Cells, layer.id, column, row, grid.getWidth(), grid.getHeight());
 }
 
-void Map2D::setChunk(std::string_view name, int column, int row, const spatial2d::CellGrid2D& grid, std::uint32_t firstGid) {
+void Map2D::setChunk(std::string_view name, int column, int row, const spatial2d::CellGrid2D& grid, const GridOptions& options) {
     Layer2D& layer = requireTileLayer(name);
 
     if (!infinite) {
@@ -498,7 +500,7 @@ void Map2D::setChunk(std::string_view name, int column, int row, const spatial2d
 
     Layer2D::Chunk chunk{.x = column, .y = row, .width = grid.getWidth(), .height = grid.getHeight()};
     for (const std::int32_t value : grid.getValues()) {
-        chunk.gids.push_back(requireTile(value, firstGid));
+        chunk.gids.push_back(requireTile(value, options.firstGid));
     }
 
     // The cells that the chunk before it held past its own change too.

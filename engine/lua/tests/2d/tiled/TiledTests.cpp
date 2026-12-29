@@ -157,7 +157,7 @@ TEST(TiledTest, BuildsMapsAtRunTime) {
         map:addLayer({name = 'things', kind = 'object'})
         grid = spatial2d.newCellGrid(2, 2, 3)
         grid:set(0, 0, -1)
-        map:fill('ground', grid, first, 5, 2)
+        map:fill('ground', 5, 2, grid, {firstGid = first})
         require('haylen.scene').push({render = function()
             graphics2d.beginWorld(camera)
             drawing:draw(camera)
@@ -210,7 +210,7 @@ TEST(TiledTest, BuildsMapsAtRunTime) {
         local open = tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16})
         local gid = open:addTileset({name = 'terrain', texture = require('haylen.assets').texture('maps/images/terrain.png'), tileWidth = 16, tileHeight = 16})
         open:addLayer({name = 'ground'})
-        open:setChunk('ground', -16, 0, grid, gid)
+        open:setChunk('ground', -16, 0, grid, {firstGid = gid})
         local before = open:tile('ground', -15, 1)
         open:removeChunk('ground', -16, 0)
         return before .. ' ' .. open:tile('ground', -15, 1) .. ' ' .. open:toJson().tilesets[1].image
@@ -232,11 +232,11 @@ TEST(TiledTest, BuildsMapsAtRunTime) {
     EXPECT_NE(fixture.lua("map:addTileset({image = 'maps/images/terrain.png', tileWidth = 16, tileHeight = 16, wangSets = {{name = 'w', kind = 'round'}}})").find("The option \"kind\" of \"addTileset\" is invalid: unknown value 'round'. It takes \"corner\", \"edge\" or \"mixed\"."), std::string::npos);
     EXPECT_NE(fixture.lua("map:addLayer({name = 'ground'})").find("A layer of a map needs a name of its own, and \"ground\" is empty or taken."), std::string::npos);
     EXPECT_NE(fixture.lua("map:addLayer({name = 'sky', kind = 'image'})").find("A layer built in code has the kind \"tile\" or \"object\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("map:fill('ground', spatial2d.newCellGrid(1, 1, 100), first)").find("The tile \"101\" belongs to no tileset of the map."), std::string::npos);
-    EXPECT_NE(fixture.lua("map:setChunk('ground', 0, 0, grid, first)").find("Only the tile layers of an infinite map have chunks."), std::string::npos);
+    EXPECT_NE(fixture.lua("map:fill('ground', 0, 0, spatial2d.newCellGrid(1, 1, 100), {firstGid = first})").find("The tile \"101\" belongs to no tileset of the map."), std::string::npos);
+    EXPECT_NE(fixture.lua("map:setChunk('ground', 0, 0, grid, {firstGid = first})").find("Only the tile layers of an infinite map have chunks."), std::string::npos);
     EXPECT_NE(fixture.lua("map:paintTerrain('ground', 'sand', 0, 0, 1)").find("No tileset of the map has the Wang set \"sand\"."), std::string::npos);
     EXPECT_NE(fixture.lua("map:paintTerrain('ground', 'grass', 0, 0, 2)").find("The Wang set \"grass\" has the colors 1 to 1, and 0 erases."), std::string::npos);
-    EXPECT_NE(fixture.lua("map:fill('things', grid, first)").find("The map has no tile layer named \"things\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("map:fill('things', 0, 0, grid, {firstGid = first})").find("The map has no tile layer named \"things\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("map:removeLayer('things') return #map:layers()"), "1");
     EXPECT_NE(fixture.lua("map:removeLayer('things')").find("The map has no layer named \"things\" at its top level."), std::string::npos);
 }

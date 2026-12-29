@@ -407,7 +407,7 @@ TEST_F(MapTest, RecordsItsEditsAsChanges) {
     EXPECT_EQ(map.getTile("ground", 0, 1), 1U);
     map.setLayerVisible("ground", false);
     EXPECT_FALSE(test::TiledHelper::layer(map, "ground").visible);
-    map.fill("ground", spatial2d::CellGrid2D(2, 2, 0), 1, 1, 1);
+    map.fill("ground", 1, 1, spatial2d::CellGrid2D(2, 2, 0));
     const std::optional<std::span<const Map2D::Change>> edits = map.getChangesSince(0);
     ASSERT_TRUE(edits.has_value());
     ASSERT_EQ(edits->size(), 2U);
@@ -421,7 +421,7 @@ TEST_F(MapTest, RecordsItsEditsAsChanges) {
     // A fill that fails changes no cell, so what follows the map misses nothing.
     spatial2d::CellGrid2D broken(2, 1, 1);
     broken.set({1, 0}, 5000);
-    EXPECT_THROW(map.fill("ground", broken, 1, 1, 1), std::invalid_argument);
+    EXPECT_THROW(map.fill("ground", 1, 1, broken), std::invalid_argument);
     EXPECT_EQ(map.getTile("ground", 1, 1), 1U);
 
     // A layer that joins records itself, and one that leaves records every layer it groups.
@@ -445,18 +445,18 @@ TEST_F(MapTest, RecordsItsEditsAsChanges) {
 
     // A chunk that takes the place of a larger one records the cells that the larger one held too.
     Map2D endless = Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader());
-    endless.setChunk("ground", 32, 32, spatial2d::CellGrid2D(4, 3, 0), 1);
-    endless.setChunk("ground", 32, 32, spatial2d::CellGrid2D(2, 2, 0), 1);
+    endless.setChunk("ground", 32, 32, spatial2d::CellGrid2D(4, 3, 0));
+    endless.setChunk("ground", 32, 32, spatial2d::CellGrid2D(2, 2, 0));
     EXPECT_EQ(endless.getChangesSince(1)->front().width, 4);
     EXPECT_EQ(endless.getChangesSince(1)->front().height, 3);
 
     // A chunk over parts of others takes the cells that it covers from them, and one that it covers whole leaves.
     Map2D streamed = Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader());
-    streamed.setChunk("ground", 100, 0, spatial2d::CellGrid2D(4, 4, 0), 1);
-    streamed.setChunk("ground", 104, 0, spatial2d::CellGrid2D(4, 4, 0), 1);
-    streamed.setChunk("ground", 103, 1, spatial2d::CellGrid2D(1, 1, 0), 1);
+    streamed.setChunk("ground", 100, 0, spatial2d::CellGrid2D(4, 4, 0));
+    streamed.setChunk("ground", 104, 0, spatial2d::CellGrid2D(4, 4, 0));
+    streamed.setChunk("ground", 103, 1, spatial2d::CellGrid2D(1, 1, 0));
     const std::size_t chunks = test::TiledHelper::layer(streamed, "ground").chunks.size();
-    streamed.setChunk("ground", 102, 0, spatial2d::CellGrid2D(4, 4, 2), 1);
+    streamed.setChunk("ground", 102, 0, spatial2d::CellGrid2D(4, 4, 2));
     EXPECT_EQ(test::TiledHelper::layer(streamed, "ground").chunks.size(), chunks);
     EXPECT_EQ(streamed.getTile("ground", 101, 0), 1U);
     EXPECT_EQ(streamed.getTile("ground", 102, 0), 3U);
@@ -514,7 +514,7 @@ TEST_F(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
     map.tileSize = {16.0F, 16.0F};
     map.addTileset(std::make_shared<Tileset2D>(Tileset2D{.image = "cave.png", .tileSize = {16.0F, 16.0F}, .columns = 8, .tileCount = 64, .tiles = {{20, {.id = 20, .probability = 0.0F}}}, .wangSets = {paths}}));
     map.addLayer({.name = "ground"});
-    map.fill("ground", spatial2d::CellGrid2D(3, 3, 40), 1);
+    map.fill("ground", 0, 0, spatial2d::CellGrid2D(3, 3, 40));
 
     map.paintTerrain("ground", "path", 1, 1, 0);
     EXPECT_EQ(map.getTile("ground", 1, 1), 0U);
@@ -718,7 +718,7 @@ TEST_F(MapTest, WritesMapsThatReadBackUnchanged) {
 
     // The Tiled editor gives a cell to the last chunk that holds it, so every chunk over one cell writes the same tile.
     Map2D streamed = Map2D::parse(test::TiledMaps::infiniteMap(), "maps/infinite.tmj", test::TiledMaps::reader());
-    streamed.setChunk("ground", 1, 1, spatial2d::CellGrid2D(2, 2, 2), 1);
+    streamed.setChunk("ground", 1, 1, spatial2d::CellGrid2D(2, 2, 2));
     const haylen::core::Json chunks = MapWriter2D::write(streamed, "maps/infinite.tmj")["layers"][0]["chunks"];
     ASSERT_EQ(chunks.size(), 3U);
     EXPECT_EQ(chunks[0]["data"], haylen::core::Json({3, 3, 3, 3}));

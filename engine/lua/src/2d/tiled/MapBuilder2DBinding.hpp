@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Properties2D.hpp"
 #include "haylen/2d/tiled/WangSet2D.hpp"
 #include "haylen/core/Json.hpp"
@@ -34,6 +35,8 @@ class MapBuilder2DBinding final {
     [[nodiscard]] static haylen::tiled::Properties2D readProperties(lua_State* L, int index);
     [[nodiscard]] static std::pair<std::string, haylen::core::Json> readPropertyValue(lua_State* L, int index);
 
+    [[nodiscard]] static haylen::tiled::Map2D::GridOptions readGridOptions(lua_State* L, int index);
+
     // The option `seed` of the optional table at the index.
     [[nodiscard]] static std::optional<std::uint64_t> readSeed(lua_State* L, int index);
 
@@ -42,6 +45,7 @@ class MapBuilder2DBinding final {
     static constexpr std::array<std::string_view, 8> kWangSetFields{"name", "type", "kind", "tile", "colors", "tiles", "properties", "propertyTypes"};
     static constexpr std::array<std::string_view, 7> kWangColorFields{"name", "type", "color", "tile", "probability", "properties", "propertyTypes"};
     static constexpr std::array<std::string_view, 2> kWangTileFields{"tileId", "wangId"};
+    static constexpr std::array<std::string_view, 1> kGridFields{"firstGid"};
     static constexpr std::array<std::string_view, 1> kSeedFields{"seed"};
     static constexpr std::array<std::string_view, 10> kLayerFields{"name", "kind", "visible", "opacity", "offsetX", "offsetY", "parallaxX", "parallaxY", "tint", "blend"};
 };

@@ -681,9 +681,9 @@ map:removeLayer('scratch')
 print(#map:layers()) -- 0
 ```
 
-#### map:fill(layer, grid, firstGid, column, row)
+#### map:fill(layer, column, row, grid, options)
 
-Sets the cells of a rectangle of a tile layer from a [`CellGrid2D`](spatial2d.md) of `haylen.spatial2d`. The top-left cell of the grid goes to `column`, `row`, which are 0 by default. Each value plus `firstGid`, which is 1 by default, becomes the global tile id of its cell. Negative values empty their cells. So a generator writes local tile ids into a grid and fills the layer in one call. On an infinite map, the cells must lie in its chunks. A gid that no tileset holds raises `The tile "<gid>" belongs to no tileset of the map.`.
+Sets the cells of a rectangle of a tile layer from a [`CellGrid2D`](spatial2d.md) of `haylen.spatial2d`. The top-left cell of the grid goes to `column`, `row`, which count from 0. The table `options` is optional and takes `firstGid`, 1 by default. Each value plus `firstGid` becomes the global tile id of its cell. Negative values empty their cells. So a generator writes local tile ids into a grid and fills the layer in one call. On an infinite map, the cells must lie in its chunks. A gid that no tileset holds raises `The tile "<gid>" belongs to no tileset of the map.`.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -697,12 +697,12 @@ local grid = spatial2d.newCellGrid(32, 32, -1)
 for column = 0, 31 do
     grid:set(column, 31, 0)
 end
-map:fill('ground', grid, first)
+map:fill('ground', 0, 0, grid, {firstGid = first})
 ```
 
-#### map:setChunk(layer, column, row, grid, firstGid)
+#### map:setChunk(layer, column, row, grid, options)
 
-Puts a chunk of the size of `grid` at the cell `column`, `row` of a tile layer of an infinite map. It replaces the chunk that starts at that cell, and takes the cells it covers from the other chunks, so each cell belongs to the newest chunk over it. The values of the grid are read like those of `map:fill`, with `firstGid` 1 by default. So a streamed world adds the chunks near the player. A finite map raises `Only the tile layers of an infinite map have chunks.`, and a chunk with a cell more than 16777216 cells from the origin raises `The chunk at <column>, <row> reaches farther than 16777216 cells from the origin.`.
+Puts a chunk of the size of `grid` at the cell `column`, `row` of a tile layer of an infinite map. It replaces the chunk that starts at that cell, and takes the cells it covers from the other chunks, so each cell belongs to the newest chunk over it. The values of the grid are read like those of `map:fill`, with the same `options`. So a streamed world adds the chunks near the player. A finite map raises `Only the tile layers of an infinite map have chunks.`, and a chunk with a cell more than 16777216 cells from the origin raises `The chunk at <column>, <row> reaches farther than 16777216 cells from the origin.`.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -712,7 +712,7 @@ local map = tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16})
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
 local chunk = spatial2d.newCellGrid(16, 16, 0)
-map:setChunk('ground', -16, 0, chunk, first)
+map:setChunk('ground', -16, 0, chunk, {firstGid = first})
 print(#map:layer('ground').chunks) -- 1
 ```
 
@@ -727,7 +727,7 @@ local tiled = require('haylen.tiled')
 local map = tiled.newMap({infinite = true, tileWidth = 16, tileHeight = 16})
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
-map:setChunk('ground', 0, 0, spatial2d.newCellGrid(16, 16, 0), first)
+map:setChunk('ground', 0, 0, spatial2d.newCellGrid(16, 16, 0), {firstGid = first})
 map:removeChunk('ground', 0, 0)
 print(#map:layer('ground').chunks) -- 0
 ```
@@ -764,7 +764,7 @@ local tiled = require('haylen.tiled')
 local map = tiled.newMap({width = 32, height = 32, tileWidth = 16, tileHeight = 16})
 local first = map:addTileset({name = 'cave', image = 'maps/images/cave.png', tileWidth = 16, tileHeight = 16})
 map:addLayer({name = 'ground'})
-map:fill('ground', spatial2d.newCellGrid(32, 1, 0), first, 0, 31)
+map:fill('ground', 0, 31, spatial2d.newCellGrid(32, 1, 0), {firstGid = first})
 print(json.encode(map:toJson('maps/cave.tmj')))
 ```
 
@@ -845,7 +845,7 @@ A `Map2D`, named `haylen.Map2D` in messages, is a map that the app reads and edi
 | [Layers and objects](#layers-and-objects) | [`map:layer`](#maplayername), [`map:layers`](#maplayers), [`map:objects`](#mapobjectslayer), [`map:spawn`](#mapspawnfactories-layer) and [`map:setLayerVisible`](#mapsetlayervisiblename-visible) |
 | [Ray casts and outlines](#ray-casts-and-outlines) | [`map:raycastTiles`](#mapraycasttileslayer-from-to-solid), [`map:raycastObjects`](#mapraycastobjectslayer-from-to) and [`map:objectOutlines`](#mapobjectoutlineslayer) |
 | [Revisions](#revisions) | [`map.revision`](#map2d-properties) and [`map:changesSince`](#mapchangessincerevision) |
-| [Building maps at run time](#building-maps-at-run-time) | [`map:addTileset`](#mapaddtilesetoptions), [`map:addLayer`](#mapaddlayeroptions), [`map:removeLayer`](#mapremovelayername), [`map:fill`](#mapfilllayer-grid-firstgid-column-row), [`map:setChunk`](#mapsetchunklayer-column-row-grid-firstgid), [`map:removeChunk`](#mapremovechunklayer-column-row), [`map:paintTerrain`](#mappaintterrainlayer-wangset-column-row-color-options) and [`map:toJson`](#maptojsonpath) |
+| [Building maps at run time](#building-maps-at-run-time) | [`map:addTileset`](#mapaddtilesetoptions), [`map:addLayer`](#mapaddlayeroptions), [`map:removeLayer`](#mapremovelayername), [`map:fill`](#mapfilllayer-column-row-grid-options), [`map:setChunk`](#mapsetchunklayer-column-row-grid-options), [`map:removeChunk`](#mapremovechunklayer-column-row), [`map:paintTerrain`](#mappaintterrainlayer-wangset-column-row-color-options) and [`map:toJson`](#maptojsonpath) |
 | [Automapping](#automapping) | [`map:automap`](#mapautomaprules-options) |
 
 ### Map2D properties

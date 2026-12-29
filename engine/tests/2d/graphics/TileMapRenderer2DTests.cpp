@@ -375,7 +375,7 @@ TEST(TileMapRenderer2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
 
     EXPECT_EQ(sprites(), 29U);
     map->addLayer({.name = "extra", .kind = tiled::Layer2D::Kind::Tile});
-    map->fill("extra", spatial2d::CellGrid2D(2, 1, 0), 1);
+    map->fill("extra", 0, 0, spatial2d::CellGrid2D(2, 1, 0), {.firstGid = 1});
     EXPECT_EQ(sprites(), 31U);
     map->removeLayer("extra");
     EXPECT_EQ(sprites(), 29U);

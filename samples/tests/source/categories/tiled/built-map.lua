@@ -18,7 +18,7 @@ BuiltMap.code = [[
 local map = tiled.newMap({width = 40, height = 20, tileWidth = 32, tileHeight = 32})
 local first = map:addTileset(terrain)  -- {image = 'tiled/tiles/terrain.png', tileWidth = 128, renderGridSize = true}
 map:addLayer({name = 'ground'})
-map:fill('ground', grid, first)  -- A CellGrid of local tile ids.
+map:fill('ground', 0, 0, grid, {firstGid = first})  -- A CellGrid of local tile ids.
 map:paintTerrain('paths', 'path', column, row, 1)  -- Paints a corner Wang set, and 0 erases.
 local text = json.encode(map:toJson('tiled/maps/built.tmj'))]]
 
@@ -109,8 +109,8 @@ function BuiltMap:generate()
             self.grid:set(column, row, (column * 7 + row * 3) % 9 == 0 and 1 or 0)
         end
     end
-    self.map:fill(kGround, self.grid, self.terrain)
-    self.map:fill(kPaths, self.empty, self.terrain)
+    self.map:fill(kGround, 0, 0, self.grid, {firstGid = self.terrain})
+    self.map:fill(kPaths, 0, 0, self.empty, {firstGid = self.terrain})
     for row = 0, kRows - 1 do
         for column = 0, kColumns - 1 do
             if noise:fractal(column * 0.12, row * 0.12, {octaves = 3}) > 0.32 then

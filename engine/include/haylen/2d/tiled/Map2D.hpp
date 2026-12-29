@@ -162,9 +162,14 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     Layer2D& addLayer(Layer2D layer);
     void removeLayer(std::string_view name);
 
-    // Sets the cells of a rectangle of a tile layer from a grid, where each value plus `firstGid` becomes the global tile id of its cell and negative values leave cells empty. A tile that no tileset holds or a cell outside the layer throws before any cell changes. A chunk of an infinite map replaces the chunk that starts at the same cell and takes the cells it covers from the others, and removing a chunk where none starts changes nothing.
-    void fill(std::string_view layer, const spatial2d::CellGrid2D& grid, std::uint32_t firstGid, int column = 0, int row = 0);
-    void setChunk(std::string_view layer, int column, int row, const spatial2d::CellGrid2D& grid, std::uint32_t firstGid);
+    // The global tile id of the value 0 of a grid.
+    struct GridOptions {
+        std::uint32_t firstGid = 1;
+    };
+
+    // Sets the cells of a rectangle of a tile layer from a grid, whose top left cell goes to the column and the row, where each value plus `firstGid` becomes the global tile id of its cell and negative values leave cells empty. A tile that no tileset holds or a cell outside the layer throws before any cell changes. A chunk of an infinite map replaces the chunk that starts at the same cell and takes the cells it covers from the others, and removing a chunk where none starts changes nothing.
+    void fill(std::string_view layer, int column, int row, const spatial2d::CellGrid2D& grid, const GridOptions& options = kDefaultGridOptions);
+    void setChunk(std::string_view layer, int column, int row, const spatial2d::CellGrid2D& grid, const GridOptions& options = kDefaultGridOptions);
     void removeChunk(std::string_view layer, int column, int row);
 
     // The seed gives another mix of the tiles that match a cell alike.
@@ -241,6 +246,8 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     std::vector<Layer2D> layers;
 
   private:
+    static const GridOptions kDefaultGridOptions;
+
     [[nodiscard]] static int positiveModulo(int value, int divisor) noexcept;
 
     // Size a tile covers when drawn, which is its image size or the map grid when the tileset asks for grid sized tiles.

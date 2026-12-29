@@ -14,7 +14,7 @@ local BlendLayers = haylen.class('BlendLayers', MapTest)
 
 BlendLayers.code = [[
 map:addLayer({name = 'water', blend = 'softLight'})  -- Or "mode": "soft-light" in the Tiled file.
-map:fill('water', grid, firstWater)
+map:fill('water', 0, 0, grid, {firstGid = firstWater})
 renderer:draw(camera)  -- The layer draws into a group that mixes it with the ground below.]]
 
 BlendLayers.modes = {'alpha', 'additive', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'colorDodge', 'colorBurn', 'hardLight', 'softLight', 'difference', 'exclusion'}
@@ -44,7 +44,7 @@ function BlendLayers:enter()
             water:set(column, row, mask > 0 and mask or -1)
         end
     end
-    self.map:fill('ground', ground, self.terrain)
+    self.map:fill('ground', 0, 0, ground, {firstGid = self.terrain})
     self.water = water
     self:applyMode()
 
@@ -72,7 +72,7 @@ function BlendLayers:applyMode()
     end
     self.hasWater = true
     self.map:addLayer({name = 'water', blend = BlendLayers.modes[self.mode]})
-    self.map:fill('water', self.water, self.shore)
+    self.map:fill('water', 0, 0, self.water, {firstGid = self.shore})
 end
 
 function BlendLayers:pick(index)

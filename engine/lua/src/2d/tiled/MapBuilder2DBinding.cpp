@@ -309,16 +309,25 @@ int MapBuilder2DBinding::addLayer(lua_State* L) {
     return 0;
 }
 
+haylen::tiled::Map2D::GridOptions MapBuilder2DBinding::readGridOptions(lua_State* L, int index) {
+    haylen::tiled::Map2D::GridOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kGridFields})) {
+        fields->read("firstGid", options.firstGid);
+    }
+
+    return options;
+}
+
 int MapBuilder2DBinding::removeLayer(lua_State* L) {
     lua::Userdata::check<haylen::tiled::Map2D>(L, 1).removeLayer(lua::Stack::read<std::string_view>(L, 2));
     return 0;
 }
 
-// Fills cells with `map:fill(layer, grid, firstGid, column, row)`, where the column and the row count from 0 like the cells of the map.
+// Fills cells with `map:fill(layer, column, row, grid[, {firstGid = 1}])`, where the column and the row count from 0 like the cells of the map.
 int MapBuilder2DBinding::fill(lua_State* L) {
     haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
-    const haylen::spatial2d::CellGrid2D& grid = lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, 3);
-    map.fill(lua::Stack::read<std::string_view>(L, 2), grid, lua::Stack::read<std::optional<std::uint32_t>>(L, 4).value_or(1), lua::Stack::read<std::optional<int>>(L, 5).value_or(0), lua::Stack::read<std::optional<int>>(L, 6).value_or(0));
+    const haylen::spatial2d::CellGrid2D& grid = lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, 5);
+    map.fill(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4), grid, readGridOptions(L, 6));
     return 0;
 }
 
@@ -357,7 +366,7 @@ int MapBuilder2DBinding::paintTerrain(lua_State* L) {
 int MapBuilder2DBinding::setChunk(lua_State* L) {
     haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
     const haylen::spatial2d::CellGrid2D& grid = lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, 5);
-    map.setChunk(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4), grid, lua::Stack::read<std::optional<std::uint32_t>>(L, 6).value_or(1));
+    map.setChunk(lua::Stack::read<std::string_view>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4), grid, readGridOptions(L, 6));
     return 0;
 }
 
