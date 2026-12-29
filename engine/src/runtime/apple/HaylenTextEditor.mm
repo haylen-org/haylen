@@ -44,6 +44,8 @@ using haylen::platform::TextInput;
     UIView* keyboardTracker;
     CADisplayLink* keyboardLink;
     CGRect keyboardEnd;
+    // The animations of the tracker that began and did not end yet, since the system tells one move of the keyboard in several notifications.
+    NSUInteger keyboardMoves;
 #endif
     UIView<UITextInput>* current;
     std::uint64_t field;
@@ -710,13 +712,16 @@ using haylen::platform::TextInput;
     }
 }
 
-// The notification tells where the keyboard stops with the duration and the curve of its animation. A hidden view of the root view animates to that frame with the same duration and curve, and a display link reports the frame of its presentation layer at every refresh until the animation ends, so the UI moves with each step of the keyboard.
+// The notification tells where the keyboard stops with the duration and the curve of its animation. A hidden view of the root view animates to that frame with the same duration and curve, and a display link reports the frame of its presentation layer at every refresh until the animation ends, so the UI moves with each step of the keyboard. A keyboard that hides sends two notifications, and the animation of the second one, which finds the view on its way already, ends at once, so the view stays in the window until the last animation ended, whether it finished or something cut it short.
 - (void)keyboardChanged:(NSNotification*)notification {
     UIView* host = [self keyboardHost];
     keyboardEnd = [self coveredFrame:notification in:host];
     const NSTimeInterval duration = [notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
     if (host == nil || duration <= 0.0) {
-        [self finishKeyboard];
+        if (keyboardMoves == 0) {
+            [self finishKeyboard];
+        }
+
         return;
     }
 
@@ -732,11 +737,12 @@ using haylen::platform::TextInput;
     const UIViewAnimationOptions options = UIViewAnimationOptionBeginFromCurrentState | (curve << 16);
     const CGRect end = [self keyboardFrame:notification key:UIKeyboardFrameEndUserInfoKey in:host];
     UIView* tracker = keyboardTracker;
+    ++keyboardMoves;
     // clang-format off
     [UIView animateWithDuration:duration delay:0.0 options:options animations:^{
         tracker.frame = end;
-    } completion:^(BOOL finished) {
-        if (finished) {
+    } completion:^(BOOL) {
+        if (--keyboardMoves == 0) {
             [self finishKeyboard];
         }
     }];
