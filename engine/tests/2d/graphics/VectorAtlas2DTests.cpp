@@ -1,18 +1,25 @@
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
 #include "2d/graphics/VectorAtlas2D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/VectorFormats.hpp"
 #include "haylen/graphics/VectorImage.hpp"
+#include "haylen/graphics/VectorPicture.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/LogListener.hpp"
 
 namespace haylen::graphics2d {
 
@@ -26,6 +33,30 @@ class VectorAtlas2DTest : public ::testing::Test {
     [[nodiscard]] static graphics::VectorImage makeSquare() {
         return parse(R"(<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#FF8000"/></svg>)");
     }
+
+    // A white square of ten units whose rasters larger than its size fail while a flag says so, as when no memory is left.
+    class ShortPicture final : public graphics::VectorPicture {
+      public:
+        explicit ShortPicture(const std::atomic<bool>& refusing) : refuses(refusing) {}
+
+        [[nodiscard]] math::Vec2 getSize() const noexcept override {
+            return {10.0F, 10.0F};
+        }
+        [[nodiscard]] graphics::Image rasterize(float scale) const override {
+            if (scale > 1.0F && refuses.load()) {
+                throw std::runtime_error("No memory is left for the raster.");
+            }
+
+            const int side = static_cast<int>(std::ceil(10.0F * scale));
+            return graphics::Image(side, side, math::Color::white());
+        }
+        [[nodiscard]] std::vector<graphics::VectorImage::Area> getAreas(float) const override {
+            return {};
+        }
+
+      private:
+        const std::atomic<bool>& refuses;
+    };
 
     test::EngineFixture fixture;
 };
@@ -129,6 +160,34 @@ TEST_F(VectorAtlas2DTest, KeepsOnePlaceForARasterThatCameBackWhileItWasMade) {
     fillPages();
     fillPages();
     EXPECT_TRUE(atlas.find(image, larger, ++frame).texture.isValid());
+}
+
+// A raster that fails stops nothing: the image draws the size that the atlas holds, and a draw asks for the raster again after a pause.
+TEST_F(VectorAtlas2DTest, AsksAgainForARasterThatFailed) {
+    std::atomic<bool> refusing = true;
+    const graphics::VectorImage image(std::make_unique<ShortPicture>(refusing));
+    VectorAtlas2D atlas(fixture.engine().getGraphics(), fixture.engine().getJobs());
+    static_cast<void>(atlas.find(image, 1.0F, 1));
+    EXPECT_EQ(atlas.find(image, 2.0F, 2).source.width, 10.0F);
+    int failures = 0;
+    // clang-format off
+    test::LogListener listener([&failures](core::Log::Level level, std::string_view line) {
+        failures += level == core::Log::Level::Warning && line.find("No memory is left for the raster.") != std::string_view::npos ? 1 : 0;
+    });
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&failures] { return failures == 1; }));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    refusing = false;
+    atlas.stage();
+    EXPECT_EQ(atlas.find(image, 2.0F, 3).source.width, 10.0F);
+    fixture.frames(3);
+    EXPECT_EQ(atlas.find(image, 2.0F, 4).source.width, 10.0F);
+
+    const std::uint64_t later = VectorAtlas2D::kIdleFrames + 5;
+    static_cast<void>(atlas.find(image, 1.0F, later));
+    atlas.stage();
+    EXPECT_TRUE(fixture.frameUntil([&] { return atlas.find(image, 2.0F, later).source.width == 20.0F; }));
 }
 
 // A divider as wide as the screen takes a page of its own size and not a square as wide as itself, and the page goes once no frame drew it for ten seconds.

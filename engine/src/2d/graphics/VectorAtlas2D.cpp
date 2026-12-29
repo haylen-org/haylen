@@ -7,16 +7,14 @@
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics2d {
 
 VectorAtlas2D::VectorAtlas2D(graphics::Device& graphicsDevice, core::JobSystem& jobSystem) : device(graphicsDevice), jobs(jobSystem) {
     device.follow({.refill = [this] { refill(); }}, lifetime.getLifetime());
-}
-
-VectorAtlas2D::~VectorAtlas2D() {
-    link->atlas = nullptr;
 }
 
 int VectorAtlas2D::stepOf(float scale) noexcept {
@@ -57,33 +55,32 @@ VectorAtlas2D::Raster VectorAtlas2D::find(const graphics::VectorImage& image, fl
     return {page.texture, entry->source};
 }
 
+// The raster is made on the task pool and arrives on the frame thread. The image may have left the atlas and come back with this step made at once meanwhile, which keeps its place. A raster that failed, such as one that found no memory, is asked for again after a pause, and the nearest step draws until then.
 void VectorAtlas2D::request(const graphics::VectorImage& image, int step) {
-    if (!pending.emplace(image.getId(), step).second) {
+    const Key key{image.getId(), step};
+    if (!pending.emplace(key, kInFlight).second) {
         return;
     }
 
-    jobs.schedule([owner = std::weak_ptr<Link>(link), image, step, queue = &jobs] { rasterize(owner, image, step, *queue); });
-}
+    // clang-format off
+    jobs.run(
+        [image, step] {
+            return image.rasterize(scaleOf(step));
+        },
+        [this, key](const core::Result<graphics::Image>& raster) {
+            if (!raster.isOk()) {
+                core::Log::warning("A vector image could not be drawn at a larger size and shows a smaller one until the next try: {}", raster.getFailure().message);
+                pending.insert_or_assign(key, currentFrame + kIdleFrames);
+                return;
+            }
 
-// Makes the raster on the task pool and hands it to the frame thread.
-void VectorAtlas2D::rasterize(const std::weak_ptr<Link>& owner, const graphics::VectorImage& image, int step, core::JobSystem& queue) {
-    graphics::Image raster = image.rasterize(scaleOf(step));
-    queue.postToFrame([owner, id = image.getId(), step, raster = std::move(raster)] { receive(owner, id, step, raster); });
-}
-
-// The image may have left the atlas and come back with this step made at once meanwhile, which keeps its place.
-void VectorAtlas2D::receive(const std::weak_ptr<Link>& owner, std::uint32_t id, int step, const graphics::Image& raster) {
-    const std::shared_ptr<Link> alive = owner.lock();
-    if (alive == nullptr || alive->atlas == nullptr) {
-        return;
-    }
-
-    VectorAtlas2D& atlas = *alive->atlas;
-    atlas.pending.erase({id, step});
-    const auto known = atlas.images.find(id);
-    if (known == atlas.images.end() || !known->second.contains(step)) {
-        atlas.place(id, step, raster, atlas.currentFrame);
-    }
+            pending.erase(key);
+            const auto known = images.find(key.first);
+            if (known == images.end() || !known->second.contains(key.second)) {
+                place(key.first, key.second, raster.getValue(), currentFrame);
+            }
+        }, {.owner = lifetime.getLifetime()});
+    // clang-format on
 }
 
 const VectorAtlas2D::Entry& VectorAtlas2D::place(std::uint32_t image, int step, const graphics::Image& raster, std::uint64_t frame) {
@@ -194,6 +191,8 @@ void VectorAtlas2D::stage() {
             page.changed.reset();
         }
     }
+
+    std::erase_if(pending, [this](const auto& entry) { return entry.second <= currentFrame; });
 }
 
 } // namespace haylen::graphics2d

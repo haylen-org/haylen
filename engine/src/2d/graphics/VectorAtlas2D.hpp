@@ -3,10 +3,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <map>
-#include <memory>
 #include <optional>
-#include <set>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -41,11 +40,10 @@ class VectorAtlas2D final {
     static constexpr int kMaxPageSize = 4096;
     static constexpr std::size_t kMaxPages = 8;
 
-    // The frames after the last draw of a raster with a page of its own that the page stays.
+    // The frames that a page of one raster stays after the last draw of it, and that a raster that failed waits before a draw asks for it again.
     static constexpr std::uint64_t kIdleFrames = 600;
 
     VectorAtlas2D(graphics::Device& graphicsDevice, core::JobSystem& jobSystem);
-    ~VectorAtlas2D();
 
     VectorAtlas2D(const VectorAtlas2D&) = delete;
     VectorAtlas2D& operator=(const VectorAtlas2D&) = delete;
@@ -68,6 +66,9 @@ class VectorAtlas2D final {
     }
 
   private:
+    // An image by its id with a step of its scale.
+    using Key = std::pair<std::uint32_t, int>;
+
     struct Entry {
         std::size_t page = 0;
         math::Rect2D source;
@@ -86,18 +87,13 @@ class VectorAtlas2D final {
 
         // The smallest region of the page that holds the rasters placed since the last upload.
         std::optional<graphics::Device::Region> changed{};
-        std::vector<std::pair<std::uint32_t, int>> rasters{};
+        std::vector<Key> rasters{};
     };
 
-    // Lets rasters finished on the task pool find the atlas only while it lives.
-    struct Link {
-        VectorAtlas2D* atlas = nullptr;
-    };
+    static constexpr std::uint64_t kInFlight = std::numeric_limits<std::uint64_t>::max();
 
     [[nodiscard]] int clampStep(const graphics::VectorImage& image, int step) const noexcept;
     void request(const graphics::VectorImage& image, int step);
-    static void rasterize(const std::weak_ptr<Link>& owner, const graphics::VectorImage& image, int step, core::JobSystem& queue);
-    static void receive(const std::weak_ptr<Link>& owner, std::uint32_t id, int step, const graphics::Image& raster);
     const Entry& place(std::uint32_t image, int step, const graphics::Image& raster, std::uint64_t frame);
     [[nodiscard]] std::size_t findRoom(int width, int height, std::uint64_t frame);
     void startPage(std::size_t index, int width, int height);
@@ -112,8 +108,9 @@ class VectorAtlas2D final {
     core::JobSystem& jobs;
     std::vector<Page> pages;
     std::unordered_map<std::uint32_t, std::map<int, Entry>> images;
-    std::set<std::pair<std::uint32_t, int>> pending;
-    std::shared_ptr<Link> link = std::make_shared<Link>(Link{this});
+
+    // The rasters that are on their way, and those that failed with the frame from which a draw asks for them again.
+    std::map<Key, std::uint64_t> pending;
     std::uint64_t currentFrame = 0;
     core::LifetimeSource lifetime;
 };
