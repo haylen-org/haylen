@@ -31,7 +31,7 @@ class InterpolatorsService final : public InterpolatorsProvider {
   private:
     // An added interpolator, whose removal ends the lifetime that its function checks before it calls the plugin.
     struct Entry {
-        core::InterpolatorRegistry::Id value = 0;
+        core::Connection connection;
         core::Lifetime owner;
         std::unique_ptr<core::LifetimeSource> removal;
     };

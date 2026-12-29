@@ -234,7 +234,7 @@ tween.to(card, 0.6, {scale = 2}, {ease = function(t) return math.sin(t * math.pi
 
 #### tween.addEasing(name, curve, options)
 
-Adds an easing curve under a name, so tweens, [`m.ease`](math.md#measecurve-t) and the transitions of scenes take it by its name like a standard curve. The `curve` takes any form of the table above, and the curve stays until its owner ends or [`tween.removeEasing`](#tweenremoveeasingname) removes it. A tween that already eases with the curve keeps it after `tween.removeEasing`, while the end of the owner takes the function of the curve away and leaves such a tween linear. Give the curves of an app names with a prefix of their own, such as `game.`, since a plugin adds its curves under its id.
+Adds an easing curve under a name, so tweens, [`m.ease`](math.md#measecurve-t) and the transitions of scenes take it by its name like a standard curve. The `curve` takes any form of the table above, and the curve stays until its owner ends or the [`Connection`](signal.md#connection) that the function returns is disconnected. A tween that already eases with the curve keeps it after the connection is disconnected, while the end of the owner takes the function of the curve away and leaves such a tween linear. Give the curves of an app names with a prefix of their own, such as `game.`, since a plugin adds its curves under its id.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -245,30 +245,22 @@ An empty name raises `An easing curve needs a name.`, the name of a standard cur
 ```lua
 local tween = require('haylen.tween')
 
-tween.addEasing('game.soft', function(t) return t * t * (3 - 2 * t) end)
+local soft = tween.addEasing('game.soft', function(t) return t * t * (3 - 2 * t) end)
 
 local panel = {y = 0}
 tween.to(panel, 0.4, {y = 120}, {ease = 'game.soft'})
-```
 
-#### tween.removeEasing(name)
-
-Removes a curve that `tween.addEasing` added. A name that no added curve has raises `No easing curve named "<name>" was added.`.
-
-```lua
-local tween = require('haylen.tween')
-
-tween.addEasing('game.snap', {steps = 4})
-tween.removeEasing('game.snap')
+-- No new tween takes the curve from here on, and the panel keeps easing with it.
+soft:disconnect()
 ```
 
 ### Interpolators and motions
 
-An interpolator blends the start and the end of a value at a progress, in place of the blend of the kind of the value, such as a color in a color space of the app or a text that types itself in a way of its own. A motion is the way that a value travels from its start to its end, such as an arc or a spring, and it may say how far the value travels, so tweens by speed find their duration. The tweens of values take them by name through the options `interpolator`, `motion` and `motionParameters` of [Options](#options), and plugins of every language add them through the services `haylen.tweens.Interpolators` and `haylen.tweens.Motions`. Give the interpolators and motions of an app names with a prefix of their own, such as `game.`, since a plugin adds its own under its id. A tween that already follows one keeps it after the function that removes it, while the end of its owner takes its functions away and a tween that still follows them stops the app with the sentence that names them, so give them an owner that outlives their tweens.
+An interpolator blends the start and the end of a value at a progress, in place of the blend of the kind of the value, such as a color in a color space of the app or a text that types itself in a way of its own. A motion is the way that a value travels from its start to its end, such as an arc or a spring, and it may say how far the value travels, so tweens by speed find their duration. The tweens of values take them by name through the options `interpolator`, `motion` and `motionParameters` of [Options](#options), and plugins of every language add them through the services `haylen.tweens.Interpolators` and `haylen.tweens.Motions`. Give the interpolators and motions of an app names with a prefix of their own, such as `game.`, since a plugin adds its own under its id. A tween that already follows one keeps it after its connection is disconnected, while the end of its owner takes its functions away and a tween that still follows them stops the app with the sentence that names them, so give them an owner that outlives their tweens.
 
 #### tween.addInterpolator(name, interpolate, options)
 
-Adds an interpolator under a name. The function `interpolate(from, to, progress)` returns the value at the eased progress, of the kind of `from`, and stays until its owner ends or [`tween.removeInterpolator`](#tweenremoveinterpolatorname) removes it.
+Adds an interpolator under a name. The function `interpolate(from, to, progress)` returns the value at the eased progress, of the kind of `from`, and the interpolator stays until its owner ends or the [`Connection`](signal.md#connection) that the function returns is disconnected.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -287,20 +279,9 @@ local sign = {glow = 0}
 tween.to(sign, 1, {glow = 1}, {interpolator = 'game.step'})
 ```
 
-#### tween.removeInterpolator(name)
-
-Removes an interpolator that `tween.addInterpolator` added. A name that no added interpolator has raises `No interpolator named "<name>" was added.`.
-
-```lua
-local tween = require('haylen.tween')
-
-tween.addInterpolator('game.step', function(from, to, t) return t < 0.5 and from or to end)
-tween.removeInterpolator('game.step')
-```
-
 #### tween.addMotion(name, functions, options)
 
-Adds a motion under a name. The table `functions` holds `evaluate(from, to, progress, parameters)`, which returns the value at the eased progress, and optionally `distance(from, to, parameters)`, which returns how far the value travels, a straight line from the start to the end without it. The `parameters` are the `motionParameters` of the tween. The motion stays until its owner ends or [`tween.removeMotion`](#tweenremovemotionname) removes it.
+Adds a motion under a name. The table `functions` holds `evaluate(from, to, progress, parameters)`, which returns the value at the eased progress, and optionally `distance(from, to, parameters)`, which returns how far the value travels, a straight line from the start to the end without it. The `parameters` are the `motionParameters` of the tween. The motion stays until its owner ends or the [`Connection`](signal.md#connection) that the function returns is disconnected.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -321,17 +302,6 @@ tween.addMotion('game.arc', {
 
 local coin = {position = m.vec2(0, 0)}
 tween.to(coin, 0.8, {position = m.vec2(200, 0)}, {motion = 'game.arc', motionParameters = 80})
-```
-
-#### tween.removeMotion(name)
-
-Removes a motion that `tween.addMotion` added. A name that no added motion has raises `No motion named "<name>" was added.`, and a tween that still follows a removed motion stops the app with `The motion "<name>" was removed while a tween still followed it. Remove it once the tweens that follow it ended.`.
-
-```lua
-local tween = require('haylen.tween')
-
-tween.addMotion('game.line', {evaluate = function(from, to, t) return from + (to - from) * t end})
-tween.removeMotion('game.line')
 ```
 
 ### Ready-made tweens
@@ -1094,7 +1064,6 @@ These messages come from the functions and methods when they are called.
 | `There is no motion named "<name>". Add the plugin that provides it, or add the motion first.` | The option `motion` names no motion. |
 | `The tween option "motionParameters" needs the option "motion" that names the motion it configures.` | A tween gives `motionParameters` without `motion`. |
 | `An interpolator named "<name>" was already added. Give the interpolator another name.` | `tween.addInterpolator` takes a name that an interpolator has, with `motion` in place of `interpolator` for `tween.addMotion`. |
-| `No interpolator named "<name>" was added.` | `tween.removeInterpolator` takes a name of no added interpolator, with `motion` in place of `interpolator` for `tween.removeMotion`. |
 | `The motion "<name>" needs the function "evaluate".` | The table of `tween.addMotion` has no function `evaluate`. |
 | `The field "distance" of the motion "<name>" must be a function.` | The field `distance` of the table of `tween.addMotion` is another value. |
 | `A tween delay cannot be negative.` | The option `delay` is below `0`. |

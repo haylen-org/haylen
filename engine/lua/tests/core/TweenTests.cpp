@@ -591,7 +591,7 @@ TEST(TweenTest, EasesWithTheCurvesThatTheAppAdds) {
     fixture.runLua(R"(
         m = require('haylen.math')
         tween = require('haylen.tween')
-        tween.addEasing('game.square', function(t) return t * t end)
+        square = tween.addEasing('game.square', function(t) return t * t end)
         owner = {}
         tween.addEasing('game.steps', {steps = 2}, {owner = owner})
         box = {x = 0}
@@ -606,14 +606,14 @@ TEST(TweenTest, EasesWithTheCurvesThatTheAppAdds) {
     EXPECT_NE(fixture.lua("tween.addEasing('quadOut', function(t) return t end)").find("The easing curve \"quadOut\" is a standard curve."), std::string::npos);
     EXPECT_NE(fixture.lua("tween.addEasing('game.other', function(t) return t end, {after = 1})").find("Unknown option \"after\""), std::string::npos);
 
-    fixture.runLua("tween.removeEasing('game.square')");
+    fixture.runLua("square:disconnect()");
     lua_State* L = fixture.lua();
     lua_getglobal(L, "owner");
     lua::Owners::release(L, -1);
     lua_pop(L, 1);
     EXPECT_NE(fixture.lua("m.ease('game.square', 0.5)").find("There is no easing curve named \"game.square\"."), std::string::npos);
     EXPECT_NE(fixture.lua("m.ease('game.steps', 0.5)").find("There is no easing curve named \"game.steps\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("tween.removeEasing('game.square')").find("No easing curve named \"game.square\" was added."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return tostring(square.connected)"), "false");
 }
 
 // An interpolator that the app adds blends the values of the tweens that name it, and a motion moves them with the parameters of each tween, until their owner ends or they are removed.
@@ -622,9 +622,9 @@ TEST(TweenTest, BlendsAndMovesWithTheInterpolatorsAndMotionsThatTheAppAdds) {
     // clang-format off
     fixture.runLua(R"(
         tween = require('haylen.tween')
-        tween.addInterpolator('game.step', function(from, to, t) return t < 0.5 and from or to end)
+        step = tween.addInterpolator('game.step', function(from, to, t) return t < 0.5 and from or to end)
         owner = {}
-        tween.addMotion('game.scaled', {
+        scaled = tween.addMotion('game.scaled', {
             evaluate = function(from, to, t, factor) return from + (to - from) * t * factor end,
             distance = function(from, to, factor) return (to - from) * factor end,
         }, {owner = owner})
@@ -645,14 +645,14 @@ TEST(TweenTest, BlendsAndMovesWithTheInterpolatorsAndMotionsThatTheAppAdds) {
     EXPECT_NE(fixture.lua("tween.to({x = 0}, 1, {x = 1}, {motionParameters = 2})").find("The tween option \"motionParameters\" needs the option \"motion\""), std::string::npos);
     EXPECT_NE(fixture.lua("tween.to({x = 0}, 1, {x = 1}, {interpolator = 'game.missing'})").find("There is no interpolator named \"game.missing\"."), std::string::npos);
 
-    fixture.runLua("tween.removeInterpolator('game.step')");
+    fixture.runLua("step:disconnect()");
     lua_State* L = fixture.lua();
     lua_getglobal(L, "owner");
     lua::Owners::release(L, -1);
     lua_pop(L, 1);
     EXPECT_NE(fixture.lua("tween.to({x = 0}, 1, {x = 1}, {interpolator = 'game.step'})").find("There is no interpolator named \"game.step\"."), std::string::npos);
     EXPECT_NE(fixture.lua("tween.to({x = 0}, 1, {x = 1}, {motion = 'game.scaled'})").find("There is no motion named \"game.scaled\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("tween.removeMotion('game.scaled')").find("No motion named \"game.scaled\" was added."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return tostring(scaled.connected)"), "false");
 }
 
 TEST(TweenTest, ReportsMistakes) {

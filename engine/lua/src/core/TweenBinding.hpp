@@ -192,11 +192,8 @@ class TweenBinding final {
     static int stepPaused(lua_State* L);
     static int stepSetPaused(lua_State* L);
     static int stepActive(lua_State* L);
-    static int removeEasing(lua_State* L);
     static int addInterpolator(lua_State* L);
-    static int removeInterpolator(lua_State* L);
     static int addMotion(lua_State* L);
-    static int removeMotion(lua_State* L);
     static int open(lua_State* L);
 
     static int handlePlay(lua_State* L);

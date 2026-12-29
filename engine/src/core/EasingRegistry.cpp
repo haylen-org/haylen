@@ -9,7 +9,7 @@
 
 namespace haylen::core {
 
-EasingRegistry::Id EasingRegistry::add(std::string name, math::EasingCurve curve, Lifetime owner) {
+Connection EasingRegistry::add(std::string name, math::EasingCurve curve, Lifetime owner) {
     if (name.empty()) {
         throw std::invalid_argument("An easing curve needs a name.");
     }
@@ -18,22 +18,11 @@ EasingRegistry::Id EasingRegistry::add(std::string name, math::EasingCurve curve
         throw std::invalid_argument(std::format("The easing curve \"{}\" is a standard curve. Give the curve another name.", name));
     }
 
-    const std::optional<Id> id = curves.add(name, std::move(curve), std::move(owner));
-    if (!id) {
+    if (curves.isHeld(name)) {
         throw std::invalid_argument(std::format("An easing curve named \"{}\" was already added. Give the curve another name.", name));
     }
 
-    return *id;
-}
-
-void EasingRegistry::remove(std::string_view name) {
-    if (!curves.remove(name)) {
-        throw std::invalid_argument(std::format("No easing curve named \"{}\" was added.", name));
-    }
-}
-
-bool EasingRegistry::remove(Id id) {
-    return curves.remove(id);
+    return curves.add(std::move(name), std::move(curve), std::move(owner));
 }
 
 math::EasingCurve EasingRegistry::resolve(std::string_view name) const {

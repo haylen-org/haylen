@@ -31,7 +31,7 @@ class MotionsService final : public MotionsProvider {
   private:
     // An added motion, whose removal ends the lifetime that its factory checks before it calls the plugin.
     struct Entry {
-        core::MotionRegistry::Id value = 0;
+        core::Connection connection;
         core::Lifetime owner;
         std::unique_ptr<core::LifetimeSource> removal;
     };

@@ -31,6 +31,11 @@ template <typename Value> class NamedStack final {
         return Connection(entry);
     }
 
+    // Tells whether a value holds the name whose owner does not retire, which a registry whose names hold one value each asks before it adds another one.
+    [[nodiscard]] bool isHeld(std::string_view name) const noexcept {
+        return std::ranges::any_of(entries, [name](const std::shared_ptr<Entry>& entry) { return entry->name == name && entry->isConnected() && !entry->owner.isRetiring(); });
+    }
+
     // Returns the value that answers the name, which stays until the next call that is not const, or null when none does.
     [[nodiscard]] const Value* find(std::string_view name) const noexcept {
         for (const std::shared_ptr<Entry>& entry : std::views::reverse(entries)) {
@@ -79,7 +84,7 @@ template <typename Value> class NamedStack final {
         return names;
     }
 
-    // Grows whenever a name starts or stops answering with a value, so what keeps the values of names takes them again. The values that left go here or when another one is added, where one that was disconnected counted as it was and one whose owner ended counts now.
+    // Grows whenever a name starts or stops answering with a value, so what keeps the values of names takes them again. A value whose owner ended goes and counts here or when another one is added or leaves.
     [[nodiscard]] std::uint64_t getRevision() {
         revision += static_cast<std::uint64_t>(std::ranges::count_if(entries, [](const std::shared_ptr<Entry>& entry) { return entry->connected && entry->owner.isEnded(); }));
         removeEnded();
@@ -101,6 +106,7 @@ template <typename Value> class NamedStack final {
             if (connected) {
                 connected = false;
                 ++stack.revision;
+                stack.removeEnded();
             }
         }
         [[nodiscard]] bool isConnected() const noexcept override {

@@ -1,13 +1,12 @@
 #include "haylen/core/InterpolatorRegistry.hpp"
 
 #include <format>
-#include <optional>
 #include <stdexcept>
 #include <utility>
 
 namespace haylen::core {
 
-InterpolatorRegistry::Id InterpolatorRegistry::add(std::string name, TweenProperty::Interpolator interpolator, Lifetime owner) {
+Connection InterpolatorRegistry::add(std::string name, TweenProperty::Interpolator interpolator, Lifetime owner) {
     if (name.empty()) {
         throw std::invalid_argument("An interpolator needs a name.");
     }
@@ -16,22 +15,11 @@ InterpolatorRegistry::Id InterpolatorRegistry::add(std::string name, TweenProper
         throw std::invalid_argument(std::format("The interpolator \"{}\" needs a function that blends the values.", name));
     }
 
-    const std::optional<Id> id = interpolators.add(name, std::move(interpolator), std::move(owner));
-    if (!id) {
+    if (interpolators.isHeld(name)) {
         throw std::invalid_argument(std::format("An interpolator named \"{}\" was already added. Give the interpolator another name.", name));
     }
 
-    return *id;
-}
-
-void InterpolatorRegistry::remove(std::string_view name) {
-    if (!interpolators.remove(name)) {
-        throw std::invalid_argument(std::format("No interpolator named \"{}\" was added.", name));
-    }
-}
-
-bool InterpolatorRegistry::remove(Id id) {
-    return interpolators.remove(id);
+    return interpolators.add(std::move(name), std::move(interpolator), std::move(owner));
 }
 
 TweenProperty::Interpolator InterpolatorRegistry::resolve(std::string_view name) const {

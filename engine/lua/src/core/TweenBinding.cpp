@@ -1049,13 +1049,8 @@ int TweenBinding::addEasing(lua_State* L) {
     const int owner = lua::Owners::pushOwner(L, fields);
     haylen::math::EasingCurve curve = lua_isfunction(L, 2) ? lua::Converter<haylen::math::EasingCurve>::readFunction(L, 2, owner) : lua::Stack::read<haylen::math::EasingCurve>(L, 2);
     const haylen::core::Lifetime lifetime = owner == 0 ? haylen::core::Lifetime() : lua::Owners::getLifetime(L, owner);
-    lua::Runtime::getEngine(L).getService<haylen::core::EasingRegistry>().add(name, std::move(curve), lifetime);
-    return 0;
-}
-
-int TweenBinding::removeEasing(lua_State* L) {
-    lua::Runtime::getEngine(L).getService<haylen::core::EasingRegistry>().remove(lua::Stack::read<std::string_view>(L, 1));
-    return 0;
+    lua::Owners::pushConnection(L, owner, lua::Runtime::getEngine(L).getService<haylen::core::EasingRegistry>().add(name, std::move(curve), lifetime));
+    return 1;
 }
 
 // `tween.addInterpolator(name, interpolate, options)`: the function `interpolate(from, to, progress)` blends a value, and the end of the owner removes the interpolator and lets go of the function.
@@ -1072,13 +1067,8 @@ int TweenBinding::addInterpolator(lua_State* L) {
         return shape->evaluate(from, to, progress);
     };
     // clang-format on
-    lua::Runtime::getEngine(L).getService<haylen::core::InterpolatorRegistry>().add(name, std::move(interpolate), lifetime);
-    return 0;
-}
-
-int TweenBinding::removeInterpolator(lua_State* L) {
-    lua::Runtime::getEngine(L).getService<haylen::core::InterpolatorRegistry>().remove(lua::Stack::read<std::string_view>(L, 1));
-    return 0;
+    lua::Owners::pushConnection(L, owner, lua::Runtime::getEngine(L).getService<haylen::core::InterpolatorRegistry>().add(name, std::move(interpolate), lifetime));
+    return 1;
 }
 
 // `tween.addMotion(name, {evaluate, distance}, options)`: `evaluate(from, to, progress, parameters)` places a value along the motion and `distance(from, to, parameters)`, when it is given, measures how far it travels for tweens that move by speed. Every tween that follows the motion keeps the parameters of its own options.
@@ -1112,13 +1102,8 @@ int TweenBinding::addMotion(lua_State* L) {
     };
     // clang-format on
     const haylen::core::Lifetime lifetime = owner == 0 ? haylen::core::Lifetime() : lua::Owners::getLifetime(L, owner);
-    lua::Runtime::getEngine(L).getService<haylen::core::MotionRegistry>().add(name, std::move(factory), lifetime);
-    return 0;
-}
-
-int TweenBinding::removeMotion(lua_State* L) {
-    lua::Runtime::getEngine(L).getService<haylen::core::MotionRegistry>().remove(lua::Stack::read<std::string_view>(L, 1));
-    return 0;
+    lua::Owners::pushConnection(L, owner, lua::Runtime::getEngine(L).getService<haylen::core::MotionRegistry>().add(name, std::move(factory), lifetime));
+    return 1;
 }
 
 // Shared by `to`, `from`, `by` and `fromTo` of a scheduler: `scheduler:to(target, seconds, values, options)` and `scheduler:fromTo(target, seconds, from, to, options)`. The fields animate in the order of their names, so every player begins them alike, and a tween without an owner belongs to the scheduler, so it ends once nothing holds the scheduler.
@@ -1288,7 +1273,7 @@ int TweenBinding::stepActive(lua_State* L) {
 
 int TweenBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"cancelTag", &lua::Binding::native<&cancelTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTimeScale", &lua::Binding::native<&setTimeScale>}, {"timeScale", &lua::Binding::native<&getTimeScale>}, {"cancelTarget", &lua::Binding::native<&cancelTarget>}, {"cancelAll", &lua::Binding::native<&cancelAll>}, {"size", &lua::Binding::native<&size>}, {"addEasing", &lua::Binding::native<&addEasing>}, {"removeEasing", &lua::Binding::native<&removeEasing>}, {"addInterpolator", &lua::Binding::native<&addInterpolator>}, {"removeInterpolator", &lua::Binding::native<&removeInterpolator>}, {"addMotion", &lua::Binding::native<&addMotion>}, {"removeMotion", &lua::Binding::native<&removeMotion>}, {"newScheduler", &lua::Binding::native<&newScheduler>}, {nullptr, nullptr},
+        {"to", &lua::Binding::native<&to>}, {"from", &lua::Binding::native<&from>}, {"by", &lua::Binding::native<&by>}, {"fromTo", &lua::Binding::native<&fromTo>}, {"move", &lua::Binding::native<&move>}, {"scale", &lua::Binding::native<&scale>}, {"rotate", &lua::Binding::native<&rotate>}, {"fade", &lua::Binding::native<&fade>}, {"tint", &lua::Binding::native<&tint>}, {"jump", &lua::Binding::native<&jump>}, {"path", &lua::Binding::native<&path>}, {"bezier", &lua::Binding::native<&bezier>}, {"blink", &lua::Binding::native<&blink>}, {"shake", &lua::Binding::native<&shake>}, {"punch", &lua::Binding::native<&punch>}, {"timeline", &lua::Binding::native<&timeline>}, {"stagger", &lua::Binding::native<&stagger>}, {"cancelTag", &lua::Binding::native<&cancelTag>}, {"completeTag", &lua::Binding::native<&completeTag>}, {"pauseTag", &lua::Binding::native<&pauseTag>}, {"resumeTag", &lua::Binding::native<&resumeTag>}, {"setTimeScale", &lua::Binding::native<&setTimeScale>}, {"timeScale", &lua::Binding::native<&getTimeScale>}, {"cancelTarget", &lua::Binding::native<&cancelTarget>}, {"cancelAll", &lua::Binding::native<&cancelAll>}, {"size", &lua::Binding::native<&size>}, {"addEasing", &lua::Binding::native<&addEasing>}, {"addInterpolator", &lua::Binding::native<&addInterpolator>}, {"addMotion", &lua::Binding::native<&addMotion>}, {"newScheduler", &lua::Binding::native<&newScheduler>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
     return 1;
