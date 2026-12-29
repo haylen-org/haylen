@@ -38,7 +38,7 @@ TEST(Animation2DTest, AnimatesSpritesFromLua) {
     EXPECT_EQ(fixture.lua("return tostring(frameListener.connected) .. ' ' .. tostring(animator:has('run'))"), "true true");
     EXPECT_EQ(fixture.lua("frameListener:disconnect() animator.paused = true return tostring(frameListener.connected) .. ' ' .. tostring(animator.playing)"), "false false");
     EXPECT_EQ(fixture.lua("return animation2d.newSpriteAnimator(graphics2d.newSprite(sheet)).current"), "nil");
-    EXPECT_EQ(fixture.lua("completeListener:disconnect() animator.speed = 1 animator:play('slash') animator:queue('run') local before = animator.queuedCount animator:update(0.5) return before .. ' ' .. animator.queuedCount .. ' ' .. animator.current"), "1 0 run");
+    EXPECT_EQ(fixture.lua("completeListener:disconnect() animator.speed = 1 animator.paused = false animator:play('slash') animator:queue('run') local before = animator.queuedCount animator:update(0.5) return before .. ' ' .. animator.queuedCount .. ' ' .. animator.current"), "1 0 run");
     EXPECT_EQ(fixture.lua("animator:queue('slash') animator:clearQueue() return animator.queuedCount"), "0");
     EXPECT_EQ(fixture.lua("animator:play('slash', true) animator:update(5) animator:queue('slash') return animator.frame .. ' ' .. tostring(animator.finished) .. ' ' .. tostring(animator.playing)"), "1 false true");
     EXPECT_EQ(fixture.lua("local a = animator:animation('slash') return a.frameCount .. ' ' .. a.loop .. ' ' .. string.format('%.2f %.2f', run.cycleDuration, animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16, loop = 'pingPong'}).cycleDuration)"), "2 once 0.80 1.40");
