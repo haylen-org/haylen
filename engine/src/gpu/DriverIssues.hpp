@@ -36,6 +36,8 @@ class DriverIssues final {
         BindWrittenUniforms,
         // An invalidate at the start of a pass loses that pass when an earlier pass of the frame drew into the same framebuffer, so a pass clears the attachments whose contents it does not need.
         ClearUnneededContents,
+        // The blocks that a buffer holds do not reach every level of a layer, so no compressed format takes blocks from a buffer.
+        NoBlockCopies,
         // The clears of a multisampled color attachment reach only one of its samples, so a pass clears a multisampled attachment by drawing.
         ClearSamplesByDrawing,
         // Textures filter without anisotropy, since the anisotropic filtering of the driver ignores the slopes that a shader gives a lookup.

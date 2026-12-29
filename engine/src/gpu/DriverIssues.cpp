@@ -101,6 +101,12 @@ std::span<const DriverIssues::Entry> DriverIssues::getEntries() noexcept {
         },
         {
             .api = Api::OpenGlEs,
+            .issue = Issue::NoBlockCopies,
+            .renderer = "Android Emulator OpenGL ES Translator (ANGLE",
+            .reason = "The OpenGL ES translator of the Android emulator on ANGLE drops the blocks that \"glCompressedTexSubImage3D\" takes from the start of a buffer, whose offset of 0 it reads as no data, and those of a level smaller than a block when the call names one layer, without an error, which the arm64 image of Android 17 showed on macOS, so no compressed format takes blocks from a buffer there.",
+        },
+        {
+            .api = Api::OpenGlEs,
             .issue = Issue::NoDepthLayers,
             .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)",
             .version = "SwiftShader 4.0.0",

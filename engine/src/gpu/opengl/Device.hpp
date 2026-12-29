@@ -423,6 +423,8 @@ class Device final : public gpu::Device {
     bool writtenUniformsBindAgain = false;
     // Whether a pass clears the attachments whose contents it does not need instead of invalidating them, which the driver issues ask of a driver that loses the pass after such an invalidate.
     bool unneededContentsClear = false;
+    // Whether the compressed formats take blocks from a buffer, which the driver issues forbid on a driver that drops some of them.
+    bool blockCopies = true;
     // Whether a pass clears a layer of an array, a cube array or a volume whose contents it does not need and keeps one that it would discard, which the driver issues ask of a driver whose invalidates lose every layer of the mip level.
     bool layersInvalidatedTogether = false;
     // Whether a pass of several views attaches the later layers of an array through a view that starts at its layer, which the driver issues ask of a driver that loses the first view there.

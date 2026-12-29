@@ -175,6 +175,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> copiesOvertaken = DriverIssues::find(driver, DriverIssues::Issue::FlushCopiesBeforeCompute);
     const std::optional<std::string_view> keptUniforms = DriverIssues::find(driver, DriverIssues::Issue::BindWrittenUniforms);
     const std::optional<std::string_view> invalidatesLost = DriverIssues::find(driver, DriverIssues::Issue::ClearUnneededContents);
+    const std::optional<std::string_view> blocksLost = DriverIssues::find(driver, DriverIssues::Issue::NoBlockCopies);
     const std::optional<std::string_view> sampleClears = DriverIssues::find(driver, DriverIssues::Issue::ClearSamplesByDrawing);
     const std::optional<std::string_view> noAnisotropy = DriverIssues::find(driver, DriverIssues::Issue::NoAnisotropy);
     const std::optional<std::string_view> depthWithStencil = DriverIssues::find(driver, DriverIssues::Issue::MakeFloatDepthWithStencil);
@@ -188,7 +189,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> indexReads = DriverIssues::find(driver, DriverIssues::Issue::RefusesIndexReads);
     const std::optional<std::string_view> deletedPrograms = DriverIssues::find(driver, DriverIssues::Issue::AsksDeletedPrograms);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, copiesOvertaken, keptUniforms, invalidatesLost, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, copiesOvertaken, keptUniforms, invalidatesLost, blocksLost, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -203,6 +204,7 @@ void Device::applyDriverIssues() {
     copiesFlushBeforeCompute = copiesOvertaken.has_value();
     writtenUniformsBindAgain = keptUniforms.has_value();
     unneededContentsClear = invalidatesLost.has_value();
+    blockCopies = !blocksLost.has_value();
     layersInvalidatedTogether = layerInvalidates.has_value();
     firstViewsLost = lostFirstViews.has_value();
     samplesClearedByDrawing = sampleClears.has_value();
@@ -293,7 +295,7 @@ void Device::readCapabilities() {
         support.filter = !pixel.depth && support.sample && (!pixel.floating || (features.textureFloatLinear && !noFloatFiltering));
         support.storage = isStorage(format);
         support.mipmaps = support.render && support.filter;
-        support.blockCopies = pixel.compressed && support.sample && features.compute;
+        support.blockCopies = pixel.compressed && support.sample && features.compute && blockCopies;
         support.compareFilter = pixel.depth && support.sample;
         support.sampleCounts = renderable ? getSampleCounts(pixel) : std::uint8_t{0};
         support.sampledCounts = renderable && !pixel.depth && features.multisampledTextures ? static_cast<std::uint8_t>(getSampledCounts(pixel) & support.sampleCounts) : std::uint8_t{0};
