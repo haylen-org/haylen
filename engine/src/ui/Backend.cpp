@@ -1,7 +1,6 @@
 #include "haylen/ui/Backend.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <functional>
 #include <iterator>
 #include <optional>
@@ -16,6 +15,7 @@
 #include "haylen/platform/InputClock.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/ui/NavigationInput.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/ScrollArbiter.hpp"
 #include "ui/editing/TextSession.hpp"
 #include "ui/input/PointerQueue.hpp"
@@ -488,14 +488,15 @@ std::optional<math::Rect2D> Backend::placeTooltip(math::Vec2 size) {
     return placement.frame;
 }
 
-// A tooltip measures from the pointer rounded down to a whole unit, so its text stays on whole units.
+// A tooltip measures from the pointer rounded down to a pixel, so its edges stay on the pixels of the screen as it follows the pointer.
 std::optional<math::Vec2> Backend::getTooltipReference() const {
     const std::optional<math::Vec2> place = pointer.getPosition();
     if (!place) {
         return std::nullopt;
     }
 
-    return math::Vec2{std::floor(place->x), std::floor(place->y)};
+    const math::Vec2 pixels = getDensity();
+    return math::Vec2{LayoutContext::floorTo(place->x, pixels.x), LayoutContext::floorTo(place->y, pixels.y)};
 }
 
 void Backend::addTouchControl(const math::Rect2D& area) {

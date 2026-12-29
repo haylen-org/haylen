@@ -1,7 +1,6 @@
 #include "ui/GuiHost.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <format>
 #include <iterator>
 #include <stdexcept>
@@ -31,6 +30,7 @@
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/layers/LayerStack.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/paint/Panes.hpp"
@@ -650,11 +650,12 @@ void GuiHost::drawSafeAreaLabel(Painter& painter, const math::Rect2D& display, c
     style.size = kSafeAreaLabelSize;
     style.color = color;
 
+    const LayoutContext layout(context);
     const std::string line = std::format("Safe area: top {:.0f}, right {:.0f}, bottom {:.0f}, left {:.0f}", top, right, bottom, left);
     const math::Vec2 lineSize = Typography::layout(context, Theme::Font::Caption, line, style)->size;
     if (std::max(top, bottom) >= lineSize.y + padding) {
         const float y = bottom >= lineSize.y + padding ? safe.getBottom() + (bottom - lineSize.y) * 0.5F : display.y + (top - lineSize.y) * 0.5F;
-        Typography::drawLayout(painter, context, Theme::Font::Caption, line, style, {std::floor(display.getCenter().x - lineSize.x * 0.5F), std::floor(y)});
+        Typography::drawLayout(painter, context, Theme::Font::Caption, line, style, {layout.floorX(display.getCenter().x - lineSize.x * 0.5F), layout.roundY(y)});
         return;
     }
 
@@ -662,11 +663,11 @@ void GuiHost::drawSafeAreaLabel(Painter& painter, const math::Rect2D& display, c
     const math::Vec2 linesSize = Typography::layout(context, Theme::Font::Caption, lines, style)->size;
     if (std::max(left, right) >= linesSize.x + padding * 2.0F) {
         const float x = left >= linesSize.x + padding * 2.0F ? display.x + (left - linesSize.x) * 0.5F : safe.getRight() + (right - linesSize.x) * 0.5F;
-        Typography::drawLayout(painter, context, Theme::Font::Caption, lines, style, {std::floor(x), std::floor(safe.getCenter().y - linesSize.y * 0.5F)});
+        Typography::drawLayout(painter, context, Theme::Font::Caption, lines, style, {layout.floorX(x), layout.roundY(safe.getCenter().y - linesSize.y * 0.5F)});
         return;
     }
 
-    const math::Vec2 corner{std::floor(display.getCenter().x - lineSize.x * 0.5F), std::floor(display.getBottom() - lineSize.y - padding * 3.0F)};
+    const math::Vec2 corner{layout.floorX(display.getCenter().x - lineSize.x * 0.5F), layout.roundY(display.getBottom() - lineSize.y - padding * 3.0F)};
     const math::Rect2D pill = math::Rect2D::fromMinMax({corner.x - padding, corner.y - padding * 0.5F}, {corner.x + lineSize.x + padding, corner.y + lineSize.y + padding * 0.5F});
     const float radius = pill.height * 0.5F;
     painter.drawShape({.bounds = pill, .radii = {radius, radius, radius, radius}, .color = math::Color::black().withAlpha(0.78F)});
