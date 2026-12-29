@@ -143,7 +143,7 @@ local audio = require('haylen.audio')
 local events = require('haylen.events')
 
 events.on('audioBuffering', function(event)
-    print(event.voice, event.buffering and 'Waiting for the network.' or 'Playing.')
+    print(event.voice.bus, event.buffering and 'Waiting for the network.' or 'Playing.')
 end)
 
 async.spawn(function()

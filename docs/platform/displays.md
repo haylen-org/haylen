@@ -167,7 +167,7 @@ local events = require('haylen.events')
 local board = nil
 
 events.on('outputClosed', function(info)
-    if board and info.output == board.id then
+    if board and info.output == board then
         board = nil
     end
 end)

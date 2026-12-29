@@ -2096,8 +2096,8 @@ The engine publishes these events on [`haylen.events`](events.md). Their listene
 | `audioResumed` | The interruption ended while the app is active or plays in the background, or the app became active after it ended. The voices resume. The audio session is active again unless the system still refuses it, which `audio.outputAvailable()` tells. |
 | `audioRouteChanged` | The output moved to another device, such as headphones that were unplugged. |
 | `audioUnlocked` | A browser let the output play after the first tap, click or key on the page. |
-| `audioBuffering` | A voice of a [remote sound](../audio/audio.md#remote-sounds) waits for the network with `buffering` set to `true`, or plays again with `false`. Its table holds `voice`, the `id` of the [`Voice`](#voice), and `buffering`. A voice that ends while it waits tells `false` as it ends. |
-| `audioPlaybackFailed` | The file of a streamed voice could not be read to its end, such as one whose server went away, so the voice ended early. Its table holds `voice`, the `id` of the [`Voice`](#voice), and `message`, the reason. |
+| `audioBuffering` | A voice of a [remote sound](../audio/audio.md#remote-sounds) waits for the network with `buffering` set to `true`, or plays again with `false`. Its table holds `voice`, the [`Voice`](#voice), and `buffering`. A voice that ends while it waits tells `false` as it ends. |
+| `audioPlaybackFailed` | The file of a streamed voice could not be read to its end, such as one whose server went away, so the voice ended early. Its table holds `voice`, the [`Voice`](#voice), and `message`, the reason. |
 | `audioSessionChanged` | The combined audio session changed. Its table holds `active`, `category`, `record`, `voice`, `mixWithOthers` and `yield`, as `audio.session()` returns them. |
 
 ```lua

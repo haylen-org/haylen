@@ -138,12 +138,33 @@ int OutputBinding::close(lua_State* L) {
     return 0;
 }
 
+// Pushes the table of an event of an output, which holds the output itself, so a script compares it with the one that it opened.
+void OutputBinding::pushEvent(lua_State* L, const std::shared_ptr<haylen::platform::Output>& output) {
+    lua_createtable(L, 0, 6);
+    lua::Userdata::emplace<haylen::platform::Output>(L, output);
+    lua_setfield(L, -2, "output");
+}
+
+void OutputBinding::pushHidden(lua_State* L, const haylen::platform::Outputs::OutputHidden& event) {
+    pushEvent(L, event.output);
+}
+
+void OutputBinding::pushClosed(lua_State* L, const haylen::platform::Outputs::OutputClosed& event) {
+    pushEvent(L, event.output);
+    lua::Stack::push(L, event.display);
+    lua_setfield(L, -2, "display");
+    lua::Stack::push(L, event.ending);
+    lua_setfield(L, -2, "ending");
+    if (event.reason) {
+        lua::Stack::push(L, *event.reason);
+        lua_setfield(L, -2, "reason");
+    }
+}
+
 // The input over an output reaches listeners with the type of its event and its position in the points of the output, the button of a press, the scroll of the wheel and the touches of the fingers.
 void OutputBinding::pushInput(lua_State* L, const haylen::platform::Outputs::OutputInput& event) {
     const haylen::platform::Event& input = *event.input;
-    lua_createtable(L, 0, 6);
-    lua::Stack::push(L, event.output);
-    lua_setfield(L, -2, "output");
+    pushEvent(L, event.output);
     lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Event::Type>::name(input.type));
     lua_setfield(L, -2, "type");
     lua::Stack::push(L, input.position.x);
@@ -190,7 +211,12 @@ void OutputBinding::pushInput(lua_State* L, const haylen::platform::Outputs::Out
 }
 
 void OutputBinding::install(lua_State* L) {
-    lua::core::EventsBinding::addPayload<haylen::platform::Outputs::OutputInput>(&pushInput);
+    using haylen::platform::Outputs;
+    lua::core::EventsBinding::addPayload<Outputs::OutputShown>(&pushSize<Outputs::OutputShown>);
+    lua::core::EventsBinding::addPayload<Outputs::OutputResized>(&pushSize<Outputs::OutputResized>);
+    lua::core::EventsBinding::addPayload<Outputs::OutputHidden>(&pushHidden);
+    lua::core::EventsBinding::addPayload<Outputs::OutputClosed>(&pushClosed);
+    lua::core::EventsBinding::addPayload<Outputs::OutputInput>(&pushInput);
     lua::ClassBuilder<haylen::platform::Output>(L).property("id", &lua::Binding::native<&id>).property("display", &lua::Binding::native<&display>).property("state", &lua::Binding::native<&state>).property("shown", &lua::Binding::native<&shown>).property("ending", &lua::Binding::native<&ending>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("scale", &lua::Binding::native<&scale>).property("workArea", &lua::Binding::native<&workArea>).property("appearance", &lua::Binding::native<&appearance>).property("target", &lua::Binding::native<&target>).property("clearColor", &lua::Binding::native<&clearColor>, &lua::Binding::native<&setClearColor>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::platform::Output>>).install();
 }
 

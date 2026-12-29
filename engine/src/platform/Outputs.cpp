@@ -108,6 +108,10 @@ Output* Outputs::find(std::uint32_t number) const noexcept {
     return found != outputs.end() ? found->get() : nullptr;
 }
 
+std::shared_ptr<Output> Outputs::share(const Output& output) const {
+    return *std::ranges::find(outputs, &output, &std::shared_ptr<Output>::get);
+}
+
 // A report that comes after the app closed the output finds nothing to change.
 void Outputs::refresh(std::uint32_t number) {
     Output* output = find(number);
@@ -203,9 +207,9 @@ void Outputs::show(Output& output, const gpu::Surface& surface, float scale, boo
 
     const Output::State previous = std::exchange(output.state, Output::State::Shown);
     if (previous != Output::State::Shown) {
-        events.emit(OutputShown{.output = output.id, .display = output.displayId, .width = surface.size.width, .height = surface.size.height, .scale = scale});
+        events.emit(OutputShown{.output = share(output), .display = output.displayId, .width = surface.size.width, .height = surface.size.height, .scale = scale});
     } else if (resized) {
-        events.emit(OutputResized{.output = output.id, .display = output.displayId, .width = surface.size.width, .height = surface.size.height, .scale = scale});
+        events.emit(OutputResized{.output = share(output), .display = output.displayId, .width = surface.size.width, .height = surface.size.height, .scale = scale});
     }
 }
 
@@ -215,7 +219,7 @@ void Outputs::hide(Output& output) {
 
     if (output.state != Output::State::Hidden) {
         output.state = Output::State::Hidden;
-        events.emit(OutputHidden{.output = output.id});
+        events.emit(OutputHidden{.output = share(output)});
     }
 }
 
@@ -277,11 +281,11 @@ void Outputs::end(Output& output, Output::Ending ending, std::string_view reason
     }
 
     // The event goes out once the output left the list, so a listener that opens another output on the display finds it free.
-    const std::shared_ptr<Output> kept = *std::ranges::find_if(outputs, [&output](const std::shared_ptr<Output>& open) { return open.get() == &output; });
+    const std::shared_ptr<Output> kept = share(output);
     std::erase(outputs, kept);
     kept->ownerEnding = {};
     const std::optional<std::string_view> given = reason.empty() ? std::nullopt : std::optional(reason);
-    events.emit(OutputClosed{.output = kept->id, .display = kept->displayId, .ending = ending, .reason = given});
+    events.emit(OutputClosed{.output = kept, .display = kept->displayId, .ending = ending, .reason = given});
 }
 
 // The loop walks the refusals of the frames before, since a listener of an ending may open another output that the platform refuses.
@@ -302,11 +306,12 @@ bool Outputs::endRefused() {
 
 // The pointer over an output reaches the app in the points of the output, apart from the input of the window.
 void Outputs::receiveInput(const Event& event) {
-    if (find(event.output) == nullptr) {
+    const Output* output = find(event.output);
+    if (output == nullptr) {
         return;
     }
 
-    events.emit(OutputInput{.output = event.output, .input = &event});
+    events.emit(OutputInput{.output = share(*output), .input = &event});
 }
 
 void Outputs::addEvents(core::TypeRegistry& types) {

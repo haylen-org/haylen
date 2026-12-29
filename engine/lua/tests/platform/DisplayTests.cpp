@@ -42,7 +42,7 @@ class DisplayTest : public ::testing::Test {
         fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
         fixture.runLua("display = require('haylen.display') events = require('haylen.events') heard = {} "
                        "for _, name in ipairs({'outputShown', 'outputHidden', 'outputResized', 'outputClosed', 'outputInput'}) do "
-                       "events.on(name, function(info) heard[#heard + 1] = name .. ' ' .. (info.width or info.ending or info.type or '') end) end "
+                       "events.on(name, function(info) heard[#heard + 1] = name .. ' ' .. (info.width or info.ending or info.type or '') .. (info.output == output and '' or ' of another output') end) end "
                        "output = display.open('side-id', {fullscreen = false, width = 800, height = 600, title = 'Board', clearColor = '#FF102030'})");
     }
 
@@ -381,7 +381,7 @@ TEST_F(DisplayTest, OpensOutputsOnlyWhereTheyCanShow) {
     fixture.device().setOutputReport(2, {.ending = haylen::platform::Output::Ending::Unsupported, .reason = "No outputs here."});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 2});
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return refused.state .. ' ' .. table.concat(heard, ', ')"), "closed outputClosed unsupported");
+    EXPECT_EQ(fixture.lua("return refused.state .. ' ' .. table.concat(heard, ', ')"), "closed outputClosed unsupported of another output");
 }
 
 } // namespace haylen::lua::platform

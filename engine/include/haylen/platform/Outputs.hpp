@@ -33,56 +33,76 @@ class ProvidedDisplays;
 // The outputs of the app on other displays, as `Output` describes. The engine owns it and opens the surface of each output on the GPU device as the platform reports it through `haylen.platform.Outputs`, and it publishes `outputShown`, `outputHidden`, `outputResized` and `outputClosed`, and the pointer over an output as `outputInput`. Every method runs on the frame thread.
 class Outputs final {
   public:
-    // The events of the outputs, whose texts are valid while the event is delivered.
+    // The events of the outputs, whose texts are valid while the event is delivered. Scripts receive the output itself, and plugins of the contract its number, with which they call `haylen.platform.AppOutputs`.
     struct OutputShown {
-        std::uint32_t output = 0;
+        std::shared_ptr<Output> output;
         std::string_view display;
         int width = 0;
         int height = 0;
         float scale = 1.0F;
 
+        [[nodiscard]] std::uint32_t getNumber() const noexcept {
+            return output->getId();
+        }
+
         static void describe(core::TypeBuilder<OutputShown>& type) {
-            type.name("OutputShown").category(core::TypeDescriptor::Category::Event).field<&OutputShown::output>("output").field<&OutputShown::display>("display").field<&OutputShown::width>("width").field<&OutputShown::height>("height").field<&OutputShown::scale>("scale");
+            type.name("OutputShown").category(core::TypeDescriptor::Category::Event).property<&OutputShown::getNumber>("output").field<&OutputShown::display>("display").field<&OutputShown::width>("width").field<&OutputShown::height>("height").field<&OutputShown::scale>("scale");
         }
     };
     struct OutputResized {
-        std::uint32_t output = 0;
+        std::shared_ptr<Output> output;
         std::string_view display;
         int width = 0;
         int height = 0;
         float scale = 1.0F;
 
+        [[nodiscard]] std::uint32_t getNumber() const noexcept {
+            return output->getId();
+        }
+
         static void describe(core::TypeBuilder<OutputResized>& type) {
-            type.name("OutputResized").category(core::TypeDescriptor::Category::Event).field<&OutputResized::output>("output").field<&OutputResized::display>("display").field<&OutputResized::width>("width").field<&OutputResized::height>("height").field<&OutputResized::scale>("scale");
+            type.name("OutputResized").category(core::TypeDescriptor::Category::Event).property<&OutputResized::getNumber>("output").field<&OutputResized::display>("display").field<&OutputResized::width>("width").field<&OutputResized::height>("height").field<&OutputResized::scale>("scale");
         }
     };
     struct OutputHidden {
-        std::uint32_t output = 0;
+        std::shared_ptr<Output> output;
+
+        [[nodiscard]] std::uint32_t getNumber() const noexcept {
+            return output->getId();
+        }
 
         static void describe(core::TypeBuilder<OutputHidden>& type) {
-            type.name("OutputHidden").category(core::TypeDescriptor::Category::Event).field<&OutputHidden::output>("output");
+            type.name("OutputHidden").category(core::TypeDescriptor::Category::Event).property<&OutputHidden::getNumber>("output");
         }
     };
 
     // The reason of a closed output is there only when the platform gave one.
     struct OutputClosed {
-        std::uint32_t output = 0;
+        std::shared_ptr<Output> output;
         std::string_view display;
         Output::Ending ending = Output::Ending::App;
         std::optional<std::string_view> reason;
 
+        [[nodiscard]] std::uint32_t getNumber() const noexcept {
+            return output->getId();
+        }
+
         static void describe(core::TypeBuilder<OutputClosed>& type) {
-            type.name("OutputClosed").category(core::TypeDescriptor::Category::Event).field<&OutputClosed::output>("output").field<&OutputClosed::display>("display").field<&OutputClosed::ending>("ending").field<&OutputClosed::reason>("reason");
+            type.name("OutputClosed").category(core::TypeDescriptor::Category::Event).property<&OutputClosed::getNumber>("output").field<&OutputClosed::display>("display").field<&OutputClosed::ending>("ending").field<&OutputClosed::reason>("reason");
         }
     };
 
     // The input of the pointer over an output in its points, which scripts read with its type, position, button, scroll and touches.
     struct OutputInput {
-        std::uint32_t output = 0;
+        std::shared_ptr<Output> output;
         const Event* input = nullptr;
 
+        [[nodiscard]] std::uint32_t getNumber() const noexcept {
+            return output->getId();
+        }
+
         static void describe(core::TypeBuilder<OutputInput>& type) {
-            type.name("OutputInput").category(core::TypeDescriptor::Category::Event).field<&OutputInput::output>("output");
+            type.name("OutputInput").category(core::TypeDescriptor::Category::Event).property<&OutputInput::getNumber>("output");
         }
     };
 
@@ -122,6 +142,9 @@ class Outputs final {
     };
 
     [[nodiscard]] Output* find(std::uint32_t number) const noexcept;
+
+    // Returns the pointer that the list of the open outputs keeps, for an event that hands the output to the app.
+    [[nodiscard]] std::shared_ptr<Output> share(const Output& output) const;
     [[nodiscard]] core::ScopedConnection closeWithOwner(Output& output, const core::Lifetime& owner);
     void follow(Output& output) const;
     void showProvided(Output& output);

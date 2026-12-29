@@ -42,7 +42,7 @@ function SecondDisplay:enter()
     end
     -- UIKit may replace the scene of an external display right after it connects, so the output ends as disconnected and the scoreboard opens again on the display that connects next.
     events.on('outputClosed', function(info)
-        if self.output and info.output == self.output.id and info.ending == 'disconnected' then
+        if info.output == self.output and info.ending == 'disconnected' then
             self.output = nil
             self.reopening = true
         end
@@ -54,7 +54,7 @@ function SecondDisplay:enter()
         end
     end, {owner = self})
     events.on('outputInput', function(info)
-        if info.type == 'mouseDown' and self.output and info.output == self.output.id and not self.kiosk then
+        if info.type == 'mouseDown' and info.output == self.output and not self.kiosk then
             self.rings[#self.rings + 1] = {x = info.x * self.output.scale, y = info.y * self.output.scale, age = 0}
         end
     end, {owner = self})

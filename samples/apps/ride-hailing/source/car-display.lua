@@ -75,7 +75,7 @@ end
 
 function CarDisplay:closed(output)
     for _, view in ipairs(self.views) do
-        if view.output and view.output.id == output then
+        if view.output == output then
             view.output = nil
         end
     end

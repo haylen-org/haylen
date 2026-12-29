@@ -32,7 +32,7 @@ TEST_F(RemoteSoundTest, OpensASoundOfTheNetworkAndHearsItsVoiceBuffer) {
     fixture.runLua(R"(
         heard = {}
         require('haylen.events').on('audioBuffering', function(event)
-            heard[#heard + 1] = tostring(event.buffering)
+            heard[#heard + 1] = tostring(event.buffering) .. (event.voice == voice and ' voice' or '')
         end)
         async.spawn(function()
             sound = audio.openStreamAsync(address .. 'music/positions.wav', {readAhead = 1}):await()
@@ -42,7 +42,7 @@ TEST_F(RemoteSoundTest, OpensASoundOfTheNetworkAndHearsItsVoiceBuffer) {
     // clang-format on
 
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(heard[2] ~= nil)") == "true"; }));
-    EXPECT_EQ(fixture.lua("return heard[1] .. ' ' .. heard[2]"), "true false");
+    EXPECT_EQ(fixture.lua("return heard[1] .. ', ' .. heard[2]"), "true voice, false voice");
     EXPECT_EQ(fixture.lua("return sound.frameCount .. ' ' .. tostring(sound.streamed) .. ' ' .. tostring(sound.seekable)"), "192000 true true");
 }
 

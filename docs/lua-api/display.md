@@ -140,7 +140,7 @@ An output of the app on another display, which `display.open` returns.
 
 | Property | Type | Meaning |
 | --- | --- | --- |
-| `id` | integer | The number of the output, which its events carry as `output`. |
+| `id` | integer | The number of the output, with which a plugin of the contract finds it in `haylen.platform.AppOutputs`. |
 | `display` | string | The id of its display. |
 | `state` | string | `'opening'` until the display shows it, `'shown'`, `'hidden'` while the platform holds it back, and `'closed'`. |
 | `shown` | boolean | `true` while the display shows it. |
@@ -176,7 +176,7 @@ The displays publish these events on [`haylen.events`](events.md#engine-events).
 | `displayDisconnected` | A display disconnected. | `{display, name}` |
 | `displayChanged` | A display changed its bounds, work area, scale, refresh rate, headroom, modes, name or appearance, such as when the taskbar moved, the resolution changed, the brightness of a screen of high dynamic range changed or a car display turned to night. | `{display, name}` |
 | `windowDisplayChanged` | The window moved to another display, as `display.current()` reports it. | `{display}`, the id of the display. |
-| `outputShown` | The display shows an output, the first time or after it was hidden. | `{output, display, width, height, scale}`, where `output` is the `id` of the output and the size is in pixels. |
+| `outputShown` | The display shows an output, the first time or after it was hidden. | `{output, display, width, height, scale}`, where `output` is the [`Output`](#output) and the size is in pixels. |
 | `outputResized` | The target of an output that shows changed its size with its display. | `{output, display, width, height, scale}` |
 | `outputHidden` | The platform holds an output back, such as while the app is in the background. | `{output}` |
 | `outputClosed` | An output closed. | `{output, display, ending, reason}`, where `ending` is one of the endings of [`Output`](#output) and `reason` comes with `'unsupported'`. |

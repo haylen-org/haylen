@@ -17,6 +17,7 @@
 #include "haylen/audio/Effect.hpp"
 #include "haylen/audio/EffectObject.hpp"
 #include "haylen/audio/Emitter.hpp"
+#include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/audio/Waveform.hpp"
@@ -192,6 +193,10 @@ class AudioBinding final {
     static int buses(lua_State* L);
     static int busStats(lua_State* L);
     static int emitters(lua_State* L);
+    // Pushes an event of a voice as a table with the `Voice` itself, so a script compares it with the one that it plays.
+    static void pushBuffering(lua_State* L, const haylen::audio::Mixer::AudioBuffering& event);
+    static void pushPlaybackFailed(lua_State* L, const haylen::audio::Mixer::AudioPlaybackFailed& event);
+
     static int setListener(lua_State* L);
     static int shiftOrigin(lua_State* L);
     static int listener(lua_State* L);
