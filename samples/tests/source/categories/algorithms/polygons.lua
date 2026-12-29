@@ -85,7 +85,7 @@ function Polygons:combine()
     profiler.endScope()
     self.pieceColors = {}
     for index in ipairs(self.pieces) do
-        self.pieceColors[index] = m.fromHsv((index * 0.618) % 1, 0.55, 1, 0.55)
+        self.pieceColors[index] = m.fromHsv(index * 0.618 % 1 * m.tau, 0.55, 1, 0.55)
     end
     self.outlines = {}
     for index, outline in ipairs(self.result) do

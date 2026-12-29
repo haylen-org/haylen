@@ -26,7 +26,7 @@ function Gallery:load()
         graphics3d.primitives.cylinder({topRadius = 0, bottomRadius = 0.8, height = 1.6}),
     }
     for index, data in ipairs(shapes) do
-        local material = graphics3d.newMaterial({baseColor = m.fromHsv(index / #shapes, 0.6, 0.9), roughness = 0.4})
+        local material = graphics3d.newMaterial({baseColor = m.fromHsv(m.tau * index / #shapes, 0.6, 0.9), roughness = 0.4})
         self.view:add({mesh = graphics3d.newMesh(data, {pickable = true}), materials = {material}, transform = m.compose({index * 3 - 7.5, 0.8, 0})})
     end
 

@@ -4398,17 +4398,17 @@ print(orange, glass) -- #FFFF8000 #403399FF
 
 ### m.fromHsv(hue, saturation, value, alpha)
 
-Returns a new `Color` from hue, saturation and value. The hue is measured in turns: `0` is red, `1/3` is green and `2/3` is blue, and values outside `0` to `1` wrap around. The saturation, the value and `alpha` go from `0` to `1`, and `alpha` is `1` when left out.
+Returns a new `Color` from hue, saturation and value. The hue is an angle in radians around the circle of hues: `0` is red, `m.tau / 3` is green and `2 * m.tau / 3` is blue, and values outside a turn wrap around. The saturation, the value and `alpha` go from `0` to `1`, and `alpha` is `1` when left out.
 
 ```lua
 local haylen = require('haylen')
 local m = require('haylen.math')
 
 local function rainbow()
-    return m.fromHsv(haylen.elapsed() * 0.2, 0.8, 1)
+    return m.fromHsv(haylen.elapsed(), 0.8, 1)
 end
 
-print(m.fromHsv(1 / 3, 1, 1)) -- #FF00FF00
+print(m.fromHsv(m.tau / 3, 1, 1)) -- #FF00FF00
 print(rainbow())
 ```
 
@@ -4493,13 +4493,13 @@ print(m.color('#FFFFFFFF'):lerpHsv(red, 0.5)) -- #FFFF8080
 
 ### color:toHsv()
 
-Returns four numbers: the hue, the saturation, the value and the alpha of the color. The hue is in turns, from `0` up to but not including `1`, as `m.fromHsv` reads it. A gray has a hue and a saturation of `0`.
+Returns four numbers: the hue, the saturation, the value and the alpha of the color. The hue is in radians, from `0` up to but not including a whole turn, `m.tau`, as `m.fromHsv` reads it. A gray has a hue and a saturation of `0`.
 
 ```lua
 local m = require('haylen.math')
 
 local hue, saturation, value, alpha = m.color('#FF3399FF'):toHsv()
-print(m.fromHsv(hue + 0.5, saturation, value, alpha)) -- #FFFF9933
+print(m.fromHsv(hue + math.pi, saturation, value, alpha)) -- #FFFF9933
 ```
 
 ### color:toHex()
@@ -4510,7 +4510,7 @@ Returns the color as `'#AARRGGBB'` text with capital digits, which `m.color` and
 local m = require('haylen.math')
 local storage = require('haylen.storage')
 
-local favorite = m.fromHsv(0.6, 0.7, 0.9)
+local favorite = m.fromHsv(3.8, 0.7, 0.9)
 storage.writeJson('settings/theme.json', {accent = favorite:toHex()})
 ```
 

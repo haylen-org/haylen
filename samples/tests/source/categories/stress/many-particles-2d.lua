@@ -26,7 +26,7 @@ function ManyParticles2D:init(entry)
     self.emitters = {}
     local fountains = ManyParticles2D.fountains
     for index = 1, fountains do
-        local colors = {m.fromHsv(index / fountains, 0.6, 1):withAlpha(0.8), m.fromHsv(index / fountains + 0.2, 0.8, 1):withAlpha(0)}
+        local colors = {m.fromHsv(m.tau * index / fountains, 0.6, 1):withAlpha(0.8), m.fromHsv(m.tau * (index / fountains + 0.2), 0.8, 1):withAlpha(0)}
         local emitter = particles2d.newEmitter(ParticleTest.look('soft-dot', {rate = ManyParticles2D.start / fountains, lifetime = {2.2, 2.8}, speed = {500, 900}, direction = -1.5708, spread = 0.9, gravity = {0, 600}, startSize = {10, 14}, endSize = 4, colors = colors, blend = 'additive', maxParticles = 25000, layer = 2, seed = 90 + index}))
         emitter.position = {(index - 2.5) * 420, 460}
         self.emitters[index] = emitter

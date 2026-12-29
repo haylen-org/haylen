@@ -79,7 +79,7 @@ TEST_F(MathTest, WorksWithColors) {
     EXPECT_EQ(lua("return m.color(1, 1, 1):withAlpha(0):toHex()"), "#00FFFFFF");
     EXPECT_EQ(lua("return m.color(0, 0, 0):lerp({1, 1, 1, 1}, 0.5).r"), "0.5");
     EXPECT_EQ(lua("return (m.color(1, 0.5, 1) * m.color(0.5, 1, 1)).g"), "0.5");
-    EXPECT_EQ(lua("return m.fromHsv(1 / 3, 1, 1):toHex()"), "#FF00FF00");
+    EXPECT_EQ(lua("return m.fromHsv(m.tau / 3, 1, 1):toHex()"), "#FF00FF00");
     EXPECT_EQ(lua("return m.color('#00000000') == m.color(0, 0, 0, 0)"), "true");
     EXPECT_NE(lua("return m.color('#GG0000')").find("error: "), std::string::npos);
 

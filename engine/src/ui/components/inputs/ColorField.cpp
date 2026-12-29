@@ -180,7 +180,7 @@ bool ColorField::pick(const Parts& parts) {
         picked.saturation = share(parts.square.x, parts.square.width, at.x);
         picked.value = 1.0F - share(parts.square.y, parts.square.height, at.y);
     } else if (press->part == kHuePart) {
-        picked.hue = share(parts.hue.y, parts.hue.height, at.y);
+        picked.hue = share(parts.hue.y, parts.hue.height, at.y) * math::Math::kTau;
     } else if (press->part == kOpacityPart && parts.opacity) {
         picked.alpha = 1.0F - share(parts.opacity->y, parts.opacity->height, at.y);
     } else {
@@ -272,7 +272,7 @@ float ColorField::getChannel(Channel channel) const noexcept {
     case Channel::Brightness:
         return picked.value;
     case Channel::Hue:
-        return picked.hue;
+        return picked.hue / math::Math::kTau;
     case Channel::Opacity:
         return picked.alpha;
     }
@@ -289,7 +289,7 @@ void ColorField::setChannel(Channel channel, float share) noexcept {
         picked.value = share;
         break;
     case Channel::Hue:
-        picked.hue = share;
+        picked.hue = share * math::Math::kTau;
         break;
     case Channel::Opacity:
         picked.alpha = share;
@@ -350,7 +350,7 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
     graphics2d::Box2D hues;
     std::array<math::Color, 7> stops{};
     for (std::size_t index = 0; index < stops.size(); ++index) {
-        stops[index] = math::Color::fromHsv(static_cast<float>(index) / static_cast<float>(stops.size() - 1), 1.0F, 1.0F);
+        stops[index] = math::Color::fromHsv(math::Math::kTau * static_cast<float>(index) / static_cast<float>(stops.size() - 1), 1.0F, 1.0F);
     }
 
     graphics::Gradient spectrum = graphics::Gradient::fromColors(stops);
@@ -382,7 +382,7 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
     const math::Vec2 spot{parts.square.x + picked.saturation * parts.square.width, parts.square.y + (1.0F - picked.value) * parts.square.height};
     painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(spot, {ring * 2.0F, ring * 2.0F}), .color = opaque, .borderWidth = 2.0F, .borderColor = math::Color::white()});
     painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = math::Rect2D::fromCenter(spot, {ring * 2.0F + 2.0F, ring * 2.0F + 2.0F}), .color = math::Color::transparent(), .borderWidth = 1.0F, .borderColor = math::Color::black().withAlpha(0.5F)});
-    paintMarker(painter, parts.hue, picked.hue);
+    paintMarker(painter, parts.hue, picked.hue / math::Math::kTau);
     if (parts.opacity) {
         paintMarker(painter, *parts.opacity, 1.0F - picked.alpha);
     }

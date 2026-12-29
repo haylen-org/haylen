@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "haylen/math/ColorSpace.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::math {
@@ -39,7 +40,8 @@ std::string Color::toHex() const {
 }
 
 Color Color::fromHsv(float hue, float saturation, float value, float alpha) noexcept {
-    const float wrapped = hue - std::floor(hue);
+    const float turns = hue / Math::kTau;
+    const float wrapped = turns - std::floor(turns);
     const float sector = wrapped * 6.0F;
 
     // A hue that is not finite has no sector, so the channels of its color are not numbers either.
@@ -136,7 +138,7 @@ Color::Hsv Color::toHsv() const noexcept {
         sector = 4.0F + (r - g) / range;
     }
 
-    result.hue = sector / 6.0F - std::floor(sector / 6.0F);
+    result.hue = (sector / 6.0F - std::floor(sector / 6.0F)) * Math::kTau;
     return result;
 }
 
@@ -154,7 +156,7 @@ Color Color::lerpHsv(const Color& from, const Color& to, float t) noexcept {
     }
 
     float hueDelta = end.hue - start.hue;
-    hueDelta -= std::round(hueDelta);
+    hueDelta -= std::round(hueDelta / Math::kTau) * Math::kTau;
     return fromHsv(start.hue + hueDelta * t, start.saturation + (end.saturation - start.saturation) * t, start.value + (end.value - start.value) * t, start.alpha + (end.alpha - start.alpha) * t);
 }
 

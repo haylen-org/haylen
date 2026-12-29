@@ -56,7 +56,7 @@ function Primitives:enter()
     local random = m.random(11)
     for index = 1, Primitives.dotCount do
         self.dotSeeds[index] = {random:range(-1, 1), random:range(-1, 1), random:range(0, m.tau)}
-        self.dotColors[index] = m.fromHsv(random:range(0, 1), 0.55, 1)
+        self.dotColors[index] = m.fromHsv(random:range(0, m.tau), 0.55, 1)
     end
     self.time = 0
     self:frame{code = Primitives.code, hint = 'Each card draws with the function named on it, and its shapes move with the time.'}
@@ -103,7 +103,7 @@ function Primitives:cell(index, x, y, rx, ry)
     elseif index == 5 then
         for ring = 1, 4 do
             local radius = reach * (0.2 + ring * 0.17) + math.sin(time * 2 + ring) * 4
-            graphics2d.drawRing(x, y, radius, 3 + ring, m.fromHsv(ring / 5, 0.6, 1))
+            graphics2d.drawRing(x, y, radius, 3 + ring, m.fromHsv(m.tau * ring / 5, 0.6, 1))
         end
     elseif index == 6 then
         local progress = 0.5 + math.sin(time * 0.8) * 0.4

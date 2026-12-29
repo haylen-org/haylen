@@ -7,6 +7,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageFilters.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::graphics {
 
@@ -59,7 +60,7 @@ TEST_F(ImageFiltersTest, AdjustsBrightnessContrastSaturationAndHue) {
     EXPECT_NEAR(light.getPixel(0, 0).r, 1.0F, 0.004F);
 
     Image red = makeFlat(1, 1, 0xFFFF0000U);
-    ImageFilters::adjust(red, {.hue = 1.0F / 3.0F});
+    ImageFilters::adjust(red, {.hue = haylen::math::Math::kTau / 3.0F});
     EXPECT_EQ(red.getPixel(0, 0).toHex(), "#FF00FF00");
 
     Image vivid = makeFlat(1, 1, 0xFFFF0000U);

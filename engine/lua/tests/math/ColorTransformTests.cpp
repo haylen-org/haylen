@@ -18,7 +18,7 @@ TEST(ColorTest, ConvertsToHsvAndBlendsAroundTheHueCircle) {
     test::LuaFixture fixture;
     fixture.runLua("m = require('haylen.math')");
 
-    EXPECT_EQ(fixture.lua("return string.format('%.3f %.1f %.1f %.2f', m.color(0, 0, 1, 0.25):toHsv())"), "0.667 1.0 1.0 0.25");
+    EXPECT_EQ(fixture.lua("return string.format('%.3f %.1f %.1f %.2f', m.color(0, 0, 1, 0.25):toHsv())"), "4.189 1.0 1.0 0.25");
     // Red to blue passes through magenta in HSV instead of the dark purple of a plain lerp.
     EXPECT_EQ(fixture.lua("local red, blue = m.color('#FFFF0000'), m.color('#FF0000FF') return tostring(red:lerpHsv(blue, 0.5)) .. ' ' .. tostring(red:lerp(blue, 0.5))"), "#FFFF00FF #FF800080");
     // A gray takes the hue of the other color, so only the saturation changes, whichever end it is.

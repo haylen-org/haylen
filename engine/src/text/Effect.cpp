@@ -150,7 +150,7 @@ void Effect::rainbow(const Run& run, const Parameters& parameters) {
     const float speed = parameters.getNumber("speed", 1.0F);
     for (Glyph& glyph : run.glyphs) {
         const double turns = std::fabs(run.time * speed + glyph.position.x / kPhaseSpan) * frequency;
-        glyph.color = math::Color::fromHsv(static_cast<float>(turns - std::floor(turns)), saturation, value, glyph.color.a);
+        glyph.color = math::Color::fromHsv(static_cast<float>(turns - std::floor(turns)) * math::Math::kTau, saturation, value, glyph.color.a);
     }
 }
 

@@ -377,7 +377,7 @@ scene.push({
     render = function(self)
         graphics2d.beginWorld(camera)
         for index, kingdom in ipairs(kingdoms) do
-            graphics2d.drawPolygon(kingdom, index == hovered and '#FFE0C060' or m.fromHsv(index / #kingdoms, 0.4, 0.8))
+            graphics2d.drawPolygon(kingdom, index == hovered and '#FFE0C060' or m.fromHsv(m.tau * index / #kingdoms, 0.4, 0.8))
         end
         for town, neighbors in ipairs(roads.neighbors) do
             for _, other in ipairs(neighbors) do

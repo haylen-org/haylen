@@ -25,7 +25,7 @@ ImageEffects.sliders = {
     {'brightness', 'Brightness', -0.5, 0.5, 0, 0.05},
     {'contrast', 'Contrast', 0, 2, 1.15, 0.05},
     {'saturation', 'Saturation', 0, 2, 1.4, 0.05},
-    {'hue', 'Hue turns', -0.5, 0.5, 0, 0.01},
+    {'hue', 'Hue in radians', -3.14, 3.14, 0, 0.02},
     {'pixelate', 'Pixel size', 1, 24, 1, 1},
     {'outline', 'Outline of the sprite', 0, 12, 4, 1},
 }

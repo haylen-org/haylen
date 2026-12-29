@@ -921,7 +921,7 @@ TEST_P(GpuRenderer2DTest, PostProcessesCanvases) {
 
         for (int index = 0; index < 4; ++index) {
             const float x = 16.0F + static_cast<float>(index) * 28.0F;
-            renderer.drawCircle({x + 10.0F, 64.0F}, 12.0F, math::Color::fromHsv(static_cast<float>(index) / 4.0F, 0.8F, 1.0F));
+            renderer.drawCircle({x + 10.0F, 64.0F}, 12.0F, math::Color::fromHsv(math::Math::kTau * static_cast<float>(index) / 4.0F, 0.8F, 1.0F));
         }
     });
     // clang-format on

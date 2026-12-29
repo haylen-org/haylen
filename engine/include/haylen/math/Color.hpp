@@ -11,7 +11,7 @@ namespace haylen::math {
 
 // A color whose red, green and blue are encoded with the curve of sRGB, the form that people pick and that images store, unless a function says it holds linear light. The channels of an HDR color go above 1.
 struct Color {
-    // Hue, saturation and value of a color, with the hue in turns like `fromHsv`.
+    // Hue, saturation and value of a color, with the hue in radians like `fromHsv`.
     struct Hsv {
         float hue = 0.0F;
         float saturation = 0.0F;
@@ -49,7 +49,7 @@ struct Color {
     [[nodiscard]] static Color fromLinear(const Color& linear) noexcept;
     // Returns the color of the light of a black body at `kelvin`, from the red of a candle near 1900 to the blue of a clear sky above 10000, with the largest channel at 1 and the channels that fall outside the gamut of sRGB at 0. Throws `std::invalid_argument` for a temperature outside 1667 to 25000 kelvin.
     [[nodiscard]] static Color fromTemperature(float kelvin);
-    // Hue is measured in turns, so 1/3 is green and values outside 0 to 1 wrap around.
+    // The hue is an angle in radians around the circle of hues, so 0 is red, a third of a turn is green and values outside a turn wrap around.
     [[nodiscard]] static Color fromHsv(float hue, float saturation, float value, float alpha = 1.0F) noexcept;
 
     [[nodiscard]] static constexpr Color lerp(const Color& from, const Color& to, float t) noexcept {

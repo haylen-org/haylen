@@ -11,6 +11,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::spatial2d {
@@ -259,8 +260,8 @@ void OverlapWorld2D::debugDraw(const debug::DebugDrawClient& target) const {
         }
 
         for (const Box& box : sets[entity.set - 1].boxes) {
-            const float hue = static_cast<float>(box.kind) * 0.61803398875F;
-            drawOutline(target, placeBox(entity, box.rect), math::Color::fromHsv(hue - std::floor(hue), 0.75F, 1.0F));
+            const float turns = static_cast<float>(box.kind) * 0.61803398875F;
+            drawOutline(target, placeBox(entity, box.rect), math::Color::fromHsv((turns - std::floor(turns)) * math::Math::kTau, 0.75F, 1.0F));
         }
     }
 }

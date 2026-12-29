@@ -82,7 +82,7 @@ end
 function TweenedUniforms:share(key)
     local values = self.values
     if key == 'hue' then
-        return (values.glow:toHsv())
+        return (values.glow:toHsv()) / m.tau
     elseif key == 'wave' then
         return values.amplitude / 0.05
     elseif key == 'steps' then

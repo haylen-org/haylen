@@ -59,7 +59,7 @@ function TextureUniforms:renderLive()
     graphics2d.beginTarget(self.live, self.liveCamera, {clear = '#FF000000'})
     local time = haylen.elapsed()
     for index = 0, 3 do
-        local color = m.fromHsv(time * 0.1 + index * 0.25, 0.8, 0.3 + index * 0.23)
+        local color = m.fromHsv(m.tau * (time * 0.1 + index * 0.25), 0.8, 0.3 + index * 0.23)
         graphics2d.drawRect({index * 64, 0, 64, 4}, color)
     end
 end

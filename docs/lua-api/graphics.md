@@ -1501,7 +1501,7 @@ Changes the colors with these keys, applied in this order:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `hue` | `0` | Turns the hue by this many turns. |
+| `hue` | `0` | Turns the hue by this angle in radians. |
 | `saturation` | `1` | Scales the distance from gray. |
 | `contrast` | `1` | Scales the distance from middle gray. |
 | `brightness` | `0` | Adds to every channel. |

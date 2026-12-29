@@ -983,7 +983,7 @@ class Render3DBenchmark final {
         auto toys = std::make_shared<std::vector<graphics3d::MeshInstance3D>>();
         auto places = std::make_shared<std::vector<float>>(static_cast<std::size_t>(kToys) * graphics3d::RenderWorld3D::kTransformFloats);
         for (int index = 0; index < kToys; ++index) {
-            const math::Color tint = math::Color::fromHsv(static_cast<float>(index % 12) / 12.0F, 0.6F, 0.9F);
+            const math::Color tint = math::Color::fromHsv(math::Math::kTau * static_cast<float>(index % 12) / 12.0F, 0.6F, 0.9F);
             toys->push_back(world->add({.mesh = meshes[static_cast<std::size_t>(index % 3)], .materials = {plastic}, .tint = tint}));
             const std::span<float> place = std::span(*places).subspan(static_cast<std::size_t>(index) * graphics3d::RenderWorld3D::kTransformFloats, graphics3d::RenderWorld3D::kTransformFloats);
             const math::Quat rotation = math::Quat::fromAxisAngle(math::Vec3{1.0F, 1.0F, 0.0F}.getNormalized(), static_cast<float>(index) * 0.37F);
@@ -1302,7 +1302,7 @@ class Render3DBenchmark final {
         std::array<graphics::Texture, kTextures> surfaces;
         for (std::size_t index = 0; index < kTextures; ++index) {
             const float share = static_cast<float>(index) / static_cast<float>(kTextures - 1);
-            colors[index] = engine.getGraphics().createTexture(graphics::Image(64, 64, math::Color::fromHsv(share * 0.875F, 0.5F, 0.9F)), {.colorSpace = graphics::Texture::ColorSpace::Srgb});
+            colors[index] = engine.getGraphics().createTexture(graphics::Image(64, 64, math::Color::fromHsv(share * 0.875F * math::Math::kTau, 0.5F, 0.9F)), {.colorSpace = graphics::Texture::ColorSpace::Srgb});
             surfaces[index] = engine.getGraphics().createTexture(graphics::Image(64, 64, math::Color{1.0F, 0.3F + share * 0.6F, 1.0F - share, 1.0F}), {.colorSpace = graphics::Texture::ColorSpace::Linear});
         }
 
@@ -1312,7 +1312,7 @@ class Render3DBenchmark final {
         for (int index = 0; index < 500; ++index) {
             const auto number = static_cast<std::size_t>(index);
             const float share = static_cast<float>(index) / 499.0F;
-            const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::fromHsv(share, 0.3F, 1.0F), .baseColorTexture = colors[number % kTextures], .metallic = share, .roughness = 1.0F - share * 0.8F, .metallicRoughnessTexture = surfaces[number / kTextures % kTextures]});
+            const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::fromHsv(share * math::Math::kTau, 0.3F, 1.0F), .baseColorTexture = colors[number % kTextures], .metallic = share, .roughness = 1.0F - share * 0.8F, .metallicRoughnessTexture = surfaces[number / kTextures % kTextures]});
             if (index % 5 < 2) {
                 moving.push_back(material);
             }

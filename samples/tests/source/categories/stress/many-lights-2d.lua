@@ -39,7 +39,7 @@ function ManyLights2D:init(entry)
             speedY = random:range(0.04, 0.16),
             phaseX = random:nextFloat() * 2,
             phaseY = random:nextFloat() * 2,
-            light = lighting2d.newLight({radius = random:range(50, 140), color = m.fromHsv(random:nextFloat(), 0.7, 1), intensity = 0.6}),
+            light = lighting2d.newLight({radius = random:range(50, 140), color = m.fromHsv(random:range(0, m.tau), 0.7, 1), intensity = 0.6}),
         }
     end
 end

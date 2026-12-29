@@ -13,7 +13,7 @@ math::Color NavigationDrawing3D::getAreaColor(std::uint8_t area) noexcept {
         return math::Color::fromRgba8(90, 150, 230, 160);
     }
 
-    const float hue = static_cast<float>(area % 8U) / 8.0F;
+    const float hue = math::Math::kTau * static_cast<float>(area % 8U) / 8.0F;
     return math::Color::fromHsv(hue, 0.6F, 0.95F, 0.7F);
 }
 

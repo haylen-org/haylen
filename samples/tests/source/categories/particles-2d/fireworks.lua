@@ -29,7 +29,7 @@ Fireworks.shells = {
     {{count = 48, speed = 460, lifetime = {1.3, 1.5}, gravity = 120, damping = 1.4, ribbon = 0.35}, {count = 60, speed = {80, 220}, lifetime = {1.2, 1.7}, gravity = 140, damping = 1.2, ribbon = 0.4, tinted = true}},
     {{count = 80, speed = {200, 330}, lifetime = {2, 2.7}, gravity = 230, damping = 1.1, ribbon = 1, gold = true}},
 }
-Fireworks.gold = 0.12
+Fireworks.gold = 0.75
 -- The colors of the village by night and in the full light of a burst.
 Fireworks.night, Fireworks.lit = '#FF3A4466', '#FFB9C2E8'
 
@@ -63,8 +63,8 @@ end
 -- Bursts into a flash, the stars of a random shell and a crackle in the colors of one hue.
 function Fireworks:burst(x, y)
     local shell = Fireworks.shells[self.random:integer(1, #Fireworks.shells)]
-    local hue = shell[1].gold and Fireworks.gold or self.random:nextFloat()
-    local color, tint = m.fromHsv(hue, 0.7, 1), m.fromHsv(hue + 0.1, 0.9, 1)
+    local hue = shell[1].gold and Fireworks.gold or self.random:range(0, m.tau)
+    local color, tint = m.fromHsv(hue, 0.7, 1), m.fromHsv(hue + 0.63, 0.9, 1)
     local seed = self.random:integer(1, 100000)
     local bursts = {
         particles2d.newEmitter(ParticleTest.look(self.soft, {rate = 0, bursts = {{time = 0, count = 1}}, duration = 0.1, lifetime = 0.35, speed = 0, startSize = 260, endSize = 420, colors = {'#E0FFFFFF', color:withAlpha(0.5), tint:withAlpha(0)}, blend = 'additive', layer = 3, seed = seed})),
