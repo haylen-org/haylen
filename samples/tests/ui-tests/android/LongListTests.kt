@@ -44,7 +44,8 @@ class LongListTests : TestProjectCase() {
         val bottom = device.findObjects(By.desc(ANY_ENTRY)).mapNotNull { shownBounds(it) }.maxOf { it.centerY() }
         for (flick in 1..FLICKS) {
             swipe(top.x, bottom, top.x, top.y, FLICK_MILLISECONDS)
-            assertTrue("The tree holds no entry of the list after flick $flick.", device.hasObject(By.desc(ANY_ENTRY)))
+            // A flick may land in a page that still builds, whose rows read as placeholders until it arrives.
+            waitUntil("The tree holds no entry of the list after flick $flick.") { device.hasObject(By.desc(ANY_ENTRY)) }
         }
         repeat(FLICKS) { swipe(top.x, top.y, top.x, bottom, FLICK_MILLISECONDS) }
         waitUntil("The list does not come back to its first entry.") {

@@ -28,16 +28,14 @@ class NativeLayerTests : TestProjectCase() {
     @Test
     fun aViewFollowsItsNodeAndTakesTheFingerThatLandsOnIt() {
         expectCheck("The canvas of the plugin shows in its node")
-        val island = waitFor(ISLAND)
-
         tap("Over the view")
         expectCheck("A button over a view takes the pointer there")
 
-        island.click()
+        tap(ISLAND)
         expectCheck("A tap on a view reaches the plugin", containing = "\"video\"")
 
         // The drag starts on the title of the lower card, a node of the GUI, so it scrolls the list.
-        val top = island.visibleBounds.top
+        val top = waitFor(ISLAND).visibleBounds.top
         val title = waitFor(PAGE_TITLE).visibleBounds
         swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() - DRAG, DRAG_MILLISECONDS)
         val moved = poll {
