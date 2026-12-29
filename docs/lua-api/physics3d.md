@@ -1285,7 +1285,7 @@ Makes a fracture of the world. The table `options` is optional, and an unknown k
 | `maxPieces` | integer | `256` | The most pieces at once. A break that passes it destroys the oldest pieces. |
 | `pieceLifetime` | number | `10` | The seconds that a piece lives, or `math.huge` to keep the pieces until `maxPieces` needs room. |
 | `seed` | integer | `1` | The seed of the cuts, so the same breaks in the same order cut the same pieces. |
-| `minPieceSize` | number | `0.05` | The thinnest piece in meters. A cut that would leave a thinner piece is not made. |
+| `minPieceSize` | number | `0.05` | The thinnest piece in meters, across each of its faces. A cut that would leave a thinner piece is not made. A body thinner than this, such as a pane of glass, breaks into pieces as thick as itself. |
 
 ```lua
 local fracture = world:addFracture({maxPieces = 128, pieceLifetime = 8})

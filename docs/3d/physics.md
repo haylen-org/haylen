@@ -1100,7 +1100,7 @@ A [`Fracture3D`](../lua-api/physics3d.md#fracture3d) breaks dynamic bodies into 
 
 A body breaks in one of two ways. Pieces made ahead of time look best and cost nothing when the body breaks: the command `haylen app bake fracture` splits the mesh of a node of a glTF file into the cells of random points inside it, as stone and glass break, and writes each cell as a mesh and a node of a scene of its own, which `physics3d.piecesFromGltf` reads. The function `physics3d.splitVoronoi` makes the same cells while the app runs. A body without pieces breaks into convex pieces cut by planes through the point of the hit, so it splits where it was struck, which takes a solid convex shape such as a box or a convex hull.
 
-Pieces pile up, so a fracture keeps at most `maxPieces` of them and destroys the oldest first, and destroys each piece once it lived `pieceLifetime` seconds. A cut that would leave a sliver thinner than `minPieceSize` is not made, since a sliver collides poorly.
+Pieces pile up, so a fracture keeps at most `maxPieces` of them and destroys the oldest first, and destroys each piece once it lived `pieceLifetime` seconds. A cut that would leave a sliver thinner than `minPieceSize` across one of its faces is not made, since a sliver collides poorly, while a body thinner than that, such as a pane of glass, breaks into pieces as thick as itself.
 
 ```lua
 local physics3d = require('haylen.physics3d')

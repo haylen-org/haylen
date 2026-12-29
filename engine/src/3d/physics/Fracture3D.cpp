@@ -1,8 +1,10 @@
 #include "haylen/3d/physics/Fracture3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <tuple>
@@ -269,6 +271,25 @@ float Fracture3D::getThickness(std::span<const math::Vec3> points, const math::P
     return thickness;
 }
 
+// A piece between two planes that nearly meet is thin across its faces, however far it reaches from the plane that cut it last.
+float Fracture3D::getThickness(std::span<const math::Vec3> triangles) {
+    const std::vector<math::Vec3> points = weld({triangles.begin(), triangles.end()});
+    float thickness = std::numeric_limits<float>::max();
+    for (std::size_t first = 0; first + 2 < triangles.size(); first += 3) {
+        const math::Vec3 facing = math::Vec3::cross(triangles[first + 1] - triangles[first], triangles[first + 2] - triangles[first]);
+        if (facing != math::Vec3{}) {
+            thickness = std::min(thickness, getThickness(points, math::Plane3D::fromPoint(facing, triangles[first])));
+        }
+    }
+
+    return thickness;
+}
+
+// A shape thinner than the least piece, such as a pane of glass, breaks into pieces as thick as itself.
+float Fracture3D::getLeastThickness(const CollisionShape3D& shape, float minPieceSize) {
+    return std::min(minPieceSize, getThickness(shape.getTriangles()) * kThicknessShare);
+}
+
 std::vector<math::Vec3> Fracture3D::weld(std::vector<math::Vec3> points) {
     const auto before = [](math::Vec3 lhs, math::Vec3 rhs) { return std::tie(lhs.x, lhs.y, lhs.z) < std::tie(rhs.x, rhs.y, rhs.z); };
     std::ranges::sort(points, before);
@@ -331,6 +352,7 @@ std::vector<Fracture3D::Piece> Fracture3D::cut(const Backend3D& backend, const C
         std::shared_ptr<const CollisionShape3D> shape;
     };
 
+    const float least = getLeastThickness(shape, minPieceSize);
     math::Random random(seed);
     std::vector<Part> parts{{.triangles = shape.getTriangles(), .offset = {}, .shape = {}}};
     for (int index = 0; index < cuts; ++index) {
@@ -340,20 +362,25 @@ std::vector<Fracture3D::Piece> Fracture3D::cut(const Backend3D& backend, const C
             const math::Plane3D plane = math::Plane3D::fromPoint(normal, point - part.offset);
             const std::vector<math::Vec3> behind = clip(part.triangles, plane);
             const std::vector<math::Vec3> front = clip(part.triangles, {.normal = -plane.normal, .distance = -plane.distance});
-            if (behind.size() < 4 || front.size() < 4 || getThickness(behind, plane) < minPieceSize || getThickness(front, plane) < minPieceSize) {
+            if (behind.size() < 4 || front.size() < 4 || getThickness(behind, plane) < least || getThickness(front, plane) < least) {
                 next.push_back(std::move(part));
                 continue;
             }
 
-            for (const std::vector<math::Vec3>* side : {&behind, &front}) {
+            std::array<Part, 2> halves;
+            for (std::size_t half = 0; half < halves.size(); ++half) {
                 math::Vec3 middle{};
-                std::vector<math::Vec3> moved = *side;
-                std::shared_ptr<const CollisionShape3D> hull = makeHull(backend, std::move(moved), middle);
-                next.push_back({.triangles = {}, .offset = part.offset + middle, .shape = hull});
-                for (const math::Vec3& corner : hull->getTriangles()) {
-                    next.back().triangles.push_back(corner);
-                }
+                halves[half].shape = makeHull(backend, half == 0 ? behind : front, middle);
+                halves[half].triangles = halves[half].shape->getTriangles();
+                halves[half].offset = part.offset + middle;
             }
+
+            if (getThickness(halves[0].triangles) < least || getThickness(halves[1].triangles) < least) {
+                next.push_back(std::move(part));
+                continue;
+            }
+
+            std::ranges::move(halves, std::back_inserter(next));
         }
 
         parts = std::move(next);
@@ -380,6 +407,7 @@ std::vector<Fracture3D::Piece> Fracture3D::splitVoronoi(const Backend3D& backend
         throw std::invalid_argument(std::format("A shape splits into 2 to {} pieces.", kMaxVoronoiPieces));
     }
 
+    const float least = getLeastThickness(shape, minPieceSize);
     const std::vector<math::Vec3> surface = shape.getTriangles();
     const math::Box3D bounds = shape.getBounds();
     math::Random random(seed);
@@ -411,7 +439,7 @@ std::vector<Fracture3D::Piece> Fracture3D::splitVoronoi(const Backend3D& backend
             const math::Vec3 halfway = (sites[index] + sites[other]) * 0.5F - offset;
             const math::Plane3D plane = math::Plane3D::fromPoint(sites[other] - sites[index], halfway);
             corners = clip(triangles, plane);
-            thin = corners.size() < 4 || getThickness(corners, plane) < minPieceSize;
+            thin = corners.size() < 4 || getThickness(corners, plane) < least;
             if (thin) {
                 break;
             }
@@ -422,7 +450,7 @@ std::vector<Fracture3D::Piece> Fracture3D::splitVoronoi(const Backend3D& backend
             triangles = hull->getTriangles();
         }
 
-        if (thin) {
+        if (thin || getThickness(triangles) < least) {
             continue;
         }
 

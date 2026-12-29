@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -11,6 +15,7 @@
 #include "haylen/3d/physics/Fracture3D.hpp"
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "support/GltfFiles.hpp"
 
 namespace haylen::physics3d {
@@ -30,6 +35,23 @@ class PhysicsFracture3DTest : public ::testing::Test {
         }
 
         return volume;
+    }
+
+    // The thinnest that a piece measures across one of its faces.
+    [[nodiscard]] static float thicknessOf(const CollisionShape3D& shape) {
+        const std::vector<math::Vec3> triangles = shape.getTriangles();
+        float thinnest = std::numeric_limits<float>::max();
+        for (std::size_t first = 0; first + 2 < triangles.size(); first += 3) {
+            const math::Plane3D face = math::Plane3D::fromPoints(triangles[first], triangles[first + 1], triangles[first + 2]);
+            float thickness = 0.0F;
+            for (const math::Vec3& corner : triangles) {
+                thickness = std::max(thickness, std::abs(face.getSignedDistance(corner)));
+            }
+
+            thinnest = std::min(thinnest, thickness);
+        }
+
+        return thinnest;
     }
 
     static void run(PhysicsWorld3D& world, int steps) {
@@ -89,6 +111,36 @@ TEST_F(PhysicsFracture3DTest, KeepsAPieceWholeWhenACutWouldLeaveASliver) {
     const std::vector<Fracture3D::Piece> pieces = Fracture3D::cut(backend, *crate, {0.0F, 0.0F, 0.0F}, 1, 1, 0.9F);
     ASSERT_EQ(pieces.size(), 1U);
     EXPECT_NEAR(pieces[0].shape->getVolume(), 1.0F, 0.01F);
+}
+
+// Two planes that meet at a small angle leave a wedge that reaches far from each of them and is thin all the same.
+TEST_F(PhysicsFracture3DTest, LeavesNoWedgeThinnerThanTheLeastPiece) {
+    const auto slab = box({2.4F, 0.3F, 1.2F});
+    std::size_t made = 0;
+    for (std::uint64_t seed = 1; seed <= 40; ++seed) {
+        const std::vector<Fracture3D::Piece> cut = Fracture3D::cut(backend, *slab, {0.3F, 0.1F, 0.1F}, 4, seed);
+        const std::vector<Fracture3D::Piece> cells = Fracture3D::splitVoronoi(backend, *slab, 12, seed);
+        made += cut.size();
+        for (const std::vector<Fracture3D::Piece>* pieces : {&cut, &cells}) {
+            for (const Fracture3D::Piece& piece : *pieces) {
+                EXPECT_GE(thicknessOf(*piece.shape), 0.049F) << seed;
+            }
+        }
+    }
+
+    EXPECT_GT(made, 120U);
+}
+
+// A pane is thinner than the least piece from the start, so its pieces are as thick as the pane.
+TEST_F(PhysicsFracture3DTest, BreaksAPaneThinnerThanTheLeastPiece) {
+    const auto pane = box({1.0F, 1.0F, 0.02F});
+    EXPECT_GE(Fracture3D::cut(backend, *pane, {0.1F, 0.1F, 0.0F}, 3, 7).size(), 3U);
+
+    const std::vector<Fracture3D::Piece> shards = Fracture3D::splitVoronoi(backend, *pane, 8, 3);
+    EXPECT_GE(shards.size(), 6U);
+    for (const Fracture3D::Piece& shard : shards) {
+        EXPECT_NEAR(thicknessOf(*shard.shape), 0.02F, 0.0005F);
+    }
 }
 
 TEST_F(PhysicsFracture3DTest, BreaksABodyWhenAHitCarriesEnoughEnergy) {

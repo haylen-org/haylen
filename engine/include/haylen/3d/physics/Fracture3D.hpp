@@ -34,7 +34,7 @@ class Fracture3D final {
         math::Quat rotation = math::Quat::identity();
     };
 
-    // An infinite lifetime keeps every piece until `maxPieces` asks for room. The seed makes the cuts of each break, so the same breaks in the same order cut the same pieces. A cut that would leave a piece thinner than `minPieceSize` meters is not made.
+    // An infinite lifetime keeps every piece until `maxPieces` asks for room. The seed makes the cuts of each break, so the same breaks in the same order cut the same pieces. A cut that would leave a piece thinner than `minPieceSize` meters across one of its faces is not made, while a body that is thinner itself breaks into pieces as thick as the body.
     struct Options {
         std::size_t maxPieces = 256;
         float pieceLifetime = 10.0F;
@@ -111,6 +111,8 @@ class Fracture3D final {
     static constexpr float kRotationTolerance = 1.0e-3F;
     // A piece that the spin of its body throws faster than its `maxLinearSpeed` leaves at this share of it, which rounding never lifts past the limit.
     static constexpr float kSpeedShare = 0.999F;
+    // The pieces of a thin shape may measure less than the shape by this much of it, which is the rounding of their corners.
+    static constexpr float kThicknessShare = 0.99F;
 
     struct Entry {
         Body3D body{};
@@ -126,6 +128,8 @@ class Fracture3D final {
     static void checkCuttable(const CollisionShape3D& shape);
     [[nodiscard]] static std::shared_ptr<const CollisionShape3D> makeHull(const Backend3D& backend, std::vector<math::Vec3> points, math::Vec3& middle);
     [[nodiscard]] static float getThickness(std::span<const math::Vec3> points, const math::Plane3D& plane) noexcept;
+    [[nodiscard]] static float getThickness(std::span<const math::Vec3> triangles);
+    [[nodiscard]] static float getLeastThickness(const CollisionShape3D& shape, float minPieceSize);
     [[nodiscard]] static std::vector<math::Vec3> weld(std::vector<math::Vec3> points);
 
     void update(float deltaSeconds);
