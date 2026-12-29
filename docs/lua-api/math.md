@@ -4180,7 +4180,7 @@ local m = require('haylen.math')
 print(m.rect2d(0, 0, 40, 25):area()) -- 1000.0
 ```
 
-### rect:empty()
+### rect:isEmpty()
 
 Returns `true` when the width or the height is zero or negative.
 
@@ -4188,19 +4188,19 @@ Returns `true` when the width or the height is zero or negative.
 local m = require('haylen.math')
 
 local overlap = m.rect2d(0, 0, 10, 10):intersection({20, 20, 5, 5})
-print(overlap:empty()) -- true
+print(overlap:isEmpty()) -- true
 ```
 
 ### rect:contains(value)
 
-Returns `true` when `value`, a point or a rectangle, lies inside. A point is inside when it lies on the left or top edge, or between the edges. A rectangle is inside when all of it lies within. A table counts as a rectangle when it has a `width` field, so pass a rectangle written as a list, such as `{0, 0, 10, 10}`, through `m.rect2d` first.
+Returns `true` when `value`, a point or a rectangle, lies inside. A point is inside when it lies on the left or top edge, or between the edges. A rectangle is inside when all of it lies within. A table counts as a rectangle when it has a width, as `{0, 0, 10, 10}` and `{x = 0, y = 0, width = 10, height = 10}` do, and as a point otherwise.
 
 ```lua
 local m = require('haylen.math')
 
 local room = m.rect2d(0, 0, 800, 600)
 print(room:contains({400, 300})) -- true
-print(room:contains(m.rect2d(700, 500, 200, 200))) -- false
+print(room:contains({700, 500, 200, 200})) -- false
 print(room:contains({x = 10, y = 10, width = 50, height = 50})) -- true
 ```
 
@@ -4545,7 +4545,7 @@ local m = require('haylen.math')
 print(m.color(4, 1, 0):isFinite(), m.color(0 / 0, 1, 1):isFinite()) -- true false
 ```
 
-### color:dark()
+### color:isDark()
 
 Returns `true` when white reads better on the color than black, which makes the color dark. A header of a dark color takes light text and light icons.
 
@@ -4554,7 +4554,7 @@ local m = require('haylen.math')
 local window = require('haylen.window')
 
 local header = m.color('#FF1E2A44')
-window.setStatusBar(header:dark() and 'light' or 'dark')
+window.setStatusBar(header:isDark() and 'light' or 'dark')
 ```
 
 ### color:contrastingColor()

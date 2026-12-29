@@ -95,6 +95,9 @@ class TypeConverter final {
     // Reads the bytes of a Lua string, of a float buffer, whose floats are four bytes each, or of a live data view of Varn, which share their memory instead of copying it, valid while the value stays on the stack. Throws `std::invalid_argument` for any other value.
     [[nodiscard]] static std::string_view readBytes(lua_State* L, int index);
 
+    // Pushes a named component of a value that a table writes, or the positional one when the name is absent, so `{x = 1, y = 2}` and `{1, 2}` both work.
+    static void pushComponent(lua_State* L, int table, const char* name, lua_Integer position);
+
   private:
     template <typename T> friend struct Converter;
 
@@ -102,8 +105,6 @@ class TypeConverter final {
 
     static constexpr std::array<std::string_view, 8> kEasingFields{"curve", "overshoot", "amplitude", "period", "steps", "position", "cubicBezier", "points"};
 
-    // Reads a named component, or the positional one when the name is absent, so `{x = 1, y = 2}` and `{1, 2}` both work.
-    static void pushComponent(lua_State* L, int table, const char* name, lua_Integer position);
     [[nodiscard]] static float numberComponent(lua_State* L, int table, const char* name, lua_Integer position, std::optional<float> fallback = std::nullopt);
     [[nodiscard]] static double preciseComponent(lua_State* L, int table, const char* name, lua_Integer position);
 

@@ -54,9 +54,9 @@ TEST_F(MathTest, WorksWithVectors) {
 TEST_F(MathTest, WorksWithRectangles) {
     lua("r = m.rect2d(10, 20, 100, 50)");
     EXPECT_EQ(lua("return r:left() .. ' ' .. r:right() .. ' ' .. r:top() .. ' ' .. r:bottom()"), "10.0 110.0 20.0 70.0");
-    EXPECT_EQ(lua("return r:center().x .. ' ' .. r:size().y .. ' ' .. tostring(r:empty())"), "60.0 50.0 false");
-    EXPECT_EQ(lua("return r:contains({x = 15, y = 25}) and r:contains(m.vec2(20, 30)) and r:contains({x = 20, y = 30, width = 5, height = 5})"), "true");
-    EXPECT_EQ(lua("return r:contains(m.rect2d(0, 0, 500, 500))"), "false");
+    EXPECT_EQ(lua("return r:center().x .. ' ' .. r:size().y .. ' ' .. tostring(r:isEmpty())"), "60.0 50.0 false");
+    EXPECT_EQ(lua("return r:contains({x = 15, y = 25}) and r:contains(m.vec2(20, 30)) and r:contains({x = 20, y = 30, width = 5, height = 5}) and r:contains({20, 30, 5, 5})"), "true");
+    EXPECT_EQ(lua("return r:contains(m.rect2d(0, 0, 500, 500)) or r:contains({15, 25, 500, 500})"), "false");
     EXPECT_EQ(lua("return r:intersects({x = 100, y = 60, width = 50, height = 50}) and r:intersection(m.rect2d(100, 60, 50, 50)).width == 10"), "true");
     EXPECT_EQ(lua("return r:merged(m.rect2d(0, 0, 1, 1)).x .. ' ' .. r:expanded(5).width"), "0.0 110.0");
     EXPECT_EQ(lua("return r == m.rect2d(10, 20, 100, 50)"), "true");
