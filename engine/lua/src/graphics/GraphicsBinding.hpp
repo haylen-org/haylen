@@ -35,7 +35,7 @@ class GraphicsBinding final {
     static constexpr std::array<std::string_view, 6> kBufferFields{"data", "usage", "update", "label", "keepContent", "announcesLoss"};
     static constexpr std::array<std::string_view, 3> kCopyFields{"sourceOffset", "offset", "size"};
     static constexpr std::array<std::string_view, 2> kReadFields{"offset", "size"};
-    static constexpr std::array<std::string_view, 7> kTargetFields{"colors", "depthFormat", "samples", "depthTexture", "depthResolve", "memoryless", "announcesLoss"};
+    static constexpr std::array<std::string_view, 7> kTargetFields{"colorFormats", "depthFormat", "sampleCount", "depthTexture", "depthResolve", "memoryless", "announcesLoss"};
     static constexpr std::array<std::string_view, 2> kCaptureFields{"clear", "everyFrame"};
     static constexpr std::array<std::string_view, 1> kStreamingFields{"budget"};
     static constexpr std::array<std::string_view, 5> kStorageTextureFields{"format", "kind", "layers", "depth", "announcesLoss"};
@@ -123,9 +123,9 @@ class GraphicsBinding final {
     static int targetHeight(lua_State* L);
     static int targetTextures(lua_State* L);
     static int targetDepthTexture(lua_State* L);
-    static int targetColors(lua_State* L);
+    static int targetColorFormats(lua_State* L);
     static int targetDepthFormat(lua_State* L);
-    static int targetSamples(lua_State* L);
+    static int targetSampleCount(lua_State* L);
     static int targetMemoryless(lua_State* L);
 
     static int shaderName(lua_State* L);

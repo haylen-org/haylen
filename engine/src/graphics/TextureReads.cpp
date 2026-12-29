@@ -122,7 +122,7 @@ RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Dev
     const int width = std::max(1, texture.getWidth() >> place.mipLevel);
     const int height = std::max(1, texture.getHeight() >> place.mipLevel);
     const std::size_t count = floats ? kChannels : 1;
-    RenderTarget target = device.createRenderTarget(width, height, {}, {.colors = std::vector(count, gpu::Device::PixelFormat::Rgba8), .announcesLoss = false});
+    RenderTarget target = device.createRenderTarget(width, height, {}, {.colorFormats = std::vector(count, gpu::Device::PixelFormat::Rgba8), .announcesLoss = false});
     const gpu::Device::Pipeline pipeline = getPipeline(device, texture.getType(), floats ? Output::Floats : Output::Bytes);
 
     std::array<gpu::Device::ColorAttachment, kChannels> colors{};

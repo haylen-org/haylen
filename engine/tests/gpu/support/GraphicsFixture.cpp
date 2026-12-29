@@ -52,7 +52,7 @@ std::vector<float> GraphicsFixture::readLight(const graphics::Texture& texture, 
 }
 
 graphics::Texture GraphicsFixture::clearTarget(int width, int height, gpu::Device::PixelFormat format, math::Color color) {
-    const graphics::RenderTarget target = wrapped->createRenderTarget(width, height, {}, {.colors = {format}});
+    const graphics::RenderTarget target = wrapped->createRenderTarget(width, height, {}, {.colorFormats = {format}});
     const std::array<gpu::Device::ColorAttachment, 1> colors{{{.image = target.getColorAttachment(0), .clear = color}}};
     device().beginPass({.colors = colors, .label = "haylen-test-clear"});
     device().endPass();

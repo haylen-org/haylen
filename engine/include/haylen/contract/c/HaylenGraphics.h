@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `312b814ae949e388837182f74502df688067b37fba4d3cc325770137941f8db2`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `5861d0f595a460abb56be1bbd2a2a7f7a8643754f4c876dd63d499a2483fc990`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -329,13 +329,13 @@ typedef struct HaylenGraphicsRenderTargetsOptions {
     HaylenStruct header;
     uint32_t width;
     uint32_t height;
-    const uint32_t* colors;
-    size_t colorsCount;
+    const uint32_t* colorFormats;
+    size_t colorFormatsCount;
     bool depth;
     uint32_t depthFormat;
     bool depthTexture;
     uint32_t depthResolve;
-    uint32_t samples;
+    uint32_t sampleCount;
     bool memoryless;
     bool quietLoss;
     HaylenGraphicsTexturesSettings settings;
@@ -375,8 +375,8 @@ typedef struct HaylenGraphicsRenderTargetsDescription {
     HaylenStruct header;
     uint32_t width;
     uint32_t height;
-    uint32_t colors;
-    uint32_t samples;
+    uint32_t colorCount;
+    uint32_t sampleCount;
     bool depth;
     bool depthTexture;
     bool emptied;

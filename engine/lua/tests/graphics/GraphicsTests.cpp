@@ -91,27 +91,27 @@ TEST(GraphicsTest, MakesRenderTargetsOfColorsADepthAndSamples) {
     test::LuaFixture fixture;
     fixture.runLua("graphics = require('haylen.graphics')");
 
-    EXPECT_EQ(fixture.lua("local t = graphics.newRenderTarget(16, 8) return #t.textures .. ' ' .. t.colors[1] .. ' ' .. tostring(t.depthFormat) .. ' ' .. t.samples .. ' ' .. tostring(t.depthTexture) .. ' ' .. tostring(t.memoryless)"), "1 rgba8 nil 1 nil false");
+    EXPECT_EQ(fixture.lua("local t = graphics.newRenderTarget(16, 8) return #t.textures .. ' ' .. t.colorFormats[1] .. ' ' .. tostring(t.depthFormat) .. ' ' .. t.sampleCount .. ' ' .. tostring(t.depthTexture) .. ' ' .. tostring(t.memoryless)"), "1 rgba8 nil 1 nil false");
     // clang-format off
     fixture.runLua(R"(
         scene = graphics.newRenderTarget(16, 8, {
             filter = 'linear',
-            colors = {'rgba16Float', 'rgba8'},
+            colorFormats = {'rgba16Float', 'rgba8'},
             depthFormat = 'depth32Float',
-            samples = 4,
+            sampleCount = 4,
             depthTexture = true,
             depthResolve = 'max',
             memoryless = true,
         })
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("return #scene.textures .. ' ' .. table.concat(scene.colors, ',') .. ' ' .. scene.depthFormat .. ' ' .. scene.samples .. ' ' .. tostring(scene.memoryless)"), "2 rgba16Float,rgba8 depth32Float 4 true");
+    EXPECT_EQ(fixture.lua("return #scene.textures .. ' ' .. table.concat(scene.colorFormats, ',') .. ' ' .. scene.depthFormat .. ' ' .. scene.sampleCount .. ' ' .. tostring(scene.memoryless)"), "2 rgba16Float,rgba8 depth32Float 4 true");
     EXPECT_EQ(fixture.lua("return scene.textures[2].format .. ' ' .. scene.textures[1].filter .. ' ' .. scene.depthTexture.format .. ' ' .. scene.depthTexture.filter .. ' ' .. tostring(scene.texture == scene.textures[1])"), "rgba8 linear depth32Float nearest true");
     EXPECT_EQ(fixture.lua("local c = graphics.capabilities() return table.concat(c.depthResolves, ',') .. ' ' .. tostring(c.memorylessAttachments)"), "sampleZero,min,max true");
 
-    EXPECT_NE(fixture.lua("return graphics.newRenderTarget(4, 4, {colors = {}})").find("A render target has from 1 to 4 colors, not 0."), std::string::npos);
-    EXPECT_NE(fixture.lua("return graphics.newRenderTarget(4, 4, {samples = 3})").find("The samples of a render target are a power of two from 1, not 3."), std::string::npos);
-    EXPECT_NE(fixture.lua("return graphics.newRenderTarget(4, 4, {colors = {'rgba32Float'}})").find("The graphics API \"none\" of this device samples the format \"rgba32Float\" only without filtering"), std::string::npos);
+    EXPECT_NE(fixture.lua("return graphics.newRenderTarget(4, 4, {colorFormats = {}})").find("A render target has from 1 to 4 colors, not 0."), std::string::npos);
+    EXPECT_NE(fixture.lua("return graphics.newRenderTarget(4, 4, {sampleCount = 3})").find("The samples of a render target are a power of two from 1, not 3."), std::string::npos);
+    EXPECT_NE(fixture.lua("return graphics.newRenderTarget(4, 4, {colorFormats = {'rgba32Float'}})").find("The graphics API \"none\" of this device samples the format \"rgba32Float\" only without filtering"), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newRenderTarget(4, 4, {depthTexture = true})").find("A render target keeps a depth texture only with a \"depthFormat\"."), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newRenderTarget(4, 4, {depthFormat = 'rgba8'})").find("draws into no depth of the format \"rgba8\""), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newRenderTarget(4, 4, {depthResolve = 'average'})").find("average"), std::string::npos);
@@ -292,7 +292,7 @@ TEST(GraphicsTest, MakesRenderTargetsWithMipmaps) {
     fixture.runLua("graphics = require('haylen.graphics')");
     EXPECT_EQ(fixture.lua("local t = graphics.newRenderTarget(64, 16, {filter = 'linear', mipmaps = true}).texture return tostring(t.mipmaps) .. ' ' .. t.mipLevels"), "true 7");
     EXPECT_EQ(fixture.lua("local t = graphics.newRenderTarget(64, 16).texture return tostring(t.mipmaps) .. ' ' .. t.mipLevels"), "false 1");
-    EXPECT_NE(fixture.lua("graphics.newRenderTarget(64, 16, {mipmaps = true, colors = {'rgba8', 'rgba8'}})").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("graphics.newRenderTarget(64, 16, {mipmaps = true, colorFormats = {'rgba8', 'rgba8'}})").find("error: "), std::string::npos);
 }
 
 // A dynamic texture of layers takes new pixels for one layer at a time, and one that keeps mipmaps has the GPU generate them after each upload.
@@ -466,7 +466,7 @@ TEST(GraphicsTest, ReadsTheLightOfTargetsAsFloatBuffers) {
     fixture.runLua(R"(
         graphics = require('haylen.graphics')
         async = require('async')
-        target = graphics.newRenderTarget(6, 3, {colors = {'rgba16Float'}})
+        target = graphics.newRenderTarget(6, 3, {colorFormats = {'rgba16Float'}})
         async.spawn(function()
             local read = graphics.readTargetLightAsync(target):await()
             done = read.width .. 'x' .. read.height .. ' ' .. #read.light .. ' ' .. read.light[1]

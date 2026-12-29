@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `78d7273f3abb6057499fd62d9a882f404086874ca2f1682f418640ec2d534593`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a451ca4fb8d7d148302913463e40254797f9401adc3dd4e23656f65670892c13`.
 #pragma once
 
 #include <cstdint>
@@ -25,12 +25,12 @@ class RenderTargetsClient final {
 
         std::uint32_t width{};
         std::uint32_t height{};
-        std::span<const uint32_t> colors{};
+        std::span<const uint32_t> colorFormats{};
         bool depth{};
         haylen::gpu::PixelFormat depthFormat{};
         bool depthTexture{};
         haylen::gpu::DepthResolve depthResolve{};
-        std::uint32_t samples{};
+        std::uint32_t sampleCount{};
         bool memoryless{};
         bool quietLoss{};
         TexturesClient::Settings settings{};
@@ -42,13 +42,13 @@ class RenderTargetsClient final {
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
-            result.colors = value.colors.data();
-            result.colorsCount = value.colors.size();
+            result.colorFormats = value.colorFormats.data();
+            result.colorFormatsCount = value.colorFormats.size();
             result.depth = value.depth;
             result.depthFormat = static_cast<std::uint32_t>(value.depthFormat);
             result.depthTexture = value.depthTexture;
             result.depthResolve = static_cast<std::uint32_t>(value.depthResolve);
-            result.samples = value.samples;
+            result.sampleCount = value.sampleCount;
             result.memoryless = value.memoryless;
             result.quietLoss = value.quietLoss;
             result.settings = TexturesClient::Settings::toC(value.settings);
@@ -58,12 +58,12 @@ class RenderTargetsClient final {
             Options result;
             result.width = value.width;
             result.height = value.height;
-            result.colors = value.colorsCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.colors, value.colorsCount);
+            result.colorFormats = value.colorFormatsCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.colorFormats, value.colorFormatsCount);
             result.depth = value.depth;
             result.depthFormat = static_cast<haylen::gpu::PixelFormat>(value.depthFormat);
             result.depthTexture = value.depthTexture;
             result.depthResolve = static_cast<haylen::gpu::DepthResolve>(value.depthResolve);
-            result.samples = value.samples;
+            result.sampleCount = value.sampleCount;
             result.memoryless = value.memoryless;
             result.quietLoss = value.quietLoss;
             result.settings = TexturesClient::Settings::fromC(value.settings);
@@ -149,8 +149,8 @@ class RenderTargetsClient final {
 
         std::uint32_t width{};
         std::uint32_t height{};
-        std::uint32_t colors{};
-        std::uint32_t samples{};
+        std::uint32_t colorCount{};
+        std::uint32_t sampleCount{};
         bool depth{};
         bool depthTexture{};
         bool emptied{};
@@ -162,8 +162,8 @@ class RenderTargetsClient final {
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
-            result.colors = value.colors;
-            result.samples = value.samples;
+            result.colorCount = value.colorCount;
+            result.sampleCount = value.sampleCount;
             result.depth = value.depth;
             result.depthTexture = value.depthTexture;
             result.emptied = value.emptied;
@@ -173,8 +173,8 @@ class RenderTargetsClient final {
             Description result;
             result.width = value.width;
             result.height = value.height;
-            result.colors = value.colors;
-            result.samples = value.samples;
+            result.colorCount = value.colorCount;
+            result.sampleCount = value.sampleCount;
             result.depth = value.depth;
             result.depthTexture = value.depthTexture;
             result.emptied = value.emptied;

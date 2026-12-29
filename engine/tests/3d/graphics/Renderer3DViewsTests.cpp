@@ -811,7 +811,7 @@ TEST_F(Renderer3DViewsTest, WritesTheDepthOfItsViewsIntoARenderTargetThatKeepsIt
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     static_cast<void>(addAt({0.0F, 0.0F, 1.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend})));
     graphics::Device& device = fixture.engine().getGraphics();
-    graphics::RenderTarget target = device.createRenderTarget(64, 32, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4, .depthTexture = true});
+    graphics::RenderTarget target = device.createRenderTarget(64, 32, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .sampleCount = 4, .depthTexture = true});
     std::vector<Camera3D> cameras{group};
     // clang-format off
     drawEachFrame([this, &target, &cameras](core::Engine& engine) {
@@ -838,7 +838,7 @@ TEST_F(Renderer3DViewsTest, WritesTheDepthOfItsViewsIntoARenderTargetThatKeepsIt
     fixture.frames(1);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 8U);
 
-    target = device.createRenderTarget(64, 32, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4, .memoryless = true});
+    target = device.createRenderTarget(64, 32, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .sampleCount = 4, .memoryless = true});
     cameras = {group};
     fixture.frames(1);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 4U);
@@ -1546,7 +1546,7 @@ TEST_F(Renderer3DViewsTest, DrawsGroupsAndTargetDepthWithoutAllocating) {
     }
 
     static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
-    const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 64, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4, .depthTexture = true});
+    const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 64, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .sampleCount = 4, .depthTexture = true});
     const std::array<const Camera3D*, 2> subcameras{&left, &right};
     // clang-format off
     const auto measure = [&](std::function<void(core::Engine&)> draw) {

@@ -104,7 +104,7 @@ ReflectionProbes3D::Studio& ReflectionProbes3D::getStudio(int resolution) {
     if (studio == studios.end()) {
         studio = studios.insert(studios.end(), Studio{.resolution = resolution});
         for (graphics::RenderTarget& face : studio->faces) {
-            face = device.createRenderTarget(resolution, resolution, {.filter = graphics::Texture::Filter::Linear}, {.colors = {EnvironmentBaker3D::kFormat}, .announcesLoss = false});
+            face = device.createRenderTarget(resolution, resolution, {.filter = graphics::Texture::Filter::Linear}, {.colorFormats = {EnvironmentBaker3D::kFormat}, .announcesLoss = false});
         }
 
         // The programs of the bake compile while the faces draw.

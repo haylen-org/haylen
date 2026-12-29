@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 583 of the contract.
+The engine follows version 584 of the contract.
 
 ## The context ai
 
@@ -6342,12 +6342,12 @@ The images of a render target.
 | --- | --- | --- |
 | `width` | `u32` | The width in pixels. |
 | `height` | `u32` | The height in pixels. |
-| `colors` | `list<enum<gpu.PixelFormat>>` | The format of each color, from one to four, or an empty list for one color of `rgba8`. Canvases draw into the first one. |
+| `colorFormats` | `list<enum<gpu.PixelFormat>>` | The format of each color, from one to four, or an empty list for one color of `rgba8`. Canvases draw into the first one. |
 | `depth` | `bool` | Whether the target has a depth. |
 | `depthFormat` | `enum<gpu.PixelFormat>` | The format of the depth, one of the depth formats, which only a target with `depth` reads. |
 | `depthTexture` | `bool` | Whether the depth stays as a texture that draws sample. |
 | `depthResolve` | `enum<gpu.DepthResolve>` | How several samples of the depth become the depth texture. |
-| `samples` | `u32` | The samples of each pixel, which smooth the edges of what draws, or 0 for one. |
+| `sampleCount` | `u32` | The samples of each pixel, which smooth the edges of what draws, or 0 for one. |
 | `memoryless` | `bool` | Whether the samples and a depth without a texture live only inside each pass, which saves their memory on a GPU of tiles, so every pass into the target clears them. |
 | `quietLoss` | `bool` | Whether the event `GraphicsRestored` leaves the target out when it came back empty, for a target that its plugin draws again by itself. |
 | `settings` | `struct<Textures.Settings>` | How the textures of the target sample. With the mipmaps `keep`, a target of one color keeps smaller levels, which each canvas that draws into it fills. |
@@ -6384,8 +6384,8 @@ What a render target is now.
 | --- | --- | --- |
 | `width` | `u32` | The width in pixels. |
 | `height` | `u32` | The height in pixels. |
-| `colors` | `u32` | How many colors it has. |
-| `samples` | `u32` | The samples of each pixel. |
+| `colorCount` | `u32` | How many colors it has. |
+| `sampleCount` | `u32` | The samples of each pixel. |
 | `depth` | `bool` | Whether it has a depth. |
 | `depthTexture` | `bool` | Whether its depth stays as a texture. |
 | `emptied` | `bool` | Whether its pixels went with a lost GPU device and nothing drew into it since. |

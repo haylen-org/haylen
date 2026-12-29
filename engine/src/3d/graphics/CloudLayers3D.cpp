@@ -65,7 +65,7 @@ void CloudLayers3D::place(SkySight3D& sight, const lighting3d::Environment3D& en
     const std::array<float, 4> shape{caster.coverage, caster.density, caster.shadow, 0.0F};
     if (caster.shadow > 0.0F && (field.shape != shape || !field.shadow.isValid())) {
         if (!field.shadow.isValid()) {
-            field.shadow = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear, .colorSpace = graphics::Texture::ColorSpace::Linear}, {.colors = {kFormat}, .announcesLoss = false});
+            field.shadow = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear, .colorSpace = graphics::Texture::ColorSpace::Linear}, {.colorFormats = {kFormat}, .announcesLoss = false});
         }
         field.shape = shape;
         field.waits = true;

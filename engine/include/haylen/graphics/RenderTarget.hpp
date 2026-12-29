@@ -21,9 +21,9 @@ class RenderTarget final {
   public:
     // The attachments of a render target. Each color takes a format that the device draws into and filters, and the first one is the color that canvases draw into. A `depthFormat` adds a depth attachment, which `depthTexture` keeps as a texture that draws sample, resolved by `depthResolve` when the target has several samples. With several samples each color draws into samples that resolve into its texture when a pass ends. A memoryless target keeps its samples and a depth without a texture only inside each pass, which a tile GPU holds in the memory of its tiles, so every pass into it clears them and none keeps them.
     struct Options {
-        std::vector<gpu::Device::PixelFormat> colors{gpu::Device::PixelFormat::Rgba8};
+        std::vector<gpu::Device::PixelFormat> colorFormats{gpu::Device::PixelFormat::Rgba8};
         std::optional<gpu::Device::PixelFormat> depthFormat{};
-        int samples = 1;
+        int sampleCount = 1;
         bool depthTexture = false;
         gpu::Device::DepthResolve depthResolve = gpu::Device::DepthResolve::SampleZero;
         bool memoryless = false;

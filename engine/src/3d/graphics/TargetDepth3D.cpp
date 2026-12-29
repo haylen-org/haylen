@@ -32,7 +32,7 @@ void TargetDepth3D::drawTargetDepth(const ViewState3D& view) {
     }
 
     gpu::Device::DepthStencilAttachment attachment{.image = target.getDepthAttachment(), .depthLoad = first ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store, .clearDepth = shared.depth.reversedDepth ? 0.0F : 1.0F};
-    if (options.samples > 1 && options.depthTexture) {
+    if (options.sampleCount > 1 && options.depthTexture) {
         attachment.resolve = target.getDepthTexture().getResource()->getImage();
         attachment.resolveMode = options.depthResolve;
     }
@@ -48,7 +48,7 @@ void TargetDepth3D::drawTargetDepth(const ViewState3D& view) {
     gpu::Device& gpu = shared.device.getGpu();
     gpu.applyViewport(view.area);
     gpu.applyScissor(clip);
-    CasterDrawer3D::CasterPass pass{.format = *options.depthFormat, .samples = options.samples, .label = "haylen-depth3d", .view = &view, .stream = &shared.getStream(view), .viewBlock = view.block, .instances = view.world->getInstances()};
+    CasterDrawer3D::CasterPass pass{.format = *options.depthFormat, .samples = options.sampleCount, .label = "haylen-depth3d", .view = &view, .stream = &shared.getStream(view), .viewBlock = view.block, .instances = view.world->getInstances()};
     pass.viewBlock.viewProjection = (view.steadyProjection * view.viewMatrix).values;
     const math::Vec4 along = view.viewMatrix.getRow(2);
     float nearest = std::numeric_limits<float>::max();

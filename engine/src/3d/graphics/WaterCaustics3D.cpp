@@ -15,7 +15,7 @@
 namespace haylen::graphics3d {
 
 WaterCaustics3D::WaterCaustics3D(graphics::Device& device, graphics::Shader waterShader, int side, float area) : shader(std::move(waterShader)), size(side), length(static_cast<double>(area)) {
-    target = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear, .colorSpace = graphics::Texture::ColorSpace::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}, .announcesLoss = false});
+    target = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear, .colorSpace = graphics::Texture::ColorSpace::Linear}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float}, .announcesLoss = false});
     for (std::size_t index = 0; index < kRipples.size(); ++index) {
         const float waves = std::hypot(kRipples[index][0], kRipples[index][1]);
         float* row = block.ripples.data() + index * 4;

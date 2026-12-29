@@ -210,13 +210,13 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
     samplers.check(options);
     auto resource = std::make_shared<RenderTargetResource>();
     resource->options = attachments;
-    const bool multisampled = attachments.samples > 1;
+    const bool multisampled = attachments.sampleCount > 1;
     std::size_t attachmentBytes = 0;
-    for (const gpu::Device::PixelFormat format : attachments.colors) {
+    for (const gpu::Device::PixelFormat format : attachments.colorFormats) {
         resource->textures.push_back(createTargetTexture({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-render-target"}, options));
         if (multisampled) {
-            resource->samples.push_back(makeImage({.width = width, .height = height, .sampleCount = attachments.samples, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .transient = attachments.memoryless, .label = "haylen-render-target-samples"}));
-            attachmentBytes += getImageBytes(width, height, format) * static_cast<std::size_t>(attachments.samples);
+            resource->samples.push_back(makeImage({.width = width, .height = height, .sampleCount = attachments.sampleCount, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .transient = attachments.memoryless, .label = "haylen-render-target-samples"}));
+            attachmentBytes += getImageBytes(width, height, format) * static_cast<std::size_t>(attachments.sampleCount);
         }
     }
 
@@ -232,8 +232,8 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
         }
 
         if (multisampled || !attachments.depthTexture) {
-            resource->depth = makeImage({.width = width, .height = height, .sampleCount = attachments.samples, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .transient = attachments.memoryless, .label = "haylen-render-target-depth"});
-            attachmentBytes += getImageBytes(width, height, format) * static_cast<std::size_t>(attachments.samples);
+            resource->depth = makeImage({.width = width, .height = height, .sampleCount = attachments.sampleCount, .format = format, .kind = gpu::Device::ImageKind::DepthStencil, .transient = attachments.memoryless, .label = "haylen-render-target-depth"});
+            attachmentBytes += getImageBytes(width, height, format) * static_cast<std::size_t>(attachments.sampleCount);
         }
     }
 
@@ -251,7 +251,7 @@ RenderTarget DeviceState::createRenderTarget(int width, int height, Texture::Opt
 RenderTarget DeviceState::importRenderTarget(const RenderTarget::External& images) {
     auto resource = std::make_shared<RenderTargetResource>();
     resource->imported = true;
-    resource->options.colors = {images.color.format};
+    resource->options.colorFormats = {images.color.format};
     resource->options.announcesLoss = false;
     if (images.depth) {
         resource->options.depthFormat = images.depth->format;

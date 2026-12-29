@@ -954,8 +954,8 @@ TEST_P(GpuRenderer2DTest, DrawsCanvasesIntoTheSamplesOfARenderTarget) {
     const int samples = static_cast<int>(std::bit_floor(counts));
     const graphics::Texture& white = device.getWhiteTexture();
     const graphics::RenderTarget single = device.createRenderTarget(32, 32);
-    const graphics::RenderTarget kept = device.createRenderTarget(32, 32, {}, {.colors = {gpu::Device::PixelFormat::Rgba8, gpu::Device::PixelFormat::Rgba8}, .samples = samples});
-    const graphics::RenderTarget memoryless = device.createRenderTarget(32, 32, {}, {.samples = samples, .memoryless = true});
+    const graphics::RenderTarget kept = device.createRenderTarget(32, 32, {}, {.colorFormats = {gpu::Device::PixelFormat::Rgba8, gpu::Device::PixelFormat::Rgba8}, .sampleCount = samples});
+    const graphics::RenderTarget memoryless = device.createRenderTarget(32, 32, {}, {.sampleCount = samples, .memoryless = true});
     std::optional<graphics::Image> image;
     // clang-format off
     readScene("samples", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {

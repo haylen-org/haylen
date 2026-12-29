@@ -953,11 +953,11 @@ Texture Device::createAttachment(const gpu::Device::ImageDesc& shape, std::strin
 
 // Canvases and captures draw into the first color alone, so the levels of a second color would hold what nothing generated.
 void Device::validateTargetMipmaps(const RenderTarget::Options& attachments) const {
-    if (attachments.colors.size() > 1) {
-        throw std::invalid_argument(std::format("A render target with mipmaps has one color, not {}.", attachments.colors.size()));
+    if (attachments.colorFormats.size() > 1) {
+        throw std::invalid_argument(std::format("A render target with mipmaps has one color, not {}.", attachments.colorFormats.size()));
     }
 
-    const gpu::Device::PixelFormat format = attachments.colors.front();
+    const gpu::Device::PixelFormat format = attachments.colorFormats.front();
     if (!state->gpu->getCapabilities().getFormat(format).mipmaps) {
         throw UnsupportedError(std::format("The graphics API \"{}\" of this device generates no mipmaps of the format \"{}\". Make the render target without mipmaps or in a format whose \"mipmaps\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
     }
@@ -1026,15 +1026,15 @@ void Device::validateExternal(const gpu::Device::ExternalImage& image) const {
 // Every color is a format that the device draws into and filters, the depth a depth format that it draws into, each of them takes the samples, and a kept depth is one the device samples, which a target of several samples resolves by a mode the device has from a format without stencil.
 void Device::validateAttachments(const RenderTarget::Options& attachments) const {
     const gpu::Device::Capabilities& capabilities = state->gpu->getCapabilities();
-    if (attachments.colors.empty() || attachments.colors.size() > gpu::Device::kMaxColorTargets) {
-        throw std::invalid_argument(std::format("A render target has from 1 to {} colors, not {}.", gpu::Device::kMaxColorTargets, attachments.colors.size()));
+    if (attachments.colorFormats.empty() || attachments.colorFormats.size() > gpu::Device::kMaxColorTargets) {
+        throw std::invalid_argument(std::format("A render target has from 1 to {} colors, not {}.", gpu::Device::kMaxColorTargets, attachments.colorFormats.size()));
     }
 
-    if (attachments.samples < 1 || !std::has_single_bit(static_cast<unsigned>(attachments.samples))) {
-        throw std::invalid_argument(std::format("The samples of a render target are a power of two from 1, not {}.", attachments.samples));
+    if (attachments.sampleCount < 1 || !std::has_single_bit(static_cast<unsigned>(attachments.sampleCount))) {
+        throw std::invalid_argument(std::format("The samples of a render target are a power of two from 1, not {}.", attachments.sampleCount));
     }
 
-    for (const gpu::Device::PixelFormat format : attachments.colors) {
+    for (const gpu::Device::PixelFormat format : attachments.colorFormats) {
         const gpu::Device::FormatSupport& support = capabilities.getFormat(format);
         if (gpu::ImageInfo::isDepth(format) || !support.render) {
             throw UnsupportedError(std::format("The graphics API \"{}\" of this device draws into no color of the format \"{}\". Make the render target in a format whose \"render\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
@@ -1044,7 +1044,7 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
             throw UnsupportedError(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering, and the textures of a render target filter. Make the render target in a format that the device filters, as its format support tells.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
         }
 
-        validateSamples(format, attachments.samples);
+        validateSamples(format, attachments.sampleCount);
     }
 
     if (!attachments.depthFormat) {
@@ -1060,7 +1060,7 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
         throw UnsupportedError(std::format("The graphics API \"{}\" of this device draws into no depth of the format \"{}\". Name a depth format whose \"render\" its format support holds.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth)));
     }
 
-    validateSamples(depth, attachments.samples);
+    validateSamples(depth, attachments.sampleCount);
     if (!attachments.depthTexture) {
         return;
     }
@@ -1069,7 +1069,7 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
         throw UnsupportedError(std::format("The graphics API \"{}\" of this device samples no depth of the format \"{}\", so a render target keeps no depth texture of it.", getApiName(), core::EnumNames<gpu::Device::PixelFormat>::name(depth)));
     }
 
-    if (attachments.samples == 1) {
+    if (attachments.sampleCount == 1) {
         return;
     }
 
@@ -1379,7 +1379,7 @@ void Device::displayTexture(FrameComposer& composer, const Texture& texture, con
     }
 
     const RenderTarget::Options& attachments = picture.getOptions();
-    if (picture.getColorCount() != 1 || attachments.samples > 1 || picture.getTexture().getFormat() != gpu::Device::PixelFormat::Rgba8) {
+    if (picture.getColorCount() != 1 || attachments.sampleCount > 1 || picture.getTexture().getFormat() != gpu::Device::PixelFormat::Rgba8) {
         throw std::invalid_argument("A picture of a texture draws into a render target of one color of the format \"rgba8\" and one sample.");
     }
 

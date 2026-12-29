@@ -52,7 +52,7 @@ void ImpostorBakes3D::add(Subject subject, Callback done, core::Lifetime owner) 
     Bake bake{.number = ++bakeNumber, .subject = std::move(subject), .radius = reach * pixels / (pixels - 2.0F), .drawn = std::vector<std::uint8_t>(cells, 0), .done = std::move(done), .owner = std::move(owner)};
     for (std::size_t index = 0; index < bake.images.size(); ++index) {
         const graphics::Texture::ColorSpace space = index == kColors ? graphics::Texture::ColorSpace::Srgb : graphics::Texture::ColorSpace::Linear;
-        bake.images[index] = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear, .mipmaps = true, .colorSpace = space, .announcesLoss = false}, {.colors = {kFormats[index]}, .announcesLoss = false});
+        bake.images[index] = device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear, .mipmaps = true, .colorSpace = space, .announcesLoss = false}, {.colorFormats = {kFormats[index]}, .announcesLoss = false});
     }
 
     bakes.push_back(std::move(bake));

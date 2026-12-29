@@ -3789,7 +3789,7 @@ TEST_P(GpuRenderer3DTest, SpreadsAWidePenumbraWithoutGrain) {
     constexpr float kSlab = 4.0F;
 
     // The light of a spot falls across the rows, and the steps of a target of 8 bits would read as grain of 3 percent.
-    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide, {}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float}});
     camera.colorFormat = gpu::Device::PixelFormat::Rgba16Float;
     camera.outputColorSpace = graphics::Texture::ColorSpace::Linear;
     // clang-format off
@@ -9316,7 +9316,7 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfItsViewIntoARenderTargetThatKeepsIt) {
             continue;
         }
 
-        const graphics::RenderTarget scene = graphics.createRenderTarget(kSize, kSize, {}, {.depthFormat = depthFormat, .samples = samples, .depthTexture = true});
+        const graphics::RenderTarget scene = graphics.createRenderTarget(kSize, kSize, {}, {.depthFormat = depthFormat, .sampleCount = samples, .depthTexture = true});
         graphics2d::Material2D depthView(shader);
         depthView.setTexture("scene_depth", scene.getDepthTexture());
         const math::Rect2D visible = fixture->engine().getService<graphics::Viewport>().getVisibleRect();
@@ -9350,7 +9350,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheHighDynamicRangeOfAViewInARenderTargetOfFloats
         GTEST_SKIP() << "This device draws or filters no images of half floats.";
     }
 
-    const graphics::RenderTarget light = graphics.createRenderTarget(kSize, kSize, {}, {.colors = {Device::PixelFormat::Rgba16Float}});
+    const graphics::RenderTarget light = graphics.createRenderTarget(kSize, kSize, {}, {.colorFormats = {Device::PixelFormat::Rgba16Float}});
     const std::shared_ptr<graphics3d::RenderWorld3D> glowing = std::make_shared<graphics3d::RenderWorld3D>();
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::white(), .emissiveStrength = 3.0F});
     static_cast<void>(glowing->add({.mesh = makeWall(true), .materials = {glow}}));

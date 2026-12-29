@@ -58,11 +58,11 @@ HaylenHandle RenderTargetsService::create(HaylenOwner owner, const RenderTargets
 
 RenderTarget::Options RenderTargetsService::toAttachments(const RenderTargetsClient::Options& options) {
     RenderTarget::Options made;
-    if (!options.colors.empty()) {
-        made.colors.clear();
-        made.colors.reserve(options.colors.size());
-        for (const std::uint32_t color : options.colors) {
-            made.colors.push_back(core::ContractEnums::convert<gpu::PixelFormat>(static_cast<gpu::PixelFormat>(color), "pixel format"));
+    if (!options.colorFormats.empty()) {
+        made.colorFormats.clear();
+        made.colorFormats.reserve(options.colorFormats.size());
+        for (const std::uint32_t color : options.colorFormats) {
+            made.colorFormats.push_back(core::ContractEnums::convert<gpu::PixelFormat>(static_cast<gpu::PixelFormat>(color), "pixel format"));
         }
     }
 
@@ -70,7 +70,7 @@ RenderTarget::Options RenderTargetsService::toAttachments(const RenderTargetsCli
         made.depthFormat = core::ContractEnums::convert<gpu::PixelFormat>(options.depthFormat, "pixel format");
     }
 
-    made.samples = std::max(DeviceCalls::toInt(options.samples), 1);
+    made.sampleCount = std::max(DeviceCalls::toInt(options.sampleCount), 1);
     made.depthTexture = options.depthTexture;
     made.depthResolve = core::ContractEnums::convert<gpu::Device::DepthResolve>(options.depthResolve, "resolve of a depth");
     made.memoryless = options.memoryless;
@@ -144,8 +144,8 @@ RenderTargetsClient::Description RenderTargetsService::describe(HaylenHandle tar
     return {
         .width = static_cast<std::uint32_t>(described.getWidth()),
         .height = static_cast<std::uint32_t>(described.getHeight()),
-        .colors = static_cast<std::uint32_t>(described.getColorCount()),
-        .samples = static_cast<std::uint32_t>(options.samples),
+        .colorCount = static_cast<std::uint32_t>(described.getColorCount()),
+        .sampleCount = static_cast<std::uint32_t>(options.sampleCount),
         .depth = options.depthFormat.has_value(),
         .depthTexture = described.getDepthTexture().isValid(),
         .emptied = described.getTexture().getResource()->isEmptied(),

@@ -583,8 +583,8 @@ TEST(Renderer2DTest, DrawsCanvasesIntoTheFirstColorOfAnyRenderTarget) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
     const graphics::Texture texture = device.createTexture(graphics::Image(8, 8, math::Color::white()));
-    const graphics::RenderTarget target = device.createRenderTarget(64, 64, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::Rgba8}, .depthFormat = gpu::Device::PixelFormat::Depth24Stencil8, .samples = 4});
-    const graphics::RenderTarget memoryless = device.createRenderTarget(64, 64, {}, {.samples = 4, .memoryless = true});
+    const graphics::RenderTarget target = device.createRenderTarget(64, 64, {}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::Rgba8}, .depthFormat = gpu::Device::PixelFormat::Depth24Stencil8, .sampleCount = 4});
+    const graphics::RenderTarget memoryless = device.createRenderTarget(64, 64, {}, {.sampleCount = 4, .memoryless = true});
     const gpu::NullDevice& gpu = fixture.device().getGpu();
     // clang-format off
     static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
@@ -617,9 +617,9 @@ TEST(Renderer2DTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
     test::EngineFixture fixture({}, nullptr, {.gpuDevice = [capabilities] { return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities, gpu::Api::Metal); }});
     graphics::Device& device = fixture.engine().getGraphics();
     Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
-    const graphics::RenderTarget memoryless = device.createRenderTarget(16, 16, {}, {.samples = 4, .memoryless = true});
+    const graphics::RenderTarget memoryless = device.createRenderTarget(16, 16, {}, {.sampleCount = 4, .memoryless = true});
     const graphics::RenderTarget depth = device.createRenderTarget(16, 16, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .depthTexture = true});
-    const graphics::RenderTarget unblended = device.createRenderTarget(16, 16, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+    const graphics::RenderTarget unblended = device.createRenderTarget(16, 16, {}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float}});
 
     renderer.beginTarget(memoryless, Camera2D{});
     EXPECT_THROW(renderer.drawGlass({.bounds = {0.0F, 0.0F, 8.0F, 8.0F}}, {}), std::invalid_argument);

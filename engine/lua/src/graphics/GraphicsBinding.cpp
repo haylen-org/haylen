@@ -213,9 +213,9 @@ haylen::graphics::RenderTarget::Options GraphicsBinding::readTargetOptions(lua_S
     }
 
     const lua::Options fields(L, index, {lua::TypeConverter::kTextureOptionFields, kTargetFields});
-    fields.read("colors", attachments.colors);
+    fields.read("colorFormats", attachments.colorFormats);
     fields.read("depthFormat", attachments.depthFormat);
-    fields.read("samples", attachments.samples);
+    fields.read("sampleCount", attachments.sampleCount);
     fields.read("depthTexture", attachments.depthTexture);
     fields.read("depthResolve", attachments.depthResolve);
     fields.read("memoryless", attachments.memoryless);
@@ -850,8 +850,8 @@ int GraphicsBinding::targetDepthTexture(lua_State* L) {
     return 1;
 }
 
-int GraphicsBinding::targetColors(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1).getOptions().colors);
+int GraphicsBinding::targetColorFormats(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1).getOptions().colorFormats);
     return 1;
 }
 
@@ -860,8 +860,8 @@ int GraphicsBinding::targetDepthFormat(lua_State* L) {
     return 1;
 }
 
-int GraphicsBinding::targetSamples(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1).getOptions().samples);
+int GraphicsBinding::targetSampleCount(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1).getOptions().sampleCount);
     return 1;
 }
 
@@ -1229,9 +1229,9 @@ void GraphicsBinding::install(lua_State* L) {
         .property("texture", &lua::Binding::native<&targetTexture>)
         .property("textures", &lua::Binding::native<&targetTextures>)
         .property("depthTexture", &lua::Binding::native<&targetDepthTexture>)
-        .property("colors", &lua::Binding::native<&targetColors>)
+        .property("colorFormats", &lua::Binding::native<&targetColorFormats>)
         .property("depthFormat", &lua::Binding::native<&targetDepthFormat>)
-        .property("samples", &lua::Binding::native<&targetSamples>)
+        .property("sampleCount", &lua::Binding::native<&targetSampleCount>)
         .property("memoryless", &lua::Binding::native<&targetMemoryless>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::RenderTarget>>)
         .install();

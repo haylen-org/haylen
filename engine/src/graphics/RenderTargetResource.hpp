@@ -34,7 +34,7 @@ struct RenderTargetResource {
 
     // Whether a pass into the target loses its samples once it ends, so no later pass keeps what an earlier one drew there.
     [[nodiscard]] bool losesSamples() const noexcept {
-        return options.memoryless && options.samples > 1;
+        return options.memoryless && options.sampleCount > 1;
     }
 };
 

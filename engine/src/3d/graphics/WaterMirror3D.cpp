@@ -148,7 +148,7 @@ void WaterMirror3D::fit(math::Vec2 size) {
     }
 
     const bool levels = device.getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::Rgba16Float).mipmaps;
-    target = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear, .mipmaps = levels, .colorSpace = graphics::Texture::ColorSpace::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}, .announcesLoss = false});
+    target = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear, .mipmaps = levels, .colorSpace = graphics::Texture::ColorSpace::Linear}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float}, .announcesLoss = false});
 }
 
 } // namespace haylen::graphics3d

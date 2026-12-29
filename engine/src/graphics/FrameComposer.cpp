@@ -1141,7 +1141,7 @@ void FrameComposer::addScreen(bool transparent) {
     const int height = std::max(1, static_cast<int>(std::lround(size.y)));
     const gpu::Device::PixelFormat format = getScreenFormat();
     if (!current.screenImage.isValid() || current.screenImage.getWidth() != width || current.screenImage.getHeight() != height) {
-        current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}, .announcesLoss = false});
+        current.screenImage = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colorFormats = {format}, .announcesLoss = false});
     }
 
     current.graph.pushGroup("haylen-screen");
@@ -1223,7 +1223,7 @@ void FrameComposer::keepSpareImages(math::Vec2 size) {
     current.spareImages.resize(current.needs.spareImages);
     for (RenderTarget& spare : current.spareImages) {
         if (!spare.isValid() || spare.getWidth() != width || spare.getHeight() != height) {
-            spare = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colors = {format}, .announcesLoss = false});
+            spare = current.device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.colorFormats = {format}, .announcesLoss = false});
         }
     }
 }
@@ -1379,7 +1379,7 @@ FrameTarget& FrameComposer::addTarget(std::string_view name, RenderGraph::Resour
 // The entries draw into the first color of the image, whose clear color is premultiplied by its alpha, like everything drawn into it.
 FrameTarget& FrameComposer::addImageTarget(std::string_view name, const RenderTarget& image, bool transparent, math::Color clear, std::size_t destination) {
     const math::Vec2 size = image.getSize();
-    const FramePass pass{.kind = FramePass::Kind::Image, .transparent = transparent, .destination = destination, .color = image.getTexture().getFormat(), .samples = image.getOptions().samples, .bounds = {0.0F, 0.0F, size.x, size.y}};
+    const FramePass pass{.kind = FramePass::Kind::Image, .transparent = transparent, .destination = destination, .color = image.getTexture().getFormat(), .samples = image.getOptions().sampleCount, .bounds = {0.0F, 0.0F, size.x, size.y}};
     return addTarget(name, state->graph.importTarget(name, image), pass, clear);
 }
 

@@ -982,12 +982,12 @@
           "fields": [
             {"name": "width", "type": "u32", "documentation": "The width in pixels."},
             {"name": "height", "type": "u32", "documentation": "The height in pixels."},
-            {"name": "colors", "type": "list<enum<gpu.PixelFormat>>", "documentation": "The format of each color, from one to four, or an empty list for one color of `rgba8`. Canvases draw into the first one."},
+            {"name": "colorFormats", "type": "list<enum<gpu.PixelFormat>>", "documentation": "The format of each color, from one to four, or an empty list for one color of `rgba8`. Canvases draw into the first one."},
             {"name": "depth", "type": "bool", "documentation": "Whether the target has a depth."},
             {"name": "depthFormat", "type": "enum<gpu.PixelFormat>", "documentation": "The format of the depth, one of the depth formats, which only a target with `depth` reads."},
             {"name": "depthTexture", "type": "bool", "documentation": "Whether the depth stays as a texture that draws sample."},
             {"name": "depthResolve", "type": "enum<gpu.DepthResolve>", "documentation": "How several samples of the depth become the depth texture."},
-            {"name": "samples", "type": "u32", "documentation": "The samples of each pixel, which smooth the edges of what draws, or 0 for one."},
+            {"name": "sampleCount", "type": "u32", "documentation": "The samples of each pixel, which smooth the edges of what draws, or 0 for one."},
             {"name": "memoryless", "type": "bool", "documentation": "Whether the samples and a depth without a texture live only inside each pass, which saves their memory on a GPU of tiles, so every pass into the target clears them."},
             {"name": "quietLoss", "type": "bool", "documentation": "Whether the event `GraphicsRestored` leaves the target out when it came back empty, for a target that its plugin draws again by itself."},
             {"name": "settings", "type": "struct<Textures.Settings>", "documentation": "How the textures of the target sample. With the mipmaps `keep`, a target of one color keeps smaller levels, which each canvas that draws into it fills."}
@@ -1021,8 +1021,8 @@
           "fields": [
             {"name": "width", "type": "u32", "documentation": "The width in pixels."},
             {"name": "height", "type": "u32", "documentation": "The height in pixels."},
-            {"name": "colors", "type": "u32", "documentation": "How many colors it has."},
-            {"name": "samples", "type": "u32", "documentation": "The samples of each pixel."},
+            {"name": "colorCount", "type": "u32", "documentation": "How many colors it has."},
+            {"name": "sampleCount", "type": "u32", "documentation": "The samples of each pixel."},
             {"name": "depth", "type": "bool", "documentation": "Whether it has a depth."},
             {"name": "depthTexture", "type": "bool", "documentation": "Whether its depth stays as a texture."},
             {"name": "emptied", "type": "bool", "documentation": "Whether its pixels went with a lost GPU device and nothing drew into it since."}

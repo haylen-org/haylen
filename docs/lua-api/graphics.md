@@ -695,7 +695,7 @@ Returns a promise of the light of one layer of one mip level of the texture, a t
 local async = require('async')
 local graphics = require('haylen.graphics')
 
-local heights = graphics.newRenderTarget(64, 64, {colors = {'rgba16Float'}}).texture
+local heights = graphics.newRenderTarget(64, 64, {colorFormats = {'rgba16Float'}}).texture
 
 async.spawn(function()
     local read = heights:readLightAsync():await()
@@ -747,7 +747,7 @@ It raises the same errors, and a path without one of these extensions and withou
 local async = require('async')
 local graphics = require('haylen.graphics')
 
-local light = graphics.newRenderTarget(256, 256, {colors = {'rgba16Float'}})
+local light = graphics.newRenderTarget(256, 256, {colorFormats = {'rgba16Float'}})
 
 async.spawn(function()
     light.texture:writeAsync('shots/light.exr'):await()
@@ -994,9 +994,9 @@ Makes a `RenderTarget` of `width` by `height` pixels. The table `options` takes 
 | `filter` | string | `'nearest'` | The filter of its textures, `'nearest'`, `'linear'` or `'pixelArt'`. |
 | `wrap` | string | `'clamp'` | The wrap of its textures, `'clamp'`, `'repeat'`, `'mirror'` or `'border'`. |
 | `minFilter`, `mipFilter`, `wrapU`, `wrapV`, `wrapW`, `anisotropy`, `lodBias`, `minLod`, `maxLod`, `borderColor`, `colorSpace` | | | The other sampling options of [`graphics.newTexture`](#graphicsnewtexturewidth-height-options), with the same defaults and errors. |
-| `colors` | list of strings | `{'rgba8'}` | The pixel format of each color, from one to four, each a format whose [`graphics.formatSupport`](#graphicsformatsupportformat) has `render` and `filter`, such as `'rgba16Float'` for colors brighter than white. |
+| `colorFormats` | list of strings | `{'rgba8'}` | The pixel format of each color, from one to four, each a format whose [`graphics.formatSupport`](#graphicsformatsupportformat) has `render` and `filter`, such as `'rgba16Float'` for colors brighter than white. |
 | `depthFormat` | string | none | A depth format that adds a depth attachment: `'depth16'`, `'depth32Float'`, `'depth24Stencil8'` or `'depth32FloatStencil8'`. |
-| `samples` | integer | `1` | The samples of each pixel, one of the `sampleCounts` of every format of the target. With more than one, each pass draws into the samples and resolves them into the textures when it ends, so edges come out smooth. |
+| `sampleCount` | integer | `1` | The samples of each pixel, one of the `sampleCounts` of every format of the target. With more than one, each pass draws into the samples and resolves them into the textures when it ends, so edges come out smooth. |
 | `depthTexture` | boolean | `false` | Keeps the depth as `target.depthTexture`, which a material texture of the sample type `depth` reads. A target of several samples resolves it from a format without stencil. |
 | `depthResolve` | string | `'sampleZero'` | How a target of several samples resolves its kept depth: `'sampleZero'`, the depth of the first sample, `'min'`, the nearest, or `'max'`, the farthest. It is one of the `depthResolves` of [`graphics.capabilities()`](#graphicscapabilities). |
 | `mipmaps` | boolean | `false` | Keeps smaller copies of its color down to one pixel, which the GPU makes after each canvas and capture that draws into it, so a mesh or a sprite that shows it small samples it cleanly. |
@@ -1013,12 +1013,12 @@ print(target.width, target.height, target.texture.width)
 
 local samples = graphics.formatSupport('rgba16Float').sampleCounts
 local scene = graphics.newRenderTarget(640, 360, {
-    colors = {'rgba16Float', 'rgba8'},
+    colorFormats = {'rgba16Float', 'rgba8'},
     depthFormat = 'depth32Float',
-    samples = samples[#samples],
+    sampleCount = samples[#samples],
     memoryless = true,
 })
-print(#scene.textures, scene.samples, scene.depthFormat)
+print(#scene.textures, scene.sampleCount, scene.depthFormat)
 ```
 
 ### Properties
@@ -1030,9 +1030,9 @@ print(#scene.textures, scene.samples, scene.depthFormat)
 | `texture` | Texture | read | The texture of the first color, to draw the target with. A canvas leaves colors premultiplied by their alpha there, so draw it with `blend = 'premultiplied'` wherever it is not fully opaque. |
 | `textures` | list of Textures | read | The texture of each color, the first one first. |
 | `depthTexture` | Texture or nil | read | The texture of the depth of a target with `depthTexture`, and `nil` otherwise. |
-| `colors` | list of strings | read | The pixel format of each color. |
+| `colorFormats` | list of strings | read | The pixel format of each color. |
 | `depthFormat` | string or nil | read | The depth format, or `nil` for a target without depth. |
-| `samples` | integer | read | The samples of each pixel. |
+| `sampleCount` | integer | read | The samples of each pixel. |
 | `memoryless` | boolean | read | Whether the samples and a depth without a texture live only inside each pass. |
 
 ```lua
@@ -1201,7 +1201,7 @@ The table `options` is optional, and an unknown option raises `Unknown option "<
 local async = require('async')
 local graphics = require('haylen.graphics')
 
-local hdr = graphics.newRenderTarget(64, 64, {colors = {'rgba16Float'}})
+local hdr = graphics.newRenderTarget(64, 64, {colorFormats = {'rgba16Float'}})
 
 async.spawn(function()
     local read = graphics.readTargetLightAsync(hdr):await()

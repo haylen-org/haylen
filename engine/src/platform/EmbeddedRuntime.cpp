@@ -443,7 +443,7 @@ void EmbeddedRuntime::resize(math::Vec2 size, float pixelDensity, const math::In
 
     graphics::Device& graphics = current.host.getGraphics();
     const gpu::Device::PixelFormat depth = gpu::EmbeddedDevice::getDepthFormat(graphics.getGpu());
-    current.target = graphics.createRenderTarget(width, height, {}, {.colors = {gpu::EmbeddedDevice::kColorFormat}, .depthFormat = depth, .announcesLoss = false});
+    current.target = graphics.createRenderTarget(width, height, {}, {.colorFormats = {gpu::EmbeddedDevice::kColorFormat}, .depthFormat = depth, .announcesLoss = false});
     current.options.size = size;
     current.options.pixelDensity = pixelDensity;
     current.options.safeArea = safeArea;

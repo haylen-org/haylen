@@ -236,7 +236,7 @@ void ViewCaptures3D::drawSkyFaces(SkyJob& job, graphics::FrameSource& source) {
         const Camera3D camera = ViewState3D::makeSkyCamera(job.camera, face);
         graphics::RenderTarget& target = job.targets[face];
         if (!target.isValid()) {
-            target = shared.device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+            target = shared.device.createRenderTarget(side, side, {.filter = graphics::Texture::Filter::Linear}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float}});
         }
 
         const ViewSight3D sight{.camera = &camera, .position = camera.position, .width = side, .height = side, .viewMatrix = camera.getViewMatrix(), .projection = camera.getProjectionMatrix(size, shared.depth.depthRange, shared.depth.reversedDepth), .area = {0.0F, 0.0F, size.x, size.y}, .feedsWorld = true, .skyFace = true};

@@ -94,7 +94,7 @@ void ViewImages3D::prepareTarget(ViewState3D& view) {
     const std::size_t colors = 1 + (view.blendsAdded ? 1U : 0U);
     view.keepsSamples = !cleared;
     prepareUntoned(view, weighted);
-    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.targetFormat == view.format && view.targetDepthFormat == view.depthFormat && (memoryless || !view.target.getOptions().memoryless) && view.weighted == weighted && (transientDepth || !view.transientDepth) && view.target.getColorCount() == colors;
+    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().sampleCount == view.samples && view.targetFormat == view.format && view.targetDepthFormat == view.depthFormat && (memoryless || !view.target.getOptions().memoryless) && view.weighted == weighted && (transientDepth || !view.transientDepth) && view.target.getColorCount() == colors;
     if (kept) {
         return;
     }
@@ -106,11 +106,11 @@ void ViewImages3D::prepareTarget(ViewState3D& view) {
     std::vector<gpu::Device::PixelFormat> formats(colors, view.format);
     if (!weighted) {
         view.sampleDepth = {};
-        view.target = shared.device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .depthFormat = view.depthFormat, .samples = view.samples, .memoryless = memoryless, .announcesLoss = false});
+        view.target = shared.device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colorFormats = std::move(formats), .depthFormat = view.depthFormat, .sampleCount = view.samples, .memoryless = memoryless, .announcesLoss = false});
         return;
     }
 
-    view.target = shared.device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .samples = view.samples, .announcesLoss = false});
+    view.target = shared.device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colorFormats = std::move(formats), .sampleCount = view.samples, .announcesLoss = false});
     view.sampleDepth = shared.device.makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = view.depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"});
 }
 
@@ -128,13 +128,13 @@ void ViewImages3D::prepareUntoned(ViewState3D& view, bool weighted) {
     view.untonedUnused = 0;
     const bool memoryless = view.samples > 1 && !weighted;
     const graphics::RenderTarget& target = view.untonedTarget;
-    const bool kept = target.isValid() && target.getWidth() == view.width && target.getHeight() == view.height && target.getOptions().samples == view.samples && target.getOptions().memoryless == memoryless && view.untonedFormat == view.format;
+    const bool kept = target.isValid() && target.getWidth() == view.width && target.getHeight() == view.height && target.getOptions().sampleCount == view.samples && target.getOptions().memoryless == memoryless && view.untonedFormat == view.format;
     if (kept) {
         return;
     }
 
     view.untonedFormat = view.format;
-    view.untonedTarget = shared.device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {view.format}, .samples = view.samples, .memoryless = memoryless, .announcesLoss = false});
+    view.untonedTarget = shared.device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colorFormats = {view.format}, .sampleCount = view.samples, .memoryless = memoryless, .announcesLoss = false});
 }
 
 // A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into. Either one draws the surfaces of the view in more than one pass, as weighted transparency and clouds of splats do, and the images of a pair of eyes follow them.

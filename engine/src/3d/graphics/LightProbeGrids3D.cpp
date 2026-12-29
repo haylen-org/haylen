@@ -179,7 +179,7 @@ LightProbeGrids3D::Studio& LightProbeGrids3D::getStudio(int resolution, std::siz
     }
 
     while (studio->faces.size() < probes * kFaces) {
-        studio->faces.push_back(device.createRenderTarget(resolution, resolution, {.filter = graphics::Texture::Filter::Linear}, {.colors = {LightLayers3D::kFormat}, .announcesLoss = false}));
+        studio->faces.push_back(device.createRenderTarget(resolution, resolution, {.filter = graphics::Texture::Filter::Linear}, {.colorFormats = {LightLayers3D::kFormat}, .announcesLoss = false}));
     }
 
     studio->usedFrame = frame;

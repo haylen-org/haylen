@@ -674,7 +674,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local counts = graphics.formatSupport('rgba8').sampleCounts
-local map = graphics.newRenderTarget(256, 256, {filter = 'linear', samples = counts[#counts], memoryless = true})
+local map = graphics.newRenderTarget(256, 256, {filter = 'linear', sampleCount = counts[#counts], memoryless = true})
 local camera = graphics2d.newCamera()
 camera.x = 128
 camera.y = 128

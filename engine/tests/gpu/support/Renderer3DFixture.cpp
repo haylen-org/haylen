@@ -87,7 +87,7 @@ void Renderer3DFixture::useSize(int side) {
 }
 
 void Renderer3DFixture::useLight() {
-    target = fixture->engine().getGraphics().createRenderTarget(kSize, kSize, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+    target = fixture->engine().getGraphics().createRenderTarget(kSize, kSize, {}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float}});
     camera.outputColorSpace = graphics::Texture::ColorSpace::Linear;
 }
 

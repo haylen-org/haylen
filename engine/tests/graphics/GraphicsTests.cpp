@@ -401,7 +401,7 @@ TEST(DeviceTest, GeneratesTheMipmapsOfARenderTargetAfterEachPass) {
     EXPECT_EQ(target.getTexture().getMipLevels(), 7);
     EXPECT_EQ(plain.getTexture().getMipLevels(), 1);
     EXPECT_GT(target.getTexture().getResource()->getBytes(), plain.getTexture().getResource()->getBytes());
-    EXPECT_THROW(static_cast<void>(device.createRenderTarget(64, 16, smooth, {.colors = {gpu::Device::PixelFormat::Rgba8, gpu::Device::PixelFormat::Rgba8}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(device.createRenderTarget(64, 16, smooth, {.colorFormats = {gpu::Device::PixelFormat::Rgba8, gpu::Device::PixelFormat::Rgba8}})), std::invalid_argument);
 
     // clang-format off
     static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&target, &plain](core::Engine& drawing) {
@@ -442,7 +442,7 @@ TEST(DeviceTest, SettlesTheColorSpaceOfEachTexture) {
     EXPECT_EQ(decoding.getColorSpace(), ColorSpace::Srgb);
     EXPECT_FALSE(decoding.isSampledEncoded());
     EXPECT_EQ(device.createRenderTarget(2, 2).getTexture().getColorSpace(), ColorSpace::Srgb);
-    EXPECT_EQ(device.createRenderTarget(2, 2, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}}).getTexture().getColorSpace(), ColorSpace::Linear);
+    EXPECT_EQ(device.createRenderTarget(2, 2, {}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float}}).getTexture().getColorSpace(), ColorSpace::Linear);
 
     // An image of Display P3 keeps its mipmaps as half floats, and holds colors of sRGB from then on, also after it reloads.
     const graphics::Texture wide = device.createTexture(graphics::Image(4, 4), {.filter = graphics::Texture::Filter::Linear, .colorSpace = ColorSpace::DisplayP3});
@@ -482,10 +482,10 @@ TEST(DeviceTest, MakesRenderTargetsOfSeveralColorsADepthAndSamples) {
     graphics::Device device(std::make_unique<gpu::NullDevice>(), jobs);
     const graphics::RenderTarget plain = device.createRenderTarget(8, 4);
     EXPECT_EQ(plain.getColorCount(), 1U);
-    EXPECT_EQ(plain.getOptions().samples, 1);
+    EXPECT_EQ(plain.getOptions().sampleCount, 1);
     EXPECT_FALSE(plain.getDepthTexture().isValid());
 
-    const graphics::RenderTarget scene = device.createRenderTarget(8, 4, {.filter = graphics::Texture::Filter::Linear}, {.colors = {gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::Rgba8}, .depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4, .depthTexture = true, .depthResolve = gpu::Device::DepthResolve::Max});
+    const graphics::RenderTarget scene = device.createRenderTarget(8, 4, {.filter = graphics::Texture::Filter::Linear}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float, gpu::Device::PixelFormat::Rgba8}, .depthFormat = gpu::Device::PixelFormat::Depth32Float, .sampleCount = 4, .depthTexture = true, .depthResolve = gpu::Device::DepthResolve::Max});
     ASSERT_EQ(scene.getColorCount(), 2U);
     EXPECT_EQ(scene.getTexture(0).getFormat(), gpu::Device::PixelFormat::Rgba16Float);
     EXPECT_EQ(scene.getTexture(1).getFormat(), gpu::Device::PixelFormat::Rgba8);
@@ -497,9 +497,9 @@ TEST(DeviceTest, MakesRenderTargetsOfSeveralColorsADepthAndSamples) {
 
     const std::size_t color = 8 * 4 * 8;
     const std::size_t samples = (8 * 4 * 8 * 4) + (8 * 4 * 4 * 4);
-    const graphics::RenderTarget kept = device.createRenderTarget(8, 4, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}, .depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4});
+    const graphics::RenderTarget kept = device.createRenderTarget(8, 4, {}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float}, .depthFormat = gpu::Device::PixelFormat::Depth32Float, .sampleCount = 4});
     EXPECT_EQ(kept.getTexture().getResource()->getBytes(), color + samples);
-    const graphics::RenderTarget memoryless = device.createRenderTarget(8, 4, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}, .depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4, .memoryless = true});
+    const graphics::RenderTarget memoryless = device.createRenderTarget(8, 4, {}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float}, .depthFormat = gpu::Device::PixelFormat::Depth32Float, .sampleCount = 4, .memoryless = true});
     EXPECT_EQ(memoryless.getTexture().getResource()->getBytes(), color);
 }
 
@@ -521,19 +521,19 @@ TEST(DeviceTest, RefusesRenderTargetsThatTheDeviceCannotDraw) {
     };
     // clang-format on
 
-    EXPECT_EQ(refusal({.colors = {}}), "A render target has from 1 to 4 colors, not 0.");
-    EXPECT_EQ(refusal({.colors = std::vector<gpu::Device::PixelFormat>(5, gpu::Device::PixelFormat::Rgba8)}), "A render target has from 1 to 4 colors, not 5.");
-    EXPECT_EQ(refusal({.samples = 3}), "The samples of a render target are a power of two from 1, not 3.");
-    EXPECT_EQ(refusal({.colors = {gpu::Device::PixelFormat::Bc7}}), "The graphics API \"direct3D12\" of this device draws into no color of the format \"bc7\". Make the render target in a format whose \"render\" its format support holds.");
-    EXPECT_EQ(refusal({.colors = {gpu::Device::PixelFormat::Rgba32Float}}), "The graphics API \"direct3D12\" of this device samples the format \"rgba32Float\" only without filtering, and the textures of a render target filter. Make the render target in a format that the device filters, as its format support tells.");
-    EXPECT_EQ(refusal({.colors = {gpu::Device::PixelFormat::Rgba8, gpu::Device::PixelFormat::R32Float}, .samples = 4}), "The graphics API \"direct3D12\" of this device samples the format \"r32Float\" only without filtering, and the textures of a render target filter. Make the render target in a format that the device filters, as its format support tells.");
-    EXPECT_EQ(refusal({.samples = 128}), "The graphics API \"direct3D12\" of this device takes no 128 samples of the format \"rgba8\". Use one of the \"sampleCounts\" of its format support.");
+    EXPECT_EQ(refusal({.colorFormats = {}}), "A render target has from 1 to 4 colors, not 0.");
+    EXPECT_EQ(refusal({.colorFormats = std::vector<gpu::Device::PixelFormat>(5, gpu::Device::PixelFormat::Rgba8)}), "A render target has from 1 to 4 colors, not 5.");
+    EXPECT_EQ(refusal({.sampleCount = 3}), "The samples of a render target are a power of two from 1, not 3.");
+    EXPECT_EQ(refusal({.colorFormats = {gpu::Device::PixelFormat::Bc7}}), "The graphics API \"direct3D12\" of this device draws into no color of the format \"bc7\". Make the render target in a format whose \"render\" its format support holds.");
+    EXPECT_EQ(refusal({.colorFormats = {gpu::Device::PixelFormat::Rgba32Float}}), "The graphics API \"direct3D12\" of this device samples the format \"rgba32Float\" only without filtering, and the textures of a render target filter. Make the render target in a format that the device filters, as its format support tells.");
+    EXPECT_EQ(refusal({.colorFormats = {gpu::Device::PixelFormat::Rgba8, gpu::Device::PixelFormat::R32Float}, .sampleCount = 4}), "The graphics API \"direct3D12\" of this device samples the format \"r32Float\" only without filtering, and the textures of a render target filter. Make the render target in a format that the device filters, as its format support tells.");
+    EXPECT_EQ(refusal({.sampleCount = 128}), "The graphics API \"direct3D12\" of this device takes no 128 samples of the format \"rgba8\". Use one of the \"sampleCounts\" of its format support.");
     EXPECT_EQ(refusal({.depthFormat = gpu::Device::PixelFormat::Rgba8}), "The graphics API \"direct3D12\" of this device draws into no depth of the format \"rgba8\". Name a depth format whose \"render\" its format support holds.");
     EXPECT_EQ(refusal({.depthTexture = true}), "A render target keeps a depth texture only with a \"depthFormat\".");
-    EXPECT_EQ(refusal({.depthFormat = gpu::Device::PixelFormat::Depth24Stencil8, .samples = 4, .depthTexture = true, .depthResolve = gpu::Device::DepthResolve::Min}), "A render target of several samples keeps a depth texture only of a depth format without stencil, which \"depth24Stencil8\" has.");
-    EXPECT_EQ(refusal({.depthFormat = gpu::Device::PixelFormat::Depth16, .samples = 4, .depthTexture = true}), "The graphics API \"direct3D12\" of this device resolves no depth by \"sampleZero\". Name a \"depthResolve\" of the \"depthResolves\" of \"graphics.capabilities()\", or keep no depth texture.");
-    EXPECT_EQ(refusal({.depthFormat = gpu::Device::PixelFormat::Depth16, .samples = 4, .depthTexture = true, .depthResolve = gpu::Device::DepthResolve::Min}), "made");
-    EXPECT_EQ(refusal({.depthFormat = gpu::Device::PixelFormat::Depth24Stencil8, .samples = 4}), "made");
+    EXPECT_EQ(refusal({.depthFormat = gpu::Device::PixelFormat::Depth24Stencil8, .sampleCount = 4, .depthTexture = true, .depthResolve = gpu::Device::DepthResolve::Min}), "A render target of several samples keeps a depth texture only of a depth format without stencil, which \"depth24Stencil8\" has.");
+    EXPECT_EQ(refusal({.depthFormat = gpu::Device::PixelFormat::Depth16, .sampleCount = 4, .depthTexture = true}), "The graphics API \"direct3D12\" of this device resolves no depth by \"sampleZero\". Name a \"depthResolve\" of the \"depthResolves\" of \"graphics.capabilities()\", or keep no depth texture.");
+    EXPECT_EQ(refusal({.depthFormat = gpu::Device::PixelFormat::Depth16, .sampleCount = 4, .depthTexture = true, .depthResolve = gpu::Device::DepthResolve::Min}), "made");
+    EXPECT_EQ(refusal({.depthFormat = gpu::Device::PixelFormat::Depth24Stencil8, .sampleCount = 4}), "made");
 }
 
 TEST(ImageTest, TurnsRenderedPixelsIntoStraightColorsAndPngFiles) {
@@ -614,7 +614,7 @@ TEST(DeviceTest, ReadsRenderTargetsAndCapturesTheScreenInLaterFrames) {
 TEST(DeviceTest, ReadsTheLightOfRenderTargetsAsFloatsInLaterFrames) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
-    const graphics::RenderTarget target = device.createRenderTarget(8, 4, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+    const graphics::RenderTarget target = device.createRenderTarget(8, 4, {}, {.colorFormats = {gpu::Device::PixelFormat::Rgba16Float}});
     std::optional<graphics::Device::TargetLight> read;
     device.readTargetLight(target, [&read](core::Result<graphics::Device::TargetLight> light) { read = std::move(light).getValue(); });
     EXPECT_EQ(device.getPendingReadCount(), 1U);

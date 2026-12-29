@@ -445,7 +445,7 @@ void PostChain3D::drawEyeLight(ViewState3D& view) {
 
     constexpr gpu::Device::PixelFormat kFormat = gpu::Device::PixelFormat::Rgba16Float;
     if (!view.eyeLight.isValid()) {
-        view.eyeLight = shared.device.createRenderTarget(1, 1, {.filter = graphics::Texture::Filter::Nearest, .colorSpace = graphics::Texture::ColorSpace::Linear}, {.colors = {kFormat}, .announcesLoss = false});
+        view.eyeLight = shared.device.createRenderTarget(1, 1, {.filter = graphics::Texture::Filter::Nearest, .colorSpace = graphics::Texture::ColorSpace::Linear}, {.colorFormats = {kFormat}, .announcesLoss = false});
     }
 
     if (!eyeLightShader) {
@@ -763,11 +763,11 @@ void PostChain3D::adaptExposure(ViewState3D& view, bool waits) {
     const bool fresh = !view.adapted[0].isValid();
     if (fresh) {
         for (std::size_t index = 0; index < kLuminanceSides.size(); ++index) {
-            view.luminance[index] = shared.device.createRenderTarget(kLuminanceSides[index], kLuminanceSides[index], {.filter = graphics::Texture::Filter::Nearest}, {.colors = {gpu::Device::PixelFormat::R16Float}, .announcesLoss = false});
+            view.luminance[index] = shared.device.createRenderTarget(kLuminanceSides[index], kLuminanceSides[index], {.filter = graphics::Texture::Filter::Nearest}, {.colorFormats = {gpu::Device::PixelFormat::R16Float}, .announcesLoss = false});
         }
 
         for (graphics::RenderTarget& image : view.adapted) {
-            image = shared.device.createRenderTarget(1, 1, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {gpu::Device::PixelFormat::R16Float}, .announcesLoss = false});
+            image = shared.device.createRenderTarget(1, 1, {.filter = graphics::Texture::Filter::Nearest}, {.colorFormats = {gpu::Device::PixelFormat::R16Float}, .announcesLoss = false});
         }
     }
 

@@ -382,7 +382,7 @@ GraphImage2D FrameSubmitter2D::createImage(std::string_view name, math::Vec2 siz
 }
 
 GraphImage2D FrameSubmitter2D::importTarget(std::string_view name, const graphics::RenderTarget& target) {
-    return {.version = getGraph().importTarget(name, target), .width = target.getWidth(), .height = target.getHeight(), .layout = {.color = target.getTexture().getFormat(), .samples = target.getOptions().samples}};
+    return {.version = getGraph().importTarget(name, target), .width = target.getWidth(), .height = target.getHeight(), .layout = {.color = target.getTexture().getFormat(), .samples = target.getOptions().sampleCount}};
 }
 
 graphics::RenderGraph::Pass FrameSubmitter2D::addPass(std::string_view name, GraphImage2D& image, const graphics::RenderGraph::Attachment& attachment, graphics::RenderGraph::Execute execute) {
