@@ -222,8 +222,7 @@ function Engine:report(text)
 end
 
 function Engine:refresh()
-    local stored = {audio = preferences.get('audio'), window = preferences.get('window'), input = preferences.get('input')}
-    self:set('stored', {text = json.encode(stored, {pretty = true})})
+    self:set('stored', {text = json.encode(preferences.get('haylen', {}), {pretty = true})})
 end
 
 return Engine

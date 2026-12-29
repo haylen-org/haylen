@@ -53,7 +53,7 @@ core::Json JsonSettingsSection::readField(const core::Json& stored, std::string_
 
     const bool matches = found->type() == type || (type == core::Json::value_t::number_float && found->is_number());
     if (!matches) {
-        throw std::invalid_argument(std::format("The preference \"{}.{}\" has a value of the wrong type.", section, field));
+        throw std::invalid_argument(std::format("The preference \"{}.{}.{}\" has a value of the wrong type.", kGroup, section, field));
     }
 
     return *found;

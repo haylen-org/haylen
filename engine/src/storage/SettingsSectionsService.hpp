@@ -47,6 +47,7 @@ class SettingsSectionsService final : public SettingsSectionsProvider {
 
     // Every stored section is checked before any runs, so a wrong value leaves the engine and the preferences as they were.
     void requireObjects(std::span<const Running> running) const;
+    void requireObject(std::string_view key) const;
 
     // Reads the object that a section captured, which must stay an object of the preferences.
     [[nodiscard]] static core::Json readCaptured(std::string_view captured, std::string_view key);

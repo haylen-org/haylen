@@ -130,10 +130,10 @@ TEST_F(StorageServicesTest, CapturesAndAppliesTheSectionOfAPluginWithTheKeysOfTh
     JsonSettingsSection camera = makeCamera();
     camera.add(sections, owner);
 
-    getPreferences().set("camera.shake", true);
+    getPreferences().set("haylen.camera.shake", true);
     fieldOfView = 75.0;
     sections.capture();
-    EXPECT_EQ(getPreferences().get("camera"), (core::Json{{"fieldOfView", 75.0}, {"shake", true}}));
+    EXPECT_EQ(getPreferences().get("haylen.camera"), (core::Json{{"fieldOfView", 75.0}, {"shake", true}}));
     fieldOfView = 60.0;
     sections.apply();
     EXPECT_EQ(fieldOfView, 75.0);
@@ -141,7 +141,7 @@ TEST_F(StorageServicesTest, CapturesAndAppliesTheSectionOfAPluginWithTheKeysOfTh
     lifetimes.end(owner);
     fieldOfView = 90.0;
     sections.capture();
-    EXPECT_EQ(getPreferences().get("camera.fieldOfView"), 75.0);
+    EXPECT_EQ(getPreferences().get("haylen.camera.fieldOfView"), 75.0);
     EXPECT_THROW(camera.remove(), core::ContractError);
 
     JsonSettingsSection next = makeCamera();
@@ -190,7 +190,7 @@ TEST_F(StorageServicesTest, RefusesASectionThatCannotOwnItsKey) {
         FAIL() << "A second section of one key must be refused.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
-        EXPECT_STREQ(error.what(), "The settings section \"camera\" already exists. Each key of the preferences has one section.");
+        EXPECT_STREQ(error.what(), "The settings section \"camera\" already exists. Each key has one section.");
     }
 
     EXPECT_THROW(std::ignore = sections.add("", second.getClient(), test::Owners::make(fixture.engine())), core::ContractError);
@@ -205,20 +205,20 @@ TEST_F(StorageServicesTest, NamesThePreferenceThatHoldsAValueOfTheWrongType) {
     const auto sections = fixture.engine().getClient<SettingsSectionsClient>();
     JsonSettingsSection camera = makeCamera();
     camera.add(sections, test::Owners::make(fixture.engine()));
-    getPreferences().set("camera", 5);
+    getPreferences().set("haylen.camera", 5);
     try {
         sections.apply();
         FAIL() << "A section that is not an object must be refused.";
     } catch (const core::ContractError& error) {
-        EXPECT_STREQ(error.what(), "The preference \"camera\" has a value of the wrong type. It holds settings of the engine, which are an object.");
+        EXPECT_STREQ(error.what(), "The preference \"haylen.camera\" has a value of the wrong type. It holds settings of the engine, which are an object.");
     }
 
-    getPreferences().set("camera", core::Json{{"fieldOfView", "wide"}});
+    getPreferences().set("haylen.camera", core::Json{{"fieldOfView", "wide"}});
     try {
         sections.apply();
         FAIL() << "A field of the wrong type must be refused.";
     } catch (const core::ContractError& error) {
-        EXPECT_STREQ(error.what(), "The preference \"camera.fieldOfView\" has a value of the wrong type.");
+        EXPECT_STREQ(error.what(), "The preference \"haylen.camera.fieldOfView\" has a value of the wrong type.");
     }
 
     EXPECT_EQ(fieldOfView, 60.0);

@@ -69,7 +69,7 @@ void PlatformPlugin::applyWindow(platform::Window& window, const core::Json& sto
     // clang-format off
     window.setFullscreen(fullscreen.get<bool>(), [](const platform::SystemAnswer& answer) {
         if (answer.state != platform::SystemAnswer::State::Granted) {
-            core::Log::warning("The window stays as it is instead of the \"window.fullscreen\" of the preferences. {}", answer.message);
+            core::Log::warning("The window stays as it is instead of the \"haylen.window.fullscreen\" of the preferences. {}", answer.message);
         }
     });
     // clang-format on

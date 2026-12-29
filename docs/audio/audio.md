@@ -489,7 +489,7 @@ audio.setBusVolume('master', 0, 1.5)
 
 A volume without a fade and a mute glide over 10 milliseconds, so a slider never crackles. A bus that plays nothing takes them at once. A bus never cuts the peaks of what it mixes, at any volume, so the [limiter](#loudness-and-latency) on `master` always hears the whole wave.
 
-The module [`haylen.preferences`](../lua-api/preferences.md) saves the volume and the mute of every bus. The function `preferences.capture()` stores them in the groups `audio.volume` and `audio.muted`, under the name of each bus, such as `audio.volume.music`. A bus whose name holds a dot keeps its own entry in the group too. The function `preferences.apply()` restores them. A bus that the app adds later, such as one of a scene, takes its stored volume and mute as it is added.
+The module [`haylen.preferences`](../lua-api/preferences.md) saves the volume and the mute of every bus. The function `preferences.capture()` stores them in the groups `haylen.audio.volume` and `haylen.audio.muted`, under the name of each bus, such as `haylen.audio.volume.music`. A bus whose name holds a dot keeps its own entry in the group too. The function `preferences.apply()` restores them. A bus that the app adds later, such as one of a scene, takes its stored volume and mute as it is added.
 
 ```lua
 local audio = require('haylen.audio')

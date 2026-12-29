@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `00d2592b708df3b5b928063b91162a4ffe6e6844d2e6f1e1dba8fb1013779cbd`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `6de655305eee09d5763f7ee88d8d703755559675f9a6e79b34252cedc18fe8f3`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -357,7 +357,7 @@ static const char HAYLEN_STORAGE_SETTINGS_SECTIONS_SERVICE[] = "haylen.storage.S
 
 // The sections of the settings that subsystems and plugins keep in the preferences. Capturing the settings asks every section for its state, and applying them hands every section what the preferences hold under its key.
 typedef struct HaylenStorageSettingsSectionsTable {
-    // Adds a section under a key of the preferences while its owner lasts.
+    // Adds a section under its key while its owner lasts.
     HaylenResult (*add)(void* self, HaylenString key, HaylenObject section, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a section, whose key the preferences keep with what it last captured.
     HaylenResult (*remove)(void* self, HaylenHandle section, HaylenError* error);

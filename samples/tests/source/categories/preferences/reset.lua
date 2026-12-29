@@ -14,7 +14,7 @@ local Reset = haylen.class('Reset', Test)
 
 Reset.code = [[
 local changed = preferences.get('game.difficulty', 'normal') ~= 'normal'
-preferences.remove('audio')  -- Drops the whole group, such as `audio.volume.music`.
+preferences.remove('haylen.audio')  -- Drops the whole group, such as `haylen.audio.volume.music`.
 audio.setBusVolume('music', 0.8)
 audio.setBusMuted('master', false)
 preferences.capture()  -- Stores the default mix again.
@@ -85,11 +85,11 @@ end
 function Reset:entries()
     local entries = {}
     for _, bus in ipairs({'master', 'music', 'sfx'}) do
-        entries[#entries + 1] = {key = 'audio.volume.' .. bus, stored = preferences.get('audio.volume.' .. bus), default = settings.volumes[bus]}
+        entries[#entries + 1] = {key = 'haylen.audio.volume.' .. bus, stored = preferences.get('haylen.audio.volume.' .. bus), default = settings.volumes[bus]}
     end
-    entries[#entries + 1] = {key = 'audio.muted.master', stored = preferences.get('audio.muted.master'), default = false}
-    entries[#entries + 1] = {key = 'window.fullscreen', stored = preferences.get('window.fullscreen'), default = false}
-    entries[#entries + 1] = {key = 'input.actions jump', stored = Reset.jumpKey(preferences.get('input.actions')), default = self.defaultJump}
+    entries[#entries + 1] = {key = 'haylen.audio.muted.master', stored = preferences.get('haylen.audio.muted.master'), default = false}
+    entries[#entries + 1] = {key = 'haylen.window.fullscreen', stored = preferences.get('haylen.window.fullscreen'), default = false}
+    entries[#entries + 1] = {key = 'haylen.input.actions jump', stored = Reset.jumpKey(preferences.get('haylen.input.actions')), default = self.defaultJump}
     for _, key in ipairs({'game.difficulty', 'game.language', 'game.subtitles', 'game.textSize', 'game.playerName', 'controls.invertY'}) do
         entries[#entries + 1] = {key = key, stored = preferences.get(key), default = settings.game[key]}
     end
@@ -129,14 +129,14 @@ end
 
 -- Removes the audio group and puts the default mix back into the engine before capturing it again.
 function Reset:resetAudio()
-    preferences.remove('audio')
+    preferences.remove('haylen.audio')
     for bus, volume in pairs(settings.volumes) do
         audio.setBusVolume(bus, volume)
         audio.setBusMuted(bus, false)
     end
     preferences.capture()
     preferences.save()
-    self:refresh("The call \"preferences.remove('audio')\" dropped the group, and capturing the default mix stored it again.")
+    self:refresh("The call \"preferences.remove('haylen.audio')\" dropped the group, and capturing the default mix stored it again.")
 end
 
 

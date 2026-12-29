@@ -11,9 +11,12 @@
 
 namespace haylen::storage {
 
-// A section of the settings whose capture and apply work on JSON values, which a C++ subsystem or plugin adds to `haylen.storage.SettingsSections`, as the audio adds the volumes of its buses under `audio`.
+// A section of the settings whose capture and apply work on JSON values, which a C++ subsystem or plugin adds to `haylen.storage.SettingsSections`, as the audio adds the volumes of its buses under `haylen.audio` of the preferences.
 class JsonSettingsSection final : public SettingsSectionProvider {
   public:
+    // The one key of the preferences that holds every section under its own key, so the engine and its plugins never take another key of an app.
+    static constexpr std::string_view kGroup = "haylen";
+
     // Receives the object that the preferences hold under the key, or an empty one, and returns it with the state of the subsystem, keeping what it does not own.
     using Capture = std::function<core::Json(core::Json stored)>;
 

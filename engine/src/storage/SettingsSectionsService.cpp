@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/storage/JsonSettingsSection.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "storage/ContractRefusal.hpp"
 
@@ -27,11 +28,11 @@ void SettingsSectionsService::stop() noexcept {
 HaylenHandle SettingsSectionsService::add(std::string_view key, SettingsSectionClient section, HaylenOwner owner) {
     core::ContractRegistry<SettingsSectionClient>& sections = require();
     if (key.empty() || key.find('.') != std::string_view::npos) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The settings section \"{}\" needs a key of the preferences without dots, such as \"audio\".", key));
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The settings section \"{}\" needs a key without dots, such as \"audio\".", key));
     }
 
     if (std::ranges::any_of(keys, [key](const auto& entry) { return entry.second == key; })) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The settings section \"{}\" already exists. Each key of the preferences has one section.", key));
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The settings section \"{}\" already exists. Each key has one section.", key));
     }
 
     const HaylenHandle handle = sections.add(section, owner);
@@ -79,15 +80,20 @@ core::ContractRegistry<SettingsSectionClient>& SettingsSectionsService::require(
 
 std::vector<SettingsSectionsService::Running> SettingsSectionsService::takeSnapshot() const {
     std::vector<Running> running;
-    require().forEach([this, &running](HaylenHandle handle, const SettingsSectionClient&) { running.push_back({.handle = handle, .key = keys.at(handle)}); });
+    require().forEach([this, &running](HaylenHandle handle, const SettingsSectionClient&) { running.push_back({.handle = handle, .key = std::format("{}.{}", JsonSettingsSection::kGroup, keys.at(handle))}); });
     return running;
 }
 
 void SettingsSectionsService::requireObjects(std::span<const Running> running) const {
+    requireObject(JsonSettingsSection::kGroup);
     for (const Running& entry : running) {
-        if (preferences->has(entry.key) && !preferences->get(entry.key).is_object()) {
-            throw std::invalid_argument(std::format("The preference \"{}\" has a value of the wrong type. It holds settings of the engine, which are an object.", entry.key));
-        }
+        requireObject(entry.key);
+    }
+}
+
+void SettingsSectionsService::requireObject(std::string_view key) const {
+    if (preferences->has(key) && !preferences->get(key).is_object()) {
+        throw std::invalid_argument(std::format("The preference \"{}\" has a value of the wrong type. It holds settings of the engine, which are an object.", key));
     }
 }
 

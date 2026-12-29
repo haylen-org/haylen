@@ -20,7 +20,7 @@ settings.game = {
 }
 
 -- The groups of preferences these tests own. The rest of the file belongs to the project, such as the group `tests` with the last test opened.
-settings.groups = {'audio', 'window', 'input', 'game', 'controls', 'settings'}
+settings.groups = {'haylen', 'game', 'controls', 'settings'}
 
 -- Returns a game setting, or its default when the player never changed it.
 function settings.get(key)

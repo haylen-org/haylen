@@ -27,7 +27,7 @@ Values.examples = {
     {id = 'group', key = 'profile.stats', value = '', kind = 'text'},
     {id = 'through', key = 'profile.name.first', value = 'Ana', kind = 'text'},
     {id = 'empty', key = 'profile..name', value = 'Ana', kind = 'text'},
-    {id = 'reserved', key = 'audio.volume.music', value = '0.5', kind = 'number'},
+    {id = 'reserved', key = 'haylen.audio.volume.music', value = '0.5', kind = 'number'},
 }
 
 -- The profile that the test saves when it opens, before it changes the coins in memory only, so memory and the file differ from the start.

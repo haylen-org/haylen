@@ -163,12 +163,12 @@ TEST(StorageTest, SavesSlotsPreferencesAndEngineState) {
         input.loadActions({actions = {{name = 'left', type = 'button', bindings = {'key:a'}}, {name = 'right', type = 'button', bindings = {'key:d'}}}})
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("return preferences.get('audio.volume.music') .. ' ' .. tostring(preferences.get('audio.muted.sfx')) .. ' ' .. tostring(preferences.get('window.fullscreen'))"), "0.6 true true");
+    EXPECT_EQ(fixture.lua("return preferences.get('haylen.audio.volume.music') .. ' ' .. tostring(preferences.get('haylen.audio.muted.sfx')) .. ' ' .. tostring(preferences.get('haylen.window.fullscreen'))"), "0.6 true true");
     const std::string saved = fixture.engine().getStorage().readText("preferences.json");
     EXPECT_NE(saved.find("\"music\": 0.6"), std::string::npos);
     EXPECT_EQ(saved.find("0.60000"), std::string::npos) << "Captured floats keep their shortest decimal form.";
     EXPECT_EQ(fixture.lua("preferences.apply() return string.format('%.6f', audio.busVolume('music')) .. ' ' .. tostring(audio.busMuted('sfx')) .. ' ' .. tostring(window.fullscreen()) .. ' ' .. table.concat(input.actionNames(), ',')"), "0.600000 true true jump");
-    EXPECT_NE(fixture.lua("preferences.set('window.fullscreen', 'yes') preferences.apply()").find("The preference \"window.fullscreen\" has a value of the wrong type."), std::string::npos);
+    EXPECT_NE(fixture.lua("preferences.set('haylen.window.fullscreen', 'yes') preferences.apply()").find("The preference \"haylen.window.fullscreen\" has a value of the wrong type."), std::string::npos);
 
     fixture.engine().getStorage().writeText("preferences.json", "{");
     EXPECT_NE(fixture.lua("preferences.load()").find("The preferences file \"preferences.json\" is damaged."), std::string::npos);
@@ -274,8 +274,8 @@ TEST(StorageTest, KeepsBusesWhoseNamesHoldDotsApart) {
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return audio.busVolume('voice') .. ' ' .. audio.busVolume('voice.lines') .. ' ' .. tostring(audio.busMuted('voice.lines'))"), "0.5 0.25 true");
-    EXPECT_EQ(fixture.lua("return preferences.get('audio.volume')['voice.lines']"), "0.25");
-    EXPECT_NE(fixture.lua("preferences.set('audio.muted', {voice = 'yes'}) preferences.apply()").find("The preference \"audio.muted.voice\" has a value of the wrong type."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return preferences.get('haylen.audio.volume')['voice.lines']"), "0.25");
+    EXPECT_NE(fixture.lua("preferences.set('haylen.audio.muted', {voice = 'yes'}) preferences.apply()").find("The preference \"haylen.audio.muted.voice\" has a value of the wrong type."), std::string::npos);
 }
 
 // A scene adds the bus of its voices long after the settings applied at the start, and leaving the scene takes the bus away again.
@@ -285,16 +285,16 @@ TEST(StorageTest, ABusThatTheAppAddsLaterTakesItsStoredValues) {
     fixture.runLua(R"(
         preferences = require('haylen.preferences')
         audio = require('haylen.audio')
-        preferences.set('audio', {volume = {voice = 0.25}, muted = {voice = true}})
+        preferences.set('haylen.audio', {volume = {voice = 0.25}, muted = {voice = true}})
         preferences.apply()
         audio.addBus('voice')
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return audio.busVolume('voice') .. ' ' .. tostring(audio.busMuted('voice'))"), "0.25 true");
-    EXPECT_EQ(fixture.lua("preferences.capture() return preferences.get('audio.volume.voice')"), "0.25");
+    EXPECT_EQ(fixture.lua("preferences.capture() return preferences.get('haylen.audio.volume.voice')"), "0.25");
 
     // What the person chose last comes back with the bus, and a bus that stays away keeps its stored values.
-    EXPECT_EQ(fixture.lua("audio.setBusVolume('voice', 0.5) preferences.capture() audio.removeBus('voice') preferences.capture() return preferences.get('audio.volume.voice')"), "0.5");
+    EXPECT_EQ(fixture.lua("audio.setBusVolume('voice', 0.5) preferences.capture() audio.removeBus('voice') preferences.capture() return preferences.get('haylen.audio.volume.voice')"), "0.5");
     EXPECT_EQ(fixture.lua("audio.addBus('voice') return audio.busVolume('voice')"), "0.5");
 }
 

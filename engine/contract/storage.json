@@ -531,12 +531,12 @@
       "functions": [
         {
           "name": "add",
-          "documentation": "Adds a section under a key of the preferences while its owner lasts.",
+          "documentation": "Adds a section under its key while its owner lasts.",
           "registration": "service",
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
-            {"name": "key", "type": "string", "documentation": "The key of the preferences, without a dot, that no other section holds, such as `audio`."},
+            {"name": "key", "type": "string", "documentation": "The key of the section, without a dot, that no other section holds, such as `audio`. The preferences keep it under `haylen`, as `haylen.audio`, and a plugin names its section after its id."},
             {"name": "section", "type": "object<SettingsSection>", "documentation": "The section."},
             {"name": "owner", "type": "owner", "documentation": "The owner of the section."}
           ],
