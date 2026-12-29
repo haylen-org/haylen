@@ -3526,7 +3526,7 @@ class HaylenPageInput {
     }
 }
 
-// The audio outputs of the engine, one per audio device, and their contexts. The engine side mixes blocks of interleaved samples, on the page or in the worker of the Worker mode, and posts them through a `MessagePort` to an `AudioWorkletNode`, whose processor in `haylen-audio-worklet.js` plays them from a ring buffer. The page owns the context and the node and hands the processor one end of a `MessageChannel` and the mixer the other, so in the Worker mode the blocks travel from the worker to the processor without passing through the page.
+// The audio outputs of the engine, one per audio device, and their contexts. The engine side mixes blocks of interleaved samples, on the page or in the worker of the Worker mode, and posts them through a `MessagePort` to an `AudioWorkletNode`, whose processor in `haylen-audio-worklet.js` plays them from a ring buffer that holds `capacity` frames. The page owns the context and the node and hands the processor one end of a `MessageChannel` and the mixer the other, so in the Worker mode the blocks travel from the worker to the processor without passing through the page.
 // The sample rate is the one that the engine asked for last, which is 0 in an app without audio, and tells a video that opens before the output what its sound has.
 // The contexts of the outputs, one for each sample rate, stay from the first output on. So an app that runs again plays on the context that the person already unlocked, its processors load once, and no context closes while the next one opens, which some browsers refuse. A context whose outputs all stopped waits suspended, so a stopped app holds no audio hardware, and `dispose` closes every context for good.
 // The speakers of the page are the channels that the destination of a context takes, which the page learns once its first context exists and again whenever the devices or the output of the context change, and which it rounds down to the channels of a layout of the mixer. Until then they are two, so the first output of the app plays stereo and the engine opens it again with every speaker once the page knows them. The route of the page moves at every later change: a new output of a context, a change of the media devices of the system, which browsers report without saying which device came or went, and other speakers of a destination. The page counts the moves, which the engine tells the app as route changes, while the first speakers that it learns are no move, since the app heard no route before them.
@@ -3636,9 +3636,9 @@ class HaylenPageAudio {
         });
     }
 
-    // The processor takes its end of the channel as its first message, and the mixer the other end, with which it starts and stops the processor and posts it the blocks it mixes. The ring buffer of the processor holds the whole target, which the mixer never exceeds.
+    // The processor takes its end of the channel as its first message, and the mixer the other end, with which it starts and stops the processor and posts it the blocks it mixes. The mixer never queues more than the ring buffer of the processor holds.
     connect(output) {
-        const options = { channels: output.channels, capacity: output.bufferedFrames, reportFrames: output.blockFrames };
+        const options = { channels: output.channels, capacity: output.capacity, reportFrames: output.blockFrames };
         const context = output.shared.context;
         const channel = new MessageChannel();
         context.destination.channelCount = output.channels;
@@ -3654,7 +3654,7 @@ class HaylenPageAudio {
     }
 
     // Takes the context of the sample rate and connects the processor once it loaded, which may still be loading when the engine starts the output. An output that closed while the processor loaded is gone, whatever the loading gave.
-    open(device, channels, sampleRate, blockFrames, bufferedFrames) {
+    open(device, channels, sampleRate, blockFrames, capacity) {
         this.sampleRate = sampleRate;
         let shared;
         try {
@@ -3664,7 +3664,7 @@ class HaylenPageAudio {
             return;
         }
 
-        const output = { device, channels, blockFrames, bufferedFrames, shared, node: null, started: false };
+        const output = { device, channels, blockFrames, capacity, shared, node: null, started: false };
         this.outputs.set(device, output);
         shared.ready.then(() => this.loaded(output), (error) => this.loadFailed(output, error));
     }

@@ -52,6 +52,13 @@ class AudioRouteCheck {
         };
     }`;
 
+    // Holds the thread of the engine for a frame of 100 ms, far longer than the queue of an app with short frames, and answers how much sound waits once the thread mixed again.
+    static kLongFrame = `new Promise((resolve) => {
+        const end = performance.now() + 100;
+        while (performance.now() < end) {}
+        setTimeout(() => resolve(Module.haylenRuntime.mixer.stats().bufferedMilliseconds), 100);
+    })`;
+
     static kRouteChanged = "The audio route check heard a route change.";
 
     // The steps after the first layout, each a change of the devices of the page with the speakers that it leaves and the layout that the mix takes for them, or none when the mix keeps its layout.
@@ -94,8 +101,18 @@ class AudioRouteCheck {
             }
         }
 
+        await AudioRouteCheck.followLongFrames(session);
         await AudioRouteCheck.followSession(session);
         DevtoolsSession.print(session.report());
+    }
+
+    // The engine mixes on the page or in the worker of the Worker mode, whose long frame must leave a queue that outlasts the next one.
+    static async followLongFrames(session) {
+        for (const sessionId of [session.sessionId, ...session.workers]) {
+            if (await session.evaluate("globalThis.Module?.haylenRuntime !== undefined", { sessionId })) {
+                session.step("queues more sound than a long frame takes", (await session.evaluate(AudioRouteCheck.kLongFrame, { awaitPromise: true, sessionId, seconds: 5 })) > 100);
+            }
+        }
     }
 
     // Whether the audio session of the page takes the type within the seconds, which the Worker mode sets through a message.

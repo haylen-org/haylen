@@ -1547,7 +1547,14 @@ class HaylenUserData {
 }
 
 // The mixer of the audio outputs that `AudioOutput.cpp` drives, one per audio device of the engine, which mixes blocks of interleaved samples and posts them to the processor of the output through the port that the page hands it. The processor answers with the frames it played and the buffers of the blocks it copied, and the mixer mixes new blocks until the audio queued ahead of the output is back at its target, so neither shared memory nor threads are needed. The page side owns the audio context and the node of each output. A context or a processor that the browser refuses reaches the engine through `haylen_web_audio_failed`, which leaves the app without sound with the reason in its log, on the page and in the Worker mode alike.
+// The thread that mixes also plays the frames, so a long frame keeps it from mixing. The queue then grows until it outlasts the longest frame of the last seconds, and shrinks back to the frames that the engine asks for once the frames are short again, since a longer queue makes every sound later. A pause beyond `kLongestMilliseconds`, such as a scene that loads, is no frame that a queue covers, so it leaves the queue as it is.
 class HaylenMixer {
+    static kLongestMilliseconds = 200;
+    // What the queue holds beyond the longest frame, for the time that the blocks travel to the processor.
+    static kMarginMilliseconds = 20;
+    // The longest frame of the current span and of the one before it count, so a frame counts for one to two spans.
+    static kSpanMilliseconds = 10000;
+
     constructor(runtime) {
         this.runtime = runtime;
         this.outputs = new Map();
@@ -1567,8 +1574,30 @@ class HaylenMixer {
 
     open(device, channels, sampleRate, blockFrames, bufferedFrames) {
         const scratch = HaylenEngineCalls.allocate(blockFrames * channels * Float32Array.BYTES_PER_ELEMENT);
-        this.outputs.set(device, { device, channels, sampleRate, blockFrames, bufferedFrames, port: null, started: false, queued: 0, blocks: 0, underruns: 0, spare: [], scratch });
-        this.runtime.page.audio.open(device, channels, sampleRate, blockFrames, bufferedFrames);
+        const capacity = Math.max(bufferedFrames, Math.ceil((sampleRate * HaylenMixer.kLongestMilliseconds) / 1000));
+        this.outputs.set(device, { device, channels, sampleRate, blockFrames, bufferedFrames, capacity, targetFrames: bufferedFrames, filledAt: null, span: { start: 0, longest: 0, before: 0 }, port: null, started: false, queued: 0, blocks: 0, underruns: 0, spare: [], scratch });
+        this.runtime.page.audio.open(device, channels, sampleRate, blockFrames, capacity);
+    }
+
+    // Takes the time since the mixer last filled the queue, which a long frame stretches, into the length of the queue.
+    static follow(output) {
+        const now = performance.now();
+        const pause = output.filledAt === null ? 0 : now - output.filledAt;
+        output.filledAt = now;
+
+        const span = output.span;
+        if (now - span.start > HaylenMixer.kSpanMilliseconds) {
+            span.before = span.longest;
+            span.longest = 0;
+            span.start = now;
+        }
+
+        if (pause <= HaylenMixer.kLongestMilliseconds) {
+            span.longest = Math.max(span.longest, pause);
+        }
+
+        const needed = ((Math.max(span.longest, span.before) + HaylenMixer.kMarginMilliseconds) * output.sampleRate) / 1000;
+        output.targetFrames = Math.min(output.capacity, Math.max(output.bufferedFrames, Math.ceil(needed)));
     }
 
     static mixBlock(output) {
@@ -1582,7 +1611,8 @@ class HaylenMixer {
     }
 
     static fill(output) {
-        while (output.started && output.port !== null && output.queued + output.blockFrames <= output.bufferedFrames) {
+        HaylenMixer.follow(output);
+        while (output.started && output.port !== null && output.queued + output.blockFrames <= output.targetFrames) {
             HaylenMixer.mixBlock(output);
         }
     }
@@ -1637,6 +1667,7 @@ class HaylenMixer {
     stop(device) {
         const output = this.outputs.get(device);
         output.started = false;
+        output.filledAt = null;
         if (output.port !== null) {
             output.port.postMessage({ active: false });
         }
@@ -2284,8 +2315,8 @@ class HaylenPageAudioLink {
         this.link = link;
     }
 
-    open(device, channels, sampleRate, blockFrames, bufferedFrames) {
-        this.link.callPage("audio.open", [device, channels, sampleRate, blockFrames, bufferedFrames]);
+    open(device, channels, sampleRate, blockFrames, capacity) {
+        this.link.callPage("audio.open", [device, channels, sampleRate, blockFrames, capacity]);
     }
 
     start(device) {

@@ -1038,7 +1038,7 @@ Returns the seconds of sound that the buffers of the device hold between the mix
 - `'balanced'`, the default, keeps the default of the platform.
 - `'powerSaving'` asks for long buffers, which wake the processor less often.
 
-Browsers keep the output of the page 50 milliseconds ahead of the speaker, whatever the key says.
+Browsers keep the output of the page 50 milliseconds ahead of the speaker, whatever the key says, and [up to 200 milliseconds](../audio/audio.md#the-browser) while the app has longer frames.
 
 ```lua
 local audio = require('haylen.audio')
