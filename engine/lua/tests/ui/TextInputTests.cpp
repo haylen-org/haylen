@@ -288,7 +288,7 @@ TEST_F(TextInputTest, HoldsTheLiftedFieldStillOverAKeyboardBetweenTwoUnits) {
 
 // On a dense screen a pixel spans a fraction of a unit, and the layout places nodes on whole units and their edges on whole pixels, so a layout moved by the lift would not move the field by the lift. The lift moves what the GUIs draw instead, so a field that the keyboard covers settles at 30 frames per second wherever the top of the keyboard lies, and then holds still, as the form of a page on a phone in landscape shows it.
 TEST_F(TextInputTest, HoldsTheLiftedFieldStillOnADenseScreen) {
-    fixture.device().setDpiScale(3.0F);
+    fixture.device().setPixelDensity(3.0F);
     fixture.device().resize({874.0F, 402.0F});
     fixture.frames(2);
     // clang-format off

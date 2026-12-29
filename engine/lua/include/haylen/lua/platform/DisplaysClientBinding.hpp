@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9c156db14c98228d5e4e790f145602be4267565b711278ae2ca54efd974f04c4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1f42385a9ccafbc88504fadc608aefeb9b0de7b6efb105e966eb9a73c6dd2f07`.
 #pragma once
 
 #include <array>
@@ -102,7 +102,7 @@ class DisplaysClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "bounds", [&] { result.bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "workArea", [&] { result.workArea = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pixelDensity", [&] { result.pixelDensity = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "refreshRate", [&] { result.refreshRate = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "headroom", [&] { result.headroom = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "appearance", [&] { result.appearance = haylen::lua::Stack::read<haylen::platform::DisplaysClient::Appearance>(L, -1); });

@@ -73,7 +73,7 @@ Display WaylandDisplays::describe(SDL_DisplayID id, SDL_DisplayID primary) {
         .name = getName(id),
         .bounds = {static_cast<float>(bounds.x), static_cast<float>(bounds.y), static_cast<float>(bounds.w), static_cast<float>(bounds.h)},
         .workArea = {static_cast<float>(usable.x), static_cast<float>(usable.y), static_cast<float>(usable.w), static_cast<float>(usable.h)},
-        .scale = readScale(*desktop),
+        .pixelDensity = readScale(*desktop),
         .primary = id == primary,
     };
 

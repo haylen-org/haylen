@@ -27,7 +27,7 @@ bool UpdateScreen::hasFailed() const {
 }
 
 float UpdateScreen::getUnit() const {
-    return engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
+    return engine.getWindow().getPixelDensity() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
 }
 
 math::Color UpdateScreen::getTextColor() const {

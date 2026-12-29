@@ -2387,7 +2387,7 @@
             {"name": "name", "type": "string", "documentation": "The name of the display that people read."},
             {"name": "bounds", "type": "rect", "documentation": "The whole display in its points, from its top left corner."},
             {"name": "workArea", "type": "rect", "documentation": "The part of the display that nothing covers, in its points, such as the map of a car display without the panels that the system draws over it."},
-            {"name": "scale", "type": "f32", "documentation": "The pixels in a point of the display."},
+            {"name": "pixelDensity", "type": "f32", "documentation": "The pixels in a point of the display."},
             {"name": "refreshRate", "type": "f32", "documentation": "The frames per second of the display, or 0 when the plugin does not know them."},
             {"name": "headroom", "type": "f32", "documentation": "The brightest light that the display shows now as a multiple of the white of standard content, 1 for a display of standard range, or 0 when the plugin does not know it, which counts as 1."},
             {"name": "appearance", "type": "enum<Appearance>", "documentation": "Whether the display shows light or dark colors."},
@@ -3156,7 +3156,7 @@
           "documentation": "The surface that an embedded app draws into and sees as its window.",
           "fields": [
             {"name": "size", "type": "vec2", "documentation": "The size in points, or zero, which no surface has, for 640 by 360 points."},
-            {"name": "density", "type": "f32", "documentation": "The pixels in each point, or 0, which no surface has, for 1. A side holds at most 8192 pixels."},
+            {"name": "pixelDensity", "type": "f32", "documentation": "The pixels in each point, or 0, which no surface has, for 1. A side holds at most 8192 pixels."},
             {"name": "safeArea", "type": "struct<EdgeInsets>", "documentation": "The insets of its safe area in points."}
           ]
         },
@@ -3722,7 +3722,7 @@
             {"name": "width", "type": "u32", "documentation": "The width in pixels."},
             {"name": "height", "type": "u32", "documentation": "The height in pixels."},
             {"name": "refreshRate", "type": "f32", "documentation": "The refreshes per second, or 0 where the system does not tell."},
-            {"name": "scale", "type": "f32", "documentation": "The pixels in each point."}
+            {"name": "pixelDensity", "type": "f32", "documentation": "The pixels in each point."}
           ]
         },
         {
@@ -3733,7 +3733,7 @@
             {"name": "name", "type": "string", "documentation": "The name that the system gives the display."},
             {"name": "bounds", "type": "rect", "documentation": "The area of the display in points, with y down from the top left corner of the primary display."},
             {"name": "workArea", "type": "rect", "documentation": "The part of the bounds that the bars and docks of the system leave free."},
-            {"name": "scale", "type": "f32", "documentation": "The pixels in each point."},
+            {"name": "pixelDensity", "type": "f32", "documentation": "The pixels in each point."},
             {"name": "refreshRate", "type": "f32", "documentation": "The refreshes per second, or 0 where the system does not tell."},
             {"name": "headroom", "type": "f32", "documentation": "The brightest light that the display shows now as a multiple of the white of standard content, which is 1 for a display of standard range and where the system does not tell."},
             {"name": "primary", "type": "bool", "documentation": "Whether the system calls it the primary display."},
@@ -4605,7 +4605,7 @@
             {"name": "reason", "type": "string", "documentation": "The sentence that says why the platform cannot show an output that ended as `unsupported`."},
             {"name": "shown", "type": "bool", "documentation": "Whether the output shows on its surface."},
             {"name": "surface", "type": "struct<GpuSurface>", "documentation": "The surface of an output that shows."},
-            {"name": "scale", "type": "f32", "documentation": "The pixels in a point of the display of the output."},
+            {"name": "pixelDensity", "type": "f32", "documentation": "The pixels in a point of the display of the output."},
             {"name": "placed", "type": "bool", "documentation": "Whether the window of the output reached its place on its display. A window that has not yet still takes frames, since a window system such as Wayland places a window only once it showed one."}
           ]
         }
@@ -4726,7 +4726,7 @@
               "documentation": "The size of the render target in pixels, or 0 until the output shows."
             },
             {
-              "name": "scale",
+              "name": "pixelDensity",
               "type": "f32",
               "documentation": "The pixels in a point of the display."
             },
@@ -4890,7 +4890,7 @@
             {"name": "width", "type": "i32", "documentation": "The width of the mode in pixels."},
             {"name": "height", "type": "i32", "documentation": "The height of the mode in pixels."},
             {"name": "refreshRate", "type": "f32", "documentation": "The refresh rate of the mode in hertz."},
-            {"name": "scale", "type": "f32", "documentation": "The pixels in a point of the mode."}
+            {"name": "pixelDensity", "type": "f32", "documentation": "The pixels in a point of the mode."}
           ]
         },
         {
@@ -4966,7 +4966,7 @@
           "returns": {"type": "vec2", "documentation": "The size."}
         },
         {
-          "name": "getDpiScale",
+          "name": "getPixelDensity",
           "documentation": "Returns the framebuffer pixels in each point of the window.",
           "thread": "frame",
           "errors": [],

@@ -143,7 +143,7 @@ void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) 
 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getService<text::FontLibrary>().getEngineFont();
-    const float unit = engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
+    const float unit = engine.getWindow().getPixelDensity() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
     const text::Style style{.size = kTextSize * unit, .color = math::Color::fromHex(0xFFE8F0FFU)};
     float width = 0.0F;
     for (std::size_t index = 0; index < lineCount; ++index) {

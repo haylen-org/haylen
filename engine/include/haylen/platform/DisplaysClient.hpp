@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `999d767e5cc974589fed38357481838aa92d075f3a454869b55fe458dc4b1f9f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fa79c01603b66162b1a02d94b6d828dfb10eee4f5f84643e106b99a9b94b9aa2`.
 #pragma once
 
 #include <array>
@@ -63,7 +63,7 @@ class DisplaysClient final {
         std::string_view name{};
         haylen::math::Rect2D bounds{};
         haylen::math::Rect2D workArea{};
-        float scale{};
+        float pixelDensity{};
         float refreshRate{};
         float headroom{};
         DisplaysClient::Appearance appearance{};
@@ -80,7 +80,7 @@ class DisplaysClient final {
             result.name = haylen::core::ContractValues::toC(value.name);
             result.bounds = haylen::core::ContractValues::toC(value.bounds);
             result.workArea = haylen::core::ContractValues::toC(value.workArea);
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.refreshRate = value.refreshRate;
             result.headroom = value.headroom;
             result.appearance = static_cast<std::uint32_t>(value.appearance);
@@ -95,7 +95,7 @@ class DisplaysClient final {
             result.name = haylen::core::ContractValues::fromC(value.name);
             result.bounds = haylen::core::ContractValues::fromC(value.bounds);
             result.workArea = haylen::core::ContractValues::fromC(value.workArea);
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.refreshRate = value.refreshRate;
             result.headroom = value.headroom;
             result.appearance = static_cast<DisplaysClient::Appearance>(value.appearance);

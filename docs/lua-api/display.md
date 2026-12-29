@@ -20,11 +20,11 @@ Returns every display of the device as a list of tables, in the order of the pla
 | `name` | string | The name that the system gives the display, or `''` where the system names none, as on iPhones, iPads and Android TVs without one. |
 | `bounds` | `Rect2D` | The whole display, in points. |
 | `workArea` | `Rect2D` | The part of the display that apps may use, in points: without the taskbar, the Dock and the menu bar of a desktop, the bars of the system of a phone or the edges that a TV crops. |
-| `scale` | number | The pixels in a point, such as `2` on a Retina display. |
+| `pixelDensity` | number | The pixels in a point, such as `2` on a Retina display. |
 | `refreshRate` | number | The frames per second that the display shows, or `0` where the platform does not tell it, as browsers never do. |
 | `headroom` | number | The brightest light that the display shows now as a multiple of the white of standard content, such as `4` for a display of high dynamic range whose peak is four times as bright as white. It is `1` for a display of standard range and where the platform does not tell it, as Linux and browsers never do. A window of [extended range](window.md#windowdynamicrange) shows light up to it, and the tone mappings of 3D views map their light to it. |
 | `primary` | boolean | `true` for the primary display: the main monitor of a desktop and the built-in screen of a phone or a tablet. |
-| `modes` | list | The modes that the display can run in, each a table with `width` and `height` in pixels, `refreshRate` and `scale`. The function [`window.setFullscreenAsync`](window.md#windowsetfullscreenasyncenabled-options) takes one for exclusive fullscreen. The list is empty where the platform has no modes, as on the web. |
+| `modes` | list | The modes that the display can run in, each a table with `width` and `height` in pixels, `refreshRate` and `pixelDensity`. The function [`window.setFullscreenAsync`](window.md#windowsetfullscreenasyncenabled-options) takes one for exclusive fullscreen. The list is empty where the platform has no modes, as on the web. |
 | `origin` | string | `'system'` for a display of the device, or `'plugin'` for a display that a plugin provides, as [displays from plugins](../platform/displays.md#displays-from-plugins) describes. |
 | `plugin` | string or `nil` | The id of the plugin that provides the display, such as `'rides-car'`. |
 | `appearance` | string or `nil` | `'light'` or `'dark'` for a display that tells which colors it shows, such as the night mode of a car, and `nil` where the display does not tell. |
@@ -35,7 +35,7 @@ The displays of a desktop share the points of the desktop, from the top left cor
 local display = require('haylen.display')
 
 for _, shown in ipairs(display.list()) do
-    print(shown.id, shown.name, shown.bounds, shown.scale .. 'x', shown.refreshRate .. ' Hz')
+    print(shown.id, shown.name, shown.bounds, shown.pixelDensity .. 'x', shown.refreshRate .. ' Hz')
     for _, mode in ipairs(shown.modes) do
         print('', mode.width .. 'x' .. mode.height, mode.refreshRate .. ' Hz')
     end
@@ -128,7 +128,7 @@ scene.push({
         if board and board.shown then
             camera.x, camera.y = board.width / 2, board.height / 2
             graphics2d.beginTarget(board.target, camera, {clear = '#FF203040'})
-            graphics2d.drawCircle(board.width / 2, board.height / 2, 120 * board.scale, '#FFFFD040')
+            graphics2d.drawCircle(board.width / 2, board.height / 2, 120 * board.pixelDensity, '#FFFFD040')
         end
     end,
 })
@@ -146,7 +146,7 @@ An output of the app on another display, which `display.open` returns.
 | `shown` | boolean | `true` while the display shows it. |
 | `ending` | string or `nil` | Once closed, why: `'app'` for `output:close()`, `'person'` for a window that the person closed, `'disconnected'` for a display that went away, or `'unsupported'` where the platform or the graphics API cannot show it there. |
 | `width`, `height` | integer | The size of its target in pixels, the size of the drawable of its display, or `0` before it first shows. |
-| `scale` | number | The pixels in a point of its display. |
+| `pixelDensity` | number | The pixels in a point of its display. |
 | `workArea` | `Rect2D` | The part of the output that its display leaves free, in its points from its top left corner, such as the map of a car display without the panels that the system draws over it. It is the whole output where nothing covers it, and it follows `displayChanged`. |
 | `appearance` | string or `nil` | `'light'` or `'dark'` where the display tells which colors it shows, and `nil` otherwise. It follows `displayChanged`. |
 | `target` | `RenderTarget` or `nil` | The render target that the app draws into, `nil` before the output first shows. It changes when the display changes its size. |
@@ -174,10 +174,10 @@ The displays publish these events on [`haylen.events`](events.md#engine-events).
 | --- | --- | --- |
 | `displayConnected` | A display connected, or a browser showed the page another screen. | `{display, name}`, the id and the name of the display. |
 | `displayDisconnected` | A display disconnected. | `{display, name}` |
-| `displayChanged` | A display changed its bounds, work area, scale, refresh rate, headroom, modes, name or appearance, such as when the taskbar moved, the resolution changed, the brightness of a screen of high dynamic range changed or a car display turned to night. | `{display, name}` |
+| `displayChanged` | A display changed its bounds, work area, pixel density, refresh rate, headroom, modes, name or appearance, such as when the taskbar moved, the resolution changed, the brightness of a screen of high dynamic range changed or a car display turned to night. | `{display, name}` |
 | `windowDisplayChanged` | The window moved to another display, as `display.current()` reports it. | `{display}`, the id of the display. |
-| `outputShown` | The display shows an output, the first time or after it was hidden. | `{output, display, width, height, scale}`, where `output` is the [`Output`](#output) and the size is in pixels. |
-| `outputResized` | The target of an output that shows changed its size with its display. | `{output, display, width, height, scale}` |
+| `outputShown` | The display shows an output, the first time or after it was hidden. | `{output, display, width, height, pixelDensity}`, where `output` is the [`Output`](#output) and the size is in pixels. |
+| `outputResized` | The target of an output that shows changed its size with its display. | `{output, display, width, height, pixelDensity}` |
 | `outputHidden` | The platform holds an output back, such as while the app is in the background. | `{output}` |
 | `outputClosed` | An output closed. | `{output, display, ending, reason}`, where `ending` is one of the endings of [`Output`](#output) and `reason` comes with `'unsupported'`. |
 | `outputInput` | The pointer over the window of an output pressed, released, moved or scrolled. The input of the window of the app never hears it. | `{output, type, x, y}` in the points of the output, where `type` is `'mouseDown'`, `'mouseUp'`, `'mouseMove'`, `'mouseScroll'`, `'touchBegan'`, `'touchMoved'`, `'touchEnded'` or `'touchCancelled'`, with `button` for the presses of the mouse, `scrollX` and `scrollY` for a scroll, and `touches`, a list of `{id, x, y, changed}`, for the fingers. |

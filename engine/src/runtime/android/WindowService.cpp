@@ -59,7 +59,7 @@ math::Vec2 WindowService::getFramebufferSize() noexcept {
 }
 
 // The activity reports the window pixels per point, the density of the display, and the window the framebuffer pixels per window pixel.
-float WindowService::getDpiScale() noexcept {
+float WindowService::getPixelDensity() noexcept {
     return activity->getDensity() * NativeWindow::getScale();
 }
 

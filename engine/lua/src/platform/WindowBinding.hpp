@@ -34,7 +34,7 @@ class WindowBinding final {
     static constexpr std::array<std::string_view, 1> kMouseModeOptions{"raw"};
     static constexpr std::array<std::string_view, 2> kMouseRequestOptions{"raw", "owner"};
     static constexpr std::array<std::string_view, 2> kRedrawOptions{"after", "owner"};
-    static constexpr std::array<std::string_view, 4> kModeFields{"width", "height", "refreshRate", "scale"};
+    static constexpr std::array<std::string_view, 4> kModeFields{"width", "height", "refreshRate", "pixelDensity"};
 
     [[nodiscard]] static bool isRect(lua_State* L, int index);
     [[nodiscard]] static haylen::platform::Display::Mode readMode(lua_State* L, int index);
@@ -51,7 +51,7 @@ class WindowBinding final {
 
     static int attached(lua_State* L);
     static int framebufferSize(lua_State* L);
-    static int dpiScale(lua_State* L);
+    static int pixelDensity(lua_State* L);
     static int fullscreen(lua_State* L);
     static int setFullscreen(lua_State* L);
     static int resizable(lua_State* L);

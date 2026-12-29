@@ -4,7 +4,7 @@ This guide explains how an app runs other apps inside it, such as an editor that
 
 ## What an embedded app is
 
-An embedded app is a whole app that runs inside another app in the same process. It has an engine, a Lua state, a package, a `haylen.json`, plugins, jobs, timers, scenes, a UI and storage of its own, exactly as if it ran alone. Its window is a surface of the size, density and safe area that the app around it gives, and the app around it draws that surface as a texture, like any other texture. An app runs as many embedded apps as it likes, and an embedded app may run embedded apps of its own.
+An embedded app is a whole app that runs inside another app in the same process. It has an engine, a Lua state, a package, a `haylen.json`, plugins, jobs, timers, scenes, a UI and storage of its own, exactly as if it ran alone. Its window is a surface of the size, pixel density and safe area that the app around it gives, and the app around it draws that surface as a texture, like any other texture. An app runs as many embedded apps as it likes, and an embedded app may run embedded apps of its own.
 
 ```lua
 local embedded = require('haylen.embedded')
@@ -14,7 +14,7 @@ local storage = require('haylen.storage')
 
 scene.push({
     enter = function(self)
-        self.preview = embedded.newRuntime(storage.root() .. '/projects/racer', {width = 360, height = 640, density = 2, owner = self})
+        self.preview = embedded.newRuntime(storage.root() .. '/projects/racer', {width = 360, height = 640, pixelDensity = 2, owner = self})
         self.preview:on('error', function(report) print(report.message) end, {owner = self})
         self.preview:start()
     end,
@@ -75,14 +75,14 @@ An embedded app reaches native code through `ffi`, `process` and `haylen.native`
 
 ## Showing it in a GUI
 
-The UI component `runtimeView` shows an embedded app in a GUI and hands it the input of the player, as a window hands an app its input. The property `runtime` names the app by its number, `runtime.id`, so a GUI described in JSON or built again by the app finds the same app. By default the view gives the app its own size, density and safe area, so the app lays out for the space that it has, as a window that resizes. With `fit = 'contain'`, `'cover'` or `'fill'` the app keeps the size that the host gives it, such as a phone screen in an editor, and its picture fits the view whole, fills it or stretches to it, over black.
+The UI component `runtimeView` shows an embedded app in a GUI and hands it the input of the player, as a window hands an app its input. The property `runtime` names the app by its number, `runtime.id`, so a GUI described in JSON or built again by the app finds the same app. By default the view gives the app its own size, pixel density and safe area, so the app lays out for the space that it has, as a window that resizes. With `fit = 'contain'`, `'cover'` or `'fill'` the app keeps the size that the host gives it, such as a phone screen in an editor, and its picture fits the view whole, fills it or stretches to it, over black.
 
 ```lua
 local embedded = require('haylen.embedded')
 local storage = require('haylen.storage')
 local ui = require('haylen.ui')
 
-local preview = embedded.newRuntime(storage.root() .. '/projects/racer', {width = 360, height = 640, density = 2, owner = self})
+local preview = embedded.newRuntime(storage.root() .. '/projects/racer', {width = 360, height = 640, pixelDensity = 2, owner = self})
 preview:start()
 
 self.gui = ui.mount(ui.row{
@@ -181,7 +181,7 @@ local embedded = require('haylen.embedded')
 local graphics = require('haylen.graphics')
 
 haylen.spawn(function()
-    local app = embedded.newRuntime('/projects/racer', {width = 480, height = 320, density = 2, owner = self})
+    local app = embedded.newRuntime('/projects/racer', {width = 480, height = 320, pixelDensity = 2, owner = self})
     app:start()
     local recording = embedded.loadRecording(assets.bytes('recordings/first-level.json'))
     local image = app:playAsync(recording, {capture = true, owner = self}):await()
@@ -214,7 +214,7 @@ void PreviewPlugin::start(haylen::core::Engine& engine) {
     haylen::platform::EmbeddedRuntime::Options options;
     options.package = haylen::io::Package::open("projects/racer");
     options.size = {360.0F, 640.0F};
-    options.density = 2.0F;
+    options.pixelDensity = 2.0F;
     preview = engine.getService<haylen::platform::EmbeddedRuntimesPlugin>().create(std::move(options));
     preview->failed.connect([](const haylen::core::AppError& error, std::string_view phase) {
         haylen::core::Log::warning("The preview stopped in its {} phase: {}", phase, error.getMessage());
@@ -234,7 +234,7 @@ using haylen::platform::EmbeddedAppsClient;
 
 void MiniGames::play(std::string_view path) {
     apps = engine.getClient<EmbeddedAppsClient>();
-    game = apps.open({.path = path, .surface = {.size = {360.0F, 640.0F}, .density = 2.0F}}, haylen::core::ContractCallback::make<EmbeddedAppsClient::Event>([this](const EmbeddedAppsClient::Event& event) { hear(event); }), owner);
+    game = apps.open({.path = path, .surface = {.size = {360.0F, 640.0F}, .pixelDensity = 2.0F}}, haylen::core::ContractCallback::make<EmbeddedAppsClient::Event>([this](const EmbeddedAppsClient::Event& event) { hear(event); }), owner);
     apps.start(game);
     texture = apps.getTexture(game, owner);
 }

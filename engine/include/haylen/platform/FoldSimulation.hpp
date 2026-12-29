@@ -34,7 +34,7 @@ class FoldSimulation final {
     [[nodiscard]] static FoldSimulation fromJson(const core::Json& value);
 
     // Returns the fold in framebuffer pixels for a framebuffer of the given size and pixels per point. A half opened fold and a hinge separate the window.
-    [[nodiscard]] Fold getFold(math::Vec2 framebuffer, float dpiScale) const noexcept;
+    [[nodiscard]] Fold getFold(math::Vec2 framebuffer, float pixelDensity) const noexcept;
 
     // Writes the preset name, or the object of the axis, the state and the hinge.
     [[nodiscard]] core::Json toJson() const;

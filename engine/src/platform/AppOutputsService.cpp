@@ -65,7 +65,7 @@ AppOutputsClient::Description AppOutputsService::toDescription(const Output& out
         .state = static_cast<AppOutputsClient::State>(output.getState()),
         .display = output.getDisplayId(),
         .size = {static_cast<float>(output.getTarget().getWidth()), static_cast<float>(output.getTarget().getHeight())},
-        .scale = output.getScale(),
+        .pixelDensity = output.getPixelDensity(),
         .workArea = output.getWorkArea(),
     };
 }

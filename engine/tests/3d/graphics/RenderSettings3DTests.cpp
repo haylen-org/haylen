@@ -157,7 +157,7 @@ TEST_F(RenderSettings3DTest, StartsTheViewsOfAnUnmeasuredMobileDeviceByItsDensit
         };
         // clang-format on
         test::EngineFixture fixture({{"haylen.json", std::string(R"({"graphics3d": )") + sample.section + "}"}}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
-        fixture.device().setDpiScale(3.0F);
+        fixture.device().setPixelDensity(3.0F);
         fixture.frames(2);
         const std::optional<QualityAdaptation3D> adaptation = fixture.engine().getService<Renderer3D>().getQualityAdaptation();
         ASSERT_TRUE(adaptation.has_value());

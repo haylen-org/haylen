@@ -11,11 +11,11 @@ std::vector<Display> ContractDisplays::read(const SystemDisplaysClient& client) 
     displays.reserve(list.displays.size());
     for (const HaylenPlatformSystemDisplaysDisplay& entry : list.displays) {
         const SystemDisplaysClient::Display described = SystemDisplaysClient::Display::fromC(entry);
-        Display display{.id = std::string(described.id), .name = std::string(described.name), .bounds = described.bounds, .workArea = described.workArea, .scale = described.scale, .refreshRate = described.refreshRate, .headroom = described.headroom, .primary = described.primary};
+        Display display{.id = std::string(described.id), .name = std::string(described.name), .bounds = described.bounds, .workArea = described.workArea, .pixelDensity = described.pixelDensity, .refreshRate = described.refreshRate, .headroom = described.headroom, .primary = described.primary};
         display.modes.reserve(described.modes.size());
         for (const HaylenPlatformSystemDisplaysMode& mode : described.modes) {
             const SystemDisplaysClient::Mode converted = SystemDisplaysClient::Mode::fromC(mode);
-            display.modes.push_back({.width = static_cast<int>(converted.width), .height = static_cast<int>(converted.height), .refreshRate = converted.refreshRate, .scale = converted.scale});
+            display.modes.push_back({.width = static_cast<int>(converted.width), .height = static_cast<int>(converted.height), .refreshRate = converted.refreshRate, .pixelDensity = converted.pixelDensity});
         }
 
         displays.push_back(std::move(display));

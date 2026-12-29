@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b20d488c35cb32ce90d0dc25546bc925427506f15dc0bc0cd8a189a8dbb5c858`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9984a9cc56e5ecc3ef8c0427b6d41fb1942d3d7b4d9fd1949aa41527bdd10e0c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -718,7 +718,7 @@ typedef struct HaylenPlatformDisplaysDescription {
     HaylenString name;
     HaylenRect bounds;
     HaylenRect workArea;
-    float scale;
+    float pixelDensity;
     float refreshRate;
     float headroom;
     uint32_t appearance;
@@ -997,7 +997,7 @@ enum HaylenPlatformEmbeddedAppsEventKind { HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_K
 typedef struct HaylenPlatformEmbeddedAppsSurface {
     HaylenStruct header;
     HaylenVec2 size;
-    float density;
+    float pixelDensity;
     HaylenPlatformEdgeInsets safeArea;
 } HaylenPlatformEmbeddedAppsSurface;
 
@@ -1109,7 +1109,7 @@ typedef struct HaylenPlatformSystemDisplaysMode {
     uint32_t width;
     uint32_t height;
     float refreshRate;
-    float scale;
+    float pixelDensity;
 } HaylenPlatformSystemDisplaysMode;
 
 // The id of the type of `HaylenPlatformSystemDisplaysMode`, the hash of `haylen.platform.SystemDisplays.Mode`.
@@ -1122,7 +1122,7 @@ typedef struct HaylenPlatformSystemDisplaysDisplay {
     HaylenString name;
     HaylenRect bounds;
     HaylenRect workArea;
-    float scale;
+    float pixelDensity;
     float refreshRate;
     float headroom;
     bool primary;
@@ -1424,7 +1424,7 @@ typedef struct HaylenPlatformOutputsReport {
     HaylenString reason;
     bool shown;
     HaylenPlatformGpuSurface surface;
-    float scale;
+    float pixelDensity;
     bool placed;
 } HaylenPlatformOutputsReport;
 
@@ -1441,7 +1441,7 @@ typedef struct HaylenPlatformAppOutputsDescription {
     uint32_t state;
     HaylenString display;
     HaylenVec2 size;
-    float scale;
+    float pixelDensity;
     HaylenRect workArea;
 } HaylenPlatformAppOutputsDescription;
 
@@ -1462,7 +1462,7 @@ typedef struct HaylenPlatformWindowFullscreenTarget {
     int32_t width;
     int32_t height;
     float refreshRate;
-    float scale;
+    float pixelDensity;
 } HaylenPlatformWindowFullscreenTarget;
 
 // The id of the type of `HaylenPlatformWindowFullscreenTarget`, the hash of `haylen.platform.Window.FullscreenTarget`.
@@ -2472,7 +2472,7 @@ typedef struct HaylenPlatformWindowTable {
     // Returns the size of the framebuffer of the window in pixels.
     HaylenVec2 (*getFramebufferSize)(void* self);
     // Returns the framebuffer pixels in each point of the window.
-    float (*getDpiScale)(void* self);
+    float (*getPixelDensity)(void* self);
     // Returns whether the window fills its screen.
     bool (*isFullscreen)(void* self);
     // Fills the display of the target with the window, and answers once with `granted` once the window fills it, or with the state and the sentence that say why it cannot, such as a platform whose window stays on the display that shows it, in the mode that the system picks. The platform may answer during the call or later.

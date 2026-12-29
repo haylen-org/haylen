@@ -19,13 +19,13 @@ void Displays::receive(std::string_view json, int windowDisplay) {
             .name = item.at("name").get<std::string>(),
             .bounds = {0.0F, 0.0F, item.at("width").get<float>(), item.at("height").get<float>()},
             .workArea = {work[0].get<float>(), work[1].get<float>(), work[2].get<float>(), work[3].get<float>()},
-            .scale = item.at("scale").get<float>(),
+            .pixelDensity = item.at("scale").get<float>(),
             .refreshRate = item.at("refreshRate").get<float>(),
             .headroom = item.at("headroom").get<float>(),
             .primary = item.at("primary").get<bool>(),
         });
         for (const core::Json& mode : item.at("modes")) {
-            display.modes.push_back({.width = mode[0].get<int>(), .height = mode[1].get<int>(), .refreshRate = mode[2].get<float>(), .scale = display.scale});
+            display.modes.push_back({.width = mode[0].get<int>(), .height = mode[1].get<int>(), .refreshRate = mode[2].get<float>(), .pixelDensity = display.pixelDensity});
         }
     }
 

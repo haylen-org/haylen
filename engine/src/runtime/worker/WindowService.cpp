@@ -65,7 +65,7 @@ math::Vec2 WindowService::getFramebufferSize() noexcept {
     return Runtime::find()->getWindow().getPixelSize();
 }
 
-float WindowService::getDpiScale() noexcept {
+float WindowService::getPixelDensity() noexcept {
     return Runtime::find()->getWindow().getPixelDensity();
 }
 

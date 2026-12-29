@@ -33,7 +33,7 @@
 
 namespace haylen::platform {
 
-// An app that runs inside another app, such as the app that an editor edits, with an engine, a Lua state, a package, a configuration, services, jobs and storage of its own over a surface of the size, density and safe area that the app around it gives. It draws into a texture of the GPU device of the app around it, which that app shows like any texture, with no copy through the CPU, plays its sound through a voice of the mixer of the app around it, and reaches only the services of the process that every app shares, such as the system information, the network and the clipboard, never the window, the native views, the links or the audio output of the app around it. Its Lua runs with an execution budget whether or not it runs in development, so a loop that never ends, an error or a quit of the embedded app stops it alone. A native crash or the memory of the system that runs out ends the whole process. The two apps exchange messages through `send` and `haylen.platform.EmbeddedHost`, and share nothing else. `EmbeddedRuntimesPlugin::create` makes it, and its frames run inside the frames of the app around it, on the frame thread.
+// An app that runs inside another app, such as the app that an editor edits, with an engine, a Lua state, a package, a configuration, services, jobs and storage of its own over a surface of the size, pixel density and safe area that the app around it gives. It draws into a texture of the GPU device of the app around it, which that app shows like any texture, with no copy through the CPU, plays its sound through a voice of the mixer of the app around it, and reaches only the services of the process that every app shares, such as the system information, the network and the clipboard, never the window, the native views, the links or the audio output of the app around it. Its Lua runs with an execution budget whether or not it runs in development, so a loop that never ends, an error or a quit of the embedded app stops it alone. A native crash or the memory of the system that runs out ends the whole process. The two apps exchange messages through `send` and `haylen.platform.EmbeddedHost`, and share nothing else. `EmbeddedRuntimesPlugin::create` makes it, and its frames run inside the frames of the app around it, on the frame thread.
 class EmbeddedRuntime final {
   public:
     // Whether the app runs: stopped, before it started or after it quit, failed to start or was stopped, running, or paused in the background, where it runs as its lifecycle options in `haylen.json` say an app in the background runs.
@@ -59,7 +59,7 @@ class EmbeddedRuntime final {
         std::shared_ptr<io::Package> package{};
         std::function<std::unique_ptr<core::Application>()> createApplication{};
         math::Vec2 size{640.0F, 360.0F};
-        float density = 1.0F;
+        float pixelDensity = 1.0F;
         math::Insets safeArea{};
         std::vector<std::string> arguments{};
         bool nativeAccess = false;
@@ -84,7 +84,7 @@ class EmbeddedRuntime final {
     static constexpr std::uint64_t kMinBudgetMemory = std::uint64_t{16} * 1024 * 1024;
     static constexpr std::uint64_t kMaxBudgetMemory = std::uint64_t{4096} * 1024 * 1024;
 
-    // Takes the number that names the app among the embedded apps of the app around it. Throws `std::invalid_argument` for options without a package, a size or a density that is not positive and finite, or a surface whose side in pixels passes `kMaxSide` or a budget outside its bounds, and for a bus that the mixer of the app around it does not have.
+    // Takes the number that names the app among the embedded apps of the app around it. Throws `std::invalid_argument` for options without a package, a size or a pixel density that is not positive and finite, or a surface whose side in pixels passes `kMaxSide` or a budget outside its bounds, and for a bus that the mixer of the app around it does not have.
     EmbeddedRuntime(core::Engine& host, std::uint64_t id, Options options);
     ~EmbeddedRuntime();
 
@@ -117,8 +117,8 @@ class EmbeddedRuntime final {
     // Where the app around it shows the surface, in framebuffer pixels of its window, which places the text field that the app edits for the input methods and the on-screen keyboard of the system.
     void setPlacement(const math::Rect2D& pixels);
 
-    // Gives the surface a new size and density, which the app hears as a resize of its window from its next frame. Throws `std::invalid_argument` as the constructor does.
-    void resize(math::Vec2 size, float density, const math::Insets& safeArea);
+    // Gives the surface a new size and pixel density, which the app hears as a resize of its window from its next frame. Throws `std::invalid_argument` as the constructor does.
+    void resize(math::Vec2 size, float pixelDensity, const math::Insets& safeArea);
 
     // Sends the app a message, which it hears on `haylen.platform.EmbeddedHost` at the start of its next frame. Throws `std::logic_error` while the app does not run.
     void send(std::string_view name, const core::Json& data);
@@ -162,7 +162,7 @@ class EmbeddedRuntime final {
     [[nodiscard]] const graphics::Texture& getTexture() const;
 
     [[nodiscard]] math::Vec2 getSize() const noexcept;
-    [[nodiscard]] float getDensity() const noexcept;
+    [[nodiscard]] float getPixelDensity() const noexcept;
     [[nodiscard]] const math::Insets& getSafeArea() const noexcept;
     [[nodiscard]] const WindowRequests& getWindowRequests() const noexcept;
 

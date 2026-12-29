@@ -7,7 +7,7 @@ local Style = require('style')
 
 -- A television shows the panel as wide as a tablet does, whatever number of points it reports, so its text reads from the sofa.
 if system.info().deviceKind == 'tv' then
-    ui.setScale(window.framebufferSize() / window.dpiScale() / 1080)
+    ui.setScale(window.framebufferSize() / window.pixelDensity() / 1080)
 end
 
 Style.registerTheme()

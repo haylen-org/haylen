@@ -44,8 +44,8 @@ void DisplaysService::remove(std::string_view id) noexcept {
 }
 
 Display DisplaysService::toDisplay(const DisplaysClient::Description& description) {
-    if (description.scale <= 0.0F || !std::isfinite(description.scale)) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The display \"{}\" needs a scale above 0, the pixels in a point of the display.", description.id));
+    if (description.pixelDensity <= 0.0F || !std::isfinite(description.pixelDensity)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The display \"{}\" needs a pixel density above 0, the pixels in a point of the display.", description.id));
     }
 
     const bool knowsHeadroom = description.headroom != 0.0F;
@@ -57,7 +57,7 @@ Display DisplaysService::toDisplay(const DisplaysClient::Description& descriptio
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The display \"{}\" needs bounds with an area.", description.id));
     }
 
-    Display display{.id = std::string(description.id), .name = std::string(description.name), .bounds = description.bounds, .workArea = description.workArea, .scale = description.scale, .refreshRate = description.refreshRate, .headroom = knowsHeadroom ? description.headroom : 1.0F};
+    Display display{.id = std::string(description.id), .name = std::string(description.name), .bounds = description.bounds, .workArea = description.workArea, .pixelDensity = description.pixelDensity, .refreshRate = description.refreshRate, .headroom = knowsHeadroom ? description.headroom : 1.0F};
     display.plugin = std::string(description.plugin);
     if (description.appearance == DisplaysClient::Appearance::Light) {
         display.appearance = Theme::Light;
@@ -71,8 +71,8 @@ Display DisplaysService::toDisplay(const DisplaysClient::Description& descriptio
 // The surface covers the bounds of the display in its pixels.
 gpu::Surface DisplaysService::toSurface(const DisplaysClient::Description& description) {
     gpu::Surface surface;
-    const int width = static_cast<int>(std::lround(description.bounds.width * description.scale));
-    const int height = static_cast<int>(std::lround(description.bounds.height * description.scale));
+    const int width = static_cast<int>(std::lround(description.bounds.width * description.pixelDensity));
+    const int height = static_cast<int>(std::lround(description.bounds.height * description.pixelDensity));
     surface.size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height};
     void* handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(description.surface));
     if (handle == nullptr) {

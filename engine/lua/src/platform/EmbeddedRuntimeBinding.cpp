@@ -49,7 +49,7 @@ void EmbeddedRuntimeBinding::Release::disconnect() {
     }
 }
 
-// Makes an embedded app with `embedded.newRuntime(path, {width, height, density, safeArea, arguments, nativeAccess, executionBudget, memoryBudget, bus, developmentServer, console, owner})` from the folder or zip file at a path of the file system, which it opens at once and starts with `start`. The app reaches native code only when the option `nativeAccess` asks for it and the app that runs it reaches native code itself, plays in development with a session of its own when `developmentServer` names the address of a development server, and lives until it is destroyed or its owner ends, or the scripts of the app without one, whether or not a script holds it.
+// Makes an embedded app with `embedded.newRuntime(path, {width, height, pixelDensity, safeArea, arguments, nativeAccess, executionBudget, memoryBudget, bus, developmentServer, console, owner})` from the folder or zip file at a path of the file system, which it opens at once and starts with `start`. The app reaches native code only when the option `nativeAccess` asks for it and the app that runs it reaches native code itself, plays in development with a session of its own when `developmentServer` names the address of a development server, and lives until it is destroyed or its owner ends, or the scripts of the app without one, whether or not a script holds it.
 int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
     const std::filesystem::path path(lua::Stack::read<std::string_view>(L, 1));
     EmbeddedRuntime::Options options;
@@ -58,7 +58,7 @@ int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
     if (fields) {
         fields->read("width", options.size.x);
         fields->read("height", options.size.y);
-        fields->read("density", options.density);
+        fields->read("pixelDensity", options.pixelDensity);
         fields->read("safeArea", options.safeArea);
         fields->read("arguments", options.arguments);
         fields->read("nativeAccess", options.nativeAccess);
@@ -164,14 +164,14 @@ int EmbeddedRuntimeBinding::destroy(lua_State* L) {
     return 0;
 }
 
-// Gives the app a new surface with `runtime:resize(width, height, {density, safeArea})`, which keeps the density and the safe area that the options leave out.
+// Gives the app a new surface with `runtime:resize(width, height, {pixelDensity, safeArea})`, which keeps the pixel density and the safe area that the options leave out.
 int EmbeddedRuntimeBinding::resize(lua_State* L) {
     EmbeddedRuntime& runtime = lua::Userdata::check<EmbeddedRuntime>(L, 1);
     const haylen::math::Vec2 size{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    float value = runtime.getDensity();
+    float value = runtime.getPixelDensity();
     haylen::math::Insets area = runtime.getSafeArea();
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 4, {kResizeOptions})) {
-        fields->read("density", value);
+        fields->read("pixelDensity", value);
         fields->read("safeArea", area);
     }
 
@@ -380,8 +380,8 @@ int EmbeddedRuntimeBinding::height(lua_State* L) {
     return 1;
 }
 
-int EmbeddedRuntimeBinding::density(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<EmbeddedRuntime>(L, 1).getDensity());
+int EmbeddedRuntimeBinding::pixelDensity(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<EmbeddedRuntime>(L, 1).getPixelDensity());
     return 1;
 }
 
@@ -525,7 +525,7 @@ int EmbeddedRuntimeBinding::open(lua_State* L) {
 
 void EmbeddedRuntimeBinding::install(lua_State* L) {
     EmbeddedRecordingBinding::install(L);
-    lua::ClassBuilder<EmbeddedRuntime>(L).property("id", &lua::Binding::native<&id>).property("focused", &lua::Binding::native<&focused>).property("status", &lua::Binding::native<&status>).property("destroyed", &lua::Binding::native<&destroyed>).property("texture", &lua::Binding::native<&texture>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("density", &lua::Binding::native<&density>).property("safeArea", &lua::Binding::native<&safeArea>).property("exitStatus", &lua::Binding::native<&exitStatus>).property("title", &lua::Binding::native<&title>).property("fullscreen", &lua::Binding::native<&fullscreen>).property("cursor", &lua::Binding::native<&cursor>).property("mouseMode", &lua::Binding::native<&mouseMode>).property("orientation", &lua::Binding::native<&orientation>).property("recording", &lua::Binding::native<&recording>).property("playing", &lua::Binding::native<&playing>).property("leaks", &lua::Binding::native<&leaks>).function("start", &lua::Binding::native<&start>).function("stop", &lua::Binding::native<&stop>).function("restart", &lua::Binding::native<&restart>).function("pause", &lua::Binding::native<&pause>).function("resume", &lua::Binding::native<&resume>).function("destroy", &lua::Binding::native<&destroy>).function("resize", &lua::Binding::native<&resize>).function("send", &lua::Binding::native<&send>).function("captureAsync", &lua::Binding::native<&capture>).function("startRecording", &lua::Binding::native<&startRecording>).function("stopRecording", &lua::Binding::native<&stopRecording>).function("playAsync", &lua::Binding::native<&playAsync>).function("stopPlaying", &lua::Binding::native<&stopPlaying>).function("runCommandAsync", &lua::Binding::native<&runCommandAsync>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<EmbeddedRuntime>>).install();
+    lua::ClassBuilder<EmbeddedRuntime>(L).property("id", &lua::Binding::native<&id>).property("focused", &lua::Binding::native<&focused>).property("status", &lua::Binding::native<&status>).property("destroyed", &lua::Binding::native<&destroyed>).property("texture", &lua::Binding::native<&texture>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("pixelDensity", &lua::Binding::native<&pixelDensity>).property("safeArea", &lua::Binding::native<&safeArea>).property("exitStatus", &lua::Binding::native<&exitStatus>).property("title", &lua::Binding::native<&title>).property("fullscreen", &lua::Binding::native<&fullscreen>).property("cursor", &lua::Binding::native<&cursor>).property("mouseMode", &lua::Binding::native<&mouseMode>).property("orientation", &lua::Binding::native<&orientation>).property("recording", &lua::Binding::native<&recording>).property("playing", &lua::Binding::native<&playing>).property("leaks", &lua::Binding::native<&leaks>).function("start", &lua::Binding::native<&start>).function("stop", &lua::Binding::native<&stop>).function("restart", &lua::Binding::native<&restart>).function("pause", &lua::Binding::native<&pause>).function("resume", &lua::Binding::native<&resume>).function("destroy", &lua::Binding::native<&destroy>).function("resize", &lua::Binding::native<&resize>).function("send", &lua::Binding::native<&send>).function("captureAsync", &lua::Binding::native<&capture>).function("startRecording", &lua::Binding::native<&startRecording>).function("stopRecording", &lua::Binding::native<&stopRecording>).function("playAsync", &lua::Binding::native<&playAsync>).function("stopPlaying", &lua::Binding::native<&stopPlaying>).function("runCommandAsync", &lua::Binding::native<&runCommandAsync>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<EmbeddedRuntime>>).install();
     lua::Binding::preload(L, "haylen.embedded", &lua::Binding::native<&open>);
 }
 

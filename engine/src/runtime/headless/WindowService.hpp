@@ -22,7 +22,7 @@ class WindowService final : public WindowProvider {
     void renewContext() override;
     void closeSurface() noexcept override;
     [[nodiscard]] math::Vec2 getFramebufferSize() noexcept override;
-    [[nodiscard]] float getDpiScale() noexcept override;
+    [[nodiscard]] float getPixelDensity() noexcept override;
     [[nodiscard]] bool isFullscreen() noexcept override;
     void enterFullscreen(const WindowClient::FullscreenTarget& target, HaylenCallback answer) override;
     void leaveFullscreen(HaylenCallback answer) noexcept override;

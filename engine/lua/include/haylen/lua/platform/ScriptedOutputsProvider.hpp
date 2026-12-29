@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a700c1ec537e3b5f6d63f6f84575b7169ef1e6b7ec020690ae15a3acfce23f07`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `021afc7c040376fdfaef6163ca98b04f3443e886ffda256e04d5e302639aafa1`.
 #pragma once
 
 #include <exception>
@@ -204,7 +204,7 @@ class ScriptedOutputsProvider final : public haylen::platform::OutputsProvider, 
         haylen::lua::ContractValues::readField(L, table, "reason", [&] { result.reason = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "shown", [&] { result.shown = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "surface", [&] { result.surface = readPlatformGpuSurface(L, -1, storage); });
-        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pixelDensity", [&] { result.pixelDensity = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "placed", [&] { result.placed = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }

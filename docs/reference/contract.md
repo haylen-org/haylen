@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 560 of the contract.
+The engine follows version 561 of the contract.
 
 ## The context ai
 
@@ -17603,7 +17603,7 @@ What a display tells, with the surface that the engine draws its output into.
 | `name` | `string` | The name of the display that people read. |
 | `bounds` | `rect` | The whole display in its points, from its top left corner. |
 | `workArea` | `rect` | The part of the display that nothing covers, in its points, such as the map of a car display without the panels that the system draws over it. |
-| `scale` | `f32` | The pixels in a point of the display. |
+| `pixelDensity` | `f32` | The pixels in a point of the display. |
 | `refreshRate` | `f32` | The frames per second of the display, or 0 when the plugin does not know them. |
 | `headroom` | `f32` | The brightest light that the display shows now as a multiple of the white of standard content, 1 for a display of standard range, or 0 when the plugin does not know it, which counts as 1. |
 | `appearance` | `enum<Appearance>` | Whether the display shows light or dark colors. |
@@ -18113,7 +18113,7 @@ The surface that an embedded app draws into and sees as its window.
 | Field | Type | Description |
 | --- | --- | --- |
 | `size` | `vec2` | The size in points, or zero, which no surface has, for 640 by 360 points. |
-| `density` | `f32` | The pixels in each point, or 0, which no surface has, for 1. A side holds at most 8192 pixels. |
+| `pixelDensity` | `f32` | The pixels in each point, or 0, which no surface has, for 1. A side holds at most 8192 pixels. |
 | `safeArea` | `struct<EdgeInsets>` | The insets of its safe area in points. |
 
 #### The struct `EmbeddedApps.Options` of platform
@@ -18340,7 +18340,7 @@ A mode that a display can run in for exclusive fullscreen, in pixels.
 | `width` | `u32` | The width in pixels. |
 | `height` | `u32` | The height in pixels. |
 | `refreshRate` | `f32` | The refreshes per second, or 0 where the system does not tell. |
-| `scale` | `f32` | The pixels in each point. |
+| `pixelDensity` | `f32` | The pixels in each point. |
 
 #### The struct `SystemDisplays.Display` of platform
 
@@ -18352,7 +18352,7 @@ A display of the device.
 | `name` | `string` | The name that the system gives the display. |
 | `bounds` | `rect` | The area of the display in points, with y down from the top left corner of the primary display. |
 | `workArea` | `rect` | The part of the bounds that the bars and docks of the system leave free. |
-| `scale` | `f32` | The pixels in each point. |
+| `pixelDensity` | `f32` | The pixels in each point. |
 | `refreshRate` | `f32` | The refreshes per second, or 0 where the system does not tell. |
 | `headroom` | `f32` | The brightest light that the display shows now as a multiple of the white of standard content, which is 1 for a display of standard range and where the system does not tell. |
 | `primary` | `bool` | Whether the system calls it the primary display. |
@@ -18914,7 +18914,7 @@ What the platform reports of an output, which stays valid until the next call.
 | `reason` | `string` | The sentence that says why the platform cannot show an output that ended as `unsupported`. |
 | `shown` | `bool` | Whether the output shows on its surface. |
 | `surface` | `struct<GpuSurface>` | The surface of an output that shows. |
-| `scale` | `f32` | The pixels in a point of the display of the output. |
+| `pixelDensity` | `f32` | The pixels in a point of the display of the output. |
 | `placed` | `bool` | Whether the window of the output reached its place on its display. A window that has not yet still takes frames, since a window system such as Wayland places a window only once it showed one. |
 
 ### `haylen.platform.AppOutputs`
@@ -18951,7 +18951,7 @@ What an output is now.
 | `state` | `enum<State>` | Whether the output shows. |
 | `display` | `string` | The id of its display. |
 | `size` | `vec2` | The size of the render target in pixels, or 0 until the output shows. |
-| `scale` | `f32` | The pixels in a point of the display. |
+| `pixelDensity` | `f32` | The pixels in a point of the display. |
 | `workArea` | `rect` | The part that its display leaves free, in points from the top left corner of the output. |
 
 ### `haylen.platform.Window`
@@ -18972,7 +18972,7 @@ In Lua: the module `haylen.window` reaches it.
 | `renewContext()` | Nothing | `frame` | `failed`, `unsupported` | Readies what the device that replaces a lost one draws through: a new context of OpenGL or OpenGL ES on a desktop and on Android, since a lost context takes no more commands, on a page the one context of the canvas, which the browser restored, and a new layer for Metal once the one before offers no images any more, since the system may never give them back. A window of another graphics API keeps what it has. Fails with `failed` and a sentence when the system cannot make the context. |
 | `closeSurface()` | Nothing | `frame` | None | Closes what the window opened for its graphics API, after a device of that API failed to start, so the engine opens it for the next API. |
 | `getFramebufferSize()` | `vec2` | `frame` | None | Returns the size of the framebuffer of the window in pixels. |
-| `getDpiScale()` | `f32` | `frame` | None | Returns the framebuffer pixels in each point of the window. |
+| `getPixelDensity()` | `f32` | `frame` | None | Returns the framebuffer pixels in each point of the window. |
 | `isFullscreen()` | `bool` | `frame` | None | Returns whether the window fills its screen. |
 | `enterFullscreen(target: struct<FullscreenTarget>, answer: callback<Answer>)` | Nothing | `frame` | `unsupported` | Fills the display of the target with the window, and answers once with `granted` once the window fills it, or with the state and the sentence that say why it cannot, such as a platform whose window stays on the display that shows it, in the mode that the system picks. The platform may answer during the call or later. |
 | `leaveFullscreen(answer: callback<Answer>)` | Nothing | `frame` | None | Brings the window back from fullscreen, and answers once as `enterFullscreen` does. |
@@ -19034,7 +19034,7 @@ The display that a fullscreen covers and the exact mode that it runs it in, whic
 | `width` | `i32` | The width of the mode in pixels. |
 | `height` | `i32` | The height of the mode in pixels. |
 | `refreshRate` | `f32` | The refresh rate of the mode in hertz. |
-| `scale` | `f32` | The pixels in a point of the mode. |
+| `pixelDensity` | `f32` | The pixels in a point of the mode. |
 
 #### The struct `Window.MouseModeOptions` of platform
 

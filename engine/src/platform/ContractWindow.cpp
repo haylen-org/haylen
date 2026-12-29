@@ -28,7 +28,7 @@ WindowClient::FullscreenTarget ContractWindow::write(const FullscreenTarget& val
     }
 
     const Display::Mode& mode = *value.mode;
-    return {.display = value.display.id, .exclusive = true, .width = mode.width, .height = mode.height, .refreshRate = mode.refreshRate, .scale = mode.scale};
+    return {.display = value.display.id, .exclusive = true, .width = mode.width, .height = mode.height, .refreshRate = mode.refreshRate, .pixelDensity = mode.pixelDensity};
 }
 
 std::optional<Display::Mode> ContractWindow::readMode(const WindowClient::FullscreenTarget& value) noexcept {
@@ -36,7 +36,7 @@ std::optional<Display::Mode> ContractWindow::readMode(const WindowClient::Fullsc
         return std::nullopt;
     }
 
-    return Display::Mode{.width = value.width, .height = value.height, .refreshRate = value.refreshRate, .scale = value.scale};
+    return Display::Mode{.width = value.width, .height = value.height, .refreshRate = value.refreshRate, .pixelDensity = value.pixelDensity};
 }
 
 } // namespace haylen::platform

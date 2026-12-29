@@ -17,8 +17,8 @@ class DisplayLayout final {
     // A primary display with a taskbar at its bottom, and a denser one to its left whose top sits lower.
     [[nodiscard]] static std::vector<platform::Display> twoDisplays() {
         return {
-            {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1040.0F}, .scale = 1.0F, .primary = true},
-            {.id = "side-id", .name = "side", .bounds = {-1440.0F, 200.0F, 1440.0F, 900.0F}, .workArea = {-1440.0F, 225.0F, 1440.0F, 875.0F}, .scale = 2.0F, .primary = false},
+            {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1040.0F}, .pixelDensity = 1.0F, .primary = true},
+            {.id = "side-id", .name = "side", .bounds = {-1440.0F, 200.0F, 1440.0F, 900.0F}, .workArea = {-1440.0F, 225.0F, 1440.0F, 875.0F}, .pixelDensity = 2.0F, .primary = false},
         };
     }
 

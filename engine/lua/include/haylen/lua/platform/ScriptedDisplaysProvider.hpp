@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `29d6d04ed06aa8f4b0a1e5f6cc39f4688b88d8c0be6fc8a785f8375092ca745f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `36217300e4a2bd1ef005e9f3193f7609bb3a8d2f6901deb89e3b2b01787396f5`.
 #pragma once
 
 #include <exception>
@@ -94,8 +94,8 @@ class ScriptedDisplaysProvider final : public haylen::platform::DisplaysProvider
         lua_setfield(L, -2, "bounds");
         haylen::lua::Stack::push(L, value.workArea);
         lua_setfield(L, -2, "workArea");
-        haylen::lua::Stack::push(L, value.scale);
-        lua_setfield(L, -2, "scale");
+        haylen::lua::Stack::push(L, value.pixelDensity);
+        lua_setfield(L, -2, "pixelDensity");
         haylen::lua::Stack::push(L, value.refreshRate);
         lua_setfield(L, -2, "refreshRate");
         haylen::lua::Stack::push(L, value.headroom);

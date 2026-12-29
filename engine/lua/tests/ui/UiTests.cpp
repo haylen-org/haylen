@@ -948,7 +948,7 @@ TEST_F(UiTest, PhysicalScaleKeepsControlsTheSameSize) {
     fixture.runLua("ui.setScaleMode('physical')");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return describe()"), "physical 1.0 0.75 0.75 48.0");
-    fixture.device().setDpiScale(2.0F);
+    fixture.device().setPixelDensity(2.0F);
     fixture.device().resize({3840.0F, 2160.0F});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return describe()"), "physical 1.0 0.75 0.75 48.0");
@@ -956,7 +956,7 @@ TEST_F(UiTest, PhysicalScaleKeepsControlsTheSameSize) {
     EXPECT_EQ(fixture.lua("return clicks"), "1");
 
     // A dense small screen keeps room for a layout, so the shorter side of the visible area holds 480 UI units.
-    fixture.device().setDpiScale(3.0F);
+    fixture.device().setPixelDensity(3.0F);
     fixture.device().resize({1200.0F, 540.0F});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return describe()"), "physical 1.0 2.25 0.375 144.0");

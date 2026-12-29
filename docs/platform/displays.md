@@ -4,7 +4,7 @@ This guide explains how Haylen sees the displays of a device: the monitors of a 
 
 ## What a display is
 
-A display is a surface that the device shows pictures on. Each one has an id, a name, its whole area in `bounds`, the part that apps may use in `workArea`, the pixels in a point in `scale`, the frames per second it shows in `refreshRate`, the brightest light it shows above the white of standard content in `headroom`, and the modes it can run in. One display is primary: the main monitor of a desktop, or the built-in screen of a phone or a tablet.
+A display is a surface that the device shows pictures on. Each one has an id, a name, its whole area in `bounds`, the part that apps may use in `workArea`, the pixels in a point in `pixelDensity`, the frames per second it shows in `refreshRate`, the brightest light it shows above the white of standard content in `headroom`, and the modes it can run in. One display is primary: the main monitor of a desktop, or the built-in screen of a phone or a tablet.
 
 The app runs in one window, which one display shows. The function `display.current()` returns that display. On a desktop it is the display that holds most of the window.
 
@@ -127,14 +127,14 @@ scene.push({
             if output.shown then
                 camera.x, camera.y = output.width / 2, output.height / 2
                 graphics2d.beginTarget(output.target, camera, {clear = '#FF14202C'})
-                graphics2d.drawText(nil, 'Score 42', output.width / 2, output.height / 2, {size = 96 * output.scale})
+                graphics2d.drawText(nil, 'Score 42', output.width / 2, output.height / 2, {size = 96 * output.pixelDensity})
             end
         end
     end,
 })
 ```
 
-An output opens, shows, may hide and closes, and each step publishes an event. It shows once the platform gave it a surface, which `outputShown` announces with the size of its target and the scale of its display. An output that covers its display shows once its window reached that display in fullscreen, as SDL reports it on macOS, Windows and Linux, since a window system may place and size the window a moment after it opened, so `outputShown` never carries the size or the scale of the window before it got there. Until then the window shows the clear color of the output, since Wayland places a window only once it showed a frame. It hides while the platform holds its surface back, which `outputHidden` announces, and the target keeps its picture meanwhile. It closes when the app closes it, the person closes its window, its display leaves the list of displays, or the platform or the graphics API cannot show it there, which `outputClosed` announces with the ending. A display leaves the list when it disconnects or when the system stops showing the desktop on it, such as a monitor that the display settings turn off, and the output ends as `disconnected` after the event `displayDisconnected`. The pointer over the window of an output reaches the app as `outputInput`, in the points of the output, apart from the input of the window of the app. The keyboard stays with the app, and the window of the app keeps the focus while the person types in the window of an output. A GUI shows on an output through a [surface of the UI](../ui/ui.md#guis-on-surfaces), which `ui.newSurface({output = output})` makes: its GUIs lay out in the points of the output inside its work area, draw into its target in every frame and take the pointer over its window by themselves, so a window of an output on a desktop holds a whole interface of its own.
+An output opens, shows, may hide and closes, and each step publishes an event. It shows once the platform gave it a surface, which `outputShown` announces with the size of its target and the pixel density of its display. An output that covers its display shows once its window reached that display in fullscreen, as SDL reports it on macOS, Windows and Linux, since a window system may place and size the window a moment after it opened, so `outputShown` never carries the size or the scale of the window before it got there. Until then the window shows the clear color of the output, since Wayland places a window only once it showed a frame. It hides while the platform holds its surface back, which `outputHidden` announces, and the target keeps its picture meanwhile. It closes when the app closes it, the person closes its window, its display leaves the list of displays, or the platform or the graphics API cannot show it there, which `outputClosed` announces with the ending. A display leaves the list when it disconnects or when the system stops showing the desktop on it, such as a monitor that the display settings turn off, and the output ends as `disconnected` after the event `displayDisconnected`. The pointer over the window of an output reaches the app as `outputInput`, in the points of the output, apart from the input of the window of the app. The keyboard stays with the app, and the window of the app keeps the focus while the person types in the window of an output. A GUI shows on an output through a [surface of the UI](../ui/ui.md#guis-on-surfaces), which `ui.newSurface({output = output})` makes: its GUIs lay out in the points of the output inside its work area, draw into its target in every frame and take the pointer over its window by themselves, so a window of an output on a desktop holds a whole interface of its own.
 
 | Platform | Output | Input | Status |
 | --- | --- | --- | --- |
@@ -182,7 +182,7 @@ end)
 
 A plugin can show the app on a surface of its own as one more display, such as the car display, the Dashboard or the instrument cluster of CarPlay, whose scenes the plugin runs as [scenes of plugins](plugins.md#scenes-of-plugins) describes, or the surface that Android Auto hands a navigation app. The display is a display of the engine like any other: `display.list()` lists it after the displays of the system with `origin` set to `'plugin'` and the id of its plugin, the app hears `displayConnected`, `displayChanged` and `displayDisconnected`, and `display.open(id)` opens an output on it that draws into its surface through the GPU device of the app. Its id starts with the id of its plugin and a dot, such as `rides-car.carplay`.
 
-- **What it tells.** Its bounds and scale, its work area, the part that nothing covers, such as the map of a car display without the panels and buttons that the system draws over it, and its appearance, `'light'` or `'dark'`, such as the night mode of a car. An output reads them as `output.workArea` and `output.appearance`, and a change publishes `displayChanged`.
+- **What it tells.** Its bounds and pixel density, its work area, the part that nothing covers, such as the map of a car display without the panels and buttons that the system draws over it, and its appearance, `'light'` or `'dark'`, such as the night mode of a car. An output reads them as `output.workArea` and `output.appearance`, and a change publishes `displayChanged`.
 - **Lasting across restarts.** A display that a plugin provides lasts for the whole process until the plugin removes it, so an app that starts again, such as after a reload, lists it at once and opens its output again.
 - **Showing and hiding.** The plugin tells whether the display shows the app now. Its output hides while it does not, and shows again on the same surface. While it shows, the app stays in the foreground and keeps running its frames, also while the window of the app is in the background, such as a car display while the phone is locked. The app is then inactive, since its window takes no input.
 - **Input.** The input of the display reaches the input of the engine with the id of the display, as [input of other displays](../input/input.md#input-of-other-displays) explains, such as a pan of the map or the knob of a car.
@@ -212,7 +212,7 @@ scene.push({
             camera.x, camera.y = car.width / 2, car.height / 2
             graphics2d.beginTarget(car.target, camera, {clear = car.appearance == 'dark' and '#FF141B3A' or '#FFE9DFC7'})
             -- The car sits in the middle of the part that the panels leave free.
-            graphics2d.drawCircle((area.x + area.width / 2) * car.scale, (area.y + area.height * 0.7) * car.scale, 12 * car.scale, '#FFFFC93C')
+            graphics2d.drawCircle((area.x + area.width / 2) * car.pixelDensity, (area.y + area.height * 0.7) * car.pixelDensity, 12 * car.pixelDensity, '#FFFFC93C')
         end
     end,
 })

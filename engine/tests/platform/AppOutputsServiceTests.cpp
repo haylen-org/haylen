@@ -30,7 +30,7 @@ class AppOutputsServiceTest : public ::testing::Test {
         std::vector<Display> displays;
         for (const std::string name : {"main", "side", "wall"}) {
             const float left = 1920.0F * static_cast<float>(displays.size());
-            displays.push_back({.id = name + "-id", .name = name, .bounds = {left, 0.0F, 1920.0F, 1080.0F}, .workArea = {left, 40.0F, 1920.0F, 1040.0F}, .scale = 1.0F, .refreshRate = 60.0F, .primary = displays.empty()});
+            displays.push_back({.id = name + "-id", .name = name, .bounds = {left, 0.0F, 1920.0F, 1080.0F}, .workArea = {left, 40.0F, 1920.0F, 1040.0F}, .pixelDensity = 1.0F, .refreshRate = 60.0F, .primary = displays.empty()});
         }
 
         fixture.device().setDisplays(displays);
@@ -38,7 +38,7 @@ class AppOutputsServiceTest : public ::testing::Test {
     }
 
     void show(std::uint32_t output, int width, int height) {
-        fixture.device().setOutputReport(output, {.surface = gpu::Surface{.size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}}, .scale = 2.0F});
+        fixture.device().setOutputReport(output, {.surface = gpu::Surface{.size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}}, .pixelDensity = 2.0F});
         fixture.engine().handleEvent({.type = Event::Type::OutputChanged, .output = output});
         fixture.frames(1);
     }
@@ -83,7 +83,7 @@ TEST_F(AppOutputsServiceTest, AnOutputOfAPluginShowsItsTargetUntilItsOwnerEnds) 
     EXPECT_EQ(shown.state, AppOutputsClient::State::Shown);
     EXPECT_EQ(shown.display, "side-id");
     EXPECT_EQ(shown.size, (math::Vec2{1280.0F, 720.0F}));
-    EXPECT_EQ(shown.scale, 2.0F);
+    EXPECT_EQ(shown.pixelDensity, 2.0F);
     const auto targets = fixture.engine().getClient<graphics::RenderTargetsClient>();
     EXPECT_EQ(targets.describe(outputs.getTarget(output, owner)).width, 1280U);
 

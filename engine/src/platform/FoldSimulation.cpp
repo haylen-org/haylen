@@ -59,8 +59,8 @@ std::string FoldSimulation::readName(const core::Json& object, const char* key, 
     return name.is_string() ? name.get<std::string>() : name.dump();
 }
 
-Fold FoldSimulation::getFold(math::Vec2 framebuffer, float dpiScale) const noexcept {
-    const float width = hinge * dpiScale;
+Fold FoldSimulation::getFold(math::Vec2 framebuffer, float pixelDensity) const noexcept {
+    const float width = hinge * pixelDensity;
     Fold fold{.axis = axis, .state = state, .separating = state == Fold::State::HalfOpened || hinge > 0.0F, .occluding = hinge > 0.0F};
     if (axis == Fold::Axis::Vertical) {
         fold.bounds = {(framebuffer.x - width) / 2.0F, 0.0F, width, framebuffer.y};

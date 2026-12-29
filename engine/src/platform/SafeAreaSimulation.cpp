@@ -45,9 +45,9 @@ SafeAreaSimulation SafeAreaSimulation::fromJson(const core::Json& value) {
     return simulation;
 }
 
-math::Insets SafeAreaSimulation::getInsets(math::Vec2 framebuffer, float dpiScale) const noexcept {
+math::Insets SafeAreaSimulation::getInsets(math::Vec2 framebuffer, float pixelDensity) const noexcept {
     if (!device) {
-        return {.left = insets.left * dpiScale, .top = insets.top * dpiScale, .right = insets.right * dpiScale, .bottom = insets.bottom * dpiScale};
+        return {.left = insets.left * pixelDensity, .top = insets.top * pixelDensity, .right = insets.right * pixelDensity, .bottom = insets.bottom * pixelDensity};
     }
 
     // The device turns with the window, so its insets keep their share of the screen along each axis.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `44234a2598a15b30fc6ae966a07c3fe8ff274b8262593c18228a0e6c226cd8df`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f306967b9b5c024adb180a03166635d1d5efc7deabcf087c9221d79f6964390b`.
 #pragma once
 
 #include <array>
@@ -110,8 +110,8 @@ class AppOutputsClientBinding final {
         lua_setfield(L, -2, "display");
         haylen::lua::Stack::push(L, value.size);
         lua_setfield(L, -2, "size");
-        haylen::lua::Stack::push(L, value.scale);
-        lua_setfield(L, -2, "scale");
+        haylen::lua::Stack::push(L, value.pixelDensity);
+        lua_setfield(L, -2, "pixelDensity");
         haylen::lua::Stack::push(L, value.workArea);
         lua_setfield(L, -2, "workArea");
     }

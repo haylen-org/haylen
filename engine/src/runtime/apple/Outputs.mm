@@ -89,7 +89,7 @@ void Outputs::resize(std::uint32_t number) {
     }
 
     entry.report.surface->size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height};
-    entry.report.scale = static_cast<float>(scale);
+    entry.report.pixelDensity = static_cast<float>(scale);
     announce(number);
 }
 

@@ -70,8 +70,8 @@ class Output final {
     }
 
     // The pixels in a point of the display.
-    [[nodiscard]] float getScale() const noexcept {
-        return scale;
+    [[nodiscard]] float getPixelDensity() const noexcept {
+        return pixelDensity;
     }
 
     [[nodiscard]] math::Color getClearColor() const noexcept {
@@ -109,7 +109,7 @@ class Output final {
     State state = State::Opening;
     Ending ending = Ending::App;
     graphics::RenderTarget target;
-    float scale = 1.0F;
+    float pixelDensity = 1.0F;
     math::Color clearColor;
     int surface = 0;
     math::Vec2 surfaceSize;

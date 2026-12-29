@@ -131,7 +131,7 @@ void Outputs::refresh(std::uint32_t number) {
         return;
     }
 
-    show(*output, *report.surface, report.scale, report.placed);
+    show(*output, *report.surface, report.pixelDensity, report.placed);
 }
 
 // A display leaves the list when the platform no longer shows the desktop on it, whether it was unplugged or turned off, so its output ends however the platform reported the change. The loop walks a snapshot, since each ending shortens the list and runs the listeners of the app.
@@ -164,11 +164,11 @@ void Outputs::showProvided(Output& output) {
         return;
     }
 
-    show(output, provided->surface, provided->display.scale, true);
+    show(output, provided->surface, provided->display.pixelDensity, true);
 }
 
 // A GPU device that draws into no surface beyond the window ends the output, since nothing can show it. The platform prepares the surface of a display that a plugin provides for the device first.
-void Outputs::show(Output& output, const gpu::Surface& surface, float scale, bool placed) {
+void Outputs::show(Output& output, const gpu::Surface& surface, float pixelDensity, bool placed) {
     // The surfaces come back with the GPU device that replaces a lost one.
     gpu::Device& gpu = graphics.getGpu();
     if (gpu.isLost()) {
@@ -193,23 +193,23 @@ void Outputs::show(Output& output, const gpu::Surface& surface, float scale, boo
 
     const bool resized = size != output.surfaceSize;
     output.surfaceSize = size;
-    output.scale = scale;
+    output.pixelDensity = pixelDensity;
 
     // An output that comes back at its size keeps its target, so the picture that the app drew shows again.
     if (!output.target.isValid() || output.target.getSize() != size) {
         output.target = graphics.createRenderTarget(surface.size.width, surface.size.height);
     }
 
-    // An output whose window has not reached its place draws into it, which a window system may need before it places the window, and announces nothing until the window got there, so `outputShown` carries the size and the scale of the output on its display.
+    // An output whose window has not reached its place draws into it, which a window system may need before it places the window, and announces nothing until the window got there, so `outputShown` carries the size and the pixel density of the output on its display.
     if (!placed) {
         return;
     }
 
     const Output::State previous = std::exchange(output.state, Output::State::Shown);
     if (previous != Output::State::Shown) {
-        events.emit(OutputShown{.output = share(output), .display = output.displayId, .width = surface.size.width, .height = surface.size.height, .scale = scale});
+        events.emit(OutputShown{.output = share(output), .display = output.displayId, .width = surface.size.width, .height = surface.size.height, .pixelDensity = pixelDensity});
     } else if (resized) {
-        events.emit(OutputResized{.output = share(output), .display = output.displayId, .width = surface.size.width, .height = surface.size.height, .scale = scale});
+        events.emit(OutputResized{.output = share(output), .display = output.displayId, .width = surface.size.width, .height = surface.size.height, .pixelDensity = pixelDensity});
     }
 }
 

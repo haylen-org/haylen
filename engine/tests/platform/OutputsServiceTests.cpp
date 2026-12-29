@@ -39,8 +39,8 @@ class OutputsServiceTest : public ::testing::Test {
 
     [[nodiscard]] static std::vector<Display> twoDisplays() {
         return {
-            {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1080.0F}, .scale = 1.0F, .refreshRate = 60.0F, .primary = true},
-            {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .workArea = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .scale = 1.0F, .refreshRate = 60.0F},
+            {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1080.0F}, .pixelDensity = 1.0F, .refreshRate = 60.0F, .primary = true},
+            {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .workArea = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .pixelDensity = 1.0F, .refreshRate = 60.0F},
         };
     }
 
@@ -54,7 +54,7 @@ class OutputsServiceTest : public ::testing::Test {
     OutputsService service{{
         .open = [this](std::uint32_t number, std::string_view display, const Output::Options& options) { opened.push_back({.number = number, .display = std::string(display), .options = options}); return refusal; },
         .close = [this](std::uint32_t number) { closed.push_back(number); },
-        .report = [](std::uint32_t) { return OutputReport{.surface = makeSurface(), .scale = 2.0F, .placed = false}; },
+        .report = [](std::uint32_t) { return OutputReport{.surface = makeSurface(), .pixelDensity = 2.0F, .placed = false}; },
         .prepare = [](std::uint32_t, const gpu::Surface& native) { gpu::Surface prepared = native; prepared.kind = gpu::SurfaceKind::Gl; return prepared; },
         .release = [this](std::uint32_t number) { released.push_back(number); },
         .externalDisplays = [this](bool value) { externalDisplays = value; }}};
@@ -88,7 +88,7 @@ TEST_F(OutputsServiceTest, HandsTheOutputsOfAPlatformThroughTheContract) {
     EXPECT_EQ(report.surface->sampleCount, 4);
     EXPECT_FALSE(report.surface->vsync);
     EXPECT_TRUE(report.surface->transparent);
-    EXPECT_EQ(report.scale, 2.0F);
+    EXPECT_EQ(report.pixelDensity, 2.0F);
     EXPECT_FALSE(report.placed);
     EXPECT_EQ(closed, (std::vector<std::uint32_t>{3}));
     EXPECT_EQ(externalDisplays, std::optional(true));

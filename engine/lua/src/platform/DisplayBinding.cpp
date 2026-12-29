@@ -32,8 +32,8 @@ void DisplayBinding::pushDisplay(lua_State* L, const haylen::platform::Display& 
     lua_setfield(L, -2, "bounds");
     lua::Stack::push(L, display.workArea);
     lua_setfield(L, -2, "workArea");
-    lua::Stack::push(L, display.scale);
-    lua_setfield(L, -2, "scale");
+    lua::Stack::push(L, display.pixelDensity);
+    lua_setfield(L, -2, "pixelDensity");
     lua::Stack::push(L, display.refreshRate);
     lua_setfield(L, -2, "refreshRate");
     lua::Stack::push(L, display.headroom);
@@ -62,8 +62,8 @@ void DisplayBinding::pushDisplay(lua_State* L, const haylen::platform::Display& 
         lua_setfield(L, -2, "height");
         lua::Stack::push(L, mode.refreshRate);
         lua_setfield(L, -2, "refreshRate");
-        lua::Stack::push(L, mode.scale);
-        lua_setfield(L, -2, "scale");
+        lua::Stack::push(L, mode.pixelDensity);
+        lua_setfield(L, -2, "pixelDensity");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 

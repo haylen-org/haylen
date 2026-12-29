@@ -41,7 +41,7 @@ void ReturnHoldPlugin::start(core::Engine& engine) {
     // clang-format off
     listeners.add(engine.getService<input::Input>().listen([this, &engine](const platform::Event& event) {
         if (engine.isLaunched()) {
-            hold.handleEvent(event, engine.getWindow().getDpiScale());
+            hold.handleEvent(event, engine.getWindow().getPixelDensity());
         }
     }, getLifetime()));
     // clang-format on
@@ -87,7 +87,7 @@ void ReturnHoldPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
-    const float unit = engine.getWindow().getDpiScale() / viewport.getPixelsPerUnit().y;
+    const float unit = engine.getWindow().getPixelDensity() / viewport.getPixelsPerUnit().y;
     const math::Rect2D safe = viewport.getSafeRect();
     const float width = std::min(kWidth * unit, safe.width - 2.0F * kMargin * unit);
     const math::Rect2D panel{safe.x + (safe.width - width) * 0.5F, safe.y + kMargin * unit, width, kHeight * unit};

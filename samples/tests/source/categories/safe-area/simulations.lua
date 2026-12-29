@@ -101,7 +101,7 @@ end
 -- Returns the insets of the safe area in window points: top, right, bottom and left.
 function Simulations.points()
     local top, right, bottom, left = areas.insets()
-    local points = viewport.pixelsPerUnit() / window.dpiScale()
+    local points = viewport.pixelsPerUnit() / window.pixelDensity()
     return {top = math.floor(top * points + 0.5), right = math.floor(right * points + 0.5), bottom = math.floor(bottom * points + 0.5), left = math.floor(left * points + 0.5)}
 end
 

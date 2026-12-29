@@ -1052,7 +1052,7 @@ void DebugPlugin::drawLabels(core::Engine& engine) {
 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getService<text::FontLibrary>().getEngineFont();
-    const float unit = engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
+    const float unit = engine.getWindow().getPixelDensity() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
     const float padding = kLabelPadding * unit;
     canvas.begin({.order = std::numeric_limits<int>::max()});
     for (const Label& label : labels) {

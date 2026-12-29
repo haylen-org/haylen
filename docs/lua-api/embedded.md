@@ -15,7 +15,7 @@ Makes an [`EmbeddedRuntime`](#embeddedruntime) for the app package at a path of 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `width`, `height` | number | `640`, `360` | The size of the surface of the app in points, which the app sees as the size of its window. |
-| `density` | number | `1` | The pixels in each point of the surface. The texture holds `width * density` by `height * density` pixels, up to 8192 on each side. |
+| `pixelDensity` | number | `1` | The pixels in each point of the surface. The texture holds `width * pixelDensity` by `height * pixelDensity` pixels, up to 8192 on each side. |
 | `safeArea` | table | `{left = 0, top = 0, right = 0, bottom = 0}` | The insets of the safe area of the surface in points, which the app reads as the safe area of its window. |
 | `arguments` | list of strings | `{}` | The launch arguments of the app, which it reads with `haylen.launchArguments()`. |
 | `nativeAccess` | boolean | `false` | Whether the app reaches native code through `ffi`, `process` and `haylen.native`. It does only when the app around it reaches native code too. |
@@ -30,7 +30,7 @@ Makes an [`EmbeddedRuntime`](#embeddedruntime) for the app package at a path of 
 local embedded = require('haylen.embedded')
 local storage = require('haylen.storage')
 
-local preview = embedded.newRuntime(storage.root() .. '/projects/racer', {width = 360, height = 640, density = 2, owner = self})
+local preview = embedded.newRuntime(storage.root() .. '/projects/racer', {width = 360, height = 640, pixelDensity = 2, owner = self})
 preview:start()
 ```
 
@@ -97,7 +97,7 @@ An `EmbeddedRuntime` is an app that runs inside the app, which [`embedded.newRun
 | `destroyed` | boolean | read | Whether [`runtime:destroy()`](#runtimedestroy) ran. |
 | `texture` | Texture or `nil` | read | The texture that the app draws into, which keeps the last frame of the app while it is stopped, and `nil` once the app was destroyed. A resize gives it a new texture. |
 | `width`, `height` | number | read | The size of the surface in points. |
-| `density` | number | read | The pixels in each point of the surface. |
+| `pixelDensity` | number | read | The pixels in each point of the surface. |
 | `safeArea` | table | read | The insets of the safe area of the surface in points, `{left, top, right, bottom}`. |
 | `exitStatus` | integer | read | The status that the app quit with, or `0` before it quits. |
 | `title` | string | read | The title that the app gives its window, which the app around it shows where it names the app. |
@@ -114,7 +114,7 @@ local embedded = require('haylen.embedded')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local preview = embedded.newRuntime('/projects/racer', {width = 320, height = 180, density = 2})
+local preview = embedded.newRuntime('/projects/racer', {width = 320, height = 180, pixelDensity = 2})
 preview:start()
 
 scene.push({
@@ -181,7 +181,7 @@ runtime:destroy()
 
 ### runtime:resize(width, height, options)
 
-Gives the surface a new size in points, and with the options `density` and `safeArea` a new density and safe area, which keep their values when the options leave them out. The app hears that its window resized in its next frame and draws into a new texture of the new size.
+Gives the surface a new size in points, and with the options `pixelDensity` and `safeArea` a new pixel density and safe area, which keep their values when the options leave them out. The app hears that its window resized in its next frame and draws into a new texture of the new size.
 
 ```lua
 local events = require('haylen.events')
@@ -190,7 +190,7 @@ local window = require('haylen.window')
 
 events.on('windowResized', function()
     local area = viewport.visibleRect()
-    runtime:resize(area.width / 2, area.height, {density = window.dpiScale()})
+    runtime:resize(area.width / 2, area.height, {pixelDensity = window.pixelDensity()})
 end, {owner = self})
 ```
 
@@ -355,8 +355,8 @@ runtime:start()
 | `Unknown option "<key>".` | The options of `embedded.newRuntime`, `embedded.on`, `runtime:resize`, `runtime:captureAsync`, `runtime:playAsync`, `runtime:runCommandAsync` or `runtime:on` hold another key. |
 | `No app package is at "<path>". Name a folder or a zip file that holds "haylen.json".` | The path of `embedded.newRuntime` names nothing. |
 | `The development server "<address>" is not an address that starts with "ws://" or "wss://".` | The option `developmentServer` of `embedded.newRuntime` names another kind of address. |
-| `An embedded app needs a size and a density that are positive numbers.` | A size or a density of `embedded.newRuntime` or `runtime:resize` is zero, negative or not finite. |
-| `The surface of an embedded app is <width> by <height> pixels. Give it a size whose sides in pixels run from 1 to 8192.` | The size times the density makes a surface larger than a texture of the app holds. |
+| `An embedded app needs a size and a pixel density that are positive numbers.` | A size or a pixel density of `embedded.newRuntime` or `runtime:resize` is zero, negative or not finite. |
+| `The surface of an embedded app is <width> by <height> pixels. Give it a size whose sides in pixels run from 1 to 8192.` | The size times the pixel density makes a surface larger than a texture of the app holds. |
 | `The execution budget of an embedded app must be from 0.1 to 600 seconds.` | The option `executionBudget` is out of range. |
 | `The memory budget of an embedded app must be from 16 to 4096 megabytes.` | The option `memoryBudget` is out of range. |
 | `The mixer of the app has no bus "<bus>" for the sound of the embedded app. Name a bus that the app made, such as "master".` | The option `bus` names a bus that the mixer does not have. |
@@ -370,7 +370,7 @@ runtime:start()
 | `The embedded app does not run, so it plays no recording. Start it first.` | The method `runtime:playAsync` ran while the app does not run. |
 | `The embedded app plays a recording already. Stop it before playing another one.` | The method `runtime:playAsync` ran while a recording plays. |
 | `The embedded app records its input, so it plays no recording. End the recording first.` | The method `runtime:playAsync` ran while the app records. |
-| `The recording was made on a surface of <width> by <height> pixels, and the surface of the embedded app is <width> by <height>. Give the app the size and the density of the recording.` | The recording of `runtime:playAsync` comes from another size. |
+| `The recording was made on a surface of <width> by <height> pixels, and the surface of the embedded app is <width> by <height>. Give the app the size and the pixel density of the recording.` | The recording of `runtime:playAsync` comes from another size. |
 | `The recording of an embedded app was made by another version of Haylen. Record the run again.` | The bytes of `embedded.loadRecording` hold another format. |
 | `The embedded app does not run, so its console runs no line. Start it first.` | The method `runtime:runCommandAsync` ran while the app does not run. |
 | `The embedded app was destroyed, so it runs no more. Make another one.` | A method ran after `runtime:destroy`. |

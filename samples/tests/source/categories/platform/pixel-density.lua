@@ -15,7 +15,7 @@ PixelDensity.code = [[
 window.setMaxPixelDensity(1.5)  -- Fewer pixels for a busy scene.
 window.setMaxPixelDensity(0)    -- Every pixel of the display.
 local width, height = window.framebufferSize()
-print(width, height, window.dpiScale())]]
+print(width, height, window.pixelDensity())]]
 
 function PixelDensity:enter()
     self.previous = window.maxPixelDensity()
@@ -38,7 +38,7 @@ end
 function PixelDensity:update(dt)
     PixelDensity.super.update(self, dt)
     local width, height = window.framebufferSize()
-    local scale = window.dpiScale()
+    local scale = window.pixelDensity()
     local cap = window.maxPixelDensity()
     local limit = cap == 0 and 'every pixel of the display' or string.format('at most %g pixels in each point', cap)
     self:status(string.format('The app draws %s: a framebuffer of %d by %d pixels at %g pixels in each point, for a window of %d by %d points.', limit, width, height, scale, math.floor(width / scale + 0.5), math.floor(height / scale + 0.5)))

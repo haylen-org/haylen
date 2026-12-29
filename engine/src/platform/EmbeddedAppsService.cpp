@@ -94,7 +94,7 @@ void EmbeddedAppsService::setSurface(HaylenHandle app, const EmbeddedAppsClient:
     const std::shared_ptr<EmbeddedRuntime> runtime = find(app);
     const Shape shape = readSurface(surface);
     // clang-format off
-    graphics::DeviceCalls::run([&] { runtime->resize(shape.size, shape.density, shape.safeArea); });
+    graphics::DeviceCalls::run([&] { runtime->resize(shape.size, shape.pixelDensity, shape.safeArea); });
     // clang-format on
 }
 
@@ -131,7 +131,7 @@ EmbeddedAppsClient::State EmbeddedAppsService::getState(HaylenHandle app) {
     return {
         .status = core::ContractEnums::convert<EmbeddedAppsClient::Status>(runtime->getStatus(), "status of an embedded app"),
         .id = runtime->getId(),
-        .surface = {.size = runtime->getSize(), .density = runtime->getDensity(), .safeArea = {.left = area.left, .top = area.top, .right = area.right, .bottom = area.bottom}},
+        .surface = {.size = runtime->getSize(), .pixelDensity = runtime->getPixelDensity(), .safeArea = {.left = area.left, .top = area.top, .right = area.right, .bottom = area.bottom}},
         .focused = runtime->isFocused(),
         .exitStatus = runtime->getExitStatus(),
         .title = requests.title,
@@ -172,7 +172,7 @@ std::shared_ptr<io::Package> EmbeddedAppsService::openPackage(const EmbeddedApps
 // A time that no budget takes becomes 0, which the runtime refuses with the times that it takes.
 EmbeddedRuntime::Options EmbeddedAppsService::readOptions(const EmbeddedAppsClient::Options& options) {
     const Shape shape = readSurface(options.surface);
-    EmbeddedRuntime::Options settings{.size = shape.size, .density = shape.density, .safeArea = shape.safeArea, .nativeAccess = options.nativeAccess, .developmentServer = std::string(options.developmentServer)};
+    EmbeddedRuntime::Options settings{.size = shape.size, .pixelDensity = shape.pixelDensity, .safeArea = shape.safeArea, .nativeAccess = options.nativeAccess, .developmentServer = std::string(options.developmentServer)};
     for (const HaylenString& argument : options.arguments) {
         settings.arguments.emplace_back(core::ContractValues::fromC(argument));
     }
@@ -202,7 +202,7 @@ EmbeddedRuntime::Options EmbeddedAppsService::readOptions(const EmbeddedAppsClie
 EmbeddedAppsService::Shape EmbeddedAppsService::readSurface(const EmbeddedAppsClient::Surface& surface) noexcept {
     const bool sized = surface.size.x != 0.0F || surface.size.y != 0.0F;
     const EdgeInsets& area = surface.safeArea;
-    return {.size = sized ? surface.size : kDefaultSize, .density = surface.density != 0.0F ? surface.density : 1.0F, .safeArea = {area.left, area.top, area.right, area.bottom}};
+    return {.size = sized ? surface.size : kDefaultSize, .pixelDensity = surface.pixelDensity != 0.0F ? surface.pixelDensity : 1.0F, .safeArea = {area.left, area.top, area.right, area.bottom}};
 }
 
 void EmbeddedAppsService::follow(const std::shared_ptr<App>& app) {

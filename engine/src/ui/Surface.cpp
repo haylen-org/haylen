@@ -73,7 +73,7 @@ math::Vec2 Surface::getPixelSize() const noexcept {
 }
 
 float Surface::getScale() const noexcept {
-    return output ? output->getScale() : options.scale;
+    return output ? output->getPixelDensity() : options.scale;
 }
 
 math::Vec2 Surface::getSize() const noexcept {

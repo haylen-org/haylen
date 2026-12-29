@@ -26,8 +26,8 @@ class DisplayTest : public ::testing::Test {
     // A primary display with a menu bar and a slower one to its right.
     [[nodiscard]] static std::vector<haylen::platform::Display> twoDisplays() {
         return {
-            {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 25.0F, 1920.0F, 1055.0F}, .scale = 2.0F, .refreshRate = 120.0F, .headroom = 4.0F, .primary = true, .modes = {{.width = 3840, .height = 2160, .refreshRate = 120.0F, .scale = 2.0F}}},
-            {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .workArea = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .scale = 1.0F, .refreshRate = 60.0F, .modes = {{.width = 1280, .height = 1024, .refreshRate = 60.0F}, {.width = 1024, .height = 768, .refreshRate = 75.0F}}},
+            {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 25.0F, 1920.0F, 1055.0F}, .pixelDensity = 2.0F, .refreshRate = 120.0F, .headroom = 4.0F, .primary = true, .modes = {{.width = 3840, .height = 2160, .refreshRate = 120.0F, .pixelDensity = 2.0F}}},
+            {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .workArea = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .pixelDensity = 1.0F, .refreshRate = 60.0F, .modes = {{.width = 1280, .height = 1024, .refreshRate = 60.0F}, {.width = 1024, .height = 768, .refreshRate = 75.0F}}},
         };
     }
 
@@ -47,7 +47,7 @@ class DisplayTest : public ::testing::Test {
     }
 
     static void report(test::LuaFixture& fixture, int width, int height) {
-        fixture.device().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}}, .scale = 1.0F});
+        fixture.device().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}}, .pixelDensity = 1.0F});
         fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 1});
     }
 };
@@ -57,8 +57,8 @@ TEST_F(DisplayTest, ListsTheDisplaysWithTheirModes) {
     fixture.device().setDisplays(twoDisplays());
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.runLua("display = require('haylen.display') window = require('haylen.window')");
-    EXPECT_EQ(fixture.lua("local all = display.list() return #all .. ' ' .. all[1].id .. ' ' .. all[1].name .. ' ' .. tostring(all[1].workArea) .. ' ' .. all[1].scale .. ' ' .. all[1].refreshRate .. ' ' .. all[1].headroom .. ' ' .. all[2].headroom .. ' ' .. tostring(all[1].primary)"), "2 main-id main Rect2D(0.0, 25.0, 1920.0, 1055.0) 2.0 120.0 4.0 1.0 true");
-    EXPECT_EQ(fixture.lua("local side = display.list()[2] return tostring(side.bounds) .. ' ' .. tostring(side.primary) .. ' ' .. #side.modes .. ' ' .. side.modes[2].width .. 'x' .. side.modes[2].height .. ' ' .. side.modes[2].refreshRate .. ' ' .. side.modes[2].scale"), "Rect2D(1920.0, 0.0, 1280.0, 1024.0) false 2 1024x768 75.0 1.0");
+    EXPECT_EQ(fixture.lua("local all = display.list() return #all .. ' ' .. all[1].id .. ' ' .. all[1].name .. ' ' .. tostring(all[1].workArea) .. ' ' .. all[1].pixelDensity .. ' ' .. all[1].refreshRate .. ' ' .. all[1].headroom .. ' ' .. all[2].headroom .. ' ' .. tostring(all[1].primary)"), "2 main-id main Rect2D(0.0, 25.0, 1920.0, 1055.0) 2.0 120.0 4.0 1.0 true");
+    EXPECT_EQ(fixture.lua("local side = display.list()[2] return tostring(side.bounds) .. ' ' .. tostring(side.primary) .. ' ' .. #side.modes .. ' ' .. side.modes[2].width .. 'x' .. side.modes[2].height .. ' ' .. side.modes[2].refreshRate .. ' ' .. side.modes[2].pixelDensity"), "Rect2D(1920.0, 0.0, 1280.0, 1024.0) false 2 1024x768 75.0 1.0");
 
     // The display of the window holds most of it, and a window placed by the id of a display lands there.
     EXPECT_EQ(fixture.lua("return display.current().id"), "main-id");
@@ -213,17 +213,17 @@ TEST_F(DisplayTest, GoesFullscreenOnAChosenDisplayInAChosenMode) {
 TEST_F(DisplayTest, AnnouncesAnOutputOnceItsWindowReachedItsPlace) {
     test::LuaFixture fixture;
     openOutput(fixture);
-    fixture.device().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = 2560, .height = 1440, .windowWidth = 2560, .windowHeight = 1440}}, .scale = 2.0F, .placed = false});
+    fixture.device().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = 2560, .height = 1440, .windowWidth = 2560, .windowHeight = 1440}}, .pixelDensity = 2.0F, .placed = false});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 1});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return output.state .. ' ' .. tostring(output.shown) .. ' ' .. table.concat(heard, ', ')"), "opening false ");
     const std::vector<haylen::gpu::NullDevice::PassRecord>& passes = fixture.device().getGpu().getLastFrame().passes;
     EXPECT_NE(std::ranges::find_if(passes, [](const haylen::gpu::NullDevice::PassRecord& pass) { return pass.surface == 1; }), passes.end());
 
-    fixture.device().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = 1920, .height = 1080, .windowWidth = 1920, .windowHeight = 1080}}, .scale = 1.0F});
+    fixture.device().setOutputReport(1, {.surface = haylen::gpu::Surface{.size = {.width = 1920, .height = 1080, .windowWidth = 1920, .windowHeight = 1080}}, .pixelDensity = 1.0F});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::OutputChanged, .output = 1});
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.width .. 'x' .. output.height .. ' ' .. output.scale .. ' ' .. table.concat(heard, ', ')"), "shown 1920x1080 1.0 outputShown 1920");
+    EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.width .. 'x' .. output.height .. ' ' .. output.pixelDensity .. ' ' .. table.concat(heard, ', ')"), "shown 1920x1080 1.0 outputShown 1920");
 }
 
 TEST_F(DisplayTest, ShowsAnOutputOnAnotherDisplay) {
@@ -281,7 +281,7 @@ TEST_F(DisplayTest, ShowsAnOutputOnAnotherDisplay) {
 TEST_F(DisplayTest, ShowsAnOutputOnADisplayOfAPlugin) {
     test::LuaFixture fixture;
     fixture.frames(1);
-    haylen::platform::Display car{.id = "maps.car", .name = "Car", .bounds = {0.0F, 0.0F, 800.0F, 480.0F}, .workArea = {300.0F, 0.0F, 500.0F, 480.0F}, .scale = 2.0F};
+    haylen::platform::Display car{.id = "maps.car", .name = "Car", .bounds = {0.0F, 0.0F, 800.0F, 480.0F}, .workArea = {300.0F, 0.0F, 500.0F, 480.0F}, .pixelDensity = 2.0F};
     car.plugin = "maps";
     car.appearance = haylen::platform::Theme::Dark;
     haylen::gpu::Surface surface;

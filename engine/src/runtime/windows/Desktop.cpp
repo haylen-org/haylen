@@ -174,7 +174,7 @@ std::vector<Display::Mode> Desktop::getModes(const wchar_t* device, float scale)
     DEVMODEW mode{};
     mode.dmSize = sizeof(mode);
     for (DWORD index = 0; EnumDisplaySettingsW(device, index, &mode) != FALSE; ++index) {
-        const Display::Mode found{.width = static_cast<int>(mode.dmPelsWidth), .height = static_cast<int>(mode.dmPelsHeight), .refreshRate = static_cast<float>(mode.dmDisplayFrequency), .scale = scale};
+        const Display::Mode found{.width = static_cast<int>(mode.dmPelsWidth), .height = static_cast<int>(mode.dmPelsHeight), .refreshRate = static_cast<float>(mode.dmDisplayFrequency), .pixelDensity = scale};
         if (mode.dmBitsPerPel >= 24 && std::ranges::find(modes, found) == modes.end()) {
             modes.push_back(found);
         }
@@ -201,7 +201,7 @@ BOOL CALLBACK Desktop::addDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM list) {
         const auto toPoints = [scale](const RECT& area) { return math::Rect2D{static_cast<float>(area.left) / scale, static_cast<float>(area.top) / scale, static_cast<float>(area.right - area.left) / scale, static_cast<float>(area.bottom - area.top) / scale}; };
         Identity identity = identify(info.szDevice);
         const float monitorScale = getScale(monitor);
-        found.displays.push_back({.id = std::move(identity.id), .name = std::move(identity.name), .bounds = toPoints(info.rcMonitor), .workArea = toPoints(info.rcWork), .scale = monitorScale, .refreshRate = rate, .headroom = gpu::DisplayHeadroom::find(monitor), .primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0, .modes = getModes(info.szDevice, monitorScale)});
+        found.displays.push_back({.id = std::move(identity.id), .name = std::move(identity.name), .bounds = toPoints(info.rcMonitor), .workArea = toPoints(info.rcWork), .pixelDensity = monitorScale, .refreshRate = rate, .headroom = gpu::DisplayHeadroom::find(monitor), .primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0, .modes = getModes(info.szDevice, monitorScale)});
         return TRUE;
     });
     // clang-format on

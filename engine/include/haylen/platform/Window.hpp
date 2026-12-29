@@ -125,7 +125,7 @@ class Window {
     [[nodiscard]] static std::string_view mouseModeName(MouseMode value) noexcept;
 
     [[nodiscard]] virtual math::Vec2 getFramebufferSize() const noexcept = 0;
-    [[nodiscard]] virtual float getDpiScale() const noexcept = 0;
+    [[nodiscard]] virtual float getPixelDensity() const noexcept = 0;
     [[nodiscard]] virtual bool isFullscreen() const noexcept = 0;
 
     // Sets the fullscreen of the app: leaves fullscreen, or covers the display of the window at the mode that the desktop runs in. The callback runs exactly once on the frame thread, during the call or at a later frame, with `Granted` once the window is fullscreen or left it, or `Denied` or `Unsupported` with the sentence that says why, such as a browser that goes fullscreen only shortly after an input of the person. A newer change replaces one that the window has not finished, which answers `Denied`, as does a change that the window closes before. An empty callback means that the caller does not want the answer, which then reaches nobody. The end of the owner drops the answer alone, and the window keeps what it was asked for. While a request of another owner decides fullscreen, the window keeps the value of the request and answers `Denied`, and takes the value of the app once no request lasts.

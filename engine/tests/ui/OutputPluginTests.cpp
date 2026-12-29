@@ -45,13 +45,13 @@ TEST_F(OutputPluginTest, ShowsItsGuiOnTheScreenThatConnectsAndHearsItsPresses) {
     frames(1);
     getFixture().device().setAccessibilityTreeWanted(true);
     getFixture().device().setDisplays({
-        {.id = "headless", .name = "headless", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1040.0F}, .scale = 1.0F, .refreshRate = 60.0F, .primary = true},
-        {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1600.0F, 900.0F}, .workArea = {1920.0F, 0.0F, 1600.0F, 900.0F}, .scale = 2.0F, .refreshRate = 60.0F},
+        {.id = "headless", .name = "headless", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1040.0F}, .pixelDensity = 1.0F, .refreshRate = 60.0F, .primary = true},
+        {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1600.0F, 900.0F}, .workArea = {1920.0F, 0.0F, 1600.0F, 900.0F}, .pixelDensity = 2.0F, .refreshRate = 60.0F},
     });
     getEngine().handleEvent({.type = platform::Event::Type::DisplaysChanged});
     ASSERT_EQ(getEngine().getOutputs().getAll().size(), 1U);
     const std::uint32_t output = getEngine().getOutputs().getAll().front()->getId();
-    getFixture().device().setOutputReport(output, {.surface = gpu::Surface{.size = {.width = 1600, .height = 900, .windowWidth = 1600, .windowHeight = 900}}, .scale = 2.0F});
+    getFixture().device().setOutputReport(output, {.surface = gpu::Surface{.size = {.width = 1600, .height = 900, .windowWidth = 1600, .windowHeight = 900}}, .pixelDensity = 2.0F});
     getEngine().handleEvent({.type = platform::Event::Type::OutputChanged, .output = output});
     frames(3);
     EXPECT_TRUE(find(output, "0").has_value());

@@ -258,7 +258,7 @@ end
 
 -- Returns the size of the names in units of the map, which grows where the screen is small.
 function Stage:letterSize()
-    return math.max(Stage.letters, Stage.points * window.dpiScale() / (viewport.pixelsPerUnit() * self.camera.zoom.x))
+    return math.max(Stage.letters, Stage.points * window.pixelDensity() / (viewport.pixelsPerUnit() * self.camera.zoom.x))
 end
 
 function Stage:drawLabel(slot, size)

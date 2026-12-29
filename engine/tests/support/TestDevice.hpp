@@ -48,8 +48,8 @@ class TestDevice final : public platform::headless::Device {
     using platform::headless::Device::Device;
 
     // Sets the pixels per window point of the headless screen, as a dense screen would, which the framebuffer keeps unless the pixel density cap lowers it.
-    void setDpiScale(float value) noexcept {
-        dpiScale = value;
+    void setPixelDensity(float value) noexcept {
+        pixelDensity = value;
     }
 
     // The null device of the app that runs, which tests read what the frames did from.

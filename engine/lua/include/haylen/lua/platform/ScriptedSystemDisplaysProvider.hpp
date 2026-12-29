@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8c661a6b20695d6356acc01c76ce992461dc30b3015cea545bda86f940f6bcee`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bfd8a539276dd352205310a54a0104682f89fad06827549581009873d063f356`.
 #pragma once
 
 #include <array>
@@ -148,7 +148,7 @@ class ScriptedSystemDisplaysProvider final : public haylen::platform::SystemDisp
         haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "bounds", [&] { result.bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "workArea", [&] { result.workArea = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pixelDensity", [&] { result.pixelDensity = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "refreshRate", [&] { result.refreshRate = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "headroom", [&] { result.headroom = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "primary", [&] { result.primary = haylen::lua::Stack::read<bool>(L, -1); });
@@ -184,7 +184,7 @@ class ScriptedSystemDisplaysProvider final : public haylen::platform::SystemDisp
         haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "refreshRate", [&] { result.refreshRate = haylen::lua::Stack::read<float>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pixelDensity", [&] { result.pixelDensity = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 

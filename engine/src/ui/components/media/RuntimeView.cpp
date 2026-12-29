@@ -209,7 +209,7 @@ void RuntimeView::resizeApp(Context& context, platform::EmbeddedRuntime& target,
         .bottom = std::max(0.0F, screen.getBottom() - safe.getBottom()) * pointsPerUnit,
     };
 
-    if (target.getSize() != size || target.getDensity() != density || target.getSafeArea() != safeArea) {
+    if (target.getSize() != size || target.getPixelDensity() != density || target.getSafeArea() != safeArea) {
         target.resize(size, density, safeArea);
     }
 }
@@ -256,7 +256,7 @@ void RuntimeView::followFocus(Context& context, const std::shared_ptr<platform::
 
 // The pixels of the surface of the app under a point of the framebuffer, which lies outside the surface while a pointer that pressed the view moves past it.
 math::Vec2 RuntimeView::toSurface(const platform::EmbeddedRuntime& shown, math::Vec2 framebufferPosition) const noexcept {
-    const math::Vec2 pixels = shown.getSize() * shown.getDensity();
+    const math::Vec2 pixels = shown.getSize() * shown.getPixelDensity();
     return (framebufferPosition - placement.getMin()) * pixels / placement.getSize();
 }
 

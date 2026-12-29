@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `87791ccd3d0a10fc408526f728db079657547d93bf24db5460c976af5eac574b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1dda2e2d8e3beadbbe405c93558f3ffa97843be3a09f44f95a7f9e3fbaf608a8`.
 #pragma once
 
 #include <exception>
@@ -115,7 +115,7 @@ class ScriptedAppOutputsProvider final : public haylen::platform::AppOutputsProv
         haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::platform::AppOutputsClient::State>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "display", [&] { result.display = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "size", [&] { result.size = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pixelDensity", [&] { result.pixelDensity = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "workArea", [&] { result.workArea = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
         return result;
     }

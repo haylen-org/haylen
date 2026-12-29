@@ -121,7 +121,7 @@ using haylen::platform::Theme;
         view.contentScaleFactor = scale;
         const CGRect bounds = view.bounds;
         const CGRect free = self.workArea;
-        Display display{.id = self.identifier.UTF8String, .name = title.UTF8String, .bounds = {0.0F, 0.0F, static_cast<float>(bounds.size.width), static_cast<float>(bounds.size.height)}, .workArea = {static_cast<float>(free.origin.x), static_cast<float>(free.origin.y), static_cast<float>(free.size.width), static_cast<float>(free.size.height)}, .scale = static_cast<float>(scale)};
+        Display display{.id = self.identifier.UTF8String, .name = title.UTF8String, .bounds = {0.0F, 0.0F, static_cast<float>(bounds.size.width), static_cast<float>(bounds.size.height)}, .workArea = {static_cast<float>(free.origin.x), static_cast<float>(free.origin.y), static_cast<float>(free.size.width), static_cast<float>(free.size.height)}, .pixelDensity = static_cast<float>(scale)};
         display.plugin = plugin.UTF8String;
         display.refreshRate = [self refreshRate];
         if (style != UIUserInterfaceStyleUnspecified) {

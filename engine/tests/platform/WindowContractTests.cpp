@@ -56,7 +56,7 @@ class WindowContractTest : public ::testing::Test {
             return {1280.0F, 720.0F};
         }
 
-        [[nodiscard]] float getDpiScale() noexcept override {
+        [[nodiscard]] float getPixelDensity() noexcept override {
             return 2.0F;
         }
 
@@ -146,7 +146,7 @@ class WindowContractTest : public ::testing::Test {
 };
 
 TEST_F(WindowContractTest, HandsTheDisplayAndTheModeOfAFullscreenThroughTheContract) {
-    const Display::Mode exclusive{.width = 2560, .height = 1440, .refreshRate = 120.0F, .scale = 2.0F};
+    const Display::Mode exclusive{.width = 2560, .height = 1440, .refreshRate = 120.0F, .pixelDensity = 2.0F};
     const FullscreenTarget target{.display = {.id = "side-id", .bounds = {}, .workArea = {}}, .mode = exclusive};
 
     client.enterFullscreen(ContractWindow::write(target), ContractAnswers::make([this](SystemAnswer value) { heard = value; }));
@@ -192,7 +192,7 @@ TEST_F(WindowContractTest, HandsTheWindowItselfThroughTheContract) {
     EXPECT_EQ(window.title, "Board");
     EXPECT_EQ(window.frameRate, 30);
     EXPECT_EQ(client.getFramebufferSize(), (math::Vec2{1280.0F, 720.0F}));
-    EXPECT_FLOAT_EQ(client.getDpiScale(), 2.0F);
+    EXPECT_FLOAT_EQ(client.getPixelDensity(), 2.0F);
     EXPECT_TRUE(client.canBeTransparent());
 }
 

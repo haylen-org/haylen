@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `83e8c2c82cdf3bb445584b2962c3f917a0e7e6c3b0b5d6c58fc789d80fa2464e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c4e8545473d89fbf5d5b888d3c0a24969c3b9270e62ccba44b5fa5070db5573f`.
 #pragma once
 
 #include <array>
@@ -160,8 +160,8 @@ class OutputsClientBinding final {
         lua_setfield(L, -2, "shown");
         pushPlatformGpuSurface(L, value.surface);
         lua_setfield(L, -2, "surface");
-        haylen::lua::Stack::push(L, value.scale);
-        lua_setfield(L, -2, "scale");
+        haylen::lua::Stack::push(L, value.pixelDensity);
+        lua_setfield(L, -2, "pixelDensity");
         haylen::lua::Stack::push(L, value.placed);
         lua_setfield(L, -2, "placed");
     }

@@ -421,7 +421,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
 
     const math::Rect2D visible = viewport.getVisibleRect();
     density = viewport.getPixelsPerUnit() * scale;
-    pointsPerUnit = std::min(density.x, density.y) / window.getDpiScale();
+    pointsPerUnit = std::min(density.x, density.y) / window.getPixelDensity();
     scrollArbiter->setPointsPerUnit(pointsPerUnit);
     origin = visible.getMin();
     framebufferOrigin = viewport.toFramebuffer(origin);

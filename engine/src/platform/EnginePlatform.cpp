@@ -738,7 +738,7 @@ const std::optional<SafeAreaSimulation>& EnginePlatform::getSafeAreaSimulation()
 std::optional<Fold> EnginePlatform::getFold() const {
     const Window& window = state.window;
     if (foldSimulation) {
-        return foldSimulation->getFold(window.getFramebufferSize(), window.getDpiScale());
+        return foldSimulation->getFold(window.getFramebufferSize(), window.getPixelDensity());
     }
 
     return window.getFold();
@@ -772,7 +772,7 @@ math::Insets EnginePlatform::getSafeAreaInsets() const {
 
     const Window& window = state.window;
     const math::Vec2 framebuffer = window.getFramebufferSize();
-    math::Insets device = safeAreaSimulation ? safeAreaSimulation->getInsets(framebuffer, window.getDpiScale()) : window.getSafeAreaInsets();
+    math::Insets device = safeAreaSimulation ? safeAreaSimulation->getInsets(framebuffer, window.getPixelDensity()) : window.getSafeAreaInsets();
     if (isRound()) {
         device = widen(device, getRoundInsets(framebuffer));
     }

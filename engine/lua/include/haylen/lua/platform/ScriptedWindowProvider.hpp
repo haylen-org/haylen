@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bfcca70b2d655ca97aed082d4b00f7a6ce08dd0f9a0c82364db9b7e65b004ac8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `46a76bc27ba43f552798a3335e9ad76ffc131f805d6bd1f372b12faf79877e94`.
 #pragma once
 
 #include <array>
@@ -36,7 +36,7 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"openFor", "getApi", "hasArea", "getSurface", "isContextLost", "renewContext", "closeSurface", "getFramebufferSize", "getDpiScale", "isFullscreen", "enterFullscreen", "leaveFullscreen", "setTitle", "setCursor", "setMouseMode", "canBeTransparent", "isTakingFrames", "requestClose", "close", "canQuit", "endSplashScreen", "pumpHaltedEvents", "setFocusable", "suspendScreenSaver", "resumeScreenSaver", "setFrameRate", "setVsync", "setMaxPixelDensity"});
+        return nameMissing(L, index, {"openFor", "getApi", "hasArea", "getSurface", "isContextLost", "renewContext", "closeSurface", "getFramebufferSize", "getPixelDensity", "isFullscreen", "enterFullscreen", "leaveFullscreen", "setTitle", "setCursor", "setMouseMode", "canBeTransparent", "isTakingFrames", "requestClose", "close", "canQuit", "endSplashScreen", "pumpHaltedEvents", "setFocusable", "suspendScreenSaver", "resumeScreenSaver", "setFrameRate", "setVsync", "setMaxPixelDensity"});
     }
 
     void openFor(haylen::gpu::Api api) override {
@@ -140,11 +140,11 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
         return result;
     }
 
-    [[nodiscard]] float getDpiScale() noexcept override {
+    [[nodiscard]] float getPixelDensity() noexcept override {
         float result{};
         try {
             // clang-format off
-            runMethod("getDpiScale", [&](lua_State* L) {
+            runMethod("getPixelDensity", [&](lua_State* L) {
                 callMethod(L, 0, 1);
                 result = haylen::lua::Stack::read<float>(L, -1);
             });
@@ -428,8 +428,8 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
         lua_setfield(L, -2, "height");
         haylen::lua::Stack::push(L, value.refreshRate);
         lua_setfield(L, -2, "refreshRate");
-        haylen::lua::Stack::push(L, value.scale);
-        lua_setfield(L, -2, "scale");
+        haylen::lua::Stack::push(L, value.pixelDensity);
+        lua_setfield(L, -2, "pixelDensity");
     }
 
     static void pushPlatformWindowMouseModeOptions(lua_State* L, const haylen::platform::WindowClient::MouseModeOptions& value) {

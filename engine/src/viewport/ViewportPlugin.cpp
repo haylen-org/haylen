@@ -90,7 +90,7 @@ bool ViewportPlugin::map(math::Vec2 framebuffer) {
     const bool otherShape = isWindowOfOtherShape(framebuffer);
     const bool fitting = scaling == ScalingPolicy::Fit || scaling == ScalingPolicy::PixelPerfect;
     const ScalingPolicy policy = otherShape && !fitting ? ScalingPolicy::Fit : scaling;
-    mapping.update(framebuffer, getOrientedDesignSize(framebuffer), policy, safeInsets, engine->getWindow().getDpiScale());
+    mapping.update(framebuffer, getOrientedDesignSize(framebuffer), policy, safeInsets, engine->getWindow().getPixelDensity());
     return otherShape;
 }
 

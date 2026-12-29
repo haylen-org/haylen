@@ -76,7 +76,7 @@ OutputReport Outputs::getReport(std::uint32_t number, const Graphics& graphics) 
     try {
         gpu::Surface surface = entry.drawable != nullptr ? gpu::Surface{.kind = gpu::SurfaceKind::Gl, .gl = entry.drawable.get()} : graphics.describeOutput(*entry.window, entry.width, entry.height, entry.drawable);
         surface.size = {.width = entry.width, .height = entry.height, .windowWidth = entry.width, .windowHeight = entry.height};
-        return {.surface = surface, .scale = entry.scale};
+        return {.surface = surface, .pixelDensity = entry.scale};
     } catch (const std::exception& error) {
         entry.ending = Output::Ending::Unsupported;
         entry.reason = core::ExceptionText::describe(error);

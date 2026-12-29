@@ -7,7 +7,7 @@ namespace haylen::platform {
 
 void EmbeddedWindow::setSurface(math::Vec2 pixels, float density, const math::Insets& insets) noexcept {
     framebuffer = pixels;
-    dpiScale = density;
+    pixelDensity = density;
     safeArea = insets;
 }
 
@@ -15,8 +15,8 @@ math::Vec2 EmbeddedWindow::getFramebufferSize() const noexcept {
     return framebuffer;
 }
 
-float EmbeddedWindow::getDpiScale() const noexcept {
-    return dpiScale;
+float EmbeddedWindow::getPixelDensity() const noexcept {
+    return pixelDensity;
 }
 
 bool EmbeddedWindow::isFullscreen() const noexcept {
@@ -164,7 +164,7 @@ bool EmbeddedWindow::isFocusable() const noexcept {
 void EmbeddedWindow::setFocusable(bool) {}
 
 math::Rect2D EmbeddedWindow::getFrame() const {
-    return {0.0F, 0.0F, framebuffer.x / dpiScale, framebuffer.y / dpiScale};
+    return {0.0F, 0.0F, framebuffer.x / pixelDensity, framebuffer.y / pixelDensity};
 }
 
 void EmbeddedWindow::setFrame(const math::Rect2D&) {}

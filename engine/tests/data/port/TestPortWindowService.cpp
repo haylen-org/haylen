@@ -42,7 +42,7 @@ math::Vec2 TestPortWindowService::getFramebufferSize() noexcept {
     return {static_cast<float>(size.width), static_cast<float>(size.height)};
 }
 
-float TestPortWindowService::getDpiScale() noexcept {
+float TestPortWindowService::getPixelDensity() noexcept {
     return PixelDensityCap::getShare(runtime.getWindow().getSurfaceSize());
 }
 

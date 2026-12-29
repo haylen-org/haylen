@@ -136,7 +136,7 @@ class Device : public NativeWindow {
     // The size of the drawable and of the window, which the pixel density cap may shrink.
     [[nodiscard]] gpu::Surface::Size getSurfaceSize() const noexcept;
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept;
-    [[nodiscard]] float getDpiScale() const noexcept;
+    [[nodiscard]] float getPixelDensity() const noexcept;
 
     // Resizes the window in pixels, whose drawable the pixel density cap may shrink, and tells the app, as a window that the person resizes does.
     void resize(math::Vec2 size);
@@ -243,7 +243,7 @@ class Device : public NativeWindow {
         return getFramebufferSize();
     }
     [[nodiscard]] float queryScale() const noexcept override {
-        return dpiScale;
+        return pixelDensity;
     }
 
     // Provides a service of the device, which outlives the process that provides it.
@@ -300,7 +300,7 @@ class Device : public NativeWindow {
     int sampleCount = 1;
     bool transparencySupported = false;
     math::Vec2 windowSize;
-    float dpiScale = 1.0F;
+    float pixelDensity = 1.0F;
     float maxPixelDensity = 0.0F;
     bool vsync = true;
     bool fullscreen = false;
@@ -354,7 +354,7 @@ class Device : public NativeWindow {
     std::string clipboard;
 
     // The desktop is one 1920 by 1080 display at 60 frames per second whose work area leaves a 40 point taskbar at the bottom, with the window at the top left corner of it.
-    std::vector<Display> displays{{.id = "headless", .name = "headless", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1040.0F}, .scale = 1.0F, .refreshRate = 60.0F, .primary = true, .modes = {{.width = 1920, .height = 1080, .refreshRate = 60.0F, .scale = 1.0F}, {.width = 1280, .height = 720, .refreshRate = 60.0F, .scale = 1.0F}}}};
+    std::vector<Display> displays{{.id = "headless", .name = "headless", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1040.0F}, .pixelDensity = 1.0F, .refreshRate = 60.0F, .primary = true, .modes = {{.width = 1920, .height = 1080, .refreshRate = 60.0F, .pixelDensity = 1.0F}, {.width = 1280, .height = 720, .refreshRate = 60.0F, .pixelDensity = 1.0F}}}};
     bool unlistedDisplays = false;
     SystemAnswer everyScreenAnswer{.state = SystemAnswer::State::Granted};
     bool externalDisplays = false;

@@ -27,7 +27,7 @@ void PluginDisplays::add(JNIEnv& env, std::string id, std::string plugin, std::s
     }
 
     const math::Rect2D bounds{0.0F, 0.0F, static_cast<float>(width) / density, static_cast<float>(height) / density};
-    Entry entry{.window = ANativeWindow_fromSurface(&env, surface), .display = {.id = id, .name = std::move(title), .bounds = bounds, .workArea = bounds, .scale = density}, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}};
+    Entry entry{.window = ANativeWindow_fromSurface(&env, surface), .display = {.id = id, .name = std::move(title), .bounds = bounds, .workArea = bounds, .pixelDensity = density}, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}};
     entry.display.plugin = std::move(plugin);
     gpu::Surface native{.kind = gpu::SurfaceKind::Android, .window = entry.window, .size = entry.size};
 
@@ -43,7 +43,7 @@ void PluginDisplays::add(JNIEnv& env, std::string id, std::string plugin, std::s
 void PluginDisplays::setWorkArea(std::string_view id, const math::Rect2D& pixels) {
     const std::scoped_lock lock(mutex);
     Entry& entry = find(id);
-    const float density = entry.display.scale;
+    const float density = entry.display.pixelDensity;
     entry.display.workArea = {pixels.x / density, pixels.y / density, pixels.width / density, pixels.height / density};
     update(entry);
 }

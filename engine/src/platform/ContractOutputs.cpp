@@ -56,7 +56,7 @@ Output::Options ContractOutputs::read(const OutputsClient::Options& options) {
 OutputsClient::Report ContractOutputs::write(const OutputReport& report) noexcept {
     static_assert(static_cast<OutputsClient::Ending>(Output::Ending::App) == OutputsClient::Ending::App && static_cast<OutputsClient::Ending>(Output::Ending::Person) == OutputsClient::Ending::Person);
     static_assert(static_cast<OutputsClient::Ending>(Output::Ending::Disconnected) == OutputsClient::Ending::Disconnected && static_cast<OutputsClient::Ending>(Output::Ending::Unsupported) == OutputsClient::Ending::Unsupported);
-    OutputsClient::Report written{.ended = report.ending.has_value(), .reason = report.reason, .shown = report.surface.has_value(), .scale = report.scale, .placed = report.placed};
+    OutputsClient::Report written{.ended = report.ending.has_value(), .reason = report.reason, .shown = report.surface.has_value(), .pixelDensity = report.pixelDensity, .placed = report.placed};
     if (report.ending) {
         written.ending = static_cast<OutputsClient::Ending>(*report.ending);
     }
@@ -69,7 +69,7 @@ OutputsClient::Report ContractOutputs::write(const OutputReport& report) noexcep
 }
 
 OutputReport ContractOutputs::read(const OutputsClient::Report& report) {
-    OutputReport kept{.reason = std::string(report.reason), .scale = report.scale, .placed = report.placed};
+    OutputReport kept{.reason = std::string(report.reason), .pixelDensity = report.pixelDensity, .placed = report.placed};
     if (report.ended) {
         kept.ending = static_cast<Output::Ending>(report.ending);
     }

@@ -105,7 +105,7 @@ class EmbeddedRuntimeTest : public ::testing::Test {
 
         options.package = std::move(package);
         options.size = {320.0F, 180.0F};
-        options.density = 2.0F;
+        options.pixelDensity = 2.0F;
         // clang-format off
         options.createApplication = [this] {
             return std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) { set.add(std::make_unique<Child>(*this)); });
@@ -169,7 +169,7 @@ TEST_F(EmbeddedRuntimeTest, ReachesNoServiceOfTheWindowOfTheAppAroundIt) {
     EXPECT_FALSE(child.findClient<WindowClient>().isPresent());
     EXPECT_EQ(app.engine().findService<EmbeddedHostPlugin>(), nullptr);
     EXPECT_NE(child.findService<EmbeddedHostPlugin>(), nullptr);
-    EXPECT_FLOAT_EQ(child.getWindow().getDpiScale(), 2.0F);
+    EXPECT_FLOAT_EQ(child.getWindow().getPixelDensity(), 2.0F);
 }
 
 // A plugin that needs the window stops the embedded app with a sentence instead of calling a window that is not there, and one that works without it runs.
@@ -343,7 +343,7 @@ TEST_F(EmbeddedRuntimeTest, RunsForAPluginThroughTheContract) {
     const std::shared_ptr<io::MemoryPackage> files = makePackage();
     test::PluginPackage package(*files);
     const auto apps = app.engine().getClient<EmbeddedAppsClient>();
-    const HaylenHandle child = apps.open({.package = package.getClient(), .surface = {.size = {320.0F, 180.0F}, .density = 2.0F}}, listener, 0);
+    const HaylenHandle child = apps.open({.package = package.getClient(), .surface = {.size = {320.0F, 180.0F}, .pixelDensity = 2.0F}}, listener, 0);
     EXPECT_EQ(apps.getState(child).status, EmbeddedAppsClient::Status::Stopped);
 
     apps.start(child);

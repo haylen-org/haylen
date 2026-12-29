@@ -34,8 +34,8 @@ math::Vec2 ServiceWindow::getFramebufferSize() const noexcept {
     return window.getFramebufferSize();
 }
 
-float ServiceWindow::getDpiScale() const noexcept {
-    return window.getDpiScale();
+float ServiceWindow::getPixelDensity() const noexcept {
+    return window.getPixelDensity();
 }
 
 bool ServiceWindow::isFullscreen() const noexcept {

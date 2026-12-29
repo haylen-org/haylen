@@ -283,7 +283,7 @@ EmbeddedRuntime::EmbeddedRuntime(core::Engine& host, std::uint64_t id, Options o
         current.bus = *bus;
     }
 
-    resize(current.options.size, current.options.density, current.options.safeArea);
+    resize(current.options.size, current.options.pixelDensity, current.options.safeArea);
 
     // Only the lines that the embedded app writes on the frame thread while its engine runs name it as their source.
     // clang-format off
@@ -425,14 +425,14 @@ void EmbeddedRuntime::followFocus(bool before) {
 }
 
 // The app draws into a new texture of the new size from its next frame, and hears that its window resized before it draws.
-void EmbeddedRuntime::resize(math::Vec2 size, float density, const math::Insets& safeArea) {
+void EmbeddedRuntime::resize(math::Vec2 size, float pixelDensity, const math::Insets& safeArea) {
     requireAlive();
-    if (!std::isfinite(size.x) || !std::isfinite(size.y) || size.x <= 0.0F || size.y <= 0.0F || !std::isfinite(density) || density <= 0.0F) {
-        throw std::invalid_argument("An embedded app needs a size and a density that are positive numbers.");
+    if (!std::isfinite(size.x) || !std::isfinite(size.y) || size.x <= 0.0F || size.y <= 0.0F || !std::isfinite(pixelDensity) || pixelDensity <= 0.0F) {
+        throw std::invalid_argument("An embedded app needs a size and a pixel density that are positive numbers.");
     }
 
-    const int width = static_cast<int>(std::lround(size.x * density));
-    const int height = static_cast<int>(std::lround(size.y * density));
+    const int width = static_cast<int>(std::lround(size.x * pixelDensity));
+    const int height = static_cast<int>(std::lround(size.y * pixelDensity));
     if (width < 1 || height < 1 || width > kMaxSide || height > kMaxSide) {
         throw std::invalid_argument(std::format("The surface of an embedded app is {} by {} pixels. Give it a size whose sides in pixels run from 1 to {}.", width, height, kMaxSide));
     }
@@ -446,11 +446,11 @@ void EmbeddedRuntime::resize(math::Vec2 size, float density, const math::Insets&
     const gpu::Device::PixelFormat depth = gpu::EmbeddedDevice::getDepthFormat(graphics.getGpu());
     current.target = graphics.createRenderTarget(width, height, {}, {.colors = {gpu::EmbeddedDevice::kColorFormat}, .depthFormat = depth, .announcesLoss = false});
     current.options.size = size;
-    current.options.density = density;
+    current.options.pixelDensity = pixelDensity;
     current.options.safeArea = safeArea;
 
-    const math::Insets pixels{safeArea.left * density, safeArea.top * density, safeArea.right * density, safeArea.bottom * density};
-    current.window.setSurface({static_cast<float>(width), static_cast<float>(height)}, density, pixels);
+    const math::Insets pixels{safeArea.left * pixelDensity, safeArea.top * pixelDensity, safeArea.right * pixelDensity, safeArea.bottom * pixelDensity};
+    current.window.setSurface({static_cast<float>(width), static_cast<float>(height)}, pixelDensity, pixels);
     current.textInput.setPlacement(current.placement, {static_cast<float>(width), static_cast<float>(height)});
     if (current.device != nullptr) {
         current.events.push_back({.type = Event::Type::Resized});
@@ -591,8 +591,8 @@ math::Vec2 EmbeddedRuntime::getSize() const noexcept {
     return state->options.size;
 }
 
-float EmbeddedRuntime::getDensity() const noexcept {
-    return state->options.density;
+float EmbeddedRuntime::getPixelDensity() const noexcept {
+    return state->options.pixelDensity;
 }
 
 const math::Insets& EmbeddedRuntime::getSafeArea() const noexcept {
@@ -852,7 +852,7 @@ void EmbeddedRuntime::play(std::shared_ptr<const EmbeddedRecording> recording, s
     }
 
     if (recording->getWidth() != current.target.getWidth() || recording->getHeight() != current.target.getHeight()) {
-        throw std::invalid_argument(std::format("The recording was made on a surface of {} by {} pixels, and the surface of the embedded app is {} by {}. Give the app the size and the density of the recording.", recording->getWidth(), recording->getHeight(), current.target.getWidth(), current.target.getHeight()));
+        throw std::invalid_argument(std::format("The recording was made on a surface of {} by {} pixels, and the surface of the embedded app is {} by {}. Give the app the size and the pixel density of the recording.", recording->getWidth(), recording->getHeight(), current.target.getWidth(), current.target.getHeight()));
     }
 
     if (owner.isEnded()) {

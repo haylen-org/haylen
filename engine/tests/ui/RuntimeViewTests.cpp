@@ -60,7 +60,7 @@ class RuntimeViewTest : public ::testing::Test, public test::UiFixture {
         platform::EmbeddedRuntime::Options options;
         options.package = std::make_shared<io::MemoryPackage>("child", std::map<std::string, std::vector<std::uint8_t>>{{"haylen.json", std::vector<std::uint8_t>(manifest.begin(), manifest.end())}});
         options.size = {320.0F, 180.0F};
-        options.density = 2.0F;
+        options.pixelDensity = 2.0F;
         // clang-format off
         options.createApplication = [this] {
             return std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) { set.add(std::make_unique<Child>(*this)); });
@@ -184,7 +184,7 @@ TEST_F(RuntimeViewTest, SizesTheAppToTheView) {
     const float pointsPerUnit = backend.getPointsPerUnit();
     EXPECT_NEAR(runtime->getSize().x, 200.0F * pointsPerUnit, 0.01F);
     EXPECT_NEAR(runtime->getSize().y, 100.0F * pointsPerUnit, 0.01F);
-    EXPECT_NEAR(runtime->getDensity(), backend.getDensity().x / pointsPerUnit, 0.01F);
+    EXPECT_NEAR(runtime->getPixelDensity(), backend.getDensity().x / pointsPerUnit, 0.01F);
 }
 
 } // namespace haylen::ui

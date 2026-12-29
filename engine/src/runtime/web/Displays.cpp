@@ -31,7 +31,7 @@ std::vector<Display> Displays::getDisplays() {
             .name = item.at("name").get<std::string>(),
             .bounds = {bounds[0].get<float>(), bounds[1].get<float>(), bounds[2].get<float>(), bounds[3].get<float>()},
             .workArea = {work[0].get<float>(), work[1].get<float>(), work[2].get<float>(), work[3].get<float>()},
-            .scale = item.at("scale").get<float>(),
+            .pixelDensity = item.at("scale").get<float>(),
             .primary = item.at("primary").get<bool>(),
         });
     }

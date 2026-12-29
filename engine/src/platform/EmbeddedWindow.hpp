@@ -32,7 +32,7 @@ class EmbeddedWindow final : public Window {
     }
 
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept override;
-    [[nodiscard]] float getDpiScale() const noexcept override;
+    [[nodiscard]] float getPixelDensity() const noexcept override;
     [[nodiscard]] bool isFullscreen() const noexcept override;
     [[nodiscard]] bool isResizable() const noexcept override;
     void setResizable(bool value) override;
@@ -92,7 +92,7 @@ class EmbeddedWindow final : public Window {
     [[nodiscard]] static SystemAnswer refuse(std::string message);
 
     math::Vec2 framebuffer;
-    float dpiScale = 1.0F;
+    float pixelDensity = 1.0F;
     math::Insets safeArea;
     EmbeddedRuntime::WindowRequests hostRequests;
     SystemGestures systemGestures = SystemGestures::System;

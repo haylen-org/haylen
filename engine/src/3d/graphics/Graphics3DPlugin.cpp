@@ -815,14 +815,14 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     cloudKit->beginFrame();
     renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
     renderer.setHeat(engine.getSystem().getThermalState(), engine.getSystem().getPowerSaving().value_or(false));
-    renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
+    renderer.setPixelsPerPoint(engine.getWindow().getPixelDensity());
     renderer.setGpuTime(engine.getGraphics().getGpuFrameTime(), getFrameInterval(engine), engine.getProfiler().getLastFrameTime());
     const platform::AccessibilitySettings& accessibility = engine.getAccessibility().getSettings();
     renderer.setReducedMotion(accessibility.reducedMotion);
     billboards->setReading(accessibility.textCurve, accessibility.highContrast);
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
-    nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getAccessibility().getSettings().doubleClickInterval, engine.getWindow().getDpiScale());
+    nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getAccessibility().getSettings().doubleClickInterval, engine.getWindow().getPixelDensity());
 
     // Its listeners run code of the app, which may throw, so they come last.
     visibility->beginFrame();
@@ -847,7 +847,7 @@ double Graphics3DPlugin::getFrameInterval(core::Engine& engine) {
 
 math::Vec2 Graphics3DPlugin::getViewSize(core::Engine& engine, const Camera3D& camera, const math::Rect2D& destination) {
     const math::Vec2 pixels = camera.getViewArea(destination).getSize() * engine.getService<graphics::Viewport>().getPixelsPerUnit();
-    return pixels / engine.getWindow().getDpiScale();
+    return pixels / engine.getWindow().getPixelDensity();
 }
 
 // The debug drawings fill the views that the app drew before the captures add views of their own, and post the labels of the views on the screen before the debug plugin draws them. A frame whose views or captures wait for the shader packages of 3D shows without them, and a frame whose environment waits for the light of its first bake shows it without its ambient light, so either is incomplete and the splash screen stays.

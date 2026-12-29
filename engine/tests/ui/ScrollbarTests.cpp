@@ -71,7 +71,7 @@ class ScrollbarTest : public ::testing::Test, public test::UiFixture {
     }
 
     void use(const Display& screen) {
-        getFixture().device().setDpiScale(screen.pixelsPerPoint);
+        getFixture().device().setPixelDensity(screen.pixelsPerPoint);
         getFixture().device().resize(screen.framebuffer);
         viewport::ViewportClient(getEngine().findObject(core::Names::intern(viewport::ViewportClient::kName))).setScaling(screen.policy);
         getUi().setScaling(screen.scaling);
@@ -81,7 +81,7 @@ class ScrollbarTest : public ::testing::Test, public test::UiFixture {
     // The points of the screen one UI unit spans, from the density of the design area, the pixels per point and the scale of the UI.
     [[nodiscard]] float getPointsPerUnit() {
         const math::Vec2 density = getEngine().getService<graphics::Viewport>().getPixelsPerUnit() * getUi().getBackend().getScale();
-        return std::min(density.x, density.y) / getFixture().device().getDpiScale();
+        return std::min(density.x, density.y) / getFixture().device().getPixelDensity();
     }
 
     // The top of the last text of the last frame, the lines of a text area in these tests, wherever its area clipped it.

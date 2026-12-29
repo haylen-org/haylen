@@ -36,14 +36,14 @@ local width, height = window.framebufferSize()
 print(string.format('Rendering at %dx%d pixels.', width, height))
 ```
 
-#### window.dpiScale()
+#### window.pixelDensity()
 
 Returns how many framebuffer pixels fit in one window point. It is `2.0` on a Retina display and `1.0` on a standard one. On Android a point is a density-independent pixel, so a phone of 420 dots per inch reports `2.625`. On the web a point is a CSS pixel. A window without area, such as a canvas that its page hides with `display: none`, keeps the value it had until it has an area again.
 
 ```lua
 local window = require('haylen.window')
 
-if window.dpiScale() >= 2 then
+if window.pixelDensity() >= 2 then
     print('A screen of high density.')
 end
 ```
@@ -62,7 +62,7 @@ print('Pixel density cap:', window.maxPixelDensity())
 
 Draws at most `cap` framebuffer pixels in each window point, or every pixel of the display with `0`. On a display denser than the cap, such as a phone of 3 pixels in each point or a 4K monitor, the framebuffer shrinks to the cap and is stretched over the window, so the GPU fills fewer pixels at the price of sharpness. A cap of `2` keeps text and art sharp on almost every screen and fills less than half the pixels of a phone of 3 pixels in each point, and a cap below `1` draws fewer pixels than points for the slowest devices. The [rendering guide](../graphics/rendering.md#pixel-density) explains where the stretch happens on each platform.
 
-The window keeps its size, and every size in window points and design units stays the same: [`window.framebufferSize()`](#windowframebuffersize) and [`window.dpiScale()`](#windowdpiscale) report the smaller framebuffer, while input, the safe area and the UI keep their place. A display that is not denser than the cap draws every pixel, and outputs on other displays always draw every pixel of their display. The cap applies from the next frame and ends with the app, and a restarted app starts with the value of `haylen.json` again. A cap that is negative or not a number raises `The pixel density cap <cap> is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point.`.
+The window keeps its size, and every size in window points and design units stays the same: [`window.framebufferSize()`](#windowframebuffersize) and [`window.pixelDensity()`](#windowpixeldensity) report the smaller framebuffer, while input, the safe area and the UI keep their place. A display that is not denser than the cap draws every pixel, and outputs on other displays always draw every pixel of their display. The cap applies from the next frame and ends with the app, and a restarted app starts with the value of `haylen.json` again. A cap that is negative or not a number raises `The pixel density cap <cap> is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point.`.
 
 ```lua
 local window = require('haylen.window')

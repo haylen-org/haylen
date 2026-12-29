@@ -13,7 +13,7 @@ struct OutputReport {
     std::optional<Output::Ending> ending{};
     std::string reason{};
     std::optional<gpu::Surface> surface{};
-    float scale = 1.0F;
+    float pixelDensity = 1.0F;
     bool placed = true;
 };
 

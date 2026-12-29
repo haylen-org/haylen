@@ -195,12 +195,12 @@ TEST_F(SurfaceTest, KeepsAFocusOfItsOwn) {
 // The surface of an output takes the size and the scale of the output, and the pointer over the window of the output in its points.
 TEST_F(SurfaceTest, ShowsAGuiOnAnOutputWithTheInputOfItsWindow) {
     getFixture().device().setDisplays({
-        {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1080.0F}, .scale = 1.0F, .refreshRate = 60.0F, .primary = true},
-        {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1600.0F, 900.0F}, .workArea = {1920.0F, 0.0F, 1600.0F, 900.0F}, .scale = 2.0F, .refreshRate = 60.0F},
+        {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1080.0F}, .pixelDensity = 1.0F, .refreshRate = 60.0F, .primary = true},
+        {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1600.0F, 900.0F}, .workArea = {1920.0F, 0.0F, 1600.0F, 900.0F}, .pixelDensity = 2.0F, .refreshRate = 60.0F},
     });
     getEngine().handleEvent({.type = platform::Event::Type::DisplaysChanged});
     const std::shared_ptr<platform::Output> output = getEngine().getOutputs().open("side-id", {.fullscreen = false, .size = {800.0F, 450.0F}});
-    getFixture().device().setOutputReport(output->getId(), {.surface = gpu::Surface{.size = {.width = 1600, .height = 900, .windowWidth = 1600, .windowHeight = 900}}, .scale = 2.0F});
+    getFixture().device().setOutputReport(output->getId(), {.surface = gpu::Surface{.size = {.width = 1600, .height = 900, .windowWidth = 1600, .windowHeight = 900}}, .pixelDensity = 2.0F});
     getEngine().handleEvent({.type = platform::Event::Type::OutputChanged, .output = output->getId()});
     frames();
     ASSERT_EQ(output->getState(), platform::Output::State::Shown);

@@ -731,7 +731,7 @@ function CarMap:draw(output, dt, display)
     end
 
     self:blend(dt, output.appearance)
-    self:layout(dt, target.width, target.height, output.scale, output.workArea, display)
+    self:layout(dt, target.width, target.height, output.pixelDensity, output.workArea, display)
     local camera = self.camera
     camera.x, camera.y = target.width * 0.5, target.height * 0.5
     graphics2d.beginTarget(target, camera, {clear = self.colors.ground})

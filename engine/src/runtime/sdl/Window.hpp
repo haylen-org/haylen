@@ -67,8 +67,8 @@ class Window final : public platform::NativeWindow {
 
     // The size of the drawable in pixels, the framebuffer pixels per unit of the coordinates SDL gives the window, which turns the positions of the mouse into framebuffer pixels, and the framebuffer pixels per point.
     [[nodiscard]] math::Vec2 getPixelSize() const noexcept;
+    [[nodiscard]] float getCoordinateScale() const noexcept;
     [[nodiscard]] float getPixelDensity() const noexcept;
-    [[nodiscard]] float getDpiScale() const noexcept;
 
     // The size of the drawable and of the window in pixels, which the GPU device takes.
     [[nodiscard]] gpu::Surface::Size getSurfaceSize() const noexcept;
@@ -138,7 +138,7 @@ class Window final : public platform::NativeWindow {
     std::atomic<int> width = 0;
     std::atomic<int> height = 0;
     std::atomic<float> scale = 1.0F;
-    std::atomic<float> dpiScale = 1.0F;
+    std::atomic<float> pixelDensity = 1.0F;
 };
 
 } // namespace haylen::platform::sdl

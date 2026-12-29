@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e9b987ba15903a8f3754614349a1e133ca14893a3f7b4a8c0b839f1da6016540`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `02e5456fead8a5f17ad00e37183cd171cf97dee8f04cdc61018e6244a8d41907`.
 #pragma once
 
 #include <array>
@@ -56,7 +56,7 @@ class WindowClient final {
         std::int32_t width{};
         std::int32_t height{};
         float refreshRate{};
-        float scale{};
+        float pixelDensity{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWindowFullscreenTarget toC(const FullscreenTarget& value) noexcept {
@@ -68,7 +68,7 @@ class WindowClient final {
             result.width = value.width;
             result.height = value.height;
             result.refreshRate = value.refreshRate;
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             return result;
         }
         [[nodiscard]] static FullscreenTarget fromC(const HaylenPlatformWindowFullscreenTarget& value) noexcept {
@@ -78,7 +78,7 @@ class WindowClient final {
             result.width = value.width;
             result.height = value.height;
             result.refreshRate = value.refreshRate;
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.next = value.header.next;
             return result;
         }
@@ -184,11 +184,11 @@ class WindowClient final {
         return haylen::core::ContractValues::fromC(table->getFramebufferSize(self));
     }
 
-    [[nodiscard]] float getDpiScale() const noexcept {
+    [[nodiscard]] float getPixelDensity() const noexcept {
         if (table == nullptr) {
             return {};
         }
-        return table->getDpiScale(self);
+        return table->getPixelDensity(self);
     }
 
     [[nodiscard]] bool isFullscreen() const noexcept {

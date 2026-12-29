@@ -113,7 +113,7 @@ function CarDisplay:render()
     -- A platform without a car display of the plugin has no view of it.
     local output = self.carView and self.carView.output
     if car.available() and output and output.shown then
-        self.buttons:request(output.scale)
+        self.buttons:request(output.pixelDensity)
     end
     self.buttons:render()
 end

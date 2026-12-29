@@ -126,7 +126,7 @@ void X11Desktop::describeOutput(::Display* display, XRRScreenResources* resource
                 continue;
             }
 
-            const platform::Display::Mode found{.width = static_cast<int>(mode.width), .height = static_cast<int>(mode.height), .refreshRate = getRefreshRate(mode), .scale = described.scale};
+            const platform::Display::Mode found{.width = static_cast<int>(mode.width), .height = static_cast<int>(mode.height), .refreshRate = getRefreshRate(mode), .pixelDensity = described.pixelDensity};
             if (std::ranges::find(described.modes, found) == described.modes.end()) {
                 described.modes.push_back(found);
             }
@@ -155,7 +155,7 @@ std::vector<platform::Display> X11Desktop::readDisplays(::Display* display) {
         const XRRMonitorInfo& info = infos[index];
         char* name = XGetAtomName(display, info.name);
         const math::Rect2D bounds = toPoints(info.x, info.y, info.width, info.height);
-        platform::Display& added = displays.emplace_back(platform::Display{.id = name != nullptr ? name : "", .name = name != nullptr ? name : "", .bounds = bounds, .workArea = clip(bounds), .scale = scale, .primary = info.primary != 0});
+        platform::Display& added = displays.emplace_back(platform::Display{.id = name != nullptr ? name : "", .name = name != nullptr ? name : "", .bounds = bounds, .workArea = clip(bounds), .pixelDensity = scale, .primary = info.primary != 0});
         XFree(name);
 
         if (resources != nullptr && info.noutput > 0) {
@@ -175,7 +175,7 @@ std::vector<platform::Display> X11Desktop::readDisplays(::Display* display) {
     if (displays.empty()) {
         const int screen = DefaultScreen(display);
         const math::Rect2D bounds = toPoints(0, 0, DisplayWidth(display, screen), DisplayHeight(display, screen));
-        displays.push_back({.id = "screen", .name = "screen", .bounds = bounds, .workArea = clip(bounds), .scale = scale, .primary = true});
+        displays.push_back({.id = "screen", .name = "screen", .bounds = bounds, .workArea = clip(bounds), .pixelDensity = scale, .primary = true});
     }
 
     return displays;

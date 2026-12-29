@@ -80,7 +80,7 @@ std::shared_ptr<io::Package> Device::openBundledPackage() {
 }
 
 gpu::Surface::Size Device::getSurfaceSize() const noexcept {
-    return PixelDensityCap::apply(static_cast<int>(windowSize.x), static_cast<int>(windowSize.y), dpiScale, maxPixelDensity);
+    return PixelDensityCap::apply(static_cast<int>(windowSize.x), static_cast<int>(windowSize.y), pixelDensity, maxPixelDensity);
 }
 
 math::Vec2 Device::getFramebufferSize() const noexcept {
@@ -88,8 +88,8 @@ math::Vec2 Device::getFramebufferSize() const noexcept {
     return {static_cast<float>(size.width), static_cast<float>(size.height)};
 }
 
-float Device::getDpiScale() const noexcept {
-    return dpiScale * PixelDensityCap::getShare(getSurfaceSize());
+float Device::getPixelDensity() const noexcept {
+    return pixelDensity * PixelDensityCap::getShare(getSurfaceSize());
 }
 
 void Device::resize(math::Vec2 size) {

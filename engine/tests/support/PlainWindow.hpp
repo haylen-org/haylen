@@ -48,7 +48,7 @@ class PlainWindow : public platform::WindowProvider {
         return {static_cast<float>(kSide), static_cast<float>(kSide)};
     }
 
-    [[nodiscard]] float getDpiScale() noexcept override {
+    [[nodiscard]] float getPixelDensity() noexcept override {
         return 1.0F;
     }
 

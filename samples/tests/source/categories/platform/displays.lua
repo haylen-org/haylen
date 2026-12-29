@@ -163,7 +163,7 @@ function Displays:draw(area)
         local workWidth, workHeight = work.width * fit, work.height * fit
         graphics2d.drawRectOutline({workLeft, workTop, workWidth, workHeight}, 1, Test.muted)
         Test.caption(shown.name ~= '' and shown.name or shown.id, workLeft + 12, workTop + 10, {size = 22, color = Test.ink, maxWidth = workWidth - 24})
-        Test.caption(string.format('%g by %g points at %gx, %s, %s', shown.bounds.width, shown.bounds.height, shown.scale, Displays.rate(shown.refreshRate), #shown.modes == 0 and 'no modes' or Displays.count(#shown.modes, 'mode')), workLeft + 12, workTop + 40, {maxWidth = workWidth - 24})
+        Test.caption(string.format('%g by %g points at %gx, %s, %s', shown.bounds.width, shown.bounds.height, shown.pixelDensity, Displays.rate(shown.refreshRate), #shown.modes == 0 and 'no modes' or Displays.count(#shown.modes, 'mode')), workLeft + 12, workTop + 40, {maxWidth = workWidth - 24})
         if shows then
             Test.caption('The window is here', workLeft + 12, workTop + workHeight - 34, {color = Test.green, maxWidth = workWidth - 24})
         end

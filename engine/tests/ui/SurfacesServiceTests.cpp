@@ -114,13 +114,13 @@ TEST_F(SurfacesServiceTest, ASurfaceEndsWithItsOwnerAndTakesItsGuisAlong) {
 // The window of an output on another display hands its pointer to the GUIs that a plugin mounts there, and the output takes the surface along as it closes.
 TEST_F(SurfacesServiceTest, AGuiShowsOnAnOutputWithTheInputOfItsWindow) {
     getFixture().device().setDisplays({
-        {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1080.0F}, .scale = 1.0F, .refreshRate = 60.0F, .primary = true},
-        {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1600.0F, 900.0F}, .workArea = {1920.0F, 0.0F, 1600.0F, 900.0F}, .scale = 2.0F, .refreshRate = 60.0F},
+        {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 0.0F, 1920.0F, 1080.0F}, .pixelDensity = 1.0F, .refreshRate = 60.0F, .primary = true},
+        {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1600.0F, 900.0F}, .workArea = {1920.0F, 0.0F, 1600.0F, 900.0F}, .pixelDensity = 2.0F, .refreshRate = 60.0F},
     });
     getEngine().handleEvent({.type = platform::Event::Type::DisplaysChanged});
     const auto outputs = getEngine().findClient<platform::AppOutputsClient>();
     const std::uint32_t output = outputs.open("side-id", {.fullscreen = true, .size = {800.0F, 450.0F}}, 0);
-    getFixture().device().setOutputReport(output, {.surface = gpu::Surface{.size = {.width = 1600, .height = 900, .windowWidth = 1600, .windowHeight = 900}}, .scale = 2.0F});
+    getFixture().device().setOutputReport(output, {.surface = gpu::Surface{.size = {.width = 1600, .height = 900, .windowWidth = 1600, .windowHeight = 900}}, .pixelDensity = 2.0F});
     getEngine().handleEvent({.type = platform::Event::Type::OutputChanged, .output = output});
     frames(1);
 

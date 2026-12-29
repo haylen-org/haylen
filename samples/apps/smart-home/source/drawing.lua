@@ -7,7 +7,7 @@ local Drawing = {}
 -- The length of one pixel of the screen in UI units.
 function Drawing.pixel()
     local _, _, points = ui.scale()
-    return 1 / (points * window.dpiScale())
+    return 1 / (points * window.pixelDensity())
 end
 
 -- The nearest edge between two pixels, so the sides of a bar never blur over two of them.

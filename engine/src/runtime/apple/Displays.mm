@@ -30,7 +30,7 @@ std::optional<Display> Displays::describeWindowDisplay() {
     const CGRect bounds = window.bounds;
     const CGRect work = UIEdgeInsetsInsetRect(bounds, window.safeAreaInsets);
     const auto scale = static_cast<float>(window.traitCollection.displayScale);
-    return Display{.id = "main", .bounds = {0.0F, 0.0F, static_cast<float>(bounds.size.width), static_cast<float>(bounds.size.height)}, .workArea = {static_cast<float>(work.origin.x), static_cast<float>(work.origin.y), static_cast<float>(work.size.width), static_cast<float>(work.size.height)}, .scale = scale, .primary = true};
+    return Display{.id = "main", .bounds = {0.0F, 0.0F, static_cast<float>(bounds.size.width), static_cast<float>(bounds.size.height)}, .workArea = {static_cast<float>(work.origin.x), static_cast<float>(work.origin.y), static_cast<float>(work.size.width), static_cast<float>(work.size.height)}, .pixelDensity = scale, .primary = true};
 }
 #else
 NSString* Displays::getId(UIScreen* screen) {
@@ -65,13 +65,13 @@ Display Displays::describe(UIScreen* screen) {
     std::vector<Display::Mode> modes;
 #if !TARGET_OS_TV
     for (UIScreenMode* mode in screen.availableModes) {
-        const Display::Mode found{.width = static_cast<int>(mode.size.width), .height = static_cast<int>(mode.size.height), .refreshRate = rate, .scale = scale};
+        const Display::Mode found{.width = static_cast<int>(mode.size.width), .height = static_cast<int>(mode.size.height), .refreshRate = rate, .pixelDensity = scale};
         if (std::ranges::find(modes, found) == modes.end()) {
             modes.push_back(found);
         }
     }
 #endif
-    return {.id = getId(screen).UTF8String, .bounds = {0.0F, 0.0F, static_cast<float>(bounds.size.width), static_cast<float>(bounds.size.height)}, .workArea = {static_cast<float>(work.origin.x), static_cast<float>(work.origin.y), static_cast<float>(work.size.width), static_cast<float>(work.size.height)}, .scale = scale, .refreshRate = rate, .headroom = getHeadroom(screen), .primary = screen == UIScreen.mainScreen, .modes = std::move(modes)};
+    return {.id = getId(screen).UTF8String, .bounds = {0.0F, 0.0F, static_cast<float>(bounds.size.width), static_cast<float>(bounds.size.height)}, .workArea = {static_cast<float>(work.origin.x), static_cast<float>(work.origin.y), static_cast<float>(work.size.width), static_cast<float>(work.size.height)}, .pixelDensity = scale, .refreshRate = rate, .headroom = getHeadroom(screen), .primary = screen == UIScreen.mainScreen, .modes = std::move(modes)};
 }
 
 float Displays::getHeadroom(UIScreen* screen) {

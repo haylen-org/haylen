@@ -375,22 +375,22 @@ TEST(WindowTest, WaitsForTheRefreshOfTheDisplayAsTheAppAsks) {
 // A dense screen draws a framebuffer of the cap of `haylen.json`, which a script lowers or lifts, while the window keeps its size, the points of the window stay the same and the GPU device takes the smaller drawable with the size of its window. A restarted app starts again with the cap of `haylen.json`.
 TEST(WindowTest, CapsThePixelDensityOfTheFramebuffer) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"maxPixelDensity": 2}})"}});
-    fixture.device().setDpiScale(3.0F);
+    fixture.device().setPixelDensity(3.0F);
     fixture.device().resize({2400.0F, 1080.0F});
     fixture.restart();
     fixture.runLua("window = require('haylen.window')");
-    EXPECT_EQ(fixture.lua("local width, height = window.framebufferSize() return width .. ' ' .. height .. ' ' .. window.dpiScale() .. ' ' .. window.maxPixelDensity()"), "1600.0 720.0 2.0 2.0");
+    EXPECT_EQ(fixture.lua("local width, height = window.framebufferSize() return width .. ' ' .. height .. ' ' .. window.pixelDensity() .. ' ' .. window.maxPixelDensity()"), "1600.0 720.0 2.0 2.0");
     EXPECT_EQ(fixture.device().getGpu().getSurfaceSize(), (haylen::gpu::Surface::Size{.width = 1600, .height = 720, .windowWidth = 2400, .windowHeight = 1080}));
 
     fixture.runLua("window.setMaxPixelDensity(1.5)");
-    EXPECT_EQ(fixture.lua("local width, height = window.framebufferSize() return width / window.dpiScale() .. ' ' .. height / window.dpiScale()"), "800.0 360.0");
+    EXPECT_EQ(fixture.lua("local width, height = window.framebufferSize() return width / window.pixelDensity() .. ' ' .. height / window.pixelDensity()"), "800.0 360.0");
     EXPECT_EQ(fixture.device().getGpu().getSurfaceSize(), (haylen::gpu::Surface::Size{.width = 1200, .height = 540, .windowWidth = 2400, .windowHeight = 1080}));
 
     // A cap at or above the density of the screen, or none, draws every pixel of the window.
     fixture.runLua("window.setMaxPixelDensity(4)");
     EXPECT_FALSE(fixture.device().getGpu().getSurfaceSize().isScaled());
     fixture.runLua("window.setMaxPixelDensity(0)");
-    EXPECT_EQ(fixture.lua("local width, height = window.framebufferSize() return width .. ' ' .. height .. ' ' .. window.dpiScale()"), "2400.0 1080.0 3.0");
+    EXPECT_EQ(fixture.lua("local width, height = window.framebufferSize() return width .. ' ' .. height .. ' ' .. window.pixelDensity()"), "2400.0 1080.0 3.0");
     EXPECT_NE(fixture.lua("window.setMaxPixelDensity(-1)").find("The pixel density cap -1 is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point."), std::string::npos);
     EXPECT_NE(fixture.lua("window.setMaxPixelDensity('sharp')").find("error: "), std::string::npos);
 
@@ -502,7 +502,7 @@ TEST(WindowTest, StartsDragsAndHearsTheDesktop) {
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowMoved});
     std::vector<haylen::platform::Display> displays = fixture.device().getDisplays();
-    displays.push_back({.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .workArea = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .scale = 1.0F, .refreshRate = 60.0F});
+    displays.push_back({.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .workArea = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .pixelDensity = 1.0F, .refreshRate = 60.0F});
     fixture.device().setDisplays(std::move(displays));
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.frames(1);

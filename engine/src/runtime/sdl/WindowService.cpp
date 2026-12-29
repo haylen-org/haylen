@@ -72,8 +72,8 @@ math::Vec2 WindowService::getFramebufferSize() noexcept {
 }
 
 // The scale is the framebuffer pixels per point, which SDL measures through the pixels per unit of the window and the scale of the display where window units are pixels, as on Windows and X11, and which the pixel density cap lowers.
-float WindowService::getDpiScale() noexcept {
-    return Runtime::find()->getWindow().getDpiScale();
+float WindowService::getPixelDensity() noexcept {
+    return Runtime::find()->getWindow().getPixelDensity();
 }
 
 bool WindowService::isFullscreen() noexcept {

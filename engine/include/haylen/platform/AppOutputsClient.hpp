@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c3df180682d46888bc5275868d588265c33df14a99ed5e7489faf1dbfab46430`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b95233eb7cd5acdce238f8c4f2111161f0b2ba79f8b1d317c8e6bbb6ba9ff77c`.
 #pragma once
 
 #include <array>
@@ -35,7 +35,7 @@ class AppOutputsClient final {
         AppOutputsClient::State state{};
         std::string_view display{};
         haylen::math::Vec2 size{};
-        float scale{};
+        float pixelDensity{};
         haylen::math::Rect2D workArea{};
         const HaylenStruct* next = nullptr;
 
@@ -47,7 +47,7 @@ class AppOutputsClient final {
             result.state = static_cast<std::uint32_t>(value.state);
             result.display = haylen::core::ContractValues::toC(value.display);
             result.size = haylen::core::ContractValues::toC(value.size);
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.workArea = haylen::core::ContractValues::toC(value.workArea);
             return result;
         }
@@ -57,7 +57,7 @@ class AppOutputsClient final {
             result.state = static_cast<AppOutputsClient::State>(value.state);
             result.display = haylen::core::ContractValues::fromC(value.display);
             result.size = haylen::core::ContractValues::fromC(value.size);
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.workArea = haylen::core::ContractValues::fromC(value.workArea);
             result.next = value.header.next;
             return result;

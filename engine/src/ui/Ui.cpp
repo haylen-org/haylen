@@ -469,7 +469,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), blocked, getFocusOwner() == ui::FocusNavigator::Owner::PlayArea);
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
-    backend->setScale(scaling.resolve(std::min(pixelsPerUnit.x, pixelsPerUnit.y), engine.getWindow().getDpiScale(), viewport.getVisibleRect().getSize()));
+    backend->setScale(scaling.resolve(std::min(pixelsPerUnit.x, pixelsPerUnit.y), engine.getWindow().getPixelDensity(), viewport.getVisibleRect().getSize()));
 
     // The UI follows the accessibility settings of the system: its theme switches with the contrast, the transparency and the colors the system forces, and its text scales along the curve of the system unless the app set a scale.
     const platform::AccessibilitySettings& settings = engine.getAccessibility().getSettings();

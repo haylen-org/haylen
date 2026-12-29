@@ -168,7 +168,7 @@ bool ErrorScreen::isInDevelopment() const {
 }
 
 float ErrorScreen::getUnit() const {
-    return engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
+    return engine.getWindow().getPixelDensity() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
 }
 
 math::Vec2 ErrorScreen::toCanvas(math::Vec2 framebufferPoint) const {

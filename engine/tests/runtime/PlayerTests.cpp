@@ -267,7 +267,7 @@ class PlayerTest : public ::testing::Test {
             const std::filesystem::path folder = userData;
             const auto system = std::make_shared<SystemService>("player-test", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; }, [] { return false; });
             const auto data = std::make_shared<UserDataService>(UserDataService::Functions{.directory = [folder](std::string_view identifier) { return folder / std::string(identifier); }, .cacheDirectory = [folder](std::string_view identifier) { return folder / "cache" / std::string(identifier); }});
-            const auto displays = std::make_shared<SystemDisplaysService>([] { return std::vector<Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .scale = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
+            const auto displays = std::make_shared<SystemDisplaysService>([] { return std::vector<Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .pixelDensity = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
             runtime.provide(port::Provision::of(system));
             runtime.provide(port::Provision::of(data));
             runtime.provide(port::Provision::of(displays));

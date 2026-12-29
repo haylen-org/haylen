@@ -3120,7 +3120,7 @@ Sets how large the interface draws, from the next frame on. The `haylen.json` ke
 - The mode `'design'` is the default. A UI unit is a design unit, so the UI grows and shrinks with the screen like the rest of the app.
 - The mode `'physical'` gives a UI unit the same size on every screen: three quarters of a point. So the default control height of 64 units is 48 points on a phone, a tablet and a desktop. The shorter side of the visible area never holds fewer than 480 UI units, so a layout always has room. A layout that grows with `grow`, `wrap` and `minColumnWidth` follows the room it gets.
 
-A point is the unit that the platform reports through [`window.dpiScale()`](window.md). It is a point on Apple platforms, a density-independent pixel on Android and a CSS pixel on the web. An unknown mode raises `The UI scale mode "<mode>" is unknown. It is "design" or "physical".`.
+A point is the unit that the platform reports through [`window.pixelDensity()`](window.md). It is a point on Apple platforms, a density-independent pixel on Android and a CSS pixel on the web. An unknown mode raises `The UI scale mode "<mode>" is unknown. It is "design" or "physical".`.
 
 ```lua
 local system = require('haylen.system')

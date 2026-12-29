@@ -180,7 +180,7 @@ function Window:values()
         graphicsApi = Window.quoted(haylen.graphicsApi),
         version = haylen.version,
         app = string.format('%s %s, %s', haylen.config.name, haylen.config.version, haylen.config.identifier),
-        framebuffer = string.format('%.0f by %.0f pixels at a scale of %.2f', width, height, window.dpiScale()),
+        framebuffer = string.format('%.0f by %.0f pixels at a scale of %.2f', width, height, window.pixelDensity()),
         design = string.format('%.0f by %.0f, scaling "%s"', designWidth, designHeight, viewport.scaling()),
         visible = Window.rectText(viewport.visibleRect()),
         safe = Window.rectText(viewport.safeRect()) .. (simulation and ', simulating "' .. simulation .. '"' or ''),

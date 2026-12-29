@@ -55,7 +55,7 @@ function SecondDisplay:enter()
     end, {owner = self})
     events.on('outputInput', function(info)
         if info.type == 'mouseDown' and info.output == self.output and not self.kiosk then
-            self.rings[#self.rings + 1] = {x = info.x * self.output.scale, y = info.y * self.output.scale, age = 0}
+            self.rings[#self.rings + 1] = {x = info.x * self.output.pixelDensity, y = info.y * self.output.pixelDensity, age = 0}
         end
     end, {owner = self})
 end
@@ -136,7 +136,7 @@ function SecondDisplay:update(dt)
     end
     local output = self.output
     local pressed = output and self.kiosk and string.format(' Its button was pressed %d %s.', self.presses, self.presses == 1 and 'time' or 'times') or ''
-    self:status(output and string.format('The output is %s, %d by %d pixels at %gx.%s', output.state, output.width, output.height, output.scale, pressed) or 'No output is open.')
+    self:status(output and string.format('The output is %s, %d by %d pixels at %gx.%s', output.state, output.width, output.height, output.pixelDensity, pressed) or 'No output is open.')
 end
 
 -- The scoreboard counts the seconds and sweeps a light across the display, in the pixels of the target.
@@ -158,7 +158,7 @@ function SecondDisplay:render()
         local camera = self.boardCamera
         camera.x, camera.y = output.width / 2, output.height / 2
         graphics2d.beginTarget(output.target, camera, {clear = '#FF14202C'})
-        self:drawBoard(output.width, output.height, output.scale)
+        self:drawBoard(output.width, output.height, output.pixelDensity)
     end
     SecondDisplay.super.render(self)
 end

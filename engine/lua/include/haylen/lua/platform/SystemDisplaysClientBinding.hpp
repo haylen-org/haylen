@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `67e2bb3d36f6e98282c139511c53b7c7f47b3b22db269917c64e29fd8f1a5be3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `37f5871485659b69a7b5645c4141be3fefb3305353b4087045ddc81945f9fef4`.
 #pragma once
 
 #include <array>
@@ -137,8 +137,8 @@ class SystemDisplaysClientBinding final {
         lua_setfield(L, -2, "bounds");
         haylen::lua::Stack::push(L, value.workArea);
         lua_setfield(L, -2, "workArea");
-        haylen::lua::Stack::push(L, value.scale);
-        lua_setfield(L, -2, "scale");
+        haylen::lua::Stack::push(L, value.pixelDensity);
+        lua_setfield(L, -2, "pixelDensity");
         haylen::lua::Stack::push(L, value.refreshRate);
         lua_setfield(L, -2, "refreshRate");
         haylen::lua::Stack::push(L, value.headroom);
@@ -171,8 +171,8 @@ class SystemDisplaysClientBinding final {
         lua_setfield(L, -2, "height");
         haylen::lua::Stack::push(L, value.refreshRate);
         lua_setfield(L, -2, "refreshRate");
-        haylen::lua::Stack::push(L, value.scale);
-        lua_setfield(L, -2, "scale");
+        haylen::lua::Stack::push(L, value.pixelDensity);
+        lua_setfield(L, -2, "pixelDensity");
     }
 
     static void pushPlatformSystemDisplaysModeList(lua_State* L, std::span<const HaylenPlatformSystemDisplaysMode> items) {

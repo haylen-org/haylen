@@ -19,7 +19,7 @@ TEST(WindowTest, DescribesFullscreenModesInPixels) {
     EXPECT_EQ(described.width, 3840);
     EXPECT_EQ(described.height, 2160);
     EXPECT_FLOAT_EQ(described.refreshRate, 120.0F);
-    EXPECT_FLOAT_EQ(described.scale, 2.0F);
+    EXPECT_FLOAT_EQ(described.pixelDensity, 2.0F);
 
     mode.pixel_density = 1.25F;
     EXPECT_EQ(Window::describeMode(mode).width, 2400);

@@ -35,7 +35,7 @@ class ServiceWindow final : public Window {
     ServiceWindow(core::Kernel& kernel, const LaunchStack& launches);
 
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept override;
-    [[nodiscard]] float getDpiScale() const noexcept override;
+    [[nodiscard]] float getPixelDensity() const noexcept override;
     [[nodiscard]] bool isFullscreen() const noexcept override;
     void setTitle(std::string_view value) override;
     [[nodiscard]] bool canBeTransparent() const noexcept override;

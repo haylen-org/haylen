@@ -39,14 +39,14 @@ class Outputs final {
         std::string_view display;
         int width = 0;
         int height = 0;
-        float scale = 1.0F;
+        float pixelDensity = 1.0F;
 
         [[nodiscard]] std::uint32_t getNumber() const noexcept {
             return output->getId();
         }
 
         static void describe(core::TypeBuilder<OutputShown>& type) {
-            type.name("OutputShown").category(core::TypeDescriptor::Category::Event).property<&OutputShown::getNumber>("output").field<&OutputShown::display>("display").field<&OutputShown::width>("width").field<&OutputShown::height>("height").field<&OutputShown::scale>("scale");
+            type.name("OutputShown").category(core::TypeDescriptor::Category::Event).property<&OutputShown::getNumber>("output").field<&OutputShown::display>("display").field<&OutputShown::width>("width").field<&OutputShown::height>("height").field<&OutputShown::pixelDensity>("pixelDensity");
         }
     };
     struct OutputResized {
@@ -54,14 +54,14 @@ class Outputs final {
         std::string_view display;
         int width = 0;
         int height = 0;
-        float scale = 1.0F;
+        float pixelDensity = 1.0F;
 
         [[nodiscard]] std::uint32_t getNumber() const noexcept {
             return output->getId();
         }
 
         static void describe(core::TypeBuilder<OutputResized>& type) {
-            type.name("OutputResized").category(core::TypeDescriptor::Category::Event).property<&OutputResized::getNumber>("output").field<&OutputResized::display>("display").field<&OutputResized::width>("width").field<&OutputResized::height>("height").field<&OutputResized::scale>("scale");
+            type.name("OutputResized").category(core::TypeDescriptor::Category::Event).property<&OutputResized::getNumber>("output").field<&OutputResized::display>("display").field<&OutputResized::width>("width").field<&OutputResized::height>("height").field<&OutputResized::pixelDensity>("pixelDensity");
         }
     };
     struct OutputHidden {
@@ -148,7 +148,7 @@ class Outputs final {
     [[nodiscard]] core::ScopedConnection closeWithOwner(Output& output, const core::Lifetime& owner);
     void follow(Output& output) const;
     void showProvided(Output& output);
-    void show(Output& output, const gpu::Surface& surface, float scale, bool placed);
+    void show(Output& output, const gpu::Surface& surface, float pixelDensity, bool placed);
     void hide(Output& output);
     void end(Output& output, Output::Ending ending, std::string_view reason);
     void releaseSurface(Output& output);

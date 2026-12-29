@@ -81,7 +81,7 @@ function ThemeTokens:checkTextSizes()
         local font = ui.themeFont(sample.role)
         local size = font.size * points
         local drawn = font.size * bounds.height / scale / font.lineHeight * points
-        local pixel = font.size / font.lineHeight / window.dpiScale()
+        local pixel = font.size / font.lineHeight / window.pixelDensity()
         local system = accessibility.scaleText(size, sample.role)
         follows = follows and math.abs(drawn - system) <= system * ThemeTokens.sizeTolerance + pixel
         parts[index] = string.format('%s of %.2f points draws at %.2f points within %.2f points', sample.name, size, drawn, pixel)

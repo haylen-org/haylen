@@ -79,7 +79,7 @@ function Scaling:map(width, height)
         return ratioX, ratioY, 0, 0, designWidth, designHeight
     end
     if policy == 'none' then
-        local points = window.dpiScale()
+        local points = window.pixelDensity()
         return points, points, 0, 0, width / points, height / points
     end
     local scale = math.min(ratioX, ratioY)

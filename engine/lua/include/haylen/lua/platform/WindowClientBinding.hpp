@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6f7243128313ceccd4f39bd061cafc08cc2dc036169620e386b0ba6f2e7a9b36`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `427f7abaa075ca627412eb9f713cc0ea7d5a31c97f1170da12a36b4a90d9ef8f`.
 #pragma once
 
 #include <array>
@@ -27,7 +27,7 @@ class WindowClientBinding final {
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
         static constexpr std::array<luaL_Reg, 29> methods{{
-            {"openFor", &openFor}, {"getApi", &getApi}, {"hasArea", &hasArea}, {"getSurface", &getSurface}, {"isContextLost", &isContextLost}, {"renewContext", &renewContext}, {"closeSurface", &closeSurface}, {"getFramebufferSize", &getFramebufferSize}, {"getDpiScale", &getDpiScale}, {"isFullscreen", &isFullscreen}, {"enterFullscreen", &enterFullscreen}, {"leaveFullscreen", &leaveFullscreen}, {"setTitle", &setTitle}, {"setCursor", &setCursor}, {"setMouseMode", &setMouseMode}, {"canBeTransparent", &canBeTransparent}, {"isTakingFrames", &isTakingFrames}, {"requestClose", &requestClose}, {"close", &close}, {"canQuit", &canQuit}, {"endSplashScreen", &endSplashScreen}, {"pumpHaltedEvents", &pumpHaltedEvents}, {"setFocusable", &setFocusable}, {"suspendScreenSaver", &suspendScreenSaver}, {"resumeScreenSaver", &resumeScreenSaver}, {"setFrameRate", &setFrameRate}, {"setVsync", &setVsync}, {"setMaxPixelDensity", &setMaxPixelDensity}, {nullptr, nullptr},
+            {"openFor", &openFor}, {"getApi", &getApi}, {"hasArea", &hasArea}, {"getSurface", &getSurface}, {"isContextLost", &isContextLost}, {"renewContext", &renewContext}, {"closeSurface", &closeSurface}, {"getFramebufferSize", &getFramebufferSize}, {"getPixelDensity", &getPixelDensity}, {"isFullscreen", &isFullscreen}, {"enterFullscreen", &enterFullscreen}, {"leaveFullscreen", &leaveFullscreen}, {"setTitle", &setTitle}, {"setCursor", &setCursor}, {"setMouseMode", &setMouseMode}, {"canBeTransparent", &canBeTransparent}, {"isTakingFrames", &isTakingFrames}, {"requestClose", &requestClose}, {"close", &close}, {"canQuit", &canQuit}, {"endSplashScreen", &endSplashScreen}, {"pumpHaltedEvents", &pumpHaltedEvents}, {"setFocusable", &setFocusable}, {"suspendScreenSaver", &suspendScreenSaver}, {"resumeScreenSaver", &resumeScreenSaver}, {"setFrameRate", &setFrameRate}, {"setVsync", &setVsync}, {"setMaxPixelDensity", &setMaxPixelDensity}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -119,11 +119,11 @@ class WindowClientBinding final {
         // clang-format on
     }
 
-    static int getDpiScale(lua_State* L) {
+    static int getPixelDensity(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::WindowClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto result = client.getDpiScale();
+            const auto result = client.getPixelDensity();
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -434,7 +434,7 @@ class WindowClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "refreshRate", [&] { result.refreshRate = haylen::lua::Stack::read<float>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pixelDensity", [&] { result.pixelDensity = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 

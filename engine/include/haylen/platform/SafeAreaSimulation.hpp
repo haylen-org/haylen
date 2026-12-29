@@ -39,7 +39,7 @@ class SafeAreaSimulation final {
     [[nodiscard]] static SafeAreaSimulation fromJson(const core::Json& value);
 
     // Returns the insets in framebuffer pixels for a framebuffer of the given size and pixels per point.
-    [[nodiscard]] math::Insets getInsets(math::Vec2 framebuffer, float dpiScale) const noexcept;
+    [[nodiscard]] math::Insets getInsets(math::Vec2 framebuffer, float pixelDensity) const noexcept;
 
     // Writes the cutout of the simulated device in framebuffer pixels, which turns with the window, into `cutouts`, which explicit insets leave empty.
     void getCutouts(math::Vec2 framebuffer, std::vector<math::Rect2D>& cutouts) const;

@@ -181,19 +181,19 @@ void Window::refresh() noexcept {
 
     const float share = PixelDensityCap::getShare(drawable);
     scale.store(density * share);
-    dpiScale.store(displayScale * share);
+    pixelDensity.store(displayScale * share);
 }
 
 math::Vec2 Window::getPixelSize() const noexcept {
     return {static_cast<float>(width.load()), static_cast<float>(height.load())};
 }
 
-float Window::getPixelDensity() const noexcept {
+float Window::getCoordinateScale() const noexcept {
     return scale.load();
 }
 
-float Window::getDpiScale() const noexcept {
-    return dpiScale.load();
+float Window::getPixelDensity() const noexcept {
+    return pixelDensity.load();
 }
 
 gpu::Surface::Size Window::getSurfaceSize() const noexcept {
@@ -435,7 +435,7 @@ gpu::Surface Window::describeSystem(SDL_Window*) {
 Display::Mode Window::describeMode(const SDL_DisplayMode& mode) noexcept {
     const auto width = static_cast<int>(std::lround(static_cast<float>(mode.w) * mode.pixel_density));
     const auto height = static_cast<int>(std::lround(static_cast<float>(mode.h) * mode.pixel_density));
-    return {.width = width, .height = height, .refreshRate = mode.refresh_rate, .scale = mode.pixel_density};
+    return {.width = width, .height = height, .refreshRate = mode.refresh_rate, .pixelDensity = mode.pixel_density};
 }
 
 // SDL counts the desktop of macOS in points, like the engine, and the desktops of Windows and X11 in pixels, which are desktop points times the scale of the primary display.

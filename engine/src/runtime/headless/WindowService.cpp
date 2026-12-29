@@ -39,8 +39,8 @@ math::Vec2 WindowService::getFramebufferSize() noexcept {
     return device.getFramebufferSize();
 }
 
-float WindowService::getDpiScale() noexcept {
-    return device.getDpiScale();
+float WindowService::getPixelDensity() noexcept {
+    return device.getPixelDensity();
 }
 
 bool WindowService::isFullscreen() noexcept {

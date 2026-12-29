@@ -566,7 +566,7 @@ TEST(CoreTest, ControlsTheWindow) {
     test::LuaFixture fixture;
     fixture.runLua("window = require('haylen.window')");
     EXPECT_EQ(fixture.lua("local w, h = window.framebufferSize() return w .. 'x' .. h"), "1920.0x1080.0");
-    EXPECT_EQ(fixture.lua("return window.dpiScale()"), "1.0");
+    EXPECT_EQ(fixture.lua("return window.pixelDensity()"), "1.0");
 
     fixture.runLua("window.setTitle('Haylen Island') window.setFullscreenAsync(true) window.setCursor('pointingHand') window.setMouseModeAsync('locked') window.setKeyboardVisible(true)");
     EXPECT_EQ(fixture.device().getTitle(), "Haylen Island");

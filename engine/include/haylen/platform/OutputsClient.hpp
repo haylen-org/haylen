@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c004e3dcc70dabbaa0ac8809800bc86e7f5af5b18e2b927b9bc7c4565736e881`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fa3445a7a9fad3481546007fa18057247f909c77f8d49b8bb496f26ea0a41069`.
 #pragma once
 
 #include <array>
@@ -71,7 +71,7 @@ class OutputsClient final {
         std::string_view reason{};
         bool shown{};
         GpuSurface surface{};
-        float scale{};
+        float pixelDensity{};
         bool placed{};
         const HaylenStruct* next = nullptr;
 
@@ -84,7 +84,7 @@ class OutputsClient final {
             result.reason = haylen::core::ContractValues::toC(value.reason);
             result.shown = value.shown;
             result.surface = GpuSurface::toC(value.surface);
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.placed = value.placed;
             return result;
         }
@@ -95,7 +95,7 @@ class OutputsClient final {
             result.reason = haylen::core::ContractValues::fromC(value.reason);
             result.shown = value.shown;
             result.surface = GpuSurface::fromC(value.surface);
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.placed = value.placed;
             result.next = value.header.next;
             return result;

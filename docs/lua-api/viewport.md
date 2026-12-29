@@ -21,7 +21,7 @@ The scaling policy decides how the design area fits the framebuffer. The `design
 | `'stretch'` | Fills the screen with a different scale on each axis. |
 | `'expand'` | Keeps the design area whole and centered and extends the visible area to fill the screen. The visible rectangle can start at negative coordinates and pass the design size. |
 | `'fitWidth'` | Fits the design width to the width of the screen, and extends or crops the visible area above and below the centered design area. So a layout that follows the width, such as a scrolling menu or a portrait app, always fills the screen from side to side. |
-| `'none'` | Scales nothing: a design unit is a point of the screen, as [`window.dpiScale()`](window.md) counts pixels per point. The visible area starts at the top left of the design area and grows and shrinks with the window, which suits tools and apps whose layout follows the window. |
+| `'none'` | Scales nothing: a design unit is a point of the screen, as [`window.pixelDensity()`](window.md) counts pixels per point. The visible area starts at the top left of the design area and grows and shrinks with the window, which suits tools and apps whose layout follows the window. |
 | `'pixelPerfect'` | Like `fit`, but only with whole scale factors, so every design unit covers the same whole number of pixels. A framebuffer smaller than the design area shrinks it by the smallest whole divisor that fits, such as a half or a third, so the whole design area stays visible and every pixel covers the same whole number of design units. |
 
 ```lua

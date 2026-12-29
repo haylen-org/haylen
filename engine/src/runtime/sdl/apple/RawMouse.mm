@@ -42,7 +42,7 @@ void RawMouse::move(math::Vec2 counts) const {
     float x = 0.0F;
     float y = 0.0F;
     SDL_GetMouseState(&x, &y);
-    const float density = runtime->getWindow().getPixelDensity();
+    const float density = runtime->getWindow().getCoordinateScale();
     runtime->post({.type = Event::Type::MouseMove, .position = {x * density, y * density}, .rawDelta = counts});
 }
 

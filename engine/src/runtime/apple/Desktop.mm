@@ -104,7 +104,7 @@ std::vector<Display::Mode> Desktop::getModes(CGDirectDisplayID display) {
             continue;
         }
 
-        const Display::Mode found{.width = static_cast<int>(CGDisplayModeGetPixelWidth(mode)), .height = static_cast<int>(CGDisplayModeGetPixelHeight(mode)), .refreshRate = static_cast<float>(CGDisplayModeGetRefreshRate(mode)), .scale = static_cast<float>(CGDisplayModeGetPixelWidth(mode)) / static_cast<float>(CGDisplayModeGetWidth(mode))};
+        const Display::Mode found{.width = static_cast<int>(CGDisplayModeGetPixelWidth(mode)), .height = static_cast<int>(CGDisplayModeGetPixelHeight(mode)), .refreshRate = static_cast<float>(CGDisplayModeGetRefreshRate(mode)), .pixelDensity = static_cast<float>(CGDisplayModeGetPixelWidth(mode)) / static_cast<float>(CGDisplayModeGetWidth(mode))};
         if (std::ranges::find(modes, found) == modes.end()) {
             modes.push_back(found);
         }
@@ -130,7 +130,7 @@ std::vector<Display> Desktop::getDisplays() {
             mode.refreshRate = mode.refreshRate > 0.0F ? mode.refreshRate : rate;
         }
 
-        displays.push_back({.id = getDisplayId(screen), .name = screen.localizedName.UTF8String, .bounds = toDesktop(screen.frame), .workArea = toDesktop(screen.visibleFrame), .scale = static_cast<float>(screen.backingScaleFactor), .refreshRate = rate, .headroom = static_cast<float>(screen.maximumExtendedDynamicRangeColorComponentValue), .primary = screen == screens.firstObject, .modes = std::move(modes)});
+        displays.push_back({.id = getDisplayId(screen), .name = screen.localizedName.UTF8String, .bounds = toDesktop(screen.frame), .workArea = toDesktop(screen.visibleFrame), .pixelDensity = static_cast<float>(screen.backingScaleFactor), .refreshRate = rate, .headroom = static_cast<float>(screen.maximumExtendedDynamicRangeColorComponentValue), .primary = screen == screens.firstObject, .modes = std::move(modes)});
     }
 
     return displays;

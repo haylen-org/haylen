@@ -57,7 +57,7 @@ void Outputs::receiveCanvas(std::uint32_t number, int width, int height, float s
     }
 
     entry.report.surface = gpu::Surface{.kind = gpu::SurfaceKind::WebCanvas, .canvas = entry.canvas, .size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height}, .sampleCount = entry.sampleCount};
-    entry.report.scale = scale;
+    entry.report.pixelDensity = scale;
     Player::postEvent({.type = Event::Type::OutputChanged, .output = number});
 }
 

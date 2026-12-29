@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2118de0219fb964f471d41a68ce062e1e90a21e54a151f9bfb68374b6822dce8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6680d0fabdbb05e9f99cf38f2bc5f4bf3afb94eb29520db27d438419dceb47c8`.
 #pragma once
 
 #include <cstdint>
@@ -24,7 +24,7 @@ class SystemDisplaysClient final {
         std::uint32_t width{};
         std::uint32_t height{};
         float refreshRate{};
-        float scale{};
+        float pixelDensity{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformSystemDisplaysMode toC(const Mode& value) noexcept {
@@ -34,7 +34,7 @@ class SystemDisplaysClient final {
             result.width = value.width;
             result.height = value.height;
             result.refreshRate = value.refreshRate;
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             return result;
         }
         [[nodiscard]] static Mode fromC(const HaylenPlatformSystemDisplaysMode& value) noexcept {
@@ -42,7 +42,7 @@ class SystemDisplaysClient final {
             result.width = value.width;
             result.height = value.height;
             result.refreshRate = value.refreshRate;
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.next = value.header.next;
             return result;
         }
@@ -57,7 +57,7 @@ class SystemDisplaysClient final {
         std::string_view name{};
         haylen::math::Rect2D bounds{};
         haylen::math::Rect2D workArea{};
-        float scale{};
+        float pixelDensity{};
         float refreshRate{};
         float headroom{};
         bool primary{};
@@ -72,7 +72,7 @@ class SystemDisplaysClient final {
             result.name = haylen::core::ContractValues::toC(value.name);
             result.bounds = haylen::core::ContractValues::toC(value.bounds);
             result.workArea = haylen::core::ContractValues::toC(value.workArea);
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.refreshRate = value.refreshRate;
             result.headroom = value.headroom;
             result.primary = value.primary;
@@ -86,7 +86,7 @@ class SystemDisplaysClient final {
             result.name = haylen::core::ContractValues::fromC(value.name);
             result.bounds = haylen::core::ContractValues::fromC(value.bounds);
             result.workArea = haylen::core::ContractValues::fromC(value.workArea);
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.refreshRate = value.refreshRate;
             result.headroom = value.headroom;
             result.primary = value.primary;

@@ -64,8 +64,8 @@ class EmbeddedRuntimeBinding final {
         std::shared_ptr<haylen::platform::EmbeddedRuntime> runtime;
     };
 
-    static constexpr std::array<std::string_view, 12> kRuntimeOptions{"width", "height", "density", "safeArea", "arguments", "nativeAccess", "executionBudget", "memoryBudget", "bus", "developmentServer", "console", "owner"};
-    static constexpr std::array<std::string_view, 2> kResizeOptions{"density", "safeArea"};
+    static constexpr std::array<std::string_view, 12> kRuntimeOptions{"width", "height", "pixelDensity", "safeArea", "arguments", "nativeAccess", "executionBudget", "memoryBudget", "bus", "developmentServer", "console", "owner"};
+    static constexpr std::array<std::string_view, 2> kResizeOptions{"pixelDensity", "safeArea"};
     static constexpr std::array<std::string_view, 1> kPlayOptions{"capture"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 
@@ -98,7 +98,7 @@ class EmbeddedRuntimeBinding final {
     static int texture(lua_State* L);
     static int width(lua_State* L);
     static int height(lua_State* L);
-    static int density(lua_State* L);
+    static int pixelDensity(lua_State* L);
     static int safeArea(lua_State* L);
     static int exitStatus(lua_State* L);
     static int title(lua_State* L);

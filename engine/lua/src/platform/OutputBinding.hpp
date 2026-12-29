@@ -30,7 +30,7 @@ class OutputBinding final {
     static int open(lua_State* L);
 
   private:
-    // Pushes the event as a table with the `Output` itself, the id of its display and the size and scale of its target.
+    // Pushes the event as a table with the `Output` itself, the id of its display and the size and pixel density of its target.
     template <typename Size> static void pushSize(lua_State* L, const Size& event) {
         pushEvent(L, event.output);
         lua::Stack::push(L, event.display);
@@ -39,8 +39,8 @@ class OutputBinding final {
         lua_setfield(L, -2, "width");
         lua::Stack::push(L, event.height);
         lua_setfield(L, -2, "height");
-        lua::Stack::push(L, event.scale);
-        lua_setfield(L, -2, "scale");
+        lua::Stack::push(L, event.pixelDensity);
+        lua_setfield(L, -2, "pixelDensity");
     }
 
     static void pushEvent(lua_State* L, const std::shared_ptr<haylen::platform::Output>& output);
@@ -57,7 +57,7 @@ class OutputBinding final {
     static int ending(lua_State* L);
     static int width(lua_State* L);
     static int height(lua_State* L);
-    static int scale(lua_State* L);
+    static int pixelDensity(lua_State* L);
     static int workArea(lua_State* L);
     static int appearance(lua_State* L);
     static int target(lua_State* L);

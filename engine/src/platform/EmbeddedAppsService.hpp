@@ -54,10 +54,10 @@ class EmbeddedAppsService final : public EmbeddedAppsProvider {
         core::LifetimeSource lifetime;
     };
 
-    // The size, the density and the safe area that a surface of the contract asks for.
+    // The size, the pixel density and the safe area that a surface of the contract asks for.
     struct Shape {
         math::Vec2 size;
-        float density = 1.0F;
+        float pixelDensity = 1.0F;
         math::Insets safeArea;
     };
 

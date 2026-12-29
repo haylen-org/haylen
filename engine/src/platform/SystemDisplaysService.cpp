@@ -30,7 +30,7 @@ SystemDisplaysClient::List SystemDisplaysService::getDisplays() {
     modes.clear();
     for (const Display& display : displays) {
         for (const Display::Mode& mode : display.modes) {
-            modes.push_back(SystemDisplaysClient::Mode::toC({.width = static_cast<std::uint32_t>(mode.width), .height = static_cast<std::uint32_t>(mode.height), .refreshRate = mode.refreshRate, .scale = mode.scale}));
+            modes.push_back(SystemDisplaysClient::Mode::toC({.width = static_cast<std::uint32_t>(mode.width), .height = static_cast<std::uint32_t>(mode.height), .refreshRate = mode.refreshRate, .pixelDensity = mode.pixelDensity}));
         }
     }
 
@@ -38,7 +38,7 @@ SystemDisplaysClient::List SystemDisplaysService::getDisplays() {
     std::size_t first = 0;
     for (const Display& display : displays) {
         const std::span<const HaylenPlatformSystemDisplaysMode> displayModes(modes.data() + first, display.modes.size());
-        described.push_back(SystemDisplaysClient::Display::toC({.id = display.id, .name = display.name, .bounds = display.bounds, .workArea = display.workArea, .scale = display.scale, .refreshRate = display.refreshRate, .headroom = display.headroom, .primary = display.primary, .modes = displayModes}));
+        described.push_back(SystemDisplaysClient::Display::toC({.id = display.id, .name = display.name, .bounds = display.bounds, .workArea = display.workArea, .pixelDensity = display.pixelDensity, .refreshRate = display.refreshRate, .headroom = display.headroom, .primary = display.primary, .modes = displayModes}));
         first += display.modes.size();
     }
 

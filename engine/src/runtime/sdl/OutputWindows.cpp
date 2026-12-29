@@ -177,7 +177,7 @@ void OutputWindows::refresh(Entry& entry) {
     int pixelHeight = 0;
     SDL_GetWindowSizeInPixels(entry.window, &pixelWidth, &pixelHeight);
     entry.report.surface->size = {.width = pixelWidth, .height = pixelHeight, .windowWidth = pixelWidth, .windowHeight = pixelHeight};
-    entry.report.scale = SDL_GetWindowDisplayScale(entry.window);
+    entry.report.pixelDensity = SDL_GetWindowDisplayScale(entry.window);
     entry.report.placed = entry.placement.isPlaced();
     Player::postEvent({.type = platform::Event::Type::OutputChanged, .output = entry.number});
     if (followers.follow) {

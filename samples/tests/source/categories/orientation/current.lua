@@ -77,7 +77,7 @@ function Current:update(dt)
     Current.super.update(self, dt)
     local width, height = window.framebufferSize()
     local visible = viewport.visibleRect()
-    local values = string.format('%.0f by %.0f pixels|%g pixels for each point|%.0f by %.0f design units|%s', width, height, window.dpiScale(), visible.width, visible.height, Current.tall() and 'Taller than wide' or 'Wider than tall')
+    local values = string.format('%.0f by %.0f pixels|%g pixels for each point|%.0f by %.0f design units|%s', width, height, window.pixelDensity(), visible.width, visible.height, Current.tall() and 'Taller than wide' or 'Wider than tall')
     if values ~= self.values then
         self.values = values
         local cells = {}

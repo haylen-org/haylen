@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7937a639d382500d601fab1d7cdd2f2bde86f86d683db744017a3b09594c9508`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `633b2ea238d3f315d370b9844f5b8d83bfc3bb116fa795c3a025d789d1407b88`.
 #pragma once
 
 #include <array>
@@ -55,7 +55,7 @@ class EmbeddedAppsClient final {
         static constexpr std::string_view kTypeName = "haylen.platform.EmbeddedApps.Surface";
 
         haylen::math::Vec2 size{};
-        float density{};
+        float pixelDensity{};
         EdgeInsets safeArea{};
         const HaylenStruct* next = nullptr;
 
@@ -64,14 +64,14 @@ class EmbeddedAppsClient final {
             result.header.type = kType;
             result.header.next = value.next;
             result.size = haylen::core::ContractValues::toC(value.size);
-            result.density = value.density;
+            result.pixelDensity = value.pixelDensity;
             result.safeArea = EdgeInsets::toC(value.safeArea);
             return result;
         }
         [[nodiscard]] static Surface fromC(const HaylenPlatformEmbeddedAppsSurface& value) noexcept {
             Surface result;
             result.size = haylen::core::ContractValues::fromC(value.size);
-            result.density = value.density;
+            result.pixelDensity = value.pixelDensity;
             result.safeArea = EdgeInsets::fromC(value.safeArea);
             result.next = value.header.next;
             return result;

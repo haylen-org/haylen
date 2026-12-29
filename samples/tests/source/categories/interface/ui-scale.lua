@@ -78,9 +78,9 @@ function UiScale:update(dt)
     end
     local factor, scale = ui.scale()
     local _, pixelsPerUnit = viewport.pixelsPerUnit()
-    local pointsPerUnit = pixelsPerUnit / window.dpiScale()
+    local pointsPerUnit = pixelsPerUnit / window.pixelDensity()
     local units = bounds.height / scale
-    local key = string.format('%.2f %.2f %.2f %.2f', factor, scale, pointsPerUnit, window.dpiScale())
+    local key = string.format('%.2f %.2f %.2f %.2f', factor, scale, pointsPerUnit, window.pixelDensity())
     if key ~= self.shown then
         self.shown = key
         self:set('measure', {text = string.format('%.0f units, %.0f points tall', units, bounds.height * pointsPerUnit)})
@@ -89,10 +89,10 @@ function UiScale:update(dt)
             {id = 'mode', cells = {'Scale mode', ui.scaleMode() == 'design' and 'Design' or 'Physical'}},
             {id = 'factor', cells = {'Factor', string.format('%.2f', factor)}},
             {id = 'design', cells = {'Design units for each UI unit', string.format('%.2f', scale)}},
-            {id = 'density', cells = {'Pixels for each point', string.format('%.2f', window.dpiScale())}},
+            {id = 'density', cells = {'Pixels for each point', string.format('%.2f', window.pixelDensity())}},
         }})
     end
-    self:status(string.format('The %s mode at a factor of %.2f draws %.2f design units for each UI unit, on a screen of %.2f pixels per point.', ui.scaleMode(), factor, scale, window.dpiScale()))
+    self:status(string.format('The %s mode at a factor of %.2f draws %.2f design units for each UI unit, on a screen of %.2f pixels per point.', ui.scaleMode(), factor, scale, window.pixelDensity()))
 end
 
 return UiScale

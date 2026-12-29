@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `84cd28d5a7656c4326db846f3b66a8ffbc0c9c4f609b4adba8145ca2a95a2af4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `80dd2db9a1f038116a9ace7d72f1f9907ad6ee4fea96e831f360994441778283`.
 #pragma once
 
 #include <functional>
@@ -22,7 +22,7 @@ class FakePlatformWindow final : public haylen::platform::WindowProvider {
         std::function<void()> renewContext;
         std::function<void()> closeSurface;
         std::function<haylen::math::Vec2()> getFramebufferSize;
-        std::function<float()> getDpiScale;
+        std::function<float()> getPixelDensity;
         std::function<bool()> isFullscreen;
         std::function<void(const haylen::platform::WindowClient::FullscreenTarget& target, HaylenCallback answer)> enterFullscreen;
         std::function<void(HaylenCallback answer)> leaveFullscreen;
@@ -108,10 +108,10 @@ class FakePlatformWindow final : public haylen::platform::WindowProvider {
         return {};
     }
 
-    [[nodiscard]] float getDpiScale() noexcept override {
-        calls.emplace_back("getDpiScale");
-        if (answers.getDpiScale) {
-            return answers.getDpiScale();
+    [[nodiscard]] float getPixelDensity() noexcept override {
+        calls.emplace_back("getPixelDensity");
+        if (answers.getPixelDensity) {
+            return answers.getPixelDensity();
         }
         return {};
     }

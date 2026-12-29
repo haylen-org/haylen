@@ -35,13 +35,13 @@ class EmbeddedTest : public ::testing::Test {
 };
 
 TEST_F(EmbeddedTest, RunsAnAppWithASurfaceOfItsOwn) {
-    runApp("", "{width = 320, height = 180, density = 2, safeArea = {left = 0, top = 10, right = 0, bottom = 0}}");
-    EXPECT_EQ(fixture.lua("return runtime.status .. ' ' .. runtime.width .. 'x' .. runtime.height .. ' ' .. runtime.density .. ' ' .. runtime.safeArea.top"), "running 320.0x180.0 2.0 10.0");
+    runApp("", "{width = 320, height = 180, pixelDensity = 2, safeArea = {left = 0, top = 10, right = 0, bottom = 0}}");
+    EXPECT_EQ(fixture.lua("return runtime.status .. ' ' .. runtime.width .. 'x' .. runtime.height .. ' ' .. runtime.pixelDensity .. ' ' .. runtime.safeArea.top"), "running 320.0x180.0 2.0 10.0");
     EXPECT_EQ(fixture.lua("return runtime.texture.width .. 'x' .. runtime.texture.height .. ' ' .. tostring(embedded.hosted())"), "640x360 false");
 
-    fixture.runLua("runtime:resize(100, 50, {density = 1})");
+    fixture.runLua("runtime:resize(100, 50, {pixelDensity = 1})");
     EXPECT_EQ(fixture.lua("return runtime.texture.width .. 'x' .. runtime.texture.height"), "100x50");
-    EXPECT_EQ(fixture.lua("return select(2, pcall(runtime.resize, runtime, 0, 50))"), "An embedded app needs a size and a density that are positive numbers.");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(runtime.resize, runtime, 0, 50))"), "An embedded app needs a size and a pixel density that are positive numbers.");
 }
 
 TEST_F(EmbeddedTest, ExchangesMessagesWithTheApp) {
