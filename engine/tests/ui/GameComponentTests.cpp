@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>

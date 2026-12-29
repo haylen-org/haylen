@@ -70,9 +70,10 @@ void Carousel::render(Context& context, const math::Rect2D& bounds) {
         invalidateHighlight();
     }
 
+    followPage(count);
     const math::Rect2D area = getPageArea(context, bounds);
 
-    // The swipe takes the area of the pages under their content, the arrows and the dots, which win the pointer over it. A drag over the pages follows the finger, also once the carousel takes a finger that went down on the content of a page and travelled along the pages, and a release past a fifth of the width turns the page.
+    // The swipe takes the area of the pages under their content, the arrows and the dots, which win the pointer over it. A drag over the pages follows the finger, also once the carousel takes a finger that went down on the content of a page and travelled along the pages, and a flick or a release past a fifth of the width turns the page.
     const bool swipeNavigable = !indicators;
 
     const Widgets::Interaction swipe = Widgets::interact(context, area, 0.0F, "##swipe", swipeNavigable);
@@ -93,8 +94,8 @@ void Carousel::render(Context& context, const math::Rect2D& bounds) {
         waited = 0.0F;
     } else if (dragged != 0.0F) {
         const bool cancelled = press && press->cancelled;
-        if (!cancelled && std::fabs(dragged) > area.width * kSwipeShare) {
-            target = page + ((dragged < 0.0F) != context.isRightToLeft() ? 1 : -1);
+        if (!cancelled) {
+            target = page + getSwipedPages(context, area.width);
         }
 
         shown -= (context.isRightToLeft() ? -dragged : dragged) / std::max(1.0F, area.width);
@@ -149,15 +150,50 @@ void Carousel::render(Context& context, const math::Rect2D& bounds) {
     turn(context, target, count);
 }
 
+// A flick back the way the drag came leaves the page where it is, as the pagers of phones do.
+int Carousel::getSwipedPages(Context& context, float width) const {
+    const float points = context.getBackend().getPointsPerUnit();
+    const float speed = context.getBackend().getPointer().getVelocity().x * points;
+    const bool flicked = std::fabs(speed) >= kFlickSpeed && std::fabs(dragged) * points > kFlickDistance;
+    if (flicked && (speed < 0.0F) != (dragged < 0.0F)) {
+        return 0;
+    }
+
+    if (!flicked && std::fabs(dragged) <= width * kSwipeShare) {
+        return 0;
+    }
+
+    return (dragged < 0.0F) != context.isRightToLeft() ? 1 : -1;
+}
+
+void Carousel::followPage(std::size_t count) {
+    if (std::exchange(followed, page) == page || !loop) {
+        return;
+    }
+
+    const float around = static_cast<float>(count);
+    const float way = static_cast<float>(page - 1) - shown;
+    if (way <= around * -0.5F) {
+        shown -= around;
+    } else if (way > around * 0.5F) {
+        shown += around;
+    }
+}
+
 // Pages other than the current one draw while they slide in or out, and their controls stay out of navigation.
 void Carousel::drawPages(Context& context, const math::Rect2D& area) {
     // The pages run from the right in a right-to-left UI, where a drag to the right moves forward.
     const float position = shown - (context.isRightToLeft() ? -dragged : dragged) / std::max(1.0F, area.width);
     const LayoutContext layout(context);
+    const auto around = static_cast<float>(countPages());
+
+    // The first page lies after the last one in a carousel that loops, and in one that turns by itself while nobody drags it.
+    const bool ring = around > 1.0F && (loop || (interval > 0.0F && dragged == 0.0F));
     context.pushClip(area);
     std::size_t index = 0;
     for (Component* shownPage : getLayoutChildren()) {
-        const float offset = static_cast<float>(index) - position;
+        const float along = static_cast<float>(index) - position;
+        const float offset = ring ? along - around * std::round(along / around) : along;
         ++index;
 
         if (std::fabs(offset) >= 1.0F) {
@@ -332,7 +368,15 @@ void Carousel::turn(Context& context, int target, std::size_t count) {
         return;
     }
 
+    // A turn past an end goes on the same way, from before the first page or after the last one.
+    if (target > page && next < page) {
+        shown -= static_cast<float>(pages);
+    } else if (target < page && next > page) {
+        shown += static_cast<float>(pages);
+    }
+
     page = next;
+    followed = next;
     waited = 0.0F;
     invalidateHighlight();
     context.emit(*this, Changed{.page = page});
