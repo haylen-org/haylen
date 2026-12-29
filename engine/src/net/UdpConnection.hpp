@@ -15,7 +15,7 @@
 
 namespace haylen::net {
 
-// The reliability of one connection of a UDP session, which knows no socket and no clock: the session hands it the packets that arrived and the time, and sends the packets it writes. Each packet carries a sequence and acknowledges the 33 latest sequences it received, so a message of a reliable channel goes again once the packet that carried it is lost or its time to resend ran out. A message larger than one piece splits into pieces that the other side joins again. The connection measures the round trip, its variation and the share of lost packets, and sends no more bytes in flight than its congestion window. The window grows while packets arrive and the messages fill it, and goes down to what the line delivers once the round trip shows a queue or the network loses more than a line in the air does, so a few lost packets take nothing from an app. Once its buffers have grown, sending and reading the messages that arrive in their order allocate nothing.
+// The reliability of one connection of a UDP session, which knows no socket and no clock: the session hands it the packets that arrived and the time, and sends the packets it writes. Each packet carries a sequence and acknowledges the 33 latest sequences it received, so a message of a reliable channel goes again once the packet that carried it is lost or its time to resend ran out. A message larger than one piece splits into pieces that the other side joins again. The connection measures the round trip, its variation and the share of lost packets, and sends no more bytes in flight than its congestion window. The window grows while packets arrive and the messages fill it, and goes down to what the line delivers once two round trips in a row show a queue or the network loses more than a line in the air does, so a few lost packets take nothing from an app. Once its buffers have grown, sending and reading the messages that arrive in their order allocate nothing.
 class UdpConnection final {
   public:
     using Deliver = core::FunctionRef<void(Peer::Channel, std::span<const std::byte>)>;
@@ -295,8 +295,9 @@ class UdpConnection final {
     std::size_t mostInFlight = 0;
     std::uint16_t nextRound = 0;
 
-    // Whether the window held a message back in this round trip, and when a queue drained last.
+    // Whether the window held a message back in this round trip, whether the round trip before was as long as one with a queue, and when a queue drained last.
     bool heldBack = false;
+    bool longRound = false;
     double drainedAt = 0.0;
 
     // The shortest round trip in this round trip of the congestion control, and in this span and the one before it.

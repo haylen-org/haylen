@@ -183,7 +183,7 @@ The congestion window is the number of bytes that a connection sends before thei
 
 - The window starts at 16 packets of 1200 bytes and grows while packets arrive, up to twice what the app sends and at most 512 packets.
 - A lost packet alone changes nothing, since a mobile network loses a few percent of the packets whatever they carry. So a game that sends its state 60 times a second loses only what the network loses.
-- A round trip twice as long as the shortest one of the last seconds, and at least 50 milliseconds longer, shows a queue. The window then goes down to half of what the line delivers in a round trip, until the queue is gone.
+- A round trip twice as long as the shortest one of the last seconds, and at least 50 milliseconds longer, shows a queue once a second one in a row is as long. A single long one comes from an app that stood still, such as while it loads, and changes nothing. The window then goes down to half of what the line delivers in a round trip, until the queue is gone.
 - A loss above 10 percent shows a line that drops what it cannot carry. The window then goes down to 1.25 times what arrives.
 - The window never goes below 4 packets, 4800 bytes in each round trip. So a small state, such as 100 bytes 60 times a second, passes on every line with a round trip of up to half a second.
 

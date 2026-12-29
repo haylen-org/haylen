@@ -186,6 +186,18 @@ class UdpConnectionTest : public ::testing::Test {
         }
     }
 
+    // Lets time pass while the first side streams to an app that stands still, as while it loads: the second side neither reads nor writes, and what arrives waits in its socket.
+    void streamToAPause(double seconds, std::size_t size) {
+        const std::vector<std::byte> message = bytesOf(makeMessage('x', 0, size));
+        for (double end = now + seconds; now < end;) {
+            now += kStep;
+            first.send(Peer::Channel::Unreliable, message);
+            ++streamed;
+            first.write(now, [this](std::span<const std::byte> bytes) { carry(forward, bytes); });
+            arrive(backward, first, firstReceived);
+        }
+    }
+
     [[nodiscard]] std::vector<std::string> received(Peer::Channel channel) const {
         std::vector<std::string> texts;
         for (const Message& message : secondReceived) {
@@ -298,6 +310,23 @@ TEST_F(UdpConnectionTest, DropsNoUnreliableMessageOnALineThatLosesAFewPackets) {
                 runFor(1.0);
                 EXPECT_EQ(secondReceived.size(), streamed - lost) << "Of " << streamed << " messages of " << size << " bytes the network lost " << lost << ", with a round trip of " << roundTrip << " seconds and a loss of " << loss << ".";
             }
+        }
+    }
+}
+
+// Answers that come late because the other app stood still tell nothing about the line, so the messages to it all leave, also during its next pause.
+TEST_F(UdpConnectionTest, DropsNoUnreliableMessageToAnAppThatStandsStill) {
+    for (const double roundTrip : {0.03, 0.06, 0.15}) {
+        for (const double pause : {0.2, 0.4, 0.6}) {
+            restart({.delay = roundTrip / 2.0});
+            // Each pause meets another moment of a round trip.
+            for (int round = 0; round < 20; ++round) {
+                streamFor(1.5 + (round * kStep), 60.0, 200);
+                streamToAPause(pause, 200);
+            }
+
+            runFor(1.0);
+            EXPECT_EQ(secondReceived.size(), streamed) << "After pauses of " << pause << " seconds, with a round trip of " << roundTrip << " seconds.";
         }
     }
 }

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <format>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/net/Failure.hpp"
 #include "net/UdpProtocol.hpp"
@@ -547,14 +548,15 @@ void UdpConnection::measure(const SentPacket& sent, double now) {
     }
 }
 
-// A line that fills shows it by a queue, which makes the round trip longer, or by dropping many packets, while a line in the air loses a few whatever it carries. So a lost packet alone changes nothing, and a full line lowers the window to what it delivers, never below that. A queue also drains once in a while as long as the window holds something back, since the shortest round trip shows only on a line without a queue.
+// A line that fills shows it by a queue, which makes the round trip longer, or by dropping many packets, while a line in the air loses a few whatever it carries. So a lost packet alone changes nothing, and a full line lowers the window to what it delivers, never below that. A queue is still there a round trip later, while an app that stood still answers in time again, so only two long round trips in a row count as one. A queue also drains once in a while as long as the window holds something back, since the shortest round trip shows only on a line without a queue.
 void UdpConnection::controlCongestion(std::uint16_t acknowledged, double now) {
     if (isNewer(nextRound, acknowledged) || std::isinf(roundTripInRound)) {
         return;
     }
 
     const double shortest = std::min(shortestRoundTrips[0], shortestRoundTrips[1]);
-    const bool queues = roundTripInRound - shortest > std::max(shortest, kMinQueue);
+    const bool wasLong = std::exchange(longRound, roundTripInRound - shortest > std::max(shortest, kMinQueue));
+    const bool queues = longRound && wasLong;
     const double rate = std::max(deliveryRates[0], deliveryRates[1]);
     if (queues || (heldBack && now - drainedAt >= kShortestSpan)) {
         slowStartThreshold = std::clamp(rate * shortest, kMinWindow, congestionWindow);
