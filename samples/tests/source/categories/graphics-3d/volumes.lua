@@ -56,7 +56,7 @@ function Volumes:enter()
         code = self:source(),
         act = 'Name the tissue',
         controls = {
-            ui.formField{label = 'What the scan shows', ui.stepper{id = 'shown', items = Volumes.shown, selected = self.look3d.shown, wrap = true, onChange = function(event) self:change('shown', event.selected) end}},
+            ui.formField{label = 'What the scan shows', ui.stepper{id = 'shown', items = Volumes.shown, selected = self.look3d.shown, loop = true, onChange = function(event) self:change('shown', event.selected) end}},
             ui.formField{label = 'Cut, in meters from the middle', ui.slider{id = 'cut', min = -0.3, max = 0.7, step = 0.05, value = self.look3d.cut, showValue = true, onChange = function(event) self:change('cut', event.value) end}},
             ui.formField{label = 'Turn of the cut, in degrees', ui.slider{id = 'turn', min = -90, max = 90, step = 5, value = self.look3d.turn, showValue = true, onChange = function(event) self:change('turn', event.value) end}},
             ui.formField{label = 'Glow of the fire', ui.slider{id = 'heat', min = 0, max = 6, step = 0.5, value = self.look3d.heat, showValue = true, onChange = function(event) self:change('heat', event.value) end}},

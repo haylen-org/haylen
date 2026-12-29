@@ -119,7 +119,7 @@ end})
 
 A [`treeTable`](../lua-api/ui.md#uitreetableproperties) holds nested items in its property `items`, like a `tree`, and shows them in the columns of a data grid, which it resizes, moves, pins and filters the same way. It lists the rows of the items that show as the items of its collection. Opening an item adds the rows of its children below it, and the rows that stay keep their cells, their selection and the focus. Since the open items decide which rows exist, its `UiCollection` reads and moves the view but never takes a list.
 
-An item whose children live elsewhere, such as the folders of a disk or the records of a server, sets `hasChildren = true` and leaves out its `children`. When it opens, a row with a spinner shows under it, and the table reports `load` with the id of the item once. The app loads the children in the background and gives them in the item through `items`, and the row that loads gives way to them. An item that closes, or whose children arrive, may be asked for again.
+An item whose children live elsewhere, such as the folders of a disk or the records of a server, sets `hasChildren = true` and leaves out its `children`. When it opens, a row with a spinner shows under it, and the table reports `loadChildren` with the id of the item once. The app loads the children in the background and gives them in the item through `items`, and the row that loads gives way to them. An item that closes, or whose children arrive, may be asked for again.
 
 ```lua
 local ui = require('haylen.ui')
@@ -137,7 +137,7 @@ local items = {
 }
 
 local gui
-gui = ui.mount(ui.treeTable{id = 'files', height = 480, items = items, columns = {{key = 'name', text = 'Name'}}, onLoad = function(event)
+gui = ui.mount(ui.treeTable{id = 'files', height = 480, items = items, columns = {{key = 'name', text = 'Name'}}, onLoadChildren = function(event)
     timer.after(0.5, function()
         for _, item in ipairs(items) do
             if item.id == event.item then
@@ -160,12 +160,12 @@ The person edits the timeline with the pointer:
 - A drag of either end of a clip changes that end alone, and reports `resizeClip` with its new `start` and `length`.
 - A drag of a key moves it along its track, and reports `moveKey` with its new `time`.
 
-Every move snaps to whole steps of `snap` seconds, when it is set, and stays within the duration. The timeline shows each change at once, and its property `tracks` holds the tracks as the person left them. A `zoom` above 1 makes the lanes that many times longer than the timeline, and they then scroll under the wheel, the trackpad and a finger, while the labels stay. With the focus, up and down pick the clips and keys in the order of their times, left and right move the one picked by one step of `snap`, or by a hundredth of the duration without one, and move the playhead while nothing is picked. Screen readers read the timeline as a slider of the playhead, with the text of each clip and key.
+Every move snaps to whole steps of `snapStep` seconds, when it is set, and stays within the duration. The timeline shows each change at once, and its property `tracks` holds the tracks as the person left them. A `zoom` above 1 makes the lanes that many times longer than the timeline, and they then scroll under the wheel, the trackpad and a finger, while the labels stay. With the focus, up and down pick the clips and keys in the order of their times, left and right move the one picked by one step of `snap`, or by a hundredth of the duration without one, and move the playhead while nothing is picked. Screen readers read the timeline as a slider of the playhead, with the text of each clip and key.
 
 ```lua
 local ui = require('haylen.ui')
 
-local gui = ui.mount(ui.timeline{id = 'cut', duration = 30, snap = 0.5, zoom = 2, text = 'Cutscene', tracks = {
+local gui = ui.mount(ui.timeline{id = 'cut', duration = 30, snapStep = 0.5, zoom = 2, accessibilityLabel = 'Cutscene', tracks = {
     {id = 'camera', text = 'Camera', clips = {
         {id = 'wide', start = 0, length = 8, text = 'Wide shot'},
         {id = 'close', start = 8, length = 6, text = 'Close up', color = '#FFE0A030'},
@@ -201,7 +201,7 @@ for run = 1, 200 do
 end
 
 ui.mount(ui.column{
-    ui.chart{id = 'spread', height = 200, axes = true, bins = 12, text = 'Times of the runs', series = {
+    ui.chart{id = 'spread', height = 200, axes = true, bins = 12, accessibilityLabel = 'Times of the runs', series = {
         {id = 'runs', type = 'histogram', text = 'Runs', values = times},
     }},
     ui.chart{id = 'weeks', height = 200, axes = true, legend = true, labels = {'Mon', 'Tue', 'Wed', 'Thu', 'Fri'}, series = {
@@ -222,7 +222,7 @@ The person picks and runs a command this way:
 - Typing ranks the list again, and the highlight goes back to the first row.
 - Up and down move the highlight. While the field edits, the arrow keys of a keyboard and the directions of a gamepad or a remote reach the list, since a field of one line takes neither.
 - Return, or the accept of a gamepad or a remote while the field edits, runs the highlighted command, and a press on a row runs its command. Each run reports `run` with the `command` id, and moves the command to the front of `recent`.
-- Escape, or the cancel of a gamepad or a remote, while the field edits reports `dismiss`, and the app closes the palette.
+- Escape, or the cancel of a gamepad or a remote, while the field edits reports `cancel`, and the app closes the palette.
 
 A command with `enabled = false` shows dimmed and never runs. The property `recent` holds the ids of the commands that ran, the newest first, at most `recentLimit` of them. The app keeps it between runs of the app, such as in its storage, and gives it back when it builds the palette. The list ranks again only when the query, the commands or the recent commands change, so a palette that nobody touches allocates nothing in a frame.
 
@@ -240,7 +240,7 @@ local gui = ui.mount(ui.commandPalette{id = 'commands', autofocus = true, recent
     {id = 'publish', text = 'Publish', enabled = false},
 }, onRun = function(event)
     print('Run the command ' .. event.command .. '.')
-end, onDismiss = function()
+end, onCancel = function()
     print('The person closed the palette.')
 end})
 ```
@@ -380,7 +380,7 @@ A [`modelView3d`](../lua-api/ui.md#uimodelview3dproperties) shows a 3D model of 
 ```lua
 local ui = require('haylen.ui')
 
-ui.mount(ui.modelView3d{model = 'models/lantern.glb', width = 280, height = 280, text = 'Lantern'})
+ui.mount(ui.modelView3d{model = 'models/lantern.glb', width = 280, height = 280, accessibilityLabel = 'Lantern'})
 ```
 
 ### File previews

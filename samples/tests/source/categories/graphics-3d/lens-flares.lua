@@ -83,7 +83,7 @@ function LensFlares:enter()
                 ui.toggle{id = 'sunFlare', text = 'Sun', checked = true, onChange = function(event) self.sun.light.lensFlare = event.checked end},
                 ui.toggle{id = 'lampFlare', text = 'Lamp', checked = true, onChange = function(event) self.lamp.lensFlare = event.checked end},
             },
-            ui.formField{label = 'Elements', ui.stepper{id = 'elements', items = LensFlares.elementSets, selected = 'default', wrap = true, onChange = function(event) self:pick(event.selected) end}},
+            ui.formField{label = 'Elements', ui.stepper{id = 'elements', items = LensFlares.elementSets, selected = 'default', loop = true, onChange = function(event) self:pick(event.selected) end}},
             ui.formField{label = 'Intensity', ui.slider{id = 'intensity', min = 0, max = 2, value = self.flares.intensity, showValue = true, onChange = function(event) self.flares.intensity = event.value end}},
             ui.formField{label = 'Radius of what hides a light', ui.slider{id = 'occlusion', min = 0, max = 16, step = 1, decimals = 0, value = self.flares.occlusionRadius, showValue = true, onChange = function(event) self.flares.occlusionRadius = event.value end}},
         },

@@ -115,7 +115,7 @@ function DataGrids:columns()
             end},
         }),
         layout.section('Component "chart"', {grow = 2, align = 'stretch',
-            ui.chart{id = 'catch', height = 240, text = 'The fish caught on each day of the week and the goal', series = self:catch()},
+            ui.chart{id = 'catch', height = 240, accessibilityLabel = 'The fish caught on each day of the week and the goal', series = self:catch()},
             ui.button{id = 'week', text = 'Next week', onClick = function() self:nextWeek() end},
         }),
     }

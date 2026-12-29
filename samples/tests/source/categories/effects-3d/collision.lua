@@ -67,8 +67,8 @@ function Collision:enter()
     self:frame({
         hint = 'The floor, the walls and the heights cost a few numbers for each particle, the distance field fits any still solid, the physics world gives every body to a few thousand particles, and the depth of the view needs no setup but sees only what the camera shows.' .. self:describeDepth(),
         controls = {
-            ui.formField{label = 'Particles hit', ui.stepper{id = 'kind', items = Collision.kinds, selected = self.kind.id, wrap = true, onChange = function(event) self:pick(event.selected) end}},
-            ui.formField{label = 'And then', ui.stepper{id = 'result', items = Collision.outcomes, selected = 'bounce', wrap = true, onChange = function(event) self:change('result', event.selected) end}},
+            ui.formField{label = 'Particles hit', ui.stepper{id = 'kind', items = Collision.kinds, selected = self.kind.id, loop = true, onChange = function(event) self:pick(event.selected) end}},
+            ui.formField{label = 'And then', ui.stepper{id = 'result', items = Collision.outcomes, selected = 'bounce', loop = true, onChange = function(event) self:change('result', event.selected) end}},
             ui.formField{label = 'Speed that a bounce keeps', ui.slider{id = 'bounce', min = 0, max = 0.9, step = 0.05, value = 0.4, showValue = true, onChange = function(event) self:change('bounce', event.value) end}},
             ui.formField{label = 'Friction', ui.slider{id = 'friction', min = 0, max = 1, step = 0.05, value = 0.1, showValue = true, onChange = function(event) self:change('friction', event.value) end}},
         },

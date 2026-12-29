@@ -60,9 +60,9 @@ function Stereo:enter()
     self:frame({
         hint = 'Each eye sees the pillars from its own place, and the thing the eyes meet at shows on the display while nearer things come out of it and farther things go into it. Side by side and top and bottom squeeze each eye into its half, red and cyan suit glasses of those colors, and columns and rows show both eyes at full size on alternate lines of the display.',
         controls = {
-            ui.formField{label = 'Layout', ui.stepper{id = 'layout', items = Stereo.layouts, selected = self.layout, wrap = true, onChange = function(event) self.layout = event.selected end}},
-            ui.formField{label = 'Eyes', ui.stepper{id = 'eyes', items = Stereo.eyes, selected = 'left', wrap = true, onChange = function(event) self.swapEyes = event.selected == 'right' end}},
-            ui.formField{label = 'Eyes meet at', ui.stepper{id = 'target', items = Stereo.targets, selected = self.target, wrap = true, onChange = function(event) self.target = event.selected end}},
+            ui.formField{label = 'Layout', ui.stepper{id = 'layout', items = Stereo.layouts, selected = self.layout, loop = true, onChange = function(event) self.layout = event.selected end}},
+            ui.formField{label = 'Eyes', ui.stepper{id = 'eyes', items = Stereo.eyes, selected = 'left', loop = true, onChange = function(event) self.swapEyes = event.selected == 'right' end}},
+            ui.formField{label = 'Eyes meet at', ui.stepper{id = 'target', items = Stereo.targets, selected = self.target, loop = true, onChange = function(event) self.target = event.selected end}},
             ui.formField{label = 'Eye separation', ui.slider{id = 'separation', min = 0.01, max = 0.3, value = self.separation, showValue = true, decimals = 3, onChange = function(event) self.separation = event.value end}},
         },
     })

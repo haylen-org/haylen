@@ -15,7 +15,7 @@ ui.filePreview{id = 'preview', file = 'interface/images/island-map.png', grow = 
 ui.imageView{image = 'sprites/vector/star.svg', onPixel = report}
 ui.soundView{sound = 'audio/music/journey.ogg', bus = 'music', onSeek = report}
 ui.videoView{video = 'video/clip.mp4', onFail = report}
-ui.modelView3d{model = 'models-3d/cottage.glb', text = 'Cottage'}
+ui.modelView3d{model = 'models-3d/cottage.glb', accessibilityLabel = 'Cottage'}
 ui.on('event', report, {owner = self})  -- The views inside the preview report to every listener.]]
 
 MediaPreviews.files = {

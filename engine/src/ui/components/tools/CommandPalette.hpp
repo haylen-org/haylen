@@ -40,11 +40,11 @@ class CommandPalette final : public Component {
     };
 
     // The person cancelled the field while it edited, such as with the escape key.
-    struct Dismissed {
-        static constexpr std::string_view kName = "dismiss";
+    struct Cancelled {
+        static constexpr std::string_view kName = "cancel";
 
-        static void describe(core::TypeBuilder<Dismissed>& type) {
-            type.name("CommandPaletteDismissed").category(core::TypeDescriptor::Category::Event);
+        static void describe(core::TypeBuilder<Cancelled>& type) {
+            type.name("CommandPaletteCancelled").category(core::TypeDescriptor::Category::Event);
         }
     };
 

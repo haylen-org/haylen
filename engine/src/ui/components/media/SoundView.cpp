@@ -25,14 +25,13 @@ void SoundView::describe(KindBuilder<SoundView>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     const Invalidation shown = Invalidation::kPaint | Invalidation::kAccessibility;
     builder.name("SoundView");
-    builder.event<Toggled>();
+    builder.event<Changed>();
     builder.event<Sought>();
     builder.property<&SoundView::sound>("sound", {.invalidation = shown, .flags = inspected});
     builder.property<&SoundView::bus>("bus", {.flags = inspected});
     builder.property<&SoundView::playing>("playing", {.invalidation = shown, .flags = inspected, .player = true});
     builder.property<&SoundView::time>("time", {.invalidation = shown, .minimum = 0.0, .unit = "seconds", .flags = inspected, .player = true});
     builder.property<&SoundView::loop>("loop", {.flags = inspected});
-    builder.property<&SoundView::text>("text", {.invalidation = Invalidation::kAccessibility});
 }
 
 math::Vec2 SoundView::measureContent(LayoutContext& layout, const Constraints& constraints) {
@@ -73,7 +72,7 @@ void SoundView::render(Context& context, const math::Rect2D& bounds) {
         playing = !playing;
         invalidateHighlight();
         context.playSound(Theme::Sound::Toggle);
-        context.emit(*this, Toggled{.playing = playing});
+        context.emit(*this, Changed{.playing = playing});
     }
 
     const bool seeking = followSeek(context, parts);
@@ -136,7 +135,7 @@ void SoundView::followVoice(Context& context, const audio::Sound& file, bool see
             time = 0.0;
             heard = 0.0;
             invalidateHighlight();
-            context.emit(*this, Toggled{.playing = false});
+            context.emit(*this, Changed{.playing = false});
         }
     }
 
@@ -202,13 +201,12 @@ void SoundView::drawingStopped(Context& context) {
     stopVoice(context);
     if (playing) {
         playing = false;
-        context.emit(*this, Toggled{.playing = false});
+        context.emit(*this, Changed{.playing = false});
     }
 }
 
-bool SoundView::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
+bool SoundView::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Slider;
-    element.label.assign(context.getText(text));
     MediaControls::appendProgress(element.value, time, duration);
     element.actions = platform::AccessibilityElement::Activate | platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement;
     return true;

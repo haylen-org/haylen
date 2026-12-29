@@ -75,7 +75,7 @@ function Lights:enter()
         controls = {
             ui.row{gap = 12, wrap = true, children = toggles},
             ui.formField{label = 'Lamp brightness', ui.slider{id = 'lampIntensity', min = 0, max = 60, value = 20, showValue = true, onChange = function(event) self.lights.lamp.intensity = event.value end}},
-            ui.formField{label = 'Tone mapping', ui.stepper{id = 'curve', items = Lights.curves, selected = 'agx', wrap = true, onChange = function(event) self:changeCurve(event.selected) end}},
+            ui.formField{label = 'Tone mapping', ui.stepper{id = 'curve', items = Lights.curves, selected = 'agx', loop = true, onChange = function(event) self:changeCurve(event.selected) end}},
         },
     })
 end

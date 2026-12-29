@@ -288,7 +288,7 @@ function Page:energy()
             Parts.card{grow = 1.2, minWidth = 440,
                 Parts.title('Today in kilowatts'),
                 ui.chart{id = 'power', grow = 1, minHeight = 300, axes = true, legend = true, min = 0, max = 8, lineWidth = 3, decimals = 1, labels = hours,
-                    text = 'Solar output and household use over the day', series = self:powerSeries(), style = {plot = {background = '#00000000', padding = {space.m, 0, space.s, 0}}}},
+                    accessibilityLabel = 'Solar output and household use over the day', series = self:powerSeries(), style = {plot = {background = '#00000000', padding = {space.m, 0, space.s, 0}}}},
                 ui.divider{},
                 Parts.loads(),
             },

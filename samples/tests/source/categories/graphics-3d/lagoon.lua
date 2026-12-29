@@ -66,8 +66,8 @@ function Lagoon:enter()
         hint = 'The islet and the boat stand upside down in the water, whose waves bend them. Without a view of its own, the water mirrors only what the view shows, or the sky alone. The sun draws a net of light on the bed, where the boat keeps its shadow. Under water, the view fades into blue and the sky shows through a round window overhead. Stop the time to look at one moment.',
         code = Lagoon.code,
         controls = {
-            ui.formField{label = 'View', ui.stepper{id = 'view', items = Lagoon.views, selected = 'shore', wrap = true, onChange = function(event) self:lookFrom(event.selected) end}},
-            ui.formField{label = 'The water mirrors', ui.stepper{id = 'mirror', items = Lagoon.mirrors, selected = 'planar', wrap = true, onChange = function(event) self.water.reflections = event.selected end}},
+            ui.formField{label = 'View', ui.stepper{id = 'view', items = Lagoon.views, selected = 'shore', loop = true, onChange = function(event) self:lookFrom(event.selected) end}},
+            ui.formField{label = 'The water mirrors', ui.stepper{id = 'mirror', items = Lagoon.mirrors, selected = 'planar', loop = true, onChange = function(event) self.water.reflections = event.selected end}},
             ui.toggle{id = 'caustics', text = 'Net of light on the bed', checked = true, onChange = function(event) self.water.caustics = event.checked end},
             ui.toggle{id = 'boat', text = 'Boat', checked = true, onChange = function(event) self:launch(event.checked) end},
             ui.toggle{id = 'time', text = 'Time runs', checked = true, onChange = function(event) self.world.timeScale = event.checked and 1 or 0 end},

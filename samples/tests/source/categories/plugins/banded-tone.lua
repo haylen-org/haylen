@@ -58,8 +58,8 @@ function BandedTone:enter()
         hint = 'The banded curve rolls the light off like the soft curve, then steps its brightness into flat bands, so the spheres and the floor shade like a cartoon while the lamps keep their color. More bands come closer to the smooth curve, and soft edges blend each band into the next. A camera may name only an offered curve, so the right camera takes the curve of the engine while the banded curve is withdrawn. A tone mapping is never paused, since a view needs one to show its light.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Left camera', ui.stepper{id = 'left', items = BandedTone.engineCurves, selected = self.picks[1], wrap = true, onChange = function(event) self:pick(1, event.selected) end}},
-            ui.formField{label = 'Right camera', ui.stepper{id = 'right', items = BandedTone.appCurves, selected = self.picks[2], wrap = true, onChange = function(event) self:pick(2, event.selected) end}},
+            ui.formField{label = 'Left camera', ui.stepper{id = 'left', items = BandedTone.engineCurves, selected = self.picks[1], loop = true, onChange = function(event) self:pick(1, event.selected) end}},
+            ui.formField{label = 'Right camera', ui.stepper{id = 'right', items = BandedTone.appCurves, selected = self.picks[2], loop = true, onChange = function(event) self:pick(2, event.selected) end}},
             ui.formField{label = 'Roll-off', ui.slider{id = 'rollOff', min = 0.3, max = 3, step = 0.1, value = self.rollOff, showValue = true, decimals = 1, onChange = function(event) self:setTone('rollOff', event.value) end}},
             ui.formField{label = 'Bands', ui.slider{id = 'bands', min = 2, max = 8, step = 1, value = self.bandCount, showValue = true, decimals = 0, onChange = function(event) self:setTone('bandCount', event.value) end}},
             ui.formField{label = 'Edge softness', ui.slider{id = 'softness', min = 0.05, max = 1, step = 0.05, value = self.softness, showValue = true, decimals = 2, onChange = function(event) self:setTone('softness', event.value) end}},

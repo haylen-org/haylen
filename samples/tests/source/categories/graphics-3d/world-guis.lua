@@ -64,9 +64,9 @@ function WorldGuis:enter()
         code = WorldGuis.code,
         act = 'Press the panel where you point',
         controls = {
-            ui.formField{label = 'The panel bends', ui.stepper{id = 'curve', items = WorldGuis.curves, selected = 'around', wrap = true, onChange = function(event) self.screen.curveRadius = WorldGuis.radii[event.selected] end}},
-            ui.formField{label = 'Pixels of the panel', ui.stepper{id = 'sharpness', items = WorldGuis.sharpness, selected = 'view', wrap = true, onChange = function(event) self.screen.resolution = event.selected == 'coarse' and WorldGuis.coarse or 0 end}},
-            ui.formField{label = 'Captions show', ui.stepper{id = 'captions', items = WorldGuis.placements, selected = 'head', wrap = true, onChange = function(event) self:placeCaptions(event.selected) end}},
+            ui.formField{label = 'The panel bends', ui.stepper{id = 'curve', items = WorldGuis.curves, selected = 'around', loop = true, onChange = function(event) self.screen.curveRadius = WorldGuis.radii[event.selected] end}},
+            ui.formField{label = 'Pixels of the panel', ui.stepper{id = 'sharpness', items = WorldGuis.sharpness, selected = 'view', loop = true, onChange = function(event) self.screen.resolution = event.selected == 'coarse' and WorldGuis.coarse or 0 end}},
+            ui.formField{label = 'Captions show', ui.stepper{id = 'captions', items = WorldGuis.placements, selected = 'head', loop = true, onChange = function(event) self:placeCaptions(event.selected) end}},
         },
     })
 end

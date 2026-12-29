@@ -72,7 +72,7 @@ function ShadowAtlas:enter()
     self:frame({
         hint = 'Each block casts the shadow of the spot above it, the shadows of the near spots hold more detail than the far ones, and while nothing moves the frame keeps every tile and draws none.',
         controls = {
-            ui.formField{label = 'Motion', ui.stepper{id = 'motion', items = ShadowAtlas.motions, selected = 'still', wrap = true, onChange = function(event) self:setMotion(event.selected) end}},
+            ui.formField{label = 'Motion', ui.stepper{id = 'motion', items = ShadowAtlas.motions, selected = 'still', loop = true, onChange = function(event) self:setMotion(event.selected) end}},
         },
     })
 end

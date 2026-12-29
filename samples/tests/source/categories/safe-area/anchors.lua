@@ -103,7 +103,7 @@ function Anchors:controls()
     end
     return {
         ui.sectionTitle{text = 'Anchors'},
-        ui.formField{label = 'Preset', help = 'Nine points and seven stretches', ui.stepper{id = 'anchor', items = presets, selected = self.anchor, wrap = true, onChange = function(event)
+        ui.formField{label = 'Preset', help = 'Nine points and seven stretches', ui.stepper{id = 'anchor', items = presets, selected = self.anchor, loop = true, onChange = function(event)
             self.anchor = event.selected
             self:refresh()
         end}},

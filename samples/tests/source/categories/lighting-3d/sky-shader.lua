@@ -59,7 +59,7 @@ function SkyShader:enter()
         code = self:source(),
         controls = {
             ui.toggle{id = 'follows', text = 'The light follows the time', checked = true, onChange = function(event) self:follow(event.checked) end},
-            ui.formField{label = 'Colors of the aurora', ui.stepper{id = 'aurora', items = SkyShader.auroras, selected = 'forest', wrap = true, onChange = function(event) self:pickAurora(event.selected) end}},
+            ui.formField{label = 'Colors of the aurora', ui.stepper{id = 'aurora', items = SkyShader.auroras, selected = 'forest', loop = true, onChange = function(event) self:pickAurora(event.selected) end}},
             ui.formField{label = 'Speed of the stars', ui.slider{id = 'stars', min = 0, max = 0.3, step = 0.01, decimals = 2, value = SkyShader.starSpeed, showValue = true, onChange = function(event) self.sky:set('star_speed', event.value) end}},
         },
         focus = 'follows',

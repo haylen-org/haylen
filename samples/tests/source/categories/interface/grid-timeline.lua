@@ -12,8 +12,8 @@ GridTimeline.code = [[
 ui.dataGrid{selectionUnit = 'cell', columns = {{key = 'crate', type = 'number', width = 110, pin = 'start'},
     {key = 'cargo', filterable = true, editable = true}, {key = 'sealed', type = 'check', editable = true}},
     onFilter = function(event) crates:setItems(filter(event.text)) end, onEdit = function(event) save(event) end}
-ui.treeTable{items = {{id = 'north', name = 'North isle', hasChildren = true}}, onLoad = function(event) loadHarbors(event.item) end}
-ui.timeline{duration = 40, snap = 0.5, tracks = {{id = 'camera', clips = {{id = 'wide', start = 0, length = 8}}}}, onMoveClip = report}]]
+ui.treeTable{items = {{id = 'north', name = 'North isle', hasChildren = true}}, onLoadChildren = function(event) loadHarbors(event.item) end}
+ui.timeline{duration = 40, snapStep = 0.5, tracks = {{id = 'camera', clips = {{id = 'wide', start = 0, length = 8}}}}, onMoveClip = report}]]
 
 GridTimeline.crateCount = 100000
 GridTimeline.cargo = {'Apples', 'Fish', 'Rope', 'Planks', 'Nails', 'Sails', 'Coins', 'Salt'}
@@ -138,13 +138,13 @@ function GridTimeline:tree()
     return ui.treeTable{id = 'islands', height = 360, selection = 'single', items = self.islands, columns = {
         {key = 'name', text = 'Island'},
         {key = 'ships', text = 'Ships', width = 120, align = 'end'},
-    }, onLoad = function(event) self:loadHarbors(event) end, onToggle = function(event)
+    }, onLoadChildren = function(event) self:loadHarbors(event) end, onToggle = function(event)
         self:status(string.format('The island "%s" %s.', event.item, event.expanded and 'opened' or 'closed'))
     end}
 end
 
 function GridTimeline:timeline()
-    return ui.timeline{id = 'cutscene', duration = 40, snap = 0.5, labelWidth = 140, text = 'The cutscene of the arrival at the harbor', tracks = {
+    return ui.timeline{id = 'cutscene', duration = 40, snapStep = 0.5, labelWidth = 140, accessibilityLabel = 'The cutscene of the arrival at the harbor', tracks = {
         {id = 'camera', text = 'Camera', clips = {
             {id = 'wide', start = 0, length = 8, text = 'Wide sea'},
             {id = 'harbor', start = 8, length = 10, text = 'Harbor'},

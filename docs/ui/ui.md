@@ -1260,7 +1260,7 @@ Content taller than its room goes into an area that scrolls. Short content goes 
 
 ### Scroll areas
 
-A [`scroll`](../lua-api/ui.md#uiscrollproperties) shows one child in an area that scrolls up and down, or sideways with `axis = 'horizontal'`. It measures as tall as its content, so it scrolls only when something bounds it. That is a `height`, a `maxHeight`, or `grow = 1` inside a column, which makes it scroll inside the room its parent leaves. With `snap = true`, the content glides on to an item once the player lets go, the one nearest to where its speed takes it. The command `scrollTo` scrolls it from code, to an offset or to a node inside it.
+A [`scroll`](../lua-api/ui.md#uiscrollproperties) shows one child in an area that scrolls up and down, or sideways with `axis = 'horizontal'`. It measures as tall as its content, so it scrolls only when something bounds it. That is a `height`, a `maxHeight`, or `grow = 1` inside a column, which makes it scroll inside the room its parent leaves. With `snap = 'item'`, the content glides on to an item once the player lets go, the one nearest to where its speed takes it, and `'center'` and `'page'` land with an item in the center or on whole views, as in a collection. The command `scrollTo` scrolls it from code, to an offset or to a node inside it.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1278,7 +1278,7 @@ end
 local journal = ui.mount(ui.column{padding = 32, gap = 24,
     ui.label{text = 'Journal', font = 'title'},
     ui.scroll{id = 'log', grow = 1, ui.column{gap = 8, children = entries}},
-    ui.scroll{axis = 'horizontal', snap = true, height = 240, ui.row{gap = 24, children = cards}},
+    ui.scroll{axis = 'horizontal', snap = 'item', height = 240, ui.row{gap = 24, children = cards}},
 })
 journal:command('log', 'scrollTo', {node = 'entry40', align = 'end'})
 ```

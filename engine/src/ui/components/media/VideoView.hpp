@@ -15,7 +15,6 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
-#include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/media/MediaControls.hpp"
 
@@ -35,13 +34,13 @@ class VideoView final : public Component {
     };
 
     // Whether the video plays, after the person pressed it or its button, the video played to its end or the view stopped drawing.
-    struct Toggled {
-        static constexpr std::string_view kName = "play";
+    struct Changed {
+        static constexpr std::string_view kName = "change";
 
         bool playing = false;
 
-        static void describe(core::TypeBuilder<Toggled>& type) {
-            type.name("VideoViewToggled").category(core::TypeDescriptor::Category::Event).field<&Toggled::playing>("playing");
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("VideoViewChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::playing>("playing");
         }
     };
 
@@ -125,7 +124,6 @@ class VideoView final : public Component {
     double volume = 1.0;
     bool controls = true;
     Fit fit = Fit::Contain;
-    TextValue text;
 
     // The video of the file that the view shows, its file, its texture and size that the paint was recorded with, and the place of the playhead that the video last heard.
     std::shared_ptr<graphics::Video> playback;

@@ -57,7 +57,7 @@ function Voxels:enter()
         act = 'Change a block',
         controls = {
             ui.formField{label = 'Tool', ui.stepper{id = 'tool', items = Voxels.tools, selected = self.tool, onChange = function(event) self.tool = event.selected end}},
-            ui.formField{label = 'Block to build with', ui.stepper{id = 'block', items = Voxels.blocks, selected = self.block, wrap = true, onChange = function(event) self.block = event.selected end}},
+            ui.formField{label = 'Block to build with', ui.stepper{id = 'block', items = Voxels.blocks, selected = self.block, loop = true, onChange = function(event) self.block = event.selected end}},
             ui.formField{label = 'Shade in the corners', ui.slider{id = 'occlusion', min = 0, max = 1, step = 0.1, value = self.looks.occlusion, showValue = true, onChange = function(event) self:setLook('occlusion', event.value) end}},
             ui.toggle{id = 'merge', text = 'Join equal faces', checked = true, onChange = function(event) self:setLook('merge', event.checked) end},
             ui.button{id = 'grow', text = 'Another island', onClick = function() self.seed = self.seed + 1 self:grow() end},

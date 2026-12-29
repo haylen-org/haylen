@@ -93,7 +93,7 @@ TEST_F(ComponentTest, TakesTheTracksOfATimelineFromLuaAndReportsItsMoves) {
     // clang-format off
     getLuaFixture().runLua(R"(
         ui = require('haylen.ui')
-        gui = ui.mount(ui.column{ui.timeline{id = 'cut', duration = 20, snap = 0.5,
+        gui = ui.mount(ui.column{ui.timeline{id = 'cut', duration = 20, snapStep = 0.5,
             onSeek = function(event) seeked = event.time end,
             onMoveClip = function(event) moved = event.clip .. ' ' .. event.track .. ' ' .. event.start end,
             tracks = {{id = 'video', text = 'Video', clips = {{id = 'shot', start = 4, length = 2, text = 'Shot', color = '#FF2E7D32'}}}, {id = 'cues', keys = {{id = 'cue', time = 9}}}}}}, {placement = 'screen'})

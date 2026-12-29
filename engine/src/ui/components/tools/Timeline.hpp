@@ -217,9 +217,8 @@ class Timeline final : public Component {
     double duration = 10.0;
     double time = 0.0;
     double zoom = 1.0;
-    double snap = 0.0;
+    double snapStep = 0.0;
     float labelWidth = 120.0F;
-    TextValue text;
 
     // The zoom that the offset of the lanes was measured at, and how much the offset grows once the lanes take the length of a new zoom, so the time at the start of the lanes stays in place.
     double shownZoom = 1.0;

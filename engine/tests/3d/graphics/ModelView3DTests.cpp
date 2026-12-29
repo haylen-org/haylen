@@ -26,7 +26,7 @@ class ModelView3DTest : public ::testing::Test, public test::UiFixture {
     // Mounts a model view of 240 by 180 units and runs frames until it drew the picture of its model.
     std::shared_ptr<ui::Gui> mountView(const std::string& model) {
         EXPECT_TRUE(getFixture().readShaders3D());
-        auto gui = mount(R"({"kind": "column", "children": [{"kind": "modelView3d", "id": "view", "model": ")" + model + R"(", "text": "Character", "width": 240, "height": 180}]})");
+        auto gui = mount(R"({"kind": "column", "children": [{"kind": "modelView3d", "id": "view", "model": ")" + model + R"(", "accessibilityLabel": "Character", "width": 240, "height": 180}]})");
         EXPECT_TRUE(getFixture().frameUntil([this] { return !inspect(getUi()).images.empty(); }));
         return gui;
     }

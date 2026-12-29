@@ -49,8 +49,8 @@ function DepthTransitions:enter()
         hint = 'Play pushes a scene with the ring, the cone and the tall block through the chosen transition of 3D and pops back with it after a moment. The views of both scenes write their depth into the images of the change, so each set comes in from its nearest surfaces to its farthest ones, and the backdrop comes last.',
         actions = {navigation.leaveAction},
         controls = {
-            ui.formField{label = 'Transition', ui.stepper{id = 'effect', items = DepthTransitions.effects, selected = self.chosen.effect, wrap = true, onChange = function(event) self:choose('effect', event.selected) end}},
-            ui.formField{label = 'Edge of the wipe', ui.stepper{id = 'color', items = DepthTransitions.colors, selected = self.chosen.color, wrap = true, onChange = function(event) self:choose('color', event.selected) end}},
+            ui.formField{label = 'Transition', ui.stepper{id = 'effect', items = DepthTransitions.effects, selected = self.chosen.effect, loop = true, onChange = function(event) self:choose('effect', event.selected) end}},
+            ui.formField{label = 'Edge of the wipe', ui.stepper{id = 'color', items = DepthTransitions.colors, selected = self.chosen.color, loop = true, onChange = function(event) self:choose('color', event.selected) end}},
             ui.toggle{id = 'auto', text = 'Play by itself', checked = true, onChange = function(event) self:choose('auto', event.checked) end},
             ui.button{id = 'play', text = 'Play', onClick = function() self:play() end},
         },

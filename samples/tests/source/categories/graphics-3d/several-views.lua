@@ -77,8 +77,8 @@ function SeveralViews:enter()
     self:frame({
         hint = 'Every view is one call of "graphics3d.render" into the viewport of its camera. The split screen gives each car a camera of its own in a half of the play area, the picture in picture draws the view behind the red car over the main view with a higher order, and the minimap draws the ring from above into a render target that a sprite shows in a corner. A slower interval keeps the last image of the map between its updates, which costs nothing in the frames between.',
         controls = {
-            ui.formField{label = 'Views', ui.stepper{id = 'mode', items = SeveralViews.modes, selected = self.mode, wrap = true, onChange = function(event) self.mode = event.selected end}},
-            ui.formField{label = 'Map updates', ui.stepper{id = 'interval', items = SeveralViews.intervals, selected = '0', wrap = true, onChange = function(event) self:every(tonumber(event.selected)) end}},
+            ui.formField{label = 'Views', ui.stepper{id = 'mode', items = SeveralViews.modes, selected = self.mode, loop = true, onChange = function(event) self.mode = event.selected end}},
+            ui.formField{label = 'Map updates', ui.stepper{id = 'interval', items = SeveralViews.intervals, selected = '0', loop = true, onChange = function(event) self:every(tonumber(event.selected)) end}},
         },
     })
 end

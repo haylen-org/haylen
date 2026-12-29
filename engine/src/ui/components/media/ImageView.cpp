@@ -31,7 +31,6 @@ void ImageView::describe(KindBuilder<ImageView>& builder) {
     builder.choice<&ImageView::channel>("channel", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&ImageView::zoom>("zoom", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .minimum = 1.0, .maximum = kMaxZoom, .flags = {.animate = true, .inspect = true}, .player = true});
     builder.property<&ImageView::background>("background", {.invalidation = Invalidation::kPaint, .flags = inspected});
-    builder.property<&ImageView::text>("text", {.invalidation = Invalidation::kAccessibility});
 }
 
 // The pixel under a pointer that rests reports again with its color in a new image.
@@ -347,9 +346,8 @@ bool ImageView::usesFocusDirection(FocusDirection direction) const noexcept {
     return false;
 }
 
-bool ImageView::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
+bool ImageView::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Image;
-    element.label.assign(context.getText(text));
     Typography::appendNumber(element.value, zoom * 100.0, 0);
     element.value += '%';
     return true;

@@ -45,7 +45,7 @@ function EmitterShapes:enter()
     self:frame({
         hint = 'Fresh particles fill the shape and drift out slowly, a point sends them from one spot, a hemisphere only upward, a cone fans them out along its length and a ring sets them on a circle. In the space of the world the circling orb leaves a wake, and in its own space the whole cloud travels with it.',
         controls = {
-            ui.formField{label = 'Shape', ui.stepper{id = 'shape', items = EmitterShapes.shapes, selected = 'sphere', wrap = true, onChange = function(event) self:change('shape', event.selected) end}},
+            ui.formField{label = 'Shape', ui.stepper{id = 'shape', items = EmitterShapes.shapes, selected = 'sphere', loop = true, onChange = function(event) self:change('shape', event.selected) end}},
             ui.formField{label = 'Size in meters', ui.slider{id = 'size', min = 0.1, max = 1, step = 0.05, value = 0.5, showValue = true, onChange = function(event) self:change('size', event.value) end}},
             ui.formField{label = 'Cone spread in degrees', ui.slider{id = 'spread', min = 0, max = 180, step = 1, value = math.deg(0.8), showValue = true, decimals = 0, onChange = function(event) self:change('spread', math.rad(event.value)) end}},
             ui.formField{label = 'Space', ui.stepper{id = 'space', items = EmitterShapes.spaces, selected = 'world', onChange = function(event) self:change('space', event.selected) end}},

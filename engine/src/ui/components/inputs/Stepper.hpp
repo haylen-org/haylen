@@ -70,7 +70,7 @@ class Stepper final : public Component {
     double maximum = 10.0;
     double increment = 1.0;
     int decimals = 0;
-    bool wrap = false;
+    bool loop = false;
     std::vector<ChoiceItem> items;
     std::string selected;
     InteractionState previousState;

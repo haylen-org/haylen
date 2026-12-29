@@ -232,7 +232,7 @@ TEST_F(MediaViewTest, PlaysASoundAndSeeksAlongItsWaveform) {
     EXPECT_EQ(silent, 0);
 
     click({view.x + side * 0.5F, view.getCenter().y});
-    EXPECT_TRUE(findLastEvent("play").value.at("playing").get<bool>());
+    EXPECT_TRUE(findLastEvent("change").value.at("playing").get<bool>());
     frames(12);
     EXPECT_GT(getTime(*gui), 0.05);
 
@@ -242,7 +242,7 @@ TEST_F(MediaViewTest, PlaysASoundAndSeeksAlongItsWaveform) {
     EXPECT_GT(getTime(*gui), 0.75);
 
     frames(30);
-    EXPECT_FALSE(findLastEvent("play").value.at("playing").get<bool>());
+    EXPECT_FALSE(findLastEvent("change").value.at("playing").get<bool>());
     EXPECT_EQ(getTime(*gui), 0.0);
     EXPECT_EQ(getEngine().getService<audio::Audio>().getMixer().getVoiceCount(), 0U);
 }
@@ -325,7 +325,7 @@ TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
     EXPECT_EQ(images.front().area, math::Rect2D(view.x, view.y + 10.0F, 320.0F, 160.0F));
 
     click({view.getCenter().x, view.y + 40.0F});
-    EXPECT_TRUE(findLastEvent("play").value.at("playing").get<bool>());
+    EXPECT_TRUE(findLastEvent("change").value.at("playing").get<bool>());
     EXPECT_TRUE(getFixture().frameUntil([&gui] { return getTime(*gui) > 0.1; }));
 
     const float spacing = getMetric(Theme::Metric::ItemSpacing);
@@ -335,13 +335,13 @@ TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
     click({trackStart + trackWidth * 0.75F, view.getBottom() - bar * 0.5F});
     EXPECT_NEAR(findLastEvent("seek").value.at("time").get<double>(), 0.75, 0.01);
 
-    ASSERT_TRUE(getFixture().frameUntil([this] { return !findLastEvent("play").value.at("playing").get<bool>(); }));
+    ASSERT_TRUE(getFixture().frameUntil([this] { return !findLastEvent("change").value.at("playing").get<bool>(); }));
     EXPECT_NEAR(getTime(*gui), 1.0, 0.01);
 
     // The next press plays the video again from its start.
     click({view.getCenter().x, view.y + 40.0F});
     EXPECT_TRUE(getFixture().frameUntil([&gui] { return getTime(*gui) > 0.1 && getTime(*gui) < 0.9; }));
-    EXPECT_TRUE(findLastEvent("play").value.at("playing").get<bool>());
+    EXPECT_TRUE(findLastEvent("change").value.at("playing").get<bool>());
 
     gui->set("view", {{"video", "videos/broken.mp4"}});
     ASSERT_TRUE(getFixture().frameUntil([this] { return wasReported("fail"); }));

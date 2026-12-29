@@ -64,11 +64,11 @@ function Antialiasing:enter()
         hint = 'On the left the posts, the wires and the turning frame show hard steps that crawl as the frame turns. Temporal antialiasing smooths them over the frames, fast approximate antialiasing smooths the steps of each frame, and subpixel morphological antialiasing turns the long steps of each frame into ramps and follows the bars that lean close to the diagonal as straight lines, which bend at every step without its diagonal search. The shader of the app gathers four samples of each pixel over four frames, so its edges are smooth where the view holds still and leave a soft trail where the frame turns. Twice the resolution averages four pixels into each one, and half the resolution stretches a softer image. A teleported ball lands clean, and a ball moved with motion leaves a short trail under temporal antialiasing.',
         act = 'Send the ball where you point',
         controls = {
-            ui.formField{label = 'Method', ui.stepper{id = 'method', items = Antialiasing.methods, selected = 'temporal', wrap = true, onChange = function(event) self:choose(event.selected) end}},
-            ui.formField{label = 'Samples', ui.stepper{id = 'samples', items = Antialiasing.samples, selected = '1', wrap = true, onChange = function(event) self:eye(2).samples = tonumber(event.selected) end}},
-            ui.formField{label = 'Resolution', ui.stepper{id = 'scale', items = Antialiasing.scales, selected = '1', wrap = true, onChange = function(event) self:eye(2).resolutionScale = tonumber(event.selected) end}},
+            ui.formField{label = 'Method', ui.stepper{id = 'method', items = Antialiasing.methods, selected = 'temporal', loop = true, onChange = function(event) self:choose(event.selected) end}},
+            ui.formField{label = 'Samples', ui.stepper{id = 'samples', items = Antialiasing.samples, selected = '1', loop = true, onChange = function(event) self:eye(2).samples = tonumber(event.selected) end}},
+            ui.formField{label = 'Resolution', ui.stepper{id = 'scale', items = Antialiasing.scales, selected = '1', loop = true, onChange = function(event) self:eye(2).resolutionScale = tonumber(event.selected) end}},
             ui.formField{label = 'Turn of the frame', ui.slider{id = 'speed', min = 0, max = 1.5, value = self.speed, showValue = true, onChange = function(event) self.speed = event.value end}},
-            ui.formField{label = 'Jump of the ball', ui.stepper{id = 'jump', items = Antialiasing.jumps, selected = 'teleport', wrap = true, onChange = function(event) self.teleports = event.selected == 'teleport' end}},
+            ui.formField{label = 'Jump of the ball', ui.stepper{id = 'jump', items = Antialiasing.jumps, selected = 'teleport', loop = true, onChange = function(event) self.teleports = event.selected == 'teleport' end}},
         },
     })
 end

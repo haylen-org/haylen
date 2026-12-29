@@ -67,8 +67,8 @@ function Upscaling:enter()
     self:frame({
         hint = 'Both sides show one scene, and the right one draws fewer pixels. Read the chart from the top: a linear enlargement blurs the small print, a sharp one cleans its edges and cannot bring lost letters back, and a temporal one gathers them over a few frames. The spokes show how each one follows what moves. Pixel art takes one height for every window, and the nearest enlargement shows its pixels as squares. By the time of the GPU, the view shrinks as far as a small budget asks for and grows back once the budget leaves room.',
         controls = {
-            ui.formField{label = 'Size of the right view', ui.stepper{id = 'size', items = Upscaling.sizes, selected = self.size, wrap = true, onChange = function(event) self:pick('size', event.selected) end}},
-            ui.formField{label = 'Upscaling', ui.stepper{id = 'filter', items = Upscaling.filters, selected = self.filter, wrap = true, onChange = function(event) self:pick('filter', event.selected) end}},
+            ui.formField{label = 'Size of the right view', ui.stepper{id = 'size', items = Upscaling.sizes, selected = self.size, loop = true, onChange = function(event) self:pick('size', event.selected) end}},
+            ui.formField{label = 'Upscaling', ui.stepper{id = 'filter', items = Upscaling.filters, selected = self.filter, loop = true, onChange = function(event) self:pick('filter', event.selected) end}},
             ui.formField{label = 'Sharpness', ui.slider{id = 'sharpness', min = 0, max = 1, step = 0.05, value = self.sharpness, showValue = true, onChange = function(event) self:pick('sharpness', event.value) end}},
             ui.formField{label = 'Budget of the GPU in milliseconds', ui.slider{id = 'budget', min = 0.5, max = 16, step = 0.5, value = self.budget, showValue = true, onChange = function(event) self:pick('budget', event.value) end}},
             ui.formField{label = 'Turn of the wheel', ui.slider{id = 'speed', min = 0, max = 2, step = 0.1, value = self.speed, showValue = true, onChange = function(event) self.speed = event.value end}},

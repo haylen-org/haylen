@@ -156,8 +156,8 @@ function Modifiers:enter()
         act = 'Walk the puppet there',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Clip', ui.stepper{id = 'clip', items = Modifiers.clipItems, selected = self.clip, wrap = true, onChange = function(event) self:setClip(event.selected) end}},
-            ui.formField{label = 'Tail', ui.stepper{id = 'tail', items = Modifiers.tailItems, selected = self.tailKind, wrap = true, onChange = function(event) self:setTail(event.selected) end}},
+            ui.formField{label = 'Clip', ui.stepper{id = 'clip', items = Modifiers.clipItems, selected = self.clip, loop = true, onChange = function(event) self:setClip(event.selected) end}},
+            ui.formField{label = 'Tail', ui.stepper{id = 'tail', items = Modifiers.tailItems, selected = self.tailKind, loop = true, onChange = function(event) self:setTail(event.selected) end}},
             ui.toggle{id = 'feet', text = 'Stand the feet on the ground', checked = true, onChange = function(event) self:setActive('feet', event.checked) end},
             ui.toggle{id = 'look', text = 'Look at the ball', checked = true, onChange = function(event) self:setActive('look', event.checked) end},
             ui.toggle{id = 'reach', text = 'Reach the ball with the left hand', checked = true, onChange = function(event) self:setActive('reach', event.checked) end},

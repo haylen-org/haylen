@@ -45,8 +45,8 @@ function PointClouds:enter()
         hint = 'Lower the count of points: the scan keeps its shape, and each point grows to the gap that it closes. Points of one width show the gaps instead.',
         act = 'Find a point of the scan',
         controls = {
-            ui.formField{label = 'Points at most', ui.stepper{id = 'most', items = PointClouds.counts, selected = '1000000', wrap = true, onChange = function(event) self:change('most', tonumber(event.selected)) end}},
-            ui.formField{label = 'Width', ui.stepper{id = 'width', items = PointClouds.widths, selected = 'gap', wrap = true, onChange = function(event) self:change('width', event.selected) end}},
+            ui.formField{label = 'Points at most', ui.stepper{id = 'most', items = PointClouds.counts, selected = '1000000', loop = true, onChange = function(event) self:change('most', tonumber(event.selected)) end}},
+            ui.formField{label = 'Width', ui.stepper{id = 'width', items = PointClouds.widths, selected = 'gap', loop = true, onChange = function(event) self:change('width', event.selected) end}},
             ui.toggle{id = 'lit', text = 'Light of the stage', checked = true, onChange = function(event) self:change('lit', event.checked) end},
             ui.toggle{id = 'eyeDome', text = 'Eye-dome lighting', onChange = function(event) self:change('eyeDome', event.checked) end},
         },

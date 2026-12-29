@@ -35,7 +35,7 @@ void CommandPalette::describe(KindBuilder<CommandPalette>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     builder.name("CommandPalette");
     builder.event<Ran>();
-    builder.event<Dismissed>();
+    builder.event<Cancelled>();
     builder.custom<&CommandPalette::readCommands, &CommandPalette::writeCommands>("commands", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
     builder.property<&CommandPalette::query>("query", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = inspected, .player = true});
     builder.custom<&CommandPalette::readRecent, &CommandPalette::writeRecent>("recent", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .player = true});
@@ -207,7 +207,7 @@ void CommandPalette::render(Context& context, const math::Rect2D& bounds) {
     }
 
     if (typed.cancelled) {
-        context.emit(*this, Dismissed{});
+        context.emit(*this, Cancelled{});
     }
 
     if (stale) {

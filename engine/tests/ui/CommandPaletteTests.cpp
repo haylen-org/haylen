@@ -199,7 +199,7 @@ TEST_F(CommandPaletteTest, ReportsADismissWhenThePersonCancelsTheField) {
     type(U"s");
     key(input::Key::Escape);
     frames();
-    EXPECT_EQ(countEvents("palette:dismiss"), 1U);
+    EXPECT_EQ(countEvents("palette:cancel"), 1U);
     EXPECT_EQ(countEvents("palette:run"), 0U);
 }
 

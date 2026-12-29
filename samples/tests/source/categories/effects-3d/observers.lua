@@ -66,9 +66,9 @@ function Observers:enter()
     self:frame({
         hint = 'The emitter watches the condition and acts once each time it becomes true, at the ball that made it true or at the nozzle for the count and the time. Pick another condition and move its bound, and see where the action moves. A stopped stream starts again once its last ball is gone.',
         controls = {
-            ui.formField{label = 'Watch', ui.stepper{id = 'condition', items = Observers.conditions, selected = self.condition, wrap = true, onChange = function(event) self:watch(event.selected) end}},
+            ui.formField{label = 'Watch', ui.stepper{id = 'condition', items = Observers.conditions, selected = self.condition, loop = true, onChange = function(event) self:watch(event.selected) end}},
             ui.formField{id = 'boundField', label = 'Bound', visible = false, ui.slider{id = 'bound', min = 0, max = 1, step = 0.1, value = 0, showValue = true, onChange = function(event) self:setBound(event.value) end}},
-            ui.formField{label = 'Then', ui.stepper{id = 'action', items = Observers.actions, selected = self.action, wrap = true, onChange = function(event) self:setAction(event.selected) end}},
+            ui.formField{label = 'Then', ui.stepper{id = 'action', items = Observers.actions, selected = self.action, loop = true, onChange = function(event) self:setAction(event.selected) end}},
         },
     })
     self:apply()

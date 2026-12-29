@@ -59,7 +59,7 @@ function Crowds:enter()
         code = self:source(),
         controls = {
             ui.formField{label = 'Agents', ui.slider{id = 'count', min = 20, max = Crowds.maxAgents, step = 20, value = self.count, showValue = true, decimals = 0, onChange = function(event) self:setCount(event.value) end}},
-            ui.formField{label = 'Avoidance', ui.stepper{id = 'avoidance', items = Crowds.avoidances, selected = self.avoidance, wrap = true, onChange = function(event) self:setAvoidance(event.selected) end}},
+            ui.formField{label = 'Avoidance', ui.stepper{id = 'avoidance', items = Crowds.avoidances, selected = self.avoidance, loop = true, onChange = function(event) self:setAvoidance(event.selected) end}},
             ui.toggle{id = 'separation', text = 'Push apart', checked = self.separation, onChange = function(event) self:setSeparation(event.checked) end},
             ui.button{id = 'swap', text = 'Swap sides', onClick = function() self:swapSides() end},
         },

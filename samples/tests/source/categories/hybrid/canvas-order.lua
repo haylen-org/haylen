@@ -48,7 +48,7 @@ function CanvasOrder:enter()
 
     local controls = {}
     for _, layer in ipairs(CanvasOrder.layers) do
-        controls[#controls + 1] = ui.formField{label = string.format('Order of the %s', layer.text:lower()), ui.stepper{id = layer.id, items = CanvasOrder.orders, selected = tostring(self.order[layer.id]), wrap = true, onChange = function(event) self.order[layer.id] = tonumber(event.selected) end}}
+        controls[#controls + 1] = ui.formField{label = string.format('Order of the %s', layer.text:lower()), ui.stepper{id = layer.id, items = CanvasOrder.orders, selected = tostring(self.order[layer.id]), loop = true, onChange = function(event) self.order[layer.id] = tonumber(event.selected) end}}
     end
     controls[#controls + 1] = ui.toggle{id = 'depthOnly', text = 'The village clears only its depth', checked = true, onChange = function(event) self:eye().clear = event.checked and 'depth' or 'image' end}
     self:frame({

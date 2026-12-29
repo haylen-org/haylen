@@ -149,7 +149,7 @@ function Decals:enter()
         act = 'Throw paint where you point',
         code = Decals.code,
         controls = {
-            ui.formField{label = 'Picture', ui.stepper{id = 'kind', items = Decals.kinds, selected = 'badge', wrap = true, onChange = function(event) self:pick(event.selected) end}},
+            ui.formField{label = 'Picture', ui.stepper{id = 'kind', items = Decals.kinds, selected = 'badge', loop = true, onChange = function(event) self:pick(event.selected) end}},
             ui.formField{label = 'Depth of the box in meters', ui.slider{id = 'depth', min = 0.6, max = 2.6, step = 0.1, value = Decals.projectorDepth, showValue = true, onChange = function(event) self.depth = event.value end}},
             ui.formField{label = 'Largest angle in degrees', ui.slider{id = 'angle', min = 25, max = 90, step = 5, value = 80, showValue = true, onChange = function(event) self.projector.maxAngle = math.rad(event.value) end}},
             ui.formField{label = 'Opacity', ui.slider{id = 'opacity', min = 0, max = 1, step = 0.05, value = 1, showValue = true, onChange = function(event) self.projector.color = {r = 1, g = 1, b = 1, a = event.value} end}},

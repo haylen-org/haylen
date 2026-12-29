@@ -119,14 +119,14 @@ TEST_F(TreeTableTest, AsksOnceForTheChildrenOfAnOpenItemThatHasThemElsewhere) {
     auto gui = mountTree(R"({"kind": "treeTable", "id": "files", "width": 400, "height": 600, "columns": [{"key": "name", "text": "Name"}], "items": [{"id": "remote", "name": "Remote", "hasChildren": true}]})");
     Collection& tree = gui->getCollection("files");
     EXPECT_EQ(getRows(tree), (std::vector<std::string>{"remote"}));
-    EXPECT_EQ(countEvents("files:load"), 0U);
+    EXPECT_EQ(countEvents("files:loadChildren"), 0U);
 
     // An open item without its children shows a loading row under it and asks for them once, however many frames it waits.
     gui->set("files", {{"expanded", core::Json::array({"remote"})}});
     frames(5);
     EXPECT_EQ(getRows(tree), (std::vector<std::string>{"remote", "#loading/remote"}));
-    EXPECT_EQ(findLastEvent("load").value, (core::Json{{"item", "remote"}}));
-    EXPECT_EQ(countEvents("files:load"), 1U);
+    EXPECT_EQ(findLastEvent("loadChildren").value, (core::Json{{"item", "remote"}}));
+    EXPECT_EQ(countEvents("files:loadChildren"), 1U);
 
     // A press on the loading row selects nothing.
     clearEvents();
@@ -137,7 +137,7 @@ TEST_F(TreeTableTest, AsksOnceForTheChildrenOfAnOpenItemThatHasThemElsewhere) {
     gui->set("files", {{"items", core::Json::parse(R"([{"id": "remote", "name": "Remote", "children": [{"id": "r1", "name": "One"}]}])")}});
     frames(2);
     EXPECT_EQ(getRows(tree), (std::vector<std::string>{"remote", "r1"}));
-    EXPECT_EQ(countEvents("files:load"), 0U);
+    EXPECT_EQ(countEvents("files:loadChildren"), 0U);
 }
 
 TEST_F(TreeTableTest, ReportsProblemsOfTheItems) {

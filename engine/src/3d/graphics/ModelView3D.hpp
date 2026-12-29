@@ -23,7 +23,6 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/KindBuilder.hpp"
-#include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/input/GestureInterest.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
@@ -129,7 +128,6 @@ class ModelView3D final : public ui::Component {
     std::optional<int> anisotropy;
     std::string animation;
     math::Color background = kBackground;
-    ui::TextValue text;
 
     core::Engine& engine;
     Graphics3DPlugin& graphics;

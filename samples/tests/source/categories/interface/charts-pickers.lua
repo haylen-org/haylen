@@ -39,17 +39,17 @@ end
 function ChartsPickers:content()
     return {
         layout.section('Component "chart"', {grow = 2, align = 'stretch',
-            ui.chart{id = 'catch', height = 260, axes = true, legend = true, text = 'The fish caught in each month and the goal of the harbor', labels = self:months(), series = {
+            ui.chart{id = 'catch', height = 260, axes = true, legend = true, accessibilityLabel = 'The fish caught in each month and the goal of the harbor', labels = self:months(), series = {
                 {id = 'caught', type = 'area', text = 'Caught', values = ChartsPickers.caught},
                 {id = 'goal', text = 'Goal', values = ChartsPickers.goal},
             }, onZoom = function(event)
                 self:status(string.format('The chart of the catch shows %.1f times more detail.', event.zoom))
             end},
             layout.columns{
-                ui.chart{id = 'weights', grow = 1, height = 200, axes = true, decimals = 1, bins = 12, text = 'The weights of the fish in kilograms', series = {
+                ui.chart{id = 'weights', grow = 1, height = 200, axes = true, decimals = 1, bins = 12, accessibilityLabel = 'The weights of the fish in kilograms', series = {
                     {id = 'weights', type = 'histogram', text = 'Fish', values = self.weights},
                 }},
-                ui.chart{id = 'shoals', grow = 1, height = 200, axes = true, decimals = 1, text = 'Where the boats found the shoals, in kilometers east and north of the harbor', series = {
+                ui.chart{id = 'shoals', grow = 1, height = 200, axes = true, decimals = 1, accessibilityLabel = 'Where the boats found the shoals, in kilometers east and north of the harbor', series = {
                     {id = 'shoals', type = 'scatter', text = 'Shoals', points = self.shoals},
                 }},
             },

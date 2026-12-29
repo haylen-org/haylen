@@ -49,7 +49,6 @@ void Chart::describe(KindBuilder<Chart>& builder) {
     builder.property<&Chart::zoom>("zoom", {.invalidation = Invalidation::kPaint, .minimum = 1.0, .maximum = kMaxZoom, .flags = {.animate = true, .inspect = true}, .player = true});
     builder.property<&Chart::axes>("axes", {.invalidation = Invalidation::kLayout, .flags = inspectable});
     builder.property<&Chart::legend>("legend", {.invalidation = Invalidation::kLayout, .flags = inspectable});
-    builder.property<&Chart::text>("text", {.invalidation = Invalidation::kAccessibility});
 }
 
 // The ranges follow the values and the histograms count their samples again, and the values that the person inspects stay only while their slot or point remains.
@@ -1183,7 +1182,6 @@ void Chart::paintTip(Painter& painter, Context& context, const math::Rect2D& bou
 // The values that the person inspects read as the value of the chart, one line of the box of the values after another.
 bool Chart::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Image;
-    element.label.assign(context.getText(text));
     if (!inspected) {
         return true;
     }

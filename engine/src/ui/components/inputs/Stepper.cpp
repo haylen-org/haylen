@@ -27,7 +27,7 @@ void Stepper::describe(KindBuilder<Stepper>& builder) {
     builder.property<&Stepper::maximum>("max", {.invalidation = measured, .flags = animated});
     builder.property<&Stepper::increment>("step", {.invalidation = measured, .flags = animated});
     builder.property<&Stepper::decimals>("decimals", {.invalidation = measured, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = {.inspect = true}});
-    builder.property<&Stepper::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.property<&Stepper::loop>("loop", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
     builder.custom<&Stepper::readItems, &Stepper::writeItems>("items", {.invalidation = measured});
     builder.property<&Stepper::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
 }
@@ -106,9 +106,9 @@ void Stepper::render(Context& context, const math::Rect2D& bounds) {
         step(context, stepped);
     } else if (body.clicked) {
         // Accept and a tap on the value move on to the next value and start over after the last one.
-        const bool wrapped = std::exchange(wrap, true);
+        const bool wrapped = std::exchange(loop, true);
         step(context, 1);
-        wrap = wrapped;
+        loop = wrapped;
     }
 }
 
@@ -154,7 +154,7 @@ std::string_view Stepper::getShownText(Context& context) const {
 }
 
 bool Stepper::canStep(int direction) const {
-    if (wrap) {
+    if (loop) {
         return items.empty() ? minimum < maximum : std::ranges::count_if(items, [](const ChoiceItem& item) { return item.enabled; }) > 1;
     }
 
@@ -176,9 +176,9 @@ void Stepper::step(Context& context, int direction) {
     if (items.empty()) {
         double next = value + increment * direction;
         if (next > maximum + increment * 1e-9) {
-            next = wrap && value >= maximum ? minimum : maximum;
+            next = loop && value >= maximum ? minimum : maximum;
         } else if (next < minimum - increment * 1e-9) {
-            next = wrap && value <= minimum ? maximum : minimum;
+            next = loop && value <= minimum ? maximum : minimum;
         }
 
         next = std::clamp(next, minimum, maximum);
@@ -200,7 +200,7 @@ void Stepper::step(Context& context, int direction) {
     int index = ChoiceItem::indexOf(items, selected);
     for (int tried = 1; tried < count; ++tried) {
         const int other = index + direction * tried;
-        if (!wrap && (other < 0 || other >= count)) {
+        if (!loop && (other < 0 || other >= count)) {
             return;
         }
 

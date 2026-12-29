@@ -62,7 +62,7 @@ function TractionControl:enter()
         controls = {
             ui.toggle{id = 'autopilot', text = 'Drive without input', checked = self.autopilot, onChange = function(event) self.autopilot = event.checked end},
             ui.formField{label = 'Traction control', ui.slider{id = 'share', value = self.share, min = 0, max = 1, step = 0.05, showValue = true, decimals = 2, onChange = function(event) self:set('share', event.value) end}},
-            ui.formField{label = 'Wheels that drive', ui.stepper{id = 'layout', items = TractionControl.layouts, selected = self.layout, wrap = true, onChange = function(event) self:set('layout', event.selected) end}},
+            ui.formField{label = 'Wheels that drive', ui.stepper{id = 'layout', items = TractionControl.layouts, selected = self.layout, loop = true, onChange = function(event) self:set('layout', event.selected) end}},
             ui.formField{label = 'Speed of the corner in m/s', ui.slider{id = 'speed', value = self.speed, min = 5, max = 10, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:set('speed', event.value) end}},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:restart() end},
         },

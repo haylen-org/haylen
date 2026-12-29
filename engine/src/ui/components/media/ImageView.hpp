@@ -14,7 +14,6 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
-#include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Scroller.hpp"
 
@@ -122,7 +121,6 @@ class ImageView final : public Component {
     Channel channel = Channel::All;
     double zoom = 1.0;
     std::optional<math::Color> background;
-    TextValue text;
 
     // The size of the image in its pixels, the point of the image in the middle of the view, and the zoom and the place that the paint was recorded for.
     math::Vec2 natural;

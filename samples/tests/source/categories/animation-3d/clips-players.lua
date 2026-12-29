@@ -85,9 +85,9 @@ function ClipsPlayers:enter()
         hint = 'One clip of tracks moves, turns and squashes the cube, steps its mood, glows the firefly and reports each landing. The beads mark the keys of its position.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Interpolation of the position', ui.stepper{id = 'interpolation', items = ClipsPlayers.interpolations, selected = self.interpolation, wrap = true, onChange = function(event) self:setInterpolation(event.selected) end}},
+            ui.formField{label = 'Interpolation of the position', ui.stepper{id = 'interpolation', items = ClipsPlayers.interpolations, selected = self.interpolation, loop = true, onChange = function(event) self:setInterpolation(event.selected) end}},
             ui.formField{label = 'Speed', ui.slider{id = 'speed', min = -2, max = 2, step = 0.25, value = 1, showValue = true, onChange = function(event) self.player.speed = event.value end}},
-            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = ClipsPlayers.loops, selected = 'loop', wrap = true, onChange = function(event) self.player.loop = event.selected end}},
+            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = ClipsPlayers.loops, selected = 'loop', loop = true, onChange = function(event) self.player.loop = event.selected end}},
             ui.formField{label = 'Time, in seconds', ui.slider{id = 'time', min = 0, max = 4, value = 0, showValue = true, onChange = function(event) self.player.time = event.value end}},
             ui.toggle{id = 'paused', text = 'Paused', checked = false, onChange = function(event) self.player.paused = event.checked end},
             ui.button{id = 'restart', text = 'Play from the start', onClick = function() self:restart() end},

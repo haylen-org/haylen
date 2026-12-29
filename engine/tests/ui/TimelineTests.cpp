@@ -23,7 +23,7 @@ class TimelineKindTest : public ::testing::Test, public test::UiFixture {
   protected:
     // A timeline of ten seconds whose lanes take 400 units beside labels of 120, so a second takes 40 units, with a clip from 2 to 5 seconds on the first track and a key at 6 seconds on the second, whose moves snap to half seconds.
     // clang-format off
-    static constexpr const char* kTimeline = R"({"kind": "timeline", "id": "timeline", "width": 520, "duration": 10, "snap": 0.5, "labelWidth": 120, "tracks": [
+    static constexpr const char* kTimeline = R"({"kind": "timeline", "id": "timeline", "width": 520, "duration": 10, "snapStep": 0.5, "labelWidth": 120, "tracks": [
         {"id": "a", "text": "Music", "clips": [{"id": "intro", "start": 2, "length": 3, "text": "Intro", "color": "#FF2E7D32"}]},
         {"id": "b", "text": "Lights", "keys": [{"id": "flash", "time": 6, "text": "Flash"}]}
     ]})";
@@ -110,7 +110,7 @@ TEST_F(TimelineKindTest, KeepsTimeFromLeftToRight) {
 }
 
 TEST_F(TimelineKindTest, ScrubsThePlayheadAlongTheRulerToTheStepsOfTheSnap) {
-    auto gui = mountTimeline(R"({"kind": "timeline", "id": "timeline", "width": 520, "duration": 10, "snap": 0.5, "labelWidth": 120, "tracks": [{"id": "a"}]})");
+    auto gui = mountTimeline(R"({"kind": "timeline", "id": "timeline", "width": 520, "duration": 10, "snapStep": 0.5, "labelWidth": 120, "tracks": [{"id": "a"}]})");
     drag(at(*gui, 1.0, -1), at(*gui, 4.3, -1));
     frames();
     EXPECT_EQ(findLastEvent("seek").value, (core::Json{{"time", 4.5}}));
@@ -186,7 +186,7 @@ TEST_F(TimelineKindTest, KeepsAClipInTheHandWhileTheAppChangesTheTimeAndTheTrack
 
 // A clip shorter than a step of the snap keeps its start and its length when the person pulls an end over the other.
 TEST_F(TimelineKindTest, KeepsAClipShorterThanAStepWithinTheDuration) {
-    auto gui = mountTimeline(R"({"kind": "timeline", "id": "timeline", "width": 520, "duration": 10, "snap": 2, "labelWidth": 120, "tracks": [{"id": "a", "clips": [{"id": "hit", "start": 0, "length": 1}]}]})");
+    auto gui = mountTimeline(R"({"kind": "timeline", "id": "timeline", "width": 520, "duration": 10, "snapStep": 2, "labelWidth": 120, "tracks": [{"id": "a", "clips": [{"id": "hit", "start": 0, "length": 1}]}]})");
     const math::Vec2 start = at(*gui, 0.0, 0) + math::Vec2{2.0F, 0.0F};
     drag(start, start + math::Vec2{80.0F, 0.0F});
     frames();
@@ -198,7 +198,7 @@ TEST_F(TimelineKindTest, KeepsAClipShorterThanAStepWithinTheDuration) {
 
 TEST_F(TimelineKindTest, PicksAndMovesWithTheArrowsOnceFocused) {
     auto gui = mountTimeline();
-    gui->set("timeline", {{"snap", 0}});
+    gui->set("timeline", {{"snapStep", 0}});
     gui->command(getUi().getContext(), "timeline", "focus", core::Json::object());
     frames(3);
 

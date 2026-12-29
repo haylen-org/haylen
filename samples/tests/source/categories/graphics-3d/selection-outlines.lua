@@ -52,10 +52,10 @@ function SelectionOutlines:enter()
         act = 'Mark a pawn alone',
         hint = 'The line keeps its width on the screen at every distance, and its part behind the wall takes a color of its own.',
         controls = {
-            ui.formField{label = 'Marked', ui.stepper{id = 'picked', items = SelectionOutlines.picks, selected = '0', wrap = true, onChange = function(event) self:change('picked', tonumber(event.selected)) end}},
+            ui.formField{label = 'Marked', ui.stepper{id = 'picked', items = SelectionOutlines.picks, selected = '0', loop = true, onChange = function(event) self:change('picked', tonumber(event.selected)) end}},
             ui.formField{label = 'Width', ui.slider{id = 'width', min = 1, max = 8, step = 1, value = self.width, showValue = true, onChange = function(event) self:change('width', event.value) end}},
             ui.formField{label = 'Glow', ui.slider{id = 'glow', min = 0, max = 32, step = 2, value = self.glow, showValue = true, onChange = function(event) self:change('glow', event.value) end}},
-            ui.formField{label = 'Pulse', ui.stepper{id = 'pulse', items = SelectionOutlines.pulses, selected = '0.5', wrap = true, onChange = function(event) self:change('pulse', tonumber(event.selected)) end}},
+            ui.formField{label = 'Pulse', ui.stepper{id = 'pulse', items = SelectionOutlines.pulses, selected = '0.5', loop = true, onChange = function(event) self:change('pulse', tonumber(event.selected)) end}},
         },
     })
 end

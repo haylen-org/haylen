@@ -24,7 +24,7 @@ void VideoView::describe(KindBuilder<VideoView>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     const Invalidation shown = Invalidation::kPaint | Invalidation::kAccessibility;
     builder.name("VideoView");
-    builder.event<Toggled>();
+    builder.event<Changed>();
     builder.event<Sought>();
     builder.event<Failed>();
     builder.property<&VideoView::video>("video", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
@@ -36,7 +36,6 @@ void VideoView::describe(KindBuilder<VideoView>& builder) {
     builder.property<&VideoView::volume>("volume", {.minimum = 0.0, .flags = {.animate = true, .inspect = true}});
     builder.property<&VideoView::controls>("controls", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.choice<&VideoView::fit>("fit", {.invalidation = Invalidation::kPaint, .flags = inspected});
-    builder.property<&VideoView::text>("text", {.invalidation = Invalidation::kAccessibility});
 }
 
 // Without a size of its own, the view takes the size of the video in pixels once it is ready.
@@ -200,7 +199,7 @@ void VideoView::toggle(Context& context) {
     playing = !playing;
     invalidateHighlight();
     context.playSound(Theme::Sound::Toggle);
-    context.emit(*this, Toggled{.playing = playing});
+    context.emit(*this, Changed{.playing = playing});
 }
 
 // A video that played to its end leaves the view paused on its last frame, and the next play starts it again from the start. The playhead follows the video only in frames without a move or a held seek, so the person keeps it where they put it.
@@ -214,7 +213,7 @@ void VideoView::followVideo(Context& context, bool seeking) {
         time = playback->getTime();
         heard = time;
         invalidateHighlight();
-        context.emit(*this, Toggled{.playing = false});
+        context.emit(*this, Changed{.playing = false});
     }
 
     time = std::clamp(time, 0.0, duration);
@@ -265,13 +264,12 @@ void VideoView::drawingStopped(Context& context) {
         playing = false;
         running = false;
         playback->pause();
-        context.emit(*this, Toggled{.playing = false});
+        context.emit(*this, Changed{.playing = false});
     }
 }
 
-bool VideoView::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
+bool VideoView::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Slider;
-    element.label.assign(context.getText(text));
     MediaControls::appendProgress(element.value, time, duration);
     element.actions = platform::AccessibilityElement::Activate | platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement;
     return true;

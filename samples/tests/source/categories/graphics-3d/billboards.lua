@@ -65,8 +65,8 @@ function Billboards:enter()
         hint = 'Cylindrical boxers turn around their own up axis, spherical ones face the camera from above too, and boxers without a mode stay flat as a poster. Names of the screen keep their size at any distance.',
         code = Billboards.code,
         controls = {
-            ui.formField{label = 'Boxers face the camera', ui.stepper{id = 'facing', items = Billboards.facings, selected = 'cylindrical', wrap = true, onChange = function(event) self:face(event.selected) end}},
-            ui.formField{label = 'Names keep their size', ui.stepper{id = 'size', items = Billboards.sizes, selected = 'screen', wrap = true, onChange = function(event) self:sizeNames(event.selected) end}},
+            ui.formField{label = 'Boxers face the camera', ui.stepper{id = 'facing', items = Billboards.facings, selected = 'cylindrical', loop = true, onChange = function(event) self:face(event.selected) end}},
+            ui.formField{label = 'Names keep their size', ui.stepper{id = 'size', items = Billboards.sizes, selected = 'screen', loop = true, onChange = function(event) self:sizeNames(event.selected) end}},
             ui.toggle{id = 'lit', text = 'Light the boxers', onChange = function(event) self:light(event.checked) end},
             ui.toggle{id = 'through', text = 'Names show through', onChange = function(event) self:showThrough(event.checked) end},
         },

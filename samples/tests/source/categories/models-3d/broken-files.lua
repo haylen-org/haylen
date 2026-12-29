@@ -52,7 +52,7 @@ function BrokenFiles:enter()
     self:frame({
         hint = 'A file that the reader refuses never shows half a model. The sentence names the file and what is wrong, and the app keeps running, so it can show something else in its place.',
         controls = {
-            ui.formField{label = 'File', ui.stepper{id = 'file', items = BrokenFiles.files, selected = self.path, wrap = true, onChange = function(event) self:choose(event.selected) end}},
+            ui.formField{label = 'File', ui.stepper{id = 'file', items = BrokenFiles.files, selected = self.path, loop = true, onChange = function(event) self:choose(event.selected) end}},
             ui.toggle{id = 'background', text = 'Read in the background', checked = false, onChange = function(event) self:readIn(event.checked) end},
         },
     })

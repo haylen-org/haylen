@@ -62,10 +62,10 @@ function Animations:enter()
     self:frame({
         hint = 'Linear keys turn the sails at an even speed, cubic spline keys give the hop of the sheep its ease in and out, and step keys make the flag jump from place to place. A negative speed plays an animation backward, and ping pong turns it around at each end.',
         controls = {
-            ui.formField{label = 'Animation', ui.stepper{id = 'clip', items = items, selected = self.picked.clip.name, wrap = true, onChange = function(event) self:pick(event.selected) end}},
+            ui.formField{label = 'Animation', ui.stepper{id = 'clip', items = items, selected = self.picked.clip.name, loop = true, onChange = function(event) self:pick(event.selected) end}},
             ui.toggle{id = 'playing', text = 'Playing', checked = true, onChange = function(event) self.picked.animator.paused = not event.checked end},
             ui.formField{label = 'Speed', ui.slider{id = 'speed', min = -2, max = 2, step = 0.25, value = 1, showValue = true, onChange = function(event) self.picked.animator.speed = event.value end}},
-            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Animations.loops, selected = 'loop', wrap = true, onChange = function(event) self.picked.animator.loop = event.selected end}},
+            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Animations.loops, selected = 'loop', loop = true, onChange = function(event) self.picked.animator.loop = event.selected end}},
             ui.button{id = 'restart', text = 'Start again', onClick = function() self:restart() end},
         },
     })

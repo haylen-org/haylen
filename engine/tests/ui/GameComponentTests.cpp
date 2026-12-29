@@ -295,7 +295,7 @@ TEST_F(GameComponentTest, MovesClosesAndCancelsWindows) {
     EXPECT_TRUE(getUi().isUsingPointer());
 
     drag({300.0F, 120.0F}, {500.0F, 320.0F});
-    EXPECT_EQ(findLastEvent("move").value, (core::Json{{"x", 400.0F}, {"y", 300.0F}}));
+    EXPECT_EQ(findLastEvent("reposition").value, (core::Json{{"x", 400.0F}, {"y", 300.0F}}));
     frames();
     EXPECT_EQ(getBounds(*gui, "use").getMin(), use.getMin() + math::Vec2(200.0F, 200.0F));
 
@@ -923,27 +923,37 @@ TEST_F(GameComponentTest, KeepsThePageStillWhileAListInsideItScrollsToARow) {
     }
 }
 
-TEST_F(GameComponentTest, SnapsScrolledItemsIntoPlace) {
+// The content of a scroll lands on the start of an item, with an item in the center or on a whole view, as its snapping asks, once a finger that rested lets go.
+TEST_F(GameComponentTest, SnapsScrolledContentIntoPlace) {
     std::string buttons;
     for (int index = 0; index < 6; ++index) {
         buttons += (index > 0 ? ", " : "") + std::string(R"({"kind": "button", "id": "b)") + std::to_string(index) + R"(", "text": "Card", "width": 150})";
     }
 
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "shelf", "axis": "horizontal", "snap": true, "width": 400, "height": 120, "align": "start", "children": [{"kind": "row", "gap": 10, "children": [)" + buttons + R"(]}]}]})");
-    const math::Rect2D shelf = getBounds(*gui, "shelf");
-    touch(platform::Event::Type::TouchBegan, 1, {shelf.x + 350.0F, shelf.y + 60.0F});
-    frames();
+    struct Landing {
+        std::string snap;
+        float offset;
+    };
 
-    for (int step = 1; step <= 5; ++step) {
-        touch(platform::Event::Type::TouchMoved, 1, {shelf.x + 350.0F - 44.0F * static_cast<float>(step), shelf.y + 60.0F});
+    for (const Landing& landing : {Landing{"item", 160.0F}, Landing{"center", 195.0F}, Landing{"page", 400.0F}}) {
+        SCOPED_TRACE(landing.snap);
+        auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "shelf", "axis": "horizontal", "snap": ")" + landing.snap + R"(", "width": 400, "height": 120, "align": "start", "children": [{"kind": "row", "gap": 10, "children": [)" + buttons + R"(]}]}]})");
+        const math::Rect2D shelf = getBounds(*gui, "shelf");
+        touch(platform::Event::Type::TouchBegan, 1, {shelf.x + 350.0F, shelf.y + 60.0F});
         frames();
-    }
 
-    frames(20);
-    touch(platform::Event::Type::TouchEnded, 1, {shelf.x + 130.0F, shelf.y + 60.0F});
-    frames(60);
-    EXPECT_NEAR(getBounds(*gui, "b1").x, shelf.x, 1.0F);
-    EXPECT_EQ(count("click"), 0U);
+        for (int step = 1; step <= 5; ++step) {
+            touch(platform::Event::Type::TouchMoved, 1, {shelf.x + 350.0F - 44.0F * static_cast<float>(step), shelf.y + 60.0F});
+            frames();
+        }
+
+        frames(20);
+        touch(platform::Event::Type::TouchEnded, 1, {shelf.x + 130.0F, shelf.y + 60.0F});
+        frames(60);
+        EXPECT_NEAR(shelf.x - getBounds(*gui, "b0").x, landing.offset, 1.0F);
+        EXPECT_EQ(count("click"), 0U);
+        EXPECT_TRUE(getUi().unmount(*gui));
+    }
 }
 
 TEST_F(GameComponentTest, FocusesTheFirstTreeRowWhenTheSelectedOneIsHidden) {

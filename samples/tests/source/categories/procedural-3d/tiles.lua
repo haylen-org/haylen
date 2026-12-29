@@ -71,7 +71,7 @@ function Tiles:enter()
         hint = 'Tap a place of the town to ask for a tower or a garden there. The rest of the town grows around it, and every door still opens on a road.',
         act = 'Ask for it',
         controls = {
-            ui.formField{label = 'What to ask for', ui.stepper{id = 'wish', items = Tiles.wishes, selected = self.wish, wrap = true, onChange = function(event) self.wish = event.selected end}},
+            ui.formField{label = 'What to ask for', ui.stepper{id = 'wish', items = Tiles.wishes, selected = self.wish, loop = true, onChange = function(event) self.wish = event.selected end}},
             ui.formField{label = 'Weight of the houses', ui.slider{id = 'share', min = 0.2, max = 4, step = 0.2, value = self.share, showValue = true, onChange = function(event) self.share = event.value self:grow() end}},
             ui.button{id = 'another', text = 'Another town', onClick = function() self.seed = self.seed + 1 self:grow() end},
             ui.button{id = 'clear', text = 'Forget the wishes', onClick = function() self.wished = {} self:grow() end},

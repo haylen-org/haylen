@@ -89,7 +89,7 @@ function GroupPanoramas:enter()
     self:frame({
         hint = 'The group camera prepares the courtyard once, with its frustum, its lights and its shadows, and each of its three panes draws that list from its own direction. A panorama draws every direction around the middle of the courtyard over the next frames, as the six faces of a cube, as an equirectangular image whose middle column looks at the board, or as a stereo image with an eye in each half, and the board and the sprite in the corner show it.',
         controls = {
-            ui.formField{label = 'View', ui.stepper{id = 'mode', items = GroupPanoramas.modes, selected = self.mode, wrap = true, onChange = function(event) self.mode = event.selected end}},
+            ui.formField{label = 'View', ui.stepper{id = 'mode', items = GroupPanoramas.modes, selected = self.mode, loop = true, onChange = function(event) self.mode = event.selected end}},
         },
     })
 end

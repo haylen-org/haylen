@@ -74,7 +74,7 @@ function CameraEffects:enter()
     self:frame({
         code = CameraEffects.source('focus'),
         hint = 'The depth of field keeps the lanterns in the middle of the colonnade sharp and blurs the near and far ones into discs, or hexagons with six blades. The tilt-shift band keeps one strip sharp, so the colonnade looks like a model. The motion blur smears the spinning lanterns along their motion, and the zoom and spin blurs streak around the middle. With reduced motion on, the motion, zoom and spin blurs draw nothing and the grain holds still.',
-        controls = {ui.formField{label = 'Effect', ui.stepper{id = 'effect', items = CameraEffects.choices, selected = 'focus', wrap = true, onChange = function(event) self:choose(event.selected) end}}},
+        controls = {ui.formField{label = 'Effect', ui.stepper{id = 'effect', items = CameraEffects.choices, selected = 'focus', loop = true, onChange = function(event) self:choose(event.selected) end}}},
     })
     self:choose('focus')
 end

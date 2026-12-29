@@ -49,7 +49,7 @@ function InternalEdges:enter()
         act = 'Launch a crate toward the point in both worlds',
         controls = {
             ui.toggle{id = 'launching', text = 'Launch every two seconds', checked = self.launching, onChange = function(event) self.launching = event.checked end},
-            ui.formField{label = 'Size of the triangles', ui.stepper{id = 'cell', items = InternalEdges.cells, selected = '0.25', wrap = true, onChange = function(event) self:setCell(tonumber(event.selected)) end}},
+            ui.formField{label = 'Size of the triangles', ui.stepper{id = 'cell', items = InternalEdges.cells, selected = '0.25', loop = true, onChange = function(event) self:setCell(tonumber(event.selected)) end}},
             ui.formField{label = 'Speed of the launch in m/s', ui.slider{id = 'speed', value = self.speed, min = 1, max = 8, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self.speed = event.value end}},
             ui.formField{label = 'Friction of the crates', ui.slider{id = 'friction', value = self.friction, min = 0, max = 0.5, step = 0.05, showValue = true, decimals = 2, onChange = function(event) self:setFriction(event.value) end}},
         },

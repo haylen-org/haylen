@@ -60,7 +60,7 @@ function Ragdolls:enter()
         code = self:source(),
         hint = 'A ball hits both figures at the chest at the start. Pick a pose for the figure on the right, lower the strength of its motors to see it go limp, and take the stands away to see both fall. Press and drag a limb, or hold the action button over it, to grab and pull it.',
         controls = {
-            ui.formField{label = 'Pose', ui.stepper{id = 'pose', items = Ragdolls.poses, selected = self.posed, wrap = true, onChange = function(event) self:setPose(event.selected) end}},
+            ui.formField{label = 'Pose', ui.stepper{id = 'pose', items = Ragdolls.poses, selected = self.posed, loop = true, onChange = function(event) self:setPose(event.selected) end}},
             ui.formField{label = 'Strength of the motors', ui.slider{id = 'strength', min = 0, max = 1, step = 0.1, value = self.strength, showValue = true, decimals = 1, onChange = function(event) self:setStrength(event.value) end}},
             ui.toggle{id = 'stands', text = 'Stands hold the hips', checked = self.standing, onChange = function(event) self:setStanding(event.checked) end},
             ui.button{id = 'hit', text = 'Hit both', onClick = function() self:hit() end},

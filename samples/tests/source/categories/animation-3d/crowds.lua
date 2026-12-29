@@ -57,7 +57,7 @@ function Crowds:enter()
         code = self:source(),
         controls = {
             ui.formField{label = 'Characters', ui.slider{id = 'count', min = 1, max = Crowds.maxCount, step = 1, value = Crowds.startCount, showValue = true, decimals = 0, onChange = function(event) self:setCount(event.value) end}},
-            ui.formField{label = 'Clip', ui.stepper{id = 'clip', items = Crowds.clipItems, selected = self.clip, wrap = true, onChange = function(event) self:setClip(event.selected) end}},
+            ui.formField{label = 'Clip', ui.stepper{id = 'clip', items = Crowds.clipItems, selected = self.clip, loop = true, onChange = function(event) self:setClip(event.selected) end}},
             ui.formField{label = 'Spread of the speeds', ui.slider{id = 'spread', min = 0, max = 0.5, step = 0.05, value = self.spread, showValue = true, decimals = 2, onChange = function(event) self:setSpread(event.value) end}},
             ui.button{id = 'step', text = 'Step in time', onClick = function() self:setTimes(false) end},
             ui.button{id = 'scatter', text = 'Scatter the times', onClick = function() self:setTimes(true) end},

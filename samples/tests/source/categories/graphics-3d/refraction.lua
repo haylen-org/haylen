@@ -102,7 +102,7 @@ function Refraction:enter()
         hint = 'Solid glass turns the bars and the tiles behind it upside down like a lens, and a higher index of refraction bends them more. Thin glass, with a thickness of 0, shows them as they are, a rough glass blurs them as frosted ice does, and a tint darkens the light where it crosses more of the ball. Its shadow lets the light through as the glass does, pale under clear glass and blue under the tint. Round holes cut the glass by the alpha of its texture, so the bars show straight through them and bent beside them, and the light falls whole through each hole in the shadow.',
         act = 'Roll the glass where you point',
         controls = {
-            ui.formField{label = 'Kind', ui.stepper{id = 'kind', items = items, selected = 'glass', wrap = true, onChange = function(event) self:pick(event.selected) end}},
+            ui.formField{label = 'Kind', ui.stepper{id = 'kind', items = items, selected = 'glass', loop = true, onChange = function(event) self:pick(event.selected) end}},
             ui.formField{label = 'Index of refraction', ui.slider{id = 'ior', min = 1, max = 2.5, value = self.glass.ior, showValue = true, onChange = function(event) self.glass.ior = event.value end}},
             ui.formField{label = 'Thickness', ui.slider{id = 'thickness', min = 0, max = 1.5, value = self.glass.thickness, showValue = true, onChange = function(event) self.glass.thickness = event.value end}},
             ui.formField{label = 'Roughness', ui.slider{id = 'roughness', min = 0, max = 0.6, value = self.glass.roughness, showValue = true, onChange = function(event) self.glass.roughness = event.value end}},

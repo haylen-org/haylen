@@ -45,9 +45,8 @@ void Timeline::describe(KindBuilder<Timeline>& builder) {
     builder.property<&Timeline::duration>("duration", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .minimum = 0.001, .maximum = kMaxDuration, .flags = inspected});
     builder.property<&Timeline::time>("time", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .minimum = 0.0, .maximum = kMaxDuration, .flags = {.animate = true, .inspect = true}, .player = true});
     builder.property<&Timeline::zoom>("zoom", {.invalidation = Invalidation::kPaint, .minimum = 1.0, .maximum = kMaxZoom, .flags = {.animate = true, .inspect = true}});
-    builder.property<&Timeline::snap>("snap", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = kMaxDuration, .flags = inspected});
+    builder.property<&Timeline::snapStep>("snapStep", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = kMaxDuration, .flags = inspected});
     builder.property<&Timeline::labelWidth>("labelWidth", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 2000.0, .flags = inspected});
-    builder.property<&Timeline::text>("text", {.invalidation = Invalidation::kAccessibility});
 }
 
 // Every clip and key lies within the duration, the playhead stops at its ends, and a new zoom keeps the time at the start of the lanes where it was once the lanes take their new length.
@@ -307,13 +306,13 @@ double Timeline::toTime(Context& context, const math::Rect2D& lanes, float x) co
 }
 
 double Timeline::snapTime(double at) const noexcept {
-    const double snapped = snap > 0.0 ? std::round(at / snap) * snap : at;
+    const double snapped = snapStep > 0.0 ? std::round(at / snapStep) * snapStep : at;
     return std::clamp(snapped, 0.0, duration);
 }
 
-// The arrows move by the step of `snap`, or by a hundredth of the duration without one.
+// The arrows move by the step of `snapStep`, or by a hundredth of the duration without one.
 double Timeline::getStep() const noexcept {
-    return snap > 0.0 ? snap : duration / static_cast<double>(kFocusSteps);
+    return snapStep > 0.0 ? snapStep : duration / static_cast<double>(kFocusSteps);
 }
 
 // A press on either end of a clip picks the clip.
@@ -547,7 +546,7 @@ void Timeline::followDrag(Context& context, const math::Rect2D& lanes, math::Vec
     const double length = target.grip == Grip::Key ? 0.0 : tracks[target.track].clips[target.index].length;
 
     // A clip shorter than a step keeps its length as the least that it can take.
-    const double minimum = std::min(length, snap > 0.0 ? snap : duration / 1000.0);
+    const double minimum = std::min(length, snapStep > 0.0 ? snapStep : duration / 1000.0);
     if (target.grip == Grip::Clip) {
         const float row = getRowHeight(context);
         const float down = std::clamp((position.y - lanes.y) / row, 0.0F, static_cast<float>(tracks.size() - 1));
@@ -686,9 +685,8 @@ void Timeline::describeParts(Context& context, const math::Rect2D& lanes) {
     }
 }
 
-bool Timeline::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
+bool Timeline::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Slider;
-    element.label.assign(context.getText(text));
     Typography::appendNumber(element.value, time, 2);
     element.actions = platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement;
     return true;

@@ -199,7 +199,6 @@ class Chart final : public Component {
     double zoom = 1.0;
     bool axes = false;
     bool legend = false;
-    TextValue text;
 
     // The values along the plot and up it, which change only with the properties.
     Range domain;

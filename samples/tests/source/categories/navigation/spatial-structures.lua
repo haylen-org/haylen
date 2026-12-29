@@ -56,11 +56,11 @@ function SpatialStructures:enter()
         act = 'Move the probe to the spot',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Structure', ui.stepper{id = 'structure', items = SpatialStructures.structures, selected = self.structureKind, wrap = true, onChange = function(event)
+            ui.formField{label = 'Structure', ui.stepper{id = 'structure', items = SpatialStructures.structures, selected = self.structureKind, loop = true, onChange = function(event)
                 self.structureKind = event.selected
                 self:makeStructure()
             end}},
-            ui.formField{label = 'Query', ui.stepper{id = 'query', items = SpatialStructures.queries, selected = self.query, wrap = true, onChange = function(event) self.query = event.selected end}},
+            ui.formField{label = 'Query', ui.stepper{id = 'query', items = SpatialStructures.queries, selected = self.query, loop = true, onChange = function(event) self.query = event.selected end}},
             ui.formField{label = 'Size in meters', ui.slider{id = 'size', min = 0.5, max = 10, step = 0.5, value = self.size, showValue = true, decimals = 1, onChange = function(event) self.size = event.value end}},
             ui.formField{label = 'Nearest and ray hits', ui.slider{id = 'limit', min = 1, max = 20, step = 1, value = self.limit, showValue = true, decimals = 0, onChange = function(event) self.limit = event.value end}},
             ui.toggle{id = 'drift', text = 'Boxes drift', checked = self.drifting, onChange = function(event) self.drifting = event.checked end},

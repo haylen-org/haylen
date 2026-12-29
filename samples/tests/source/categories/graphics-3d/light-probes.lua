@@ -66,9 +66,9 @@ function LightProbes:enter()
         controls = {
             ui.toggle{id = 'grid', text = 'Light probes', checked = true, onChange = function(event) self.grid.visible = event.checked end},
             ui.toggle{id = 'probes', text = 'Show the probes', checked = false, onChange = function(event) self:showProbes(event.checked) end},
-            ui.formField{label = 'Bounces of the light', ui.stepper{id = 'bounces', items = LightProbes.bounceItems, selected = tostring(self.grid.bounces), wrap = true, onChange = function(event) self:setBounces(tonumber(event.selected)) end}},
+            ui.formField{label = 'Bounces of the light', ui.stepper{id = 'bounces', items = LightProbes.bounceItems, selected = tostring(self.grid.bounces), loop = true, onChange = function(event) self:setBounces(tonumber(event.selected)) end}},
             ui.formField{label = 'Strength of the light', ui.slider{id = 'intensity', min = 0, max = 3, step = 0.1, value = self.grid.intensity, showValue = true, decimals = 1, onChange = function(event) self:setGrid('intensity', event.value) end}},
-            ui.formField{label = 'Captures', ui.stepper{id = 'update', items = LightProbes.updates, selected = self.grid.update, wrap = true, onChange = function(event) self:setGrid('update', event.selected) end}},
+            ui.formField{label = 'Captures', ui.stepper{id = 'update', items = LightProbes.updates, selected = self.grid.update, loop = true, onChange = function(event) self:setGrid('update', event.selected) end}},
             ui.toggle{id = 'lamp', text = 'Lamp', checked = true, onChange = function(event) self:switchLamp(event.checked) end},
             ui.button{id = 'capture', text = 'Capture again', variant = 'primary', onClick = function() self:captureAgain() end},
         },

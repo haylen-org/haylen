@@ -30,7 +30,7 @@ void Scroll::describe(KindBuilder<Scroll>& builder) {
     builder.name("Scroll").parts({"scrollbar"}).event<ScrollStarted>().event<OffsetChanged>().event<ScrollEnded>();
     builder.property<&Scroll::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.choice<&Scroll::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&Scroll::snap>("snap", {.flags = inspected});
+    builder.choice<&Scroll::snap>("snap", {.flags = inspected});
     builder.choice<&Scroll::physics>("scrollPhysics", {.flags = inspected});
     builder.property<&Scroll::penScrolls>("penScrolls", {.flags = inspected});
     builder.property<&Scroll::fill>("fill", {.invalidation = Invalidation::kLayout, .flags = inspected});
@@ -168,7 +168,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
 
     // The part of the area that the on-screen keyboard covers joins the end of the content, so what lies under the keyboard scrolls above it.
     const float cover = isHorizontal() ? 0.0F : context.getBackend().getKeyboardCover(box);
-    scroller.setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap, true);
+    scroller.setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap != ScrollSnap::None, true);
     scroller.setPointsPerUnit(context.getBackend().getPointsPerUnit());
     scroller.setRange(std::max(0.0F, (isHorizontal() ? arranged.width : arranged.height + cover) - view), view);
     if (restoredOffset) {
@@ -248,14 +248,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
 
         context.popClip();
 
-        // The items of the child are the places snapping settles on, measured from the start of the content where the layout placed them.
-        for (const auto& item : child->getChildren()) {
-            const math::Rect2D& placed = item->getLayoutBounds();
-            if (item->getCommon().visible && !placed.isEmpty()) {
-                const float along = mirrored ? contentBox.getRight() - placed.getRight() : placed.x - contentBox.x;
-                points.push_back(isHorizontal() ? along : placed.y - contentBox.y);
-            }
-        }
+        listSnapPoints(*child, view, mirrored);
     }
 
     const double drawnPosition = mirrored ? scroller.getMaximum() - scroller.getOffset() : scroller.getOffset();
@@ -300,7 +293,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     report(context);
 
     // The content that moves, a scroll that a request still aims and a snap that waits for the content to rest keep the frames coming.
-    if (scroller.isMoving() || request || (snap && idle < kSnapDelay)) {
+    if (scroller.isMoving() || request || (snap != ScrollSnap::None && idle < kSnapDelay)) {
         context.requestFrame();
     }
 
@@ -413,7 +406,7 @@ void Scroll::report(Context& context) {
 
 // Content that comes to rest off its places without a release, such as under a wheel, glides to the nearest one.
 void Scroll::settle() {
-    if (!snap || points.empty() || finger.isDragging() || request || !scroller.isResting() || idle < kSnapDelay) {
+    if (points.empty() || finger.isDragging() || request || !scroller.isResting() || idle < kSnapDelay) {
         return;
     }
 
@@ -423,15 +416,42 @@ void Scroll::settle() {
     }
 }
 
-// Content that a finger lets go glides on to the item nearest to where its speed takes it, and a flick reaches at least the next one. A release that goes on past an end stays as it is, so the content stretches there or hands its speed to the area around it.
+void Scroll::listSnapPoints(const Component& child, float view, bool mirrored) {
+    if (snap == ScrollSnap::None) {
+        return;
+    }
+
+    if (snap == ScrollSnap::Page) {
+        const auto length = static_cast<double>(view);
+        for (double page = 0.0; length > 0.0 && page < scroller.getMaximum() + length; page += length) {
+            points.push_back(static_cast<float>(page));
+        }
+
+        return;
+    }
+
+    for (const auto& item : child.getChildren()) {
+        const math::Rect2D& placed = item->getLayoutBounds();
+        if (!item->getCommon().visible || placed.isEmpty()) {
+            continue;
+        }
+
+        const float along = mirrored ? contentBox.getRight() - placed.getRight() : placed.x - contentBox.x;
+        const float start = isHorizontal() ? along : placed.y - contentBox.y;
+        const float length = isHorizontal() ? placed.width : placed.height;
+        points.push_back(snap == ScrollSnap::Center ? start + (length - view) * 0.5F : start);
+    }
+}
+
+// Content that a finger lets go glides on to the item nearest to where its speed takes it, and a flick reaches at least the next one, while pages turn one at a time however far the speed goes. A release that goes on past an end stays as it is, so the content stretches there or hands its speed to the area around it.
 void Scroll::landRelease() {
     const double landing = scroller.getLanding();
-    if (!scroller.takeRelease() || !snap || points.empty() || request || landing < 0.0 || landing > scroller.getMaximum()) {
+    if (!scroller.takeRelease() || points.empty() || request || landing < 0.0 || landing > scroller.getMaximum()) {
         return;
     }
 
     const int flick = scroller.getFlick();
-    double target = findSnapPoint(landing);
+    double target = findSnapPoint(snap == ScrollSnap::Page ? scroller.getOffset() : landing);
     if (flick != 0 && (target - scroller.getOffset()) * flick <= kSettleDistance) {
         target = findNextSnapPoint(flick);
     }

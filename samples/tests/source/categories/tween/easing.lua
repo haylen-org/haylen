@@ -48,7 +48,7 @@ function Easing:enter()
     self:frame({
         hint = 'Pick a curve with the stepper, a click or a tap on its plot. The dashed lines mark 0 and 1, and every plot spans what its curve reaches.',
         code = '',
-        controls = {ui.formField{label = 'Curve', ui.stepper{id = 'curve', items = items, selected = '1', wrap = true, onChange = function(event) self:select(tonumber(event.selected)) end}}},
+        controls = {ui.formField{label = 'Curve', ui.stepper{id = 'curve', items = items, selected = '1', loop = true, onChange = function(event) self:select(tonumber(event.selected)) end}}},
         focus = 'curve',
         pointer = true,
     })

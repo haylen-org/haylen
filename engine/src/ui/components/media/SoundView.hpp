@@ -12,7 +12,6 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
-#include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/media/MediaControls.hpp"
 
@@ -27,13 +26,13 @@ namespace haylen::ui {
 class SoundView final : public Component {
   public:
     // Whether the sound plays, after the person pressed the button, the sound played to its end or the view stopped drawing.
-    struct Toggled {
-        static constexpr std::string_view kName = "play";
+    struct Changed {
+        static constexpr std::string_view kName = "change";
 
         bool playing = false;
 
-        static void describe(core::TypeBuilder<Toggled>& type) {
-            type.name("SoundViewToggled").category(core::TypeDescriptor::Category::Event).field<&Toggled::playing>("playing");
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("SoundViewChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::playing>("playing");
         }
     };
 
@@ -97,7 +96,6 @@ class SoundView final : public Component {
     bool playing = false;
     double time = 0.0;
     bool loop = false;
-    TextValue text;
 
     // The sound that the voice plays, its length in seconds, the waveform that the paint was recorded with, and the place of the playhead that the voice last heard.
     std::string played;

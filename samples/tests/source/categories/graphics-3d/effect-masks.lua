@@ -54,8 +54,8 @@ function EffectMasks:enter()
     self:frame({
         hint = 'The effect changes only the pixels whose nearest surface belongs to the mask: the instances whose layers share a bit with the layers of the mask and, when it names one, whose stencil equals its stencil. Invert changes every other pixel instead, and the edges of the mask keep the smooth edges of the view.',
         controls = {
-            ui.formField{label = 'Effect', ui.stepper{id = 'effect', items = EffectMasks.effects, selected = 'scanlines', wrap = true, onChange = function(event) self:choose('effect', event.selected) end}},
-            ui.formField{label = 'Mask', ui.stepper{id = 'mask', items = EffectMasks.maskItems, selected = 'both', wrap = true, onChange = function(event) self:chooseMask(event.selected) end}},
+            ui.formField{label = 'Effect', ui.stepper{id = 'effect', items = EffectMasks.effects, selected = 'scanlines', loop = true, onChange = function(event) self:choose('effect', event.selected) end}},
+            ui.formField{label = 'Mask', ui.stepper{id = 'mask', items = EffectMasks.maskItems, selected = 'both', loop = true, onChange = function(event) self:chooseMask(event.selected) end}},
             ui.toggle{id = 'invert', text = 'Invert', onChange = function(event) self:choose('invert', event.checked) end},
         },
     })

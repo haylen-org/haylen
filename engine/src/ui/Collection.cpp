@@ -1006,7 +1006,7 @@ void Collection::noteEntering(std::size_t first, std::size_t count) {
 
 // The content that glides, a scroll that aims at an item, a snap that waits for the content to rest and cells that slide or fade keep the frames coming.
 bool Collection::isMoving() const {
-    if (scroller->isMoving() || pullToRefresh->isMoving() || pendingScroll || !leavingCells.empty() || (opening && !lift) || (snap != Snap::None && !dragging && idle < kSnapDelay)) {
+    if (scroller->isMoving() || pullToRefresh->isMoving() || pendingScroll || !leavingCells.empty() || (opening && !lift) || (snap != ScrollSnap::None && !dragging && idle < kSnapDelay)) {
         return true;
     }
 
@@ -1203,7 +1203,7 @@ void Collection::prepare(Context& context) {
     rebuildTypes();
     resolveSelection();
     ensureArranged();
-    scroller->setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap != Snap::None, true);
+    scroller->setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap != ScrollSnap::None, true);
     scroller->setPointsPerUnit(context.getBackend().getPointsPerUnit());
     ScrollFinger::passFlings(context.getBackend().getScrollArbiter(), *scroller, scrollId, isMirrored(), context.getDeltaSeconds());
     landRelease();
@@ -2020,7 +2020,7 @@ void Collection::resolveScroll() {
 
 // Once the player lets go and the content rests, it springs to the nearest place its snapping names.
 void Collection::settle() {
-    if (snap == Snap::None || pendingScroll || dragging || !scroller->isResting() || idle < kSnapDelay) {
+    if (snap == ScrollSnap::None || pendingScroll || dragging || !scroller->isResting() || idle < kSnapDelay) {
         return;
     }
 
@@ -2032,7 +2032,7 @@ void Collection::settle() {
 
 // A release that goes on past an end stays as it is, so the content stretches there or hands its speed to the area around it.
 void Collection::landRelease() {
-    if (!scroller->takeRelease() || snap == Snap::None || pendingScroll || getCount() == 0) {
+    if (!scroller->takeRelease() || snap == ScrollSnap::None || pendingScroll || getCount() == 0) {
         return;
     }
 
@@ -2047,7 +2047,7 @@ void Collection::landRelease() {
 // Pages turn one at a time, and a flick turns one however short it is. Items glide as far as the speed of the finger takes them, and a flick reaches at least the next one.
 double Collection::findLanding() const {
     const int flick = scroller->getFlick();
-    if (snap == Snap::Page) {
+    if (snap == ScrollSnap::Page) {
         return flick != 0 ? findNextSnapPoint(flick) : findSnapPoint(scroller->getOffset());
     }
 
@@ -2060,7 +2060,7 @@ double Collection::findNextSnapPoint(int direction) const {
     const double offset = scroller->getOffset();
     const double view = getMainLength();
     const bool forward = direction > 0;
-    if (snap == Snap::Center) {
+    if (snap == ScrollSnap::Center) {
         const double centered = findSnapPoint(offset);
         if ((centered - offset) * direction > kSettleDistance) {
             return centered;
@@ -2079,7 +2079,7 @@ double Collection::findNextSnapPoint(int direction) const {
     }
 
     const double from = moved + (forward ? kSettleDistance : -kSettleDistance);
-    if (snap == Snap::Page) {
+    if (snap == ScrollSnap::Page) {
         return refreshGap + (view > 0.0 ? (forward ? std::floor(from / view) + 1.0 : std::ceil(from / view) - 1.0) * view : moved);
     }
 
@@ -2089,7 +2089,7 @@ double Collection::findNextSnapPoint(int direction) const {
 // The gap of a refresh is a place of its own at the start, and the snap places follow it.
 double Collection::findSnapPoint(double offset) const {
     const double view = getMainLength();
-    if (snap == Snap::Center) {
+    if (snap == ScrollSnap::Center) {
         return findCentered(offset + (getViewStart() - scroller->getOffset()) + view * 0.5);
     }
 
@@ -2098,7 +2098,7 @@ double Collection::findSnapPoint(double offset) const {
     }
 
     const double moved = std::max(0.0, offset - refreshGap);
-    if (snap == Snap::Page) {
+    if (snap == ScrollSnap::Page) {
         return refreshGap + (view > 0.0 ? std::round(moved / view) * view : moved);
     }
 

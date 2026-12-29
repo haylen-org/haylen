@@ -82,7 +82,7 @@ function LightCookies:enter()
     self:frame({
         hint = 'Each light shines through a picture, as through a slide. The spot fits the whole window into its cone, so its panes and the swaying plant fall on the wall and bend over the bench. The sun repeats its picture in tiles of 3.2 meters, which drift as the position of the light moves, without a seam near the camera and without a shimmer at the far end of the avenue. The lantern wraps its stars all around, so they cover both walls and the ground and turn with it. Turn the pictures off to see the plain lights.',
         controls = {
-            ui.formField{label = 'Picture of the sun', ui.stepper{id = 'sky', items = LightCookies.skies, selected = self.sky, wrap = true, onChange = function(event) self.sky = event.selected end}},
+            ui.formField{label = 'Picture of the sun', ui.stepper{id = 'sky', items = LightCookies.skies, selected = self.sky, loop = true, onChange = function(event) self.sky = event.selected end}},
             ui.toggle{id = 'cookies', text = 'Pictures in the lights', checked = true, onChange = function(event) self:setShining(event.checked) end},
             ui.toggle{id = 'moving', text = 'Moving', checked = true, onChange = function(event) self.moving = event.checked end},
         },

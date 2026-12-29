@@ -70,9 +70,9 @@ function TileMap:enter()
         act = 'Put the tile against another one, or take one out,',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Tile', ui.stepper{id = 'tile', items = TileMap.tiles, selected = self.tile, wrap = true, onChange = function(event) self:choose('tile', event.selected) end}},
-            ui.formField{label = 'Quarter turns', ui.stepper{id = 'turns', value = self.turns, min = 0, max = 3, wrap = true, onChange = function(event) self:choose('turns', event.value) end}},
-            ui.formField{label = 'Its top points', ui.stepper{id = 'side', items = TileMap.sides, selected = self.side, wrap = true, onChange = function(event) self:choose('side', event.selected) end}},
+            ui.formField{label = 'Tile', ui.stepper{id = 'tile', items = TileMap.tiles, selected = self.tile, loop = true, onChange = function(event) self:choose('tile', event.selected) end}},
+            ui.formField{label = 'Quarter turns', ui.stepper{id = 'turns', value = self.turns, min = 0, max = 3, loop = true, onChange = function(event) self:choose('turns', event.value) end}},
+            ui.formField{label = 'Its top points', ui.stepper{id = 'side', items = TileMap.sides, selected = self.side, loop = true, onChange = function(event) self:choose('side', event.selected) end}},
             ui.toggle{id = 'joined', text = 'Draw the map joined into one mesh', checked = false, onChange = function(event) self:setJoined(event.checked) end},
             ui.button{id = 'launch', text = 'Start the ball', onClick = function() self:startBall() end},
             ui.button{id = 'again', text = 'Build the run again', onClick = function() self:startAgain() end},

@@ -495,7 +495,7 @@ A screen of an app often shows one model on its own, such as a product, a charac
 local ui = require('haylen.ui')
 
 ui.mount(ui.column{gap = 8,
-    ui.modelView3d{model = 'models/ship.glb', width = 360, height = 240, text = 'Ship'},
+    ui.modelView3d{model = 'models/ship.glb', width = 360, height = 240, accessibilityLabel = 'Ship'},
     ui.label{text = 'Drag to turn the ship.'},
 })
 ```

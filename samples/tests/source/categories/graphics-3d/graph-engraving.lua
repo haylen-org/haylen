@@ -40,7 +40,7 @@ function GraphEngraving:enter()
     self:frame({
         hint = 'The nodes of the graph read how bright each pixel is and cut lines of ink that grow wider in the shadows, so the light of the scene shows as the width of the lines.',
         controls = {
-            ui.formField{label = 'Print', ui.stepper{id = 'print', items = GraphEngraving.items, selected = 'sepia', wrap = true, onChange = function(event) self:choose('print', event.selected) end}},
+            ui.formField{label = 'Print', ui.stepper{id = 'print', items = GraphEngraving.items, selected = 'sepia', loop = true, onChange = function(event) self:choose('print', event.selected) end}},
             ui.formField{label = 'Lines over the view', ui.slider{id = 'lines', min = 20, max = 140, step = 10, value = self.values.line_count, showValue = true, onChange = function(event) self:choose('line_count', event.value) end}},
             ui.formField{label = 'Strength', ui.slider{id = 'strength', min = 0, max = 1, step = 0.05, value = self.values.strength, showValue = true, onChange = function(event) self:choose('strength', event.value) end}},
         },

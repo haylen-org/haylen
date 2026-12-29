@@ -21,7 +21,7 @@ class Window final : public Linear {
   public:
     // The place in design units that the person dragged the window to, reported once the pointer lets go of the title bar.
     struct Moved {
-        static constexpr std::string_view kName = "move";
+        static constexpr std::string_view kName = "reposition";
 
         float x = 0.0F;
         float y = 0.0F;

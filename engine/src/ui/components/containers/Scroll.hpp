@@ -17,6 +17,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
+#include "haylen/ui/ScrollSnap.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/ScrollFade.hpp"
@@ -103,10 +104,13 @@ class Scroll final : public Component {
     void followReveal(const Context& context);
     void settle();
 
-    // Sends the content that a finger let go in this frame to the item of the child where it lands.
+    // Sends the content that a finger let go in this frame to the place where it lands.
     void landRelease();
 
-    // The offset that starts the item nearest to an offset, and the one of the next item from the offset of the content in a direction, below zero toward the start and above it toward the end.
+    // Lists the places that the content lands on, measured from its start, where the layout placed the items of the child in a view of the length.
+    void listSnapPoints(const Component& child, float view, bool mirrored);
+
+    // The place nearest to an offset, and the next one from the offset of the content in a direction, below zero toward the start and above it toward the end.
     [[nodiscard]] double findSnapPoint(double offset) const;
     [[nodiscard]] double findNextSnapPoint(int direction) const;
 
@@ -129,7 +133,7 @@ class Scroll final : public Component {
     // Whether the bar takes its lane, and the box the lane leaves for the content, in the coordinates of the layout, where the child lies at the start of its content.
     bool overflowing = false;
     math::Rect2D contentBox;
-    bool snap = false;
+    ScrollSnap snap = ScrollSnap::None;
     std::optional<ScrollPhysics> physics;
     bool penScrolls = true;
     bool fill = false;

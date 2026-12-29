@@ -13,7 +13,7 @@ local dock = gui:bounds('dock')
 gui:set('bag', {open = true, x = dock.x, y = dock.y, width = dock.width})
 ui.accordion{multiple = true, items = {{id = 'food', text = 'Food'}, {id = 'tools', text = 'Tools'}}, expanded = {'food'}, foodRow, toolsRow}
 ui.carousel{loop = true, interval = 5, dayPage, duskPage, nightPage}
-ui.scroll{axis = 'horizontal', snap = true, ui.row{gap = 24, children = levelCards}}]]
+ui.scroll{axis = 'horizontal', snap = 'item', ui.row{gap = 24, children = levelCards}}]]
 
 function WindowsPages.levels()
     local cards = {}
@@ -97,11 +97,11 @@ function WindowsPages:columns()
                 },
             }),
             layout.section('Component "scroll" with snapping', {
-                ui.scroll{axis = 'horizontal', snap = true, height = layout.grown(140), ui.row{gap = 24, children = WindowsPages.levels()}},
+                ui.scroll{axis = 'horizontal', snap = 'item', height = layout.grown(140), ui.row{gap = 24, children = WindowsPages.levels()}},
             }),
         },
         ui.window{id = 'bag', title = 'Bag', closable = true,
-            onMove = function(event)
+            onReposition = function(event)
                 self.moved = true
                 self:report(string.format('The window moved to %.0f, %.0f.', event.x, event.y))
             end,

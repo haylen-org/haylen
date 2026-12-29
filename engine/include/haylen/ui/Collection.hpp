@@ -27,6 +27,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
+#include "haylen/ui/ScrollSnap.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/DirectionalInsets.hpp"
 
@@ -67,13 +68,6 @@ class Collection : public Component {
         None,
         Single,
         Multiple,
-    };
-
-    enum class Snap : std::uint8_t {
-        None,
-        Item,
-        Center,
-        Page,
     };
 
     // How a scroll to an item places it: the edge it aligns with, how far inside that edge it stays and whether the scroll is smooth.
@@ -637,7 +631,7 @@ class Collection : public Component {
     core::Json typeDefinitions;
     std::string placeholder;
     bool stickToEnd = false;
-    Snap snap = Snap::None;
+    ScrollSnap snap = ScrollSnap::None;
     std::optional<ScrollPhysics> physics;
     bool penScrolls = true;
     bool scrollbarShown = false;
@@ -784,10 +778,6 @@ template <> struct EnumNames<haylen::ui::Collection::Arrangement> : EnumTable<ha
 
 template <> struct EnumNames<haylen::ui::Collection::Selection> : EnumTable<haylen::ui::Collection::Selection> {
     static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"single", Value::Single}, {"multiple", Value::Multiple}}};
-};
-
-template <> struct EnumNames<haylen::ui::Collection::Snap> : EnumTable<haylen::ui::Collection::Snap> {
-    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"item", Value::Item}, {"center", Value::Center}, {"page", Value::Page}}};
 };
 
 } // namespace haylen::core

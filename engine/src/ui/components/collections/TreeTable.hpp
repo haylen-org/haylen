@@ -38,7 +38,7 @@ class TreeTable final : public GridCollection {
 
     // The open item whose children the app did not give yet, which the app loads and gives through `items`.
     struct LoadRequested {
-        static constexpr std::string_view kName = "load";
+        static constexpr std::string_view kName = "loadChildren";
 
         std::string item;
 

@@ -55,7 +55,7 @@ function GltfPhysics:enter()
         code = self:codeText(),
         hint = 'The crates slide down the ramp, the ball bounces by the material of the file, the pendulum swings on the joint of the file and the zone counts the bodies inside it. The body of the node you pick draws green. Press a body and drag it, or hold the action button with the cross on it, to grab and throw it.',
         controls = {
-            ui.formField{label = 'Node', ui.stepper{id = 'node', items = items, selected = tostring(self.picked), wrap = true, onChange = function(event) self:pick(tonumber(event.selected)) end}},
+            ui.formField{label = 'Node', ui.stepper{id = 'node', items = items, selected = tostring(self.picked), loop = true, onChange = function(event) self:pick(tonumber(event.selected)) end}},
             ui.formField{label = 'Friction', ui.slider{id = 'friction', value = body.friction, min = 0, max = 1, step = 0.05, showValue = true, decimals = 2, onChange = function(event) self:pickedBody().friction = event.value end}},
             ui.formField{label = 'Bounce', ui.slider{id = 'restitution', value = body.restitution, min = 0, max = 1, step = 0.05, showValue = true, decimals = 2, onChange = function(event) self:pickedBody().restitution = event.value end}},
             ui.button{id = 'again', text = 'Add the file again', onClick = function() self:addFile() end},

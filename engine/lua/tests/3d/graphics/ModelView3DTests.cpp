@@ -19,7 +19,7 @@ class ModelView3DTest : public ::testing::Test, public test::LuaComponentFixture
 // A model view takes its model, animation, background and text from Lua, refuses a background that lets what lies behind it show through, and a model that does not load stops the app with the name of its file.
 TEST_F(ModelView3DTest, ShowsAModelFromLua) {
     ASSERT_TRUE(getLuaFixture().readShaders3D());
-    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.modelView3d{id = 'view', model = 'character.glb', animation = 'Wave', text = 'Character', width = 240, height = 180}}, {placement = 'screen'})");
+    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.modelView3d{id = 'view', model = 'character.glb', animation = 'Wave', accessibilityLabel = 'Character', width = 240, height = 180}}, {placement = 'screen'})");
     ASSERT_TRUE(getLuaFixture().frameUntil([this] { return !test::UiFixture::inspect(getUi()).images.empty(); }));
     EXPECT_EQ(getLuaFixture().lua("local view = gui:get('view') return table.concat({view.model, view.animation, view.background, view.text}, ' ')"), "character.glb Wave #FF2A2F38 Character");
     EXPECT_NE(getLuaFixture().lua("gui:set('view', {background = '#80000000'})").find("\"background\""), std::string::npos);

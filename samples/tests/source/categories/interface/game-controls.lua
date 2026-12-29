@@ -82,7 +82,7 @@ function GameControls:controls()
         ui.column{grow = 1, gap = 12,
             layout.section('Component "stepper"', {
                 ui.formField{label = 'Players', ui.stepper{id = 'players', value = 2, min = 1, max = 4, onChange = self:report('players')}},
-                ui.formField{label = 'Difficulty', help = 'Wraps around', ui.stepper{items = difficulties, selected = 'normal', wrap = true, onChange = self:report('difficulty')}},
+                ui.formField{label = 'Difficulty', help = 'Wraps around', ui.stepper{items = difficulties, selected = 'normal', loop = true, onChange = self:report('difficulty')}},
                 ui.formField{label = 'Gamma', ui.stepper{value = 1, min = 0.5, max = 2, step = 0.1, decimals = 1, onChange = self:report('gamma')}},
             }),
             layout.section('Component "segmentedControl"', {

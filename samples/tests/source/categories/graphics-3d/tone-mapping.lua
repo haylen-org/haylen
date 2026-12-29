@@ -77,10 +77,10 @@ function ToneMapping:enter()
     self:frame({
         hint = 'The panels double in brightness from left to right: a curve rolls the bright ones off toward white while None clips them to one flat color. Soft is a curve of the test project, a shader that adds itself as a tone mapping. The looks change the colors of every side that draws with AgX, a grading changes those of the right side alone, and the automatic exposure darkens the view toward middle gray over a second.',
         controls = {
-            ui.formField{label = 'Right curve', ui.stepper{id = 'rightCurve', items = ToneMapping.curves, selected = 'agx', wrap = true, onChange = function(event) self:pickCurve(self:eye(), self.right, event.selected) end}},
-            ui.formField{label = 'Left curve', ui.stepper{id = 'leftCurve', items = ToneMapping.curves, selected = 'none', wrap = true, onChange = function(event) self:pickCurve(self.before, self.left, event.selected) end}},
-            ui.formField{label = 'AgX look', ui.stepper{id = 'look', items = ToneMapping.looks, selected = 'base', wrap = true, onChange = function(event) self:pickLook(event.selected) end}},
-            ui.formField{label = 'Right grading', ui.stepper{id = 'grading', items = ToneMapping.gradingItems, selected = 'none', wrap = true, onChange = function(event) self:grade(event.selected) end}},
+            ui.formField{label = 'Right curve', ui.stepper{id = 'rightCurve', items = ToneMapping.curves, selected = 'agx', loop = true, onChange = function(event) self:pickCurve(self:eye(), self.right, event.selected) end}},
+            ui.formField{label = 'Left curve', ui.stepper{id = 'leftCurve', items = ToneMapping.curves, selected = 'none', loop = true, onChange = function(event) self:pickCurve(self.before, self.left, event.selected) end}},
+            ui.formField{label = 'AgX look', ui.stepper{id = 'look', items = ToneMapping.looks, selected = 'base', loop = true, onChange = function(event) self:pickLook(event.selected) end}},
+            ui.formField{label = 'Right grading', ui.stepper{id = 'grading', items = ToneMapping.gradingItems, selected = 'none', loop = true, onChange = function(event) self:grade(event.selected) end}},
             ui.formField{label = 'Exposure in stops', ui.slider{id = 'stops', min = -3, max = 3, step = 0.25, value = 0, showValue = true, onChange = function(event) self:expose(event.value) end}},
             ui.toggle{id = 'auto', text = 'Automatic exposure', onChange = function(event) self:automate(event.checked) end},
         },

@@ -57,7 +57,6 @@ void ModelView3D::describe(ui::KindBuilder<ModelView3D>& builder) {
     builder.property<&ModelView3D::anisotropy>("anisotropy", {.invalidation = ui::Invalidation::kPaint, .flags = inspected});
     builder.property<&ModelView3D::animation>("animation", {.flags = inspected});
     builder.property<&ModelView3D::background>("background", {.invalidation = ui::Invalidation::kPaint, .flags = inspected});
-    builder.property<&ModelView3D::text>("text", {.invalidation = ui::Invalidation::kAccessibility});
 }
 
 // The picture of the model holds no transparent parts, since the colors of a render target are premultiplied by their alpha and its soft edges would show darker over what lies behind the view.
@@ -345,9 +344,8 @@ void ModelView3D::draw(ui::Context& context, const math::Rect2D& bounds, const C
     composer.endCapture();
 }
 
-bool ModelView3D::describeAccessibility(ui::Context& context, platform::AccessibilityElement& element) const {
+bool ModelView3D::describeAccessibility(ui::Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Image;
-    element.label.assign(context.getText(text));
     return true;
 }
 

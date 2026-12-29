@@ -79,11 +79,11 @@ function Components:enter()
         controls = {
             ui.toggle{id = 'animator', text = 'The left windmill has an animator', checked = true, onChange = function(event) self:stopTour() self:setAttached(event.checked) end},
             ui.formField{label = 'Speed', ui.slider{id = 'speed', min = -3, max = 3, step = 0.25, value = 1, showValue = true, decimals = 2, onChange = function(event) self:stopTour() self:setProperty('speed', event.value) end}},
-            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Components.loops, selected = 'loop', wrap = true, onChange = function(event) self:stopTour() self:setProperty('loop', event.selected) end}},
+            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Components.loops, selected = 'loop', loop = true, onChange = function(event) self:stopTour() self:setProperty('loop', event.selected) end}},
             ui.button{id = 'save', text = 'Save the left and load onto the right', onClick = function() self:stopTour() self:saveAndLoad() end},
             ui.toggle{id = 'paused', text = 'Pause the game', checked = false, onChange = function(event) self:stopTour() haylen.setPaused(event.checked) end},
-            ui.formField{label = 'Process mode of the left tree', ui.stepper{id = 'millMode', items = Components.modes, selected = 'pausable', wrap = true, onChange = function(event) self:stopTour() self:setMode(self.millTree, event.selected) end}},
-            ui.formField{label = 'Process mode of the right tree', ui.stepper{id = 'copyMode', items = Components.modes, selected = 'always', wrap = true, onChange = function(event) self:stopTour() self:setMode(self.copyTree, event.selected) end}},
+            ui.formField{label = 'Process mode of the left tree', ui.stepper{id = 'millMode', items = Components.modes, selected = 'pausable', loop = true, onChange = function(event) self:stopTour() self:setMode(self.millTree, event.selected) end}},
+            ui.formField{label = 'Process mode of the right tree', ui.stepper{id = 'copyMode', items = Components.modes, selected = 'always', loop = true, onChange = function(event) self:stopTour() self:setMode(self.copyTree, event.selected) end}},
         },
     })
 end

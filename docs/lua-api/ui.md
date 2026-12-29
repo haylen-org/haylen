@@ -232,7 +232,7 @@ The focus scrolls to the focused control, and the directions of the keyboard, a 
 | --- | --- | --- | --- |
 | `scrollbar` | boolean | `false` | Shows a [scroll bar](#scroll-bars) while the child is longer than the area. Ask for it only where the position in the content matters, such as a long document or a log. Without it, the child takes the whole area. |
 | `axis` | string | `'vertical'` | The value `'vertical'` or `'horizontal'`. A horizontal scroll lays the child out at its full width and scrolls it sideways, with a sideways trackpad gesture, Shift and the mouse wheel, or a finger. In a [right-to-left](#right-to-left-interfaces) node it starts at its right end. |
-| `snap` | boolean | `false` | Once the player lets go, the content glides on to the start of the item of the child nearest to where its speed takes it, such as a card of a row, and a flick reaches at least the next item. |
+| `snap` | string | `'none'` | Where the content lands once the player lets go: `'item'` on the start of an item of the child, such as a card of a row, `'center'` with an item in the center and `'page'` on whole views. A release glides on to the place nearest to where its speed takes it, in one motion. A flick reaches at least the next item, and turns one page. |
 | `scrollPhysics` | string | theme `scrollPhysics` | How the content flings and what it does past its ends: `'platform'`, `'bounce'`, `'stretch'` or `'clamp'`, as [scroll physics](#scroll-physics) describes. |
 | `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the area as a finger does. Set it to `false` for an area that holds something to draw on, so a pen there is [precise](#pens-in-the-ui). |
 | `fill` | boolean | `false` | Stretches a child shorter than the area to the whole length of the area. So the children of a column inside it that grow share the room, like a page that fills the screen and scrolls once its content is longer. |
@@ -271,7 +271,7 @@ local cards = {}
 for index = 1, 8 do
     cards[index] = ui.card{width = 360, ui.label{text = 'Level ' .. index}}
 end
-ui.mount(ui.scroll{axis = 'horizontal', snap = true, width = 1200, height = 240, align = 'end', ui.row{gap = 24, children = cards}})
+ui.mount(ui.scroll{axis = 'horizontal', snap = 'item', width = 1200, height = 240, align = 'end', ui.row{gap = 24, children = cards}})
 ```
 
 #### ui.card(properties)
@@ -1322,7 +1322,7 @@ The stepper is as wide as its longest option needs, or as the number it shows, `
 | `decimals` | integer from 0 to 6 | `0` | The decimals shown. |
 | `items` | items | empty | Options to step through instead of a number. The stepper skips disabled ones. Items use `id`, `text` and `enabled`. |
 | `selected` | string | first enabled item | The id of the selected option. |
-| `wrap` | boolean | `false` | Lets the arrows, left and right go on from one end to the other. |
+| `loop` | boolean | `false` | Lets the arrows, left and right go on from one end to the other. |
 
 A minimum above the maximum raises `The property "min" of a "stepper" must not be greater than "max".`. A step of zero or less raises `The property "step" of a "stepper" must be greater than zero.`.
 
@@ -1333,7 +1333,7 @@ ui.mount(ui.column{
     ui.stepper{value = 2, min = 1, max = 4, onChange = function(event)
         print('Players ' .. event.value .. '.')
     end},
-    ui.stepper{items = {{id = 'easy', text = 'Easy'}, {id = 'normal', text = 'Normal'}, {id = 'hard', text = 'Hard'}}, selected = 'normal', wrap = true, onChange = function(event)
+    ui.stepper{items = {{id = 'easy', text = 'Easy'}, {id = 'normal', text = 'Normal'}, {id = 'hard', text = 'Hard'}}, selected = 'normal', loop = true, onChange = function(event)
         print('Difficulty ' .. event.selected .. '.')
     end},
 })
@@ -1569,7 +1569,6 @@ A chart fills the width it gets and is three theme `listRowHeight` tall, with a 
 | `axes` | boolean | `false` | Whether the marks of the values and the labels of the slots show. |
 | `legend` | boolean | `false` | Whether the line of the names of the series shows. |
 | `zoom` | number from 1 to 1000 | `1` | How many times longer than the chart the plot is. The person changes it with the wheel and the trackpad. |
-| `text` | text | none | What the chart shows, which screen readers read. |
 
 A series is a table with these keys.
 
@@ -1605,7 +1604,7 @@ The chart checks its series and keeps what it had when they are wrong:
 ```lua
 local ui = require('haylen.ui')
 
-local gui = ui.mount(ui.chart{id = 'sales', height = 240, axes = true, legend = true, text = 'Sales of each month and the goal',
+local gui = ui.mount(ui.chart{id = 'sales', height = 240, axes = true, legend = true, accessibilityLabel = 'Sales of each month and the goal',
     labels = {'Jan', 'Feb', 'Mar', 'Apr'}, series = {
         {id = 'sold', type = 'bar', text = 'Sold', values = {120, 180, 90, 210}},
         {id = 'goal', text = 'Goal', values = {150, 150, 150, 150}, color = '#FFE0A030'},
@@ -2083,7 +2082,7 @@ A tree table shows nested items that open and close, in rows of values under a h
 
 Each item is a table with a unique `id` string, an optional `children` list of items, and the fields that the columns show, named by the `key` of each column. The first column leaves the room of the depth of each row, the theme `iconSize` for each level, with the arrow of an item that holds others in the last level. Pressing the arrow opens or closes the item and reports `toggle`, with the item id as `item` and the new state as `expanded`. Right opens and left closes the focused row, from the side where the UI starts. Pressing the rest of a row reports `select`, as in a collection. Its columns resize, move, pin and filter as those of a [`dataGrid`](#uidatagridproperties) do.
 
-An item whose children the app has not given yet sets `hasChildren` and leaves out `children`. Once it opens, a row with a spinner shows under it, which takes no selection, and the table reports `load` with the item id as `item`, once until the item closes or its children arrive. The app gives the children in the item through `items`, and they take the place of the row that loads.
+An item whose children the app has not given yet sets `hasChildren` and leaves out `children`. Once it opens, a row with a spinner shows under it, which takes no selection, and the table reports `loadChildren` with the item id as `item`, once until the item closes or its children arrive. The app gives the children in the item through `items`, and they take the place of the row that loads.
 
 The indices of its events and of the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns count the rows that show, from the top, the rows that load among them. That `UiCollection` scrolls, moves the focus, reads and changes the selection and reads the view. Its `setItems` and `setPages` raise `The "treeTable" "<id>" shows the items of its property "items", so it takes no list or pages of items.`, and the methods that change a list raise `The collection "<id>" has no list of items. Give it one with "setItems".`, since the items come from the property.
 
@@ -2099,7 +2098,7 @@ It takes the same properties of a collection as a `dataGrid`, and its part `head
 | Event | Fields | When |
 | --- | --- | --- |
 | `toggle` | `item`, `expanded` | The player opened or closed an item. |
-| `load` | `item` | An open item that has children elsewhere asks for them. |
+| `loadChildren` | `item` | An open item that has children elsewhere asks for them. |
 
 The table checks its items:
 
@@ -2129,7 +2128,7 @@ gui = ui.mount(ui.treeTable{id = 'files', height = 480, expanded = {'docs'}, ite
     {key = 'size', text = 'Size', width = 120, align = 'end'},
 }, onToggle = function(event)
     print(event.item .. ' is now ' .. (event.expanded and 'open' or 'closed') .. '.')
-end, onLoad = function(event)
+end, onLoadChildren = function(event)
     items[2].children = {{id = 'backup', name = 'Backup', size = 4}}
     gui:set('files', {items = items})
 end})
@@ -2143,9 +2142,9 @@ Tools kinds build editors, such as the editor of a cutscene, a level or a sound,
 
 A timeline lays clips and keys along tracks of time, from zero to its `duration` in seconds, under a playhead at its `time`. A ruler of seconds runs along the top, with marks as far apart as their labels need, and each track takes a row of the theme `listRowHeight` below it, with its label in the `labelWidth` on the left. It reads from left to right in every interface unless its `direction` is `'inherit'`, as [right-to-left interfaces](#right-to-left-interfaces) describe. A clip is a rounded bar from its `start` for its `length`, in its `color` or in the colors of the palette by track, with its text inside, and a key is a diamond at its `time`. The timeline fills the width it gets and is as tall as its ruler and its tracks.
 
-A press or a drag on the ruler moves the playhead and reports `seek`, as a tap on an empty place of a lane does. A drag of a clip moves it along its track and onto the track under the pointer, a drag of either end of a clip changes that end alone, and a drag of a key moves it along its track. Each move snaps to whole steps of `snap` seconds when it is set, stays within the duration, shows at once and reports its event as the press ends. A tap on a clip or a key picks it, which an outline shows. A `zoom` above 1 makes the lanes that many times longer than the timeline, and they then scroll sideways under the wheel, the trackpad and a finger, fading along the edges past which they continue, while the labels stay.
+A press or a drag on the ruler moves the playhead and reports `seek`, as a tap on an empty place of a lane does. A drag of a clip moves it along its track and onto the track under the pointer, a drag of either end of a clip changes that end alone, and a drag of a key moves it along its track. Each move snaps to whole steps of `snapStep` seconds when it is set, stays within the duration, shows at once and reports its event as the press ends. A tap on a clip or a key picks it, which an outline shows. A `zoom` above 1 makes the lanes that many times longer than the timeline, and they then scroll sideways under the wheel, the trackpad and a finger, fading along the edges past which they continue, while the labels stay.
 
-The timeline takes the focus as a whole. Up and down pick the clips and keys of each track in the order of their times, or nothing before the first, and move the focus on past either end, and left and right move the one picked by one step, or the playhead while nothing is picked. A step is `snap`, or a hundredth of the duration without one. Screen readers read the timeline as a slider of the playhead, with its `text` as the label and the time as the value, and read the text of each clip and key that shows in the lanes.
+The timeline takes the focus as a whole. Up and down pick the clips and keys of each track in the order of their times, or nothing before the first, and move the focus on past either end, and left and right move the one picked by one step, or the playhead while nothing is picked. A step is `snapStep`, or a hundredth of the duration without one. Screen readers read the timeline as a slider of the playhead, with its `text` as the label and the time as the value, and read the text of each clip and key that shows in the lanes.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2153,9 +2152,8 @@ The timeline takes the focus as a whole. Up and down pick the clips and keys of 
 | `duration` | number from 0.001 to 1000000 | `10` | The length of the timeline in seconds. |
 | `time` | number | `0` | The time of the playhead, within the duration. The person moves it afterwards, and tweens animate it. |
 | `zoom` | number from 1 to 1000 | `1` | How many times longer than the timeline its lanes are. |
-| `snap` | number | `0` | The step in seconds that every move snaps to, or `0` for none. |
+| `snapStep` | number | `0` | The step in seconds that every move snaps to, or `0` for none. |
 | `labelWidth` | number from 0 to 2000 | `120` | The width of the labels of the tracks, which grows with the text scale while the lanes keep half of the timeline. |
-| `text` | text | none | What the timeline shows, which screen readers read. |
 
 Its part `ruler` styles the band of the ruler. A track is a table with an `id` unique in the timeline, a `text` for its label and lists of `clips` and `keys`. A clip is a table with an `id`, a `start` and a `length` in seconds, and an optional `text` and `color`, and a key is a table with an `id`, a `time` in seconds and an optional `text`. The ids of the clips and keys are unique in the timeline.
 
@@ -2181,7 +2179,7 @@ The timeline checks its tracks:
 ```lua
 local ui = require('haylen.ui')
 
-local gui = ui.mount(ui.timeline{id = 'cut', duration = 30, snap = 0.5, zoom = 2, text = 'Cutscene', tracks = {
+local gui = ui.mount(ui.timeline{id = 'cut', duration = 30, snapStep = 0.5, zoom = 2, accessibilityLabel = 'Cutscene', tracks = {
     {id = 'camera', text = 'Camera', clips = {
         {id = 'wide', start = 0, length = 8, text = 'Wide shot'},
         {id = 'close', start = 8, length = 6, text = 'Close up', color = '#FFE0A030'},
@@ -2202,7 +2200,7 @@ A command palette is a field that finds commands by their text over the list of 
 
 A command matches the `query` when its text, in the language that the palette shows, holds the characters of the query in order, without regard to case. The best match comes first: a character that starts the text or a word and characters that follow each other weigh most, and commands of the same score keep their order. With an empty query, the list shows the commands of `recent` first, in their order, and then the others in the order of `commands`. Every change of the query, the commands, the recent commands or the language ranks the list again and puts the highlight on the first row.
 
-The palette takes the focus through its field, which edits once it has the focus, as with `autofocus`. Up and down move the highlight, from the arrow keys of a keyboard and the directions of a gamepad or a remote while the field edits, and from the focus while the field has it without editing. Return, or the accept of a gamepad or a remote while the field edits, runs the highlighted command, and a press on a row runs its command. A run reports `run`, plays the press sound and moves the command to the front of `recent`, within `recentLimit`. Escape or the cancel of a gamepad or a remote while the field edits reports `dismiss`. A command with `enabled = false` shows dimmed and never runs. On Apple platforms, Android and the web, the native field of the platform keeps the arrow keys of a keyboard while the field edits, as the [tools guide](../ui/tools.md#command-palettes) explains. Screen readers read the palette as a group named by its `placeholder`, with the field as a text field and the rows that show as the buttons of a list, which run their commands.
+The palette takes the focus through its field, which edits once it has the focus, as with `autofocus`. Up and down move the highlight, from the arrow keys of a keyboard and the directions of a gamepad or a remote while the field edits, and from the focus while the field has it without editing. Return, or the accept of a gamepad or a remote while the field edits, runs the highlighted command, and a press on a row runs its command. A run reports `run`, plays the press sound and moves the command to the front of `recent`, within `recentLimit`. Escape or the cancel of a gamepad or a remote while the field edits reports `cancel`. A command with `enabled = false` shows dimmed and never runs. On Apple platforms, Android and the web, the native field of the platform keeps the arrow keys of a keyboard while the field edits, as the [tools guide](../ui/tools.md#command-palettes) explains. Screen readers read the palette as a group named by its `placeholder`, with the field as a text field and the rows that show as the buttons of a list, which run their commands.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2217,7 +2215,7 @@ A command is a table with an `id` unique in the palette, a `text` that its row s
 | Event | Fields | When |
 | --- | --- | --- |
 | `run` | `command` | The person ran the command with this id, with return, the accept of a gamepad or a remote, or a press on its row. |
-| `dismiss` | none | The person cancelled the field while it edited, such as with escape. |
+| `cancel` | none | The person cancelled the field while it edited, such as with escape. |
 
 The palette checks its commands:
 
@@ -2238,7 +2236,7 @@ local gui = ui.mount(ui.commandPalette{id = 'commands', autofocus = true, recent
     {id = 'publish', text = 'Publish', enabled = false},
 }, onRun = function(event)
     print('Run the command ' .. event.command .. '.')
-end, onDismiss = function()
+end, onCancel = function()
     print('The person closed the palette.')
 end})
 
@@ -2363,7 +2361,6 @@ The view takes the focus as a whole, and while the image is larger than the view
 | `zoom` | number from 1 to 64 | `1` | How many times larger than its fit the image shows. The person zooms afterwards, and tweens animate it. |
 | `channel` | string | `'all'` | The channels that show: `'all'`, `'red'`, `'green'`, `'blue'` or `'alpha'`. |
 | `background` | color | none | The color behind the image, in place of the checkerboard. |
-| `text` | text | none | What the image shows, which screen readers read. |
 
 | Event | Fields | When |
 | --- | --- | --- |
@@ -2375,7 +2372,7 @@ local ui = require('haylen.ui')
 
 local gui
 gui = ui.mount(ui.column{
-    ui.imageView{id = 'texture', image = 'art/tiles.png', width = 480, height = 320, text = 'Tiles', onPixel = function(event)
+    ui.imageView{id = 'texture', image = 'art/tiles.png', width = 480, height = 320, accessibilityLabel = 'Tiles', onPixel = function(event)
         gui:set('where', {text = 'Pixel ' .. event.x .. ', ' .. event.y .. ' is ' .. event.color})
     end},
     ui.segmentedControl{id = 'channel', selected = 'all', items = {
@@ -2400,11 +2397,10 @@ The view takes the focus as a whole. Accept plays and pauses it, and left and ri
 | `playing` | boolean | `false` | Whether the sound plays. The person changes it with the button, and the end of the sound sets it to `false`. |
 | `time` | number from 0 | `0` | The playhead in seconds. The view moves it as the sound plays, and the person moves it on the waveform. |
 | `loop` | boolean | `false` | Whether the sound repeats from its start when it ends. |
-| `text` | text | none | What the sound is, which screen readers read. |
 
 | Event | Fields | When |
 | --- | --- | --- |
-| `play` | `playing` | The person pressed the button, the sound played to its end or the view stopped drawing. |
+| `change` | `playing` | The person pressed the button, the sound played to its end or the view stopped drawing. |
 | `seek` | `time` | The person moved the playhead, in seconds. |
 
 ```lua
@@ -2412,7 +2408,7 @@ local ui = require('haylen.ui')
 
 local gui
 gui = ui.mount(ui.column{
-    ui.soundView{id = 'take', sound = 'audio/take-1.ogg', bus = 'sfx', text = 'Take 1', onPlay = function(event)
+    ui.soundView{id = 'take', sound = 'audio/take-1.ogg', bus = 'sfx', accessibilityLabel = 'Take 1', onChange = function(event)
         gui:set('state', {text = event.playing and 'Playing' or 'Paused'})
     end},
     ui.label{id = 'state', text = 'Paused'},
@@ -2436,11 +2432,10 @@ The view takes the focus as a whole. Accept plays and pauses it, and left and ri
 | `volume` | number from 0 | `1` | The volume of the sound of the video, which tweens animate. |
 | `controls` | boolean | `true` | Whether the bar of controls shows. Without it, a press anywhere on the picture plays and pauses the video. |
 | `fit` | string | `'contain'` | How the picture fits the view: `'contain'` shows it whole, and `'cover'` fills the view and hides what spills over. |
-| `text` | text | none | What the video is, which screen readers read. |
 
 | Event | Fields | When |
 | --- | --- | --- |
-| `play` | `playing` | The person pressed the button or the picture, the video played to its end or the view stopped drawing. |
+| `change` | `playing` | The person pressed the button or the picture, the video played to its end or the view stopped drawing. |
 | `seek` | `time` | The person moved the playhead, in seconds. |
 | `load` | `path`, `width`, `height` | The video is ready, with its size in pixels. It reports only while the node has a handler for it. |
 | `fail` | `path`, `code`, `message` | The video could not play, with the sentence of the reason. The `code` is `'unsupported'` when the platform has no decoder of its format, such as a Linux system without the plugins of GStreamer for it, and `'failed'` otherwise. |
@@ -2448,7 +2443,7 @@ The view takes the focus as a whole. Accept plays and pauses it, and left and ri
 ```lua
 local ui = require('haylen.ui')
 
-ui.mount(ui.videoView{video = 'videos/trailer.mp4', width = 640, height = 360, text = 'Trailer', onFail = function(event)
+ui.mount(ui.videoView{video = 'videos/trailer.mp4', width = 640, height = 360, accessibilityLabel = 'Trailer', onFail = function(event)
     print('The trailer does not play: ' .. event.message)
 end})
 ```
@@ -2491,14 +2486,13 @@ A press of the mouse, a pen or a finger turns the camera around the model as it 
 | `anisotropy` | integer | the `maxAnisotropy` of the device | The most samples of anisotropic filtering of the textures of the model, as the option of the asset type [`model3d`](assets.md#asset-types). |
 | `animation` | string | `''` | The animation of the model that plays in a loop, or `''` for its first one. |
 | `background` | color | `'#FF2A2F38'` | The opaque color behind the model, a dark slate by default. A color that lets what lies behind the view show through raises an error. |
-| `text` | text | none | What the model is, which screen readers read. |
 
 ```lua
 local ui = require('haylen.ui')
 
 ui.mount(ui.column{gap = 12,
-    ui.modelView3d{model = 'models/chair.glb', width = 320, height = 320, text = 'Oak chair'},
-    ui.modelView3d{model = 'models/fox.glb', animation = 'Run', background = '#FFE8E2D6', grow = 1, text = 'Fox'},
+    ui.modelView3d{model = 'models/chair.glb', width = 320, height = 320, accessibilityLabel = 'Oak chair'},
+    ui.modelView3d{model = 'models/fox.glb', animation = 'Run', background = '#FFE8E2D6', grow = 1, accessibilityLabel = 'Fox'},
 })
 ```
 
@@ -2646,7 +2640,7 @@ local answer = ui.present(Confirm, {style = 'dialog'}).result:await()
 
 A window is a floating panel with a title bar that the pointer drags around, such as an inventory or a map over the game. It holds a column of children and takes the properties of `column` for them. It takes no room in the layout and sizes itself to its children, unless it has a `width` or `height`. It pads its content like a panel. It draws with the theme `window` surface, on a shadow half again as large as the shadow of a card.
 
-A window stays inside the safe area at every scale of the UI, wherever `x` and `y` place it. Only the part of its body below the title bar may leave the bottom. A window without a place of its own opens in the middle of the safe area and goes back there when the safe area changes, while content that grows makes it longer at the bottom. A window that a small screen pushed in goes back to its place once the screen has room for it again. Its close button stands inside the padding of the theme `titleBar` surface, clear of the ends of the bar. Dragging the title bar reports `move`, with the new `x` and `y` in the same coordinates, once the pointer lets go. Closing reports `close`. Moves of the focus reach the controls of the window from the rest of its GUI and bring it to the front. The action `uiCancel` closes a closable window while the focus is inside it.
+A window stays inside the safe area at every scale of the UI, wherever `x` and `y` place it. Only the part of its body below the title bar may leave the bottom. A window without a place of its own opens in the middle of the safe area and goes back there when the safe area changes, while content that grows makes it longer at the bottom. A window that a small screen pushed in goes back to its place once the screen has room for it again. Its close button stands inside the padding of the theme `titleBar` surface, clear of the ends of the bar. Dragging the title bar reports `reposition`, with the new `x` and `y` in the same coordinates, once the pointer lets go. Closing reports `close`. Moves of the focus reach the controls of the window from the rest of its GUI and bring it to the front. The action `uiCancel` closes a closable window while the focus is inside it.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2662,7 +2656,7 @@ local ui = require('haylen.ui')
 ui.mount(ui.stack{
     ui.window{id = 'map', title = 'Map', x = 120, y = 120, width = 640, closable = true,
         onClose = function(event) print('The map closed.') end,
-        onMove = function(event) print('The map is at ' .. event.x .. ', ' .. event.y .. '.') end,
+        onReposition = function(event) print('The map is at ' .. event.x .. ', ' .. event.y .. '.') end,
         ui.image{image = 'ui/map.png', fit = 'contain', height = 400},
         ui.button{text = 'Center on me', autofocus = true},
     },
@@ -5435,7 +5429,6 @@ Every node that paints a picture tells when it arrived: an `image`, an `avatar`,
 - A node tells each picture once for as long as it shows it. A new picture, such as another `image`, tells itself, also when it was in memory already.
 - A picture that failed loads again by itself after a while, as long as something shows it. So a `load` may follow a `fail` of the same path.
 - The pictures of a theme and the masks of a style belong to the look of the node and tell nothing.
-- A `treeTable` reports a `load` of its own, with the row whose children it asks for.
 
 ```lua
 local ui = require('haylen.ui')

@@ -87,8 +87,8 @@ function TransformGizmo:enter()
         code = TransformGizmo.code,
         act = 'Pick an object',
         controls = {
-            ui.formField{label = 'Object', ui.stepper{id = 'object', items = TransformGizmo.objects, selected = 'lamp', wrap = true, onChange = function(event) self:pick(event.selected) end}},
-            ui.formField{label = 'Mode', ui.stepper{id = 'mode', items = TransformGizmo.modes, selected = 'move', wrap = true, onChange = function(event) self.gizmo.mode = event.selected end}},
+            ui.formField{label = 'Object', ui.stepper{id = 'object', items = TransformGizmo.objects, selected = 'lamp', loop = true, onChange = function(event) self:pick(event.selected) end}},
+            ui.formField{label = 'Mode', ui.stepper{id = 'mode', items = TransformGizmo.modes, selected = 'move', loop = true, onChange = function(event) self.gizmo.mode = event.selected end}},
             ui.formField{label = 'Axes', ui.stepper{id = 'space', items = TransformGizmo.spaces, selected = 'world', onChange = function(event) self.gizmo.space = event.selected end}},
             ui.formField{label = 'Snapping', ui.stepper{id = 'snap', items = TransformGizmo.snaps, selected = 'off', onChange = function(event) self.gizmo.snapping = event.selected == 'on' end}},
         },

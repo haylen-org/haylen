@@ -111,7 +111,7 @@ core::Json StatsWindow::buildBody() {
         column("monitors", core::Json::array()),
         column("log", core::Json::array()),
     });
-    const core::Json frames{{"kind", "chart"}, {"id", "frames"}, {"height", kChartHeight}, {"minimum", 0.0}, {"maximum", kFrameChartMaximum}, {"series", core::Json::array({{{"id", "frames"}, {"values", core::Json::array()}}})}};
+    const core::Json frames{{"kind", "chart"}, {"id", "frames"}, {"height", kChartHeight}, {"min", 0.0}, {"max", kFrameChartMaximum}, {"series", core::Json::array({{{"id", "frames"}, {"values", core::Json::array()}}})}};
     return core::Json::array({
         label("frame"), label("frameDetail"), frames, label("eventLoop"), label("stale"),
         {{"kind", "accordion"}, {"id", "sections"}, {"multiple", true}, {"items", items}, {"expanded", core::Json::array({"profiler", "scenes", "drawings", "rendering", "layout", "resources", "monitors", "log"})}, {"children", sections}},

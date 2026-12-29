@@ -75,7 +75,7 @@ function ReflectionProbes:enter()
                 self.blend = event.value
                 self:placeProbes()
             end}},
-            ui.formField{label = 'Captures', ui.stepper{id = 'update', items = ReflectionProbes.updates, selected = self.mode, wrap = true, onChange = function(event)
+            ui.formField{label = 'Captures', ui.stepper{id = 'update', items = ReflectionProbes.updates, selected = self.mode, loop = true, onChange = function(event)
                 self.mode = event.selected
                 self:placeProbes()
             end}},

@@ -45,7 +45,7 @@ function SharedMaterials:enter()
         hint = 'Every handle of one material is the same material, so the ball and the knot change together while the teapot keeps its own. Metal takes its color into its reflections, a rough surface spreads the light into a broad highlight, the glow shines in the color whatever lights it, and an unlit surface shows its color flat.',
         act = 'Pick the material of a solid',
         controls = {
-            ui.formField{label = 'Color', ui.stepper{id = 'color', items = SharedMaterials.colors, selected = 'body', wrap = true, onChange = function(event) self:paint(event.selected) end}},
+            ui.formField{label = 'Color', ui.stepper{id = 'color', items = SharedMaterials.colors, selected = 'body', loop = true, onChange = function(event) self:paint(event.selected) end}},
             ui.formField{label = 'Metallic', ui.slider{id = 'metallic', min = 0, max = 1, step = 0.05, value = 0, showValue = true, onChange = function(event) self:change('metallic', event.value) end}},
             ui.formField{label = 'Roughness', ui.slider{id = 'roughness', min = 0, max = 1, step = 0.05, value = 0.55, showValue = true, onChange = function(event) self:change('roughness', event.value) end}},
             ui.formField{label = 'Glow in nits', ui.slider{id = 'glow', min = 0, max = 20, step = 0.5, value = 0, showValue = true, onChange = function(event) self:change('emissiveStrength', event.value) end}},
