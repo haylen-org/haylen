@@ -117,7 +117,7 @@ class WebRtcConnectionsTest : public ::testing::Test {
 
                 // clang-format off
                 session->receive([&signals, from = player](const WebRtcSession::Event& event) {
-                    EXPECT_EQ(event.kind, WebRtcSession::EventKind::Signal) << event.text;
+                    EXPECT_EQ(event.kind, WebRtcSession::EventKind::Signal) << event.message;
                     signals.push_back(Signal{.from = from, .to = event.player, .text = std::string(event.text)});
                 });
                 // clang-format on
@@ -149,7 +149,7 @@ class WebRtcConnectionsTest : public ::testing::Test {
         }
 
         EXPECT_TRUE(session.hasEvents());
-        session.receive([&seen](const WebRtcSession::Event& event) { seen = {event.kind, std::string(event.text)}; });
+        session.receive([&seen](const WebRtcSession::Event& event) { seen = {event.kind, std::string(event.message)}; });
         return seen;
     }
 

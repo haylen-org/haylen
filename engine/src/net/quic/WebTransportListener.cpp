@@ -207,8 +207,8 @@ void WebTransportListener::Connections::open() {
     std::ignore = socket->received.connect([this](std::span<const std::uint8_t> datagram, std::string_view sender, int senderPort) {
         receive(datagram, sender, senderPort);
     });
-    std::ignore = socket->failed.connect([this](std::string_view text) {
-        server.fail(text);
+    std::ignore = socket->failed.connect([this](const Failure& failure) {
+        server.fail(failure.message);
     });
     std::ignore = socket->closed.connect([this] {
         socketEnded = true;

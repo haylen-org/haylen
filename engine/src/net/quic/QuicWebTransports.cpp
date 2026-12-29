@@ -202,8 +202,8 @@ void QuicWebTransports::Connection::bind(const NetworkAddress& value) {
     std::ignore = socket->received.connect([this](std::span<const std::uint8_t> datagram, std::string_view host, int port) {
         receive(datagram, host, port);
     });
-    std::ignore = socket->failed.connect([this](std::string_view text) {
-        socketFailure = text;
+    std::ignore = socket->failed.connect([this](const Failure& failure) {
+        socketFailure = failure.message;
     });
     std::ignore = socket->closed.connect([this] {
         fail(socketFailure);
@@ -383,11 +383,11 @@ void QuicWebTransports::Connection::streamFinished(std::int64_t stream) {
 }
 
 void QuicWebTransports::Connection::streamReset(std::int64_t stream, std::uint32_t code) {
-    add({.kind = platform::WebTransportsClient::EventKind::Reset, .stream = stream, .code = code}, {});
+    add({.kind = platform::WebTransportsClient::EventKind::Reset, .stream = stream, .closeCode = code}, {});
 }
 
 void QuicWebTransports::Connection::streamStopped(std::int64_t stream, std::uint32_t code) {
-    add({.kind = platform::WebTransportsClient::EventKind::Stopped, .stream = stream, .code = code}, {});
+    add({.kind = platform::WebTransportsClient::EventKind::Stopped, .stream = stream, .closeCode = code}, {});
 }
 
 void QuicWebTransports::Connection::sessionDatagram(std::span<const std::byte> data) {
@@ -396,7 +396,7 @@ void QuicWebTransports::Connection::sessionDatagram(std::span<const std::byte> d
 
 void QuicWebTransports::Connection::sessionClosed(std::uint32_t code, std::string_view reason) {
     if (std::exchange(state, State::Ended) != State::Ended) {
-        add({.kind = platform::WebTransportsClient::EventKind::Closed, .code = code}, std::as_bytes(std::span(reason.data(), reason.size())));
+        add({.kind = platform::WebTransportsClient::EventKind::Closed, .closeCode = code}, std::as_bytes(std::span(reason.data(), reason.size())));
     }
 }
 
@@ -439,11 +439,15 @@ bool QuicWebTransports::Connection::deliver() {
 
         const std::span<const std::byte> data = std::span(delivering.bytes).subspan(event.offset, event.size);
         const bool textual = event.kind == platform::WebTransportsClient::EventKind::Failed || event.kind == platform::WebTransportsClient::EventKind::Closed;
-        platform::WebTransportsClient::Event reported{.kind = event.kind, .stream = event.stream, .bidirectional = event.bidirectional, .code = event.code, .maxDatagramSize = event.maxDatagramSize, .roundTrip = event.roundTrip};
+        platform::WebTransportsClient::Event reported{.kind = event.kind, .stream = event.stream, .bidirectional = event.bidirectional, .closeCode = event.closeCode, .maxDatagramSize = event.maxDatagramSize, .roundTrip = event.roundTrip};
         if (textual) {
-            reported.text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size());
+            reported.message = std::string_view(reinterpret_cast<const char*>(data.data()), data.size());
         } else {
             reported.data = data;
+        }
+
+        if (event.kind == platform::WebTransportsClient::EventKind::Failed) {
+            reported.code = "failed";
         }
 
         const HaylenPlatformWebTransportsEvent arguments = platform::WebTransportsClient::Event::toC(reported);

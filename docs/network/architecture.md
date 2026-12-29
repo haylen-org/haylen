@@ -159,7 +159,7 @@ function Scene:update()
         end
     end
     for _, notice in ipairs(session:receive()) do
-        print(notice.kind, notice.text)
+        print(notice.kind, notice.message)
     end
 end
 ```
@@ -372,7 +372,7 @@ local function readSession(session, socket)
             tries[item.player] = (tries[item.player] or 0) + 1
             session:connect(item.player)
         else
-            print('Player ' .. item.player .. ' is out of reach: ' .. item.text)
+            print('Player ' .. item.player .. ' is out of reach: ' .. item.message)
         end
     end
 end
@@ -409,7 +409,7 @@ local Scene = {}
 
 function Scene:update(dt)
     for _, item in ipairs(session:receive()) do
-        print(item.kind .. ': ' .. item.text)
+        print(item.kind .. ': ' .. item.message)
     end
 
     -- The server joins once it welcomed the player and leaves once the connection ends.
@@ -468,7 +468,7 @@ local Scene = {}
 
 function Scene:update(dt)
     for _, item in ipairs(server:receive()) do
-        print('The server failed: ' .. item.text)
+        print('The server failed: ' .. item.message)
     end
 
     for _, event in ipairs(peer:receive()) do
@@ -505,7 +505,7 @@ local peer = session:addPeer(2)
 
 for _, item in ipairs(session:receive()) do
     if item.kind == 'fallback' then
-        print(item.text)
+        print(item.message)
     end
 end
 ```

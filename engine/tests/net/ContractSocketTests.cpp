@@ -168,12 +168,19 @@ TEST_F(ContractSocketTest, ReportsAFailureOfTheServiceWithTheAddressOfTheSocket)
     ASSERT_NE(service.connection, nullptr);
 
     std::vector<std::string> failures;
-    socket.failed.connect([&](std::string_view message) { failures.emplace_back(message); });
+    std::vector<Failure::Code> codes;
+    // clang-format off
+    socket.failed.connect([&](const Failure& failure) {
+        failures.emplace_back(failure.message);
+        codes.push_back(failure.code);
+    });
+    // clang-format on
 
-    service.connection->report({.kind = platform::SocketsClient::EventKind::Failed, .text = "The host did not answer."});
+    service.connection->report({.kind = platform::SocketsClient::EventKind::Failed, .code = "timeout", .message = "The host did not answer."});
     service.connection->report({.kind = platform::SocketsClient::EventKind::Closed});
     std::ignore = socket.pump();
     EXPECT_EQ(failures, std::vector<std::string>{"The connection to \"example.com:7000\" failed. The host did not answer."});
+    EXPECT_EQ(codes, std::vector<Failure::Code>{Failure::Code::Timeout});
     EXPECT_EQ(socket.getState(), Socket::State::Closed);
 }
 
@@ -183,7 +190,7 @@ TEST_F(ContractSocketTest, ReportsAConnectionThatTheServiceRefusesAsAFailedAttem
 
     std::vector<std::string> failures;
     int closes = 0;
-    socket.failed.connect([&](std::string_view message) { failures.emplace_back(message); });
+    socket.failed.connect([&](const Failure& failure) { failures.emplace_back(failure.message); });
     socket.closed.connect([&] { ++closes; });
 
     std::ignore = socket.pump();

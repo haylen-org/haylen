@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "net/SocketFailure.hpp"
 #include "varn/runtime/Scheduler.h"
 #include "varn/socket/SocketTransport.h"
 
@@ -92,7 +93,7 @@ void NativeWebSocket::start(const std::shared_ptr<Connection>& target, float con
     auto connected = [target](std::shared_ptr<varn::socket::TcpConnection> socket, const varn::socket::Error& error) {
         target->attempt.reset();
         if (!socket) {
-            fail(target, error.message);
+            fail(target, error.message, SocketFailure::toCode(error.code));
             return;
         }
 
@@ -133,7 +134,7 @@ void NativeWebSocket::receive(const std::shared_ptr<Connection>& target) {
         }
 
         if (!ok) {
-            fail(target, error.message);
+            fail(target, error.message, SocketFailure::toCode(error.code));
             return;
         }
 
@@ -284,7 +285,7 @@ void NativeWebSocket::write(const std::shared_ptr<Connection>& target, std::stri
     target->socket->sendAsync(std::move(frame), [target, counted](bool ok, const varn::socket::Error& error) {
         target->buffered -= counted;
         if (!ok && !target->finished) {
-            fail(target, error.message);
+            fail(target, error.message, SocketFailure::toCode(error.code));
         }
     });
     // clang-format on
@@ -296,8 +297,8 @@ void NativeWebSocket::report(Connection& target, Event event) {
     }
 }
 
-void NativeWebSocket::fail(const std::shared_ptr<Connection>& target, const std::string& reason) {
-    report(*target, {.kind = Event::Kind::Failed, .text = "The WebSocket connection to \"" + target->url + "\" failed. " + reason});
+void NativeWebSocket::fail(const std::shared_ptr<Connection>& target, const std::string& reason, Failure::Code code) {
+    report(*target, {.kind = Event::Kind::Failed, .text = "The WebSocket connection to \"" + target->url + "\" failed. " + reason, .failure = code});
     finish(target, WebSocketProtocol::kAbnormalClosure, {});
     hangUp(target);
 }

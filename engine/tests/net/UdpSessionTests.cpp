@@ -159,7 +159,7 @@ class UdpSessionTest : public ::testing::Test {
     [[nodiscard]] static std::string describe(const UdpSession::Event& event) {
         const std::string kind(core::EnumNames<UdpSession::EventKind>::name(event.kind));
         const std::string code = event.kind == UdpSession::EventKind::Failed ? " " + std::string(core::EnumNames<Failure::Code>::name(event.code)) : "";
-        return kind + code + " " + std::string(event.text);
+        return kind + code + " " + std::string(event.message);
     }
 
     [[nodiscard]] static std::vector<std::string> takeNotices(UdpSession& session) {

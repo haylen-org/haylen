@@ -125,7 +125,8 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
         platform::WebTransportsClient::EventKind kind{};
         std::int64_t stream = 0;
         bool bidirectional = false;
-        std::uint32_t code = 0;
+        Failure::Code failure = Failure::Code::Failed;
+        std::uint32_t closeCode = 0;
         std::uint32_t maxDatagramSize = 0;
         double roundTrip = 0.0;
         std::size_t offset = 0;

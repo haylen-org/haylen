@@ -26,10 +26,13 @@ class SignalledSession {
     struct Event {
         EventKind kind = EventKind::Signal;
         std::uint32_t player = 0;
-        std::string_view text;
 
         // Why the kind `Failed` failed.
         Failure::Code code = Failure::Code::Failed;
+        std::string_view message;
+
+        // The signal for the session of the other player.
+        std::string_view text;
     };
 
     SignalledSession(const SignalledSession&) = delete;

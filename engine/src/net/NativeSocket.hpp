@@ -57,7 +57,7 @@ class NativeSocket final : public SocketTransport {
     static constexpr std::size_t kMaxQueuedBytes = 1024U * 1024U * 1024U;
 
     static void receive(const std::shared_ptr<Link>& target);
-    static void fail(Link& target, const std::string& reason);
+    static void fail(Link& target, const std::string& reason, Failure::Code code = Failure::Code::Failed);
     static void finish(Link& target);
 
     std::shared_ptr<Link> link;

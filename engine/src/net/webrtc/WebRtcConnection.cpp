@@ -147,6 +147,9 @@ void WebRtcConnection::report(const WebRtcWire::Event& event) {
     platform::PeerConnectionsClient::Event reported{.kind = event.kind, .channel = event.channel};
     if (event.kind == EventKind::Received) {
         reported.data = data;
+    } else if (event.kind == EventKind::Failed) {
+        reported.code = "failed";
+        reported.message = std::string_view(reinterpret_cast<const char*>(data.data()), data.size());
     } else {
         reported.text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size());
     }

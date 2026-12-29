@@ -28,7 +28,7 @@ log.info('Dropped while the level is "warn".')
 log.setLevel('info')
 engineLog.addSink(function(lines) show(lines[1].message) end, {owner = self, level = 'warning'})
 for _, line in ipairs(debug.recentLog(10)) do
-    print(line.level, line.text)
+    print(line.level, line.message)
 end]]},
     {'Platform', [[
 print(platform.os(), platform.arch())
@@ -58,7 +58,7 @@ end
 function LogPlatform:showLines()
     local rows = {}
     for index, line in ipairs(self.lines) do
-        rows[index] = ui.row{gap = 12, ui.badge{text = line.level:sub(1, 1):upper() .. line.level:sub(2), tone = LogPlatform.tones[line.level] or 'neutral', width = 130}, ui.label{text = LogPlatform.plain(line.text), font = 'monospace', grow = 1}}
+        rows[index] = ui.row{gap = 12, ui.badge{text = line.level:sub(1, 1):upper() .. line.level:sub(2), tone = LogPlatform.tones[line.level] or 'neutral', width = 130}, ui.label{text = LogPlatform.plain(line.message), font = 'monospace', grow = 1}}
     end
     self.gui:replaceChildren('logLines', rows)
 end
@@ -91,8 +91,8 @@ function LogPlatform:logLines()
     local opened, tide = self:find('Chest opened'), self:find('Low tide')
     self.lines = {opened, tide, self:find('Written again at the level')}
     self:showLines()
-    self:check('fields', 'Structured fields', opened ~= nil and opened.text:find('Chest opened gold=12', 1, true) ~= nil, string.format('The engine log got "%s".', opened and LogPlatform.plain(opened.text) or 'nothing'))
-    self:check('levels', 'Levels', tide ~= nil and tide.level == 'warning' and tide.text:find('depth=2', 1, true) ~= nil, string.format('The line of "log.warn" arrived at the level "%s" of the engine.', tide and tide.level or 'none'))
+    self:check('fields', 'Structured fields', opened ~= nil and opened.message:find('Chest opened gold=12', 1, true) ~= nil, string.format('The engine log got "%s".', opened and LogPlatform.plain(opened.message) or 'nothing'))
+    self:check('levels', 'Levels', tide ~= nil and tide.level == 'warning' and tide.message:find('depth=2', 1, true) ~= nil, string.format('The line of "log.warn" arrived at the level "%s" of the engine.', tide and tide.level or 'none'))
     self:check('debug', 'Below the level', self:find('Below the level, so dropped.') == nil, 'The function "log.debug" wrote nothing, since the level was "info".')
     self:check('raised', 'Raising the level', self:find('Dropped while the level is') == nil and self:find('Written again at the level') ~= nil, 'The function "log.info" wrote nothing while the level was "warn", and wrote again once it was back at "info".')
 end
@@ -113,7 +113,7 @@ end
 function LogPlatform:find(text)
     local lines = debug.recentLog(20)
     for index = #lines, 1, -1 do
-        if lines[index].text:find(text, 1, true) then
+        if lines[index].message:find(text, 1, true) then
             return lines[index]
         end
     end

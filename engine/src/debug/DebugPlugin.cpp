@@ -308,7 +308,7 @@ void DebugPlugin::toggleDrawings() {
 
 void DebugPlugin::record(core::Log::Level level, std::string_view line) {
     const std::scoped_lock lock(linesMutex);
-    lines.push_back({.level = level, .text = std::string(line)});
+    lines.push_back({.level = level, .message = std::string(line)});
     while (lines.size() > kLogLines) {
         lines.pop_front();
     }
@@ -352,7 +352,7 @@ void DebugPlugin::publishCrashContext(core::Engine& engine) {
         const std::scoped_lock lock(linesMutex);
         const std::size_t start = lines.size() > kReportLogLines ? lines.size() - kReportLogLines : 0;
         for (std::size_t index = start; index < lines.size(); ++index) {
-            log.push_back({{"level", std::string(core::EnumNames<core::Log::Level>::name(lines[index].level))}, {"text", cut(lines[index].text)}});
+            log.push_back({{"level", std::string(core::EnumNames<core::Log::Level>::name(lines[index].level))}, {"message", cut(lines[index].message)}});
         }
     }
 
@@ -380,7 +380,7 @@ void DebugPlugin::readRecentLog(std::vector<debug::LogLine>& recent) const {
     recent.resize(lines.size());
     for (std::size_t index = 0; index < lines.size(); ++index) {
         recent[index].level = lines[index].level;
-        recent[index].text = lines[index].text;
+        recent[index].message = lines[index].message;
     }
 }
 

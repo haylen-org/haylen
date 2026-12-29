@@ -488,8 +488,8 @@ int DebugBinding::recentLog(lua_State* L) {
         lua_createtable(L, 0, 2);
         lua::Stack::push(L, haylen::core::EnumNames<haylen::core::Log::Level>::name(lines[index].level));
         lua_setfield(L, -2, "level");
-        lua::Stack::push(L, lines[index].text);
-        lua_setfield(L, -2, "text");
+        lua::Stack::push(L, lines[index].message);
+        lua_setfield(L, -2, "message");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index - first + 1));
     }
 

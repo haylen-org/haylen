@@ -469,13 +469,13 @@ void StatsWindow::updateMonitors(ui::Gui& gui) {
 
 // The log builds its lines again only when they differ from the lines it shows.
 void StatsWindow::updateLog(ui::Gui& gui) {
-    if (std::ranges::equal(log, shownLog, [](const LogLine& entry, const LogLine& shown) { return entry.level == shown.level && entry.text == shown.text; })) {
+    if (std::ranges::equal(log, shownLog, [](const LogLine& entry, const LogLine& shown) { return entry.level == shown.level && entry.message == shown.message; })) {
         return;
     }
 
     core::Json lines = core::Json::array();
     for (const LogLine& entry : log) {
-        lines.push_back({{"kind", "label"}, {"text", entry.text}, {"color", getLevelColor(entry.level)}});
+        lines.push_back({{"kind", "label"}, {"text", entry.message}, {"color", getLevelColor(entry.level)}});
     }
 
     gui.replaceChildren("log", lines);

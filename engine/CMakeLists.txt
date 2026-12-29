@@ -937,6 +937,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/Socket.cpp
   src/net/SocketLink.cpp
   src/net/SocketTransport.cpp
+  src/net/SocketFailure.cpp
   src/net/SocketsService.cpp
   src/net/StateArrivals.cpp
   src/net/StateField.cpp

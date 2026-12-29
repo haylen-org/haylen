@@ -539,7 +539,7 @@ void LobbyPeer::listen(Way& way) {
     // clang-format off
     way.session->receive([this](const SignalledSession::Event& event) {
         if (event.kind == SignalledSession::EventKind::Failed) {
-            core::Log::info("A player of the lobby stays connected through the lobby server, since its direct connection did not open: {}", event.text);
+            core::Log::info("A player of the lobby stays connected through the lobby server, since its direct connection did not open: {}", event.message);
             return;
         }
 

@@ -40,7 +40,7 @@ class PairedPeerConnections final : public platform::PeerConnectionsProvider {
         std::swap(delivering, pending);
         for (const Pending& event : delivering) {
             if (const auto found = connections.find(event.to); found != connections.end()) {
-                found->second->report({.kind = event.kind, .channel = event.channel, .data = event.data, .text = event.text});
+                found->second->report({.kind = event.kind, .channel = event.channel, .data = event.data, .code = event.code, .message = event.message, .text = event.text});
             }
         }
     }
@@ -68,6 +68,8 @@ class PairedPeerConnections final : public platform::PeerConnectionsProvider {
         EventKind kind = EventKind::Signal;
         Channel channel = Channel::ReliableOrdered;
         std::vector<std::byte> data{};
+        std::string code{};
+        std::string message{};
         std::string text{};
     };
 
@@ -77,7 +79,7 @@ class PairedPeerConnections final : public platform::PeerConnectionsProvider {
 
         void offer() override {
             if (connections.refusing) {
-                connections.post({.to = id, .kind = EventKind::Failed, .text = "No way to the other player."});
+                connections.post({.to = id, .kind = EventKind::Failed, .code = "failed", .message = "No way to the other player."});
                 connections.post({.to = id, .kind = EventKind::Closed});
                 return;
             }

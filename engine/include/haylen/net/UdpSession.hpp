@@ -76,10 +76,10 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
 
     struct Event {
         EventKind kind = EventKind::Failed;
-        std::string_view text;
 
-        // Why the kind `Failed` failed.
+        // Why the kind `Failed` failed, and the sentence that says what happened.
         Failure::Code code = Failure::Code::Failed;
+        std::string_view message;
     };
 
     static constexpr std::uint32_t kServerPlayer = 1;
@@ -152,8 +152,8 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
 
     struct Notice {
         EventKind kind = EventKind::Failed;
-        std::string text;
         Failure::Code code = Failure::Code::Failed;
+        std::string message;
     };
 
     enum class Stage : std::uint8_t {

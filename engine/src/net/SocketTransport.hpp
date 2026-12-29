@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/Socket.hpp"
 #include "haylen/platform/SocketsClient.hpp"
 
@@ -29,8 +30,9 @@ class SocketTransport {
 
         Kind kind = Kind::Opened;
 
-        // The bytes that arrived, or the reason of a failure.
+        // The bytes that arrived, or the sentence of a failure, whose code says why.
         std::string data{};
+        Failure::Code failure = Failure::Code::Failed;
     };
 
     // Receives the events of the transport on the thread that polls the event loop. A transport reports a failure before its closed event, and nothing after it.

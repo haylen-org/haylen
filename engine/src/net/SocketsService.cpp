@@ -53,26 +53,26 @@ class SocketsService::HeldWebSocket final : public Held, public WebSocketProvide
         const Listener listener = events;
         // clang-format off
         socket->opened.connect([listener, &opened = *socket] {
-            report(listener, Event{.kind = Kind::Opened, .text = opened.getProtocol()});
+            report(listener, Event{.kind = Kind::Opened, .protocol = opened.getProtocol()});
         });
         socket->received.connect([listener](std::string_view data, bool binary) {
             const auto message = binary ? WebSocketClient::MessageKind::Binary : WebSocketClient::MessageKind::Text;
-            report(listener, Event{.kind = Kind::Received, .data = std::as_bytes(std::span(data)), .message = message});
+            report(listener, Event{.kind = Kind::Received, .data = std::as_bytes(std::span(data)), .messageKind = message});
         });
         socket->failed.connect([listener](const Failure& failure) {
-            report(listener, Event{.kind = Kind::Failed, .failure = failure.code, .text = failure.message});
+            report(listener, Event{.kind = Kind::Failed, .code = failure.code, .message = failure.message});
         });
         socket->ponged.connect([listener](std::string_view payload) {
             report(listener, Event{.kind = Kind::Ponged, .data = std::as_bytes(std::span(payload))});
         });
         socket->disconnected.connect([listener](int status, std::string_view reason) {
-            report(listener, Event{.kind = Kind::Disconnected, .code = status, .text = reason});
+            report(listener, Event{.kind = Kind::Disconnected, .message = reason, .closeCode = status});
         });
         socket->reconnecting.connect([listener](int attempt, float delay) {
             report(listener, Event{.kind = Kind::Reconnecting, .attempt = attempt, .delay = delay});
         });
         socket->closed.connect([listener](int status, std::string_view reason) {
-            report(listener, Event{.kind = Kind::Closed, .code = status, .text = reason});
+            report(listener, Event{.kind = Kind::Closed, .message = reason, .closeCode = status});
         });
         // clang-format on
     }
@@ -130,8 +130,8 @@ class SocketsService::HeldSocket final : public Held, public SocketProvider {
         socket->ended.connect([listener] {
             report(listener, Event{.kind = Kind::Ended});
         });
-        socket->failed.connect([listener](std::string_view message) {
-            report(listener, Event{.kind = Kind::Failed, .text = message});
+        socket->failed.connect([listener](const Failure& failure) {
+            report(listener, Event{.kind = Kind::Failed, .code = failure.code, .message = failure.message});
         });
         socket->closed.connect([listener] {
             report(listener, Event{.kind = Kind::Closed});
@@ -177,8 +177,8 @@ class SocketsService::HeldUdpSocket final : public Held, public UdpSocketProvide
         socket->received.connect([listener](std::span<const std::uint8_t> bytes, std::string_view host, int port) {
             report(listener, Event{.kind = Kind::Received, .data = std::as_bytes(bytes), .host = host, .port = static_cast<std::uint32_t>(port)});
         });
-        socket->failed.connect([listener](std::string_view message) {
-            report(listener, Event{.kind = Kind::Failed, .text = message});
+        socket->failed.connect([listener](const Failure& failure) {
+            report(listener, Event{.kind = Kind::Failed, .code = failure.code, .message = failure.message});
         });
         socket->closed.connect([listener] {
             report(listener, Event{.kind = Kind::Closed});

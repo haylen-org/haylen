@@ -99,6 +99,9 @@ class PeerBinding final {
     // Pushes the owner that the field `owner` of the table at the index names, or the default owner without one, and returns its index, or returns 0 and pushes nothing when there is neither.
     static int pushOwner(lua_State* L, int options);
 
+    // Sets the code and the sentence of a failure on the table at the top of the stack.
+    static void setFailure(lua_State* L, haylen::net::Failure::Code code, std::string_view message);
+
     // Pushes a copy of the options at the index without `owner`, which the transport of a plugin never sees.
     static void pushOptionsAlone(lua_State* L, int options);
 
@@ -120,15 +123,16 @@ class PeerBinding final {
     struct Notice {
         haylen::net::SignalledSession::EventKind kind = haylen::net::SignalledSession::EventKind::Signal;
         std::uint32_t player = 0;
-        std::string text;
         haylen::net::Failure::Code code = haylen::net::Failure::Code::Failed;
+        std::string message;
+        std::string text;
     };
 
     // A copy of an event of a WebTransport or UDP session or of a WebTransport server, which the binding turns into a table once the session handed every event over.
     template <typename Kind> struct SessionNotice {
         Kind kind{};
-        std::string text;
         haylen::net::Failure::Code code = haylen::net::Failure::Code::Failed;
+        std::string message;
     };
 
     static constexpr std::array<std::string_view, 8> kNetworkOptions{"latency", "jitter", "loss", "bandwidth", "maxReliableSize", "maxUnreliableSize", "seed", "owner"};

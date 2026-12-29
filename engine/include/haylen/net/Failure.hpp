@@ -18,6 +18,9 @@ struct Failure {
     // The error that a call throws, which carries the name of the code, across the plugin contract too.
     [[nodiscard]] static core::ContractError makeError(Code code, const std::string& message);
 
+    // Reads the name of a code that the platform reports, where a name that Haylen does not know counts as `Failed`.
+    [[nodiscard]] static Code readCode(std::string_view name) noexcept;
+
     [[nodiscard]] static bool hasCode(const core::ContractError& error, Code code);
 };
 

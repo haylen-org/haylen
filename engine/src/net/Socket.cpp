@@ -101,7 +101,7 @@ bool Socket::pump() {
             break;
         case SocketTransport::Event::Kind::Failed: {
             const std::string message = std::format("The connection to \"{}:{}\" failed. {}", host, port, event.data);
-            failures.add(failed.emitCollecting(FailureHint::append(message, failureHint)));
+            failures.add(failed.emitCollecting(Failure{.code = event.failure, .message = FailureHint::append(message, failureHint)}));
             break;
         }
         case SocketTransport::Event::Kind::Closed:

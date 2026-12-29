@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `849ee1519c0184cf20795605d591e260e7815947cae88ebd0757614e6ddc4e0f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2a555247b56820e6b390e3b57bed37e89599ed95e90c10a9ef63a4e58466a7fe`.
 #pragma once
 
 #include <array>
@@ -131,13 +131,15 @@ class SessionClientBinding final {
     }
 
     static void pushNetSessionEvent(lua_State* L, const haylen::net::SessionClient::Event& value) {
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.player);
         lua_setfield(L, -2, "player");
         haylen::lua::Stack::push(L, value.code);
         lua_setfield(L, -2, "code");
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
         haylen::lua::Stack::push(L, value.text);
         lua_setfield(L, -2, "text");
     }

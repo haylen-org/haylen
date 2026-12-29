@@ -69,10 +69,10 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
 
     struct Event {
         EventKind kind = EventKind::Failed;
-        std::string_view text;
 
-        // Why the kind `Failed` failed.
+        // Why the kind `Failed` failed, and the sentence that says what happened.
         Failure::Code code = Failure::Code::Failed;
+        std::string_view message;
     };
 
     static constexpr std::uint32_t kServerPlayer = 1;

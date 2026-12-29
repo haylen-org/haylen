@@ -151,7 +151,7 @@ class WebTransportServerTest : public ::testing::Test {
     // The events that the session handed the app.
     [[nodiscard]] static std::vector<std::pair<WebTransportSession::EventKind, std::string>> readEvents(WebTransportSession& session) {
         std::vector<std::pair<WebTransportSession::EventKind, std::string>> events;
-        session.receive([&events](const WebTransportSession::Event& event) { events.emplace_back(event.kind, std::string(event.text)); });
+        session.receive([&events](const WebTransportSession::Event& event) { events.emplace_back(event.kind, std::string(event.message)); });
         return events;
     }
 
@@ -192,7 +192,7 @@ TEST_F(WebTransportServerTest, KeepsTheSessionOfAClientWhoseDatagramsTheSystemRe
 
     UdpSocket witness(harness.getJobs());
     bool refused = false;
-    std::ignore = witness.failed.connect([&refused](std::string_view) { refused = true; });
+    std::ignore = witness.failed.connect([&refused](const Failure&) { refused = true; });
     // clang-format off
     harness.stepUntil([&witness] {
         witness.pump();

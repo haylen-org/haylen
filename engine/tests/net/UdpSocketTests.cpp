@@ -48,7 +48,7 @@ class UdpSocketTest : public ::testing::Test {
             seen.datagrams.push_back({.data = std::string(bytes.begin(), bytes.end()), .host = std::string(host), .port = port});
         });
         // clang-format on
-        std::ignore = socket.failed.connect([&seen](std::string_view message) { seen.failure = message; });
+        std::ignore = socket.failed.connect([&seen](const Failure& reason) { seen.failure = reason.message; });
         std::ignore = socket.closed.connect([&seen] { seen.events.emplace_back("closed"); });
     }
 

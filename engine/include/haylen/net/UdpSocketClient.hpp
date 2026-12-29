@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `603d47b066c4a3822f91c1d7d07fd853b7be528cab497048e3408f651009a7f1`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `56f01541c9f6c3737f8cca6b6605643cdbdc04aad773263e1865dfbdd66c7866`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/net/FailureCode.hpp"
 
 namespace haylen::net {
 
@@ -42,7 +43,8 @@ class UdpSocketClient final {
         std::span<const std::byte> data{};
         std::string_view host{};
         std::uint32_t port{};
-        std::string_view text{};
+        FailureCode code{};
+        std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetUdpSocketEvent toC(const Event& value) noexcept {
@@ -53,7 +55,8 @@ class UdpSocketClient final {
             result.data = haylen::core::ContractValues::toC(value.data);
             result.host = haylen::core::ContractValues::toC(value.host);
             result.port = value.port;
-            result.text = haylen::core::ContractValues::toC(value.text);
+            result.code = static_cast<std::uint32_t>(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenNetUdpSocketEvent& value) noexcept {
@@ -62,7 +65,8 @@ class UdpSocketClient final {
             result.data = haylen::core::ContractValues::fromC(value.data);
             result.host = haylen::core::ContractValues::fromC(value.host);
             result.port = value.port;
-            result.text = haylen::core::ContractValues::fromC(value.text);
+            result.code = static_cast<FailureCode>(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
         }

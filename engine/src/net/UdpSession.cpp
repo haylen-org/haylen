@@ -132,7 +132,7 @@ int UdpSession::getPort() const noexcept {
 void UdpSession::receive(core::FunctionRef<void(const Event&)> visitor) {
     const std::vector<Notice> reading = std::exchange(notices, {});
     for (const Notice& notice : reading) {
-        visitor(Event{.kind = notice.kind, .text = notice.text, .code = notice.code});
+        visitor(Event{.kind = notice.kind, .code = notice.code, .message = notice.message});
     }
 }
 
@@ -165,8 +165,8 @@ void UdpSession::open() {
     std::ignore = socket->received.connect([this](std::span<const std::uint8_t> bytes, std::string_view host, int port) {
         hear(bytes, host, port);
     });
-    std::ignore = socket->failed.connect([this](std::string_view text) {
-        notices.push_back(Notice{.text = std::string(text)});
+    std::ignore = socket->failed.connect([this](const Failure& failure) {
+        notices.push_back(Notice{.code = failure.code, .message = std::string(failure.message)});
     });
     std::ignore = socket->closed.connect([this] {
         socketEnded = true;
@@ -502,7 +502,7 @@ void UdpSession::hearSealed(std::span<const std::byte> packet, std::string_view 
     }
 
     if (header->kind == UdpProtocol::Kind::Disconnect) {
-        end(Notice{.kind = EventKind::Closed, .text = std::format("The server at \"{}\" ended the session.", describeServer())});
+        end(Notice{.kind = EventKind::Closed, .message = std::format("The server at \"{}\" ended the session.", describeServer())});
         return;
     }
 
@@ -778,7 +778,7 @@ void UdpSession::leave(std::uint64_t id, bool mayReturn) {
 }
 
 void UdpSession::fail(Failure::Code code, std::string text) {
-    end(Notice{.text = std::move(text), .code = code});
+    end(Notice{.code = code, .message = std::move(text)});
 }
 
 // A client whose session ended hears the server leave and reaches no player after, and its socket closes once the packets it sent left.

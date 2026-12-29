@@ -623,7 +623,7 @@ Returns up to `count` of the most recent log lines, oldest first, or every kept 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `level` | string | `'debug'`, `'info'`, `'warning'` or `'error'`. |
-| `text` | string | The line as it was printed. |
+| `message` | string | The line as it was printed. |
 
 ```lua
 local debug = require('haylen.debug')
@@ -632,7 +632,7 @@ local log = require('haylen.log')
 log.warning('The well is dry.')
 for _, line in ipairs(debug.recentLog(5)) do
     if line.level == 'warning' or line.level == 'error' then
-        print(line.text)
+        print(line.message)
     end
 end
 ```
@@ -801,7 +801,7 @@ end
 Returns the report of the native crash that ended the last run of the app, or `nil`. A report is `{reason, context}`:
 
 - `reason` is `'segmentationFault'`, `'busError'`, `'illegalInstruction'`, `'arithmeticError'`, `'abort'` or `'trap'` on the platforms with signals, and `'accessViolation'`, `'stackOverflow'`, `'illegalInstruction'`, `'divideByZero'`, `'breakpoint'` or `'exception'` on Windows.
-- `context` holds `app` with `name`, `identifier`, `version` and `build`, `breadcrumbs` as `{time, message, data}`, and `log` as `{level, text}`. Each message and line keeps at most 256 characters. When the context would pass 32 KiB, it drops the log and the data of the breadcrumbs.
+- `context` holds `app` with `name`, `identifier`, `version` and `build`, `breadcrumbs` as `{time, message, data}`, and `log` as `{level, message}`. Each message and line keeps at most 256 characters. When the context would pass 32 KiB, it drops the log and the data of the breadcrumbs.
 
 The engine removes the report once it read it, so the next start holds none.
 

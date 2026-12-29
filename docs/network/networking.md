@@ -599,7 +599,7 @@ class ScoreFeed final {
             pending.insert(pending.end(), bytes.begin(), bytes.end());
         });
         // clang-format on
-        socket->failed.connect([](std::string_view message) { haylen::core::Log::warning("{}", message); });
+        socket->failed.connect([](const haylen::net::Failure& failure) { haylen::core::Log::warning("{}", failure.message); });
     }
 
   private:
@@ -660,7 +660,7 @@ class LanBeacon final {
             haylen::core::Log::info("{} bytes from {}:{}.", bytes.size(), host, port);
         });
         // clang-format on
-        socket->failed.connect([](std::string_view message) { haylen::core::Log::warning("{}", message); });
+        socket->failed.connect([](const haylen::net::Failure& failure) { haylen::core::Log::warning("{}", failure.message); });
     }
 
   private:
@@ -691,7 +691,7 @@ Each function takes a struct of options, whose fields of `0` or empty take the d
 
 - `opened` comes once the connection carries bytes. A `send` before it fails with the code `notOpen`.
 - `received` brings a whole message of a WebSocket, a whole datagram with its sender, or the bytes that TCP had, which cut the messages of a protocol anywhere.
-- `failed` brings the sentence of the failure, and a WebSocket its code too. In a page, a TCP connection and a UDP socket fail this way, with a sentence that says that browsers open none.
+- `failed` brings the `code` and the `message` of the failure. In a page, a TCP connection and a UDP socket fail this way, with a sentence that says that browsers open none.
 - `closed` comes last. A WebSocket that reconnects reports `disconnected` and `reconnecting` before, and `opened` again.
 
 The plugin lets the object go once with `release`, which ends the connection and reports nothing more, also from inside the callback. The engine releases the callback with it, once a call that runs returned. The connections that a plugin still holds end when the app stops.
@@ -865,7 +865,7 @@ function Lobby.update()
         if notice.code == 'timeout' then
             Lobby.message = 'No match answered. Check that this app may use the local network in the settings of the device.'
         elseif notice.kind == 'failed' then
-            print(notice.text)
+            print(notice.message)
         end
     end
 end

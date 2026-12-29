@@ -10,6 +10,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/platform/SocketsClient.hpp"
 
 namespace haylen::core {
@@ -87,7 +88,7 @@ class Socket final {
 
     core::Signal<> opened;
     core::Signal<std::span<const std::uint8_t>> received;
-    core::Signal<std::string_view> failed;
+    core::Signal<const Failure&> failed;
 
     // Fires when the server ends its sending side, after the last bytes it sent, while the socket can still send until it closes.
     core::Signal<> ended;

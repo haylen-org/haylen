@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `df29811260d181fa356c681b4882aadd3b67ef4172362cdee5b56dfd1468f0a8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3869caf7206a1416f553945a441f4337a3a3e861485c0858df1485f76da6ce8a`.
 #pragma once
 
 #include <lua.hpp>
@@ -96,7 +96,8 @@ class ScriptedSocketsProvider final : public haylen::platform::SocketsProvider, 
         haylen::platform::SocketsClient::Event result;
         haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::platform::SocketsClient::EventKind>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
-        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

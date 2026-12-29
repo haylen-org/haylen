@@ -115,8 +115,8 @@ TEST_F(SocketsServiceTest, APluginPassesMessagesOverAWebSocket) {
     // clang-format off
     const HaylenCallback events = core::ContractCallback::make<WebSocketClient::Event>([this](const WebSocketClient::Event& event) {
         const std::string name(core::EnumNames<Kind>::name(event.kind));
-        const std::string message(core::EnumNames<WebSocketClient::MessageKind>::name(event.message));
-        heard.push_back(event.kind == Kind::Received ? message + " " + textOf(event.data) : name + " " + (event.data.empty() ? std::string(event.text) : textOf(event.data)));
+        const std::string message(core::EnumNames<WebSocketClient::MessageKind>::name(event.messageKind));
+        heard.push_back(event.kind == Kind::Received ? message + " " + textOf(event.data) : name + " " + (event.data.empty() ? std::string(event.kind == Kind::Opened ? event.protocol : event.message) : textOf(event.data)));
     });
     // clang-format on
     const std::vector<HaylenString> protocols{core::ContractValues::toC("chat")};

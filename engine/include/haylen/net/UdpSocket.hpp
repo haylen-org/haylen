@@ -10,6 +10,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/net/Failure.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -85,7 +86,7 @@ class UdpSocket final {
 
     // Fires for every datagram that reached the port, with the address and the port of its sender.
     core::Signal<std::span<const std::uint8_t>, std::string_view, int> received;
-    core::Signal<std::string_view> failed;
+    core::Signal<const Failure&> failed;
 
     // Fires once when the socket is done: the app closed it, or it could not bind or receive.
     core::Signal<> closed;
@@ -108,7 +109,7 @@ class UdpSocket final {
     static constexpr std::size_t kMaxHeldBytes = 4U * 1024U * 1024U;
 
     static void receive(const std::shared_ptr<Binding>& target);
-    static void fail(Binding& target, const std::string& reason);
+    static void fail(Binding& target, const std::string& reason, Failure::Code code = Failure::Code::Failed);
     static void finish(Binding& target);
 
     std::string host;

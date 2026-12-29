@@ -177,8 +177,8 @@ void DirectSession::openSocket(std::size_t index) {
     std::ignore = way.socket->received.connect([this](std::span<const std::uint8_t> bytes, std::string_view host, int port) {
         hear(bytes, host, port);
     });
-    std::ignore = way.socket->failed.connect([this](std::string_view text) {
-        failure = text;
+    std::ignore = way.socket->failed.connect([this](const Failure& reason) {
+        failure = reason.message;
     });
     std::ignore = way.socket->closed.connect([&way] {
         way.ended = true;

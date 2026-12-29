@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3a826392d38b8d3f94ec2174a8ffc1e9c3c28d34043582a95fe690cf2d32fcf6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `16e6e927ab29aaad1a5af644075397fff8ecdfa63e962ba00eb655e2cce19f20`.
 #pragma once
 
 #include <array>
@@ -44,11 +44,12 @@ class WebTransportsClient final {
         WebTransportsClient::EventKind kind{};
         std::int64_t stream{};
         bool bidirectional{};
-        std::uint32_t code{};
+        std::uint32_t closeCode{};
         std::span<const std::byte> data{};
         std::uint32_t maxDatagramSize{};
         double roundTrip{};
-        std::string_view text{};
+        std::string_view code{};
+        std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWebTransportsEvent toC(const Event& value) noexcept {
@@ -58,11 +59,12 @@ class WebTransportsClient final {
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.stream = value.stream;
             result.bidirectional = value.bidirectional;
-            result.code = value.code;
+            result.closeCode = value.closeCode;
             result.data = haylen::core::ContractValues::toC(value.data);
             result.maxDatagramSize = value.maxDatagramSize;
             result.roundTrip = value.roundTrip;
-            result.text = haylen::core::ContractValues::toC(value.text);
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenPlatformWebTransportsEvent& value) noexcept {
@@ -70,11 +72,12 @@ class WebTransportsClient final {
             result.kind = static_cast<WebTransportsClient::EventKind>(value.kind);
             result.stream = value.stream;
             result.bidirectional = value.bidirectional;
-            result.code = value.code;
+            result.closeCode = value.closeCode;
             result.data = haylen::core::ContractValues::fromC(value.data);
             result.maxDatagramSize = value.maxDatagramSize;
             result.roundTrip = value.roundTrip;
-            result.text = haylen::core::ContractValues::fromC(value.text);
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
         }

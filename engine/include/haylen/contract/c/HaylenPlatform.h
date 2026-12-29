@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a6c6fab459cc10cfb31205492d6e2fa44a38cba1f6a0605e2fcf81604b7537af`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b20d488c35cb32ce90d0dc25546bc925427506f15dc0bc0cd8a189a8dbb5c858`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -373,9 +373,11 @@ typedef struct HaylenPlatformWebSocketsEvent {
     HaylenStruct header;
     uint32_t kind;
     HaylenBytes data;
-    uint32_t message;
-    int32_t code;
-    HaylenString text;
+    uint32_t messageKind;
+    int32_t closeCode;
+    HaylenString code;
+    HaylenString message;
+    HaylenString protocol;
 } HaylenPlatformWebSocketsEvent;
 
 // The id of the type of `HaylenPlatformWebSocketsEvent`, the hash of `haylen.platform.WebSockets.Event`.
@@ -391,6 +393,8 @@ typedef struct HaylenPlatformPeerConnectionsEvent {
     uint32_t channel;
     HaylenBytes data;
     double roundTrip;
+    HaylenString code;
+    HaylenString message;
     HaylenString text;
 } HaylenPlatformPeerConnectionsEvent;
 
@@ -406,11 +410,12 @@ typedef struct HaylenPlatformWebTransportsEvent {
     uint32_t kind;
     int64_t stream;
     bool bidirectional;
-    uint32_t code;
+    uint32_t closeCode;
     HaylenBytes data;
     uint32_t maxDatagramSize;
     double roundTrip;
-    HaylenString text;
+    HaylenString code;
+    HaylenString message;
 } HaylenPlatformWebTransportsEvent;
 
 // The id of the type of `HaylenPlatformWebTransportsEvent`, the hash of `haylen.platform.WebTransports.Event`.
@@ -1494,7 +1499,8 @@ typedef struct HaylenPlatformSocketsEvent {
     HaylenStruct header;
     uint32_t kind;
     HaylenBytes data;
-    HaylenString text;
+    HaylenString code;
+    HaylenString message;
 } HaylenPlatformSocketsEvent;
 
 // The id of the type of `HaylenPlatformSocketsEvent`, the hash of `haylen.platform.Sockets.Event`.

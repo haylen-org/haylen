@@ -77,7 +77,7 @@ void WebTransportSession::receive(core::FunctionRef<void(const Event&)> visitor)
     notices.swap();
     for (const Entry& entry : notices.reading) {
         const std::span<const std::byte> data = notices.getData(entry);
-        visitor(Event{.kind = entry.kind, .text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size()), .code = entry.code});
+        visitor(Event{.kind = entry.kind, .code = entry.code, .message = std::string_view(reinterpret_cast<const char*>(data.data()), data.size())});
     }
 }
 
@@ -228,12 +228,12 @@ void WebTransportSession::hear(const platform::WebTransportsClient::Event& event
         return;
     case platform::WebTransportsClient::EventKind::Failed:
         if (!canReconnect()) {
-            notices.add({.kind = EventKind::Failed}, std::as_bytes(std::span(event.text.data(), event.text.size())));
+            notices.add({.kind = EventKind::Failed, .code = Failure::readCode(event.code)}, std::as_bytes(std::span(event.message)));
         }
 
         return;
     case platform::WebTransportsClient::EventKind::Closed:
-        end({.kind = EventKind::Closed}, event.text);
+        end({.kind = EventKind::Closed}, event.message);
         return;
     }
 }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ba5463ef71aa6f477d5a904ecba2743a773c6cc0861d15df132ead08f80fee3c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1496fbc6d2f3b96a5496b15d263da96a089a9a2fef5464ff7f0801b17557c676`.
 #pragma once
 
 #include <array>
@@ -41,6 +41,8 @@ class PeerConnectionsClient final {
         PeerConnectionClient::Channel channel{};
         std::span<const std::byte> data{};
         double roundTrip{};
+        std::string_view code{};
+        std::string_view message{};
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
@@ -52,6 +54,8 @@ class PeerConnectionsClient final {
             result.channel = static_cast<std::uint32_t>(value.channel);
             result.data = haylen::core::ContractValues::toC(value.data);
             result.roundTrip = value.roundTrip;
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
             result.text = haylen::core::ContractValues::toC(value.text);
             return result;
         }
@@ -61,6 +65,8 @@ class PeerConnectionsClient final {
             result.channel = static_cast<PeerConnectionClient::Channel>(value.channel);
             result.data = haylen::core::ContractValues::fromC(value.data);
             result.roundTrip = value.roundTrip;
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.text = haylen::core::ContractValues::fromC(value.text);
             result.next = value.header.next;
             return result;

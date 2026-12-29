@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d7201cbcb9cb196c936f846ed80ee553b1de1fa8ce9b792faffef6060d0f65b5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7ca94e86b0925d25953841e9920dae05ea49189083b876ea7f509dd7cd9f40d3`.
 #pragma once
 
 #include <array>
@@ -50,23 +50,25 @@ class WebTransportsClientBinding final {
     }
 
     static void pushPlatformWebTransportsEvent(lua_State* L, const haylen::platform::WebTransportsClient::Event& value) {
-        lua_createtable(L, 0, 8);
+        lua_createtable(L, 0, 9);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.stream);
         lua_setfield(L, -2, "stream");
         haylen::lua::Stack::push(L, value.bidirectional);
         lua_setfield(L, -2, "bidirectional");
-        haylen::lua::Stack::push(L, value.code);
-        lua_setfield(L, -2, "code");
+        haylen::lua::Stack::push(L, value.closeCode);
+        lua_setfield(L, -2, "closeCode");
         haylen::lua::ContractValues::pushBytes(L, value.data);
         lua_setfield(L, -2, "data");
         haylen::lua::Stack::push(L, value.maxDatagramSize);
         lua_setfield(L, -2, "maxDatagramSize");
         haylen::lua::Stack::push(L, value.roundTrip);
         lua_setfield(L, -2, "roundTrip");
-        haylen::lua::Stack::push(L, value.text);
-        lua_setfield(L, -2, "text");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
     }
 
     [[nodiscard]] static haylen::platform::WebTransportsClient::Header readPlatformWebTransportsHeader(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

@@ -114,7 +114,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
             platform::WebTransportsClient::EventKind kind{};
             std::int64_t stream = -1;
             bool bidirectional = false;
-            std::uint32_t code = 0;
+            std::uint32_t closeCode = 0;
             std::uint32_t maxDatagramSize = 0;
             double roundTrip = 0.0;
             std::size_t offset = 0;

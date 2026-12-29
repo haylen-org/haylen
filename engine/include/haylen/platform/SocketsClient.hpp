@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e6a5cfdc6431148f7a71f59f2b251bc8d4ddb4d2120939ecf22724324315e68d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8ee97f84c0d7b3d2d0e8442800569ea0ba03426ed72ed166d31428a9efca6e38`.
 #pragma once
 
 #include <array>
@@ -74,7 +74,8 @@ class SocketsClient final {
 
         SocketsClient::EventKind kind{};
         std::span<const std::byte> data{};
-        std::string_view text{};
+        std::string_view code{};
+        std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformSocketsEvent toC(const Event& value) noexcept {
@@ -83,14 +84,16 @@ class SocketsClient final {
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.data = haylen::core::ContractValues::toC(value.data);
-            result.text = haylen::core::ContractValues::toC(value.text);
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenPlatformSocketsEvent& value) noexcept {
             Event result;
             result.kind = static_cast<SocketsClient::EventKind>(value.kind);
             result.data = haylen::core::ContractValues::fromC(value.data);
-            result.text = haylen::core::ContractValues::fromC(value.text);
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
         }

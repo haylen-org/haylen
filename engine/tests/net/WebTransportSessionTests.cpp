@@ -61,7 +61,7 @@ class WebTransportSessionTest : public ::testing::Test {
             const platform::WebTransportConnectionClient client = connection->getClient();
             connections.emplace(id, std::move(connection));
             if (refusing) {
-                post({.to = id, .kind = EventKind::Failed, .text = "The server refused the session."});
+                post({.to = id, .kind = EventKind::Failed, .code = "failed", .message = "The server refused the session."});
                 post({.to = id, .kind = EventKind::Closed});
                 return client;
             }
@@ -76,7 +76,7 @@ class WebTransportSessionTest : public ::testing::Test {
             std::swap(delivering, pending);
             for (const Pending& event : delivering) {
                 if (const auto found = connections.find(event.to); found != connections.end()) {
-                    found->second->report({.kind = event.kind, .stream = event.stream, .bidirectional = event.bidirectional, .data = event.data, .maxDatagramSize = event.maxDatagramSize, .text = event.text});
+                    found->second->report({.kind = event.kind, .stream = event.stream, .bidirectional = event.bidirectional, .data = event.data, .maxDatagramSize = event.maxDatagramSize, .code = event.code, .message = event.message});
                 }
             }
         }
@@ -109,7 +109,7 @@ class WebTransportSessionTest : public ::testing::Test {
 
         // The server closes the last connection with its reason.
         void closeLast(std::string reason) {
-            post({.to = nextId - 1, .kind = EventKind::Closed, .text = std::move(reason)});
+            post({.to = nextId - 1, .kind = EventKind::Closed, .message = std::move(reason)});
         }
 
         void refuse(bool value = true) noexcept {
@@ -145,7 +145,8 @@ class WebTransportSessionTest : public ::testing::Test {
             bool bidirectional = false;
             std::vector<std::byte> data{};
             std::uint32_t maxDatagramSize = 0;
-            std::string text{};
+            std::string code{};
+            std::string message{};
         };
 
         // What the server knows of one connection.
@@ -265,14 +266,14 @@ class WebTransportSessionTest : public ::testing::Test {
             // The client hears its session close with the reason of the server.
             void disconnect(std::uint32_t player) override {
                 const int id = transports.findLink(player).first;
-                transports.post({.to = id, .kind = EventKind::Closed, .text = "The server let the player go."});
+                transports.post({.to = id, .kind = EventKind::Closed, .message = "The server let the player go."});
                 transports.links.erase(id);
                 transports.arrivals.push_back({.kind = Peer::EventKind::Left, .player = player});
             }
 
             void release() noexcept override {
                 for (const auto& [id, link] : transports.links) {
-                    transports.post({.to = id, .kind = EventKind::Closed, .text = "The server stopped."});
+                    transports.post({.to = id, .kind = EventKind::Closed, .message = "The server stopped."});
                 }
 
                 transports.links.clear();
@@ -403,7 +404,7 @@ class WebTransportSessionTest : public ::testing::Test {
         // clang-format off
         session.receive([&events](const WebTransportSession::Event& event) {
             const std::string code = event.kind == WebTransportSession::EventKind::Failed ? std::string(core::EnumNames<Failure::Code>::name(event.code)) + " " : "";
-            events.emplace_back(event.kind, code + std::string(event.text));
+            events.emplace_back(event.kind, code + std::string(event.message));
         });
         // clang-format on
         return events;

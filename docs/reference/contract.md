@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 547 of the contract.
+The engine follows version 548 of the contract.
 
 ## The context ai
 
@@ -11101,7 +11101,8 @@ What happened to the session, which stays valid while the sink runs.
 | `kind` | `enum<EventKind>` | What happened. |
 | `player` | `u32` | The player of a signal, or of a connection of WebRTC or a direct one that failed, and 0 otherwise. |
 | `code` | `enum<FailureCode>` | Why the kind `failed` failed. |
-| `text` | `string` | The signal, or the sentence that says what happened. |
+| `message` | `string` | The sentence that says what happened, of every kind but a signal. |
+| `text` | `string` | The signal for the session of the other player. |
 
 ### `haylen.net.WebSocket`
 
@@ -11162,10 +11163,11 @@ What happened to the WebSocket, with what it carries, which stays valid while th
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
 | `data` | `bytes` | The bytes of a message or the payload of a pong. |
-| `message` | `enum<MessageKind>` | Whether a message that arrived is text or binary. |
-| `failure` | `enum<FailureCode>` | Why the kind `failed` failed. |
-| `code` | `i32` | The status that a connection ended with, such as 1000 for a normal close or 1006 for one that dropped without a status. |
-| `text` | `string` | The subprotocol of an opened connection, the reason of one that ended or the sentence of a failure. |
+| `messageKind` | `enum<MessageKind>` | Whether a message that arrived is text or binary. |
+| `code` | `enum<FailureCode>` | Why the kind `failed` failed. |
+| `message` | `string` | The sentence of a failure, or the reason of a connection that ended. |
+| `closeCode` | `i32` | The close code that a connection ended with, such as 1000 for a normal close or 1006 for one that dropped without a code. |
+| `protocol` | `string` | The subprotocol that the server picked for an opened connection, which may be empty. |
 | `attempt` | `i32` | The number of the next attempt, from 1, for the kind `reconnecting`. |
 | `delay` | `f32` | The seconds before the next attempt, for the kind `reconnecting`. |
 
@@ -11224,7 +11226,8 @@ What happened to the connection, with what it carries, which stays valid while t
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
 | `data` | `bytes` | The bytes that arrived. |
-| `text` | `string` | The sentence of a failure. |
+| `code` | `enum<FailureCode>` | Why the kind `failed` failed. |
+| `message` | `string` | The sentence of a failure. |
 
 ### `haylen.net.UdpSocket`
 
@@ -11272,7 +11275,8 @@ What happened to the socket, with what it carries, which stays valid while the c
 | `data` | `bytes` | The bytes of a datagram that arrived. |
 | `host` | `string` | The address of the sender of a datagram. |
 | `port` | `u32` | The port of the sender of a datagram. |
-| `text` | `string` | The sentence of a failure. |
+| `code` | `enum<FailureCode>` | Why the kind `failed` failed. |
+| `message` | `string` | The sentence of a failure. |
 
 ### `haylen.net.Transport`
 
@@ -16883,9 +16887,11 @@ What happened to a connection, with what it carries.
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
 | `data` | `bytes` | The bytes of a message that arrived, which stay valid while the callback runs. |
-| `message` | `enum<WebSocketConnection.MessageKind>` | Whether a message that arrived is text or binary. |
-| `code` | `i32` | The status that a closed connection ended with. |
-| `text` | `string` | The subprotocol of an opened connection, the reason of a closed one or the sentence of a failure, which stays valid while the callback runs. |
+| `messageKind` | `enum<WebSocketConnection.MessageKind>` | Whether a message that arrived is text or binary. |
+| `closeCode` | `i32` | The close code that a closed connection ended with. |
+| `code` | `string` | The code of a failure that apps compare, `timeout` for one that took too long and `failed` otherwise. |
+| `message` | `string` | The sentence of a failure or the reason of a closed connection, which stays valid while the callback runs. |
+| `protocol` | `string` | The subprotocol of an opened connection, which stays valid while the callback runs. |
 
 ### `haylen.platform.PeerConnections`
 
@@ -16922,7 +16928,9 @@ What happened to a connection, with what it carries.
 | `channel` | `enum<PeerConnection.Channel>` | The channel that a message arrived on. |
 | `data` | `bytes` | The bytes of a message that arrived, which stay valid while the callback runs. |
 | `roundTrip` | `f64` | The seconds of a round trip that the connection measured. |
-| `text` | `string` | The signal for the other side or the sentence of a failure, which stays valid while the callback runs. |
+| `code` | `string` | The code of a failure that apps compare, `timeout` for one that took too long and `failed` otherwise. |
+| `message` | `string` | The sentence of a failure, which stays valid while the callback runs. |
+| `text` | `string` | The signal for the other side, which stays valid while the callback runs. |
 
 ### `haylen.platform.WebTransports`
 
@@ -16962,11 +16970,12 @@ What happened to a connection, with what it carries.
 | `kind` | `enum<EventKind>` | What happened. |
 | `stream` | `i64` | The ID of the stream of an event of a stream. |
 | `bidirectional` | `bool` | Whether this side writes on a stream that the server opened too, or only reads it. |
-| `code` | `u32` | The application error code of a stream that the server reset or stopped, or of a session that the server closed, or 0 for one that ended without a code. |
+| `closeCode` | `u32` | The application error code of a stream that the server reset or stopped, or of a session that the server closed, or 0 for one that ended without a code. |
 | `data` | `bytes` | The bytes that arrived, which stay valid while the callback runs. |
 | `maxDatagramSize` | `u32` | The most bytes that one datagram of an opened connection holds. |
 | `roundTrip` | `f64` | The seconds of a round trip that the connection measured. |
-| `text` | `string` | The reason of the server for a closed session or the sentence of a failure, which stays valid while the callback runs. |
+| `code` | `string` | The code of a failure that apps compare, `timeout` for one that took too long and `failed` otherwise. |
+| `message` | `string` | The sentence of a failure or the reason of the server for a closed session, which stays valid while the callback runs. |
 
 #### The struct `WebTransports.Header` of platform
 
@@ -19054,7 +19063,8 @@ What happened to a connection, with what it carries.
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
 | `data` | `bytes` | The bytes that arrived, which stay valid while the callback runs. |
-| `text` | `string` | The sentence of a failure, which stays valid while the callback runs. |
+| `code` | `string` | The code of a failure that apps compare, `timeout` for one that took too long and `failed` otherwise. |
+| `message` | `string` | The sentence of a failure, which stays valid while the callback runs. |
 
 ### `haylen.platform.FrameDriver`
 

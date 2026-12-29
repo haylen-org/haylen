@@ -9,6 +9,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Failure.hpp"
 #include "net/FailureHint.hpp"
+#include "net/SocketFailure.hpp"
 #include "varn/runtime/Scheduler.h"
 #include "varn/socket/SocketTransport.h"
 
@@ -28,6 +29,7 @@ struct UdpSocket::Binding {
         std::string data{};
         std::string host{};
         int port = 0;
+        Failure::Code failure = Failure::Code::Failed;
     };
 
     std::string address{};
@@ -69,7 +71,7 @@ UdpSocket::UdpSocket(core::JobSystem& jobSystem, Options options) : host(std::mo
         }
 
         if (!socket) {
-            fail(*target, error.message);
+            fail(*target, error.message, SocketFailure::toCode(error.code));
             finish(*target);
             return;
         }
@@ -114,7 +116,7 @@ void UdpSocket::receive(const std::shared_ptr<Binding>& target) {
         }
 
         if (!ok) {
-            fail(*target, error.message);
+            fail(*target, error.message, SocketFailure::toCode(error.code));
             finish(*target);
             return;
         }
@@ -169,7 +171,7 @@ void UdpSocket::send(std::string_view toHost, int toPort, std::span<const std::u
 
         target->waiting -= size;
         if (!ok) {
-            fail(*target, error.message);
+            fail(*target, error.message, SocketFailure::toCode(error.code));
         }
 
         if (target->closing && target->waiting == 0) {
@@ -198,8 +200,8 @@ void UdpSocket::flush() {
     }
 }
 
-void UdpSocket::fail(Binding& target, const std::string& reason) {
-    target.events.push_back({.kind = Binding::Event::Kind::Failed, .data = "The UDP socket on \"" + target.address + "\" failed. " + reason});
+void UdpSocket::fail(Binding& target, const std::string& reason, Failure::Code code) {
+    target.events.push_back({.kind = Binding::Event::Kind::Failed, .data = "The UDP socket on \"" + target.address + "\" failed. " + reason, .failure = code});
 }
 
 void UdpSocket::finish(Binding& target) {
@@ -240,7 +242,7 @@ bool UdpSocket::pump() {
             failures.add(received.emitCollecting(std::span(reinterpret_cast<const std::uint8_t*>(event.data.data()), event.data.size()), event.host, event.port));
             break;
         case Binding::Event::Kind::Failed:
-            failures.add(failed.emitCollecting(FailureHint::append(event.data, failureHint)));
+            failures.add(failed.emitCollecting(Failure{.code = event.failure, .message = FailureHint::append(event.data, failureHint)}));
             break;
         case Binding::Event::Kind::Closed:
             state = State::Closed;

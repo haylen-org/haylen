@@ -317,7 +317,8 @@
             {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
             {"name": "player", "type": "u32", "documentation": "The player of a signal, or of a connection of WebRTC or a direct one that failed, and 0 otherwise."},
             {"name": "code", "type": "enum<FailureCode>", "documentation": "Why the kind `failed` failed."},
-            {"name": "text", "type": "string", "documentation": "The signal, or the sentence that says what happened."}
+            {"name": "message", "type": "string", "documentation": "The sentence that says what happened, of every kind but a signal."},
+            {"name": "text", "type": "string", "documentation": "The signal for the session of the other player."}
           ]
         }
       ],
@@ -438,10 +439,11 @@
           "fields": [
             {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
             {"name": "data", "type": "bytes", "documentation": "The bytes of a message or the payload of a pong."},
-            {"name": "message", "type": "enum<MessageKind>", "documentation": "Whether a message that arrived is text or binary."},
-            {"name": "failure", "type": "enum<FailureCode>", "documentation": "Why the kind `failed` failed."},
-            {"name": "code", "type": "i32", "documentation": "The status that a connection ended with, such as 1000 for a normal close or 1006 for one that dropped without a status."},
-            {"name": "text", "type": "string", "documentation": "The subprotocol of an opened connection, the reason of one that ended or the sentence of a failure."},
+            {"name": "messageKind", "type": "enum<MessageKind>", "documentation": "Whether a message that arrived is text or binary."},
+            {"name": "code", "type": "enum<FailureCode>", "documentation": "Why the kind `failed` failed."},
+            {"name": "message", "type": "string", "documentation": "The sentence of a failure, or the reason of a connection that ended."},
+            {"name": "closeCode", "type": "i32", "documentation": "The close code that a connection ended with, such as 1000 for a normal close or 1006 for one that dropped without a code."},
+            {"name": "protocol", "type": "string", "documentation": "The subprotocol that the server picked for an opened connection, which may be empty."},
             {"name": "attempt", "type": "i32", "documentation": "The number of the next attempt, from 1, for the kind `reconnecting`."},
             {"name": "delay", "type": "f32", "documentation": "The seconds before the next attempt, for the kind `reconnecting`."}
           ]
@@ -552,7 +554,8 @@
           "fields": [
             {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
             {"name": "data", "type": "bytes", "documentation": "The bytes that arrived."},
-            {"name": "text", "type": "string", "documentation": "The sentence of a failure."}
+            {"name": "code", "type": "enum<FailureCode>", "documentation": "Why the kind `failed` failed."},
+            {"name": "message", "type": "string", "documentation": "The sentence of a failure."}
           ]
         }
       ],
@@ -639,7 +642,8 @@
             {"name": "data", "type": "bytes", "documentation": "The bytes of a datagram that arrived."},
             {"name": "host", "type": "string", "documentation": "The address of the sender of a datagram."},
             {"name": "port", "type": "u32", "documentation": "The port of the sender of a datagram."},
-            {"name": "text", "type": "string", "documentation": "The sentence of a failure."}
+            {"name": "code", "type": "enum<FailureCode>", "documentation": "Why the kind `failed` failed."},
+            {"name": "message", "type": "string", "documentation": "The sentence of a failure."}
           ]
         }
       ],

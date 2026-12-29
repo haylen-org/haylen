@@ -76,7 +76,7 @@ class NativeWebSocket final : public WebSocketTransport {
     static void handleClose(const std::shared_ptr<Connection>& target, const std::string& payload);
     static void write(const std::shared_ptr<Connection>& target, std::string frame, std::size_t counted);
     static void report(Connection& target, Event event);
-    static void fail(const std::shared_ptr<Connection>& target, const std::string& reason);
+    static void fail(const std::shared_ptr<Connection>& target, const std::string& reason, Failure::Code code = Failure::Code::Failed);
     static void refuse(const std::shared_ptr<Connection>& target, int code, const std::string& reason);
     static void finish(const std::shared_ptr<Connection>& target, int code, std::string reason);
     static void hangUp(const std::shared_ptr<Connection>& target);

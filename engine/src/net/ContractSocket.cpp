@@ -37,7 +37,7 @@ SocketTransport::Event ContractSocket::translate(const platform::SocketsClient::
     case platform::SocketsClient::EventKind::Ended:
         return {.kind = Event::Kind::Ended};
     case platform::SocketsClient::EventKind::Failed:
-        return {.kind = Event::Kind::Failed, .data = std::string(event.text)};
+        return {.kind = Event::Kind::Failed, .data = std::string(event.message), .failure = Failure::readCode(event.code)};
     case platform::SocketsClient::EventKind::Closed:
         return {.kind = Event::Kind::Closed};
     }

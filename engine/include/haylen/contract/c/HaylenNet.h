@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4cbb0a331ddc0aaca324b16b303dee1c856bf9810e68c983102b6228b19db40d`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8482670a7d5497db3a3b804f5fbc39932d8e4df0aa109d264a72e3cc6588afcd`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -68,6 +68,7 @@ typedef struct HaylenNetSessionEvent {
     uint32_t kind;
     uint32_t player;
     uint32_t code;
+    HaylenString message;
     HaylenString text;
 } HaylenNetSessionEvent;
 
@@ -88,10 +89,11 @@ typedef struct HaylenNetWebSocketEvent {
     HaylenStruct header;
     uint32_t kind;
     HaylenBytes data;
-    uint32_t message;
-    uint32_t failure;
-    int32_t code;
-    HaylenString text;
+    uint32_t messageKind;
+    uint32_t code;
+    HaylenString message;
+    int32_t closeCode;
+    HaylenString protocol;
     int32_t attempt;
     float delay;
 } HaylenNetWebSocketEvent;
@@ -113,7 +115,8 @@ typedef struct HaylenNetSocketEvent {
     HaylenStruct header;
     uint32_t kind;
     HaylenBytes data;
-    HaylenString text;
+    uint32_t code;
+    HaylenString message;
 } HaylenNetSocketEvent;
 
 // The id of the type of `HaylenNetSocketEvent`, the hash of `haylen.net.Socket.Event`.
@@ -132,7 +135,8 @@ typedef struct HaylenNetUdpSocketEvent {
     HaylenBytes data;
     HaylenString host;
     uint32_t port;
-    HaylenString text;
+    uint32_t code;
+    HaylenString message;
 } HaylenNetUdpSocketEvent;
 
 // The id of the type of `HaylenNetUdpSocketEvent`, the hash of `haylen.net.UdpSocket.Event`.

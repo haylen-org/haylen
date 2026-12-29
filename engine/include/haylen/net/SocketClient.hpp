@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `84bd7cc504ab2830ebe417826f53dd540e132f7c7b49fd1e15875db44d8daac8`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9c3255b02a72783b609dbf93a14204b5116ad281cac178456bdd17783fe04155`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/net/FailureCode.hpp"
 
 namespace haylen::net {
 
@@ -48,7 +49,8 @@ class SocketClient final {
 
         SocketClient::EventKind kind{};
         std::span<const std::byte> data{};
-        std::string_view text{};
+        FailureCode code{};
+        std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetSocketEvent toC(const Event& value) noexcept {
@@ -57,14 +59,16 @@ class SocketClient final {
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.data = haylen::core::ContractValues::toC(value.data);
-            result.text = haylen::core::ContractValues::toC(value.text);
+            result.code = static_cast<std::uint32_t>(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenNetSocketEvent& value) noexcept {
             Event result;
             result.kind = static_cast<SocketClient::EventKind>(value.kind);
             result.data = haylen::core::ContractValues::fromC(value.data);
-            result.text = haylen::core::ContractValues::fromC(value.text);
+            result.code = static_cast<FailureCode>(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
         }

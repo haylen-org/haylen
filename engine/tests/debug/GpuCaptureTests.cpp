@@ -30,7 +30,7 @@ TEST_F(GpuCaptureTest, TheConsoleCapturesAndLogsTheFileOnceTheFramesWereSubmitte
     std::vector<LogLine> recent;
     plugin.readRecentLog(recent);
     ASSERT_FALSE(recent.empty());
-    EXPECT_NE(recent.back().text.find("The GPU capture of 2 frames is in \""), std::string::npos);
+    EXPECT_NE(recent.back().message.find("The GPU capture of 2 frames is in \""), std::string::npos);
     EXPECT_EQ(device->getCapturedFrames(), std::vector<std::uint64_t>{2});
 }
 

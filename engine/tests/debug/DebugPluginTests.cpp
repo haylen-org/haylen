@@ -18,7 +18,7 @@ TEST(DebugPluginTest, CyclesTheStatisticsAndKeepsRecentLines) {
     plugin.readRecentLog(recent);
     ASSERT_FALSE(recent.empty());
     EXPECT_EQ(recent.back().level, core::Log::Level::Warning);
-    EXPECT_NE(recent.back().text.find("wolves nearby"), std::string::npos);
+    EXPECT_NE(recent.back().message.find("wolves nearby"), std::string::npos);
 
     // clang-format off
     const auto press = [&](input::Key key) {

@@ -23,9 +23,10 @@ namespace haylen::net {
 
 template <typename Event> void SessionsService::forward(HaylenSink events, const Event& event) noexcept {
     const std::string_view kind = core::EnumNames<decltype(event.kind)>::name(event.kind);
-    SessionClient::Event told{.kind = *core::EnumNames<SessionClient::EventKind>::fromName(kind), .code = event.code, .text = event.text};
+    SessionClient::Event told{.kind = *core::EnumNames<SessionClient::EventKind>::fromName(kind), .code = event.code, .message = event.message};
     if constexpr (requires { event.player; }) {
         told.player = event.player;
+        told.text = event.text;
     }
 
     write(events, told);
@@ -66,7 +67,7 @@ class SessionsService::WebSocketClient final : public Held {
     void receive(HaylenSink events) noexcept override {
         const std::vector<Notice> heard = std::exchange(notices, {});
         for (const Notice& notice : heard) {
-            write(events, {.kind = notice.kind, .code = notice.code, .text = notice.text});
+            write(events, {.kind = notice.kind, .code = notice.code, .message = notice.message});
         }
     }
 
@@ -81,13 +82,13 @@ class SessionsService::WebSocketClient final : public Held {
         socket = service.plugin.connectWebSocket(url, options);
         // clang-format off
         socket->failed.connect([this](const Failure& failure) {
-            notices.push_back({.kind = SessionClient::EventKind::Failed, .code = failure.code, .text = std::string(failure.message)});
+            notices.push_back({.kind = SessionClient::EventKind::Failed, .code = failure.code, .message = std::string(failure.message)});
         }, {.owner = listening.getLifetime()});
         socket->reconnecting.connect([this](int, float) {
-            notices.push_back({.kind = SessionClient::EventKind::Reconnecting, .text = "The connection to the server ended."});
+            notices.push_back({.kind = SessionClient::EventKind::Reconnecting, .message = "The connection to the server ended."});
         }, {.owner = listening.getLifetime()});
         socket->closed.connect([this](int, std::string_view reason) {
-            notices.push_back({.kind = SessionClient::EventKind::Closed, .text = std::string(reason)});
+            notices.push_back({.kind = SessionClient::EventKind::Closed, .message = std::string(reason)});
         }, {.owner = listening.getLifetime()});
         // clang-format on
         return socket->addPeer();
@@ -97,7 +98,7 @@ class SessionsService::WebSocketClient final : public Held {
     struct Notice {
         SessionClient::EventKind kind = SessionClient::EventKind::Failed;
         FailureCode code = FailureCode::Failed;
-        std::string text;
+        std::string message;
     };
 
     std::string url;

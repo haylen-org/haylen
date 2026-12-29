@@ -1272,9 +1272,11 @@
           "fields": [
             {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
             {"name": "data", "type": "bytes", "documentation": "The bytes of a message that arrived, which stay valid while the callback runs."},
-            {"name": "message", "type": "enum<WebSocketConnection.MessageKind>", "documentation": "Whether a message that arrived is text or binary."},
-            {"name": "code", "type": "i32", "documentation": "The status that a closed connection ended with."},
-            {"name": "text", "type": "string", "documentation": "The subprotocol of an opened connection, the reason of a closed one or the sentence of a failure, which stays valid while the callback runs."}
+            {"name": "messageKind", "type": "enum<WebSocketConnection.MessageKind>", "documentation": "Whether a message that arrived is text or binary."},
+            {"name": "closeCode", "type": "i32", "documentation": "The close code that a closed connection ended with."},
+            {"name": "code", "type": "string", "documentation": "The code of a failure that apps compare, `timeout` for one that took too long and `failed` otherwise."},
+            {"name": "message", "type": "string", "documentation": "The sentence of a failure or the reason of a closed connection, which stays valid while the callback runs."},
+            {"name": "protocol", "type": "string", "documentation": "The subprotocol of an opened connection, which stays valid while the callback runs."}
           ]
         }
       ],
@@ -1322,7 +1324,9 @@
             {"name": "channel", "type": "enum<PeerConnection.Channel>", "documentation": "The channel that a message arrived on."},
             {"name": "data", "type": "bytes", "documentation": "The bytes of a message that arrived, which stay valid while the callback runs."},
             {"name": "roundTrip", "type": "f64", "documentation": "The seconds of a round trip that the connection measured."},
-            {"name": "text", "type": "string", "documentation": "The signal for the other side or the sentence of a failure, which stays valid while the callback runs."}
+            {"name": "code", "type": "string", "documentation": "The code of a failure that apps compare, `timeout` for one that took too long and `failed` otherwise."},
+            {"name": "message", "type": "string", "documentation": "The sentence of a failure, which stays valid while the callback runs."},
+            {"name": "text", "type": "string", "documentation": "The signal for the other side, which stays valid while the callback runs."}
           ]
         }
       ],
@@ -1372,11 +1376,12 @@
             {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
             {"name": "stream", "type": "i64", "documentation": "The ID of the stream of an event of a stream."},
             {"name": "bidirectional", "type": "bool", "documentation": "Whether this side writes on a stream that the server opened too, or only reads it."},
-            {"name": "code", "type": "u32", "documentation": "The application error code of a stream that the server reset or stopped, or of a session that the server closed, or 0 for one that ended without a code."},
+            {"name": "closeCode", "type": "u32", "documentation": "The application error code of a stream that the server reset or stopped, or of a session that the server closed, or 0 for one that ended without a code."},
             {"name": "data", "type": "bytes", "documentation": "The bytes that arrived, which stay valid while the callback runs."},
             {"name": "maxDatagramSize", "type": "u32", "documentation": "The most bytes that one datagram of an opened connection holds."},
             {"name": "roundTrip", "type": "f64", "documentation": "The seconds of a round trip that the connection measured."},
-            {"name": "text", "type": "string", "documentation": "The reason of the server for a closed session or the sentence of a failure, which stays valid while the callback runs."}
+            {"name": "code", "type": "string", "documentation": "The code of a failure that apps compare, `timeout` for one that took too long and `failed` otherwise."},
+            {"name": "message", "type": "string", "documentation": "The sentence of a failure or the reason of the server for a closed session, which stays valid while the callback runs."}
           ]
         },
         {
@@ -5179,7 +5184,8 @@
           "fields": [
             {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
             {"name": "data", "type": "bytes", "documentation": "The bytes that arrived, which stay valid while the callback runs."},
-            {"name": "text", "type": "string", "documentation": "The sentence of a failure, which stays valid while the callback runs."}
+            {"name": "code", "type": "string", "documentation": "The code of a failure that apps compare, `timeout` for one that took too long and `failed` otherwise."},
+            {"name": "message", "type": "string", "documentation": "The sentence of a failure, which stays valid while the callback runs."}
           ]
         }
       ],

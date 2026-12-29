@@ -136,14 +136,14 @@ void WebTransport::close(std::uint32_t code, std::string_view reason) {
     connection.close(code, reason);
     state = State::Closing;
     waiting.clear();
-    waiting.add({.kind = platform::WebTransportsClient::EventKind::Closed, .code = code}, std::as_bytes(std::span(reason.data(), reason.size())));
+    waiting.add({.kind = platform::WebTransportsClient::EventKind::Closed, .closeCode = code}, std::as_bytes(std::span(reason.data(), reason.size())));
 }
 
 // The connection reports from inside its own calls, so everything it reports waits for the pump, where the listeners may let the session go.
 void WebTransport::hear(const platform::WebTransportsClient::Event& event) {
     const bool textual = event.kind == platform::WebTransportsClient::EventKind::Failed || event.kind == platform::WebTransportsClient::EventKind::Closed;
-    const std::span<const std::byte> data = textual ? std::as_bytes(std::span(event.text.data(), event.text.size())) : event.data;
-    waiting.add({.kind = event.kind, .stream = event.stream, .bidirectional = event.bidirectional, .code = event.code, .maxDatagramSize = event.maxDatagramSize, .roundTrip = event.roundTrip}, data);
+    const std::span<const std::byte> data = textual ? std::as_bytes(std::span(event.message)) : event.data;
+    waiting.add({.kind = event.kind, .stream = event.stream, .bidirectional = event.bidirectional, .failure = Failure::readCode(event.code), .closeCode = event.closeCode, .maxDatagramSize = event.maxDatagramSize, .roundTrip = event.roundTrip}, data);
 }
 
 // What the listeners add while they run waits for the next pump. A session that the app closed reports only its end.
@@ -196,10 +196,10 @@ void WebTransport::deliver(const Entry& event, std::span<const std::byte> data, 
         roundTrip = event.roundTrip;
         return;
     case platform::WebTransportsClient::EventKind::Failed:
-        failures.add(failed.emitCollecting(Failure{.message = text}));
+        failures.add(failed.emitCollecting(Failure{.code = event.failure, .message = text}));
         return;
     case platform::WebTransportsClient::EventKind::Closed:
-        end(event.code, text, failures);
+        end(event.closeCode, text, failures);
         return;
     }
 }
@@ -222,11 +222,11 @@ void WebTransport::deliverStream(const Entry& event, std::span<const std::byte> 
         break;
     case platform::WebTransportsClient::EventKind::Reset:
         stream->readable = false;
-        failures.add(stream->aborted.emitCollecting(event.code));
+        failures.add(stream->aborted.emitCollecting(event.closeCode));
         break;
     default:
         stream->endWriting(WebTransportStream::Writing::Stopped);
-        failures.add(stream->stopped.emitCollecting(event.code));
+        failures.add(stream->stopped.emitCollecting(event.closeCode));
         break;
     }
 

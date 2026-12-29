@@ -55,7 +55,7 @@ class SocketTest : public ::testing::Test {
             }
         });
         // clang-format on
-        std::ignore = socket.failed.connect([this](std::string_view message) { failure = message; });
+        std::ignore = socket.failed.connect([this](const Failure& reason) { failure = reason.message; });
         std::ignore = socket.ended.connect([this] { events.emplace_back("ended"); });
         std::ignore = socket.closed.connect([this] { events.emplace_back("closed"); });
     }

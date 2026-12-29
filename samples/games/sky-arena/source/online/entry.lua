@@ -130,7 +130,7 @@ function Entry:watchServer()
     for _, notice in ipairs(self.session and self.session:receive() or {}) do
         -- A datagram that the system refused to send, such as between two networks, has the code "failed", and the session goes on.
         if notice.code ~= 'failed' then
-            self:fail('server', notice.text)
+            self:fail('server', notice.message)
         end
     end
 end

@@ -226,13 +226,20 @@ template <typename Session> int PeerBinding::signal(lua_State* L) {
     return 0;
 }
 
+void PeerBinding::setFailure(lua_State* L, haylen::net::Failure::Code code, std::string_view message) {
+    lua::Stack::push(L, code);
+    lua_setfield(L, -2, "code");
+    lua::Stack::push(L, message);
+    lua_setfield(L, -2, "message");
+}
+
 // Answers the list of the signals and failures since the last call, which the session hands over before any of them becomes a table.
 template <typename Session> int PeerBinding::receiveSession(lua_State* L) {
     Session& session = lua::Userdata::check<Session>(L, 1);
     std::vector<Notice> notices;
     // clang-format off
     session.receive([&notices](const haylen::net::SignalledSession::Event& event) {
-        notices.push_back(Notice{.kind = event.kind, .player = event.player, .text = std::string(event.text), .code = event.code});
+        notices.push_back(Notice{.kind = event.kind, .player = event.player, .code = event.code, .message = std::string(event.message), .text = std::string(event.text)});
     });
     // clang-format on
 
@@ -243,11 +250,11 @@ template <typename Session> int PeerBinding::receiveSession(lua_State* L) {
         lua_setfield(L, -2, "kind");
         lua::Stack::push(L, notices[index].player);
         lua_setfield(L, -2, "player");
-        lua::Stack::push(L, std::string_view(notices[index].text));
-        lua_setfield(L, -2, "text");
         if (notices[index].kind == decltype(notices[index].kind)::Failed) {
-            lua::Stack::push(L, notices[index].code);
-            lua_setfield(L, -2, "code");
+            setFailure(L, notices[index].code, notices[index].message);
+        } else {
+            lua::Stack::push(L, std::string_view(notices[index].text));
+            lua_setfield(L, -2, "text");
         }
 
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
@@ -288,7 +295,7 @@ template <typename Session> int PeerBinding::receiveNotices(lua_State* L) {
     std::vector<Notice> notices;
     // clang-format off
     session.receive([&notices](const typename Session::Event& event) {
-        notices.push_back(Notice{.kind = event.kind, .text = std::string(event.text), .code = event.code});
+        notices.push_back(Notice{.kind = event.kind, .code = event.code, .message = std::string(event.message)});
     });
     // clang-format on
 
@@ -297,11 +304,11 @@ template <typename Session> int PeerBinding::receiveNotices(lua_State* L) {
         lua_createtable(L, 0, 2);
         lua::Stack::push(L, notices[index].kind);
         lua_setfield(L, -2, "kind");
-        lua::Stack::push(L, std::string_view(notices[index].text));
-        lua_setfield(L, -2, "text");
         if (notices[index].kind == decltype(notices[index].kind)::Failed) {
-            lua::Stack::push(L, notices[index].code);
-            lua_setfield(L, -2, "code");
+            setFailure(L, notices[index].code, notices[index].message);
+        } else {
+            lua::Stack::push(L, std::string_view(notices[index].message));
+            lua_setfield(L, -2, "message");
         }
 
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));

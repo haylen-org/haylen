@@ -158,8 +158,9 @@ class DirectExchange final {
     struct Notice {
         SignalledSession::EventKind kind = SignalledSession::EventKind::Signal;
         std::uint32_t player = 0;
-        std::string text;
         Failure::Code code = Failure::Code::Failed;
+        std::string message{};
+        std::string text{};
     };
 
     using Links = std::map<std::uint32_t, Link>;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4fc537d26c8508d42d5f9c3b1ae68461dde19c7b271b23bc26380412960855d1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `435355c3b66f8c81b9ae7151455f0dc052442dffb001255a8dc0649a7acc1ef1`.
 #pragma once
 
 #include <exception>
@@ -170,6 +170,7 @@ class ScriptedSessionProvider final : public haylen::net::SessionProvider, publi
         haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::net::SessionClient::EventKind>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "player", [&] { result.player = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = haylen::lua::Stack::read<haylen::net::FailureCode>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }

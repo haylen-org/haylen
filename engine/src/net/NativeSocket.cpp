@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "net/SocketFailure.hpp"
 #include "varn/runtime/Scheduler.h"
 #include "varn/socket/SocketTransport.h"
 
@@ -25,7 +26,7 @@ NativeSocket::NativeSocket(varn::runtime::Scheduler& scheduler, const std::strin
         }
 
         if (!socket) {
-            fail(*target, error.message);
+            fail(*target, error.message, SocketFailure::toCode(error.code));
             return;
         }
 
@@ -71,7 +72,7 @@ void NativeSocket::receive(const std::shared_ptr<Link>& target) {
         }
 
         if (!ok) {
-            fail(*target, error.message);
+            fail(*target, error.message, SocketFailure::toCode(error.code));
             return;
         }
 
@@ -106,7 +107,7 @@ void NativeSocket::send(std::string bytes) {
     link->socket->sendAsync(std::move(bytes), [target = link, size](bool ok, const varn::socket::Error& error) {
         target->waiting -= size;
         if (!ok && !target->finished) {
-            fail(*target, error.message);
+            fail(*target, error.message, SocketFailure::toCode(error.code));
         }
     });
     // clang-format on
@@ -124,7 +125,7 @@ void NativeSocket::shutdownSend() {
         }
 
         if (!ok) {
-            fail(*target, error.message);
+            fail(*target, error.message, SocketFailure::toCode(error.code));
             return;
         }
 
@@ -157,9 +158,9 @@ std::size_t NativeSocket::getBufferedAmount() const noexcept {
     return link->waiting;
 }
 
-void NativeSocket::fail(Link& target, const std::string& reason) {
+void NativeSocket::fail(Link& target, const std::string& reason, Failure::Code code) {
     if (target.sink) {
-        target.sink({.kind = Event::Kind::Failed, .data = reason});
+        target.sink({.kind = Event::Kind::Failed, .data = reason, .failure = code});
     }
 
     finish(target);

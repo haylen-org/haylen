@@ -37,16 +37,16 @@ ContractWebSocket::~ContractWebSocket() {
 WebSocketTransport::Event ContractWebSocket::translate(const platform::WebSocketsClient::Event& event) {
     switch (event.kind) {
     case platform::WebSocketsClient::EventKind::Opened:
-        return {.kind = Event::Kind::Opened, .text = std::string(event.text)};
+        return {.kind = Event::Kind::Opened, .text = std::string(event.protocol)};
     case platform::WebSocketsClient::EventKind::Received: {
         const auto* bytes = reinterpret_cast<const char*>(event.data.data());
-        const bool binary = event.message == platform::WebSocketConnectionClient::MessageKind::Binary;
+        const bool binary = event.messageKind == platform::WebSocketConnectionClient::MessageKind::Binary;
         return {.kind = Event::Kind::Received, .text = std::string(bytes, event.data.size()), .binary = binary};
     }
     case platform::WebSocketsClient::EventKind::Failed:
-        return {.kind = Event::Kind::Failed, .text = std::string(event.text)};
+        return {.kind = Event::Kind::Failed, .text = std::string(event.message), .failure = Failure::readCode(event.code)};
     case platform::WebSocketsClient::EventKind::Closed:
-        return {.kind = Event::Kind::Closed, .text = std::string(event.text), .code = event.code};
+        return {.kind = Event::Kind::Closed, .text = std::string(event.message), .code = event.closeCode};
     }
 
     throw std::invalid_argument("The WebSocket service of the platform reported an event that Haylen does not know.");

@@ -85,7 +85,7 @@ end
 function WebRtcMatch:hear(player, other)
     for _, item in ipairs(player.session:receive()) do
         if item.kind == 'failed' then
-            self.failure = item.text
+            self.failure = item.message
         elseif other then
             other.session:signal(player.id, item.text)
         end

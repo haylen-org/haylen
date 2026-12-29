@@ -557,7 +557,7 @@ void DirectExchange::giveUp(std::uint32_t player, Failure::Code code, std::strin
         return;
     }
 
-    notices.push_back({.kind = SignalledSession::EventKind::Failed, .player = player, .text = std::move(reason), .code = code});
+    notices.push_back({.kind = SignalledSession::EventKind::Failed, .player = player, .code = code, .message = std::move(reason)});
 }
 
 const DirectExchange::Link& DirectExchange::getOpenLink(std::uint32_t player) const {
@@ -573,7 +573,7 @@ const DirectExchange::Link& DirectExchange::getOpenLink(std::uint32_t player) co
 void DirectExchange::readNotices(Notify visitor) {
     const std::vector<Notice> reading = std::exchange(notices, {});
     for (const Notice& notice : reading) {
-        visitor({.kind = notice.kind, .player = notice.player, .text = notice.text, .code = notice.code});
+        visitor({.kind = notice.kind, .player = notice.player, .code = notice.code, .message = notice.message, .text = notice.text});
     }
 }
 

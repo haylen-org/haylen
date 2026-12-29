@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d983c8affba1a6fe63335e90ae2ccc9bddf377f9635d34061825727d0e947c1a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8214151ca9353b8b281f74126df3e729c3392b44e3af91aed7946fe611abbf13`.
 #pragma once
 
 #include <array>
@@ -37,9 +37,11 @@ class WebSocketsClient final {
 
         WebSocketsClient::EventKind kind{};
         std::span<const std::byte> data{};
-        WebSocketConnectionClient::MessageKind message{};
-        std::int32_t code{};
-        std::string_view text{};
+        WebSocketConnectionClient::MessageKind messageKind{};
+        std::int32_t closeCode{};
+        std::string_view code{};
+        std::string_view message{};
+        std::string_view protocol{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformWebSocketsEvent toC(const Event& value) noexcept {
@@ -48,18 +50,22 @@ class WebSocketsClient final {
             result.header.next = value.next;
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.data = haylen::core::ContractValues::toC(value.data);
-            result.message = static_cast<std::uint32_t>(value.message);
-            result.code = value.code;
-            result.text = haylen::core::ContractValues::toC(value.text);
+            result.messageKind = static_cast<std::uint32_t>(value.messageKind);
+            result.closeCode = value.closeCode;
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
+            result.protocol = haylen::core::ContractValues::toC(value.protocol);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenPlatformWebSocketsEvent& value) noexcept {
             Event result;
             result.kind = static_cast<WebSocketsClient::EventKind>(value.kind);
             result.data = haylen::core::ContractValues::fromC(value.data);
-            result.message = static_cast<WebSocketConnectionClient::MessageKind>(value.message);
-            result.code = value.code;
-            result.text = haylen::core::ContractValues::fromC(value.text);
+            result.messageKind = static_cast<WebSocketConnectionClient::MessageKind>(value.messageKind);
+            result.closeCode = value.closeCode;
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
+            result.protocol = haylen::core::ContractValues::fromC(value.protocol);
             result.next = value.header.next;
             return result;
         }

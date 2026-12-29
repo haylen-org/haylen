@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c8d23258f0d16edebfd63ba3d3205ec4c348384489705dfa5cf3091c2c9e7362`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b741e02109f0fb861b80c70804607740c94e43047e87675ce647dc1739a39734`.
 #pragma once
 
 #include <array>
@@ -108,17 +108,19 @@ class SocketsClientBinding final {
     }
 
     static void pushNetSocketEvent(lua_State* L, const haylen::net::SocketClient::Event& value) {
-        lua_createtable(L, 0, 3);
+        lua_createtable(L, 0, 4);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::ContractValues::pushBytes(L, value.data);
         lua_setfield(L, -2, "data");
-        haylen::lua::Stack::push(L, value.text);
-        lua_setfield(L, -2, "text");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
     }
 
     static void pushNetUdpSocketEvent(lua_State* L, const haylen::net::UdpSocketClient::Event& value) {
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 6);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::ContractValues::pushBytes(L, value.data);
@@ -127,24 +129,28 @@ class SocketsClientBinding final {
         lua_setfield(L, -2, "host");
         haylen::lua::Stack::push(L, value.port);
         lua_setfield(L, -2, "port");
-        haylen::lua::Stack::push(L, value.text);
-        lua_setfield(L, -2, "text");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
     }
 
     static void pushNetWebSocketEvent(lua_State* L, const haylen::net::WebSocketClient::Event& value) {
-        lua_createtable(L, 0, 8);
+        lua_createtable(L, 0, 9);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::ContractValues::pushBytes(L, value.data);
         lua_setfield(L, -2, "data");
-        haylen::lua::Stack::push(L, value.message);
-        lua_setfield(L, -2, "message");
-        haylen::lua::Stack::push(L, value.failure);
-        lua_setfield(L, -2, "failure");
+        haylen::lua::Stack::push(L, value.messageKind);
+        lua_setfield(L, -2, "messageKind");
         haylen::lua::Stack::push(L, value.code);
         lua_setfield(L, -2, "code");
-        haylen::lua::Stack::push(L, value.text);
-        lua_setfield(L, -2, "text");
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
+        haylen::lua::Stack::push(L, value.closeCode);
+        lua_setfield(L, -2, "closeCode");
+        haylen::lua::Stack::push(L, value.protocol);
+        lua_setfield(L, -2, "protocol");
         haylen::lua::Stack::push(L, value.attempt);
         lua_setfield(L, -2, "attempt");
         haylen::lua::Stack::push(L, value.delay);

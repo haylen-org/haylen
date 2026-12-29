@@ -60,10 +60,10 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
 
     struct Event {
         EventKind kind = EventKind::Failed;
-        std::string_view text;
 
-        // Why the kind `Failed` failed.
+        // Why the kind `Failed` failed, and the sentence that says what happened.
         Failure::Code code = Failure::Code::Failed;
+        std::string_view message;
     };
 
     // The largest message of the reliable channels, and the room of a datagram until the connection reports its own.

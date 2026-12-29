@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6749742fbeb8ddbf6f7ce38284c39b5e18afded611c0fb625532b3698b0d3617`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7c6893759734b4c73606fdeb8823e70dae97aa7401275f6c19fe97cb7563ec87`.
 #pragma once
 
 #include <array>
@@ -51,17 +51,21 @@ class WebSocketsClientBinding final {
     }
 
     static void pushPlatformWebSocketsEvent(lua_State* L, const haylen::platform::WebSocketsClient::Event& value) {
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 7);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::ContractValues::pushBytes(L, value.data);
         lua_setfield(L, -2, "data");
-        haylen::lua::Stack::push(L, value.message);
-        lua_setfield(L, -2, "message");
+        haylen::lua::Stack::push(L, value.messageKind);
+        lua_setfield(L, -2, "messageKind");
+        haylen::lua::Stack::push(L, value.closeCode);
+        lua_setfield(L, -2, "closeCode");
         haylen::lua::Stack::push(L, value.code);
         lua_setfield(L, -2, "code");
-        haylen::lua::Stack::push(L, value.text);
-        lua_setfield(L, -2, "text");
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
+        haylen::lua::Stack::push(L, value.protocol);
+        lua_setfield(L, -2, "protocol");
     }
 
     [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

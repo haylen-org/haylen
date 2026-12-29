@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f6ffe9025d2e6e90e81313faa390a3ff1ae638639a0257e6f287bb1ce6e30c8a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `02d5cb4b4ae5814e249cde24d024873a4d5dba3f09f71939efde04ba850925d4`.
 #pragma once
 
 #include <cstddef>
@@ -124,11 +124,12 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
         haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::platform::WebTransportsClient::EventKind>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "stream", [&] { result.stream = haylen::lua::Stack::read<std::int64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "bidirectional", [&] { result.bidirectional = haylen::lua::Stack::read<bool>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "closeCode", [&] { result.closeCode = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "maxDatagramSize", [&] { result.maxDatagramSize = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "roundTrip", [&] { result.roundTrip = haylen::lua::Stack::read<double>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

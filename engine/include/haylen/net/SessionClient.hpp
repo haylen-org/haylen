@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `745acbeb329416e1c135afde3d86a9ddca361010861427dc502737304a0fda58`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7e52e925b2f59dcd88800d56261329c1b45b39cd5ee2c418e4bbab3df63bf7db`.
 #pragma once
 
 #include <array>
@@ -37,6 +37,7 @@ class SessionClient final {
         SessionClient::EventKind kind{};
         std::uint32_t player{};
         FailureCode code{};
+        std::string_view message{};
         std::string_view text{};
         const HaylenStruct* next = nullptr;
 
@@ -47,6 +48,7 @@ class SessionClient final {
             result.kind = static_cast<std::uint32_t>(value.kind);
             result.player = value.player;
             result.code = static_cast<std::uint32_t>(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
             result.text = haylen::core::ContractValues::toC(value.text);
             return result;
         }
@@ -55,6 +57,7 @@ class SessionClient final {
             result.kind = static_cast<SessionClient::EventKind>(value.kind);
             result.player = value.player;
             result.code = static_cast<FailureCode>(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.text = haylen::core::ContractValues::fromC(value.text);
             result.next = value.header.next;
             return result;

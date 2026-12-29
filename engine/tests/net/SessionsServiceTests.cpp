@@ -78,7 +78,7 @@ class SessionsServiceTest : public ::testing::Test {
     static void keepFailure(void* user, const void* item) {
         const auto event = SessionClient::Event::fromC(*static_cast<const HaylenNetSessionEvent*>(item));
         if (event.kind == SessionClient::EventKind::Failed) {
-            static_cast<std::string*>(user)->assign(event.text);
+            static_cast<std::string*>(user)->assign(event.message);
         }
     }
 

@@ -36,7 +36,7 @@ function WebRtc:update()
 
     for _, item in ipairs(self.session and self.session:receive() or {}) do
         if item.kind == 'failed' then
-            error(item.text)
+            error(item.message)
         end
 
         self.signals:send(item.player, item.text)

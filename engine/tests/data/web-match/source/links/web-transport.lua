@@ -28,7 +28,7 @@ function WebTransport:update()
 
     for _, item in ipairs(self.session:receive()) do
         if item.kind == 'failed' then
-            error(item.text)
+            error(item.message)
         end
     end
 end

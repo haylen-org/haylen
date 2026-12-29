@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c63da8615a1b7b38f8877fb3f712b5f7a6bb6bd100db1c9bd2775b6cb36ba630`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3ad2612ba5b84e99fd22a9c468bb5628cf476a197936fedeb33c66f7f6696903`.
 #pragma once
 
 #include <cstddef>
@@ -192,7 +192,8 @@ class ScriptedSocketsProvider final : public haylen::net::SocketsProvider, publi
         haylen::net::SocketClient::Event result;
         haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::net::SocketClient::EventKind>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
-        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = haylen::lua::Stack::read<haylen::net::FailureCode>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
@@ -223,7 +224,8 @@ class ScriptedSocketsProvider final : public haylen::net::SocketsProvider, publi
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "host", [&] { result.host = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "port", [&] { result.port = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = haylen::lua::Stack::read<haylen::net::FailureCode>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
@@ -252,10 +254,11 @@ class ScriptedSocketsProvider final : public haylen::net::SocketsProvider, publi
         haylen::net::WebSocketClient::Event result;
         haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::net::WebSocketClient::EventKind>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
-        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = haylen::lua::Stack::read<haylen::net::WebSocketClient::MessageKind>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "failure", [&] { result.failure = haylen::lua::Stack::read<haylen::net::FailureCode>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = haylen::lua::Stack::read<std::int32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "messageKind", [&] { result.messageKind = haylen::lua::Stack::read<haylen::net::WebSocketClient::MessageKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = haylen::lua::Stack::read<haylen::net::FailureCode>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "closeCode", [&] { result.closeCode = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "protocol", [&] { result.protocol = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "attempt", [&] { result.attempt = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "delay", [&] { result.delay = haylen::lua::Stack::read<float>(L, -1); });
         return result;

@@ -199,12 +199,12 @@ TEST_F(WebTransportTest, TellsTheCodesOfAServerThatGivesAStreamUp) {
     const std::shared_ptr<WebTransportStream> stream = transport->openStream();
     listen(*stream, "stream");
 
-    report({.kind = EventKind::Stopped, .stream = 4, .code = 7});
+    report({.kind = EventKind::Stopped, .stream = 4, .closeCode = 7});
     EXPECT_TRUE(transport->pump());
     EXPECT_FALSE(stream->isWritable());
     EXPECT_NO_THROW(stream->write(toBytes("dropped")));
 
-    report({.kind = EventKind::Reset, .stream = 4, .code = 9});
+    report({.kind = EventKind::Reset, .stream = 4, .closeCode = 9});
     EXPECT_TRUE(transport->pump());
     EXPECT_FALSE(stream->isReadable());
     EXPECT_EQ(actions, (std::vector<std::string>{"stream stopped 7", "stream reset 9"}));
@@ -275,7 +275,7 @@ TEST_F(WebTransportTest, TellsTheFailureAndThenTheEndOfASession) {
         actions.push_back("heard " + std::to_string(code));
     });
     // clang-format on
-    report({.kind = EventKind::Failed, .text = "The server refused the session."});
+    report({.kind = EventKind::Failed, .code = "failed", .message = "The server refused the session."});
     report({.kind = EventKind::Closed});
     EXPECT_TRUE(transport->pump());
     EXPECT_EQ(actions, (std::vector<std::string>{"failed failed The server refused the session.", "released", "heard 0"}));

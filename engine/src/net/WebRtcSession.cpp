@@ -221,7 +221,9 @@ void WebRtcSession::receive(core::FunctionRef<void(const Event&)> visitor) {
     notices.swap();
     for (const Entry& entry : notices.reading) {
         const std::span<const std::byte> data = notices.getData(entry);
-        visitor(Event{.kind = entry.kind, .player = entry.player, .text = std::string_view(reinterpret_cast<const char*>(data.data()), data.size()), .code = entry.code});
+        const std::string_view text(reinterpret_cast<const char*>(data.data()), data.size());
+        const bool signal = entry.kind == EventKind::Signal;
+        visitor(Event{.kind = entry.kind, .player = entry.player, .code = entry.code, .message = signal ? std::string_view() : text, .text = signal ? text : std::string_view()});
     }
 }
 
@@ -320,7 +322,6 @@ WebRtcSession::Link& WebRtcSession::getJoinedLink(std::uint32_t player) {
 // The connection reports on the frame thread, and a connection that closed reported its last event.
 void WebRtcSession::hear(std::uint32_t player, const platform::PeerConnectionsClient::Event& event) {
     Link& link = links.at(player);
-    const std::span<const std::byte> text = std::as_bytes(std::span(event.text.data(), event.text.size()));
     switch (event.kind) {
     case platform::PeerConnectionsClient::EventKind::Signal:
         if (const std::optional<std::string> told = WebRtcSignal::write(event.text, link.attempt, localAddresses)) {
@@ -342,11 +343,11 @@ void WebRtcSession::hear(std::uint32_t player, const platform::PeerConnectionsCl
     case platform::PeerConnectionsClient::EventKind::Failed:
         link.failed = true;
         if (link.joined) {
-            core::Log::info("The connection to the player {} ended. {}", player, event.text);
+            core::Log::info("The connection to the player {} ended. {}", player, event.message);
             return;
         }
 
-        notices.add({.kind = EventKind::Failed, .player = player}, text);
+        notices.add({.kind = EventKind::Failed, .player = player, .code = Failure::readCode(event.code)}, std::as_bytes(std::span(event.message)));
         return;
     case platform::PeerConnectionsClient::EventKind::Closed:
         link.closed = true;

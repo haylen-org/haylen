@@ -1409,7 +1409,7 @@ for _, item in ipairs(session:receive()) do
     if item.kind == 'signal' then
         socket:send(json.encode({to = item.player, signal = item.text}))
     else
-        print(item.code, item.text)
+        print(item.code, item.message)
     end
 end
 ```
@@ -1452,12 +1452,12 @@ end)
 
 ### session:receive()
 
-Returns the list of what the session asks of the app since the last call, in order. Each item is a table with `kind`, `player` and `text`, and a failure adds `code`.
+Returns the list of what the session asks of the app since the last call, in order. Each item is a table with `kind` and `player`, a signal adds `text`, and a failure adds `code` and `message`.
 
 | Kind | Meaning |
 | --- | --- |
 | `'signal'` | A signal for the player `player`, which the app carries to that player as it is and hands to its session with `session:signal`. |
-| `'failed'` | The connection to the player `player` failed with the sentence `text` that says why, such as an address of `iceServers` that names no server, and the `code` of the failure, as below. The app may connect again. |
+| `'failed'` | The connection to the player `player` failed with the sentence `message` that says why, such as an address of `iceServers` that names no server, and the `code` of the failure, as below. The app may connect again. |
 
 | Code | When |
 | --- | --- |
@@ -1472,7 +1472,7 @@ for _, item in ipairs(session:receive()) do
     if item.kind == 'signal' then
         socket:send(json.encode({to = item.player, signal = item.text}))
     else
-        print('Player ' .. item.player .. ' did not connect: ' .. item.text)
+        print('Player ' .. item.player .. ' did not connect: ' .. item.message)
     end
 end
 ```
@@ -1622,18 +1622,18 @@ local peer = session:addPeer()
 
 ### session:receive()
 
-Returns the list of what the session tells the app since the last call, in order. Each item is a table with `kind` and `text`, and a failure adds `code`.
+Returns the list of what the session tells the app since the last call, in order. Each item is a table with `kind` and `message`, and a failure adds `code`.
 
 | Kind | Meaning |
 | --- | --- |
-| `'failed'` | The session failed with the sentence `text`, such as for an address that the browser refuses, and with a `code` of [errors](#errors), such as `'badData'` for bytes of the server that are damaged. |
-| `'closed'` | The session ended, with the reason `text` of the server, which may be empty. |
-| `'reconnecting'` | The connection ended or an attempt failed, with the reason `text`, which may be empty, and a session with `reconnect` connects again after a wait. |
-| `'fallback'` | The platform has no WebTransport client, so the session reaches `fallbackUrl` over a WebSocket, with the sentence `text` that says so. It comes first, before the session connects. |
+| `'failed'` | The session failed with the sentence `message`, such as for an address that the browser refuses, and with a `code` of [errors](#errors), such as `'badData'` for bytes of the server that are damaged. |
+| `'closed'` | The session ended, with the reason `message` of the server, which may be empty. |
+| `'reconnecting'` | The connection ended or an attempt failed, with the reason `message`, which may be empty, and a session with `reconnect` connects again after a wait. |
+| `'fallback'` | The platform has no WebTransport client, so the session reaches `fallbackUrl` over a WebSocket, with the sentence `message` that says so. It comes first, before the session connects. |
 
 ```lua
 for _, item in ipairs(session:receive()) do
-    print(item.kind .. ': ' .. item.text)
+    print(item.kind .. ': ' .. item.message)
 end
 ```
 
@@ -1665,15 +1665,15 @@ return Scene
 
 ### server:receive()
 
-Returns the list of what the server tells the app since the last call, in order. Each item is a table with `kind` and `text`, and a failure adds `code`.
+Returns the list of what the server tells the app since the last call, in order. Each item is a table with `kind` and `message`, and a failure adds `code`.
 
 | Kind | Meaning |
 | --- | --- |
-| `'failed'` | The socket of the server failed with the sentence `text`, such as on a port that another program holds, and with the `code` `'failed'`. |
+| `'failed'` | The socket of the server failed with the sentence `message`, such as on a port that another program holds, and with the `code` `'failed'`. |
 
 ```lua
 for _, item in ipairs(server:receive()) do
-    print(item.kind .. ': ' .. item.text)
+    print(item.kind .. ': ' .. item.message)
 end
 ```
 
@@ -1721,16 +1721,16 @@ return Scene
 
 ### session:receive()
 
-Returns the list of what the session tells the app since the last call, in order. Each item is a table with `kind` and `text`, and a failure adds `code`.
+Returns the list of what the session tells the app since the last call, in order. Each item is a table with `kind` and `message`, and a failure adds `code`.
 
 | Kind | Meaning |
 | --- | --- |
-| `'failed'` | The socket or the handshake failed with the sentence `text`, such as on a port that another program holds, and with a `code` of [errors](#errors), such as `'serverFull'`, `'timeout'` or `'tokenExpired'`. A datagram that the system refused to send comes with the `code` `'failed'`, and the session goes on. |
-| `'closed'` | The server ended the session of this client, with the sentence `text`. |
+| `'failed'` | The socket or the handshake failed with the sentence `message`, such as on a port that another program holds, and with a `code` of [errors](#errors), such as `'serverFull'`, `'timeout'` or `'tokenExpired'`. A datagram that the system refused to send comes with the `code` `'failed'`, and the session goes on. |
+| `'closed'` | The server ended the session of this client, with the sentence `message`. |
 
 ```lua
 for _, item in ipairs(session:receive()) do
-    print(item.kind .. ': ' .. item.text)
+    print(item.kind .. ': ' .. item.message)
 end
 ```
 

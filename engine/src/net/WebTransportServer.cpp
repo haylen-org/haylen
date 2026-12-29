@@ -99,8 +99,8 @@ bool WebTransportServer::hasEvents() const noexcept {
 
 void WebTransportServer::receive(core::FunctionRef<void(const Event&)> visitor) {
     const std::vector<std::string> reading = std::exchange(failures, {});
-    for (const std::string& text : reading) {
-        visitor(Event{.kind = EventKind::Failed, .text = text});
+    for (const std::string& message : reading) {
+        visitor(Event{.kind = EventKind::Failed, .message = message});
     }
 }
 

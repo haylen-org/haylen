@@ -37,14 +37,15 @@ class WebRtcSessionTest : public ::testing::Test {
 
     // Tells the session an event of its connection, as the platform does.
     void report(platform::PeerConnectionsClient::EventKind kind, std::string_view text = {}) const {
-        const HaylenPlatformPeerConnectionsEvent event = platform::PeerConnectionsClient::Event::toC({.kind = kind, .text = text});
+        const bool failed = kind == platform::PeerConnectionsClient::EventKind::Failed;
+        const HaylenPlatformPeerConnectionsEvent event = platform::PeerConnectionsClient::Event::toC({.kind = kind, .code = "failed", .message = failed ? text : std::string_view(), .text = failed ? std::string_view() : text});
         listener->invoke(event.header);
     }
 
     // The events that the session handed the app.
     [[nodiscard]] static std::vector<std::pair<WebRtcSession::EventKind, std::string>> readEvents(WebRtcSession& session) {
         std::vector<std::pair<WebRtcSession::EventKind, std::string>> events;
-        session.receive([&events](const WebRtcSession::Event& event) { events.emplace_back(event.kind, std::string(event.text)); });
+        session.receive([&events](const WebRtcSession::Event& event) { events.emplace_back(event.kind, std::string(event.kind == WebRtcSession::EventKind::Signal ? event.text : event.message)); });
         return events;
     }
 

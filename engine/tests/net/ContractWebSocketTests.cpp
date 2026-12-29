@@ -107,7 +107,7 @@ TEST_F(ContractWebSocketTest, ExchangesMessagesThroughTheServiceAndReleasesItsCo
     socket.received.connect([&](std::string_view data, bool binary) { received.emplace_back(std::string(data), binary); });
     socket.closed.connect([&](int code, std::string_view) { closedWith.push_back(code); });
 
-    service.connection->report({.kind = platform::WebSocketsClient::EventKind::Opened, .text = "chat"});
+    service.connection->report({.kind = platform::WebSocketsClient::EventKind::Opened, .protocol = "chat"});
     EXPECT_TRUE(socket.pump());
     EXPECT_EQ(socket.getState(), WebSocket::State::Open);
     EXPECT_EQ(protocol, "chat");
@@ -119,7 +119,7 @@ TEST_F(ContractWebSocketTest, ExchangesMessagesThroughTheServiceAndReleasesItsCo
     EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.ping("beat"); }), "unsupported");
 
     service.connection->buffered = 2;
-    service.connection->report({.kind = platform::WebSocketsClient::EventKind::Received, .data = std::as_bytes(std::span(bytes)), .message = platform::WebSocketConnectionClient::MessageKind::Binary});
+    service.connection->report({.kind = platform::WebSocketsClient::EventKind::Received, .data = std::as_bytes(std::span(bytes)), .messageKind = platform::WebSocketConnectionClient::MessageKind::Binary});
     std::ignore = socket.pump();
     EXPECT_EQ(received, (std::vector<std::pair<std::string, bool>>{{bytes, true}}));
     EXPECT_EQ(socket.getBufferedAmount(), 2U);
@@ -128,7 +128,7 @@ TEST_F(ContractWebSocketTest, ExchangesMessagesThroughTheServiceAndReleasesItsCo
     EXPECT_EQ(service.connection->closedWith, 1000);
     EXPECT_EQ(service.connection->closeReason, "done");
 
-    service.connection->report({.kind = platform::WebSocketsClient::EventKind::Closed, .code = 1000, .text = "done"});
+    service.connection->report({.kind = platform::WebSocketsClient::EventKind::Closed, .closeCode = 1000, .message = "done"});
     std::ignore = socket.pump();
     EXPECT_EQ(socket.getState(), WebSocket::State::Closed);
     EXPECT_EQ(closedWith, std::vector<int>{1000});

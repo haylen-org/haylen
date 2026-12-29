@@ -14,7 +14,7 @@ end
 
 function Match:update()
     for _, item in ipairs(self.session:receive()) do
-        error(item.text, 0)
+        error(item.message, 0)
     end
     for _, event in ipairs(self.host:receive()) do
         if event.kind == 'received' then
