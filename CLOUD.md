@@ -35,7 +35,7 @@ Last updated: 2026-12-29 01:30, with a third Linux machine until 10:00
 
 | Status | Session | Platform | Machine type | Market | Region | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-windows | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1, the prepared VM with a Radeon V620 | On demand | eastus2 | 2026-12-28 18:10 | Deallocated by Azure after 16 hours at the latest | Main under MSVC with warnings as errors, both test programs, the GPU tests on Direct3D, Vulkan and OpenGL and the Release SDK with its installer | US$0.64 | At most US$10.20 at its end |
+| 🟢 | haylen-batch-windows | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1, the prepared VM with a Radeon V620 | On demand | eastus2 | 2026-12-28 18:10 | 13:00 of 2026-12-29, by Azure | Main under MSVC with warnings as errors, both test programs, the GPU tests on Direct3D, Vulkan and OpenGL and the Release SDK with its installer | US$0.64 | At most US$12.10 at its end |
 
 ### 🏠 Own Machines
 
@@ -70,7 +70,7 @@ Monthly limit: US$310 for 2026-12, which the owner set as the last word on 2026-
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟡 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | About US$306 with tax | Cost Explorer of 2026-12-23 and the estimate of the batch of 2026-12-25 | About US$4 | No batch until January | About US$308 with the disks that stay |
-| 🟡 | 🔷 Azure | US$25, with the US$15 that the owner released on 2026-12-28 | About US$5.80 (estimate) | The disk and the 529 minutes of the batch of 2026-12-24 at US$0.64 an hour | About US$19.20 | The batch of 2026-12-28, at most US$10.20 | About US$17 with the disk |
+| 🟡 | 🔷 Azure | US$25, with the US$15 that the owner released on 2026-12-28 | About US$5.80 (estimate) | The disk and the 529 minutes of the batch of 2026-12-24 at US$0.64 an hour | About US$19.20 | The batch of 2026-12-28, at most US$12.10 | About US$19 with the disk |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟡 | Cache bucket | None set, the owner decides | About US$36 (estimate): US$10 for the 693 GB of today and US$26 for 5.8 million written objects | The size and the count of the bucket on 2026-12-24 at the list prices of Cloudflare R2 | | Runs of CI alone add to it | About US$36, and less in January, since the objects expire after 30 days |
